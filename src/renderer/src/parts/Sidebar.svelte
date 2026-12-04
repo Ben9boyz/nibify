@@ -5,6 +5,7 @@
   import { go, nav } from '../lib/nav.svelte'
   import { SHELVES, shelfOf } from '../lib/nav'
   import { library } from '../lib/library.svelte'
+  import { newMix } from '../lib/mixes.svelte'
   import { player } from '../lib/player.svelte'
 
   let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
@@ -18,7 +19,7 @@
   <section class="lib">
     <div class="head">
       <h2>Your library</h2>
-      <button class="plus" disabled title="New mix: arrives with Mixes" aria-label="New mix"><Icon name="plus" size={16} /></button>
+      <button class="plus" onclick={newMix} title="New mix" aria-label="New mix"><Icon name="plus" size={16} /></button>
     </div>
     <nav class="chips" aria-label="Library shelves">
       {#each SHELVES as s (s.kind)}
@@ -26,20 +27,36 @@
       {/each}
     </nav>
 
+    <!-- the list follows the shelf: mixes on Mixes, records otherwise -->
     <ul class="list">
-      {#each library.albums ?? [] as a (a.id)}
-        {@const open = nav.view.kind === 'album' && nav.view.id === a.id}
-        {@const playing = player.track?.albumUri === a.uri}
-        <li>
-          <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'album', id: a.id })}>
-            <Cover src={a.thumb ?? a.image} title={a.name} class="thumb" />
-            <span class="txt">
-              <span class="name" class:playing>{a.name}</span>
-              <span class="by">{a.artist}</span>
-            </span>
-          </button>
-        </li>
-      {/each}
+      {#if shelf === 'mixes'}
+        {#each library.mixes ?? [] as m (m.id)}
+          {@const open = nav.view.kind === 'mix' && nav.view.id === m.id}
+          <li>
+            <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'mix', id: m.id })}>
+              <Cover src={m.thumb ?? m.image} title={m.name} class="thumb" />
+              <span class="txt">
+                <span class="name" class:playing={player.context === m.uri}>{m.name}</span>
+                <span class="by">Mix · {m.editable ? 'yours' : m.owner}</span>
+              </span>
+            </button>
+          </li>
+        {/each}
+      {:else}
+        {#each library.albums ?? [] as a (a.id)}
+          {@const open = nav.view.kind === 'album' && nav.view.id === a.id}
+          {@const playing = player.track?.albumUri === a.uri}
+          <li>
+            <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'album', id: a.id })}>
+              <Cover src={a.thumb ?? a.image} title={a.name} class="thumb" />
+              <span class="txt">
+                <span class="name" class:playing>{a.name}</span>
+                <span class="by">{a.artist}</span>
+              </span>
+            </button>
+          </li>
+        {/each}
+      {/if}
     </ul>
   </section>
 
@@ -101,8 +118,11 @@
     display: grid;
     place-items: center;
   }
-  .plus:disabled {
-    opacity: 0.45;
+  .plus {
+    cursor: pointer;
+  }
+  .plus:hover {
+    background: #ffffff20;
   }
   .chips {
     display: flex;

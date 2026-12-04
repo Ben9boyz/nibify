@@ -6,11 +6,17 @@
   import { closeMenu, menu } from '../lib/menu.svelte'
   import { go } from '../lib/nav.svelte'
   import { firstArtist } from '../lib/format'
-  import { albumByUri, setAlbumSaved } from '../lib/library.svelte'
+  import { addToMix, albumByUri, setAlbumSaved, yourMixes } from '../lib/library.svelte'
+  import { newMix } from '../lib/mixes.svelte'
   import { addToQueue, playNext } from '../lib/queue.svelte'
   import { say } from '../lib/toast.svelte'
 
   let box = $state<HTMLElement>()
+  /** the second panel: "Add to mix ▸" shows your mixes in place of the menu */
+  let panel = $state<'main' | 'mixes'>('main')
+  $effect(() => {
+    if (!menu.open) panel = 'main'
+  })
   let left = $state(0)
   let top = $state(0)
 
@@ -21,6 +27,36 @@
     run: () => void | Promise<void>
     /** a separator line goes before this entry */
     separated?: boolean
+    /** choosing it keeps the menu open (it opens the second panel) */
+    stay?: boolean
+  }
+
+  // the second panel: your mixes (and a new one), and the way back
+  const mixEntries = $derived.by((): Entry[] => {
+    const s = menu.song
+    if (!s) return []
+    return [
+      { label: '← Back', stay: true, run: () => openPanel('main') },
+      {
+        label: 'New mix',
+        separated: true,
+        run: async () => {
+          const m = await newMix()
+          if (m) say((await addToMix(m, [s.uri])) ?? `${s.name} is on ${m.name}`)
+        },
+      },
+      ...yourMixes().map((m, i) => ({
+        label: m.name,
+        separated: i === 0,
+        run: async () => say((await addToMix(m, [s.uri])) ?? `${s.name} added to ${m.name}`),
+      })),
+    ]
+  })
+
+  async function openPanel(which: 'main' | 'mixes'): Promise<void> {
+    panel = which
+    await tick()
+    box?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
   }
 
   const entries = $derived.by((): Entry[] => {
@@ -29,6 +65,7 @@
     const list: Entry[] = [
       { label: 'Play next', run: () => (playNext([s]), say(`${s.name} will play next`)) },
       { label: 'Add to queue', run: () => (addToQueue([s]), say(`${s.name} added to the queue`)) },
+      { label: 'Add to mix ▸', stay: true, run: () => openPanel('mixes') },
       ...menu.extras.map((x) => ({ label: x.label, run: x.run })),
       // (Spotify joins several artists with ", ": the first is the one to go to)
       { label: 'Go to artist', separated: true, run: () => go({ kind: 'artist', id: s.artistId, name: firstArtist(s.artist) }) },
@@ -65,7 +102,7 @@
   })
 
   function choose(e: Entry): void {
-    closeMenu()
+    if (!e.stay) closeMenu()
     void e.run()
   }
 
@@ -76,7 +113,13 @@
       e.preventDefault()
       items[(i + items.length) % items.length]?.focus()
     }
-    if (e.key === 'ArrowDown') to(at + 1)
+    if (e.key === 'ArrowRight' && panel === 'main' && document.activeElement?.textContent === 'Add to mix ▸') {
+      e.preventDefault()
+      void openPanel('mixes')
+    } else if (e.key === 'ArrowLeft' && panel === 'mixes') {
+      e.preventDefault()
+      void openPanel('main')
+    } else if (e.key === 'ArrowDown') to(at + 1)
     else if (e.key === 'ArrowUp') to(at - 1)
     else if (e.key === 'Home') to(0)
     else if (e.key === 'End') to(items.length - 1)
@@ -87,11 +130,17 @@
     }
   }
 
-  // scrolling anything (the album page, the queue) closes it: scroll events don't bubble, so listen as they go down
+  // scrolling anything yourself (the album page, the queue) closes it. Wheel and touch, not 'scroll': the browser
+  // scrolls a right-clicked row into view as it takes focus, and that must not close the menu it just opened.
   $effect(() => {
     if (!menu.open) return
-    addEventListener('scroll', closeMenu, true)
-    return () => removeEventListener('scroll', closeMenu, true)
+    const opts = { capture: true, passive: true }
+    addEventListener('wheel', closeMenu, opts)
+    addEventListener('touchmove', closeMenu, opts)
+    return () => {
+      removeEventListener('wheel', closeMenu, opts)
+      removeEventListener('touchmove', closeMenu, opts)
+    }
   })
 
   // a click anywhere else, or resizing, closes it
@@ -104,7 +153,7 @@
 
 {#if menu.open && menu.song}
   <div class="menu" role="menu" aria-label="{menu.song.name}: options" bind:this={box} style:left="{left}px" style:top="{top}px" tabindex="-1" {onkeydown}>
-    {#each entries as e (e.label)}
+    {#each panel === 'mixes' ? mixEntries : entries as e, i (`${panel}-${i}`)}
       {#if e.separated}<div class="separator" role="separator"></div>{/if}
       <button role="menuitem" tabindex="-1" onclick={() => choose(e)}>{e.label}</button>
     {/each}
@@ -116,6 +165,8 @@
     position: fixed;
     z-index: 50;
     min-width: 220px;
+    max-height: min(420px, calc(100vh - 16px));
+    overflow: auto;
     padding: 5px;
     border-radius: 8px;
     background: #2c231c;

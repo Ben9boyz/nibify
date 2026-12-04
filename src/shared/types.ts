@@ -13,11 +13,38 @@ export interface Album {
   thumb: string | null
 }
 
+/** A mix is a Spotify playlist. `editable`: yours (or shared with you), so songs can be added, moved, taken out. */
+export interface Mix {
+  id: string
+  uri: string
+  name: string
+  owner: string
+  editable: boolean
+  image: string | null
+  thumb: string | null
+  count: number
+}
+
+export interface Library {
+  albums: Album[]
+  mixes: Mix[]
+}
+
+/** Where a list of songs comes from. */
+export type TrackSource = 'album' | 'playlist'
+
 export interface Track {
   uri: string
   name: string
   artist: string
   artistId: string | null
+  /** the album it's on (a playlist's songs come from all over) */
+  album: string | null
+  albumUri: string | null
+  /** a small cover (playlist songs; album songs share their album's) */
+  image: string | null
+  /** when it was added to the playlist (Unix seconds) */
+  added: number | null
   /** length in milliseconds */
   ms: number
   /** track number on its disc */
@@ -36,7 +63,7 @@ export interface QueueItem {
   albumUri: string | null
 }
 
-export interface AlbumTracks {
+export interface TrackList {
   tracks: Track[]
   /** false when Spotify only handed over part of the list (worth asking again later) */
   complete: boolean
@@ -55,6 +82,7 @@ export type ErrorCode =
   | 'spotify_not_connected'
   | 'session_lost'
   | 'tracks_unavailable'
+  | 'needs_niben_update'
   | 'album_hidden'
   | 'unexpected'
   | `http_${number}`
@@ -82,8 +110,15 @@ export interface NibifyApi {
   /** Leave the username empty to log in as the site owner (the admin password). */
   login(username: string, password: string): Promise<Result<Account>>
   logout(): Promise<Result<null>>
-  albums(): Promise<Result<Album[]>>
-  albumTracks(albumId: string): Promise<Result<AlbumTracks>>
+  /** The saved albums and the mixes, in one go. */
+  library(): Promise<Result<Library>>
+  tracks(source: TrackSource, id: string): Promise<Result<TrackList>>
+  createMix(name: string): Promise<Result<{ uri: string; name: string }>>
+  renameMix(mixUri: string, name: string): Promise<Result<null>>
+  addToMix(mixUri: string, trackUri: string): Promise<Result<null>>
+  removeFromMix(mixUri: string, trackUri: string): Promise<Result<null>>
+  /** move the song at place `from` to place `to` (0 = first) */
+  moveInMix(mixUri: string, from: number, to: number): Promise<Result<null>>
   spotifyToken(): Promise<Result<SpotifyToken>>
   /** Plays an album or playlist on the device; with `trackUri`, from that song on. */
   play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>

@@ -6,7 +6,7 @@
 //    vault.ts) and the client logs in again by itself, once, when the session is gone;
 //  - some actions don't need a session and quietly answer for the site owner's room instead (spotify_public):
 //    those are checked against the account's own room, so nobody is shown someone else's library.
-import type { Account, Album, AlbumTracks, ControlOp, ErrorCode, QueueItem, RepeatMode, Result, SpotifyToken, Track } from '@shared/types'
+import type { Account, Album, ControlOp, ErrorCode, Library, Mix, QueueItem, RepeatMode, Result, SpotifyToken, Track, TrackList, TrackSource } from '@shared/types'
 import { fileUnder } from '@shared/filing'
 import { CookieJar } from './cookies'
 
@@ -102,24 +102,64 @@ export class NibenClient {
     })
   }
 
-  albums(): Promise<Result<Album[]>> {
+  library(): Promise<Result<Library>> {
     return attempt(async () => {
       const library = await this.inOwnRoom(() => this.call('GET', 'spotify_public'))
       if (library.connected !== true) throw new Failure('This niben account has no Spotify connected yet. Connect it on niben.no first.', 'spotify_not_connected')
-      const list = Array.isArray(library.albums) ? (library.albums as Reply[]) : []
-      return list.map(toAlbum).sort(byArtist)
+      const albums = Array.isArray(library.albums) ? (library.albums as Reply[]) : []
+      const mixes = Array.isArray(library.playlists) ? (library.playlists as Reply[]) : []
+      return { albums: albums.map(toAlbum).sort(byArtist), mixes: mixes.map(toMix).filter((m) => m.uri !== '').sort(yoursFirst) }
     })
   }
 
-  albumTracks(albumId: string): Promise<Result<AlbumTracks>> {
+  tracks(source: TrackSource, id: string): Promise<Result<TrackList>> {
     return attempt(async () => {
-      // outside your own room the server only knows that room's albums (404): a lapsed session looks like that
-      const reply = await this.withSession('GET', 'spotify_tracks', { query: { type: 'album', id: albumId } }, ['http_401', 'http_404'])
+      // outside your own room the server only knows that room's library (404): a lapsed session looks like that
+      const reply = await this.withSession('GET', 'spotify_tracks', { query: { type: source, id } }, ['http_401', 'http_404'])
       // api.php answers Spotify's own trouble with HTTP 200 and a flag
-      if (reply.hidden === true) throw new Failure("Spotify won't show this album's songs. It may not be available where you are.", 'album_hidden')
-      if (reply.error === true) throw new Failure("Couldn't get this album's songs from Spotify just now.", 'tracks_unavailable')
+      if (reply.hidden === true) throw new Failure(`Spotify won't show this ${source === 'album' ? "album's" : "mix's"} songs. It may not be available where you are.`, 'album_hidden')
+      if (reply.error === true) throw new Failure(`Couldn't get the songs from Spotify just now.`, 'tracks_unavailable')
       const list = Array.isArray(reply.tracks) ? (reply.tracks as Reply[]) : []
       return { tracks: list.map(toTrack).filter((t) => t.uri !== ''), complete: reply.partial !== true }
+    })
+  }
+
+  createMix(name: string): Promise<Result<{ uri: string; name: string }>> {
+    return attempt(async () => {
+      const reply = await this.withSession('POST', 'spotify_playlist_create', { body: { name } })
+      if (typeof reply.uri !== 'string') throw new Failure('Spotify made no mix.', 'bad_reply')
+      return { uri: reply.uri, name: str(reply.name) || name }
+    })
+  }
+
+  renameMix(mixUri: string, name: string): Promise<Result<null>> {
+    return this.mixChange('spotify_playlist_rename', { playlist: mixUri, name })
+  }
+
+  addToMix(mixUri: string, trackUri: string): Promise<Result<null>> {
+    return this.mixChange('spotify_playlist_add', { playlist: mixUri, uri: trackUri })
+  }
+
+  removeFromMix(mixUri: string, trackUri: string): Promise<Result<null>> {
+    return this.mixChange('spotify_playlist_remove', { playlist: mixUri, uri: trackUri })
+  }
+
+  moveInMix(mixUri: string, from: number, to: number): Promise<Result<null>> {
+    return this.mixChange('spotify_playlist_move', { playlist: mixUri, from, to })
+  }
+
+  /** A change to a mix. The rename / remove / move actions are new on niben: an older niben.no doesn't know them. */
+  private mixChange(action: string, body: Payload): Promise<Result<null>> {
+    return attempt(async () => {
+      try {
+        await this.withSession('POST', action, { body })
+      } catch (e) {
+        if (e instanceof Failure && e.code === 'http_404' && e.message === 'Ukjent handling.') {
+          throw new Failure('niben.no needs an update before mixes can be changed like this.', 'needs_niben_update')
+        }
+        throw e
+      }
+      return null
     })
   }
 
@@ -312,9 +352,39 @@ function fromServerItem(t: Reply): QueueItem {
   return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), ms: typeof t.ms === 'number' ? t.ms : 0, image: strOrNull(t.img) ?? strOrNull(t.album_image), albumUri: strOrNull(t.album_uri) }
 }
 
+function toMix(m: Reply): Mix {
+  return {
+    id: str(m.id),
+    uri: str(m.uri),
+    name: str(m.name),
+    owner: str(m.owner),
+    editable: m.editable === true,
+    image: strOrNull(m.image),
+    thumb: strOrNull(m.thumb),
+    count: typeof m.count === 'number' ? m.count : 0,
+  }
+}
+
+/** Your own mixes first (they can be changed), then the rest; A–Z within each. */
+function yoursFirst(a: Mix, b: Mix): number {
+  return Number(b.editable) - Number(a.editable) || collator.compare(a.name, b.name)
+}
+
 function toTrack(t: Reply): Track {
   const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
-  return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), artistId: strOrNull(t.artist_id), ms: num(t.ms, 0), n: num(t.n, 0), disc: num(t.disc, 1) }
+  return {
+    uri: str(t.uri),
+    name: str(t.name),
+    artist: str(t.artist),
+    artistId: strOrNull(t.artist_id),
+    album: strOrNull(t.album),
+    albumUri: strOrNull(t.album_uri),
+    image: strOrNull(t.img),
+    added: typeof t.added === 'number' ? t.added : null,
+    ms: num(t.ms, 0),
+    n: num(t.n, 0),
+    disc: num(t.disc, 1),
+  }
 }
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })

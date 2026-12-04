@@ -36,3 +36,11 @@ export function fileIntoBins(albums: readonly Album[]): { letter: string; albums
   }
   return [...bins].map(([letter, list]) => ({ letter, albums: list }))
 }
+
+/** When a song was added to a mix, the way Spotify says it: "today", "3 days ago", then "4 Jan 2025". */
+export function dayAdded(unixSeconds: number, now: number = Date.now()): string {
+  const days = Math.floor((now - unixSeconds * 1000) / 86_400_000)
+  if (days < 1) return 'today'
+  if (days < 7) return days === 1 ? 'yesterday' : `${days} days ago`
+  return new Date(unixSeconds * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}

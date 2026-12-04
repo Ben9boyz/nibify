@@ -5,7 +5,7 @@
   import type { Track } from '@shared/types'
   import Cover from './Cover.svelte'
   import { player } from '../lib/player.svelte'
-  import { albumByUri, tracksFor } from '../lib/library.svelte'
+  import { albumByUri, mixByUri, tracksFor } from '../lib/library.svelte'
   import { clearQueue, jumpTo, moveInQueue, queue, removeFromQueue, removeQueued, toggleQueue } from '../lib/queue.svelte'
   import { clock } from '../lib/format'
   import { menuKey, openMenu, type MenuSong } from '../lib/menu.svelte'
@@ -42,9 +42,10 @@
   const contextUri = $derived(player.context ?? player.track?.albumUri ?? null)
   $effect(() => {
     const uri = contextUri
-    const id = uri?.startsWith('spotify:album:') ? uri.split(':')[2] : undefined
-    if (!uri || !id || albumTracks?.uri === uri) return
-    void tracksFor(id).then((r) => {
+    const [, kind, id] = uri?.split(':') ?? []
+    const source = kind === 'album' ? 'album' : kind === 'playlist' ? 'playlist' : null
+    if (!uri || !id || !source || albumTracks?.uri === uri) return
+    void tracksFor(source, id).then((r) => {
       if (r.ok && contextUri === uri) albumTracks = { uri, list: r.value.tracks }
     })
   })
@@ -58,7 +59,7 @@
     const upcoming = player.nextUris.map((u) => list.findIndex((x) => x.uri === u)).find((i) => i >= 0)
     return upcoming === undefined ? [] : list.slice(upcoming, upcoming + 8)
   })
-  const contextName = $derived(contextUri ? (albumByUri(contextUri)?.name ?? player.track?.album ?? '') : '')
+  const contextName = $derived(contextUri ? (albumByUri(contextUri)?.name ?? mixByUri(contextUri)?.name ?? player.track?.album ?? '') : '')
 
   // dragging: which row is lifted, and where it would land
   let dragging = $state<number | null>(null)

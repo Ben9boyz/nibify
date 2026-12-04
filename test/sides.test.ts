@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { toSides, whereOnRecord } from '../src/renderer/src/lib/sides'
 
-const t = (n: number, ms: number, disc = 1) => ({ uri: `spotify:track:${String(n).padStart(10, 'x')}${disc}`, name: `Song ${n}`, artist: 'A', artistId: null, ms, n, disc })
+const t = (n: number, ms: number, disc = 1) => ({ uri: `spotify:track:${String(n).padStart(10, 'x')}${disc}`, name: `Song ${n}`, artist: 'A', artistId: null, album: null, albumUri: null, image: null, added: null, ms, n, disc })
 const names = (sides: ReturnType<typeof toSides>) => sides.map((s) => `${s.label}:${s.tracks.map((x) => x.n).join(',')}`)
 
 describe('toSides', () => {

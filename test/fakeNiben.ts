@@ -14,11 +14,23 @@ export interface FakeAlbum {
   thumb: string | null
 }
 
+export interface FakeMix {
+  id: string
+  uri: string
+  name: string
+  owner: string
+  editable: boolean
+  image: string | null
+  thumb: string | null
+  count: number
+}
+
 export interface FakeNibenOptions {
   ownerPassword?: string
   users?: Record<string, string>
   /** the logged-in user's (kari's) saved albums */
   albums?: FakeAlbum[]
+  mixes?: FakeMix[]
   /** the site owner's saved albums: what api.php shows when it falls back to the owner's room */
   ownerAlbums?: FakeAlbum[]
   spotifyConnected?: boolean
@@ -44,6 +56,10 @@ export class FakeNiben {
   private lastSent: { uri: string; after: string; t: number } | null = null
   /** a listening lock (Intentional mode): seeking and skipping are refused with 423 until then */
   lockedUntil = 0
+  /** what was asked of playlists, in order */
+  readonly mixChanges: Record<string, unknown>[] = []
+  /** a niben.no from before playlists could be renamed, trimmed or reordered */
+  oldNiben = false
   loginAttempts = 0
   private next = 1
   private opts: Required<FakeNibenOptions>
@@ -53,6 +69,7 @@ export class FakeNiben {
       ownerPassword: 'owner-pw',
       users: { kari: 'kari-pw' },
       albums: [],
+      mixes: sampleMixes,
       ownerAlbums: [{ id: '0000000000ownerowner', uri: 'spotify:album:0000000000ownerowner', name: "The owner's record", artist: 'Owner', year: '2000', image: null, thumb: null }],
       spotifyConnected: true,
       streaming: true,
@@ -131,7 +148,7 @@ export class FakeNiben {
         // like room_resolve(): the session's own room, else the owner's (room 1)
         const room = session?.uid ?? 1
         if (!this.opts.spotifyConnected) return json({ room, configured: true, connected: false })
-        return json({ room, configured: true, connected: true, albums: room === 1 ? this.opts.ownerAlbums : this.opts.albums, playlists: [] })
+        return json({ room, configured: true, connected: true, albums: room === 1 ? this.opts.ownerAlbums : this.opts.albums, playlists: room === 1 ? [] : this.opts.mixes })
       }
       case 'spotify_token': {
         if (!post) return fail('Bruk POST.', 405)
@@ -177,6 +194,29 @@ export class FakeNiben {
         else if (!this.opts.albums.some((a) => a.uri === uri)) this.opts.albums = [...this.opts.albums, { id: m[1]!, uri, name: 'A saved one', artist: 'Someone New', year: '2020', image: null, thumb: null }]
         return json({ ok: true })
       }
+      case 'spotify_playlist_create':
+      case 'spotify_playlist_add':
+      case 'spotify_playlist_rename':
+      case 'spotify_playlist_remove':
+      case 'spotify_playlist_move': {
+        if (!post) return fail('Bruk POST.', 405)
+        if (this.oldNiben && action !== 'spotify_playlist_create' && action !== 'spotify_playlist_add') return fail('Ukjent handling.', 404)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        this.mixChanges.push({ action, ...body })
+        if (action === 'spotify_playlist_create') {
+          const name = String(body?.name ?? '').trim()
+          if (!name) return fail('Gi spillelisten et navn.')
+          const id = `newmix${String(this.mixChanges.length).padStart(14, '0')}`
+          this.opts.mixes = [...this.opts.mixes, { id, uri: `spotify:playlist:${id}`, name, owner: 'kari', editable: true, image: null, thumb: null, count: 0 }]
+          return json({ ok: true, uri: `spotify:playlist:${id}`, name })
+        }
+        if (action === 'spotify_playlist_rename') {
+          const m = this.opts.mixes.find((x) => x.uri === body?.playlist)
+          if (m) m.name = String(body?.name)
+        }
+        return json({ ok: true })
+      }
       case 'myqueue_get': {
         const s = requireUser()
         if (s instanceof Response) return s
@@ -208,7 +248,15 @@ export class FakeNiben {
       case 'spotify_tracks': {
         // like api.php: anyone may ask, but outside your own room only albums in that room's library are known
         const id = url.searchParams.get('id') ?? ''
-        if (url.searchParams.get('type') !== 'album' || !/^[A-Za-z0-9]{2,40}$/.test(id)) return fail('Ugyldig forespørsel.')
+        const type = url.searchParams.get('type')
+        if ((type !== 'album' && type !== 'playlist') || !/^[A-Za-z0-9]{2,40}$/.test(id)) return fail('Ugyldig forespørsel.')
+        if (type === 'playlist') {
+          if (!this.opts.mixes.some((m) => m.id === id)) return fail('Ukjent spilleliste.', 404)
+          // a mix of Blue's songs, as api.php passes them on (with album and the date each was added)
+          return json({
+            tracks: sampleTracks('1111111111aaaaaaaaaa').map((t, i) => ({ ...t, album: 'Blue', album_uri: 'spotify:album:1111111111aaaaaaaaaa', img: null, added: 1735732800 + i * 86400 })),
+          })
+        }
         const room = session?.uid ?? 1
         const known = (room === 1 ? this.opts.ownerAlbums : this.opts.albums).some((a) => a.id === id)
         if (!known) return fail('Ukjent album.', 404)
@@ -243,3 +291,9 @@ export function sampleTracks(albumId: string) {
     img: null,
   }))
 }
+
+export const sampleMixes: FakeMix[] = [
+  { id: '9999999999mixmixmixx', uri: 'spotify:playlist:9999999999mixmixmixx', name: 'Sunday', owner: 'kari', editable: true, image: null, thumb: null, count: 6 },
+  { id: '8888888888theirsthei', uri: 'spotify:playlist:8888888888theirsthei', name: 'Their hits', owner: 'Spotify', editable: false, image: null, thumb: null, count: 50 },
+  { id: '7777777777roadtripro', uri: 'spotify:playlist:7777777777roadtripro', name: 'Road trip', owner: 'kari', editable: true, image: null, thumb: null, count: 12 },
+]

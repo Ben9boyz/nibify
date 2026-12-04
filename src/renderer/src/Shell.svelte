@@ -15,6 +15,8 @@
   import SongMenu from './parts/SongMenu.svelte'
   import Toast from './parts/Toast.svelte'
   import ArtistView from './views/Artist.svelte'
+  import MixesView from './views/Mixes.svelte'
+  import MixView from './views/Mix.svelte'
   import { resetQueue, startQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
@@ -87,8 +89,10 @@
         {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
       {:else if nav.view.kind === 'artist'}
         {#key `${nav.view.id}|${nav.view.name}`}<ArtistView id={nav.view.id} name={nav.view.name} />{/key}
+      {:else if nav.view.kind === 'mix'}
+        {#key nav.view.id}<MixView id={nav.view.id} />{/key}
       {:else if nav.view.kind === 'mixes'}
-        <Soon title="Mixes" line="Your mixes arrive in a coming update." />
+        <MixesView />
       {:else if nav.view.kind === 'artists'}
         <Soon title="Artists" line="The artists you follow arrive in a coming update." />
       {:else}

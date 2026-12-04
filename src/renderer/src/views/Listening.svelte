@@ -40,7 +40,7 @@
     const uri = player.track?.albumUri
     const id = uri?.split(':')[2]
     if (!uri || !id || tracks?.albumUri === uri) return
-    void tracksFor(id).then((r) => {
+    void tracksFor('album', id).then((r) => {
       if (r.ok && player.track?.albumUri === uri) tracks = { albumUri: uri, list: r.value.tracks }
     })
   })

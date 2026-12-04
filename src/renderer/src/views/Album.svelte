@@ -38,7 +38,7 @@
 
   async function load(): Promise<void> {
     problem = null
-    const r = await tracksFor(id)
+    const r = await tracksFor('album', id)
     if (r.ok) {
       tracks = r.value.tracks
       complete = r.value.complete

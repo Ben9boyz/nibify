@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, crateLetter, fileIntoBins, runtime, shortYear } from '../src/renderer/src/lib/format'
+import { clock, crateLetter, dayAdded, fileIntoBins, runtime, shortYear } from '../src/renderer/src/lib/format'
 
 describe('format', () => {
   it('clock', () => {
@@ -35,5 +35,15 @@ describe('fileIntoBins', () => {
     const letters = bins.map((b) => b.letter)
     expect(new Set(letters).size).toBe(letters.length)
     expect(bins.flatMap((b) => b.albums).length).toBe(3)
+  })
+})
+
+describe('dayAdded', () => {
+  const now = Date.parse('2026-12-04T12:00:00Z')
+  it('says it like Spotify: today, yesterday, n days ago, then the date', () => {
+    expect(dayAdded(now / 1000 - 3600, now)).toBe('today')
+    expect(dayAdded(now / 1000 - 86400 * 1.2, now)).toBe('yesterday')
+    expect(dayAdded(now / 1000 - 86400 * 3.5, now)).toBe('3 days ago')
+    expect(dayAdded(Date.parse('2025-01-04T12:00:00Z') / 1000, now)).toBe('4 Jan 2025')
   })
 })

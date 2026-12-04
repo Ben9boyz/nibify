@@ -7,10 +7,11 @@ export type View =
   | { kind: 'mixes' }
   | { kind: 'artists' }
   | { kind: 'album'; id: string }
+  | { kind: 'mix'; id: string }
   | { kind: 'artist'; id: string | null; name: string }
   | { kind: 'now' }
 
-const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'artist', 'now'])
+const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now'])
 const LIMIT = 100
 
 export type Shelf = 'records' | 'mixes' | 'artists'
@@ -21,7 +22,7 @@ export const SHELVES: { kind: Shelf; label: string }[] = [
 ]
 /** The library shelf a view belongs to (an open album sits on Records). */
 export const shelfOf = (view: View): Shelf =>
-  view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind
+  view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
 
 export interface HistorySnapshot {
   stack: View[]
@@ -31,6 +32,7 @@ export interface HistorySnapshot {
 export const sameView = (a: View, b: View): boolean => {
   if (a.kind !== b.kind) return false
   if (a.kind === 'album' && b.kind === 'album') return a.id === b.id
+  if (a.kind === 'mix' && b.kind === 'mix') return a.id === b.id
   if (a.kind === 'artist' && b.kind === 'artist') return a.id === b.id && a.name === b.name
   return true
 }
@@ -39,7 +41,7 @@ function isView(v: unknown): v is View {
   if (!v || typeof v !== 'object') return false
   const kind = (v as { kind?: unknown }).kind
   if (typeof kind !== 'string' || !KINDS.has(kind)) return false
-  if (kind === 'album') return typeof (v as { id?: unknown }).id === 'string'
+  if (kind === 'album' || kind === 'mix') return typeof (v as { id?: unknown }).id === 'string'
   if (kind === 'artist') {
     const a = v as { id?: unknown; name?: unknown }
     return typeof a.name === 'string' && (a.id === null || typeof a.id === 'string')

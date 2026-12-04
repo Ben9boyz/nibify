@@ -100,16 +100,16 @@ describe('albums', () => {
   it('lists the saved albums A–Z by artist, ignoring a leading "The"', async () => {
     const { client } = setup()
     await client.login('kari', 'kari-pw')
-    const r = await client.albums()
-    expect(r.ok && r.value.map((a) => a.artist)).toEqual(['The Beatles', 'Joni Mitchell', 'Miles Davis'])
+    const r = await client.library()
+    expect(r.ok && r.value.albums.map((a) => a.artist)).toEqual(['The Beatles', 'Joni Mitchell', 'Miles Davis'])
   })
 
   it("never shows the owner's albums after the session lapsed: logs in again and lists your own", async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
     server.expireSessions()
-    const r = await client.albums()
-    expect(r.ok && r.value.map((a) => a.name)).toEqual(['Abbey Road', 'Blue', 'Kind of Blue'])
+    const r = await client.library()
+    expect(r.ok && r.value.albums.map((a) => a.name)).toEqual(['Abbey Road', 'Blue', 'Kind of Blue'])
     expect(server.loginAttempts).toBe(2)
   })
 
@@ -118,13 +118,13 @@ describe('albums', () => {
     await client.login('kari', 'kari-pw')
     server.expireSessions()
     server.setPassword('kari', 'changed-on-niben.no')
-    expect(await client.albums()).toMatchObject({ ok: false, code: 'session_lost' })
+    expect(await client.library()).toMatchObject({ ok: false, code: 'session_lost' })
   })
 
   it('says so when the niben account has no Spotify connected', async () => {
     const { client } = setup({ spotifyConnected: false })
     await client.login('kari', 'kari-pw')
-    expect(await client.albums()).toMatchObject({ ok: false, code: 'spotify_not_connected' })
+    expect(await client.library()).toMatchObject({ ok: false, code: 'spotify_not_connected' })
   })
 })
 
@@ -132,31 +132,31 @@ describe('album songs', () => {
   it("lists an album's songs with their numbers and lengths", async () => {
     const { client } = setup()
     await client.login('kari', 'kari-pw')
-    const r = await client.albumTracks('1111111111aaaaaaaaaa')
+    const r = await client.tracks('album', '1111111111aaaaaaaaaa')
     expect(r.ok && r.value.complete).toBe(true)
     expect(r.ok && r.value.tracks.length).toBe(6)
-    expect(r.ok && r.value.tracks[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', artistId: 'artist0000someone01', ms: 181000, n: 1, disc: 1 })
+    expect(r.ok && r.value.tracks[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', artistId: 'artist0000someone01', album: null, albumUri: null, image: null, added: null, ms: 181000, n: 1, disc: 1 })
   })
 
   it("reports a failed load as a failure, though api.php answers it with HTTP 200", async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
     server.trackTrouble.set('1111111111aaaaaaaaaa', 'error')
-    expect(await client.albumTracks('1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'tracks_unavailable' })
+    expect(await client.tracks('album', '1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'tracks_unavailable' })
   })
 
   it('says so when Spotify hides an album (not available where you are)', async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
     server.trackTrouble.set('1111111111aaaaaaaaaa', 'hidden')
-    expect(await client.albumTracks('1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'album_hidden' })
+    expect(await client.tracks('album', '1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'album_hidden' })
   })
 
   it('marks a list that only came back in part as incomplete', async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
     server.trackTrouble.set('1111111111aaaaaaaaaa', 'partial')
-    const r = await client.albumTracks('1111111111aaaaaaaaaa')
+    const r = await client.tracks('album', '1111111111aaaaaaaaaa')
     expect(r.ok && r.value).toMatchObject({ complete: false })
     expect(r.ok && r.value.tracks.length).toBe(2)
   })
@@ -165,14 +165,14 @@ describe('album songs', () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
     server.expireSessions()
-    expect((await client.albumTracks('1111111111aaaaaaaaaa')).ok).toBe(true)
+    expect((await client.tracks('album', '1111111111aaaaaaaaaa')).ok).toBe(true)
     expect(server.loginAttempts).toBe(2)
   })
 
   it('a 404 for an album that really is unknown is passed on, without logging in again', async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
-    expect(await client.albumTracks('9999999999nosuchalbum')).toMatchObject({ ok: false, code: 'http_404' })
+    expect(await client.tracks('album', '9999999999nosuchalbum')).toMatchObject({ ok: false, code: 'http_404' })
     expect(server.loginAttempts).toBe(1)
   })
 })
@@ -242,22 +242,66 @@ describe('shuffle and repeat', () => {
   })
 })
 
+describe('mixes (Spotify playlists)', () => {
+  const MIX = 'spotify:playlist:9999999999mixmixmixx'
+
+  it('come with the library: mine first (editable), A–Z', async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.library()
+    expect(r.ok && r.value.mixes.map((m) => `${m.name}:${m.editable}`)).toEqual(['Road trip:true', 'Sunday:true', 'Their hits:false'])
+  })
+
+  it("list their songs with album, cover and the date each was added", async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.tracks('playlist', '9999999999mixmixmixx')
+    expect(r.ok && r.value.tracks[0]).toMatchObject({ name: 'Song 1', album: 'Blue', albumUri: 'spotify:album:1111111111aaaaaaaaaa', added: 1735732800 })
+  })
+
+  it('a new mix, renamed, filled, trimmed and reordered', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    const made = await client.createMix('New mix')
+    expect(made).toMatchObject({ ok: true, value: { name: 'New mix' } })
+    const uri = made.ok ? made.value.uri : ''
+    expect((await client.renameMix(uri, 'Night drive')).ok).toBe(true)
+    expect((await client.addToMix(uri, 'spotify:track:1111111111aaaaaa0002')).ok).toBe(true)
+    expect((await client.removeFromMix(MIX, 'spotify:track:1111111111aaaaaa0001')).ok).toBe(true)
+    expect((await client.moveInMix(MIX, 0, 2)).ok).toBe(true)
+    expect(server.mixChanges).toEqual([
+      { action: 'spotify_playlist_create', name: 'New mix' },
+      { action: 'spotify_playlist_rename', playlist: uri, name: 'Night drive' },
+      { action: 'spotify_playlist_add', playlist: uri, uri: 'spotify:track:1111111111aaaaaa0002' },
+      { action: 'spotify_playlist_remove', playlist: MIX, uri: 'spotify:track:1111111111aaaaaa0001' },
+      { action: 'spotify_playlist_move', playlist: MIX, from: 0, to: 2 },
+    ])
+  })
+
+  it('says plainly when niben.no is too old to change mixes', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.oldNiben = true
+    expect(await client.renameMix(MIX, 'x')).toMatchObject({ ok: false, code: 'needs_niben_update' })
+  })
+})
+
 describe('saving albums', () => {
   it('saves and removes an album, and the library follows', async () => {
     const { client } = setup()
     await client.login('kari', 'kari-pw')
     expect(await client.setAlbumSaved('spotify:album:3333333333cccccccccc', false)).toEqual({ ok: true, value: null })
-    let r = await client.albums()
-    expect(r.ok && r.value.map((a) => a.name)).toEqual(['Abbey Road', 'Blue'])
+    let r = await client.library()
+    expect(r.ok && r.value.albums.map((a) => a.name)).toEqual(['Abbey Road', 'Blue'])
     await client.setAlbumSaved('spotify:album:3333333333cccccccccc', true)
-    r = await client.albums()
-    expect(r.ok && r.value.length).toBe(3)
+    r = await client.library()
+    expect(r.ok && r.value.albums.length).toBe(3)
   })
 
   it("keeps the artist's id with albums and songs (for Go to artist)", async () => {
     const { client } = setup()
     await client.login('kari', 'kari-pw')
-    const r = await client.albumTracks('1111111111aaaaaaaaaa')
+    const r = await client.tracks('album', '1111111111aaaaaaaaaa')
     expect(r.ok && r.value.tracks[0]?.artistId).toBe('artist0000someone01')
   })
 })
@@ -308,12 +352,12 @@ describe('seeking and skipping', () => {
 describe('when the server misbehaves', () => {
   it('turns a non-JSON reply into a readable error', async () => {
     const client = new NibenClient({ base: BASE, store: memoryStore(), fetch: async () => new Response('<h1>Bad gateway</h1>', { status: 502 }) })
-    expect(await client.albums()).toEqual({ ok: false, error: 'The niben server gave an unexpected answer (HTTP 502).', code: 'bad_reply' })
+    expect(await client.library()).toEqual({ ok: false, error: 'The niben server gave an unexpected answer (HTTP 502).', code: 'bad_reply' })
   })
 
   it('reports being offline', async () => {
     const client = new NibenClient({ base: BASE, store: memoryStore(), fetch: async () => { throw new TypeError('fetch failed') } })
-    expect(await client.albums()).toEqual({ ok: false, error: "Can't reach the niben server. Check your connection.", code: 'offline' })
+    expect(await client.library()).toEqual({ ok: false, error: "Can't reach the niben server. Check your connection.", code: 'offline' })
   })
 })
 
@@ -325,6 +369,6 @@ describe('a server that never answers', () => {
       timeoutMs: 50,
       fetch: (_input, init) => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
     })
-    expect(await client.albums()).toEqual({ ok: false, error: 'niben took too long to answer. Try again.', code: 'timeout' })
+    expect(await client.library()).toEqual({ ok: false, error: 'niben took too long to answer. Try again.', code: 'timeout' })
   })
 })
