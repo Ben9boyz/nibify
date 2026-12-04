@@ -8,7 +8,7 @@
   import { albumById, library, loadLibrary, tracksFor } from '../lib/library.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
-  import { addToQueue } from '../lib/queue.svelte'
+  import { addToQueue, toQueueItem } from '../lib/queue.svelte'
   import { clock, runtime } from '../lib/format'
 
   let { id }: { id: string } = $props()
@@ -41,12 +41,16 @@
   }
 
   let queuedNote = $state<string | null>(null)
+  let noteTimer: ReturnType<typeof setTimeout> | undefined
   function queueAll(): void {
     if (!album || !tracks) return
-    addToQueue(tracks.map((t) => ({ uri: t.uri, name: t.name, artist: t.artist, ms: t.ms, image: album!.thumb ?? album!.image, albumUri: album!.uri })))
+    const a = album
+    addToQueue(tracks.map((t) => toQueueItem(t, a)))
     queuedNote = `Added ${tracks.length} songs to the queue`
-    setTimeout(() => (queuedNote = null), 3000)
+    clearTimeout(noteTimer)
+    noteTimer = setTimeout(() => (queuedNote = null), 3000)
   }
+  $effect(() => () => clearTimeout(noteTimer))
 
   function playFrom(t: Track): void {
     if (album) void playRecord(album.uri, t.uri)

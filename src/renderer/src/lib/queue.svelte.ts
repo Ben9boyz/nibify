@@ -1,135 +1,221 @@
-// The queue as the window uses it: nibify's own list (lib/queue.ts), kept between launches, watching what
-// Spotify plays: it hands the next song over shortly before the current one ends, and notes what has played.
+// The queue as the window uses it. The list is the one on the niben server (loaded at login and whenever the
+// window comes back into view, saved shortly after each change). A driver, started at login and stopped at
+// logout, watches Spotify: shortly before a song ends it hands the next queued song over (once: myqueue_send),
+// and a sent song that starts playing leaves the queue. See docs/adr/0002 and lib/queue.ts for the rules.
 import { untrack } from 'svelte'
-import { Queue, type QueueEntry, type QueueItem } from './queue'
+import type { Album, QueueItem, Track } from '@shared/types'
+import { Queue, type QueueEntry, type Sent } from './queue'
 import { player, positionNow, nextTrack as spotifyNext, type NowPlaying } from './player.svelte'
 
-const KEY = 'nibify:queue'
-/** how long before a song ends the next queued one is handed to Spotify */
-const HANDOFF_MS = 10_000
+/** how long before a song ends the next queued song is handed to Spotify */
+const LEAD_MS = 15_000
+/** after a refused hand-off, wait this long before trying again */
+const RETRY_MS = 20_000
+const SENT_KEY = 'nibify:queue-sent'
+const PLAYED_KEY = 'nibify:played'
 const PLAYED_KEPT = 30
 
-function load(): Queue {
-  try {
-    return Queue.restore(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
-  } catch {
-    return new Queue()
-  }
-}
-
-const q = load()
+let q = new Queue()
 
 export const queue = $state({
-  items: q.items,
-  handed: q.handed as QueueEntry | null,
+  items: [] as QueueEntry[],
+  /** how many songs at the front are fixed (the one on its way) */
+  fixed: 0,
   /** recently played, newest first */
-  played: [] as NowPlaying[],
+  played: readPlayed(),
   open: false,
   error: null as string | null,
+  /** read out to screen readers when something moves */
+  said: '',
 })
 
-function sync(): void {
-  queue.items = q.items
-  queue.handed = q.handed
+function readPlayed(): NowPlaying[] {
   try {
-    localStorage.setItem(KEY, JSON.stringify(q.snapshot()))
+    const v = JSON.parse(localStorage.getItem(PLAYED_KEY) ?? '[]') as unknown
+    return Array.isArray(v) ? (v as NowPlaying[]).slice(0, PLAYED_KEPT) : []
   } catch {
-    // (no storage: the queue just won't outlive this run)
+    return []
   }
 }
 
-export function addToQueue(items: QueueItem[]): void {
-  q.add(items)
-  sync()
-}
-
-export function playNext(items: QueueItem[]): void {
-  q.playNext(items)
-  sync()
-}
-
-export function moveInQueue(from: number, to: number): void {
-  q.move(from, to)
-  sync()
-}
-
-export function removeFromQueue(index: number): void {
-  q.remove(index)
-  sync()
-}
-
-export function clearQueue(): void {
-  q.clear()
-  sync()
-}
-
-/** Hand the first queued song to Spotify, if none is on its way. A refusal puts it back. */
-async function handOff(): Promise<boolean> {
-  const entry = q.handOff()
-  sync()
-  if (!entry) return q.handed !== null
-  const r = await window.nibify.enqueue(entry.uri)
-  if (!r.ok) {
-    if (q.handed?.key === entry.key) q.handed = null
-    queue.error = r.error
-    sync()
-    return false
+function remember(key: string, value: unknown): void {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // (no storage: just not remembered)
   }
-  return true
 }
 
-/** Next: the queue comes first, then the album or mix. */
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+let editedAt = 0
+
+/** Show what changed, and (for edits) save the list to niben a moment later. */
+function show(save = false): void {
+  queue.items = q.items
+  queue.fixed = q.fixedCount
+  remember(SENT_KEY, q.sent)
+  if (!save) return
+  editedAt = Date.now()
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    const items: QueueItem[] = q.items.map((e) => ({ uri: e.uri, name: e.name, artist: e.artist, ms: e.ms, image: e.image, albumUri: e.albumUri }))
+    void window.nibify.queueSet(items).then((r) => {
+      if (!r.ok) queue.error = r.error
+    })
+  }, 500)
+}
+
+/** Change the list, then show and save it. */
+function edit(change: (q: Queue) => void, said = ''): void {
+  change(q)
+  queue.said = said
+  show(true)
+}
+
+export const addToQueue = (items: QueueItem[]): void => edit((q) => q.add(items), `Added ${items.length} to the queue`)
+export const playNext = (items: QueueItem[]): void => edit((q) => q.playNext(items), `${items.length} to play next`)
+export const moveInQueue = (from: number, to: number): void =>
+  edit((q) => q.move(from, to), `${q.items[from]?.name ?? 'Song'} moved to place ${Math.max(q.fixedCount, Math.min(to, q.items.length - 1)) + 1}`)
+export const removeFromQueue = (index: number): void => edit((q) => q.remove(index), `${q.items[index]?.name ?? 'Song'} removed`)
+export const clearQueue = (): void => edit((q) => q.clear(), 'Queue cleared')
+
+// ── handing songs to Spotify ──
+
+let sending: Promise<boolean> | null = null
+let retryAt = 0
+
+/** Hand the first queued song to Spotify, unless one is on its way already. Resolves true once it is. */
+function sendNext(): Promise<boolean> {
+  if (q.sent) return Promise.resolve(true)
+  if (sending) return sending
+  const head = q.nextToSend()
+  if (!head || Date.now() < retryAt) return Promise.resolve(false)
+  const after = player.track?.uri ?? ''
+  sending = window.nibify.queueSend(head.uri, after).then((r) => {
+    sending = null
+    if (!r.ok) {
+      retryAt = Date.now() + RETRY_MS
+      queue.error = r.error
+      return false
+    }
+    queue.error = null
+    if (q.items[0]?.key === head.key) q.sent = { uri: head.uri, after: after || null, at: Date.now() }
+    show()
+    return true
+  })
+  return sending
+}
+
+/** Next: the queue comes first (waiting for its song to be on its way), then the album or mix. */
 export async function next(): Promise<void> {
-  if (q.items.length > 0 && !(await handOff())) return
+  if (q.items.length > 0) await sendNext()
   spotifyNext()
 }
 
-/** Play a queued song now: the ones before it leave the queue. */
+/** Play a queued song now. Nothing changes until Spotify has it; then the songs before it leave the queue. */
 export async function jumpTo(index: number): Promise<void> {
-  const entry = q.jumpTo(index)
-  sync()
-  if (!entry) return
-  const r = await window.nibify.enqueue(entry.uri)
-  if (!r.ok) {
-    q.handed = null
-    queue.error = r.error
-    sync()
+  if (!q.canJump(index)) {
+    queue.said = q.sent ? 'A song is already on its way: wait for it to start' : ''
     return
   }
+  const target = q.items[index]!
+  const after = player.track?.uri ?? ''
+  const r = await window.nibify.queueSend(target.uri, after)
+  if (!r.ok) {
+    queue.error = r.error
+    return
+  }
+  const sent: Sent = { uri: target.uri, after: after || null, at: Date.now() }
+  edit((q) => q.jumped(target.key, sent), `Playing ${target.name} next`)
   spotifyNext()
 }
+
+/** An album's song as a queue entry. */
+export const toQueueItem = (t: Track, album: Album): QueueItem => ({
+  uri: t.uri,
+  name: t.name,
+  artist: t.artist,
+  ms: t.ms,
+  image: album.thumb ?? album.image,
+  albumUri: album.uri,
+})
 
 export function toggleQueue(open = !queue.open): void {
   queue.open = open
 }
 
-/** Logging out: the next account starts with an empty queue. */
-export function resetQueue(): void {
-  q.items = []
-  q.handed = null
-  queue.played = []
-  queue.open = false
-  last = null
-  sync()
+// ── the driver: runs while someone is logged in ──
+
+let lastTrack: NowPlaying | null = null
+
+function drive(): void {
+  const t = player.track
+  // a new song: the one before goes on Recently played
+  if (t && t.uri !== lastTrack?.uri) {
+    if (lastTrack) {
+      queue.played = [lastTrack, ...queue.played].slice(0, PLAYED_KEPT)
+      remember(PLAYED_KEY, queue.played)
+    }
+    lastTrack = t
+  }
+  const now = Date.now()
+  const pos = t ? positionNow(performance.now()) : 0
+  if (q.observe(t?.uri ?? null, pos, now) || (t?.listedUri && q.observe(t.listedUri, pos, now))) show(true)
+  if (!t || player.paused || player.clock.durationMs <= 0 || q.items.length === 0) return
+  if (player.clock.durationMs - pos <= LEAD_MS) void sendNext()
 }
 
-// Watch Spotify: a song that starts leaves the queue if it was first; the one before goes on Recently played.
-let last: NowPlaying | null = null
-$effect.root(() => {
-  $effect(() => {
-    const now = player.track
-    untrack(() => {
-      if (!now || now.uri === last?.uri) return
-      if (last) queue.played = [last, ...queue.played.filter((p) => p.uri !== last!.uri)].slice(0, PLAYED_KEPT)
-      last = now
-      if (q.started(now.uri) || (now.listedUri !== null && q.started(now.listedUri))) sync()
+async function load(): Promise<void> {
+  if (Date.now() - editedAt < 3000) return // (what was just edited here wins over a slow answer)
+  const r = await window.nibify.queueGet()
+  if (!r.ok) return
+  let sent: unknown = null
+  try {
+    sent = JSON.parse(localStorage.getItem(SENT_KEY) ?? 'null')
+  } catch {
+    // (no storage)
+  }
+  q = Queue.restore(r.value, sent, Date.now())
+  show()
+}
+
+/** Start at login: load the queue, and watch Spotify. Returns the stop for logout. */
+export function startQueue(): () => void {
+  void load()
+  const timer = setInterval(drive, 1000)
+  const stopEffect = $effect.root(() => {
+    $effect(() => {
+      void player.track
+      void player.clock
+      untrack(drive) // (drive reads and writes the queue: only Spotify's reports should set it off)
     })
   })
-})
+  // another device may have changed the queue meanwhile
+  const onVisible = (): void => {
+    if (!document.hidden) void load()
+  }
+  document.addEventListener('visibilitychange', onVisible)
+  return () => {
+    clearInterval(timer)
+    stopEffect()
+    document.removeEventListener('visibilitychange', onVisible)
+  }
+}
 
-// Near the end of each song, hand the next queued one over (checked once a second while something plays).
-setInterval(() => {
-  if (player.paused || !player.track || q.items.length === 0 || q.handed) return
-  const left = player.clock.durationMs - positionNow(performance.now())
-  if (player.clock.durationMs > 0 && left <= HANDOFF_MS) void handOff()
-}, 1000)
+/** Logging out: the next account starts clean. */
+export function resetQueue(): void {
+  clearTimeout(saveTimer)
+  q = new Queue()
+  sending = null
+  retryAt = 0
+  lastTrack = null
+  queue.played = []
+  queue.open = false
+  queue.error = null
+  queue.said = ''
+  remember(PLAYED_KEY, null)
+  remember(SENT_KEY, null)
+  queue.items = []
+  queue.fixed = 0
+}

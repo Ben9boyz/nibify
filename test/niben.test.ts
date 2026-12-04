@@ -243,11 +243,22 @@ describe('shuffle and repeat', () => {
 })
 
 describe('the queue', () => {
-  it("hands a song to Spotify's queue", async () => {
+  const item = { uri: 'spotify:track:1111111111aaaaaa0002', name: 'Song 2', artist: 'Joni Mitchell', ms: 182000, image: 'https://i/x.jpg', albumUri: 'spotify:album:1111111111aaaaaaaaaa' }
+
+  it('keeps the queue on niben, in its own field names, and reads it back', async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
-    expect(await client.enqueue('spotify:track:1111111111aaaaaa0002')).toEqual({ ok: true, value: null })
-    expect(server.enqueued).toEqual(['spotify:track:1111111111aaaaaa0002'])
+    expect(await client.queueSet([item])).toEqual({ ok: true, value: null })
+    expect(server.myQueue).toEqual([{ uri: item.uri, name: 'Song 2', artist: 'Joni Mitchell', ms: 182000, img: 'https://i/x.jpg', album_image: 'https://i/x.jpg', album_uri: item.albumUri }])
+    expect(await client.queueGet()).toEqual({ ok: true, value: [item] })
+  })
+
+  it('hands a song to Spotify once, however many devices ask', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect(await client.queueSend(item.uri, 'spotify:track:1111111111aaaaaa0001')).toEqual({ ok: true, value: { already: false } })
+    expect(await client.queueSend(item.uri, 'spotify:track:1111111111aaaaaa0001')).toEqual({ ok: true, value: { already: true } })
+    expect(server.enqueued).toEqual([item.uri])
   })
 })
 

@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The queue drawer, sliding in from the right: what played (above), what's playing, your queue, and what comes
-  // after it from the album that's on. Drag queued songs to reorder them (or Alt+↑/↓), × or Delete removes one,
-  // double-click plays one now.
+  // The queue drawer, a side panel sliding in from the right: what played (above), what's playing, your queue, and
+  // what comes after it from the album that's on. Drag queued songs to reorder them (or Alt+↑/↓ on one), × or
+  // Delete removes one, double-click or Enter plays one now. Changes are read out to screen readers.
   import type { Track } from '@shared/types'
   import Cover from './Cover.svelte'
   import { player } from '../lib/player.svelte'
@@ -34,11 +34,15 @@
       if (r.ok && contextUri === uri) albumTracks = { uri, list: r.value.tracks }
     })
   })
+  // (while a queued song plays, it isn't on the album: then go from Spotify's next song that is)
   const nextFrom = $derived.by(() => {
     const t = player.track
     if (!t || !albumTracks || albumTracks.uri !== contextUri) return []
-    const at = albumTracks.list.findIndex((x) => x.uri === t.uri || x.uri === t.listedUri)
-    return at < 0 ? [] : albumTracks.list.slice(at + 1, at + 9)
+    const list = albumTracks.list
+    const at = list.findIndex((x) => x.uri === t.uri || x.uri === t.listedUri)
+    if (at >= 0) return list.slice(at + 1, at + 9)
+    const upcoming = player.nextUris.map((u) => list.findIndex((x) => x.uri === u)).find((i) => i >= 0)
+    return upcoming === undefined ? [] : list.slice(upcoming, upcoming + 8)
   })
   const contextName = $derived(contextUri ? (albumByUri(contextUri)?.name ?? player.track?.album ?? '') : '')
 
@@ -72,7 +76,7 @@
   }
 
   function focusRow(i: number): void {
-    queueMicrotask(() => panel?.querySelectorAll<HTMLElement>('.queued .row')[i]?.focus())
+    queueMicrotask(() => panel?.querySelectorAll<HTMLElement>('.queued .song')[i]?.focus())
   }
 
   // Esc closes the open drawer wherever the focus is (a removed button can leave it on the page)
@@ -83,10 +87,9 @@
 
 <svelte:window {onkeydown} />
 
-{#if queue.open}
-  <button class="scrim" onclick={() => toggleQueue(false)} aria-label="Close the queue" tabindex="-1"></button>
-{/if}
-<aside class="drawer" class:open={queue.open} aria-label="Queue" aria-hidden={!queue.open} inert={!queue.open} bind:this={panel} tabindex="-1">
+<aside class="drawer" class:open={queue.open} aria-label="Queue" inert={!queue.open} bind:this={panel} tabindex="-1">
+  <p class="visually-hidden" id="queue-keys">Enter plays it now. Alt and the arrow keys move it. Delete removes it.</p>
+  <p class="visually-hidden" aria-live="polite">{queue.said}</p>
   <header>
     <h2>Queue</h2>
     <button class="x" onclick={() => toggleQueue(false)} aria-label="Close the queue">×</button>
@@ -122,29 +125,26 @@
     <section class="queued">
       <div class="head">
         <h3>Next in queue</h3>
-        {#if queue.items.length > (queue.handed ? 1 : 0)}<button class="clear" onclick={clearQueue}>Clear</button>{/if}
+        {#if queue.items.length > queue.fixed}<button class="clear" onclick={clearQueue}>Clear</button>{/if}
       </div>
       {#if queue.items.length === 0}
         <p class="quiet">Your queue is empty. Add songs with <b>Add to queue</b> on an album.</p>
       {:else}
-        <ol role="listbox" aria-label="Next in queue">
+        <ol aria-label="Next in queue">
           {#each queue.items as item, i (item.key)}
-            {@const fixed = queue.handed?.key === item.key}
+            {@const fixed = i < queue.fixed}
             <li
               class="row"
               class:fixed
               class:lifted={dragging === i}
               class:over={over === i && dragging !== i}
-              role="option"
-              aria-selected="false"
-              tabindex="0"
               draggable={!fixed}
               ondragstart={(e) => {
                 dragging = i
                 e.dataTransfer?.setData('text/plain', item.uri)
               }}
               ondragover={(e) => {
-                if (dragging === null || (queue.handed && i === 0)) return
+                if (dragging === null || i < queue.fixed) return
                 e.preventDefault()
                 over = i
               }}
@@ -157,19 +157,24 @@
                 dragging = null
                 over = null
               }}
-              ondblclick={() => jumpTo(i)}
-              onkeydown={(e) => onrowkey(e, i)}
-              aria-label="{item.name}, {item.artist}{fixed ? ', starting next' : ''}"
             >
               {#if !fixed}<span class="grip" aria-hidden="true">⋮⋮</span>{:else}<span class="grip on" aria-hidden="true">●</span>{/if}
-              <Cover src={item.image} title={item.name} class="pic" />
-              <span class="t">
-                <span class="name">{item.name}</span>
-                <span class="by">{fixed ? 'Starting next' : item.artist}</span>
-              </span>
-              <span class="len">{clock(item.ms)}</span>
+              <button
+                class="song"
+                ondblclick={() => jumpTo(i)}
+                onkeydown={(e) => onrowkey(e, i)}
+                aria-label="{item.name}, {item.artist}{fixed ? ', starting next' : ''}"
+                aria-describedby={fixed ? undefined : 'queue-keys'}
+              >
+                <Cover src={item.image} title={item.name} class="pic" />
+                <span class="t">
+                  <span class="name">{item.name}</span>
+                  <span class="by">{fixed ? 'Starting next' : item.artist}</span>
+                </span>
+                <span class="len">{clock(item.ms)}</span>
+              </button>
               {#if !fixed}
-                <button class="rm" onclick={() => removeFromQueue(i)} aria-label="Remove {item.name} from the queue" tabindex="-1">×</button>
+                <button class="rm" onclick={() => removeFromQueue(i)} aria-label="Remove {item.name} from the queue">×</button>
               {/if}
             </li>
           {/each}
@@ -196,14 +201,6 @@
 </aside>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 29;
-    border: 0;
-    background: #0000004d;
-    cursor: default;
-  }
   .drawer {
     position: fixed;
     top: 0;
@@ -292,10 +289,27 @@
   }
   .queued .row {
     cursor: grab;
+    padding-right: 4px;
   }
   .queued .row:hover,
-  .queued .row:focus-visible {
+  .queued .row:focus-within {
     background: #ffffff0b;
+  }
+  .song {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: inherit;
+  }
+  .song:focus-visible {
+    outline-offset: 4px;
+    border-radius: 4px;
   }
   .row.lifted {
     opacity: 0.4;
@@ -380,7 +394,7 @@
     opacity: 0;
   }
   .row:hover .rm,
-  .row:focus-visible .rm {
+  .row:focus-within .rm {
     opacity: 1;
   }
   .rm:hover {

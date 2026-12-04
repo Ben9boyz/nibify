@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { Queue, type QueueItem } from '../src/renderer/src/lib/queue'
+import { Queue, SENT_FORGOTTEN_MS } from '../src/renderer/src/lib/queue'
+import type { QueueItem } from '@shared/types'
 
 const song = (n: number): QueueItem => ({ uri: `spotify:track:song${String(n).padStart(8, '0')}`, name: `Song ${n}`, artist: 'A', ms: 180000, image: null, albumUri: 'spotify:album:x' })
 const names = (q: Queue) => q.items.map((i) => i.name.replace('Song ', ''))
+const T0 = 1_000_000
 
 describe('Queue', () => {
   it('adds songs at the end, and "play next" puts them in front', () => {
@@ -23,25 +25,26 @@ describe('Queue', () => {
     expect(names(q)).toEqual([])
   })
 
-  it('the same song can be queued twice, and each copy is its own entry', () => {
+  it('the same song can be queued twice, each copy its own entry', () => {
     const q = new Queue()
     q.add([song(1), song(1)])
     expect(new Set(q.items.map((i) => i.key)).size).toBe(2)
   })
 
   describe('handing songs to Spotify', () => {
-    it('hands over the first song once, near the end of the current one', () => {
+    it('hands over the first song once; while that is under way, nothing else goes', () => {
       const q = new Queue()
       q.add([song(1), song(2)])
-      expect(q.handOff()?.name).toBe('Song 1')
-      expect(q.handOff()).toBeNull() // (already on its way)
-      expect(q.handed?.name).toBe('Song 1')
+      expect(q.nextToSend()?.name).toBe('Song 1')
+      q.sent = { uri: song(1).uri, after: song(7).uri, at: T0 }
+      expect(q.nextToSend()).toBeNull()
     })
 
-    it('the song on its way is fixed: it cannot be moved, removed, or jumped ahead of', () => {
+    it('the song on its way is fixed: it cannot be moved, removed, cleared or jumped ahead of', () => {
       const q = new Queue()
       q.add([song(1), song(2), song(3)])
-      q.handOff()
+      q.sent = { uri: song(1).uri, after: null, at: T0 }
+      expect(q.isFixed(0)).toBe(true)
       q.move(0, 2)
       q.move(2, 0)
       q.remove(0)
@@ -52,53 +55,75 @@ describe('Queue', () => {
       expect(names(q)).toEqual(['1'])
     })
 
-    it('when Spotify starts the song, it leaves the queue', () => {
+    it('a sent song arrives when it plays and is not the song that played when it was sent', () => {
       const q = new Queue()
       q.add([song(1), song(2)])
-      q.handOff()
-      expect(q.started(song(1).uri)).toBe(true)
+      q.sent = { uri: song(1).uri, after: song(7).uri, at: T0 }
+      expect(q.observe(song(7).uri, 175_000, T0 + 1000)).toBe(false)
+      expect(q.observe(song(1).uri, 400, T0 + 6000)).toBe(true)
       expect(names(q)).toEqual(['2'])
-      expect(q.handed).toBeNull()
+      expect(q.sent).toBeNull()
     })
 
-    it('a song that starts without being handed over leaves the queue too, if it was first', () => {
+    it('the same song twice in a row: the second copy arrives once the first has started over', () => {
       const q = new Queue()
-      q.add([song(1), song(2)])
-      expect(q.started(song(1).uri)).toBe(true)
+      q.add([song(1), song(1), song(2)])
+      // song 1 (first copy) is playing; the second copy was sent near its end
+      q.items = q.items.slice(1)
+      q.sent = { uri: song(1).uri, after: song(1).uri, at: T0 }
+      expect(q.observe(song(1).uri, 178_000, T0 + 1000)).toBe(false) // still the first copy, near its end
+      expect(q.observe(song(1).uri, 1_000, T0 + 5000)).toBe(true) // started again: that's the second copy
       expect(names(q)).toEqual(['2'])
     })
 
-    it('other songs starting leave the queue alone', () => {
+    it("a hand-off that never arrives is let go after a while, so the queue doesn't freeze", () => {
       const q = new Queue()
       q.add([song(1)])
-      expect(q.started(song(5).uri)).toBe(false)
+      q.sent = { uri: song(1).uri, after: song(7).uri, at: T0 }
+      expect(q.observe(song(7).uri, 1000, T0 + SENT_FORGOTTEN_MS + 1)).toBe(true)
+      expect(q.sent).toBeNull()
+      expect(names(q)).toEqual(['1'])
+    })
+
+    it('a song that was never sent stays queued even if the album plays the same song', () => {
+      const q = new Queue()
+      q.add([song(1)])
+      expect(q.observe(song(1).uri, 1000, T0)).toBe(false)
       expect(names(q)).toEqual(['1'])
     })
   })
 
-  it('jumping to a song drops the ones before it and hands it over', () => {
+  it('jumping: nothing changes until the song is safely sent, then the ones before it go', () => {
     const q = new Queue()
     q.add([song(1), song(2), song(3)])
-    expect(q.jumpTo(2)?.name).toBe('Song 3')
+    expect(q.canJump(2)).toBe(true)
+    q.jumped(q.items[2]!.key, { uri: song(3).uri, after: song(7).uri, at: T0 })
     expect(names(q)).toEqual(['3'])
-    expect(q.handed?.name).toBe('Song 3')
+    expect(q.isFixed(0)).toBe(true)
   })
 
   it('no jumping while a song is already on its way', () => {
     const q = new Queue()
     q.add([song(1), song(2)])
-    q.handOff()
-    expect(q.jumpTo(1)).toBeNull()
-    expect(names(q)).toEqual(['1', '2'])
+    q.sent = { uri: song(1).uri, after: null, at: T0 }
+    expect(q.canJump(1)).toBe(false)
   })
 
-  it('survives a relaunch, without the hand-over (that Spotify session is gone)', () => {
+  it('restores from the server, with a recent hand-off (so it is never sent twice) but not a stale one', () => {
+    const fresh = Queue.restore([song(1), song(2)], { uri: song(1).uri, after: null, at: T0 }, T0 + 60_000)
+    expect(names(fresh)).toEqual(['1', '2'])
+    expect(fresh.isFixed(0)).toBe(true)
+    const stale = Queue.restore([song(1)], { uri: song(1).uri, after: null, at: T0 }, T0 + SENT_FORGOTTEN_MS + 1)
+    expect(stale.sent).toBeNull()
+    expect(Queue.restore('nonsense' as unknown as QueueItem[], 'x', T0).items).toEqual([])
+  })
+
+  it('reset empties everything', () => {
     const q = new Queue()
-    q.add([song(1), song(2)])
-    q.handOff()
-    const again = Queue.restore(JSON.parse(JSON.stringify(q.snapshot())))
-    expect(names(again)).toEqual(['1', '2'])
-    expect(again.handed).toBeNull()
-    expect(Queue.restore({ items: 'x' }).items).toEqual([])
+    q.add([song(1)])
+    q.sent = { uri: song(1).uri, after: null, at: T0 }
+    q.reset()
+    expect(q.items).toEqual([])
+    expect(q.sent).toBeNull()
   })
 })

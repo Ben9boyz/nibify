@@ -6,7 +6,7 @@
 //    vault.ts) and the client logs in again by itself, once, when the session is gone;
 //  - some actions don't need a session and quietly answer for the site owner's room instead (spotify_public):
 //    those are checked against the account's own room, so nobody is shown someone else's library.
-import type { Account, Album, AlbumTracks, ControlOp, ErrorCode, RepeatMode, Result, SpotifyToken, Track } from '@shared/types'
+import type { Account, Album, AlbumTracks, ControlOp, ErrorCode, QueueItem, RepeatMode, Result, SpotifyToken, Track } from '@shared/types'
 import { fileUnder } from '@shared/filing'
 import { CookieJar } from './cookies'
 
@@ -141,10 +141,25 @@ export class NibenClient {
     })
   }
 
-  enqueue(trackUri: string): Promise<Result<null>> {
+  queueGet(): Promise<Result<QueueItem[]>> {
     return attempt(async () => {
-      await this.withSession('POST', 'spotify_enqueue', { body: { uri: trackUri } })
+      const reply = await this.withSession('GET', 'myqueue_get')
+      return (Array.isArray(reply.items) ? (reply.items as Reply[]) : []).map(fromServerItem).filter((i) => i.uri !== '')
+    })
+  }
+
+  queueSet(items: QueueItem[]): Promise<Result<null>> {
+    return attempt(async () => {
+      await this.withSession('POST', 'myqueue_set', { body: { items: items.map(toServerItem) } })
       return null
+    })
+  }
+
+  /** api.php hands the song over once per (song, `after`), however many devices ask; the others hear `already`. */
+  queueSend(trackUri: string, after: string): Promise<Result<{ already: boolean }>> {
+    return attempt(async () => {
+      const reply = await this.withSession('POST', 'myqueue_send', { body: { uri: trackUri, after } })
+      return { already: reply.already === true }
     })
   }
 
@@ -268,6 +283,14 @@ const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !==
 
 function toAlbum(a: Reply): Album {
   return { id: str(a.id), uri: str(a.uri), name: str(a.name), artist: str(a.artist), year: str(a.year), image: strOrNull(a.image), thumb: strOrNull(a.thumb) }
+}
+
+// The queue's songs in api.php's own field names (myqueue_set keeps only these)
+function toServerItem(i: QueueItem): Payload {
+  return { uri: i.uri, name: i.name, artist: i.artist, ms: i.ms, img: i.image, album_image: i.image, album_uri: i.albumUri }
+}
+function fromServerItem(t: Reply): QueueItem {
+  return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), ms: typeof t.ms === 'number' ? t.ms : 0, image: strOrNull(t.img) ?? strOrNull(t.album_image), albumUri: strOrNull(t.album_uri) }
 }
 
 function toTrack(t: Reply): Track {

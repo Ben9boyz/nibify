@@ -36,8 +36,11 @@ export class FakeNiben {
   readonly trackTrouble = new Map<string, 'error' | 'hidden' | 'partial'>()
   readonly plays: { uri: string; device: string; track?: string }[] = []
   readonly controls: Record<string, unknown>[] = []
-  /** songs handed to Spotify's own queue */
+  /** songs handed to Spotify's own queue (myqueue_send) */
   readonly enqueued: string[] = []
+  /** the queue as api.php keeps it (my_queue): its own field names */
+  myQueue: Record<string, unknown>[] = []
+  private lastSent: { uri: string; after: string; t: number } | null = null
   /** a listening lock (Intentional mode): seeking and skipping are refused with 423 until then */
   lockedUntil = 0
   loginAttempts = 0
@@ -161,12 +164,31 @@ export class FakeNiben {
         this.controls.push({ action, ...body })
         return json({ ok: true })
       }
-      case 'spotify_enqueue': {
+      case 'myqueue_get': {
+        const s = requireUser()
+        if (s instanceof Response) return s
+        return json({ items: this.myQueue })
+      }
+      case 'myqueue_set': {
+        if (!post) return fail('Bruk POST.', 405)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        const keep = ['uri', 'name', 'artist', 'img', 'ms', 'album_uri', 'album', 'album_image', 'no', 'disc']
+        const items = Array.isArray(body?.items) ? (body.items as Record<string, unknown>[]) : []
+        this.myQueue = items.filter((t) => typeof t?.uri === 'string').map((t) => Object.fromEntries(keep.filter((k) => t[k] !== undefined && t[k] !== null).map((k) => [k, t[k]])))
+        return json({ ok: true, count: this.myQueue.length })
+      }
+      case 'myqueue_send': {
+        // like api.php: hand Spotify the song once, however many devices ask
         if (!post) return fail('Bruk POST.', 405)
         const s = requireUser()
         if (s instanceof Response) return s
         const uri = String(body?.uri ?? '')
+        const after = String(body?.after ?? '')
         if (!/^spotify:track:[A-Za-z0-9]{10,40}$/.test(uri)) return fail('Ugyldig låt.')
+        const l = this.lastSent
+        if (l && l.uri === uri && l.after === after && Date.now() / 1000 - l.t < 1500) return json({ ok: true, already: true })
+        this.lastSent = { uri, after, t: Date.now() / 1000 }
         this.enqueued.push(uri)
         return json({ ok: true })
       }

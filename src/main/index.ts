@@ -2,7 +2,7 @@
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, components, ipcMain, net, protocol, safeStorage, shell } from 'electron'
-import { REPEAT_MODES, type RepeatMode, type Result } from '@shared/types'
+import { REPEAT_MODES, type QueueItem, type RepeatMode, type Result } from '@shared/types'
 import { NibenClient } from './niben'
 import { fileStore } from './vault'
 
@@ -34,6 +34,8 @@ function createWindow(): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       autoplayPolicy: 'no-user-gesture-required',
+      // a music player keeps working when its window is hidden: the queue hands over its next song on time
+      backgroundThrottling: false,
     },
   })
   win.once('ready-to-show', () => win.show())
@@ -53,6 +55,10 @@ const SPOTIFY_ID = /^[A-Za-z0-9]{10,40}$/
 const PLAYABLE_URI = /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{10,40}$/
 const DEVICE_ID = /^[A-Za-z0-9]{20,64}$/
+const isQueueItem = (v: unknown): v is QueueItem => {
+  const i = v as Partial<QueueItem> | null
+  return !!i && isStr(i.uri) && TRACK_URI.test(i.uri) && isStr(i.name) && isStr(i.artist) && typeof i.ms === 'number' && (i.image === null || isStr(i.image, 1000)) && (i.albumUri === null || isStr(i.albumUri))
+}
 const badRequest = (error: string): Result<never> => ({ ok: false, error, code: 'bad_request' })
 const isStr = (v: unknown, max = 500): v is string => typeof v === 'string' && v.length <= max
 
@@ -76,7 +82,13 @@ function bridge(): void {
   ipcMain.handle('nibify:setRepeat', (_e, mode: unknown) =>
     REPEAT_MODES.includes(mode as RepeatMode) ? client.setRepeat(mode as RepeatMode) : badRequest('Repeat is off, the whole record, or this song.'),
   )
-  ipcMain.handle('nibify:enqueue', (_e, uri: unknown) => (isStr(uri) && TRACK_URI.test(uri) ? client.enqueue(uri) : badRequest("That song can't be queued.")))
+  ipcMain.handle('nibify:queueGet', () => client.queueGet())
+  ipcMain.handle('nibify:queueSet', (_e, items: unknown) =>
+    Array.isArray(items) && items.length <= 300 && items.every(isQueueItem) ? client.queueSet(items) : badRequest("The queue couldn't be saved."),
+  )
+  ipcMain.handle('nibify:queueSend', (_e, uri: unknown, after: unknown) =>
+    isStr(uri) && TRACK_URI.test(uri) && isStr(after) && (after === '' || TRACK_URI.test(after)) ? client.queueSend(uri, after) : badRequest("That song can't be queued."),
+  )
   ipcMain.handle('nibify:control', (_e, op: unknown, ms: unknown) =>
     (op === 'next' || op === 'previous') && ms === undefined
       ? client.control(op)

@@ -12,7 +12,7 @@
   import Soon from './views/Soon.svelte'
   import Listening from './views/Listening.svelte'
   import QueueDrawer from './parts/QueueDrawer.svelte'
-  import { resetQueue } from './lib/queue.svelte'
+  import { resetQueue, startQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
   import { startPlayer, stopPlayer, togglePlay } from './lib/player.svelte'
@@ -25,7 +25,11 @@
 
   void loadLibrary()
   void startPlayer()
-  onDestroy(stopPlayer)
+  const stopQueue = startQueue()
+  onDestroy(() => {
+    stopQueue()
+    stopPlayer()
+  })
 
   async function logout(): Promise<void> {
     stopPlayer()

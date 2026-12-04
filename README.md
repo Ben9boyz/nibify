@@ -45,7 +45,7 @@ Point it at another niben server (e.g. a local `php -S` copy of niben's `public/
 |---|---|
 | `src/main/` | The Electron main process. `niben.ts` is the niben client (why it works this way: `docs/adr/0001-niben-session-in-the-main-process.md`): it keeps the session cookie itself, sends `X-Niben: 1`, and logs in again on its own when the server's 8-hour session runs out. `vault.ts` keeps that session between launches, encrypted by the OS (Keychain / DPAPI). The password is only kept when the OS can encrypt it. |
 | `src/preload/` | `window.nibify`: the only bridge between the window and the main process. |
-| `src/renderer/` | The window (Svelte 5). `lib/player.svelte.ts` is the in-app Spotify player; `lib/queue.ts` is nibify's own queue (why: `docs/adr/0002-nibify-keeps-its-own-queue.md`). |
+| `src/renderer/` | The window (Svelte 5). `lib/player.svelte.ts` is the in-app Spotify player; `lib/queue.ts` is the queue (kept on niben) (why: `docs/adr/0002-the-queue-lives-on-niben.md`). |
 | `src/shared/types.ts` | What the window and the main process say to each other. |
 
 ## Checks

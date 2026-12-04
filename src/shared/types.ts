@@ -23,6 +23,16 @@ export interface Track {
   disc: number
 }
 
+/** A song in nibify's queue (kept on the niben server: myqueue_*; see docs/adr/0002). */
+export interface QueueItem {
+  uri: string
+  name: string
+  artist: string
+  ms: number
+  image: string | null
+  albumUri: string | null
+}
+
 export interface AlbumTracks {
   tracks: Track[]
   /** false when Spotify only handed over part of the list (worth asking again later) */
@@ -75,8 +85,11 @@ export interface NibifyApi {
   play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>
   /** `ms` is the position to seek to */
   control(op: ControlOp, ms?: number): Promise<Result<null>>
-  /** Hands one song to Spotify's own queue (nibify keeps the real queue; see docs/adr/0002). */
-  enqueue(trackUri: string): Promise<Result<null>>
+  /** The queue, as kept on the niben server (the same on every device). */
+  queueGet(): Promise<Result<QueueItem[]>>
+  queueSet(items: QueueItem[]): Promise<Result<null>>
+  /** Hands one song to Spotify's own queue, once: `after` is the song playing now. `already` = another device beat us to it. */
+  queueSend(trackUri: string, after: string): Promise<Result<{ already: boolean }>>
   setShuffle(on: boolean): Promise<Result<null>>
   setRepeat(mode: RepeatMode): Promise<Result<null>>
 }

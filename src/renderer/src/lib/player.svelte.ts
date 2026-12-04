@@ -49,6 +49,8 @@ const idle = () => ({
   repeat: 'off' as RepeatMode,
   /** what Spotify will play after this song */
   nextUp: null as UpNext | null,
+  /** the songs Spotify has lined up next (a couple at most) */
+  nextUris: [] as string[],
 })
 
 export const player = $state(idle())
@@ -160,6 +162,7 @@ export async function startPlayer(): Promise<void> {
     if (at > holdRepeatUntil) player.repeat = REPEAT_MODES[s.repeat_mode] ?? 'off'
     const next = s.track_window.next_tracks[0]
     player.nextUp = next ? toNowPlaying(next) : null
+    player.nextUris = s.track_window.next_tracks.map((n) => n.uri)
     const t = s.track_window.current_track
     player.track = t ? toNowPlaying(t) : null
   })
