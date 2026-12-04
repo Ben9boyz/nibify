@@ -4,6 +4,7 @@
   // button on it plays it.
   import type { Album } from '@shared/types'
   import Icon from '../parts/Icon.svelte'
+  import Cover from '../parts/Cover.svelte'
   import { go } from '../lib/nav.svelte'
   import { library, loadLibrary } from '../lib/library.svelte'
   import { player, playRecord } from '../lib/player.svelte'
@@ -29,7 +30,7 @@
   <header>
     <h1>Records</h1>
     {#if library.albums}
-      <p>{library.albums.length} saved albums, A–Z by artist. Flip through, pull one out to open it.</p>
+      <p>{library.albums.length} saved albums, A–Z by artist.</p>
     {/if}
   </header>
 
@@ -43,11 +44,11 @@
       {/if}
     </div>
   {:else if library.albums === null}
-    <p class="quiet" aria-live="polite">Pulling the records out…</p>
+    <p class="quiet" aria-live="polite">Loading your records…</p>
   {:else if library.albums.length === 0}
-    <p class="quiet">No saved albums yet. Save some in Spotify and they'll be filed in here.</p>
+    <p class="quiet">No saved albums yet. Save some in Spotify and they'll show up here.</p>
   {:else}
-    <div class="crate">
+    <div class="crate" role="presentation" onmouseleave={() => (looking = null)}>
       <div class="inside">
         {#each bins as bin (bin.letter)}
           <div class="bin" role="group" aria-label={bin.letter}>
@@ -55,11 +56,7 @@
             {#each bin.albums as a (a.id)}
               <div class="sleeve" class:playing={playingUri === a.uri} onmouseenter={() => (looking = a)} onfocusin={() => (looking = a)} role="presentation">
                 <button class="pull" onclick={() => go({ kind: 'album', id: a.id })} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}">
-                  {#if a.image || a.thumb}
-                    <img src={a.image ?? a.thumb} alt="" loading="lazy" draggable="false" />
-                  {:else}
-                    <span class="nocover art" aria-hidden="true">{a.name.charAt(0)}</span>
-                  {/if}
+                  <Cover src={a.image ?? a.thumb} title={a.name} class="art" />
                   {#if a.year}<span class="year" aria-hidden="true">{shortYear(a.year)}</span>{/if}
                 </button>
                 <button class="drop" onclick={() => playRecord(a.uri)} aria-label="Play {a.name}" title="Play"><Icon name="play" size={18} /></button>
@@ -68,7 +65,7 @@
           </div>
         {/each}
       </div>
-      <div class="front" aria-live="polite">
+      <div class="front" aria-hidden="true">
         {#if looking}
           <span class="label"><b>{looking.name}</b> · {looking.artist}{looking.year ? `, ${looking.year}` : ''}</span>
         {:else}
@@ -221,11 +218,7 @@
   .drop:hover {
     scale: 1.06;
   }
-  .sleeve img {
-    display: block;
-  }
-  .sleeve img,
-  .art {
+  .sleeve :global(.art) {
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -260,8 +253,7 @@
     box-shadow: 0 2px 6px #0007;
   }
   /* the record that's playing: lifted a little, with a brass edge */
-  .sleeve.playing img,
-  .sleeve.playing .art {
+  .sleeve.playing :global(.art) {
     box-shadow:
       -6px 0 12px -4px #000c,
       0 0 0 2px var(--brass);

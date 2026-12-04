@@ -6,7 +6,8 @@
 //    vault.ts) and the client logs in again by itself, once, when the session is gone;
 //  - some actions don't need a session and quietly answer for the site owner's room instead (spotify_public):
 //    those are checked against the account's own room, so nobody is shown someone else's library.
-import type { Account, Album, ErrorCode, Result, SpotifyToken, Track } from '@shared/types'
+import type { Account, Album, AlbumTracks, ErrorCode, Result, SpotifyToken, Track } from '@shared/types'
+import { fileUnder } from '@shared/filing'
 import { CookieJar } from './cookies'
 
 export interface Credentials {
@@ -40,9 +41,10 @@ export interface NibenClientOptions {
 
 type Reply = Record<string, unknown>
 type Method = 'GET' | 'POST'
+type Payload = Record<string, unknown>
 /** What goes with a call besides the action: a JSON body (POST) and/or extra query parameters. */
 interface CallExtras {
-  body?: Reply
+  body?: Payload
   query?: Record<string, string>
 }
 
@@ -105,12 +107,15 @@ export class NibenClient {
     })
   }
 
-  albumTracks(albumId: string): Promise<Result<Track[]>> {
+  albumTracks(albumId: string): Promise<Result<AlbumTracks>> {
     return attempt(async () => {
       // outside your own room the server only knows that room's albums (404): a lapsed session looks like that
       const reply = await this.withSession('GET', 'spotify_tracks', { query: { type: 'album', id: albumId } }, ['http_401', 'http_404'])
+      // api.php answers Spotify's own trouble with HTTP 200 and a flag
+      if (reply.hidden === true) throw new Failure("Spotify won't show this album's songs. It may not be available where you are.", 'album_hidden')
+      if (reply.error === true) throw new Failure("Couldn't get this album's songs from Spotify just now.", 'tracks_unavailable')
       const list = Array.isArray(reply.tracks) ? (reply.tracks as Reply[]) : []
-      return list.map(toTrack).filter((t) => t.uri !== '')
+      return { tracks: list.map(toTrack).filter((t) => t.uri !== ''), complete: reply.partial !== true }
     })
   }
 
@@ -240,8 +245,7 @@ function toTrack(t: Reply): Track {
   return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), ms: num(t.ms, 0), n: num(t.n, 0), disc: num(t.disc, 1) }
 }
 
-const sortKey = (artist: string): string => artist.replace(/^the\s+/i, '')
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
 function byArtist(a: Album, b: Album): number {
-  return collator.compare(sortKey(a.artist), sortKey(b.artist)) || collator.compare(a.year, b.year) || collator.compare(a.name, b.name)
+  return collator.compare(fileUnder(a.artist), fileUnder(b.artist)) || collator.compare(a.year, b.year) || collator.compare(a.name, b.name)
 }

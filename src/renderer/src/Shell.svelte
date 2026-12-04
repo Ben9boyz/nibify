@@ -39,6 +39,7 @@
   const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
   function onkeydown(e: KeyboardEvent): void {
+    if (typing(e.target)) return
     const mod = e.metaKey || e.ctrlKey
     if ((e.altKey && e.key === 'ArrowLeft') || (mod && e.key === '[')) {
       e.preventDefault()
@@ -46,7 +47,7 @@
     } else if ((e.altKey && e.key === 'ArrowRight') || (mod && e.key === ']')) {
       e.preventDefault()
       forward()
-    } else if (e.key === ' ' && !typing(e.target) && !(e.target instanceof HTMLButtonElement)) {
+    } else if (e.key === ' ' && !(e.target instanceof Element && e.target.closest('button, [role="option"]'))) {
       e.preventDefault()
       togglePlay()
     }
@@ -65,13 +66,13 @@
   <TopBar />
   <Sidebar {account} onlogout={logout} />
   <main bind:this={main}>
-    <NavChips />
+    <NavChips onlogout={logout} />
     {#if nav.view.kind === 'album'}
       {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
     {:else if nav.view.kind === 'mixes'}
-      <Soon title="Mixes" line="Your mixes will live here: playlists you burn like CDs. They arrive in a coming update." />
+      <Soon title="Mixes" line="Your mixes arrive in a coming update." />
     {:else if nav.view.kind === 'artists'}
-      <Soon title="Artists" line="The artists you follow, with their records fanned out behind them. Coming in a later update." />
+      <Soon title="Artists" line="The artists you follow arrive in a coming update." />
     {:else}
       <Records />
     {/if}

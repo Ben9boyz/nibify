@@ -133,8 +133,32 @@ describe('album songs', () => {
     const { client } = setup()
     await client.login('kari', 'kari-pw')
     const r = await client.albumTracks('1111111111aaaaaaaaaa')
-    expect(r.ok && r.value.length).toBe(6)
-    expect(r.ok && r.value[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', ms: 181000, n: 1, disc: 1 })
+    expect(r.ok && r.value.complete).toBe(true)
+    expect(r.ok && r.value.tracks.length).toBe(6)
+    expect(r.ok && r.value.tracks[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', ms: 181000, n: 1, disc: 1 })
+  })
+
+  it("reports a failed load as a failure, though api.php answers it with HTTP 200", async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.trackTrouble.set('1111111111aaaaaaaaaa', 'error')
+    expect(await client.albumTracks('1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'tracks_unavailable' })
+  })
+
+  it('says so when Spotify hides an album (not available where you are)', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.trackTrouble.set('1111111111aaaaaaaaaa', 'hidden')
+    expect(await client.albumTracks('1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'album_hidden' })
+  })
+
+  it('marks a list that only came back in part as incomplete', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.trackTrouble.set('1111111111aaaaaaaaaa', 'partial')
+    const r = await client.albumTracks('1111111111aaaaaaaaaa')
+    expect(r.ok && r.value).toMatchObject({ complete: false })
+    expect(r.ok && r.value.tracks.length).toBe(2)
   })
 
   it('a 404 after the session lapsed logs in again and tries once more', async () => {

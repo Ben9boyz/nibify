@@ -8,6 +8,8 @@ export interface Side {
   ms: number
 }
 
+export const totalMs = (tracks: readonly Track[]): number => tracks.reduce((sum, t) => sum + t.ms, 0)
+
 export function toSides(tracks: readonly Track[]): Side[] {
   const ordered = [...tracks].sort((a, b) => a.disc - b.disc || a.n - b.n)
   const discs = new Map<number, Track[]>()
@@ -19,7 +21,7 @@ export function toSides(tracks: readonly Track[]): Side[] {
       sides.push(disc)
       continue
     }
-    const total = disc.reduce((sum, t) => sum + t.ms, 0)
+    const total = totalMs(disc)
     let best = 1
     let bestGap = Infinity
     let run = 0
@@ -33,5 +35,5 @@ export function toSides(tracks: readonly Track[]): Side[] {
     }
     sides.push(disc.slice(0, best), disc.slice(best))
   }
-  return sides.map((list, i) => ({ label: String.fromCharCode(65 + i), tracks: list, ms: list.reduce((sum, t) => sum + t.ms, 0) }))
+  return sides.map((list, i) => ({ label: String.fromCharCode(65 + i), tracks: list, ms: totalMs(list) }))
 }

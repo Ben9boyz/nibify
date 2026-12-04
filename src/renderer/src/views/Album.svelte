@@ -1,31 +1,35 @@
 <script lang="ts">
-  // One record, pulled out of the crate: the sleeve with the disc sliding out of it, then its songs laid out
-  // as the record's sides. Double-click (or Enter on) a song to play the album from there.
+  // One album: the jacket with the record sliding out of it, then its songs laid out as the record's sides.
+  // Each side is a list box: click or Space selects a song, double-click or Enter plays the album from it.
   import type { Track } from '@shared/types'
   import Icon from '../parts/Icon.svelte'
+  import Cover from '../parts/Cover.svelte'
   import { go } from '../lib/nav.svelte'
-  import { albumById, library, tracksFor } from '../lib/library.svelte'
-  import { player, playRecord, togglePlay } from '../lib/player.svelte'
-  import { toSides } from '../lib/sides'
+  import { albumById, library, loadLibrary, tracksFor } from '../lib/library.svelte'
+  import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
+  import { toSides, totalMs } from '../lib/sides'
   import { clock, runtime } from '../lib/format'
 
   let { id }: { id: string } = $props()
 
   const album = $derived(albumById(id))
   let tracks = $state<Track[] | null>(null)
+  let complete = $state(true)
   let problem = $state<string | null>(null)
   let selected = $state<string | null>(null)
 
   async function load(): Promise<void> {
     problem = null
     const r = await tracksFor(id)
-    if (r.ok) tracks = r.value
-    else problem = r.error
+    if (r.ok) {
+      tracks = r.value.tracks
+      complete = r.value.complete
+    } else problem = r.error
   }
   void load()
 
   const sides = $derived(tracks ? toSides(tracks) : [])
-  const total = $derived(tracks?.reduce((sum, t) => sum + t.ms, 0) ?? 0)
+  const total = $derived(tracks ? totalMs(tracks) : 0)
   const isThis = $derived(!!album && player.track?.albumUri === album.uri)
   const spinning = $derived(isThis && !player.paused)
 
@@ -43,11 +47,19 @@
     if (e.key === 'Enter') {
       e.preventDefault()
       playFrom(t)
+    } else if (e.key === ' ') {
+      e.preventDefault()
+      selected = t.uri
     }
   }
 </script>
 
-{#if library.albums && !album}
+{#if !library.albums && library.error}
+  <div class="note" role="alert">
+    <p>{library.error}</p>
+    <button class="pill" onclick={loadLibrary}>Try again</button>
+  </div>
+{:else if library.albums && !album}
   <div class="gone">
     <h1>Not in your library</h1>
     <p>This record isn't among your saved albums anymore.</p>
@@ -58,11 +70,7 @@
     <header>
       <div class="jacket" class:out={isThis}>
         <span class="disc vinyl" class:spin={spinning} aria-hidden="true"></span>
-        {#if album.image}
-          <img src={album.image} alt="" />
-        {:else}
-          <span class="nocover art" aria-hidden="true">{album.name.charAt(0)}</span>
-        {/if}
+        <Cover src={album.image} title={album.name} class="art" />
       </div>
       <div class="words">
         <p class="kind">Album{album.year ? ` · ${album.year}` : ''}</p>
@@ -73,8 +81,8 @@
         </p>
         <div class="actions">
           <button class="play" onclick={playAll}>
-            <Icon name={isThis && !player.paused ? 'pause' : 'play'} size={16} />
-            {isThis && !player.paused ? 'Pause' : 'Play'}
+            <Icon name={spinning ? 'pause' : 'play'} size={16} />
+            {spinning ? 'Pause' : 'Play'}
           </button>
         </div>
       </div>
@@ -86,27 +94,33 @@
         <button class="pill" onclick={load}>Try again</button>
       </div>
     {:else if !tracks}
-      <p class="quiet" aria-live="polite">Sliding the record out of its sleeve…</p>
+      <p class="quiet" aria-live="polite">Loading songs…</p>
     {:else}
+      {#if !complete}
+        <div class="note" role="status">
+          <p>Spotify only sent some of this album's songs.</p>
+          <button class="pill" onclick={load}>Try again</button>
+        </div>
+      {/if}
       <div class="sides">
         {#each sides as side (side.label)}
           <section class="side" aria-label="Side {side.label}">
             <h2>Side {side.label} <span>{runtime(side.ms)}</span></h2>
-            <ol>
+            <ol role="listbox" aria-label="Side {side.label}">
               {#each side.tracks as t (t.uri)}
-                {@const now = player.track?.uri === t.uri}
-                <li>
-                  <div
-                    class="song"
-                    class:now
-                    class:sel={selected === t.uri}
-                    role="button"
-                    tabindex="0"
-                    aria-label="{t.name}, {clock(t.ms)}. Double-click to play"
-                    onclick={() => (selected = t.uri)}
-                    ondblclick={() => playFrom(t)}
-                    onkeydown={(e) => onrowkey(e, t)}
-                  >
+                {@const now = isPlayingSong(t.uri)}
+                <li
+                  class="song"
+                  class:now
+                  class:sel={selected === t.uri}
+                  role="option"
+                  aria-selected={selected === t.uri}
+                  aria-current={now ? 'true' : undefined}
+                  tabindex="0"
+                  onclick={() => (selected = t.uri)}
+                  ondblclick={() => playFrom(t)}
+                  onkeydown={(e) => onrowkey(e, t)}
+                >
                     <span class="n">
                       {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}{t.n}{/if}
                     </span>
@@ -115,7 +129,6 @@
                       {#if t.artist && t.artist !== album.artist}<span class="feat">{t.artist}</span>{/if}
                     </span>
                     <span class="len">{clock(t.ms)}</span>
-                  </div>
                 </li>
               {/each}
             </ol>
@@ -125,7 +138,7 @@
     {/if}
   </article>
 {:else}
-  <p class="quiet" aria-live="polite">Pulling the records out…</p>
+  <p class="quiet" aria-live="polite">Loading…</p>
 {/if}
 
 <style>
@@ -144,11 +157,7 @@
     height: var(--size);
     margin-right: calc(var(--size) * 0.42);
   }
-  .jacket img {
-    display: block;
-  }
-  .jacket img,
-  .art {
+  .jacket :global(.art) {
     position: relative;
     width: 100%;
     height: 100%;
@@ -281,6 +290,7 @@
     color: var(--ink-3);
   }
   .note {
+    margin-bottom: 16px;
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: 8px;

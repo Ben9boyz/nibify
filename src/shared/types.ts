@@ -23,12 +23,27 @@ export interface Track {
   disc: number
 }
 
+export interface AlbumTracks {
+  tracks: Track[]
+  /** false when Spotify only handed over part of the list (worth asking again later) */
+  complete: boolean
+}
+
 export interface Account {
   username: string
 }
 
 /** Why a call failed. `http_<status>` carries the niben server's own message. */
-export type ErrorCode = 'offline' | 'bad_reply' | 'bad_request' | 'spotify_not_connected' | 'session_lost' | 'unexpected' | `http_${number}`
+export type ErrorCode =
+  | 'offline'
+  | 'bad_reply'
+  | 'bad_request'
+  | 'spotify_not_connected'
+  | 'session_lost'
+  | 'tracks_unavailable'
+  | 'album_hidden'
+  | 'unexpected'
+  | `http_${number}`
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string; code: ErrorCode }
 
@@ -46,7 +61,7 @@ export interface NibifyApi {
   login(username: string, password: string): Promise<Result<Account>>
   logout(): Promise<Result<null>>
   albums(): Promise<Result<Album[]>>
-  albumTracks(albumId: string): Promise<Result<Track[]>>
+  albumTracks(albumId: string): Promise<Result<AlbumTracks>>
   spotifyToken(): Promise<Result<SpotifyToken>>
   /** Plays an album or playlist on the device; with `trackUri`, from that song on. */
   play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>

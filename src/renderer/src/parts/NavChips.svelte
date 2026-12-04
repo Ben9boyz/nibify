@@ -2,22 +2,22 @@
   // In a narrow window the sidebar folds away and the library shelves become a row of chips.
   import Icon, { type IconName } from './Icon.svelte'
   import { go, nav } from '../lib/nav.svelte'
+  import { SHELVES, shelfOf, type Shelf } from '../lib/nav'
 
-  const shelves: { kind: 'records' | 'mixes' | 'artists'; label: string; icon: IconName }[] = [
-    { kind: 'records', label: 'Records', icon: 'crate' },
-    { kind: 'mixes', label: 'Mixes', icon: 'disc' },
-    { kind: 'artists', label: 'Artists', icon: 'person' },
-  ]
-  const shelf = $derived(nav.view.kind === 'album' ? 'records' : nav.view.kind)
+  let { onlogout }: { onlogout: () => void } = $props()
+
+  const icons: Record<Shelf, IconName> = { records: 'crate', mixes: 'disc', artists: 'person' }
+  const shelf = $derived(shelfOf(nav.view))
 </script>
 
 <nav class="chips" aria-label="Library">
-  {#each shelves as s (s.kind)}
+  {#each SHELVES as s (s.kind)}
     <button class:on={shelf === s.kind} aria-current={shelf === s.kind ? 'page' : undefined} onclick={() => go({ kind: s.kind })}>
-      <Icon name={s.icon} size={16} />
+      <Icon name={icons[s.kind]} size={16} />
       {s.label}
     </button>
   {/each}
+  <button class="out" onclick={onlogout}>Log out</button>
 </nav>
 
 <style>
@@ -29,6 +29,7 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
+      scrollbar-width: none;
       padding: 4px 0 12px;
       position: sticky;
       top: 0;
@@ -45,6 +46,11 @@
       padding: 7px 14px;
       background: var(--card);
       cursor: pointer;
+    }
+    .out {
+      margin-left: auto;
+      background: none;
+      color: var(--ink-2);
     }
     button.on {
       background: var(--paper);

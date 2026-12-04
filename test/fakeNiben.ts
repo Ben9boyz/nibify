@@ -32,6 +32,8 @@ interface Session {
 export class FakeNiben {
   readonly sessions = new Map<string, Session>()
   readonly calls: { action: string; body: Record<string, unknown> | null }[] = []
+  /** album id → how spotify_tracks should fail for it, the way api.php does it (always HTTP 200) */
+  readonly trackTrouble = new Map<string, 'error' | 'hidden' | 'partial'>()
   readonly plays: { uri: string; device: string; track?: string }[] = []
   loginAttempts = 0
   private next = 1
@@ -147,6 +149,10 @@ export class FakeNiben {
         const room = session?.uid ?? 1
         const known = (room === 1 ? this.opts.ownerAlbums : this.opts.albums).some((a) => a.id === id)
         if (!known) return fail('Ukjent album.', 404)
+        const trouble = this.trackTrouble.get(id)
+        if (trouble === 'error') return json({ tracks: [], error: true })
+        if (trouble === 'hidden') return json({ hidden: true, tracks: [] })
+        if (trouble === 'partial') return json({ tracks: sampleTracks(id).slice(0, 2), partial: true })
         return json({ tracks: sampleTracks(id) })
       }
       default:

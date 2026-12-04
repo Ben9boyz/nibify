@@ -93,7 +93,7 @@ try {
   const sideA = await win.getByRole('region', { name: 'Side A' }).locator('.name').allTextContents()
   const sideB = await win.getByRole('region', { name: 'Side B' }).locator('.name').allTextContents()
   check(sideA.join(',') === 'Song 1,Song 2,Song 3' && sideB.join(',') === 'Song 4,Song 5,Song 6', `the album opens as Side A (${sideA.length}) and Side B (${sideB.length})`)
-  await win.getByRole('button', { name: /^Song 4,/ }).dblclick()
+  await win.getByRole('option', { name: /Song 4/ }).dblclick()
   await win.waitForTimeout(200)
   const p = fake.plays.at(-1)
   check(p?.uri === sampleAlbums[0].uri && p?.track === 'spotify:track:1111111111aaaaaa0004', 'double-clicking a song plays the album from that song')
@@ -105,6 +105,10 @@ try {
   }), sampleAlbums[0].uri)
   await win.locator('.peek .disc.spin').waitFor()
   check((await win.locator('.peek .name').textContent()) === 'Song 4', 'the corner card shows the playing song')
+  await win.getByRole('option', { name: /Song 2/ }).focus()
+  await win.keyboard.press('Enter')
+  await win.waitForTimeout(200)
+  check(fake.plays.at(-1)?.track === 'spotify:track:1111111111aaaaaa0002', 'Enter on a focused song plays from it too')
   check(await win.locator('.song.now').filter({ hasText: 'Song 4' }).count() === 1, 'the playing song is marked on the album')
   await win.waitForTimeout(800)
   const centres = []
@@ -121,6 +125,15 @@ try {
   check(calls.join(',') === 'toggle,next,prev', `play/pause, next and previous in the corner card reach the player (${calls.join(',')})`)
   await win.screenshot({ path: join(shots, '3-album.png') })
 
+  // ── an album Spotify won't show: a clear message, not an empty record ──
+  fake.trackTrouble.set('3333333333cccccccccc', 'hidden')
+  await win.getByRole('button', { name: 'Kind of Blue Miles Davis' }).click()
+  await win.getByRole('heading', { name: 'Kind of Blue', level: 1 }).waitFor()
+  const hiddenMsg = await win.getByRole('alert').textContent()
+  check(hiddenMsg.includes("won't show this album's songs"), 'an album Spotify hides says so (no empty sides)')
+  await win.getByRole('button', { name: 'Back', exact: true }).click()
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
+
   // ── back / forward ──
   await win.getByRole('button', { name: 'Back', exact: true }).click()
   await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
@@ -133,7 +146,9 @@ try {
   await win.waitForTimeout(400)
   const sideVisible = await win.locator('aside.side').isVisible()
   await win.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Records' }).waitFor()
-  check(!sideVisible, 'in a narrow window the sidebar becomes nav chips')
+  const narrowOut = await win.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Log out' }).isVisible()
+  const narrowQueue = await win.locator('.peek').getByRole('button', { name: 'Queue' }).isVisible()
+  check(!sideVisible && narrowOut && narrowQueue, 'in a narrow window the sidebar becomes nav chips (with Log out), the card keeps its queue button')
   await win.screenshot({ path: join(shots, '4-narrow.png') })
   await win.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Records' }).click()
   await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()

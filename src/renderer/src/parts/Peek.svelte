@@ -2,6 +2,7 @@
   // The player while you browse: a small card in the corner. A sleeve with the record peeking out of it
   // (turning while it plays), the song, and the buttons. Clicking the song opens its album.
   import Icon from './Icon.svelte'
+  import Cover from './Cover.svelte'
   import { go } from '../lib/nav.svelte'
   import { albumByUri } from '../lib/library.svelte'
   import { nextTrack, player, positionNow, previousTrack, togglePlay } from '../lib/player.svelte'
@@ -13,7 +14,7 @@
     const timer = setInterval(() => (now = performance.now()), 500)
     return () => clearInterval(timer)
   })
-  const progress = $derived(player.durationMs > 0 ? positionNow(now) / player.durationMs : 0)
+  const progress = $derived(player.clock.durationMs > 0 ? positionNow(now) / player.clock.durationMs : 0)
   const album = $derived(player.track ? albumByUri(player.track.albumUri) : undefined)
 </script>
 
@@ -21,7 +22,7 @@
   {#if player.track}
     <span class="sleeve">
       <span class="disc vinyl" class:spin={!player.paused} aria-hidden="true"></span>
-      {#if player.track.image}<img src={player.track.image} alt="" />{:else}<span class="nocover pic" aria-hidden="true">{player.track.album.charAt(0)}</span>{/if}
+      <Cover src={player.track.image} title={player.track.album} class="pic" />
     </span>
     <span class="text">
       {#if album}
@@ -78,8 +79,7 @@
     height: 64px;
     margin-right: 30px;
   }
-  .sleeve img,
-  .pic {
+  .sleeve :global(.pic) {
     position: relative;
     width: 64px;
     height: 64px;
@@ -184,16 +184,15 @@
       height: 48px;
       margin-right: 18px;
     }
-    .sleeve img,
-    .pic {
+    .sleeve :global(.pic) {
       width: 48px;
       height: 48px;
     }
     .disc {
       translate: 22px 0;
     }
-    .buttons .btn:first-child,
-    .buttons .btn:last-child {
+    /* small card: play/pause, next and the queue stay; previous goes */
+    .buttons .btn:first-child {
       display: none;
     }
   }

@@ -1,3 +1,5 @@
+import { fileUnder } from '@shared/filing'
+
 /** 3:07 */
 export function clock(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
@@ -15,6 +17,6 @@ export const shortYear = (year: string): string => (year.length === 4 ? `’${ye
 
 /** The letter a record is filed under in the crate: the artist, without a leading "The"; digits and symbols go under #. */
 export function crateLetter(artist: string): string {
-  const first = artist.replace(/^the\s+/i, '').trim().charAt(0).toLocaleUpperCase('en')
+  const first = fileUnder(artist).charAt(0).toLocaleUpperCase('en')
   return /\p{L}/u.test(first) ? first.normalize('NFD').charAt(0) : '#'
 }

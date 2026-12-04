@@ -1,5 +1,5 @@
 // The view on screen, with back / forward, kept between launches (per computer; it is only a convenience).
-import { History, type View } from './nav'
+import { History, sameView, type View } from './nav'
 
 const KEY = 'nibify:history'
 
@@ -20,7 +20,7 @@ export const nav = $state({
 })
 
 function sync(): void {
-  nav.view = history.current
+  if (!sameView(nav.view, history.current)) nav.view = history.current
   nav.canBack = history.canBack
   nav.canForward = history.canForward
   try {

@@ -1,20 +1,15 @@
 <script lang="ts">
   import type { Account } from '@shared/types'
   import Icon from './Icon.svelte'
+  import Cover from './Cover.svelte'
   import { go, nav } from '../lib/nav.svelte'
+  import { SHELVES, shelfOf } from '../lib/nav'
   import { library } from '../lib/library.svelte'
   import { player } from '../lib/player.svelte'
 
   let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
 
-  const shelves = [
-    { kind: 'records', label: 'Records' },
-    { kind: 'mixes', label: 'Mixes' },
-    { kind: 'artists', label: 'Artists' },
-  ] as const
-
-  // the chip that is lit: the shelf you're on, or Records while an album is open
-  const shelf = $derived(nav.view.kind === 'album' ? 'records' : nav.view.kind)
+  const shelf = $derived(shelfOf(nav.view))
 </script>
 
 <aside class="side" aria-label="Your library">
@@ -25,11 +20,11 @@
       <h2>Your library</h2>
       <button class="plus" disabled title="New mix: arrives with Mixes" aria-label="New mix"><Icon name="plus" size={16} /></button>
     </div>
-    <div class="chips" role="tablist">
-      {#each shelves as s (s.kind)}
-        <button role="tab" aria-selected={shelf === s.kind} class:on={shelf === s.kind} onclick={() => go({ kind: s.kind })}>{s.label}</button>
+    <nav class="chips" aria-label="Library shelves">
+      {#each SHELVES as s (s.kind)}
+        <button aria-current={shelf === s.kind ? 'page' : undefined} class:on={shelf === s.kind} onclick={() => go({ kind: s.kind })}>{s.label}</button>
       {/each}
-    </div>
+    </nav>
 
     <ul class="list">
       {#each library.albums ?? [] as a (a.id)}
@@ -37,11 +32,7 @@
         {@const playing = player.track?.albumUri === a.uri}
         <li>
           <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'album', id: a.id })}>
-            {#if a.thumb || a.image}
-              <img src={a.thumb ?? a.image} alt="" loading="lazy" />
-            {:else}
-              <span class="nocover thumb" aria-hidden="true">{a.name.charAt(0)}</span>
-            {/if}
+            <Cover src={a.thumb ?? a.image} title={a.name} class="thumb" />
             <span class="txt">
               <span class="name" class:playing>{a.name}</span>
               <span class="by">{a.artist}</span>
@@ -159,8 +150,7 @@
   .item.open {
     background: #ffffff14;
   }
-  .item img,
-  .thumb {
+  .item :global(.thumb) {
     flex: none;
     width: 44px;
     height: 44px;

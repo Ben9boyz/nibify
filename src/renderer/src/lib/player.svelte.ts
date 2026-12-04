@@ -3,6 +3,8 @@
 
 export interface NowPlaying {
   uri: string
+  /** the song as the album lists it, when Spotify swapped in another copy for your country ("relinking") */
+  listedUri: string | null
   name: string
   artist: string
   album: string
@@ -10,19 +12,30 @@ export interface NowPlaying {
   image: string | null
 }
 
-export const player = $state({
-  status: 'off' as 'off' | 'starting' | 'ready' | 'error',
+/** Where in the song Spotify last said it was, and when: the corner card runs the clock on from there. */
+export interface SongClock {
+  positionMs: number
+  durationMs: number
+  /** performance.now() at that report */
+  at: number
+}
+
+type Status = 'off' | 'starting' | 'ready' | 'error'
+const idle = () => ({
+  status: 'off' as Status,
   error: null as string | null,
   deviceId: null as string | null,
   paused: true,
   /** the album/playlist that is playing (to mark it in the list) */
   context: null as string | null,
   track: null as NowPlaying | null,
-  /** where in the song Spotify last said it was, and when (the corner card runs the clock on from there) */
-  positionMs: 0,
-  durationMs: 0,
-  positionAt: 0,
+  clock: { positionMs: 0, durationMs: 0, at: 0 } as SongClock,
 })
+
+export const player = $state(idle())
+
+/** Is this the song that's playing (also when Spotify plays a relinked copy of it)? */
+export const isPlayingSong = (uri: string): boolean => player.track?.uri === uri || player.track?.listedUri === uri
 
 let sdk: Spotify.Player | null = null
 /** Bumped by stopPlayer(): a start still waiting on the network sees it changed and gives up. */
@@ -98,12 +111,10 @@ export async function startPlayer(): Promise<void> {
     if (!s) return
     player.paused = s.paused
     player.context = s.context.uri
-    player.positionMs = s.position
-    player.durationMs = s.duration
-    player.positionAt = performance.now()
+    player.clock = { positionMs: s.position, durationMs: s.duration, at: performance.now() }
     const t = s.track_window.current_track
     player.track = t
-      ? { uri: t.uri, name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
+      ? { uri: t.uri, listedUri: t.linked_from?.uri ?? null, name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
       : null
   })
   const ok = await created.connect()
@@ -138,13 +149,14 @@ export function previousTrack(): void {
 
 /** How far into the song we are now, counting on from Spotify's last report while it plays. */
 export function positionNow(now: number): number {
-  const ms = player.paused ? player.positionMs : player.positionMs + (now - player.positionAt)
-  return Math.max(0, Math.min(ms, player.durationMs))
+  const c = player.clock
+  const ms = player.paused ? c.positionMs : c.positionMs + (now - c.at)
+  return Math.max(0, Math.min(ms, c.durationMs))
 }
 
 export function stopPlayer(): void {
   generation++
   sdk?.disconnect()
   sdk = null
-  Object.assign(player, { status: 'off', error: null, deviceId: null, paused: true, context: null, track: null, positionMs: 0, durationMs: 0, positionAt: 0 })
+  Object.assign(player, idle())
 }
