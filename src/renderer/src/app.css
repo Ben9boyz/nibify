@@ -10,6 +10,10 @@
   --brass-ink: #1b140c;
   --vinyl: #0d0b0a;
   --danger: #e2876b;
+  --wood: #5a3d24;
+  --wood-2: #3d2916;
+  --paper: #efe4cf;
+  --paper-ink: #2a1d10;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
@@ -52,9 +56,44 @@ body {
   }
 }
 
+/* a record that is playing turns at 33⅓ rpm */
+.spin {
+  animation: spin 1.8s linear infinite;
+}
+
+/* a cover we have no picture for: the first letter, set in the serif, on a warm card */
+.nocover {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(150deg, #4a3826, var(--card));
+  color: var(--ink-2);
+  font-family: var(--serif);
+  font-style: italic;
+}
+
 button {
   font: inherit;
   color: inherit;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+  }
 }
 
 :focus-visible {

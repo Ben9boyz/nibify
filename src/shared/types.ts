@@ -11,6 +11,18 @@ export interface Album {
   thumb: string | null
 }
 
+export interface Track {
+  uri: string
+  name: string
+  artist: string
+  /** length in milliseconds */
+  ms: number
+  /** track number on its disc */
+  n: number
+  /** disc number (double albums start over at 1 on each disc) */
+  disc: number
+}
+
 export interface Account {
   username: string
 }
@@ -34,6 +46,8 @@ export interface NibifyApi {
   login(username: string, password: string): Promise<Result<Account>>
   logout(): Promise<Result<null>>
   albums(): Promise<Result<Album[]>>
+  albumTracks(albumId: string): Promise<Result<Track[]>>
   spotifyToken(): Promise<Result<SpotifyToken>>
-  play(uri: string, deviceId: string): Promise<Result<null>>
+  /** Plays an album or playlist on the device; with `trackUri`, from that song on. */
+  play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>
 }

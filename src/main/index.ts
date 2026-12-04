@@ -26,6 +26,8 @@ function createWindow(): BrowserWindow {
     title: 'nibify',
     backgroundColor: '#17120e',
     show: false,
+    // on a Mac the window's own top bar is nibify's: the traffic lights sit in it
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 22 } } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -47,6 +49,10 @@ function createWindow(): BrowserWindow {
   return win
 }
 
+const SPOTIFY_ID = /^[A-Za-z0-9]{10,40}$/
+const PLAYABLE_URI = /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/
+const TRACK_URI = /^spotify:track:[A-Za-z0-9]{10,40}$/
+const DEVICE_ID = /^[A-Za-z0-9]{20,64}$/
 const badRequest = (error: string): Result<never> => ({ ok: false, error, code: 'bad_request' })
 const isStr = (v: unknown, max = 500): v is string => typeof v === 'string' && v.length <= max
 
@@ -58,9 +64,12 @@ function bridge(): void {
   ipcMain.handle('nibify:logout', () => client.logout())
   ipcMain.handle('nibify:albums', () => client.albums())
   ipcMain.handle('nibify:spotifyToken', () => client.spotifyToken())
-  ipcMain.handle('nibify:play', (_e, uri: unknown, deviceId: unknown) =>
-    isStr(uri) && /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/.test(uri) && isStr(deviceId) && /^[A-Za-z0-9]{20,64}$/.test(deviceId)
-      ? client.play(uri, deviceId)
+  ipcMain.handle('nibify:albumTracks', (_e, albumId: unknown) =>
+    isStr(albumId, 64) && SPOTIFY_ID.test(albumId) ? client.albumTracks(albumId) : badRequest("That record can't be opened."),
+  )
+  ipcMain.handle('nibify:play', (_e, uri: unknown, deviceId: unknown, trackUri: unknown) =>
+    isStr(uri) && PLAYABLE_URI.test(uri) && isStr(deviceId) && DEVICE_ID.test(deviceId) && (trackUri === undefined || (isStr(trackUri) && TRACK_URI.test(trackUri)))
+      ? client.play(uri, deviceId, trackUri)
       : badRequest("That record can't be played."),
   )
 }

@@ -6,7 +6,7 @@
 //    vault.ts) and the client logs in again by itself, once, when the session is gone;
 //  - some actions don't need a session and quietly answer for the site owner's room instead (spotify_public):
 //    those are checked against the account's own room, so nobody is shown someone else's library.
-import type { Account, Album, ErrorCode, Result, SpotifyToken } from '@shared/types'
+import type { Account, Album, ErrorCode, Result, SpotifyToken, Track } from '@shared/types'
 import { CookieJar } from './cookies'
 
 export interface Credentials {
@@ -40,6 +40,11 @@ export interface NibenClientOptions {
 
 type Reply = Record<string, unknown>
 type Method = 'GET' | 'POST'
+/** What goes with a call besides the action: a JSON body (POST) and/or extra query parameters. */
+interface CallExtras {
+  body?: Reply
+  query?: Record<string, string>
+}
 
 class Failure extends Error {
   constructor(
@@ -80,7 +85,7 @@ export class NibenClient {
   logout(): Promise<Result<null>> {
     return attempt(async () => {
       try {
-        await this.call('POST', 'logout', {})
+        await this.call('POST', 'logout', { body: {} })
       } finally {
         this.jar = new CookieJar()
         this.credentials = null
@@ -100,17 +105,26 @@ export class NibenClient {
     })
   }
 
+  albumTracks(albumId: string): Promise<Result<Track[]>> {
+    return attempt(async () => {
+      // outside your own room the server only knows that room's albums (404): a lapsed session looks like that
+      const reply = await this.withSession('GET', 'spotify_tracks', { query: { type: 'album', id: albumId } }, ['http_401', 'http_404'])
+      const list = Array.isArray(reply.tracks) ? (reply.tracks as Reply[]) : []
+      return list.map(toTrack).filter((t) => t.uri !== '')
+    })
+  }
+
   spotifyToken(): Promise<Result<SpotifyToken>> {
     return attempt(async () => {
-      const reply = await this.withSession('POST', 'spotify_token', {})
+      const reply = await this.withSession('POST', 'spotify_token', { body: {} })
       if (typeof reply.token !== 'string') throw new Failure('The niben server sent no Spotify token.', 'bad_reply')
       return { token: reply.token, streaming: reply.streaming === true }
     })
   }
 
-  play(uri: string, deviceId: string): Promise<Result<null>> {
+  play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>> {
     return attempt(async () => {
-      await this.withSession('POST', 'spotify_play', { uri, device: deviceId })
+      await this.withSession('POST', 'spotify_play', { body: { uri, device: deviceId, ...(trackUri ? { track: trackUri } : {}) } })
       return null
     })
   }
@@ -118,7 +132,7 @@ export class NibenClient {
   // ── the session ─────────────────────────────────────────
 
   private async logIn(c: Credentials): Promise<Account> {
-    const reply = c.username === '' ? await this.call('POST', 'login', { password: c.password }) : await this.call('POST', 'user_login', { ...c })
+    const reply = c.username === '' ? await this.call('POST', 'login', { body: { password: c.password } }) : await this.call('POST', 'user_login', { body: { ...c } })
     const user = reply.user as Reply | undefined
     this.credentials = c
     this.room = typeof user?.id === 'number' ? user.id : OWNER_ROOM
@@ -140,15 +154,16 @@ export class NibenClient {
     return accountFrom(await this.call('GET', 'me'))
   }
 
-  /** A call that needs the session. On a 401 whose cause is a lapsed session, logs in again once and retries.
-   *  Other 401s (e.g. "Spotify er ikke koblet til" from spotify_token) are passed on as they are. */
-  private async withSession(method: Method, action: string, body?: Reply): Promise<Reply> {
+  /** A call that needs the session. When it fails in a way a lapsed session would (`lapsedLooksLike`), and `me`
+   *  confirms the session is gone, logs in again once and retries. Otherwise the failure is passed on as it is
+   *  (e.g. "Spotify er ikke koblet til", a 401 from spotify_token with a live session). */
+  private async withSession(method: Method, action: string, extras: CallExtras = {}, lapsedLooksLike: ErrorCode[] = ['http_401']): Promise<Reply> {
     try {
-      return await this.call(method, action, body)
+      return await this.call(method, action, extras)
     } catch (e) {
-      if (!(e instanceof Failure) || e.code !== 'http_401' || !this.credentials) throw e
+      if (!(e instanceof Failure) || !lapsedLooksLike.includes(e.code) || !this.credentials) throw e
       if ((await this.whoAmI()) || !(await this.relogin())) throw e
-      return this.call(method, action, body)
+      return this.call(method, action, extras)
     }
   }
 
@@ -164,14 +179,15 @@ export class NibenClient {
     throw new Failure('Your niben session ran out and logging in again failed. Log out and log in again.', 'session_lost')
   }
 
-  private async call(method: Method, action: string, body?: Reply): Promise<Reply> {
+  private async call(method: Method, action: string, { body, query }: CallExtras = {}): Promise<Reply> {
     const headers: Record<string, string> = { 'X-Niben': '1', Accept: 'application/json' }
     const cookie = this.jar.header()
     if (cookie) headers.Cookie = cookie
     if (body) headers['Content-Type'] = 'application/json'
     let res: Response
     try {
-      res = await this.opts.fetch(`${this.opts.base}/api.php?action=${encodeURIComponent(action)}`, {
+      const params = new URLSearchParams({ action, ...query })
+      res = await this.opts.fetch(`${this.opts.base}/api.php?${params}`, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
@@ -217,6 +233,11 @@ const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !==
 
 function toAlbum(a: Reply): Album {
   return { id: str(a.id), uri: str(a.uri), name: str(a.name), artist: str(a.artist), year: str(a.year), image: strOrNull(a.image), thumb: strOrNull(a.thumb) }
+}
+
+function toTrack(t: Reply): Track {
+  const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+  return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), ms: num(t.ms, 0), n: num(t.n, 0), disc: num(t.disc, 1) }
 }
 
 const sortKey = (artist: string): string => artist.replace(/^the\s+/i, '')

@@ -1,0 +1,109 @@
+<script lang="ts">
+  // The app once you're logged in: top bar, sidebar (or nav chips when the window is narrow), the view, and
+  // the little player in the corner.
+  import type { Account } from '@shared/types'
+  import { onDestroy } from 'svelte'
+  import TopBar from './parts/TopBar.svelte'
+  import Sidebar from './parts/Sidebar.svelte'
+  import NavChips from './parts/NavChips.svelte'
+  import Peek from './parts/Peek.svelte'
+  import Records from './views/Records.svelte'
+  import AlbumView from './views/Album.svelte'
+  import Soon from './views/Soon.svelte'
+  import { back, forward, nav, resetNav } from './lib/nav.svelte'
+  import { forgetLibrary, loadLibrary } from './lib/library.svelte'
+  import { startPlayer, stopPlayer, togglePlay } from './lib/player.svelte'
+
+  let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
+
+  let main = $state<HTMLElement>()
+
+  void loadLibrary()
+  void startPlayer()
+  onDestroy(stopPlayer)
+
+  async function logout(): Promise<void> {
+    stopPlayer()
+    forgetLibrary()
+    resetNav()
+    await window.nibify.logout()
+    onlogout()
+  }
+
+  // a new view starts at the top
+  $effect(() => {
+    void nav.view
+    main?.scrollTo({ top: 0 })
+  })
+
+  const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+
+  function onkeydown(e: KeyboardEvent): void {
+    const mod = e.metaKey || e.ctrlKey
+    if ((e.altKey && e.key === 'ArrowLeft') || (mod && e.key === '[')) {
+      e.preventDefault()
+      back()
+    } else if ((e.altKey && e.key === 'ArrowRight') || (mod && e.key === ']')) {
+      e.preventDefault()
+      forward()
+    } else if (e.key === ' ' && !typing(e.target) && !(e.target instanceof HTMLButtonElement)) {
+      e.preventDefault()
+      togglePlay()
+    }
+  }
+
+  // the mouse's own back / forward buttons
+  function onmouseup(e: MouseEvent): void {
+    if (e.button === 3) back()
+    else if (e.button === 4) forward()
+  }
+</script>
+
+<svelte:window {onkeydown} {onmouseup} />
+
+<div class="shell">
+  <TopBar />
+  <Sidebar {account} onlogout={logout} />
+  <main bind:this={main}>
+    <NavChips />
+    {#if nav.view.kind === 'album'}
+      {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
+    {:else if nav.view.kind === 'mixes'}
+      <Soon title="Mixes" line="Your mixes will live here: playlists you burn like CDs. They arrive in a coming update." />
+    {:else if nav.view.kind === 'artists'}
+      <Soon title="Artists" line="The artists you follow, with their records fanned out behind them. Coming in a later update." />
+    {:else}
+      <Records />
+    {/if}
+  </main>
+  <Peek />
+</div>
+
+<style>
+  .shell {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'top top'
+      'side main';
+  }
+  main {
+    grid-area: main;
+    overflow: auto;
+    padding: 8px 28px 140px;
+    container-type: inline-size;
+  }
+  @media (max-width: 720px) {
+    .shell {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'top'
+        'main';
+    }
+    main {
+      padding: 0 16px 120px;
+    }
+  }
+</style>

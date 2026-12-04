@@ -12,10 +12,11 @@ import { FakeNiben, sampleAlbums } from '../fakeNiben.ts'
 const DEVICE = 'e2edevice0000000000000001'
 const FAKE_SDK = `
   window.Spotify = { Player: class {
-    constructor(o) { this.o = o; this.l = {}; window.__fakePlayer = this }
+    constructor(o) { this.o = o; this.l = {}; this.calls = []; window.__fakePlayer = this }
     addListener(e, f) { this.l[e] = f; return true }
     async connect() { this.o.getOAuthToken(() => {}); setTimeout(() => this.l.ready?.({ device_id: '${DEVICE}' }), 50); return true }
-    disconnect() {} async activateElement() {} async togglePlay() {} async nextTrack() {}
+    disconnect() {} async activateElement() {}
+    async togglePlay() { this.calls.push('toggle') } async nextTrack() { this.calls.push('next') } async previousTrack() { this.calls.push('prev') }
   } };
   window.onSpotifyWebPlaybackSDKReady();`
 
@@ -68,35 +69,83 @@ try {
 
   await win.getByLabel('Password').fill('kari-pw')
   await win.getByRole('button', { name: 'Log in' }).click()
-  await win.getByRole('heading', { name: 'Your library' }).waitFor()
-  const names = await win.locator('.crate .name').allTextContents()
-  check(names.join('|') === 'Abbey Road|Blue|Kind of Blue', `saved albums listed A–Z by artist (${names.join(', ')})`)
 
+  // ── Records: one crate, A–Z ──
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  const sleeves = await win.locator('.crate .pull').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  check(sleeves.join('|') === 'Abbey Road by The Beatles, 1969|Blue by Joni Mitchell, 1971|Kind of Blue by Miles Davis, 1959', `Records is one crate, A–Z by artist (${sleeves.length} sleeves)`)
+  const dividers = await win.locator('.crate .divider').allTextContents()
+  check(dividers.join('') === 'BJM', `paper dividers mark the letters (${dividers.join(' ')})`)
   await win.getByText('Ready. Pick a record.').waitFor()
-  check(true, 'the in-app player reports ready')
-  await win.getByRole('button', { name: 'Play Blue by Joni Mitchell' }).click()
-  await win.waitForFunction(() => document.querySelector('.row.on .name')?.textContent === 'Blue')
-  check(fake.plays.length === 1 && fake.plays[0].uri === sampleAlbums[0].uri && fake.plays[0].device === DEVICE, 'clicking a record asks niben to play it on the app device')
-  // Spotify reports it playing: the record spins on its own spindle (it once orbited the sleeve instead)
+
+  await win.locator('.sleeve').nth(1).hover()
+  await win.getByRole('button', { name: 'Play Blue' }).click()
+  await win.waitForFunction(() => true)
+  await win.waitForTimeout(200)
+  check(fake.plays.at(-1)?.uri === sampleAlbums[0].uri && fake.plays.at(-1)?.device === DEVICE && !fake.plays.at(-1)?.track, 'the play button on a sleeve plays that record on the app device')
+  await win.waitForTimeout(400)
+  await win.screenshot({ path: join(shots, '2-records.png') })
+
+  // ── an album: Side A / Side B, double-click plays from that song ──
+  await win.getByRole('button', { name: 'Blue by Joni Mitchell, 1971' }).click()
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
+  await win.getByRole('region', { name: 'Side B' }).waitFor()
+  const sideA = await win.getByRole('region', { name: 'Side A' }).locator('.name').allTextContents()
+  const sideB = await win.getByRole('region', { name: 'Side B' }).locator('.name').allTextContents()
+  check(sideA.join(',') === 'Song 1,Song 2,Song 3' && sideB.join(',') === 'Song 4,Song 5,Song 6', `the album opens as Side A (${sideA.length}) and Side B (${sideB.length})`)
+  await win.getByRole('button', { name: /^Song 4,/ }).dblclick()
+  await win.waitForTimeout(200)
+  const p = fake.plays.at(-1)
+  check(p?.uri === sampleAlbums[0].uri && p?.track === 'spotify:track:1111111111aaaaaa0004', 'double-clicking a song plays the album from that song')
+
+  // ── Spotify reports it playing: the corner card follows, and the record turns in place ──
   await win.evaluate((uri) => window.__fakePlayer.l.player_state_changed({
-    paused: false, position: 0, duration: 1, context: { uri },
-    track_window: { current_track: { uri: 'spotify:track:x', name: 'A Case of You', album: { name: 'Blue', uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] } },
+    paused: false, position: 30000, duration: 184000, context: { uri },
+    track_window: { current_track: { uri: 'spotify:track:1111111111aaaaaa0004', name: 'Song 4', album: { name: 'Blue', uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] } },
   }), sampleAlbums[0].uri)
-  await win.locator('.row.on .disc.spin').waitFor()
-  await win.waitForTimeout(500) // (let the record finish sliding out)
+  await win.locator('.peek .disc.spin').waitFor()
+  check((await win.locator('.peek .name').textContent()) === 'Song 4', 'the corner card shows the playing song')
+  check(await win.locator('.song.now').filter({ hasText: 'Song 4' }).count() === 1, 'the playing song is marked on the album')
+  await win.waitForTimeout(800)
   const centres = []
   for (let i = 0; i < 6; i++) {
-    centres.push(await win.locator('.row.on .disc').evaluate((el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }))
+    centres.push(await win.locator('.jacket .disc').evaluate((el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }))
     await win.waitForTimeout(170)
   }
   const drift = Math.max(...centres.map(([x, y]) => Math.hypot(x - centres[0][0], y - centres[0][1])))
   check(drift < 0.5, `the playing record spins in place (centre drifted ${drift.toFixed(2)}px)`)
-  await win.screenshot({ path: join(shots, '2-library.png') })
+  await win.getByRole('button', { name: 'Pause' }).last().click()
+  await win.getByRole('button', { name: 'Next' }).click()
+  await win.getByRole('button', { name: 'Previous' }).click()
+  const calls = await win.evaluate(() => window.__fakePlayer.calls)
+  check(calls.join(',') === 'toggle,next,prev', `play/pause, next and previous in the corner card reach the player (${calls.join(',')})`)
+  await win.screenshot({ path: join(shots, '3-album.png') })
 
+  // ── back / forward ──
+  await win.getByRole('button', { name: 'Back', exact: true }).click()
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  await win.getByRole('button', { name: 'Forward', exact: true }).click()
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
+  check(true, 'back and forward walk the view history')
+
+  // ── a narrow window: the sidebar folds into nav chips ──
+  await win.setViewportSize({ width: 420, height: 800 })
+  await win.waitForTimeout(400)
+  const sideVisible = await win.locator('aside.side').isVisible()
+  await win.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Records' }).waitFor()
+  check(!sideVisible, 'in a narrow window the sidebar becomes nav chips')
+  await win.screenshot({ path: join(shots, '4-narrow.png') })
+  await win.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Records' }).click()
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  await win.screenshot({ path: join(shots, '5-narrow-records.png') })
+  await win.getByRole('button', { name: 'Back', exact: true }).click()
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
+
+  // ── relaunch: still logged in, back on the album ──
   await app.close()
   ;({ app, win } = await launch())
-  await win.getByRole('heading', { name: 'Your library' }).waitFor()
-  check(fake.loginAttempts === 2, 'after a restart the app is still logged in (no new login)')
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
+  check(fake.loginAttempts === 2, 'after a restart: still logged in (no new login) and back on the last view')
 
   await win.getByRole('button', { name: 'Log out' }).click()
   await win.getByRole('button', { name: 'Log in' }).waitFor()

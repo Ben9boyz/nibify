@@ -32,7 +32,7 @@ interface Session {
 export class FakeNiben {
   readonly sessions = new Map<string, Session>()
   readonly calls: { action: string; body: Record<string, unknown> | null }[] = []
-  readonly plays: { uri: string; device: string }[] = []
+  readonly plays: { uri: string; device: string; track?: string }[] = []
   loginAttempts = 0
   private next = 1
   private opts: Required<FakeNibenOptions>
@@ -42,7 +42,7 @@ export class FakeNiben {
       ownerPassword: 'owner-pw',
       users: { kari: 'kari-pw' },
       albums: [],
-      ownerAlbums: [{ id: 'o1', uri: 'spotify:album:0000000000ownerowner', name: "The owner's record", artist: 'Owner', year: '2000', image: null, thumb: null }],
+      ownerAlbums: [{ id: '0000000000ownerowner', uri: 'spotify:album:0000000000ownerowner', name: "The owner's record", artist: 'Owner', year: '2000', image: null, thumb: null }],
       spotifyConnected: true,
       streaming: true,
       ...opts,
@@ -135,8 +135,19 @@ export class FakeNiben {
         if (s instanceof Response) return s
         const uri = String(body?.uri ?? '')
         if (!/^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/.test(uri)) return fail('Ugyldig Spotify-lenke.')
-        this.plays.push({ uri, device: String(body?.device ?? '') })
+        const track = body?.track === undefined ? undefined : String(body.track)
+        if (track !== undefined && !/^spotify:track:[A-Za-z0-9]{10,40}$/.test(track)) return fail('Ugyldig låt.')
+        this.plays.push({ uri, device: String(body?.device ?? ''), ...(track ? { track } : {}) })
         return json({ ok: true })
+      }
+      case 'spotify_tracks': {
+        // like api.php: anyone may ask, but outside your own room only albums in that room's library are known
+        const id = url.searchParams.get('id') ?? ''
+        if (url.searchParams.get('type') !== 'album' || !/^[A-Za-z0-9]{2,40}$/.test(id)) return fail('Ugyldig forespørsel.')
+        const room = session?.uid ?? 1
+        const known = (room === 1 ? this.opts.ownerAlbums : this.opts.albums).some((a) => a.id === id)
+        if (!known) return fail('Ukjent album.', 404)
+        return json({ tracks: sampleTracks(id) })
       }
       default:
         return fail('Ukjent handling.', 404)
@@ -145,7 +156,21 @@ export class FakeNiben {
 }
 
 export const sampleAlbums: FakeAlbum[] = [
-  { id: 'a1', uri: 'spotify:album:1111111111aaaaaaaaaa', name: 'Blue', artist: 'Joni Mitchell', year: '1971', image: null, thumb: null },
-  { id: 'a2', uri: 'spotify:album:2222222222bbbbbbbbbb', name: 'Abbey Road', artist: 'The Beatles', year: '1969', image: null, thumb: null },
-  { id: 'a3', uri: 'spotify:album:3333333333cccccccccc', name: 'Kind of Blue', artist: 'Miles Davis', year: '1959', image: null, thumb: null },
+  { id: '1111111111aaaaaaaaaa', uri: 'spotify:album:1111111111aaaaaaaaaa', name: 'Blue', artist: 'Joni Mitchell', year: '1971', image: null, thumb: null },
+  { id: '2222222222bbbbbbbbbb', uri: 'spotify:album:2222222222bbbbbbbbbb', name: 'Abbey Road', artist: 'The Beatles', year: '1969', image: null, thumb: null },
+  { id: '3333333333cccccccccc', uri: 'spotify:album:3333333333cccccccccc', name: 'Kind of Blue', artist: 'Miles Davis', year: '1959', image: null, thumb: null },
 ]
+
+/** Six songs per album, with Spotify's fields as api.php passes them on (sp_track). */
+export function sampleTracks(albumId: string) {
+  return [1, 2, 3, 4, 5, 6].map((n) => ({
+    uri: `spotify:track:${albumId.slice(0, 16)}${String(n).padStart(4, '0')}`,
+    name: `Song ${n}`,
+    artist: 'Someone',
+    artist_id: null,
+    ms: 180000 + n * 1000,
+    n,
+    disc: 1,
+    img: null,
+  }))
+}

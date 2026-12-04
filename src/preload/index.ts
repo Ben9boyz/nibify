@@ -7,8 +7,9 @@ const api: NibifyApi = {
   login: (username, password) => ipcRenderer.invoke('nibify:login', username, password),
   logout: () => ipcRenderer.invoke('nibify:logout'),
   albums: () => ipcRenderer.invoke('nibify:albums'),
+  albumTracks: (albumId) => ipcRenderer.invoke('nibify:albumTracks', albumId),
   spotifyToken: () => ipcRenderer.invoke('nibify:spotifyToken'),
-  play: (uri, deviceId) => ipcRenderer.invoke('nibify:play', uri, deviceId),
+  play: (uri, deviceId, trackUri) => ipcRenderer.invoke('nibify:play', uri, deviceId, trackUri),
 }
 
 contextBridge.exposeInMainWorld('nibify', api)

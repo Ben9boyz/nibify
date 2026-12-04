@@ -1,0 +1,200 @@
+<script lang="ts">
+  // The player while you browse: a small card in the corner. A sleeve with the record peeking out of it
+  // (turning while it plays), the song, and the buttons. Clicking the song opens its album.
+  import Icon from './Icon.svelte'
+  import { go } from '../lib/nav.svelte'
+  import { albumByUri } from '../lib/library.svelte'
+  import { nextTrack, player, positionNow, previousTrack, togglePlay } from '../lib/player.svelte'
+
+  // the clock runs on between Spotify's reports
+  let now = $state(performance.now())
+  $effect(() => {
+    if (player.paused || !player.track) return
+    const timer = setInterval(() => (now = performance.now()), 500)
+    return () => clearInterval(timer)
+  })
+  const progress = $derived(player.durationMs > 0 ? positionNow(now) / player.durationMs : 0)
+  const album = $derived(player.track ? albumByUri(player.track.albumUri) : undefined)
+</script>
+
+<aside class="peek" class:idle={!player.track} aria-label="Player">
+  {#if player.track}
+    <span class="sleeve">
+      <span class="disc vinyl" class:spin={!player.paused} aria-hidden="true"></span>
+      {#if player.track.image}<img src={player.track.image} alt="" />{:else}<span class="nocover pic" aria-hidden="true">{player.track.album.charAt(0)}</span>{/if}
+    </span>
+    <span class="text">
+      {#if album}
+        <button class="name link" onclick={() => go({ kind: 'album', id: album.id })} title="Open {album.name}">{player.track.name}</button>
+      {:else}
+        <span class="name">{player.track.name}</span>
+      {/if}
+      <span class="by">{player.track.artist}</span>
+    </span>
+    <span class="buttons">
+      <button class="btn" onclick={previousTrack} aria-label="Previous"><Icon name="prev" size={16} /></button>
+      <button class="btn big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}><Icon name={player.paused ? 'play' : 'pause'} size={18} /></button>
+      <button class="btn" onclick={nextTrack} aria-label="Next"><Icon name="next" size={16} /></button>
+      <button class="btn" disabled aria-label="Queue" title="The queue arrives in a coming update"><Icon name="queue" size={18} /></button>
+    </span>
+    <span class="bar" aria-hidden="true"><span style:width="{progress * 100}%"></span></span>
+  {:else}
+    <span class="status" class:bad={player.status === 'error'}>
+      {#if player.status === 'ready'}Ready. Pick a record.
+      {:else if player.status === 'error'}{player.error}
+      {:else}Warming up the record player…{/if}
+    </span>
+  {/if}
+  {#if player.error && player.status !== 'error'}<span class="status bad" role="alert">{player.error}</span>{/if}
+</aside>
+
+<style>
+  .peek {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 20;
+    width: min(470px, calc(100vw - 32px));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 14px 12px 10px;
+    background: color-mix(in srgb, #241b14 94%, transparent);
+    backdrop-filter: blur(14px);
+    border: 1px solid #ffffff12;
+    border-radius: 14px;
+    box-shadow: 0 24px 50px -20px #000;
+    overflow: hidden;
+  }
+  .peek.idle {
+    width: auto;
+    padding: 12px 16px;
+  }
+  .sleeve {
+    position: relative;
+    flex: none;
+    width: 64px;
+    height: 64px;
+    margin-right: 30px;
+  }
+  .sleeve img,
+  .pic {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    border-radius: 3px;
+    object-fit: cover;
+    box-shadow: 0 6px 14px -6px #000;
+  }
+  .disc {
+    position: absolute;
+    inset: 3px;
+    translate: 32px 0;
+  }
+  .text {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+  }
+  .name,
+  .by {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name {
+    font-weight: 600;
+    text-align: left;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .by {
+    font: italic 15px var(--serif);
+    color: var(--ink-2);
+  }
+  .buttons {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    display: grid;
+    place-items: center;
+    background: none;
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  .btn:hover:not(:disabled) {
+    color: var(--ink);
+    background: #ffffff10;
+  }
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .btn.big {
+    width: 42px;
+    height: 42px;
+    background: #00000045;
+    color: var(--ink);
+  }
+  .bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: #ffffff10;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--brass);
+    transition: width 500ms linear;
+  }
+  .status {
+    color: var(--ink-2);
+    font-size: 14px;
+  }
+  .status.bad {
+    color: var(--danger);
+    flex-basis: 100%;
+  }
+  @media (max-width: 720px) {
+    .peek {
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      width: auto;
+    }
+    .sleeve {
+      width: 48px;
+      height: 48px;
+      margin-right: 18px;
+    }
+    .sleeve img,
+    .pic {
+      width: 48px;
+      height: 48px;
+    }
+    .disc {
+      translate: 22px 0;
+    }
+    .buttons .btn:first-child,
+    .buttons .btn:last-child {
+      display: none;
+    }
+  }
+</style>

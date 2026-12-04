@@ -1,0 +1,67 @@
+// Where you are in the app, and the trail behind and ahead of you (back / forward).
+// Plain data so it can be saved and restored: nibify opens where you left it.
+
+export type View = { kind: 'records' } | { kind: 'mixes' } | { kind: 'artists' } | { kind: 'album'; id: string }
+
+const KINDS = new Set(['records', 'mixes', 'artists', 'album'])
+const LIMIT = 100
+
+export interface HistorySnapshot {
+  stack: View[]
+  at: number
+}
+
+export const sameView = (a: View, b: View): boolean => a.kind === b.kind && (a.kind !== 'album' || (b.kind === 'album' && a.id === b.id))
+
+function isView(v: unknown): v is View {
+  if (!v || typeof v !== 'object') return false
+  const kind = (v as { kind?: unknown }).kind
+  if (typeof kind !== 'string' || !KINDS.has(kind)) return false
+  return kind !== 'album' || typeof (v as { id?: unknown }).id === 'string'
+}
+
+export class History {
+  private stack: View[] = [{ kind: 'records' }]
+  private at = 0
+
+  static restore(snapshot: unknown): History {
+    const h = new History()
+    const s = snapshot as Partial<HistorySnapshot> | null
+    if (s && Array.isArray(s.stack) && s.stack.length > 0 && s.stack.every(isView) && typeof s.at === 'number' && s.at >= 0 && s.at < s.stack.length) {
+      h.stack = s.stack.slice()
+      h.at = s.at
+    }
+    return h
+  }
+
+  get current(): View {
+    return this.stack[this.at]!
+  }
+  get canBack(): boolean {
+    return this.at > 0
+  }
+  get canForward(): boolean {
+    return this.at < this.stack.length - 1
+  }
+
+  go(view: View): View {
+    if (sameView(view, this.current)) return this.current
+    this.stack = [...this.stack.slice(0, this.at + 1), view].slice(-LIMIT)
+    this.at = this.stack.length - 1
+    return view
+  }
+
+  back(): View {
+    if (this.canBack) this.at--
+    return this.current
+  }
+
+  forward(): View {
+    if (this.canForward) this.at++
+    return this.current
+  }
+
+  snapshot(): HistorySnapshot {
+    return { stack: this.stack.slice(), at: this.at }
+  }
+}

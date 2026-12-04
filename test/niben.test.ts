@@ -128,7 +128,39 @@ describe('albums', () => {
   })
 })
 
+describe('album songs', () => {
+  it("lists an album's songs with their numbers and lengths", async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.albumTracks('1111111111aaaaaaaaaa')
+    expect(r.ok && r.value.length).toBe(6)
+    expect(r.ok && r.value[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', ms: 181000, n: 1, disc: 1 })
+  })
+
+  it('a 404 after the session lapsed logs in again and tries once more', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    expect((await client.albumTracks('1111111111aaaaaaaaaa')).ok).toBe(true)
+    expect(server.loginAttempts).toBe(2)
+  })
+
+  it('a 404 for an album that really is unknown is passed on, without logging in again', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect(await client.albumTracks('9999999999nosuchalbum')).toMatchObject({ ok: false, code: 'http_404' })
+    expect(server.loginAttempts).toBe(1)
+  })
+})
+
 describe('playing', () => {
+  it('plays an album from a chosen song on', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    await client.play('spotify:album:1111111111aaaaaaaaaa', 'dev123', 'spotify:track:1111111111aaaaaa0003')
+    expect(server.plays).toEqual([{ uri: 'spotify:album:1111111111aaaaaaaaaa', device: 'dev123', track: 'spotify:track:1111111111aaaaaa0003' }])
+  })
+
   it('asks the server to play an album on the in-app device', async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')

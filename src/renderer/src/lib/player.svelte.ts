@@ -2,6 +2,7 @@
 // device. The niben server hands out the access token and starts playback on this device.
 
 export interface NowPlaying {
+  uri: string
   name: string
   artist: string
   album: string
@@ -17,6 +18,10 @@ export const player = $state({
   /** the album/playlist that is playing (to mark it in the list) */
   context: null as string | null,
   track: null as NowPlaying | null,
+  /** where in the song Spotify last said it was, and when (the corner card runs the clock on from there) */
+  positionMs: 0,
+  durationMs: 0,
+  positionAt: 0,
 })
 
 let sdk: Spotify.Player | null = null
@@ -93,9 +98,12 @@ export async function startPlayer(): Promise<void> {
     if (!s) return
     player.paused = s.paused
     player.context = s.context.uri
+    player.positionMs = s.position
+    player.durationMs = s.duration
+    player.positionAt = performance.now()
     const t = s.track_window.current_track
     player.track = t
-      ? { name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
+      ? { uri: t.uri, name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
       : null
   })
   const ok = await created.connect()
@@ -103,14 +111,15 @@ export async function startPlayer(): Promise<void> {
   else if (!ok) fail("Couldn't connect Spotify's player.")
 }
 
-export async function playRecord(uri: string): Promise<void> {
+/** Plays an album (or playlist) on this device; with `trackUri`, from that song on through the rest. */
+export async function playRecord(uri: string, trackUri?: string): Promise<void> {
   if (!sdk || player.status !== 'ready' || !player.deviceId) {
     player.error = player.status === 'error' ? player.error : 'The record player is still warming up. Try again in a moment.'
     return
   }
   player.error = null
   await sdk.activateElement() // (a click is the user gesture browsers want before audio)
-  const r = await window.nibify.play(uri, player.deviceId)
+  const r = await window.nibify.play(uri, player.deviceId, trackUri)
   if (r.ok) player.context = uri
   else player.error = r.error
 }
@@ -123,9 +132,19 @@ export function nextTrack(): void {
   void sdk?.nextTrack()
 }
 
+export function previousTrack(): void {
+  void sdk?.previousTrack()
+}
+
+/** How far into the song we are now, counting on from Spotify's last report while it plays. */
+export function positionNow(now: number): number {
+  const ms = player.paused ? player.positionMs : player.positionMs + (now - player.positionAt)
+  return Math.max(0, Math.min(ms, player.durationMs))
+}
+
 export function stopPlayer(): void {
   generation++
   sdk?.disconnect()
   sdk = null
-  Object.assign(player, { status: 'off', error: null, deviceId: null, paused: true, context: null, track: null })
+  Object.assign(player, { status: 'off', error: null, deviceId: null, paused: true, context: null, track: null, positionMs: 0, durationMs: 0, positionAt: 0 })
 }

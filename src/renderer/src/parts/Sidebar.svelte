@@ -1,0 +1,216 @@
+<script lang="ts">
+  import type { Account } from '@shared/types'
+  import Icon from './Icon.svelte'
+  import { go, nav } from '../lib/nav.svelte'
+  import { library } from '../lib/library.svelte'
+  import { player } from '../lib/player.svelte'
+
+  let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
+
+  const shelves = [
+    { kind: 'records', label: 'Records' },
+    { kind: 'mixes', label: 'Mixes' },
+    { kind: 'artists', label: 'Artists' },
+  ] as const
+
+  // the chip that is lit: the shelf you're on, or Records while an album is open
+  const shelf = $derived(nav.view.kind === 'album' ? 'records' : nav.view.kind)
+</script>
+
+<aside class="side" aria-label="Your library">
+  <button class="find" disabled title="Search arrives in a coming update"><Icon name="search" /> Search</button>
+
+  <section class="lib">
+    <div class="head">
+      <h2>Your library</h2>
+      <button class="plus" disabled title="New mix: arrives with Mixes" aria-label="New mix"><Icon name="plus" size={16} /></button>
+    </div>
+    <div class="chips" role="tablist">
+      {#each shelves as s (s.kind)}
+        <button role="tab" aria-selected={shelf === s.kind} class:on={shelf === s.kind} onclick={() => go({ kind: s.kind })}>{s.label}</button>
+      {/each}
+    </div>
+
+    <ul class="list">
+      {#each library.albums ?? [] as a (a.id)}
+        {@const open = nav.view.kind === 'album' && nav.view.id === a.id}
+        {@const playing = player.track?.albumUri === a.uri}
+        <li>
+          <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'album', id: a.id })}>
+            {#if a.thumb || a.image}
+              <img src={a.thumb ?? a.image} alt="" loading="lazy" />
+            {:else}
+              <span class="nocover thumb" aria-hidden="true">{a.name.charAt(0)}</span>
+            {/if}
+            <span class="txt">
+              <span class="name" class:playing>{a.name}</span>
+              <span class="by">{a.artist}</span>
+            </span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  </section>
+
+  <div class="me">
+    <span>{account.username}</span>
+    <button class="out" onclick={onlogout}>Log out</button>
+  </div>
+</aside>
+
+<style>
+  .side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 8px 12px 12px;
+    min-height: 0;
+  }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: none;
+    border: 0;
+    color: var(--ink-2);
+    font-weight: 600;
+    text-align: left;
+  }
+  .find:disabled {
+    opacity: 0.6;
+  }
+  .lib {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #00000030;
+    border-radius: 10px;
+    padding: 12px 6px 6px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px 0 8px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink-2);
+  }
+  .plus {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 0;
+    background: #ffffff0f;
+    display: grid;
+    place-items: center;
+  }
+  .plus:disabled {
+    opacity: 0.45;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 6px;
+  }
+  .chips button {
+    border: 0;
+    border-radius: 999px;
+    padding: 5px 12px;
+    background: #ffffff12;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .chips button:hover {
+    background: #ffffff1f;
+  }
+  .chips button.on {
+    background: var(--paper);
+    color: var(--paper-ink);
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    min-height: 0;
+  }
+  .item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+  }
+  .item:hover {
+    background: #ffffff0a;
+  }
+  .item.open {
+    background: #ffffff14;
+  }
+  .item img,
+  .thumb {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 3px;
+    object-fit: cover;
+    font-size: 18px;
+  }
+  .txt {
+    display: grid;
+    min-width: 0;
+  }
+  .name,
+  .by {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .name.playing {
+    color: var(--brass);
+  }
+  .by {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .me {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .out {
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 12px;
+    cursor: pointer;
+    color: var(--ink-2);
+  }
+  .out:hover {
+    color: var(--ink);
+  }
+  @media (max-width: 720px) {
+    .side {
+      display: none;
+    }
+  }
+</style>

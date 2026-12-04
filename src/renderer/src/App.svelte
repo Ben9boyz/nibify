@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Account } from '@shared/types'
   import Login from './Login.svelte'
-  import Library from './Library.svelte'
+  import Shell from './Shell.svelte'
 
   let account = $state<Account | null>(null)
   let checking = $state(true)
@@ -29,7 +29,7 @@
     <button class="retry" onclick={check}>Try again</button>
   </div>
 {:else if account}
-  <Library {account} onlogout={() => (account = null)} />
+  <Shell {account} onlogout={() => (account = null)} />
 {:else}
   <Login onlogin={(a) => (account = a)} />
 {/if}
