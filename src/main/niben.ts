@@ -37,7 +37,11 @@ export interface NibenClientOptions {
   base: string
   fetch: (input: string | URL | Request, init?: RequestInit) => Promise<Response>
   store: SessionStore
+  /** give up on a request after this long (niben can be slow when it has to ask Spotify a lot) */
+  timeoutMs?: number
 }
+
+const TIMEOUT_MS = 45_000
 
 type Reply = Record<string, unknown>
 type Method = 'GET' | 'POST'
@@ -242,14 +246,19 @@ export class NibenClient {
     if (cookie) headers.Cookie = cookie
     if (body) headers['Content-Type'] = 'application/json'
     let res: Response
+    const stop = new AbortController()
+    const timer = setTimeout(() => stop.abort(), this.opts.timeoutMs ?? TIMEOUT_MS)
     try {
       const params = new URLSearchParams({ action, ...query })
       res = await this.opts.fetch(`${this.opts.base}/api.php?${params}`, {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
+        signal: stop.signal,
       })
     } catch {
+      clearTimeout(timer)
+      if (stop.signal.aborted) throw new Failure('niben took too long to answer. Try again.', 'timeout')
       throw new Failure("Can't reach the niben server. Check your connection.", 'offline')
     }
     if (this.jar.absorb(res.headers.getSetCookie())) this.persist()
@@ -257,7 +266,10 @@ export class NibenClient {
     try {
       reply = (await res.json()) as Reply
     } catch {
+      if (stop.signal.aborted) throw new Failure('niben took too long to answer. Try again.', 'timeout')
       throw new Failure(`The niben server gave an unexpected answer (HTTP ${res.status}).`, 'bad_reply')
+    } finally {
+      clearTimeout(timer)
     }
     if (!res.ok) throw new Failure(typeof reply.error === 'string' ? reply.error : `The niben server said no (HTTP ${res.status}).`, `http_${res.status}`)
     return reply

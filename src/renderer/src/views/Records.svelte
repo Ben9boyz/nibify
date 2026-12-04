@@ -8,18 +8,9 @@
   import { go } from '../lib/nav.svelte'
   import { library, loadLibrary } from '../lib/library.svelte'
   import { player, playRecord } from '../lib/player.svelte'
-  import { crateLetter, shortYear } from '../lib/format'
+  import { fileIntoBins, shortYear } from '../lib/format'
 
-  const bins = $derived.by(() => {
-    const out: { letter: string; albums: Album[] }[] = []
-    for (const a of library.albums ?? []) {
-      const letter = crateLetter(a.artist)
-      const last = out.at(-1)
-      if (last?.letter === letter) last.albums.push(a)
-      else out.push({ letter, albums: [a] })
-    }
-    return out
-  })
+  const bins = $derived(fileIntoBins(library.albums ?? []))
 
   // what the crate's front label reads: the record your finger is on
   let looking = $state<Album | null>(null)

@@ -1,4 +1,5 @@
 import { fileUnder } from '@shared/filing'
+import type { Album } from '@shared/types'
 
 /** 3:07 */
 export function clock(ms: number): string {
@@ -24,3 +25,14 @@ export function crateLetter(artist: string): string {
 /** Spotify lists several artists joined with ", ": the first of them. (A name that itself holds ", " is cut
  *  short; with an artist id at hand, use that instead.) */
 export const firstArtist = (artists: string): string => artists.split(', ')[0] ?? artists
+
+/** The crate's dividers: the A–Z list grouped under one divider per letter. A letter never comes twice, even where
+ *  the A–Z order and the letters disagree (Ø sorts among the O's, Æ among the A's): later ones join the first. */
+export function fileIntoBins(albums: readonly Album[]): { letter: string; albums: Album[] }[] {
+  const bins = new Map<string, Album[]>()
+  for (const a of albums) {
+    const letter = crateLetter(a.artist)
+    bins.set(letter, [...(bins.get(letter) ?? []), a])
+  }
+  return [...bins].map(([letter, list]) => ({ letter, albums: list }))
+}

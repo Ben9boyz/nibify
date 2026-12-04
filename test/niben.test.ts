@@ -316,3 +316,15 @@ describe('when the server misbehaves', () => {
     expect(await client.albums()).toEqual({ ok: false, error: "Can't reach the niben server. Check your connection.", code: 'offline' })
   })
 })
+
+describe('a server that never answers', () => {
+  it('gives up after a while instead of loading forever', async () => {
+    const client = new NibenClient({
+      base: BASE,
+      store: memoryStore(),
+      timeoutMs: 50,
+      fetch: (_input, init) => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
+    })
+    expect(await client.albums()).toEqual({ ok: false, error: 'niben took too long to answer. Try again.', code: 'timeout' })
+  })
+})

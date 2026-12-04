@@ -49,6 +49,7 @@ export interface Account {
 /** Why a call failed. `http_<status>` carries the niben server's own message. */
 export type ErrorCode =
   | 'offline'
+  | 'timeout'
   | 'bad_reply'
   | 'bad_request'
   | 'spotify_not_connected'
