@@ -55,6 +55,7 @@ const SPOTIFY_ID = /^[A-Za-z0-9]{10,40}$/
 const PLAYABLE_URI = /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{10,40}$/
 const ALBUM_URI = /^spotify:album:[A-Za-z0-9]{10,40}$/
+const SONG_LINK = /^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]{10,40}$/
 const DEVICE_ID = /^[A-Za-z0-9]{20,64}$/
 const isQueueItem = (v: unknown): v is QueueItem => {
   const i = v as Partial<QueueItem> | null
@@ -87,7 +88,7 @@ function bridge(): void {
     isStr(uri) && ALBUM_URI.test(uri) && typeof saved === 'boolean' ? client.setAlbumSaved(uri, saved) : badRequest("That album can't be saved."),
   )
   ipcMain.handle('nibify:copyText', (_e, text: unknown): Result<null> => {
-    if (!isStr(text, 2000)) return badRequest("That can't be copied.")
+    if (!isStr(text) || !SONG_LINK.test(text)) return badRequest("That can't be copied.")
     clipboard.writeText(text)
     return { ok: true, value: null }
   })

@@ -20,3 +20,7 @@ export function crateLetter(artist: string): string {
   const first = fileUnder(artist).charAt(0).toLocaleUpperCase('en')
   return /\p{L}/u.test(first) ? first.normalize('NFD').charAt(0) : '#'
 }
+
+/** Spotify lists several artists joined with ", ": the first of them. (A name that itself holds ", " is cut
+ *  short; with an artist id at hand, use that instead.) */
+export const firstArtist = (artists: string): string => artists.split(', ')[0] ?? artists

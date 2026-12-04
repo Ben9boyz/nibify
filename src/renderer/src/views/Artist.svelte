@@ -4,10 +4,11 @@
   import Cover from '../parts/Cover.svelte'
   import { go } from '../lib/nav.svelte'
   import { library } from '../lib/library.svelte'
+  import { firstArtist } from '../lib/format'
 
   let { id, name }: { id: string | null; name: string } = $props()
 
-  const mine = $derived((library.albums ?? []).filter((a) => (id && a.artistId === id) || a.artist.split(', ').includes(name)))
+  const mine = $derived((library.albums ?? []).filter((a) => (id !== null && a.artistId === id) || a.artist === name || firstArtist(a.artist) === name))
 </script>
 
 <section>

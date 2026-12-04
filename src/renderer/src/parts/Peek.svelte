@@ -7,6 +7,7 @@
   import { albumByUri } from '../lib/library.svelte'
   import { player, positionNow, previousTrack, togglePlay } from '../lib/player.svelte'
   import { next, queue, toggleQueue } from '../lib/queue.svelte'
+  import { menuKey, openMenu, playingSong } from '../lib/menu.svelte'
 
   // the clock runs on between Spotify's reports
   let now = $state(performance.now())
@@ -32,9 +33,14 @@
       <span class="disc vinyl" class:spin={!player.paused} aria-hidden="true"></span>
       <Cover src={player.track.image} title={player.track.album} class="pic" />
     </button>
-    <span class="text">
+    <span class="text" role="presentation" oncontextmenu={(e) => player.track && openMenu(playingSong(player.track), e)}>
       {#if album}
-        <button class="name link" onclick={() => go({ kind: 'album', id: album.id })} title="Open {album.name}">{player.track.name}</button>
+        <button
+          class="name link"
+          onclick={() => go({ kind: 'album', id: album.id })}
+          onkeydown={(e) => player.track && menuKey(playingSong(player.track), e)}
+          title="Open {album.name}">{player.track.name}</button
+        >
       {:else}
         <span class="name">{player.track.name}</span>
       {/if}

@@ -1,11 +1,12 @@
 <script lang="ts">
   // One album: the jacket with the record sliding out of it, then its songs laid out as the record's sides.
   // Each side is a list box: click or Space selects a song, double-click or Enter plays the album from it.
-  import type { Track } from '@shared/types'
+  import type { Album, Track } from '@shared/types'
   import Icon from '../parts/Icon.svelte'
   import Cover from '../parts/Cover.svelte'
   import { go } from '../lib/nav.svelte'
-  import { albumById, library, loadLibrary, tracksFor } from '../lib/library.svelte'
+  import { albumById, library, loadLibrary, setAlbumSaved, tracksFor } from '../lib/library.svelte'
+  import { say } from '../lib/toast.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
   import { addToQueue, toQueueItem } from '../lib/queue.svelte'
@@ -14,7 +15,22 @@
 
   let { id }: { id: string } = $props()
 
-  const album = $derived(albumById(id))
+  // the album as last seen in the library: if it's removed while you're on it, the page stays (to save it again)
+  let seen = $state<Album | undefined>()
+  $effect(() => {
+    const now = albumById(id)
+    if (now) seen = now
+  })
+  const album = $derived(albumById(id) ?? seen)
+  const removed = $derived(!!library.albums && !albumById(id) && !!seen)
+  let saving = $state(false)
+  async function saveAgain(): Promise<void> {
+    if (!seen) return
+    saving = true
+    const note = await setAlbumSaved(seen.uri, true)
+    saving = false
+    say(note ?? `${seen.name} is back in your library`)
+  }
   let tracks = $state<Track[] | null>(null)
   let complete = $state(true)
   let problem = $state<string | null>(null)
@@ -99,6 +115,12 @@
       </div>
       <div class="words">
         <p class="kind">Album{album.year ? ` · ${album.year}` : ''}</p>
+        {#if removed}
+          <p class="removed" role="status">
+            Not in your library anymore.
+            <button class="link" onclick={saveAgain} disabled={saving}>{saving ? 'Saving…' : 'Save it again'}</button>
+          </p>
+        {/if}
         <h1>{album.name}</h1>
         <p class="by">
           <em>{album.artist}</em>
@@ -161,7 +183,13 @@
                     </span>
                     <span class="len">{clock(t.ms)}</span>
                     <!-- (for the mouse; the keyboard has the menu key / Shift+F10 on the song) -->
-                    <button class="more" tabindex="-1" aria-hidden="true" onclick={(e) => openMenu(songOf(t), e)} ondblclick={(e) => e.stopPropagation()}>⋯</button>
+                    <button
+                      class="more"
+                      tabindex="-1"
+                      aria-hidden="true"
+                      onclick={(e) => openMenu(songOf(t), e, [], e.currentTarget.closest('li'))}
+                      ondblclick={(e) => e.stopPropagation()}>⋯</button
+                    >
                 </li>
               {/each}
             </ol>
@@ -207,6 +235,19 @@
   }
   .jacket.out .disc {
     translate: 42% 0;
+  }
+  .removed {
+    margin: 6px 0 0;
+    color: var(--brass);
+    font-size: 14px;
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-decoration: underline;
+    cursor: pointer;
   }
   .kind {
     margin: 0;

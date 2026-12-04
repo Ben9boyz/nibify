@@ -73,11 +73,14 @@ function edit(change: (q: Queue) => void, said = ''): void {
   show(true)
 }
 
-export const addToQueue = (items: QueueItem[]): void => edit((q) => q.add(items), `Added ${items.length} to the queue`)
-export const playNext = (items: QueueItem[]): void => edit((q) => q.playNext(items), `${items.length} to play next`)
+// (adding is announced by whoever adds: the menu's note, the album page's note)
+export const addToQueue = (items: QueueItem[]): void => edit((q) => q.add(items))
+export const playNext = (items: QueueItem[]): void => edit((q) => q.playNext(items))
 export const moveInQueue = (from: number, to: number): void =>
   edit((q) => q.move(from, to), `${q.items[from]?.name ?? 'Song'} moved to place ${Math.max(q.fixedCount, Math.min(to, q.items.length - 1)) + 1}`)
 export const removeFromQueue = (index: number): void => edit((q) => q.remove(index), `${q.items[index]?.name ?? 'Song'} removed`)
+/** Remove a song by its entry, wherever it is by now (the queue may have moved on since it was picked). */
+export const removeQueued = (key: string): void => removeFromQueue(q.items.findIndex((e) => e.key === key))
 export const clearQueue = (): void => edit((q) => q.clear(), 'Queue cleared')
 
 // ── handing songs to Spotify ──

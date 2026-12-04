@@ -22,6 +22,7 @@
     volume,
   } from '../lib/player.svelte'
   import { toSides, whereOnRecord } from '../lib/sides'
+  import { openMenu, playingSong } from '../lib/menu.svelte'
   import { clock } from '../lib/format'
 
   // the clock runs on between Spotify's reports
@@ -77,7 +78,10 @@
 
     <div class="info">
       <p class="kicker">{player.paused ? 'Paused' : 'Now playing'}</p>
-      <h1>{player.track.name}</h1>
+      <div class="title">
+        <h1>{player.track.name}</h1>
+        <button class="more" onclick={(e) => player.track && openMenu(playingSong(player.track), e)} aria-label="More options for {player.track.name}">⋯</button>
+      </div>
       <p class="by">
         <em>{player.track.artist}</em>
         {#if album}
@@ -216,6 +220,26 @@
     font: 600 clamp(32px, 5cqi, 58px)/1.04 var(--serif);
     letter-spacing: -0.015em;
     overflow-wrap: anywhere;
+  }
+  .title {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .more {
+    flex: none;
+    margin-top: 18px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 0;
+    background: #ffffff10;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .more:hover {
+    background: #ffffff1e;
   }
   .by {
     margin: 0 0 22px;

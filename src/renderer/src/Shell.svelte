@@ -86,7 +86,7 @@
       {#if nav.view.kind === 'album'}
         {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
       {:else if nav.view.kind === 'artist'}
-        {#key nav.view.name}<ArtistView id={nav.view.id} name={nav.view.name} />{/key}
+        {#key `${nav.view.id}|${nav.view.name}`}<ArtistView id={nav.view.id} name={nav.view.name} />{/key}
       {:else if nav.view.kind === 'mixes'}
         <Soon title="Mixes" line="Your mixes arrive in a coming update." />
       {:else if nav.view.kind === 'artists'}

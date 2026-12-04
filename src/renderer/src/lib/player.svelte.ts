@@ -11,6 +11,7 @@ export interface NowPlaying {
   album: string
   albumUri: string
   image: string | null
+  ms: number
 }
 
 /** Where in the song Spotify last said it was, and when: the corner card runs the clock on from there. */
@@ -33,6 +34,7 @@ function toNowPlaying(t: Spotify.Track): NowPlaying {
     album: t.album.name,
     albumUri: t.album.uri,
     image: t.album.images[0]?.url ?? null,
+    ms: t.duration_ms ?? 0,
   }
 }
 

@@ -1,7 +1,7 @@
 // The slice of Spotify's Web Playback SDK (https://sdk.scdn.co/spotify-player.js) that nibify uses.
 declare namespace Spotify {
   interface Image { url: string }
-  interface Track { uri: string; linked_from?: { uri: string | null }; name: string; album: { name: string; uri: string; images: Image[] }; artists: { name: string }[] }
+  interface Track { uri: string; linked_from?: { uri: string | null }; name: string; duration_ms?: number; album: { name: string; uri: string; images: Image[] }; artists: { name: string }[] }
   interface PlaybackState {
     paused: boolean
     position: number

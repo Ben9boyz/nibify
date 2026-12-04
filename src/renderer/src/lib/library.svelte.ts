@@ -37,7 +37,8 @@ export function tracksFor(albumId: string): Promise<Result<AlbumTracks>> {
   return p
 }
 
-/** Save or remove an album. Removing shows at once; a saved album appears when the library has been read again. */
+/** Save or remove an album. Removing shows at once; a saved album appears when the library has been read again.
+ *  Returns what to tell the user if it didn't go as planned, else null. */
 export async function setAlbumSaved(albumUri: string, saved: boolean): Promise<string | null> {
   const before = library.albums
   if (!saved && before) library.albums = before.filter((a) => a.uri !== albumUri)
@@ -46,7 +47,15 @@ export async function setAlbumSaved(albumUri: string, saved: boolean): Promise<s
     library.albums = before
     return r.error
   }
-  if (saved) await loadLibrary()
+  if (!saved) return null
+  await loadLibrary()
+  // (Spotify can be slow to list a new album, or busy: then keep what we had rather than an empty shelf)
+  if (!library.albums || (library.albums.length === 0 && before && before.length > 0)) {
+    library.albums = before
+    library.error = null
+    return 'Saved. It will show up in your library in a moment.'
+  }
+  if (!library.albums.some((a) => a.uri === albumUri)) return 'Saved. It will show up in your library in a moment.'
   return null
 }
 
