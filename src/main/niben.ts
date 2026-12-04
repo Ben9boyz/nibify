@@ -117,10 +117,11 @@ export class NibenClient {
       // outside your own room the server only knows that room's library (404): a lapsed session looks like that
       const reply = await this.withSession('GET', 'spotify_tracks', { query: { type: source, id } }, ['http_401', 'http_404'])
       // api.php answers Spotify's own trouble with HTTP 200 and a flag
-      if (reply.hidden === true) throw new Failure(`Spotify won't show this ${source === 'album' ? "album's" : "mix's"} songs. It may not be available where you are.`, 'album_hidden')
+      if (reply.hidden === true) throw new Failure(`Spotify won't show this ${source === 'album' ? "album's" : "mix's"} songs. It may not be available where you are.`, 'not_available')
       if (reply.error === true) throw new Failure(`Couldn't get the songs from Spotify just now.`, 'tracks_unavailable')
+      // (a playlist can hold local files and podcast episodes: they can't be played or taken out from here)
       const list = Array.isArray(reply.tracks) ? (reply.tracks as Reply[]) : []
-      return { tracks: list.map(toTrack).filter((t) => t.uri !== ''), complete: reply.partial !== true }
+      return { tracks: list.map(toTrack).filter((t) => t.uri.startsWith('spotify:track:')), complete: reply.partial !== true }
     })
   }
 
@@ -148,13 +149,14 @@ export class NibenClient {
     return this.mixChange('spotify_playlist_move', { playlist: mixUri, from, to })
   }
 
-  /** A change to a mix. The rename / remove / move actions are new on niben: an older niben.no doesn't know them. */
+  /** A change to a mix. The rename / remove / move actions are new on niben: an older niben.no doesn't know them and
+   *  answers 404 (these actions have no other 404: Spotify's own trouble comes back as 502). */
   private mixChange(action: string, body: Payload): Promise<Result<null>> {
     return attempt(async () => {
       try {
         await this.withSession('POST', action, { body })
       } catch (e) {
-        if (e instanceof Failure && e.code === 'http_404' && e.message === 'Ukjent handling.') {
+        if (e instanceof Failure && e.code === 'http_404' && action !== 'spotify_playlist_add') {
           throw new Failure('niben.no needs an update before mixes can be changed like this.', 'needs_niben_update')
         }
         throw e

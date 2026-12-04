@@ -83,7 +83,7 @@ export type ErrorCode =
   | 'session_lost'
   | 'tracks_unavailable'
   | 'needs_niben_update'
-  | 'album_hidden'
+  | 'not_available'
   | 'unexpected'
   | `http_${number}`
 

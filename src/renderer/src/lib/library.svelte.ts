@@ -1,15 +1,18 @@
 // The saved albums and the mixes, loaded once per login, and each one's songs, fetched when it is first opened.
 import type { Album, ErrorCode, Mix, Result, TrackList, TrackSource } from '@shared/types'
+import { spotifyId } from '@shared/filing'
 
 export const library = $state({
   albums: null as Album[] | null,
   mixes: null as Mix[] | null,
+  /** mix uri → a number that goes up whenever its songs changed (an open mix page reads them again) */
+  mixChanged: {} as Record<string, number>,
   error: null as string | null,
   code: null as ErrorCode | null,
 })
 
-// a plain cache of requests, not state anything renders from
-// eslint-disable-next-line svelte/prefer-svelte-reactivity
+// plain caches of requests, not state anything renders from
+/* eslint-disable svelte/prefer-svelte-reactivity */
 const tracks = new Map<string, Promise<Result<TrackList>>>()
 
 export async function loadLibrary(): Promise<void> {
@@ -46,46 +49,74 @@ export function tracksFor(source: TrackSource, id: string): Promise<Result<Track
   return p
 }
 
-/** A mix changed: its songs are read again next time. */
-const forgetMix = (mixUri: string): void => void tracks.delete(`playlist:${mixUri.split(':')[2]}`)
+/** A mix's songs changed: they are read again, by the next page to open it and by one that is open now. */
+function mixChanged(mixUri: string): void {
+  tracks.delete(`playlist:${spotifyId(mixUri)}`)
+  library.mixChanged[mixUri] = (library.mixChanged[mixUri] ?? 0) + 1
+}
 
-/** Make a new, empty mix; returns it (once the library has been read again), or what went wrong. */
+const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+const yoursFirst = (a: Mix, b: Mix): number => Number(b.editable) - Number(a.editable) || byName.compare(a.name, b.name)
+
+/** Make a new, empty mix and put it in the library at once (Spotify can be slow to list it); returns it, or what
+ *  went wrong. */
 export async function createMix(name: string): Promise<Mix | string> {
   const r = await window.nibify.createMix(name)
   if (!r.ok) return r.error
   await loadLibrary()
-  return mixByUri(r.value.uri) ?? { id: r.value.uri.split(':')[2] ?? '', uri: r.value.uri, name: r.value.name, owner: '', editable: true, image: null, thumb: null, count: 0 }
+  const listed = mixByUri(r.value.uri)
+  if (listed) return listed
+  const made: Mix = { id: spotifyId(r.value.uri), uri: r.value.uri, name: r.value.name, owner: '', editable: true, image: null, thumb: null, count: 0 }
+  library.mixes = [...(library.mixes ?? []), made].sort(yoursFirst)
+  return made
 }
 
-export async function renameMix(mix: Mix, name: string): Promise<string | null> {
-  const r = await window.nibify.renameMix(mix.uri, name)
+export async function renameMix(mixUri: string, name: string): Promise<string | null> {
+  const r = await window.nibify.renameMix(mixUri, name)
   if (!r.ok) return r.error
-  const m = mixByUri(mix.uri)
-  if (m) m.name = name
+  library.mixes = (library.mixes ?? []).map((m) => (m.uri === mixUri ? { ...m, name } : m)).sort(yoursFirst)
   return null
 }
 
-export async function addToMix(mix: Mix, trackUris: string[]): Promise<string | null> {
-  for (const uri of trackUris) {
-    const r = await window.nibify.addToMix(mix.uri, uri)
-    if (!r.ok) return r.error
+export async function addToMix(mixUri: string, trackUri: string): Promise<string | null> {
+  const r = await window.nibify.addToMix(mixUri, trackUri)
+  if (!r.ok) return r.error
+  mixChanged(mixUri)
+  const m = mixByUri(mixUri)
+  if (m) {
+    m.count += 1
+    // a mix's cover is made by Spotify from its first songs: read the library again to pick it up
+    if (!m.image) void loadLibrary()
   }
-  forgetMix(mix.uri)
-  const m = mixByUri(mix.uri)
-  if (m) m.count += trackUris.length
   return null
 }
 
-export async function removeFromMix(mix: Mix, trackUri: string): Promise<string | null> {
-  const r = await window.nibify.removeFromMix(mix.uri, trackUri)
-  forgetMix(mix.uri)
-  return r.ok ? null : r.error
+/** Take a song out (every copy of it, as Spotify does); `copies` is how many there were. */
+export async function removeFromMix(mixUri: string, trackUri: string, copies: number): Promise<string | null> {
+  const r = await window.nibify.removeFromMix(mixUri, trackUri)
+  mixChanged(mixUri)
+  if (!r.ok) return r.error
+  const m = mixByUri(mixUri)
+  if (m) m.count = Math.max(0, m.count - copies)
+  return null
 }
 
-export async function moveInMix(mix: Mix, from: number, to: number): Promise<string | null> {
-  const r = await window.nibify.moveInMix(mix.uri, from, to)
-  forgetMix(mix.uri)
-  return r.ok ? null : r.error
+// moves go to Spotify one at a time, in order (each one's places assume the ones before it are done)
+const moving = new Map<string, Promise<unknown>>()
+/* eslint-enable svelte/prefer-svelte-reactivity */
+
+/** Move a song (the page has already moved it). If Spotify refuses, the mix is read again, so the page shows what's
+ *  really there rather than an older copy. */
+export function moveInMix(mixUri: string, from: number, to: number): Promise<string | null> {
+  const run = (moving.get(mixUri) ?? Promise.resolve()).then(async () => {
+    const r = await window.nibify.moveInMix(mixUri, from, to)
+    tracks.delete(`playlist:${spotifyId(mixUri)}`)
+    if (r.ok) return null
+    mixChanged(mixUri)
+    return r.error
+  })
+  moving.set(mixUri, run)
+  return run
 }
 
 /** Save or remove an album. Removing shows at once; a saved album appears when the library has been read again.
@@ -113,6 +144,7 @@ export async function setAlbumSaved(albumUri: string, saved: boolean): Promise<s
 export function forgetLibrary(): void {
   library.albums = null
   library.mixes = null
+  library.mixChanged = {}
   library.error = null
   library.code = null
   tracks.clear()

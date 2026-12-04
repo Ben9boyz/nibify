@@ -29,6 +29,8 @@
     separated?: boolean
     /** choosing it keeps the menu open (it opens the second panel) */
     stay?: boolean
+    /** it's "Add to mix ▸" (→ also opens the mixes) */
+    opensMixes?: boolean
   }
 
   // the second panel: your mixes (and a new one), and the way back
@@ -42,13 +44,13 @@
         separated: true,
         run: async () => {
           const m = await newMix()
-          if (m) say((await addToMix(m, [s.uri])) ?? `${s.name} is on ${m.name}`)
+          if (m) say((await addToMix(m.uri, s.uri)) ?? `${s.name} is on ${m.name}`)
         },
       },
       ...yourMixes().map((m, i) => ({
         label: m.name,
         separated: i === 0,
-        run: async () => say((await addToMix(m, [s.uri])) ?? `${s.name} added to ${m.name}`),
+        run: async () => say((await addToMix(m.uri, s.uri)) ?? `${s.name} added to ${m.name}`),
       })),
     ]
   })
@@ -65,7 +67,7 @@
     const list: Entry[] = [
       { label: 'Play next', run: () => (playNext([s]), say(`${s.name} will play next`)) },
       { label: 'Add to queue', run: () => (addToQueue([s]), say(`${s.name} added to the queue`)) },
-      { label: 'Add to mix ▸', stay: true, run: () => openPanel('mixes') },
+      { label: 'Add to mix ▸', stay: true, opensMixes: true, run: () => openPanel('mixes') },
       ...menu.extras.map((x) => ({ label: x.label, run: x.run })),
       // (Spotify joins several artists with ", ": the first is the one to go to)
       { label: 'Go to artist', separated: true, run: () => go({ kind: 'artist', id: s.artistId, name: firstArtist(s.artist) }) },
@@ -94,6 +96,7 @@
 
   // place it where it was asked for, but inside the window; then put focus on the first entry
   $effect(() => {
+    void panel // (the mixes panel can be taller: place it again)
     if (!menu.open || !box) return
     const { width, height } = box.getBoundingClientRect()
     left = Math.max(8, Math.min(menu.x, innerWidth - width - 8))
@@ -113,7 +116,8 @@
       e.preventDefault()
       items[(i + items.length) % items.length]?.focus()
     }
-    if (e.key === 'ArrowRight' && panel === 'main' && document.activeElement?.textContent === 'Add to mix ▸') {
+    const focused = items.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'ArrowRight' && panel === 'main' && entries[focused]?.opensMixes) {
       e.preventDefault()
       void openPanel('mixes')
     } else if (e.key === 'ArrowLeft' && panel === 'mixes') {

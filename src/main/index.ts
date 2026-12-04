@@ -77,19 +77,22 @@ function bridge(): void {
     (source === 'album' || source === 'playlist') && isStr(id, 64) && SPOTIFY_ID.test(id) ? client.tracks(source, id) : badRequest("That can't be opened."),
   )
   const mixName = (v: unknown): v is string => isStr(v, 100) && v.trim() !== ''
+  const isMix = (v: unknown): v is string => isStr(v) && MIX_URI.test(v)
+  const isTrack = (v: unknown): v is string => isStr(v) && TRACK_URI.test(v)
+  const NOT_A_MIX = "That isn't one of your mixes."
   const place = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 10_000
   ipcMain.handle('nibify:createMix', (_e, name: unknown) => (mixName(name) ? client.createMix(name.trim()) : badRequest('Give the mix a name.')))
   ipcMain.handle('nibify:renameMix', (_e, uri: unknown, name: unknown) =>
-    isStr(uri) && MIX_URI.test(uri) && mixName(name) ? client.renameMix(uri, name.trim()) : badRequest('Give the mix a name.'),
+    !isMix(uri) ? badRequest(NOT_A_MIX) : mixName(name) ? client.renameMix(uri, name.trim()) : badRequest('Give the mix a name.'),
   )
   ipcMain.handle('nibify:addToMix', (_e, uri: unknown, track: unknown) =>
-    isStr(uri) && MIX_URI.test(uri) && isStr(track) && TRACK_URI.test(track) ? client.addToMix(uri, track) : badRequest("That song can't go in that mix."),
+    !isMix(uri) ? badRequest(NOT_A_MIX) : isTrack(track) ? client.addToMix(uri, track) : badRequest("That song can't go on a mix."),
   )
   ipcMain.handle('nibify:removeFromMix', (_e, uri: unknown, track: unknown) =>
-    isStr(uri) && MIX_URI.test(uri) && isStr(track) && TRACK_URI.test(track) ? client.removeFromMix(uri, track) : badRequest("That song can't be taken out."),
+    !isMix(uri) ? badRequest(NOT_A_MIX) : isTrack(track) ? client.removeFromMix(uri, track) : badRequest("That song can't be taken out."),
   )
   ipcMain.handle('nibify:moveInMix', (_e, uri: unknown, from: unknown, to: unknown) =>
-    isStr(uri) && MIX_URI.test(uri) && place(from) && place(to) ? client.moveInMix(uri, from, to) : badRequest("That song can't be moved there."),
+    !isMix(uri) ? badRequest(NOT_A_MIX) : place(from) && place(to) ? client.moveInMix(uri, from, to) : badRequest("That song can't be moved there."),
   )
   ipcMain.handle('nibify:play', (_e, uri: unknown, deviceId: unknown, trackUri: unknown) =>
     isStr(uri) && PLAYABLE_URI.test(uri) && isStr(deviceId) && DEVICE_ID.test(deviceId) && (trackUri === undefined || (isStr(trackUri) && TRACK_URI.test(trackUri)))

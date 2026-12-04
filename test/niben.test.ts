@@ -149,7 +149,7 @@ describe('album songs', () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
     server.trackTrouble.set('1111111111aaaaaaaaaa', 'hidden')
-    expect(await client.tracks('album', '1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'album_hidden' })
+    expect(await client.tracks('album', '1111111111aaaaaaaaaa')).toMatchObject({ ok: false, code: 'not_available' })
   })
 
   it('marks a list that only came back in part as incomplete', async () => {

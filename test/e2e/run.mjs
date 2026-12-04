@@ -305,6 +305,21 @@ try {
   await win.getByRole('menu').getByRole('menuitem', { name: 'Night drive' }).click()
   await win.getByText('Song 2 added to Night drive').waitFor()
   check(fake.mixChanges.at(-1)?.action === 'spotify_playlist_add' && fake.mixChanges.at(-1)?.uri === 'spotify:track:1111111111aaaaaa0002', '"Add to mix ▸" puts the song on the mix')
+  // with the mix open, a song added from elsewhere (the queue's Now playing) shows up there and then
+  await win.getByRole('navigation', { name: 'Library shelves' }).getByRole('button', { name: 'Mixes' }).click()
+  await win.locator('aside.side').getByRole('button', { name: /Night drive/ }).click()
+  await win.getByRole('heading', { name: 'Night drive', level: 1 }).waitFor()
+  await win.getByRole('option', { name: /Song 2/ }).waitFor()
+  await win.locator('.peek').getByRole('button', { name: 'Queue' }).click()
+  await win.getByRole('complementary', { name: 'Queue' }).locator('.now .song').click({ button: 'right' })
+  await win.getByRole('menu').getByRole('menuitem', { name: 'Add to mix ▸' }).click()
+  await win.getByRole('menu').getByRole('menuitem', { name: 'Night drive' }).click()
+  await win.keyboard.press('Escape')
+  await win.getByRole('option', { name: /Song 1/ }).waitFor()
+  check((await win.getByRole('listbox', { name: 'Night drive: songs' }).getByRole('option').count()) === 2, 'an open mix shows a song added from anywhere at once')
+  await win.getByRole('button', { name: 'Back', exact: true }).click()
+  await win.getByRole('button', { name: 'Back', exact: true }).click()
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
 
   // ── an album Spotify won't show: a clear message, not an empty record ──
   fake.trackTrouble.set('3333333333cccccccccc', 'hidden')

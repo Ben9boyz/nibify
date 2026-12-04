@@ -58,6 +58,15 @@ export class FakeNiben {
   lockedUntil = 0
   /** what was asked of playlists, in order */
   readonly mixChanges: Record<string, unknown>[] = []
+  /** each mix's songs, as Spotify holds them (changed by add / remove / move) */
+  private mixSongs = new Map<string, Record<string, unknown>[]>()
+  private songsOf(id: string): Record<string, unknown>[] {
+    if (!this.mixSongs.has(id)) {
+      const blue = sampleTracks('1111111111aaaaaaaaaa').map((t, i) => ({ ...t, album: 'Blue', album_uri: 'spotify:album:1111111111aaaaaaaaaa', img: null, added: 1735732800 + i * 86400 }))
+      this.mixSongs.set(id, id.startsWith('newmix') ? [] : blue)
+    }
+    return this.mixSongs.get(id)!
+  }
   /** a niben.no from before playlists could be renamed, trimmed or reordered */
   oldNiben = false
   loginAttempts = 0
@@ -211,9 +220,20 @@ export class FakeNiben {
           this.opts.mixes = [...this.opts.mixes, { id, uri: `spotify:playlist:${id}`, name, owner: 'kari', editable: true, image: null, thumb: null, count: 0 }]
           return json({ ok: true, uri: `spotify:playlist:${id}`, name })
         }
+        const mixId = String(body?.playlist ?? '').split(':')[2] ?? ''
         if (action === 'spotify_playlist_rename') {
           const m = this.opts.mixes.find((x) => x.uri === body?.playlist)
           if (m) m.name = String(body?.name)
+        } else if (action === 'spotify_playlist_add') {
+          const song = sampleTracks('1111111111aaaaaaaaaa').find((t) => t.uri === body?.uri)
+          if (song) this.mixSongs.set(mixId, [...this.songsOf(mixId), { ...song, album: 'Blue', album_uri: 'spotify:album:1111111111aaaaaaaaaa', img: null, added: Math.floor(Date.now() / 1000) }])
+        } else if (action === 'spotify_playlist_remove') {
+          this.mixSongs.set(mixId, this.songsOf(mixId).filter((t) => t.uri !== body?.uri))
+        } else if (action === 'spotify_playlist_move') {
+          const list = [...this.songsOf(mixId)]
+          const [it] = list.splice(Number(body?.from), 1)
+          if (it) list.splice(Number(body?.to), 0, it)
+          this.mixSongs.set(mixId, list)
         }
         return json({ ok: true })
       }
@@ -253,9 +273,7 @@ export class FakeNiben {
         if (type === 'playlist') {
           if (!this.opts.mixes.some((m) => m.id === id)) return fail('Ukjent spilleliste.', 404)
           // a mix of Blue's songs, as api.php passes them on (with album and the date each was added)
-          return json({
-            tracks: sampleTracks('1111111111aaaaaaaaaa').map((t, i) => ({ ...t, album: 'Blue', album_uri: 'spotify:album:1111111111aaaaaaaaaa', img: null, added: 1735732800 + i * 86400 })),
-          })
+          return json({ tracks: this.songsOf(id) })
         }
         const room = session?.uid ?? 1
         const known = (room === 1 ? this.opts.ownerAlbums : this.opts.albums).some((a) => a.id === id)

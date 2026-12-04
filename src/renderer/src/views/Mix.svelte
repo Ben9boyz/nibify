@@ -35,6 +35,14 @@
   }
   void load()
 
+  // the mix changed somewhere else (a song added from a menu, a move Spotify refused): read its songs again
+  let seenChange: number | undefined
+  $effect(() => {
+    const change = mix ? library.mixChanged[mix.uri] : undefined
+    if (seenChange !== undefined && change !== seenChange) void load()
+    seenChange = change ?? 0
+  })
+
   const total = $derived(tracks ? totalMs(tracks) : 0)
   const isThis = $derived(!!mix && player.context === mix.uri)
   const spinning = $derived(isThis && !player.paused)
@@ -71,8 +79,7 @@
     editing = false
     const name = draft.trim()
     if (!save || name === '' || name === mix.name) return
-    const m: Mix = mix
-    const error = await renameMix(m, name)
+    const error = await renameMix(mix.uri, name)
     say(error ?? `Renamed to ${name}`)
   }
 
@@ -82,32 +89,31 @@
 
   async function takeOut(t: Track): Promise<void> {
     if (!mix || !tracks) return
-    const before = tracks
+    const m: Mix = mix // (what's needed after the wait: the library may have changed by then)
+    const copies = tracks.filter((x) => x.uri === t.uri).length
     tracks = tracks.filter((x) => x.uri !== t.uri) // (Spotify takes out every copy of it)
-    const error = await removeFromMix(mix, t.uri)
-    if (error) {
-      tracks = before
-      say(error)
-    } else say(`${t.name} taken out of ${mix.name}`)
+    const error = await removeFromMix(m.uri, t.uri, copies)
+    say(error ?? `${t.name} taken out of ${m.name}`)
   }
 
-  // ── moving songs (your own mixes): by the grip, or Alt+↑/↓ ──
+  // ── moving songs (your own mixes, fully loaded): by the grip, or Alt+↑/↓ ──
+  // The page moves it at once; Spotify gets the moves one by one. If it refuses one, the mix is read again.
+  const canMove = $derived(!!mix?.editable && complete)
   let gripped = $state<number | null>(null)
   let dragging = $state<number | null>(null)
   let over = $state<number | null>(null)
 
-  async function move(from: number, to: number): Promise<void> {
-    if (!mix || !tracks || from === to || to < 0 || to >= tracks.length) return
-    const before = tracks
+  function move(from: number, to: number): boolean {
+    if (!mix || !tracks || !canMove || from === to || to < 0 || to >= tracks.length) return false
     const list = [...tracks]
     const [it] = list.splice(from, 1)
     list.splice(to, 0, it!)
     tracks = list
-    const error = await moveInMix(mix, from, to)
-    if (error) {
-      tracks = before
-      say(error)
-    }
+    const m: Mix = mix
+    void moveInMix(m.uri, from, to).then((error) => {
+      if (error) say(error)
+    })
+    return true
   }
 
   function onrowkey(e: KeyboardEvent, t: Track, i: number): void {
@@ -118,10 +124,10 @@
     } else if (e.key === ' ') {
       e.preventDefault()
       selected = i
-    } else if (mix?.editable && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    } else if (canMove && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault()
       const to = i + (e.key === 'ArrowUp' ? -1 : 1)
-      void move(i, to).then(() => document.querySelectorAll<HTMLElement>('.track')[to]?.focus())
+      if (move(i, to)) void tick().then(() => document.querySelectorAll<HTMLElement>('.track')[to]?.focus())
     }
   }
 
@@ -131,6 +137,9 @@
     say(`Added ${tracks.length} songs to the queue`)
   }
 </script>
+
+<!-- letting go anywhere ends a press on a grip -->
+<svelte:window onpointerup={() => (gripped = null)} />
 
 {#if !library.mixes && library.error}
   <div class="note" role="alert">
@@ -214,7 +223,7 @@
               aria-selected={selected === i}
               aria-current={now ? 'true' : undefined}
               tabindex="0"
-              draggable={mix.editable && gripped === i}
+              draggable={canMove && gripped === i}
               onclick={() => (selected = i)}
               ondblclick={() => playFrom(t)}
               onkeydown={(e) => onrowkey(e, t, i)}
@@ -230,13 +239,13 @@
               }}
               ondrop={(e) => {
                 e.preventDefault()
-                if (dragging !== null) void move(dragging, i)
+                if (dragging !== null) move(dragging, i)
                 dragging = over = gripped = null
               }}
               ondragend={() => (dragging = over = gripped = null)}
             >
               <span class="c-n">
-                {#if mix.editable}<span class="grip" aria-hidden="true" onpointerdown={() => (gripped = i)} onpointerup={() => (gripped = null)}>⋮⋮</span>{/if}
+                {#if canMove}<span class="grip" aria-hidden="true" onpointerdown={() => (gripped = i)}>⋮⋮</span>{/if}
                 {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}<span class="num">{i + 1}</span>{/if}
               </span>
               <span class="title">
@@ -481,7 +490,7 @@
     padding: 60px 0;
   }
   /* narrower: the date goes first, then the album */
-  @container (max-width: 760px) {
+  @container (max-width: 640px) {
     .head,
     .track {
       grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.2fr) 50px 30px;
