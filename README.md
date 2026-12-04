@@ -24,14 +24,23 @@ Point it at another niben server (e.g. a local `php -S` copy of niben's `public/
 
 - Spotify Premium on the account connected to niben
 - the niben Spotify connection made with the `streaming` permission (the app tells you if it wasn't)
-- castlabs Electron (already the `electron` dependency here) for Widevine. In `npm run dev` that works
-  on a Mac; a packaged build must also be VMP-signed (see the packaging ticket).
+- castlabs Electron (already the `electron` dependency here) for Widevine, **VMP-signed**: Spotify only
+  hands its DRM licence to a build it trusts, otherwise every song starts, fails and skips. Once per
+  machine, and again after each `npm install` that changes Electron:
+
+  ```bash
+  python3 -m pip install --upgrade castlabs-evs
+  python3 -m castlabs_evs.account signup   # a free castlabs EVS account (or: reauth)
+  npm run sign:dev                         # signs node_modules/electron for `npm run dev`
+  ```
+
+  Packaged builds are signed by the packaging step (issue #2).
 
 ## How it fits together
 
 | | |
 |---|---|
-| `src/main/` | The Electron main process. `niben.ts` is the niben client: it keeps the session cookie itself, sends `X-Niben: 1`, and logs in again on its own when the server's 8-hour session runs out. `vault.ts` keeps that session between launches, encrypted by the OS (Keychain / DPAPI). The password is only kept when the OS can encrypt it. |
+| `src/main/` | The Electron main process. `niben.ts` is the niben client (why it works this way: `docs/adr/0001-niben-session-in-the-main-process.md`): it keeps the session cookie itself, sends `X-Niben: 1`, and logs in again on its own when the server's 8-hour session runs out. `vault.ts` keeps that session between launches, encrypted by the OS (Keychain / DPAPI). The password is only kept when the OS can encrypt it. |
 | `src/preload/` | `window.nibify`: the only bridge between the window and the main process. |
 | `src/renderer/` | The window (Svelte 5). `lib/player.svelte.ts` is the in-app Spotify player. |
 | `src/shared/types.ts` | What the window and the main process say to each other. |

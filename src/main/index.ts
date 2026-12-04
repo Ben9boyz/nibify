@@ -1,5 +1,5 @@
 // nibify's main process: one window, the niben session (niben.ts) and the bridge the window calls through.
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, components, ipcMain, net, protocol, safeStorage, shell } from 'electron'
 import type { Result } from '@shared/types'
@@ -47,13 +47,13 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-const bad = (error: string): Result<never> => ({ ok: false, error, code: 'bad_request' })
+const badRequest = (error: string): Result<never> => ({ ok: false, error, code: 'bad_request' })
 const isStr = (v: unknown, max = 500): v is string => typeof v === 'string' && v.length <= max
 
 function bridge(): void {
   ipcMain.handle('nibify:account', () => client.account())
   ipcMain.handle('nibify:login', (_e, username: unknown, password: unknown) =>
-    isStr(username, 200) && isStr(password, 200) ? client.login(username, password) : bad('Type a username and password.'),
+    isStr(username, 200) && isStr(password, 200) ? client.login(username, password) : badRequest('Type a username and password.'),
   )
   ipcMain.handle('nibify:logout', () => client.logout())
   ipcMain.handle('nibify:albums', () => client.albums())
@@ -61,7 +61,7 @@ function bridge(): void {
   ipcMain.handle('nibify:play', (_e, uri: unknown, deviceId: unknown) =>
     isStr(uri) && /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/.test(uri) && isStr(deviceId) && /^[A-Za-z0-9]{20,64}$/.test(deviceId)
       ? client.play(uri, deviceId)
-      : bad("That record can't be played."),
+      : badRequest("That record can't be played."),
   )
 }
 
@@ -75,7 +75,7 @@ app.whenReady().then(async () => {
   protocol.handle('app', (req) => {
     const path = decodeURIComponent(new URL(req.url).pathname)
     const file = join(RENDERER_DIR, path)
-    if (!file.startsWith(RENDERER_DIR)) return new Response('Not found', { status: 404 })
+    if (!file.startsWith(RENDERER_DIR + sep)) return new Response('Not found', { status: 404 })
     return net.fetch(pathToFileURL(file).toString())
   })
   const store = fileStore(app.getPath('userData'), {

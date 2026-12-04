@@ -11,7 +11,7 @@ const rot: Cipher = {
 }
 const none: Cipher = { isAvailable: () => false, encrypt: () => Buffer.alloc(0), decrypt: () => '' }
 const dir = () => mkdtempSync(join(tmpdir(), 'nibify-vault-'))
-const session = { cookies: { niben_admin: 'sid1' }, login: { username: 'kari', password: 'kari-pw' } }
+const session = { cookies: { niben_admin: 'sid1' }, credentials: { username: 'kari', password: 'kari-pw' }, room: 2 }
 
 describe('fileStore', () => {
   it('keeps the session across instances (an app restart)', () => {
@@ -31,7 +31,7 @@ describe('fileStore', () => {
     const store = fileStore(d, none)
     expect(store.canKeepSecrets).toBe(false)
     store.save(session)
-    expect(fileStore(d, none).load()).toEqual({ cookies: { niben_admin: 'sid1' }, login: null })
+    expect(fileStore(d, none).load()).toEqual({ cookies: { niben_admin: 'sid1' }, credentials: null, room: 2 })
   })
 
   it('starts empty, and clear() forgets everything', () => {

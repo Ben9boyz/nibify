@@ -15,7 +15,10 @@ export interface Account {
   username: string
 }
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: string; code?: string }
+/** Why a call failed. `http_<status>` carries the niben server's own message. */
+export type ErrorCode = 'offline' | 'bad_reply' | 'bad_request' | 'spotify_not_connected' | 'session_lost' | 'unexpected' | `http_${number}`
+
+export type Result<T> = { ok: true; value: T } | { ok: false; error: string; code: ErrorCode }
 
 export interface SpotifyToken {
   token: string

@@ -16,7 +16,10 @@ export interface FakeAlbum {
 export interface FakeNibenOptions {
   ownerPassword?: string
   users?: Record<string, string>
+  /** the logged-in user's (kari's) saved albums */
   albums?: FakeAlbum[]
+  /** the site owner's saved albums: what api.php shows when it falls back to the owner's room */
+  ownerAlbums?: FakeAlbum[]
   spotifyConnected?: boolean
   streaming?: boolean
 }
@@ -39,6 +42,7 @@ export class FakeNiben {
       ownerPassword: 'owner-pw',
       users: { kari: 'kari-pw' },
       albums: [],
+      ownerAlbums: [{ id: 'o1', uri: 'spotify:album:0000000000ownerowner', name: "The owner's record", artist: 'Owner', year: '2000', image: null, thumb: null }],
       spotifyConnected: true,
       streaming: true,
       ...opts,
@@ -78,7 +82,11 @@ export class FakeNiben {
       return json(
         s.uid === 1 ? { admin: true } : { ok: true, user: { id: s.uid, username: s.username, owner: false } },
         200,
-        [`niben_admin=${id}; path=/; secure; HttpOnly; SameSite=Lax`, `niben_room=${s.username}; path=/`],
+        [
+          `niben_admin=${id}; path=/; secure; HttpOnly; SameSite=Lax`,
+          'niben_room=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/',
+          `niben_r=${s.uid}; path=/; SameSite=Lax`,
+        ],
       )
     }
     const requireUser = (): Session | Response => {
@@ -108,13 +116,17 @@ export class FakeNiben {
       case 'logout':
         if (sid) this.sessions.delete(sid)
         return json({ admin: false }, 200, ['niben_room=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/'])
-      case 'spotify_public':
-        if (!this.opts.spotifyConnected) return json({ configured: true, connected: false })
-        return json({ configured: true, connected: true, albums: this.opts.albums, playlists: [] })
+      case 'spotify_public': {
+        // like room_resolve(): the session's own room, else the owner's (room 1)
+        const room = session?.uid ?? 1
+        if (!this.opts.spotifyConnected) return json({ room, configured: true, connected: false })
+        return json({ room, configured: true, connected: true, albums: room === 1 ? this.opts.ownerAlbums : this.opts.albums, playlists: [] })
+      }
       case 'spotify_token': {
         if (!post) return fail('Bruk POST.', 405)
         const s = requireUser()
         if (s instanceof Response) return s
+        if (!this.opts.spotifyConnected) return fail('Spotify er ikke koblet til.', 401)
         return json({ token: `tok-${s.username}`, expires: 0, streaming: this.opts.streaming })
       }
       case 'spotify_play': {

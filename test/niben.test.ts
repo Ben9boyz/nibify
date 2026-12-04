@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { NibenClient, memoryStore, type SessionStore } from '../src/main/niben'
+import { NibenClient, type SessionStore } from '../src/main/niben'
+import { memoryStore } from './memoryStore'
 import { FakeNiben, sampleAlbums } from './fakeNiben'
 
 const BASE = 'https://niben.test'
@@ -69,7 +70,7 @@ describe('the session lasts', () => {
     const noSecrets = memoryStore({ canKeepSecrets: false })
     const server = new FakeNiben()
     await new NibenClient({ base: BASE, fetch: server.handle, store: noSecrets }).login('kari', 'kari-pw')
-    expect(noSecrets.load()?.login).toBeNull()
+    expect(noSecrets.load()?.credentials).toBeNull()
     server.expireSessions()
     const again = new NibenClient({ base: BASE, fetch: server.handle, store: noSecrets })
     expect(await again.account()).toEqual({ ok: true, value: null })
@@ -103,6 +104,23 @@ describe('albums', () => {
     expect(r.ok && r.value.map((a) => a.artist)).toEqual(['The Beatles', 'Joni Mitchell', 'Miles Davis'])
   })
 
+  it("never shows the owner's albums after the session lapsed: logs in again and lists your own", async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    const r = await client.albums()
+    expect(r.ok && r.value.map((a) => a.name)).toEqual(['Abbey Road', 'Blue', 'Kind of Blue'])
+    expect(server.loginAttempts).toBe(2)
+  })
+
+  it("refuses to show someone else's albums when logging in again fails", async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    server.setPassword('kari', 'changed-on-niben.no')
+    expect(await client.albums()).toMatchObject({ ok: false, code: 'session_lost' })
+  })
+
   it('says so when the niben account has no Spotify connected', async () => {
     const { client } = setup({ spotifyConnected: false })
     await client.login('kari', 'kari-pw')
@@ -132,6 +150,13 @@ describe('playing', () => {
     await client.login('kari', 'kari-pw')
     await client.play('spotify:album:1111111111aaaaaaaaaa', 'd')
     expect(seen.every((h) => h === '1')).toBe(true)
+  })
+
+  it('does not log in again for a 401 that is not about the session (Spotify not connected)', async () => {
+    const { client, server } = setup({ spotifyConnected: false })
+    await client.login('kari', 'kari-pw')
+    expect(await client.spotifyToken()).toMatchObject({ ok: false, code: 'http_401' })
+    expect(server.loginAttempts).toBe(1)
   })
 
   it('passes on whether the Spotify connection allows in-app playback', async () => {

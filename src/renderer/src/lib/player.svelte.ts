@@ -20,6 +20,8 @@ export const player = $state({
 })
 
 let sdk: Spotify.Player | null = null
+/** Bumped by stopPlayer(): a start still waiting on the network sees it changed and gives up. */
+let generation = 0
 const SDK_URL = 'https://sdk.scdn.co/spotify-player.js'
 
 function loadSdk(): Promise<typeof Spotify> {
@@ -43,20 +45,25 @@ export async function startPlayer(): Promise<void> {
   if (player.status === 'starting' || player.status === 'ready') return
   player.status = 'starting'
   player.error = null
+  const mine = ++generation
+  const stopped = (): boolean => mine !== generation
 
   const first = await window.nibify.spotifyToken()
+  if (stopped()) return
   if (!first.ok) return fail(first.error)
   if (!first.value.streaming) return fail('The Spotify connection on niben.no was made without permission to play in apps. Reconnect Spotify there, then restart nibify.')
 
-  let S: typeof Spotify
+  let SpotifySdk: typeof Spotify
   try {
-    S = await loadSdk()
+    SpotifySdk = await loadSdk()
   } catch {
-    return fail("Couldn't load Spotify's player. Check your connection.")
+    if (!stopped()) fail("Couldn't load Spotify's player. Check your connection.")
+    return
   }
+  if (stopped()) return
 
   let firstToken: string | null = first.value.token
-  sdk = new S.Player({
+  const created = new SpotifySdk.Player({
     name: 'nibify',
     volume: 0.8,
     getOAuthToken: (cb) => {
@@ -68,6 +75,7 @@ export async function startPlayer(): Promise<void> {
       void window.nibify.spotifyToken().then((r) => (r.ok ? cb(r.value.token) : fail(r.error)))
     },
   })
+  sdk = created
   sdk.addListener('ready', ({ device_id }) => {
     player.deviceId = device_id
     player.status = 'ready'
@@ -90,8 +98,9 @@ export async function startPlayer(): Promise<void> {
       ? { name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
       : null
   })
-  const ok = await sdk.connect()
-  if (!ok) fail("Couldn't connect Spotify's player.")
+  const ok = await created.connect()
+  if (stopped()) created.disconnect()
+  else if (!ok) fail("Couldn't connect Spotify's player.")
 }
 
 export async function playRecord(uri: string): Promise<void> {
@@ -101,9 +110,9 @@ export async function playRecord(uri: string): Promise<void> {
   }
   player.error = null
   await sdk.activateElement() // (a click is the user gesture browsers want before audio)
-  player.context = uri
   const r = await window.nibify.play(uri, player.deviceId)
-  if (!r.ok) player.error = r.error
+  if (r.ok) player.context = uri
+  else player.error = r.error
 }
 
 export function togglePlay(): void {
@@ -115,6 +124,7 @@ export function nextTrack(): void {
 }
 
 export function stopPlayer(): void {
+  generation++
   sdk?.disconnect()
   sdk = null
   Object.assign(player, { status: 'off', error: null, deviceId: null, paused: true, context: null, track: null })

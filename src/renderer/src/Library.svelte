@@ -287,11 +287,6 @@
     color: var(--danger);
     flex-basis: 100%;
   }
-  @keyframes spin {
-    to {
-      rotate: 1turn;
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .spin {
       animation: none;

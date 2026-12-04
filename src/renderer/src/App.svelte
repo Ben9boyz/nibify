@@ -21,7 +21,7 @@
 
 {#if checking}
   <div class="hush" aria-live="polite">
-    <div class="spinner" aria-hidden="true"></div>
+    <div class="spinner vinyl" aria-hidden="true"></div>
   </div>
 {:else if problem && !account}
   <div class="hush">
@@ -46,11 +46,8 @@
     text-align: center;
   }
   .spinner {
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--brass) 0 5px, var(--vinyl) 6px 100%);
-    box-shadow: inset 0 0 0 9px #ffffff08, inset 0 0 0 15px #00000040;
+    width: 56px;
+    height: 56px;
     animation: spin 1.6s linear infinite;
   }
   .retry {
@@ -59,10 +56,5 @@
     border-radius: 999px;
     padding: 8px 16px;
     cursor: pointer;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(1turn);
-    }
   }
 </style>

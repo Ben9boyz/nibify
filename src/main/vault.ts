@@ -23,14 +23,14 @@ export function fileStore(dir: string, cipher: Cipher): SessionStore {
         const raw = readFileSync(file)
         const parsed = JSON.parse(secure ? cipher.decrypt(raw) : raw.toString('utf8')) as Partial<SavedSession>
         if (!parsed || typeof parsed.cookies !== 'object' || parsed.cookies === null) return null
-        return { cookies: parsed.cookies, login: secure ? (parsed.login ?? null) : null }
+        return { cookies: parsed.cookies, credentials: secure ? (parsed.credentials ?? null) : null, room: parsed.room ?? null }
       } catch {
         return null
       }
     },
     save(s) {
       mkdirSync(dir, { recursive: true })
-      const json = JSON.stringify(secure ? s : { cookies: s.cookies, login: null })
+      const json = JSON.stringify(secure ? s : { ...s, credentials: null })
       writeFileSync(file, secure ? cipher.encrypt(json) : json, { mode: 0o600 })
     },
     clear() {

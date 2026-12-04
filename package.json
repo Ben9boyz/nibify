@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "electron-vite build && node test/e2e/run.mjs",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "sign:dev": "python3 -m castlabs_evs.vmp sign-pkg node_modules/electron/dist"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
