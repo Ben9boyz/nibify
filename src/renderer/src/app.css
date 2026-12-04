@@ -1,0 +1,57 @@
+:root {
+  --bg: #17120e;
+  --bg-2: #1f1813;
+  --card: #2a211a;
+  --line: #3a2e24;
+  --ink: #f1e8da;
+  --ink-2: #b9aa95;
+  --ink-3: #8a7b68;
+  --brass: #d1a54e;
+  --brass-ink: #1b140c;
+  --vinyl: #0d0b0a;
+  --danger: #e2876b;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 85% -10%, #3a2a1a55, transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, #2b1d1255, transparent 60%),
+    var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* a record: brass label, grooves, a sheen and a rim (used wherever vinyl shows) */
+.vinyl {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--bg) 0 2px, var(--brass) 3px 22%, #8a6a2e 23% 27%, transparent 28%),
+    conic-gradient(from 20deg, #fff0, #ffffff1c 9%, #fff0 18%, #fff0 50%, #ffffff14 59%, #fff0 68%),
+    repeating-radial-gradient(circle, #2c2622 0 1px, #100d0b 1px 3px);
+  box-shadow: 0 0 0 1px #45392f, 0 6px 14px -4px #000c;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}

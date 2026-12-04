@@ -1,0 +1,139 @@
+// A stand-in for niben's api.php: just the parts nibify uses, with the same rules —
+// the `niben_admin` session cookie, writes needing `X-Niben: 1`, `{error}` bodies with an HTTP status,
+// the owner logging in with `login` (password only) and users with `user_login`.
+// `handle` is a plain fetch-style function, so unit tests call it directly and the e2e run serves it over HTTP.
+
+export interface FakeAlbum {
+  id: string
+  uri: string
+  name: string
+  artist: string
+  year: string
+  image: string | null
+  thumb: string | null
+}
+
+export interface FakeNibenOptions {
+  ownerPassword?: string
+  users?: Record<string, string>
+  albums?: FakeAlbum[]
+  spotifyConnected?: boolean
+  streaming?: boolean
+}
+
+interface Session {
+  uid: number
+  username: string
+}
+
+export class FakeNiben {
+  readonly sessions = new Map<string, Session>()
+  readonly calls: { action: string; body: Record<string, unknown> | null }[] = []
+  readonly plays: { uri: string; device: string }[] = []
+  loginAttempts = 0
+  private next = 1
+  private opts: Required<FakeNibenOptions>
+
+  constructor(opts: FakeNibenOptions = {}) {
+    this.opts = {
+      ownerPassword: 'owner-pw',
+      users: { kari: 'kari-pw' },
+      albums: [],
+      spotifyConnected: true,
+      streaming: true,
+      ...opts,
+    }
+    this.opts.users = { ...this.opts.users }
+  }
+
+  setPassword(user: string, password: string): void {
+    this.opts.users[user] = password
+  }
+
+  /** Throws away every session, as PHP does after 8 h without use. */
+  expireSessions(): void {
+    this.sessions.clear()
+  }
+
+  handle = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const req = new Request(input, init)
+    const url = new URL(req.url)
+    const action = url.searchParams.get('action') ?? ''
+    const post = req.method === 'POST'
+    const body = post ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : null
+    this.calls.push({ action, body })
+    const sid = /(?:^|;\s*)niben_admin=([^;]+)/.exec(req.headers.get('cookie') ?? '')?.[1]
+    const session = sid ? this.sessions.get(sid) : undefined
+    const xNiben = req.headers.get('x-niben') === '1'
+
+    const json = (data: unknown, status = 200, cookies: string[] = []): Response => {
+      const headers = new Headers({ 'content-type': 'application/json' })
+      for (const c of cookies) headers.append('set-cookie', c)
+      return new Response(JSON.stringify(data), { status, headers })
+    }
+    const fail = (error: string, status = 400): Response => json({ error }, status)
+    const startSession = (s: Session): Response => {
+      const id = `sid${this.next++}`
+      this.sessions.set(id, s)
+      return json(
+        s.uid === 1 ? { admin: true } : { ok: true, user: { id: s.uid, username: s.username, owner: false } },
+        200,
+        [`niben_admin=${id}; path=/; secure; HttpOnly; SameSite=Lax`, `niben_room=${s.username}; path=/`],
+      )
+    }
+    const requireUser = (): Session | Response => {
+      if (!session) return fail('Du må logge inn.', 401)
+      if (!xNiben) return fail('Ugyldig forespørsel.', 403)
+      return session
+    }
+
+    switch (action) {
+      case 'me':
+        return json({ admin: session?.uid === 1, user: session ? { username: session.username } : null })
+      case 'login': {
+        if (!post) return fail('Bruk POST.', 405)
+        if (!xNiben) return fail('Ugyldig forespørsel.', 403)
+        this.loginAttempts++
+        if (body?.password !== this.opts.ownerPassword) return fail('Feil passord.', 401)
+        return startSession({ uid: 1, username: 'owner' })
+      }
+      case 'user_login': {
+        if (!post) return fail('Bruk POST.', 405)
+        if (!xNiben) return fail('Ugyldig forespørsel.', 403)
+        this.loginAttempts++
+        const name = String(body?.username ?? '')
+        if (this.opts.users[name] === undefined || this.opts.users[name] !== body?.password) return fail('Feil brukernavn eller passord.', 401)
+        return startSession({ uid: 2, username: name })
+      }
+      case 'logout':
+        if (sid) this.sessions.delete(sid)
+        return json({ admin: false }, 200, ['niben_room=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/'])
+      case 'spotify_public':
+        if (!this.opts.spotifyConnected) return json({ configured: true, connected: false })
+        return json({ configured: true, connected: true, albums: this.opts.albums, playlists: [] })
+      case 'spotify_token': {
+        if (!post) return fail('Bruk POST.', 405)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        return json({ token: `tok-${s.username}`, expires: 0, streaming: this.opts.streaming })
+      }
+      case 'spotify_play': {
+        if (!post) return fail('Bruk POST.', 405)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        const uri = String(body?.uri ?? '')
+        if (!/^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/.test(uri)) return fail('Ugyldig Spotify-lenke.')
+        this.plays.push({ uri, device: String(body?.device ?? '') })
+        return json({ ok: true })
+      }
+      default:
+        return fail('Ukjent handling.', 404)
+    }
+  }
+}
+
+export const sampleAlbums: FakeAlbum[] = [
+  { id: 'a1', uri: 'spotify:album:1111111111aaaaaaaaaa', name: 'Blue', artist: 'Joni Mitchell', year: '1971', image: null, thumb: null },
+  { id: 'a2', uri: 'spotify:album:2222222222bbbbbbbbbb', name: 'Abbey Road', artist: 'The Beatles', year: '1969', image: null, thumb: null },
+  { id: 'a3', uri: 'spotify:album:3333333333cccccccccc', name: 'Kind of Blue', artist: 'Miles Davis', year: '1959', image: null, thumb: null },
+]

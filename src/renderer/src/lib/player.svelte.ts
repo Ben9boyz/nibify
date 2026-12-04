@@ -1,0 +1,121 @@
+// The record player inside the window: Spotify's Web Playback SDK, which makes nibify itself a Spotify
+// device. The niben server hands out the access token and starts playback on this device.
+
+export interface NowPlaying {
+  name: string
+  artist: string
+  album: string
+  albumUri: string
+  image: string | null
+}
+
+export const player = $state({
+  status: 'off' as 'off' | 'starting' | 'ready' | 'error',
+  error: null as string | null,
+  deviceId: null as string | null,
+  paused: true,
+  /** the album/playlist that is playing (to mark it in the list) */
+  context: null as string | null,
+  track: null as NowPlaying | null,
+})
+
+let sdk: Spotify.Player | null = null
+const SDK_URL = 'https://sdk.scdn.co/spotify-player.js'
+
+function loadSdk(): Promise<typeof Spotify> {
+  if (window.Spotify) return Promise.resolve(window.Spotify)
+  return new Promise((resolve, reject) => {
+    window.onSpotifyWebPlaybackSDKReady = () => (window.Spotify ? resolve(window.Spotify) : reject(new Error('no SDK')))
+    const s = document.createElement('script')
+    s.src = SDK_URL
+    s.async = true
+    s.onerror = () => reject(new Error('load'))
+    document.head.append(s)
+  })
+}
+
+function fail(message: string): void {
+  player.status = 'error'
+  player.error = message
+}
+
+export async function startPlayer(): Promise<void> {
+  if (player.status === 'starting' || player.status === 'ready') return
+  player.status = 'starting'
+  player.error = null
+
+  const first = await window.nibify.spotifyToken()
+  if (!first.ok) return fail(first.error)
+  if (!first.value.streaming) return fail('The Spotify connection on niben.no was made without permission to play in apps. Reconnect Spotify there, then restart nibify.')
+
+  let S: typeof Spotify
+  try {
+    S = await loadSdk()
+  } catch {
+    return fail("Couldn't load Spotify's player. Check your connection.")
+  }
+
+  let firstToken: string | null = first.value.token
+  sdk = new S.Player({
+    name: 'nibify',
+    volume: 0.8,
+    getOAuthToken: (cb) => {
+      if (firstToken) {
+        cb(firstToken)
+        firstToken = null
+        return
+      }
+      void window.nibify.spotifyToken().then((r) => (r.ok ? cb(r.value.token) : fail(r.error)))
+    },
+  })
+  sdk.addListener('ready', ({ device_id }) => {
+    player.deviceId = device_id
+    player.status = 'ready'
+  })
+  sdk.addListener('not_ready', () => {
+    player.status = 'starting'
+  })
+  sdk.addListener('initialization_error', () => fail("This copy of nibify can't play Spotify (its Widevine module is missing or unsigned)."))
+  sdk.addListener('authentication_error', () => fail("Spotify didn't accept the login. Reconnect Spotify on niben.no."))
+  sdk.addListener('account_error', () => fail('Playing inside nibify needs Spotify Premium.'))
+  sdk.addListener('playback_error', (e) => {
+    player.error = `Spotify couldn't play that: ${e.message}`
+  })
+  sdk.addListener('player_state_changed', (s) => {
+    if (!s) return
+    player.paused = s.paused
+    player.context = s.context.uri
+    const t = s.track_window.current_track
+    player.track = t
+      ? { name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
+      : null
+  })
+  const ok = await sdk.connect()
+  if (!ok) fail("Couldn't connect Spotify's player.")
+}
+
+export async function playRecord(uri: string): Promise<void> {
+  if (!sdk || player.status !== 'ready' || !player.deviceId) {
+    player.error = player.status === 'error' ? player.error : 'The record player is still warming up. Try again in a moment.'
+    return
+  }
+  player.error = null
+  await sdk.activateElement() // (a click is the user gesture browsers want before audio)
+  player.context = uri
+  const r = await window.nibify.play(uri, player.deviceId)
+  if (!r.ok) player.error = r.error
+}
+
+export function togglePlay(): void {
+  void sdk?.togglePlay()
+}
+
+export function nextTrack(): void {
+  void sdk?.nextTrack()
+}
+
+export function stopPlayer(): void {
+  sdk?.disconnect()
+  sdk = null
+  Object.assign(player, { status: 'off', error: null, deviceId: null, paused: true, context: null, track: null })
+}

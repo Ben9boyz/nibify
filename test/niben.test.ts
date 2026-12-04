@@ -1,0 +1,154 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { NibenClient, memoryStore, type SessionStore } from '../src/main/niben'
+import { FakeNiben, sampleAlbums } from './fakeNiben'
+
+const BASE = 'https://niben.test'
+
+function setup(opts: ConstructorParameters<typeof FakeNiben>[0] = {}, store: SessionStore = memoryStore()) {
+  const server = new FakeNiben({ albums: sampleAlbums, ...opts })
+  const client = new NibenClient({ base: BASE, fetch: server.handle, store })
+  return { server, client, store }
+}
+
+describe('logging in', () => {
+  it('logs a user in with user_login and knows who they are', async () => {
+    const { client, server } = setup()
+    expect(await client.login('kari', 'kari-pw')).toEqual({ ok: true, value: { username: 'kari' } })
+    expect(server.calls.at(-1)).toMatchObject({ action: 'user_login', body: { username: 'kari', password: 'kari-pw' } })
+    expect(await client.account()).toEqual({ ok: true, value: { username: 'kari' } })
+  })
+
+  it('logs the owner in with an empty username through the admin login', async () => {
+    const { client, server } = setup()
+    expect((await client.login('', 'owner-pw')).ok).toBe(true)
+    expect(server.calls.at(-1)?.action).toBe('login')
+  })
+
+  it("passes the server's message on a wrong password and keeps nothing", async () => {
+    const { client, store } = setup()
+    expect(await client.login('kari', 'nope')).toEqual({ ok: false, error: 'Feil brukernavn eller passord.', code: 'http_401' })
+    expect(store.load()).toBeNull()
+  })
+
+  it('is logged out before anyone logs in', async () => {
+    const { client } = setup()
+    expect(await client.account()).toEqual({ ok: true, value: null })
+  })
+})
+
+describe('the session lasts', () => {
+  let store: SessionStore
+  beforeEach(() => {
+    store = memoryStore()
+  })
+
+  it('survives an app restart: a new client on the same store is still logged in', async () => {
+    const server = new FakeNiben()
+    await new NibenClient({ base: BASE, fetch: server.handle, store }).login('kari', 'kari-pw')
+    const again = new NibenClient({ base: BASE, fetch: server.handle, store })
+    expect(await again.account()).toEqual({ ok: true, value: { username: 'kari' } })
+    expect(server.loginAttempts).toBe(1)
+  })
+
+  it('logs in again by itself, once, when the server session has run out', async () => {
+    const { client, server } = setup({}, store)
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    expect(await client.spotifyToken()).toEqual({ ok: true, value: { token: 'tok-kari', streaming: true } })
+    expect(server.loginAttempts).toBe(2)
+  })
+
+  it('notices a run-out session when asked who is logged in', async () => {
+    const { client, server } = setup({}, store)
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    expect(await client.account()).toEqual({ ok: true, value: { username: 'kari' } })
+  })
+
+  it('without a place to keep the password, a run-out session after a restart means logged out', async () => {
+    const noSecrets = memoryStore({ canKeepSecrets: false })
+    const server = new FakeNiben()
+    await new NibenClient({ base: BASE, fetch: server.handle, store: noSecrets }).login('kari', 'kari-pw')
+    expect(noSecrets.load()?.login).toBeNull()
+    server.expireSessions()
+    const again = new NibenClient({ base: BASE, fetch: server.handle, store: noSecrets })
+    expect(await again.account()).toEqual({ ok: true, value: null })
+    expect(server.loginAttempts).toBe(1)
+  })
+
+  it('does not keep retrying when the saved password stopped working', async () => {
+    const { client, server } = setup({}, store)
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    server.setPassword('kari', 'changed-on-niben.no')
+    const r = await client.spotifyToken()
+    expect(r.ok).toBe(false)
+    expect(server.loginAttempts).toBe(2)
+  })
+
+  it('logging out forgets the session and the password', async () => {
+    const { client } = setup({}, store)
+    await client.login('kari', 'kari-pw')
+    await client.logout()
+    expect(store.load()).toBeNull()
+    expect(await client.account()).toEqual({ ok: true, value: null })
+  })
+})
+
+describe('albums', () => {
+  it('lists the saved albums A–Z by artist, ignoring a leading "The"', async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.albums()
+    expect(r.ok && r.value.map((a) => a.artist)).toEqual(['The Beatles', 'Joni Mitchell', 'Miles Davis'])
+  })
+
+  it('says so when the niben account has no Spotify connected', async () => {
+    const { client } = setup({ spotifyConnected: false })
+    await client.login('kari', 'kari-pw')
+    expect(await client.albums()).toMatchObject({ ok: false, code: 'spotify_not_connected' })
+  })
+})
+
+describe('playing', () => {
+  it('asks the server to play an album on the in-app device', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect(await client.play('spotify:album:1111111111aaaaaaaaaa', 'dev123')).toEqual({ ok: true, value: null })
+    expect(server.plays).toEqual([{ uri: 'spotify:album:1111111111aaaaaaaaaa', device: 'dev123' }])
+  })
+
+  it('sends X-Niben on every request (the server refuses writes without it)', async () => {
+    const seen: (string | null)[] = []
+    const server = new FakeNiben()
+    const client = new NibenClient({
+      base: BASE,
+      store: memoryStore(),
+      fetch: (input, init) => {
+        seen.push(new Headers(init?.headers).get('x-niben'))
+        return server.handle(input, init)
+      },
+    })
+    await client.login('kari', 'kari-pw')
+    await client.play('spotify:album:1111111111aaaaaaaaaa', 'd')
+    expect(seen.every((h) => h === '1')).toBe(true)
+  })
+
+  it('passes on whether the Spotify connection allows in-app playback', async () => {
+    const { client } = setup({ streaming: false })
+    await client.login('kari', 'kari-pw')
+    expect(await client.spotifyToken()).toMatchObject({ ok: true, value: { streaming: false } })
+  })
+})
+
+describe('when the server misbehaves', () => {
+  it('turns a non-JSON reply into a readable error', async () => {
+    const client = new NibenClient({ base: BASE, store: memoryStore(), fetch: async () => new Response('<h1>Bad gateway</h1>', { status: 502 }) })
+    expect(await client.albums()).toEqual({ ok: false, error: 'The niben server gave an unexpected answer (HTTP 502).', code: 'bad_reply' })
+  })
+
+  it('reports being offline', async () => {
+    const client = new NibenClient({ base: BASE, store: memoryStore(), fetch: async () => { throw new TypeError('fetch failed') } })
+    expect(await client.albums()).toEqual({ ok: false, error: "Can't reach the niben server. Check your connection.", code: 'offline' })
+  })
+})

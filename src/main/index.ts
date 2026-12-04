@@ -1,0 +1,96 @@
+// nibify's main process: one window, the niben session (niben.ts) and the bridge the window calls through.
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { app, BrowserWindow, components, ipcMain, net, protocol, safeStorage, shell } from 'electron'
+import type { Result } from '@shared/types'
+import { NibenClient } from './niben'
+import { fileStore } from './vault'
+
+const NIBEN_URL = (process.env.NIBEN_URL || 'https://niben.no').replace(/\/+$/, '')
+const RENDERER_DIR = join(__dirname, '../renderer')
+// (tests run each launch in a throw-away profile)
+if (process.env.NIBIFY_USER_DATA) app.setPath('userData', process.env.NIBIFY_USER_DATA)
+
+// Built pages are served from app://nibify/ rather than file://, so the window is a secure origin with
+// its own storage (Spotify's player wants that).
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+
+let client: NibenClient
+
+function createWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1180,
+    height: 780,
+    minWidth: 420,
+    minHeight: 480,
+    title: 'nibify',
+    backgroundColor: '#17120e',
+    show: false,
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      autoplayPolicy: 'no-user-gesture-required',
+    },
+  })
+  win.once('ready-to-show', () => win.show())
+  // links (e.g. "Connect Spotify on niben.no") open in the browser; the window itself never navigates away
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  win.webContents.on('will-navigate', (e) => e.preventDefault())
+
+  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  else void win.loadURL('app://nibify/index.html')
+  return win
+}
+
+const bad = (error: string): Result<never> => ({ ok: false, error, code: 'bad_request' })
+const isStr = (v: unknown, max = 500): v is string => typeof v === 'string' && v.length <= max
+
+function bridge(): void {
+  ipcMain.handle('nibify:account', () => client.account())
+  ipcMain.handle('nibify:login', (_e, username: unknown, password: unknown) =>
+    isStr(username, 200) && isStr(password, 200) ? client.login(username, password) : bad('Type a username and password.'),
+  )
+  ipcMain.handle('nibify:logout', () => client.logout())
+  ipcMain.handle('nibify:albums', () => client.albums())
+  ipcMain.handle('nibify:spotifyToken', () => client.spotifyToken())
+  ipcMain.handle('nibify:play', (_e, uri: unknown, deviceId: unknown) =>
+    isStr(uri) && /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/.test(uri) && isStr(deviceId) && /^[A-Za-z0-9]{20,64}$/.test(deviceId)
+      ? client.play(uri, deviceId)
+      : bad("That record can't be played."),
+  )
+}
+
+app.whenReady().then(async () => {
+  // castlabs Electron: make sure the Widevine module is in place; Spotify's player needs it
+  try {
+    await components.whenReady()
+  } catch (e) {
+    console.error('Widevine:', e)
+  }
+  protocol.handle('app', (req) => {
+    const path = decodeURIComponent(new URL(req.url).pathname)
+    const file = join(RENDERER_DIR, path)
+    if (!file.startsWith(RENDERER_DIR)) return new Response('Not found', { status: 404 })
+    return net.fetch(pathToFileURL(file).toString())
+  })
+  const store = fileStore(app.getPath('userData'), {
+    isAvailable: () => safeStorage.isEncryptionAvailable(),
+    encrypt: (plain) => safeStorage.encryptString(plain),
+    decrypt: (data) => safeStorage.decryptString(data),
+  })
+  client = new NibenClient({ base: NIBEN_URL, fetch: (i, init) => fetch(i, init), store })
+  bridge()
+  createWindow()
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+  })
+})
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit()
+})
