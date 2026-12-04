@@ -1,0 +1,405 @@
+<script lang="ts">
+  // The queue drawer, sliding in from the right: what played (above), what's playing, your queue, and what comes
+  // after it from the album that's on. Drag queued songs to reorder them (or Alt+↑/↓), × or Delete removes one,
+  // double-click plays one now.
+  import type { Track } from '@shared/types'
+  import Cover from './Cover.svelte'
+  import { player } from '../lib/player.svelte'
+  import { albumByUri, tracksFor } from '../lib/library.svelte'
+  import { clearQueue, jumpTo, moveInQueue, queue, removeFromQueue, toggleQueue } from '../lib/queue.svelte'
+  import { clock } from '../lib/format'
+
+  let panel = $state<HTMLElement>()
+  let opener: Element | null = null
+
+  // focus moves into the drawer when it opens, and back to what opened it when it closes
+  $effect(() => {
+    if (queue.open) {
+      opener = document.activeElement
+      panel?.focus()
+    } else if (opener instanceof HTMLElement) {
+      opener.focus()
+      opener = null
+    }
+  })
+
+  // "Next from": the rest of the album that is playing, after the current song
+  let albumTracks = $state<{ uri: string; list: Track[] } | null>(null)
+  const contextUri = $derived(player.context ?? player.track?.albumUri ?? null)
+  $effect(() => {
+    const uri = contextUri
+    const id = uri?.startsWith('spotify:album:') ? uri.split(':')[2] : undefined
+    if (!uri || !id || albumTracks?.uri === uri) return
+    void tracksFor(id).then((r) => {
+      if (r.ok && contextUri === uri) albumTracks = { uri, list: r.value.tracks }
+    })
+  })
+  const nextFrom = $derived.by(() => {
+    const t = player.track
+    if (!t || !albumTracks || albumTracks.uri !== contextUri) return []
+    const at = albumTracks.list.findIndex((x) => x.uri === t.uri || x.uri === t.listedUri)
+    return at < 0 ? [] : albumTracks.list.slice(at + 1, at + 9)
+  })
+  const contextName = $derived(contextUri ? (albumByUri(contextUri)?.name ?? player.track?.album ?? '') : '')
+
+  // dragging: which row is lifted, and where it would land
+  let dragging = $state<number | null>(null)
+  let over = $state<number | null>(null)
+
+  function drop(to: number): void {
+    if (dragging !== null && dragging !== to) moveInQueue(dragging, to)
+    dragging = null
+    over = null
+  }
+
+  function onrowkey(e: KeyboardEvent, i: number): void {
+    if (e.altKey && e.key === 'ArrowUp') {
+      e.preventDefault()
+      moveInQueue(i, i - 1)
+      focusRow(i - 1)
+    } else if (e.altKey && e.key === 'ArrowDown') {
+      e.preventDefault()
+      moveInQueue(i, i + 1)
+      focusRow(i + 1)
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      removeFromQueue(i)
+      focusRow(Math.min(i, queue.items.length - 1))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      void jumpTo(i)
+    }
+  }
+
+  function focusRow(i: number): void {
+    queueMicrotask(() => panel?.querySelectorAll<HTMLElement>('.queued .row')[i]?.focus())
+  }
+
+  // Esc closes the open drawer wherever the focus is (a removed button can leave it on the page)
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && queue.open) toggleQueue(false)
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+{#if queue.open}
+  <button class="scrim" onclick={() => toggleQueue(false)} aria-label="Close the queue" tabindex="-1"></button>
+{/if}
+<aside class="drawer" class:open={queue.open} aria-label="Queue" aria-hidden={!queue.open} inert={!queue.open} bind:this={panel} tabindex="-1">
+  <header>
+    <h2>Queue</h2>
+    <button class="x" onclick={() => toggleQueue(false)} aria-label="Close the queue">×</button>
+  </header>
+
+  <div class="scroll">
+    {#if queue.played.length}
+      <section class="played">
+        <h3>Recently played</h3>
+        <ol>
+          {#each [...queue.played].reverse() as p (p.uri)}
+            <li class="row past">
+              <Cover src={p.image} title={p.name} class="pic" />
+              <span class="t"><span class="name">{p.name}</span><span class="by">{p.artist}</span></span>
+            </li>
+          {/each}
+        </ol>
+      </section>
+    {/if}
+
+    <section>
+      <h3>Now playing</h3>
+      {#if player.track}
+        <div class="row now">
+          <Cover src={player.track.image} title={player.track.album} class="pic" />
+          <span class="t"><span class="name">{player.track.name}</span><span class="by">{player.track.artist}</span></span>
+        </div>
+      {:else}
+        <p class="quiet">Nothing yet.</p>
+      {/if}
+    </section>
+
+    <section class="queued">
+      <div class="head">
+        <h3>Next in queue</h3>
+        {#if queue.items.length > (queue.handed ? 1 : 0)}<button class="clear" onclick={clearQueue}>Clear</button>{/if}
+      </div>
+      {#if queue.items.length === 0}
+        <p class="quiet">Your queue is empty. Add songs with <b>Add to queue</b> on an album.</p>
+      {:else}
+        <ol role="listbox" aria-label="Next in queue">
+          {#each queue.items as item, i (item.key)}
+            {@const fixed = queue.handed?.key === item.key}
+            <li
+              class="row"
+              class:fixed
+              class:lifted={dragging === i}
+              class:over={over === i && dragging !== i}
+              role="option"
+              aria-selected="false"
+              tabindex="0"
+              draggable={!fixed}
+              ondragstart={(e) => {
+                dragging = i
+                e.dataTransfer?.setData('text/plain', item.uri)
+              }}
+              ondragover={(e) => {
+                if (dragging === null || (queue.handed && i === 0)) return
+                e.preventDefault()
+                over = i
+              }}
+              ondragleave={() => (over = over === i ? null : over)}
+              ondrop={(e) => {
+                e.preventDefault()
+                drop(i)
+              }}
+              ondragend={() => {
+                dragging = null
+                over = null
+              }}
+              ondblclick={() => jumpTo(i)}
+              onkeydown={(e) => onrowkey(e, i)}
+              aria-label="{item.name}, {item.artist}{fixed ? ', starting next' : ''}"
+            >
+              {#if !fixed}<span class="grip" aria-hidden="true">⋮⋮</span>{:else}<span class="grip on" aria-hidden="true">●</span>{/if}
+              <Cover src={item.image} title={item.name} class="pic" />
+              <span class="t">
+                <span class="name">{item.name}</span>
+                <span class="by">{fixed ? 'Starting next' : item.artist}</span>
+              </span>
+              <span class="len">{clock(item.ms)}</span>
+              {#if !fixed}
+                <button class="rm" onclick={() => removeFromQueue(i)} aria-label="Remove {item.name} from the queue" tabindex="-1">×</button>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      {/if}
+      {#if queue.error}<p class="err" role="alert">{queue.error}</p>{/if}
+    </section>
+
+    {#if nextFrom.length}
+      <section>
+        <h3>Next from: {contextName}</h3>
+        <ol>
+          {#each nextFrom as t (t.uri)}
+            <li class="row later">
+              <span class="n">{t.n}</span>
+              <span class="t"><span class="name">{t.name}</span><span class="by">{t.artist}</span></span>
+              <span class="len">{clock(t.ms)}</span>
+            </li>
+          {/each}
+        </ol>
+      </section>
+    {/if}
+  </div>
+</aside>
+
+<style>
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+    border: 0;
+    background: #0000004d;
+    cursor: default;
+  }
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(400px, 100vw);
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #241b14, #1b140f);
+    border-left: 1px solid #ffffff12;
+    box-shadow: -30px 0 60px -30px #000;
+    translate: 100% 0;
+    transition: translate 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    outline: none;
+  }
+  .drawer.open {
+    translate: 0 0;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 18px 8px 22px;
+  }
+  h2 {
+    margin: 0;
+    font: 600 26px var(--serif);
+  }
+  .x {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    background: #ffffff10;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .scroll {
+    flex: 1;
+    overflow: auto;
+    padding: 0 12px 24px;
+  }
+  section {
+    margin-top: 14px;
+  }
+  h3 {
+    margin: 0 10px 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .clear {
+    margin-right: 10px;
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    font-size: 13px;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .clear:hover {
+    color: var(--ink);
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+  .queued .row {
+    cursor: grab;
+  }
+  .queued .row:hover,
+  .queued .row:focus-visible {
+    background: #ffffff0b;
+  }
+  .row.lifted {
+    opacity: 0.4;
+  }
+  .row.over {
+    box-shadow: inset 0 2px 0 var(--brass);
+  }
+  .row.fixed {
+    cursor: default;
+    background: #d1a54e14;
+  }
+  .row.now {
+    background: #ffffff0f;
+  }
+  .row.past {
+    opacity: 0.55;
+  }
+  .row :global(.pic) {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 3px;
+    font-size: 16px;
+  }
+  .grip {
+    width: 12px;
+    color: var(--ink-3);
+    font-size: 11px;
+    letter-spacing: -2px;
+  }
+  .grip.on {
+    color: var(--brass);
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .n {
+    width: 22px;
+    text-align: right;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .t {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+  }
+  .name,
+  .by {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .name {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .now .name {
+    color: var(--brass);
+  }
+  .by {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .fixed .by {
+    color: var(--brass);
+  }
+  .len {
+    font-size: 13px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .rm {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 0;
+    background: none;
+    color: var(--ink-3);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+  }
+  .row:hover .rm,
+  .row:focus-visible .rm {
+    opacity: 1;
+  }
+  .rm:hover {
+    color: var(--ink);
+    background: #ffffff12;
+  }
+  .quiet {
+    margin: 0 10px;
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+  .err {
+    margin: 8px 10px 0;
+    color: var(--danger);
+    font-size: 14px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer {
+      transition: none;
+    }
+  }
+</style>

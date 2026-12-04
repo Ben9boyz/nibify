@@ -8,6 +8,7 @@
   import { albumById, library, loadLibrary, tracksFor } from '../lib/library.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
+  import { addToQueue } from '../lib/queue.svelte'
   import { clock, runtime } from '../lib/format'
 
   let { id }: { id: string } = $props()
@@ -37,6 +38,14 @@
     if (!album) return
     if (isThis) togglePlay()
     else void playRecord(album.uri)
+  }
+
+  let queuedNote = $state<string | null>(null)
+  function queueAll(): void {
+    if (!album || !tracks) return
+    addToQueue(tracks.map((t) => ({ uri: t.uri, name: t.name, artist: t.artist, ms: t.ms, image: album!.thumb ?? album!.image, albumUri: album!.uri })))
+    queuedNote = `Added ${tracks.length} songs to the queue`
+    setTimeout(() => (queuedNote = null), 3000)
   }
 
   function playFrom(t: Track): void {
@@ -84,6 +93,8 @@
             <Icon name={spinning ? 'pause' : 'play'} size={16} />
             {spinning ? 'Pause' : 'Play'}
           </button>
+          <button class="ghost" onclick={queueAll} disabled={!tracks}>Add to queue</button>
+          {#if queuedNote}<span class="queued" role="status">{queuedNote}</span>{/if}
         </div>
       </div>
     </header>
@@ -196,6 +207,7 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     margin-top: 18px;
   }
@@ -213,6 +225,25 @@
   }
   .play:hover {
     background: #fff6e4;
+  }
+  .ghost {
+    border: 0;
+    border-radius: 999px;
+    padding: 10px 18px;
+    background: #ffffff14;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ghost:hover:not(:disabled) {
+    background: #ffffff22;
+  }
+  .ghost:disabled {
+    opacity: 0.5;
+  }
+  .queued {
+    align-self: center;
+    font-size: 14px;
+    color: var(--brass);
   }
   .sides {
     display: grid;

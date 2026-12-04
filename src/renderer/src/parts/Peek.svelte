@@ -5,7 +5,8 @@
   import Cover from './Cover.svelte'
   import { go } from '../lib/nav.svelte'
   import { albumByUri } from '../lib/library.svelte'
-  import { nextTrack, player, positionNow, previousTrack, togglePlay } from '../lib/player.svelte'
+  import { player, positionNow, previousTrack, togglePlay } from '../lib/player.svelte'
+  import { next, queue, toggleQueue } from '../lib/queue.svelte'
 
   // the clock runs on between Spotify's reports
   let now = $state(performance.now())
@@ -35,8 +36,11 @@
     <span class="buttons">
       <button class="btn" onclick={previousTrack} aria-label="Previous"><Icon name="prev" size={16} /></button>
       <button class="btn big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}><Icon name={player.paused ? 'play' : 'pause'} size={18} /></button>
-      <button class="btn" onclick={nextTrack} aria-label="Next"><Icon name="next" size={16} /></button>
-      <button class="btn" disabled aria-label="Queue" title="The queue arrives in a coming update"><Icon name="queue" size={18} /></button>
+      <button class="btn" onclick={next} aria-label="Next"><Icon name="next" size={16} /></button>
+      <button class="btn" class:lit={queue.open} onclick={() => toggleQueue()} aria-label="Queue" aria-expanded={queue.open} title="Queue">
+        <Icon name="queue" size={18} />
+        {#if queue.items.length}<span class="count" aria-hidden="true">{queue.items.length}</span>{/if}
+      </button>
     </span>
     <span class="bar" aria-hidden="true"><span style:width="{progress * 100}%"></span></span>
   {:else}
@@ -152,9 +156,23 @@
     color: var(--ink);
     background: #ffffff10;
   }
-  .btn:disabled {
-    opacity: 0.35;
-    cursor: default;
+  .btn {
+    position: relative;
+  }
+  .btn.lit {
+    color: var(--brass);
+  }
+  .count {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 3px;
+    border-radius: 8px;
+    background: var(--brass);
+    color: var(--brass-ink);
+    font: 700 10px/15px var(--sans);
   }
   .btn.big {
     width: 42px;

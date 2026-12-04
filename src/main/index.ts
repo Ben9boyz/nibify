@@ -76,6 +76,7 @@ function bridge(): void {
   ipcMain.handle('nibify:setRepeat', (_e, mode: unknown) =>
     REPEAT_MODES.includes(mode as RepeatMode) ? client.setRepeat(mode as RepeatMode) : badRequest('Repeat is off, the whole record, or this song.'),
   )
+  ipcMain.handle('nibify:enqueue', (_e, uri: unknown) => (isStr(uri) && TRACK_URI.test(uri) ? client.enqueue(uri) : badRequest("That song can't be queued.")))
   ipcMain.handle('nibify:control', (_e, op: unknown, ms: unknown) =>
     (op === 'next' || op === 'previous') && ms === undefined
       ? client.control(op)

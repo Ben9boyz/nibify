@@ -75,6 +75,8 @@ export interface NibifyApi {
   play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>
   /** `ms` is the position to seek to */
   control(op: ControlOp, ms?: number): Promise<Result<null>>
+  /** Hands one song to Spotify's own queue (nibify keeps the real queue; see docs/adr/0002). */
+  enqueue(trackUri: string): Promise<Result<null>>
   setShuffle(on: boolean): Promise<Result<null>>
   setRepeat(mode: RepeatMode): Promise<Result<null>>
 }

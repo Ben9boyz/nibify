@@ -36,6 +36,8 @@ export class FakeNiben {
   readonly trackTrouble = new Map<string, 'error' | 'hidden' | 'partial'>()
   readonly plays: { uri: string; device: string; track?: string }[] = []
   readonly controls: Record<string, unknown>[] = []
+  /** songs handed to Spotify's own queue */
+  readonly enqueued: string[] = []
   /** a listening lock (Intentional mode): seeking and skipping are refused with 423 until then */
   lockedUntil = 0
   loginAttempts = 0
@@ -157,6 +159,15 @@ export class FakeNiben {
           return json({ error: 'Låst – hør ferdig', lock_until: this.lockedUntil }, 423)
         }
         this.controls.push({ action, ...body })
+        return json({ ok: true })
+      }
+      case 'spotify_enqueue': {
+        if (!post) return fail('Bruk POST.', 405)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        const uri = String(body?.uri ?? '')
+        if (!/^spotify:track:[A-Za-z0-9]{10,40}$/.test(uri)) return fail('Ugyldig låt.')
+        this.enqueued.push(uri)
         return json({ ok: true })
       }
       case 'spotify_tracks': {

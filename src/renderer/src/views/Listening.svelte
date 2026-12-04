@@ -7,9 +7,9 @@
   import Turntable from '../parts/Turntable.svelte'
   import { back, go, nav } from '../lib/nav.svelte'
   import { albumByUri, tracksFor } from '../lib/library.svelte'
+  import { next, queue, toggleQueue } from '../lib/queue.svelte'
   import {
     cycleRepeat,
-    nextTrack,
     player,
     playRecord,
     positionNow,
@@ -130,7 +130,7 @@
         <button class="ctl big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}>
           <Icon name={player.paused ? 'play' : 'pause'} size={22} />
         </button>
-        <button class="ctl" onclick={nextTrack} aria-label="Next" title="Next"><Icon name="next" /></button>
+        <button class="ctl" onclick={next} aria-label="Next" title="Next"><Icon name="next" /></button>
         <button class="ctl" class:lit={player.repeat !== 'off'} onclick={cycleRepeat} aria-label={repeatLabel} title={repeatLabel}>
           <Icon name="repeat" />
           {#if player.repeat === 'track'}<span class="one" aria-hidden="true">1</span>{/if}
@@ -172,7 +172,7 @@
 
       <div class="leave">
         <button class="pill" onclick={leave}><Icon name="back" size={16} /> Back to browsing</button>
-        <button class="pill" disabled title="The queue arrives in a coming update"><Icon name="queue" size={16} /> Queue</button>
+        <button class="pill" onclick={() => toggleQueue()} aria-expanded={queue.open}><Icon name="queue" size={16} /> Queue{queue.items.length ? ` (${queue.items.length})` : ''}</button>
       </div>
       {#if player.error}<p class="err" role="alert">{player.error}</p>{/if}
     </div>

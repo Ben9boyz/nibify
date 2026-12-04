@@ -141,6 +141,13 @@ export class NibenClient {
     })
   }
 
+  enqueue(trackUri: string): Promise<Result<null>> {
+    return attempt(async () => {
+      await this.withSession('POST', 'spotify_enqueue', { body: { uri: trackUri } })
+      return null
+    })
+  }
+
   // Shuffle and repeat act on Spotify's active device (api.php sends no device id for them): that is nibify
   // whenever it is the one playing.
   setShuffle(on: boolean): Promise<Result<null>> {

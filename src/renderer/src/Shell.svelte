@@ -11,6 +11,8 @@
   import AlbumView from './views/Album.svelte'
   import Soon from './views/Soon.svelte'
   import Listening from './views/Listening.svelte'
+  import QueueDrawer from './parts/QueueDrawer.svelte'
+  import { resetQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
   import { startPlayer, stopPlayer, togglePlay } from './lib/player.svelte'
@@ -29,6 +31,7 @@
     stopPlayer()
     forgetLibrary()
     resetNav()
+    resetQueue()
     await window.nibify.logout()
     onlogout()
   }
@@ -85,6 +88,7 @@
     </main>
     <Peek />
   {/if}
+  <QueueDrawer />
 </div>
 
 <style>

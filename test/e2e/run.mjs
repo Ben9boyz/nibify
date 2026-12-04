@@ -53,6 +53,15 @@ async function launch() {
   return { app, win }
 }
 
+// Spotify reports a song of Blue playing (n = 1–6), as the real player does
+async function emit(win, n, position, duration = 184000) {
+  const track = (k) => ({ uri: `spotify:track:1111111111aaaaaa000${k}`, name: `Song ${k}`, album: { name: 'Blue', uri: sampleAlbums[0].uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] })
+  await win.evaluate((s) => window.__fakePlayer.l.player_state_changed(s), {
+    paused: false, position, duration, shuffle: false, repeat_mode: 0, context: { uri: sampleAlbums[0].uri },
+    track_window: { current_track: track(n), next_tracks: n < 6 ? [track(n + 1)] : [] },
+  })
+}
+
 const errors = []
 const check = (ok, what) => { if (!ok) throw new Error(`✗ ${what}`); console.log(`✓ ${what}`) }
 let failed = false
@@ -176,6 +185,41 @@ try {
   await win.getByRole('button', { name: 'Back to browsing' }).click()
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
   check(true, '"Back to browsing" returns to where you were')
+
+  // ── the queue: nibify's own, handed to Spotify a song at a time ──
+  await win.getByRole('button', { name: 'Add to queue' }).click()
+  await win.getByText('Added 6 songs to the queue').waitFor()
+  await win.locator('.peek').getByRole('button', { name: 'Queue' }).click()
+  const drawer = win.getByRole('complementary', { name: 'Queue' })
+  await drawer.getByRole('heading', { name: 'Next in queue' }).waitFor()
+  await win.waitForTimeout(400)
+  const queued = () => drawer.getByRole('listbox', { name: 'Next in queue' }).locator('.name').allTextContents()
+  check((await queued()).join(',') === 'Song 1,Song 2,Song 3,Song 4,Song 5,Song 6', 'the corner card opens the queue drawer, with the album queued')
+  const from = await drawer.getByRole('heading', { name: /^Next from/ }).textContent()
+  check(from === 'Next from: Blue' && (await drawer.locator('.later .name').allTextContents()).join(',') === 'Song 5,Song 6', `"Next from" shows the rest of the album (${from})`)
+  const rows = drawer.locator('.queued .row')
+  await rows.nth(2).dragTo(rows.nth(0))
+  check((await queued()).slice(0, 3).join(',') === 'Song 3,Song 1,Song 2', `dragging reorders the queue (${(await queued()).slice(0, 3).join(',')})`)
+  await rows.nth(2).hover()
+  await drawer.getByRole('button', { name: 'Remove Song 2 from the queue' }).click()
+  await rows.nth(0).focus()
+  await win.keyboard.press('Alt+ArrowDown')
+  check((await queued()).join(',') === 'Song 1,Song 3,Song 4,Song 5,Song 6', `× removes a song, Alt+↓ moves one (${(await queued()).join(',')})`)
+  await win.screenshot({ path: join(shots, '8-queue.png') })
+
+  await emit(win, 4, 178000) // 6 s left of Song 4
+  await win.waitForFunction(() => document.querySelector('.queued .row.fixed'))
+  check(fake.enqueued.at(-1) === 'spotify:track:1111111111aaaaaa0001', 'near the end of a song, the first queued song is handed to Spotify')
+  check((await drawer.locator('.fixed .by').textContent()) === 'Starting next' && !(await drawer.getByRole('button', { name: 'Remove Song 1 from the queue' }).count()), 'the song on its way is shown as starting next, and is fixed')
+  await emit(win, 1, 0)
+  await win.waitForTimeout(200)
+  check((await queued()).join(',') === 'Song 3,Song 4,Song 5,Song 6', 'when Spotify starts it, it leaves the queue')
+  check((await drawer.locator('.past .name').allTextContents()).includes('Song 4'), 'the song before goes on Recently played')
+  await drawer.getByRole('button', { name: 'Clear' }).click()
+  check((await queued()).length === 0, 'Clear empties the queue')
+  await win.keyboard.press('Escape')
+  await win.waitForTimeout(400)
+  check(!(await drawer.isVisible()) || (await drawer.getAttribute('aria-hidden')) === 'true', 'Esc closes the drawer')
 
   // ── an album Spotify won't show: a clear message, not an empty record ──
   fake.trackTrouble.set('3333333333cccccccccc', 'hidden')

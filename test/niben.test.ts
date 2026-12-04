@@ -242,6 +242,15 @@ describe('shuffle and repeat', () => {
   })
 })
 
+describe('the queue', () => {
+  it("hands a song to Spotify's queue", async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect(await client.enqueue('spotify:track:1111111111aaaaaa0002')).toEqual({ ok: true, value: null })
+    expect(server.enqueued).toEqual(['spotify:track:1111111111aaaaaa0002'])
+  })
+})
+
 describe('seeking and skipping', () => {
   it('go through niben, so its listening lock applies', async () => {
     const { client, server } = setup()
