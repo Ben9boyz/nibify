@@ -63,6 +63,8 @@
   // dragging: which row is lifted, and where it would land
   let dragging = $state<number | null>(null)
   let over = $state<number | null>(null)
+  /** the row whose grip is held: only that row may be dragged (so clicks on × or a song stay clicks) */
+  let gripped = $state<string | null>(null)
 
   function drop(to: number): void {
     if (dragging !== null && dragging !== to) moveInQueue(dragging, to)
@@ -157,7 +159,7 @@
               class:fixed
               class:lifted={dragging === i}
               class:over={over === i && dragging !== i}
-              draggable={!fixed}
+              draggable={!fixed && gripped === item.key}
               ondragstart={(e) => {
                 dragging = i
                 e.dataTransfer?.setData('text/plain', item.uri)
@@ -175,10 +177,13 @@
               ondragend={() => {
                 dragging = null
                 over = null
+                gripped = null
               }}
               oncontextmenu={(e) => openMenu(fromItem(item), e, fixed ? [] : removeExtra(item.key))}
             >
-              {#if !fixed}<span class="grip" aria-hidden="true">⋮⋮</span>{:else}<span class="grip on" aria-hidden="true">●</span>{/if}
+              {#if !fixed}
+                <span class="grip" aria-hidden="true" onpointerdown={() => (gripped = item.key)} onpointerup={() => (gripped = null)}>⋮⋮</span>
+              {:else}<span class="grip on" aria-hidden="true">●</span>{/if}
               <button
                 class="song"
                 ondblclick={() => jumpTo(i)}
@@ -305,8 +310,13 @@
     border-radius: 8px;
   }
   .queued .row {
-    cursor: grab;
     padding-right: 4px;
+  }
+  .queued .grip {
+    cursor: grab;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
   }
   .queued .row:hover,
   .queued .row:focus-within {
@@ -315,6 +325,7 @@
   .song {
     flex: 1;
     color: inherit;
+    cursor: default;
     min-width: 0;
     display: flex;
     align-items: center;

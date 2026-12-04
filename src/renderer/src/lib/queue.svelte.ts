@@ -6,6 +6,7 @@ import { untrack } from 'svelte'
 import type { Album, QueueItem, Track } from '@shared/types'
 import { Queue, type QueueEntry, type Sent } from './queue'
 import { player, positionNow, nextTrack as spotifyNext, type NowPlaying } from './player.svelte'
+import { say } from './toast.svelte'
 
 /** how long before a song ends the next queued song is handed to Spotify */
 const LEAD_MS = 15_000
@@ -16,6 +17,12 @@ const PLAYED_KEY = 'nibify:played'
 const PLAYED_KEPT = 30
 
 let q = new Queue()
+
+/** A queue problem: shown in the drawer, and as a note at the bottom of the window (the drawer is usually shut). */
+function trouble(message: string): void {
+  queue.error = message
+  say(`Queue: ${message}`)
+}
 
 export const queue = $state({
   items: [] as QueueEntry[],
@@ -61,7 +68,7 @@ function show(save = false): void {
   saveTimer = setTimeout(() => {
     const items: QueueItem[] = q.items.map((e) => ({ uri: e.uri, name: e.name, artist: e.artist, ms: e.ms, image: e.image, albumUri: e.albumUri }))
     void window.nibify.queueSet(items).then((r) => {
-      if (!r.ok) queue.error = r.error
+      if (!r.ok) trouble(r.error)
     })
   }, 500)
 }
@@ -99,7 +106,7 @@ function sendNext(): Promise<boolean> {
     sending = null
     if (!r.ok) {
       retryAt = Date.now() + RETRY_MS
-      queue.error = r.error
+      trouble(r.error)
       return false
     }
     queue.error = null
@@ -126,7 +133,7 @@ export async function jumpTo(index: number): Promise<void> {
   const after = player.track?.uri ?? ''
   const r = await window.nibify.queueSend(target.uri, after)
   if (!r.ok) {
-    queue.error = r.error
+    trouble(r.error)
     return
   }
   const sent: Sent = { uri: target.uri, after: after || null, at: Date.now() }
@@ -172,7 +179,10 @@ function drive(): void {
 async function load(): Promise<void> {
   if (Date.now() - editedAt < 3000) return // (what was just edited here wins over a slow answer)
   const r = await window.nibify.queueGet()
-  if (!r.ok) return
+  if (!r.ok) {
+    trouble(r.error)
+    return
+  }
   let sent: unknown = null
   try {
     sent = JSON.parse(localStorage.getItem(SENT_KEY) ?? 'null')
