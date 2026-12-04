@@ -30,9 +30,12 @@ Point it at another niben server (e.g. a local `php -S` copy of niben's `public/
 
   ```bash
   python3 -m pip install --upgrade castlabs-evs
-  python3 -m castlabs_evs.account signup   # a free castlabs EVS account (or: reauth)
-  npm run sign:dev                         # signs node_modules/electron for `npm run dev`
+  python3 -m castlabs_evs.account signup
+  npm run sign:dev
   ```
+
+  `signup` creates a free castlabs EVS account (already have one? use `reauth` instead), and
+  `sign:dev` signs `node_modules/electron` for `npm run dev`.
 
   Packaged builds are signed by the packaging step (issue #2).
 
