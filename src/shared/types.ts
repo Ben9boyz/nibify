@@ -53,6 +53,9 @@ export interface SpotifyToken {
   streaming: boolean
 }
 
+/** Spotify's repeat modes: off, the whole album/playlist, or the one song. */
+export type RepeatMode = 'off' | 'context' | 'track'
+
 /** Exposed on `window.nibify` by the preload script. */
 export interface NibifyApi {
   /** Who is logged in, if anyone. Logs in again by itself when the server session ran out. */
@@ -65,4 +68,6 @@ export interface NibifyApi {
   spotifyToken(): Promise<Result<SpotifyToken>>
   /** Plays an album or playlist on the device; with `trackUri`, from that song on. */
   play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>
+  setShuffle(on: boolean): Promise<Result<null>>
+  setRepeat(mode: RepeatMode): Promise<Result<null>>
 }

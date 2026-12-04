@@ -35,6 +35,7 @@ export class FakeNiben {
   /** album id → how spotify_tracks should fail for it, the way api.php does it (always HTTP 200) */
   readonly trackTrouble = new Map<string, 'error' | 'hidden' | 'partial'>()
   readonly plays: { uri: string; device: string; track?: string }[] = []
+  readonly controls: Record<string, unknown>[] = []
   loginAttempts = 0
   private next = 1
   private opts: Required<FakeNibenOptions>
@@ -140,6 +141,16 @@ export class FakeNiben {
         const track = body?.track === undefined ? undefined : String(body.track)
         if (track !== undefined && !/^spotify:track:[A-Za-z0-9]{10,40}$/.test(track)) return fail('Ugyldig låt.')
         this.plays.push({ uri, device: String(body?.device ?? ''), ...(track ? { track } : {}) })
+        return json({ ok: true })
+      }
+      case 'spotify_control':
+      case 'spotify_repeat': {
+        if (!post) return fail('Bruk POST.', 405)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        if (action === 'spotify_repeat' && !['off', 'context', 'track'].includes(String(body?.state))) return fail('Ugyldig valg.')
+        if (action === 'spotify_control' && body?.op !== 'shuffle') return fail('Ukjent handling.')
+        this.controls.push({ action, ...body })
         return json({ ok: true })
       }
       case 'spotify_tracks': {

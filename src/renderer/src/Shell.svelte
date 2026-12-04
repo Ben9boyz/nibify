@@ -10,6 +10,7 @@
   import Records from './views/Records.svelte'
   import AlbumView from './views/Album.svelte'
   import Soon from './views/Soon.svelte'
+  import Listening from './views/Listening.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
   import { startPlayer, stopPlayer, togglePlay } from './lib/player.svelte'
@@ -62,12 +63,14 @@
 
 <svelte:window {onkeydown} {onmouseup} />
 
-<div class="shell">
+<div class="shell" class:listening={nav.view.kind === 'now'}>
   <TopBar />
-  <Sidebar {account} onlogout={logout} />
+  {#if nav.view.kind !== 'now'}<Sidebar {account} onlogout={logout} />{/if}
   <main bind:this={main}>
-    <NavChips onlogout={logout} />
-    {#if nav.view.kind === 'album'}
+    {#if nav.view.kind !== 'now'}<NavChips onlogout={logout} />{/if}
+    {#if nav.view.kind === 'now'}
+      <Listening />
+    {:else if nav.view.kind === 'album'}
       {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
     {:else if nav.view.kind === 'mixes'}
       <Soon title="Mixes" line="Your mixes arrive in a coming update." />
@@ -77,7 +80,7 @@
       <Records />
     {/if}
   </main>
-  <Peek />
+  {#if nav.view.kind !== 'now'}<Peek />{/if}
 </div>
 
 <style>
@@ -95,6 +98,16 @@
     overflow: auto;
     padding: 8px 28px 140px;
     container-type: inline-size;
+  }
+  /* listening: the turntable takes the whole window */
+  .shell.listening {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'top'
+      'main';
+  }
+  .shell.listening main {
+    padding-bottom: 28px;
   }
   @media (max-width: 720px) {
     .shell {

@@ -37,3 +37,43 @@ export function toSides(tracks: readonly Track[]): Side[] {
   }
   return sides.map((list, i) => ({ label: String.fromCharCode(65 + i), tracks: list, ms: totalMs(list) }))
 }
+
+export interface Segment {
+  track: Track
+  /** this song's share of the side's running time (0–1) */
+  share: number
+  /** how much of it has played (0–1) */
+  fill: number
+}
+
+export interface PlaceOnRecord {
+  side: Side
+  /** the song's place on its side, from 0 */
+  index: number
+  count: number
+  /** time left on the whole record, from here */
+  leftMs: number
+  segments: Segment[]
+}
+
+/** Where a playing song sits on its record, for the listening view's side bar and its "… left" line. */
+export function whereOnRecord(sides: readonly Side[], uri: string, positionMs: number): PlaceOnRecord | null {
+  const at = sides.findIndex((s) => s.tracks.some((t) => t.uri === uri))
+  if (at < 0) return null
+  const side = sides[at]!
+  const index = side.tracks.findIndex((t) => t.uri === uri)
+  const current = side.tracks[index]!
+  const pos = Math.max(0, Math.min(positionMs, current.ms))
+  const later = [...side.tracks.slice(index + 1), ...sides.slice(at + 1).flatMap((s) => s.tracks)]
+  return {
+    side,
+    index,
+    count: side.tracks.length,
+    leftMs: current.ms - pos + totalMs(later),
+    segments: side.tracks.map((track, i) => ({
+      track,
+      share: side.ms > 0 ? track.ms / side.ms : 0,
+      fill: i < index ? 1 : i > index ? 0 : current.ms > 0 ? pos / current.ms : 0,
+    })),
+  }
+}

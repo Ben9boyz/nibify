@@ -1,9 +1,10 @@
 // Where you are in the app, and the trail behind and ahead of you (back / forward).
 // Plain data so it can be saved and restored: nibify opens where you left it.
 
-export type View = { kind: 'records' } | { kind: 'mixes' } | { kind: 'artists' } | { kind: 'album'; id: string }
+/** `now` is the listening view: the turntable, full window. */
+export type View = { kind: 'records' } | { kind: 'mixes' } | { kind: 'artists' } | { kind: 'album'; id: string } | { kind: 'now' }
 
-const KINDS = new Set(['records', 'mixes', 'artists', 'album'])
+const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'now'])
 const LIMIT = 100
 
 export type Shelf = 'records' | 'mixes' | 'artists'
@@ -13,7 +14,7 @@ export const SHELVES: { kind: Shelf; label: string }[] = [
   { kind: 'artists', label: 'Artists' },
 ]
 /** The library shelf a view belongs to (an open album sits on Records). */
-export const shelfOf = (view: View): Shelf => (view.kind === 'album' ? 'records' : view.kind)
+export const shelfOf = (view: View): Shelf => (view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind)
 
 export interface HistorySnapshot {
   stack: View[]

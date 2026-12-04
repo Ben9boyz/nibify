@@ -72,6 +72,10 @@ function bridge(): void {
       ? client.play(uri, deviceId, trackUri)
       : badRequest("That record can't be played."),
   )
+  ipcMain.handle('nibify:setShuffle', (_e, on: unknown) => (typeof on === 'boolean' ? client.setShuffle(on) : badRequest('Shuffle is on or off.')))
+  ipcMain.handle('nibify:setRepeat', (_e, mode: unknown) =>
+    mode === 'off' || mode === 'context' || mode === 'track' ? client.setRepeat(mode) : badRequest('Repeat is off, all or one.'),
+  )
 }
 
 app.whenReady().then(async () => {

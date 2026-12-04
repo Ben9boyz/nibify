@@ -17,6 +17,7 @@ const FAKE_SDK = `
     async connect() { this.o.getOAuthToken(() => {}); setTimeout(() => this.l.ready?.({ device_id: '${DEVICE}' }), 50); return true }
     disconnect() {} async activateElement() {}
     async togglePlay() { this.calls.push('toggle') } async nextTrack() { this.calls.push('next') } async previousTrack() { this.calls.push('prev') }
+    async seek(ms) { this.calls.push('seek:' + ms) } async setVolume(v) { this.calls.push('volume:' + v) }
   } };
   window.onSpotifyWebPlaybackSDKReady();`
 
@@ -100,8 +101,11 @@ try {
 
   // ── Spotify reports it playing: the corner card follows, and the record turns in place ──
   await win.evaluate((uri) => window.__fakePlayer.l.player_state_changed({
-    paused: false, position: 30000, duration: 184000, context: { uri },
-    track_window: { current_track: { uri: 'spotify:track:1111111111aaaaaa0004', name: 'Song 4', album: { name: 'Blue', uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] } },
+    paused: false, position: 30000, duration: 184000, shuffle: false, repeat_mode: 0, context: { uri },
+    track_window: {
+      current_track: { uri: 'spotify:track:1111111111aaaaaa0004', name: 'Song 4', album: { name: 'Blue', uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] },
+      next_tracks: [{ uri: 'spotify:track:1111111111aaaaaa0005', name: 'Song 5', album: { name: 'Blue', uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] }],
+    },
   }), sampleAlbums[0].uri)
   await win.locator('.peek .disc.spin').waitFor()
   check((await win.locator('.peek .name').textContent()) === 'Song 4', 'the corner card shows the playing song')
@@ -124,6 +128,42 @@ try {
   const calls = await win.evaluate(() => window.__fakePlayer.calls)
   check(calls.join(',') === 'toggle,next,prev', `play/pause, next and previous in the corner card reach the player (${calls.join(',')})`)
   await win.screenshot({ path: join(shots, '3-album.png') })
+
+  // ── listening: the corner card's record opens the turntable, full window ──
+  await win.evaluate(() => { window.__fakePlayer.calls.length = 0 })
+  await win.getByRole('button', { name: 'Open the turntable' }).click()
+  await win.getByRole('heading', { name: 'Song 4', level: 1 }).waitFor()
+  check(!(await win.locator('aside.side').count()) && !(await win.locator('.peek').count()), 'the corner card opens the listening view: full window, no sidebar, no corner card')
+  const where = await win.locator('.where').textContent()
+  check(/Side B · song 1 of 3 · \d+ min left on the record/.test(where), `it places the song on its side (${where.trim()})`)
+  check(await win.getByRole('group', { name: 'Side B' }).getByRole('button').count() === 3, 'the side bar has one segment per song on the side')
+  check((await win.locator('.next-name').textContent()) === 'Song 5', 'it shows what plays next')
+  const arm = await win.locator('.rod').evaluate((el) => parseFloat(getComputedStyle(el).rotate))
+  check(arm >= 20 && arm <= 37, `the tonearm is down on the record while it plays (${arm.toFixed(1)}°)`)
+  await win.waitForTimeout(1500) // (let the arm settle)
+  await win.screenshot({ path: join(shots, '6-listening.png') })
+
+  await win.getByRole('button', { name: 'Play Song 6' }).click()
+  await win.waitForTimeout(200)
+  check(fake.plays.at(-1)?.track === 'spotify:track:1111111111aaaaaa0006', 'clicking a segment of the side bar plays that song')
+  await win.getByRole('button', { name: 'Shuffle' }).click()
+  await win.getByRole('button', { name: /^Repeat/ }).click()
+  await win.getByRole('button', { name: /^Repeat/ }).click()
+  await win.waitForTimeout(200)
+  check(JSON.stringify(fake.controls) === JSON.stringify([{ action: 'spotify_control', op: 'shuffle', state: true }, { action: 'spotify_repeat', state: 'context' }, { action: 'spotify_repeat', state: 'track' }]), 'shuffle and repeat (off → record → song) reach niben')
+  check((await win.getByRole('button', { name: 'Shuffle' }).getAttribute('aria-pressed')) === 'true' && (await win.getByRole('button', { name: 'Repeat: this song' }).count()) === 1, 'the buttons show shuffle on and repeat-one')
+  await win.getByLabel('Position in the song').evaluate((el) => { el.value = '60000'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) })
+  await win.getByLabel('Volume').evaluate((el) => { el.value = '30'; el.dispatchEvent(new Event('input', { bubbles: true })) })
+  const lcalls = await win.evaluate(() => window.__fakePlayer.calls)
+  check(lcalls.includes('seek:60000') && lcalls.includes('volume:0.3'), `seeking and the volume go to the in-app player (${lcalls.join(',')})`)
+
+  await win.setViewportSize({ width: 420, height: 800 })
+  await win.waitForTimeout(1500)
+  await win.screenshot({ path: join(shots, '7-listening-narrow.png') })
+  await win.setViewportSize({ width: 1000, height: 700 })
+  await win.getByRole('button', { name: 'Back to browsing' }).click()
+  await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
+  check(true, '"Back to browsing" returns to where you were')
 
   // ── an album Spotify won't show: a clear message, not an empty record ──
   fake.trackTrouble.set('3333333333cccccccccc', 'hidden')
@@ -161,6 +201,7 @@ try {
   ;({ app, win } = await launch())
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
   check(fake.loginAttempts === 2, 'after a restart: still logged in (no new login) and back on the last view')
+  check((await win.evaluate(() => localStorage.getItem('nibify:volume'))) === '0.3', 'the volume is remembered between launches')
 
   await win.getByRole('button', { name: 'Log out' }).click()
   await win.getByRole('button', { name: 'Log in' }).waitFor()

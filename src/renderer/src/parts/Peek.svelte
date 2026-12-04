@@ -20,10 +20,10 @@
 
 <aside class="peek" class:idle={!player.track} aria-label="Player">
   {#if player.track}
-    <span class="sleeve">
+    <button class="sleeve" onclick={() => go({ kind: 'now' })} aria-label="Open the turntable" title="Open the turntable">
       <span class="disc vinyl" class:spin={!player.paused} aria-hidden="true"></span>
       <Cover src={player.track.image} title={player.track.album} class="pic" />
-    </span>
+    </button>
     <span class="text">
       {#if album}
         <button class="name link" onclick={() => go({ kind: 'album', id: album.id })} title="Open {album.name}">{player.track.name}</button>
@@ -78,6 +78,17 @@
     width: 64px;
     height: 64px;
     margin-right: 30px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  /* the record slides a little further out: it wants to be played */
+  .sleeve:hover .disc {
+    translate: 40px 0;
+  }
+  .disc {
+    transition: translate 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .sleeve :global(.pic) {
     position: relative;

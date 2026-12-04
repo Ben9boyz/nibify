@@ -1,0 +1,435 @@
+<script lang="ts">
+  // Listening: the whole window becomes the turntable. The song, where it sits on its side of the record,
+  // the controls, the volume, and what plays next.
+  import type { Track } from '@shared/types'
+  import Icon from '../parts/Icon.svelte'
+  import Cover from '../parts/Cover.svelte'
+  import Turntable from '../parts/Turntable.svelte'
+  import { back, go, nav } from '../lib/nav.svelte'
+  import { albumByUri, tracksFor } from '../lib/library.svelte'
+  import {
+    cycleRepeat,
+    nextTrack,
+    player,
+    playRecord,
+    positionNow,
+    previousTrack,
+    seek,
+    setVolume,
+    toggleShuffle,
+    togglePlay,
+    volume,
+  } from '../lib/player.svelte'
+  import { toSides, whereOnRecord } from '../lib/sides'
+  import { clock, runtime } from '../lib/format'
+
+  // the clock runs on between Spotify's reports
+  let now = $state(performance.now())
+  $effect(() => {
+    if (player.paused || !player.track) return
+    const timer = setInterval(() => (now = performance.now()), 250)
+    return () => clearInterval(timer)
+  })
+  const position = $derived(player.track ? positionNow(now) : 0)
+
+  // the playing album's songs, to place the song on its side
+  let tracks = $state<{ albumUri: string; list: Track[] } | null>(null)
+  $effect(() => {
+    const uri = player.track?.albumUri
+    const id = uri?.split(':')[2]
+    if (!uri || !id || tracks?.albumUri === uri) return
+    void tracksFor(id).then((r) => {
+      if (r.ok && player.track?.albumUri === uri) tracks = { albumUri: uri, list: r.value.tracks }
+    })
+  })
+  const place = $derived.by(() => {
+    const t = player.track
+    if (!t || !tracks || tracks.albumUri !== t.albumUri) return null
+    const sides = toSides(tracks.list)
+    return whereOnRecord(sides, t.uri, position) ?? (t.listedUri ? whereOnRecord(sides, t.listedUri, position) : null)
+  })
+  const sideProgress = $derived(place ? place.segments.reduce((sum, s) => sum + s.share * s.fill, 0) : null)
+  const album = $derived(player.track ? albumByUri(player.track.albumUri) : undefined)
+
+  // dragging the seek bar shows where you'll land; letting go seeks there
+  let scrubbing = $state<number | null>(null)
+  const shown = $derived(scrubbing ?? position)
+
+  const repeatLabel = $derived({ off: 'Repeat: off', context: 'Repeat: the whole record', track: 'Repeat: this song' }[player.repeat])
+
+  function leave(): void {
+    if (nav.canBack) back()
+    else go({ kind: 'records' })
+  }
+</script>
+
+<section class="listening">
+  {#if player.track}
+    <div class="deck">
+      <Turntable image={player.track.image} album={player.track.album} artist={player.track.artist} playing={!player.paused} {sideProgress} />
+    </div>
+
+    <div class="info">
+      <p class="kicker">{player.paused ? 'Paused' : 'Now playing'}</p>
+      <h1>{player.track.name}</h1>
+      <p class="by">
+        <em>{player.track.artist}</em>
+        {#if album}
+          · <button class="link" onclick={() => go({ kind: 'album', id: album.id })}>{album.name}</button>
+        {:else}
+          · {player.track.album}
+        {/if}
+      </p>
+
+      {#if place}
+        <div class="side-bar" role="group" aria-label="Side {place.side.label}">
+          {#each place.segments as seg, i (seg.track.uri)}
+            <button
+              class="seg"
+              class:here={i === place.index}
+              style:flex-grow={seg.share}
+              style:--fill="{seg.fill * 100}%"
+              onclick={() => playRecord(player.track!.albumUri, seg.track.uri)}
+              aria-label="Play {seg.track.name}"
+              title={seg.track.name}
+            ></button>
+          {/each}
+        </div>
+      {/if}
+
+      <label class="seek">
+        <span class="visually-hidden">Position in the song</span>
+        <input
+          type="range"
+          min="0"
+          max={Math.max(1, player.clock.durationMs)}
+          step="1000"
+          value={shown}
+          style:--at="{player.clock.durationMs ? (shown / player.clock.durationMs) * 100 : 0}%"
+          oninput={(e) => (scrubbing = Number(e.currentTarget.value))}
+          onchange={(e) => {
+            seek(Number(e.currentTarget.value))
+            scrubbing = null
+          }}
+        />
+      </label>
+      <div class="times" aria-hidden="true"><span>{clock(shown)}</span><span>{clock(player.clock.durationMs)}</span></div>
+
+      <div class="controls">
+        <button class="ctl" class:lit={player.shuffle} aria-pressed={player.shuffle} onclick={toggleShuffle} aria-label="Shuffle" title="Shuffle">
+          <Icon name="shuffle" />
+        </button>
+        <button class="ctl" onclick={previousTrack} aria-label="Previous" title="Previous"><Icon name="prev" /></button>
+        <button class="ctl big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}>
+          <Icon name={player.paused ? 'play' : 'pause'} size={22} />
+        </button>
+        <button class="ctl" onclick={nextTrack} aria-label="Next" title="Next"><Icon name="next" /></button>
+        <button class="ctl" class:lit={player.repeat !== 'off'} onclick={cycleRepeat} aria-label={repeatLabel} title={repeatLabel}>
+          <Icon name="repeat" />
+          {#if player.repeat === 'track'}<span class="one" aria-hidden="true">1</span>{/if}
+        </button>
+      </div>
+
+      {#if place}
+        <p class="where">
+          Side {place.side.label} · song {place.index + 1} of {place.count} · {runtime(place.leftMs)} left on the record
+        </p>
+      {/if}
+
+      <div class="volume">
+        <button class="ctl small" onclick={() => setVolume(volume.level > 0 ? 0 : 0.8)} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
+          <Icon name={volume.level > 0 ? 'volume' : 'mute'} size={18} />
+        </button>
+        <input
+          aria-label="Volume"
+          type="range"
+          min="0"
+          max="100"
+          value={Math.round(volume.level * 100)}
+          style:--at="{volume.level * 100}%"
+          oninput={(e) => setVolume(Number(e.currentTarget.value) / 100)}
+        />
+      </div>
+
+      {#if player.nextUp}
+        <div class="next">
+          <Cover src={player.nextUp.image} title={player.nextUp.name} class="next-cover" />
+          <span>
+            <span class="kicker small">Next</span>
+            <span class="next-name">{player.nextUp.name}</span>
+            <span class="next-by">{player.nextUp.artist}</span>
+          </span>
+        </div>
+      {/if}
+
+      <div class="leave">
+        <button class="pill" onclick={leave}><Icon name="back" size={16} /> Back to browsing</button>
+        <button class="pill" disabled title="The queue arrives in a coming update"><Icon name="queue" size={16} /> Queue</button>
+      </div>
+      {#if player.error}<p class="err" role="alert">{player.error}</p>{/if}
+    </div>
+  {:else}
+    <div class="empty">
+      <div class="idle-deck vinyl" aria-hidden="true"></div>
+      <h1>Nothing on the turntable</h1>
+      <p>Pick a record to put it on.</p>
+      <button class="pill" onclick={() => go({ kind: 'records' })}><Icon name="back" size={16} /> Back to browsing</button>
+    </div>
+  {/if}
+</section>
+
+<style>
+  .listening {
+    min-height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 4cqi;
+    padding: 2cqi 2cqi 40px;
+  }
+  .deck {
+    max-width: 720px;
+    justify-self: end;
+    width: 100%;
+  }
+  .info {
+    max-width: 480px;
+  }
+  .kicker {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--brass);
+  }
+  h1 {
+    margin: 10px 0 4px;
+    font: 600 clamp(32px, 5cqi, 58px)/1.04 var(--serif);
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+  .by {
+    margin: 0 0 22px;
+    color: var(--ink-2);
+  }
+  .by em {
+    font: italic 22px var(--serif);
+  }
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  /* the side of the record, one segment per song, filled as it plays; click one to drop the needle there */
+  .side-bar {
+    display: flex;
+    gap: 4px;
+    height: 6px;
+    margin-bottom: 14px;
+  }
+  .seg {
+    min-width: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--brass) var(--fill), #ffffff1a var(--fill));
+    cursor: pointer;
+  }
+  .seg:hover {
+    outline: 1px solid #ffffff40;
+  }
+  .seek input,
+  .volume input {
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  .seek input::-webkit-slider-runnable-track,
+  .volume input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--ink) var(--at), #ffffff22 var(--at));
+  }
+  .seek input::-webkit-slider-thumb,
+  .volume input::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--ink);
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  .seek:hover input::-webkit-slider-thumb,
+  .volume:hover input::-webkit-slider-thumb,
+  input:focus-visible::-webkit-slider-thumb {
+    opacity: 1;
+  }
+  .times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 18px 0 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #00000038;
+    border: 1px solid #ffffff10;
+  }
+  .ctl {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 0;
+    display: grid;
+    place-items: center;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .ctl:hover {
+    color: var(--ink);
+    background: #ffffff0c;
+  }
+  .ctl.lit {
+    color: var(--brass);
+  }
+  .ctl.big {
+    width: 60px;
+    height: 60px;
+    background: #00000060;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px #ffffff14;
+  }
+  .ctl.small {
+    width: 32px;
+    height: 32px;
+    flex: none;
+  }
+  .one {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    font: 700 10px/1 var(--sans);
+  }
+  .where {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .volume {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 240px;
+    margin-bottom: 18px;
+  }
+  .next {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .next > span {
+    display: grid;
+    min-width: 0;
+  }
+  .next :global(.next-cover) {
+    width: 52px;
+    height: 52px;
+    border-radius: 3px;
+    flex: none;
+    font-size: 20px;
+  }
+  .kicker.small,
+  .small.kicker {
+    font-size: 11px;
+  }
+  .next-name {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .next-by {
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .leave {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 999px;
+    padding: 10px 18px;
+    background: #ffffff14;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .pill:hover:not(:disabled) {
+    background: #ffffff22;
+  }
+  .pill:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .err {
+    color: var(--danger);
+  }
+  .empty {
+    grid-column: 1 / -1;
+    justify-self: center;
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+  }
+  .idle-deck {
+    width: 180px;
+    height: 180px;
+    opacity: 0.6;
+    margin-bottom: 18px;
+  }
+  .empty h1 {
+    font-size: 36px;
+  }
+  .empty p {
+    margin: 0 0 14px;
+    color: var(--ink-2);
+  }
+  @container (max-width: 760px) {
+    .listening {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+    .deck {
+      justify-self: center;
+      max-width: 520px;
+    }
+  }
+</style>

@@ -222,6 +222,26 @@ describe('playing', () => {
   })
 })
 
+describe('shuffle and repeat', () => {
+  it('turns shuffle on and off through spotify_control', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect(await client.setShuffle(true)).toEqual({ ok: true, value: null })
+    await client.setShuffle(false)
+    expect(server.controls).toEqual([
+      { action: 'spotify_control', op: 'shuffle', state: true },
+      { action: 'spotify_control', op: 'shuffle', state: false },
+    ])
+  })
+
+  it('sets repeat to off, the whole record, or one song', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    for (const mode of ['context', 'track', 'off'] as const) expect((await client.setRepeat(mode)).ok).toBe(true)
+    expect(server.controls.map((c) => c.state)).toEqual(['context', 'track', 'off'])
+  })
+})
+
 describe('when the server misbehaves', () => {
   it('turns a non-JSON reply into a readable error', async () => {
     const client = new NibenClient({ base: BASE, store: memoryStore(), fetch: async () => new Response('<h1>Bad gateway</h1>', { status: 502 }) })

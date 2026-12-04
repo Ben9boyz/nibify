@@ -1,5 +1,6 @@
 // The record player inside the window: Spotify's Web Playback SDK, which makes nibify itself a Spotify
 // device. The niben server hands out the access token and starts playback on this device.
+import type { RepeatMode } from '@shared/types'
 
 export interface NowPlaying {
   uri: string
@@ -21,6 +22,7 @@ export interface SongClock {
 }
 
 type Status = 'off' | 'starting' | 'ready' | 'error'
+const REPEAT: RepeatMode[] = ['off', 'context', 'track']
 const idle = () => ({
   status: 'off' as Status,
   error: null as string | null,
@@ -30,9 +32,25 @@ const idle = () => ({
   context: null as string | null,
   track: null as NowPlaying | null,
   clock: { positionMs: 0, durationMs: 0, at: 0 } as SongClock,
+  shuffle: false,
+  repeat: 'off' as RepeatMode,
+  /** what Spotify will play after this song */
+  nextUp: null as { name: string; artist: string; image: string | null } | null,
 })
 
 export const player = $state(idle())
+
+// the volume is this computer's own, kept between launches (0–1)
+const VOLUME_KEY = 'nibify:volume'
+function savedVolume(): number {
+  try {
+    const v = Number(localStorage.getItem(VOLUME_KEY))
+    return localStorage.getItem(VOLUME_KEY) !== null && v >= 0 && v <= 1 ? v : 0.8
+  } catch {
+    return 0.8
+  }
+}
+export const volume = $state({ level: savedVolume() })
 
 /** Is this the song that's playing (also when Spotify plays a relinked copy of it)? */
 export const isPlayingSong = (uri: string): boolean => player.track?.uri === uri || player.track?.listedUri === uri
@@ -83,7 +101,7 @@ export async function startPlayer(): Promise<void> {
   let firstToken: string | null = first.value.token
   const created = new SpotifySdk.Player({
     name: 'nibify',
-    volume: 0.8,
+    volume: volume.level,
     getOAuthToken: (cb) => {
       if (firstToken) {
         cb(firstToken)
@@ -112,6 +130,10 @@ export async function startPlayer(): Promise<void> {
     player.paused = s.paused
     player.context = s.context.uri
     player.clock = { positionMs: s.position, durationMs: s.duration, at: performance.now() }
+    player.shuffle = s.shuffle
+    player.repeat = REPEAT[s.repeat_mode] ?? 'off'
+    const next = s.track_window.next_tracks[0]
+    player.nextUp = next ? { name: next.name, artist: next.artists.map((a) => a.name).join(', '), image: next.album.images[0]?.url ?? null } : null
     const t = s.track_window.current_track
     player.track = t
       ? { uri: t.uri, listedUri: t.linked_from?.uri ?? null, name: t.name, artist: t.artists.map((a) => a.name).join(', '), album: t.album.name, albumUri: t.album.uri, image: t.album.images[0]?.url ?? null }
@@ -145,6 +167,44 @@ export function nextTrack(): void {
 
 export function previousTrack(): void {
   void sdk?.previousTrack()
+}
+
+export function seek(ms: number): void {
+  if (!sdk) return
+  player.clock = { ...player.clock, positionMs: Math.max(0, Math.min(ms, player.clock.durationMs)), at: performance.now() }
+  void sdk.seek(Math.round(player.clock.positionMs))
+}
+
+export function setVolume(level: number): void {
+  volume.level = Math.max(0, Math.min(1, level))
+  try {
+    localStorage.setItem(VOLUME_KEY, String(volume.level))
+  } catch {
+    // (no storage: it just won't be remembered)
+  }
+  void sdk?.setVolume(volume.level)
+}
+
+/** Shuffle and repeat live on Spotify's side: set them there, show the change at once, undo it if refused. */
+export async function toggleShuffle(): Promise<void> {
+  const was = player.shuffle
+  player.shuffle = !was
+  const r = await window.nibify.setShuffle(!was)
+  if (!r.ok) {
+    player.shuffle = was
+    player.error = r.error
+  }
+}
+
+export async function cycleRepeat(): Promise<void> {
+  const was = player.repeat
+  const next = REPEAT[(REPEAT.indexOf(was) + 1) % REPEAT.length]!
+  player.repeat = next
+  const r = await window.nibify.setRepeat(next)
+  if (!r.ok) {
+    player.repeat = was
+    player.error = r.error
+  }
 }
 
 /** How far into the song we are now, counting on from Spotify's last report while it plays. */

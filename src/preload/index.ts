@@ -10,6 +10,8 @@ const api: NibifyApi = {
   albumTracks: (albumId) => ipcRenderer.invoke('nibify:albumTracks', albumId),
   spotifyToken: () => ipcRenderer.invoke('nibify:spotifyToken'),
   play: (uri, deviceId, trackUri) => ipcRenderer.invoke('nibify:play', uri, deviceId, trackUri),
+  setShuffle: (on) => ipcRenderer.invoke('nibify:setShuffle', on),
+  setRepeat: (mode) => ipcRenderer.invoke('nibify:setRepeat', mode),
 }
 
 contextBridge.exposeInMainWorld('nibify', api)
