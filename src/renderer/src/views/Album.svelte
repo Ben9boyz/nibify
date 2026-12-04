@@ -9,6 +9,7 @@
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
   import { addToQueue, toQueueItem } from '../lib/queue.svelte'
+  import { menuKey, openMenu, type MenuSong } from '../lib/menu.svelte'
   import { clock, runtime } from '../lib/format'
 
   let { id }: { id: string } = $props()
@@ -56,7 +57,18 @@
     if (album) void playRecord(album.uri, t.uri)
   }
 
+  const songOf = (t: Track): MenuSong => ({
+    uri: t.uri,
+    name: t.name,
+    artist: t.artist,
+    artistId: t.artistId ?? album?.artistId ?? null,
+    ms: t.ms,
+    image: album?.thumb ?? album?.image ?? null,
+    albumUri: album?.uri ?? null,
+  })
+
   function onrowkey(e: KeyboardEvent, t: Track): void {
+    if (menuKey(songOf(t), e)) return
     if (e.key === 'Enter') {
       e.preventDefault()
       playFrom(t)
@@ -135,6 +147,10 @@
                   onclick={() => (selected = t.uri)}
                   ondblclick={() => playFrom(t)}
                   onkeydown={(e) => onrowkey(e, t)}
+                  oncontextmenu={(e) => {
+                    selected = t.uri
+                    openMenu(songOf(t), e)
+                  }}
                 >
                     <span class="n">
                       {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}{t.n}{/if}
@@ -144,6 +160,8 @@
                       {#if t.artist && t.artist !== album.artist}<span class="feat">{t.artist}</span>{/if}
                     </span>
                     <span class="len">{clock(t.ms)}</span>
+                    <!-- (for the mouse; the keyboard has the menu key / Shift+F10 on the song) -->
+                    <button class="more" tabindex="-1" aria-hidden="true" onclick={(e) => openMenu(songOf(t), e)} ondblclick={(e) => e.stopPropagation()}>⋯</button>
                 </li>
               {/each}
             </ol>
@@ -275,7 +293,7 @@
   }
   .song {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+    grid-template-columns: 28px minmax(0, 1fr) auto 28px;
     align-items: center;
     gap: 12px;
     padding: 9px 12px;
@@ -320,6 +338,27 @@
   .len {
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
+  }
+  .more {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+  }
+  .song:hover .more,
+  .song:focus-visible .more,
+  .song.sel .more {
+    opacity: 1;
+  }
+  .more:hover {
+    color: var(--ink);
+    background: #ffffff14;
   }
   .quiet {
     color: var(--ink-3);

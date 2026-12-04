@@ -6,6 +6,8 @@ export interface Album {
   uri: string
   name: string
   artist: string
+  /** the (first) artist's Spotify id, when known */
+  artistId: string | null
   year: string
   image: string | null
   thumb: string | null
@@ -15,6 +17,7 @@ export interface Track {
   uri: string
   name: string
   artist: string
+  artistId: string | null
   /** length in milliseconds */
   ms: number
   /** track number on its disc */
@@ -88,6 +91,9 @@ export interface NibifyApi {
   /** The queue, as kept on the niben server (the same on every device). */
   queueGet(): Promise<Result<QueueItem[]>>
   queueSet(items: QueueItem[]): Promise<Result<null>>
+  setAlbumSaved(albumUri: string, saved: boolean): Promise<Result<null>>
+  /** Puts text on the system clipboard. */
+  copyText(text: string): Promise<Result<null>>
   /** Hands one song to Spotify's own queue, once: `after` is the song playing now. `already` = another device beat us to it. */
   queueSend(trackUri: string, after: string): Promise<Result<{ already: boolean }>>
   setShuffle(on: boolean): Promise<Result<null>>

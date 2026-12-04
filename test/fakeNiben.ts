@@ -8,6 +8,7 @@ export interface FakeAlbum {
   uri: string
   name: string
   artist: string
+  artist_id?: string
   year: string
   image: string | null
   thumb: string | null
@@ -164,6 +165,18 @@ export class FakeNiben {
         this.controls.push({ action, ...body })
         return json({ ok: true })
       }
+      case 'spotify_save':
+      case 'spotify_unsave': {
+        if (!post) return fail('Bruk POST.', 405)
+        const s = requireUser()
+        if (s instanceof Response) return s
+        const uri = String(body?.uri ?? '')
+        const m = /^spotify:album:([A-Za-z0-9]{10,40})$/.exec(uri)
+        if (!m) return fail('Ugyldig album.')
+        if (action === 'spotify_unsave') this.opts.albums = this.opts.albums.filter((a) => a.uri !== uri)
+        else if (!this.opts.albums.some((a) => a.uri === uri)) this.opts.albums = [...this.opts.albums, { id: m[1]!, uri, name: 'A saved one', artist: 'Someone New', year: '2020', image: null, thumb: null }]
+        return json({ ok: true })
+      }
       case 'myqueue_get': {
         const s = requireUser()
         if (s instanceof Response) return s
@@ -212,7 +225,7 @@ export class FakeNiben {
 }
 
 export const sampleAlbums: FakeAlbum[] = [
-  { id: '1111111111aaaaaaaaaa', uri: 'spotify:album:1111111111aaaaaaaaaa', name: 'Blue', artist: 'Joni Mitchell', year: '1971', image: null, thumb: null },
+  { id: '1111111111aaaaaaaaaa', uri: 'spotify:album:1111111111aaaaaaaaaa', name: 'Blue', artist: 'Joni Mitchell', artist_id: 'artist00jonimitchel', year: '1971', image: null, thumb: null },
   { id: '2222222222bbbbbbbbbb', uri: 'spotify:album:2222222222bbbbbbbbbb', name: 'Abbey Road', artist: 'The Beatles', year: '1969', image: null, thumb: null },
   { id: '3333333333cccccccccc', uri: 'spotify:album:3333333333cccccccccc', name: 'Kind of Blue', artist: 'Miles Davis', year: '1959', image: null, thumb: null },
 ]
@@ -223,7 +236,7 @@ export function sampleTracks(albumId: string) {
     uri: `spotify:track:${albumId.slice(0, 16)}${String(n).padStart(4, '0')}`,
     name: `Song ${n}`,
     artist: 'Someone',
-    artist_id: null,
+    artist_id: 'artist0000someone01',
     ms: 180000 + n * 1000,
     n,
     disc: 1,

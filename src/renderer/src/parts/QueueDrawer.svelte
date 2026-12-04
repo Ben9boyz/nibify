@@ -8,6 +8,22 @@
   import { albumByUri, tracksFor } from '../lib/library.svelte'
   import { clearQueue, jumpTo, moveInQueue, queue, removeFromQueue, toggleQueue } from '../lib/queue.svelte'
   import { clock } from '../lib/format'
+  import { menuKey, openMenu, type MenuSong } from '../lib/menu.svelte'
+  import type { NowPlaying } from '../lib/player.svelte'
+  import type { QueueEntry } from '../lib/queue'
+
+  const fromItem = (i: QueueEntry): MenuSong => ({ uri: i.uri, name: i.name, artist: i.artist, artistId: null, ms: i.ms, image: i.image, albumUri: i.albumUri })
+  const fromPlaying = (p: NowPlaying): MenuSong => ({ uri: p.uri, name: p.name, artist: p.artist, artistId: null, ms: 0, image: p.image, albumUri: p.albumUri })
+  const fromTrack = (t: Track): MenuSong => ({
+    uri: t.uri,
+    name: t.name,
+    artist: t.artist,
+    artistId: t.artistId,
+    ms: t.ms,
+    image: player.track?.image ?? null,
+    albumUri: contextUri,
+  })
+  const removeExtra = (i: number) => [{ label: 'Remove from queue', run: () => removeFromQueue(i) }]
 
   let panel = $state<HTMLElement>()
   let opener: Element | null = null
@@ -57,6 +73,8 @@
   }
 
   function onrowkey(e: KeyboardEvent, i: number): void {
+    const item = queue.items[i]
+    if (item && menuKey(fromItem(item), e, i < queue.fixed ? [] : removeExtra(i))) return
     if (e.altKey && e.key === 'ArrowUp') {
       e.preventDefault()
       moveInQueue(i, i - 1)
@@ -101,7 +119,7 @@
         <h3>Recently played</h3>
         <ol>
           {#each [...queue.played].reverse() as p (p.uri)}
-            <li class="row past">
+            <li class="row past" oncontextmenu={(e) => openMenu(fromPlaying(p), e)}>
               <Cover src={p.image} title={p.name} class="pic" />
               <span class="t"><span class="name">{p.name}</span><span class="by">{p.artist}</span></span>
             </li>
@@ -113,7 +131,7 @@
     <section>
       <h3>Now playing</h3>
       {#if player.track}
-        <div class="row now">
+        <div class="row now" role="presentation" oncontextmenu={(e) => player.track && openMenu(fromPlaying(player.track), e)}>
           <Cover src={player.track.image} title={player.track.album} class="pic" />
           <span class="t"><span class="name">{player.track.name}</span><span class="by">{player.track.artist}</span></span>
         </div>
@@ -157,6 +175,7 @@
                 dragging = null
                 over = null
               }}
+              oncontextmenu={(e) => openMenu(fromItem(item), e, fixed ? [] : removeExtra(i))}
             >
               {#if !fixed}<span class="grip" aria-hidden="true">⋮⋮</span>{:else}<span class="grip on" aria-hidden="true">●</span>{/if}
               <button
@@ -173,6 +192,7 @@
                 </span>
                 <span class="len">{clock(item.ms)}</span>
               </button>
+              <button class="rm" onclick={(e) => openMenu(fromItem(item), e, fixed ? [] : removeExtra(i))} aria-label="More options for {item.name}">⋯</button>
               {#if !fixed}
                 <button class="rm" onclick={() => removeFromQueue(i)} aria-label="Remove {item.name} from the queue">×</button>
               {/if}
@@ -188,7 +208,7 @@
         <h3>Next from: {contextName}</h3>
         <ol>
           {#each nextFrom as t (t.uri)}
-            <li class="row later">
+            <li class="row later" oncontextmenu={(e) => openMenu(fromTrack(t), e)}>
               <span class="n">{t.n}</span>
               <span class="t"><span class="name">{t.name}</span><span class="by">{t.artist}</span></span>
               <span class="len">{clock(t.ms)}</span>

@@ -135,7 +135,7 @@ describe('album songs', () => {
     const r = await client.albumTracks('1111111111aaaaaaaaaa')
     expect(r.ok && r.value.complete).toBe(true)
     expect(r.ok && r.value.tracks.length).toBe(6)
-    expect(r.ok && r.value.tracks[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', ms: 181000, n: 1, disc: 1 })
+    expect(r.ok && r.value.tracks[0]).toEqual({ uri: 'spotify:track:1111111111aaaaaa0001', name: 'Song 1', artist: 'Someone', artistId: 'artist0000someone01', ms: 181000, n: 1, disc: 1 })
   })
 
   it("reports a failed load as a failure, though api.php answers it with HTTP 200", async () => {
@@ -239,6 +239,26 @@ describe('shuffle and repeat', () => {
     await client.login('kari', 'kari-pw')
     for (const mode of ['context', 'track', 'off'] as const) expect((await client.setRepeat(mode)).ok).toBe(true)
     expect(server.controls.map((c) => c.state)).toEqual(['context', 'track', 'off'])
+  })
+})
+
+describe('saving albums', () => {
+  it('saves and removes an album, and the library follows', async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    expect(await client.setAlbumSaved('spotify:album:3333333333cccccccccc', false)).toEqual({ ok: true, value: null })
+    let r = await client.albums()
+    expect(r.ok && r.value.map((a) => a.name)).toEqual(['Abbey Road', 'Blue'])
+    await client.setAlbumSaved('spotify:album:3333333333cccccccccc', true)
+    r = await client.albums()
+    expect(r.ok && r.value.length).toBe(3)
+  })
+
+  it("keeps the artist's id with albums and songs (for Go to artist)", async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.albumTracks('1111111111aaaaaaaaaa')
+    expect(r.ok && r.value.tracks[0]?.artistId).toBe('artist0000someone01')
   })
 })
 

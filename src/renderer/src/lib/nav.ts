@@ -2,9 +2,15 @@
 // Plain data so it can be saved and restored: nibify opens where you left it.
 
 /** `now` is the listening view: the turntable, full window. */
-export type View = { kind: 'records' } | { kind: 'mixes' } | { kind: 'artists' } | { kind: 'album'; id: string } | { kind: 'now' }
+export type View =
+  | { kind: 'records' }
+  | { kind: 'mixes' }
+  | { kind: 'artists' }
+  | { kind: 'album'; id: string }
+  | { kind: 'artist'; id: string | null; name: string }
+  | { kind: 'now' }
 
-const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'now'])
+const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'artist', 'now'])
 const LIMIT = 100
 
 export type Shelf = 'records' | 'mixes' | 'artists'
@@ -14,20 +20,31 @@ export const SHELVES: { kind: Shelf; label: string }[] = [
   { kind: 'artists', label: 'Artists' },
 ]
 /** The library shelf a view belongs to (an open album sits on Records). */
-export const shelfOf = (view: View): Shelf => (view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind)
+export const shelfOf = (view: View): Shelf =>
+  view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind
 
 export interface HistorySnapshot {
   stack: View[]
   at: number
 }
 
-export const sameView = (a: View, b: View): boolean => a.kind === b.kind && (a.kind !== 'album' || (b.kind === 'album' && a.id === b.id))
+export const sameView = (a: View, b: View): boolean => {
+  if (a.kind !== b.kind) return false
+  if (a.kind === 'album' && b.kind === 'album') return a.id === b.id
+  if (a.kind === 'artist' && b.kind === 'artist') return a.id === b.id && a.name === b.name
+  return true
+}
 
 function isView(v: unknown): v is View {
   if (!v || typeof v !== 'object') return false
   const kind = (v as { kind?: unknown }).kind
   if (typeof kind !== 'string' || !KINDS.has(kind)) return false
-  return kind !== 'album' || typeof (v as { id?: unknown }).id === 'string'
+  if (kind === 'album') return typeof (v as { id?: unknown }).id === 'string'
+  if (kind === 'artist') {
+    const a = v as { id?: unknown; name?: unknown }
+    return typeof a.name === 'string' && (a.id === null || typeof a.id === 'string')
+  }
+  return true
 }
 
 export class History {

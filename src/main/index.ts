@@ -1,7 +1,7 @@
 // nibify's main process: one window, the niben session (niben.ts) and the bridge the window calls through.
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, components, ipcMain, net, protocol, safeStorage, shell } from 'electron'
+import { app, BrowserWindow, clipboard, components, ipcMain, net, protocol, safeStorage, shell } from 'electron'
 import { REPEAT_MODES, type QueueItem, type RepeatMode, type Result } from '@shared/types'
 import { NibenClient } from './niben'
 import { fileStore } from './vault'
@@ -54,6 +54,7 @@ function createWindow(): BrowserWindow {
 const SPOTIFY_ID = /^[A-Za-z0-9]{10,40}$/
 const PLAYABLE_URI = /^spotify:(album|playlist|track):[A-Za-z0-9]{10,40}$/
 const TRACK_URI = /^spotify:track:[A-Za-z0-9]{10,40}$/
+const ALBUM_URI = /^spotify:album:[A-Za-z0-9]{10,40}$/
 const DEVICE_ID = /^[A-Za-z0-9]{20,64}$/
 const isQueueItem = (v: unknown): v is QueueItem => {
   const i = v as Partial<QueueItem> | null
@@ -82,6 +83,14 @@ function bridge(): void {
   ipcMain.handle('nibify:setRepeat', (_e, mode: unknown) =>
     REPEAT_MODES.includes(mode as RepeatMode) ? client.setRepeat(mode as RepeatMode) : badRequest('Repeat is off, the whole record, or this song.'),
   )
+  ipcMain.handle('nibify:setAlbumSaved', (_e, uri: unknown, saved: unknown) =>
+    isStr(uri) && ALBUM_URI.test(uri) && typeof saved === 'boolean' ? client.setAlbumSaved(uri, saved) : badRequest("That album can't be saved."),
+  )
+  ipcMain.handle('nibify:copyText', (_e, text: unknown): Result<null> => {
+    if (!isStr(text, 2000)) return badRequest("That can't be copied.")
+    clipboard.writeText(text)
+    return { ok: true, value: null }
+  })
   ipcMain.handle('nibify:queueGet', () => client.queueGet())
   ipcMain.handle('nibify:queueSet', (_e, items: unknown) =>
     Array.isArray(items) && items.length <= 300 && items.every(isQueueItem) ? client.queueSet(items) : badRequest("The queue couldn't be saved."),

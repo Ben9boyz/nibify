@@ -19,6 +19,13 @@
   const album = $derived(player.track ? albumByUri(player.track.albumUri) : undefined)
 </script>
 
+{#snippet queueButton()}
+<button class="btn" class:lit={queue.open} onclick={() => toggleQueue()} aria-label="Queue" aria-expanded={queue.open} title="Queue">
+        <Icon name="queue" size={18} />
+        {#if queue.items.length}<span class="count" aria-hidden="true">{queue.items.length}</span>{/if}
+      </button>
+{/snippet}
+
 <aside class="peek" class:idle={!player.track} aria-label="Player">
   {#if player.track}
     <button class="sleeve" onclick={() => go({ kind: 'now' })} aria-label="Open the turntable" title="Open the turntable">
@@ -37,10 +44,7 @@
       <button class="btn" onclick={previousTrack} aria-label="Previous"><Icon name="prev" size={16} /></button>
       <button class="btn big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}><Icon name={player.paused ? 'play' : 'pause'} size={18} /></button>
       <button class="btn" onclick={next} aria-label="Next"><Icon name="next" size={16} /></button>
-      <button class="btn" class:lit={queue.open} onclick={() => toggleQueue()} aria-label="Queue" aria-expanded={queue.open} title="Queue">
-        <Icon name="queue" size={18} />
-        {#if queue.items.length}<span class="count" aria-hidden="true">{queue.items.length}</span>{/if}
-      </button>
+      {@render queueButton()}
     </span>
     <span class="bar" aria-hidden="true"><span style:width="{progress * 100}%"></span></span>
   {:else}
@@ -49,6 +53,7 @@
       {:else if player.status === 'error'}{player.error}
       {:else}Warming up the record player…{/if}
     </span>
+    {@render queueButton()}
   {/if}
   {#if player.error && player.status !== 'error'}<span class="status bad" role="alert">{player.error}</span>{/if}
 </aside>

@@ -37,6 +37,19 @@ export function tracksFor(albumId: string): Promise<Result<AlbumTracks>> {
   return p
 }
 
+/** Save or remove an album. Removing shows at once; a saved album appears when the library has been read again. */
+export async function setAlbumSaved(albumUri: string, saved: boolean): Promise<string | null> {
+  const before = library.albums
+  if (!saved && before) library.albums = before.filter((a) => a.uri !== albumUri)
+  const r = await window.nibify.setAlbumSaved(albumUri, saved)
+  if (!r.ok) {
+    library.albums = before
+    return r.error
+  }
+  if (saved) await loadLibrary()
+  return null
+}
+
 export function forgetLibrary(): void {
   library.albums = null
   library.error = null

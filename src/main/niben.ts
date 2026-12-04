@@ -141,6 +141,13 @@ export class NibenClient {
     })
   }
 
+  setAlbumSaved(albumUri: string, saved: boolean): Promise<Result<null>> {
+    return attempt(async () => {
+      await this.withSession('POST', saved ? 'spotify_save' : 'spotify_unsave', { body: { uri: albumUri } })
+      return null
+    })
+  }
+
   queueGet(): Promise<Result<QueueItem[]>> {
     return attempt(async () => {
       const reply = await this.withSession('GET', 'myqueue_get')
@@ -282,7 +289,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null)
 
 function toAlbum(a: Reply): Album {
-  return { id: str(a.id), uri: str(a.uri), name: str(a.name), artist: str(a.artist), year: str(a.year), image: strOrNull(a.image), thumb: strOrNull(a.thumb) }
+  return { id: str(a.id), uri: str(a.uri), name: str(a.name), artist: str(a.artist), artistId: strOrNull(a.artist_id), year: str(a.year), image: strOrNull(a.image), thumb: strOrNull(a.thumb) }
 }
 
 // The queue's songs in api.php's own field names (myqueue_set keeps only these)
@@ -295,7 +302,7 @@ function fromServerItem(t: Reply): QueueItem {
 
 function toTrack(t: Reply): Track {
   const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
-  return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), ms: num(t.ms, 0), n: num(t.n, 0), disc: num(t.disc, 1) }
+  return { uri: str(t.uri), name: str(t.name), artist: str(t.artist), artistId: strOrNull(t.artist_id), ms: num(t.ms, 0), n: num(t.n, 0), disc: num(t.disc, 1) }
 }
 
 const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
