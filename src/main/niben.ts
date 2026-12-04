@@ -6,7 +6,7 @@
 //    vault.ts) and the client logs in again by itself, once, when the session is gone;
 //  - some actions don't need a session and quietly answer for the site owner's room instead (spotify_public):
 //    those are checked against the account's own room, so nobody is shown someone else's library.
-import type { Account, Album, AlbumTracks, ErrorCode, RepeatMode, Result, SpotifyToken, Track } from '@shared/types'
+import type { Account, Album, AlbumTracks, ControlOp, ErrorCode, RepeatMode, Result, SpotifyToken, Track } from '@shared/types'
 import { fileUnder } from '@shared/filing'
 import { CookieJar } from './cookies'
 
@@ -134,6 +134,15 @@ export class NibenClient {
     })
   }
 
+  control(op: ControlOp, ms?: number): Promise<Result<null>> {
+    return attempt(async () => {
+      await this.withSession('POST', 'spotify_control', { body: { op, ...(op === 'seek' ? { ms: Math.max(0, Math.round(ms ?? 0)) } : {}) } })
+      return null
+    })
+  }
+
+  // Shuffle and repeat act on Spotify's active device (api.php sends no device id for them): that is nibify
+  // whenever it is the one playing.
   setShuffle(on: boolean): Promise<Result<null>> {
     return attempt(async () => {
       await this.withSession('POST', 'spotify_control', { body: { op: 'shuffle', state: on } })

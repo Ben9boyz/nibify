@@ -84,7 +84,8 @@
     cursor: pointer;
   }
   /* the record slides a little further out: it wants to be played */
-  .sleeve:hover .disc {
+  .sleeve:hover .disc,
+  .sleeve:focus-visible .disc {
     translate: 40px 0;
   }
   .disc {

@@ -242,6 +242,29 @@ describe('shuffle and repeat', () => {
   })
 })
 
+describe('seeking and skipping', () => {
+  it('go through niben, so its listening lock applies', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    await client.control('seek', 61000)
+    await client.control('next')
+    await client.control('previous')
+    expect(server.controls).toEqual([
+      { action: 'spotify_control', op: 'seek', ms: 61000 },
+      { action: 'spotify_control', op: 'next' },
+      { action: 'spotify_control', op: 'previous' },
+    ])
+  })
+
+  it('pass on the lock when a record is locked', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.lockedUntil = Date.now() / 1000 + 600
+    expect(await client.control('next')).toMatchObject({ ok: false, code: 'http_423' })
+    expect(server.controls).toEqual([])
+  })
+})
+
 describe('when the server misbehaves', () => {
   it('turns a non-JSON reply into a readable error', async () => {
     const client = new NibenClient({ base: BASE, store: memoryStore(), fetch: async () => new Response('<h1>Bad gateway</h1>', { status: 502 }) })

@@ -53,8 +53,13 @@ export interface SpotifyToken {
   streaming: boolean
 }
 
-/** Spotify's repeat modes: off, the whole album/playlist, or the one song. */
-export type RepeatMode = 'off' | 'context' | 'track'
+/** Spotify's repeat modes, in the order the button steps through them: off, the whole album/playlist, the one song.
+ *  (The SDK reports them by position: repeat_mode 0, 1, 2.) */
+export const REPEAT_MODES = ['off', 'context', 'track'] as const
+export type RepeatMode = (typeof REPEAT_MODES)[number]
+
+/** Seeking and skipping go through niben, which refuses them while a listening lock is on. */
+export type ControlOp = 'seek' | 'next' | 'previous'
 
 /** Exposed on `window.nibify` by the preload script. */
 export interface NibifyApi {
@@ -68,6 +73,8 @@ export interface NibifyApi {
   spotifyToken(): Promise<Result<SpotifyToken>>
   /** Plays an album or playlist on the device; with `trackUri`, from that song on. */
   play(uri: string, deviceId: string, trackUri?: string): Promise<Result<null>>
+  /** `ms` is the position to seek to */
+  control(op: ControlOp, ms?: number): Promise<Result<null>>
   setShuffle(on: boolean): Promise<Result<null>>
   setRepeat(mode: RepeatMode): Promise<Result<null>>
 }

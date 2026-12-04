@@ -21,9 +21,6 @@ declare namespace Spotify {
     disconnect(): void
     activateElement(): Promise<void>
     togglePlay(): Promise<void>
-    nextTrack(): Promise<void>
-    previousTrack(): Promise<void>
-    seek(positionMs: number): Promise<void>
     setVolume(volume: number): Promise<void>
     addListener(event: 'ready' | 'not_ready', cb: (d: { device_id: string }) => void): boolean
     addListener(event: 'player_state_changed', cb: (s: PlaybackState | null) => void): boolean

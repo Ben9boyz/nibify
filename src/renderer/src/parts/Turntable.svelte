@@ -18,6 +18,8 @@
   const INNER = 37
   const angle = $derived(sideProgress === null && !playing ? REST : OUTER + (INNER - OUTER) * Math.max(0, Math.min(1, sideProgress ?? 0)))
   const label = $derived(`${artist} ★ ${album} ★ `.toUpperCase())
+  const uid = $props.id()
+  const ring = `label-ring-${uid}`
 </script>
 
 <div class="room" role="img" aria-label={playing ? `${album} by ${artist}, turning on the turntable` : `${album} by ${artist} on the turntable`}>
@@ -26,9 +28,9 @@
     <div class="platter">
       <div class="disc" class:spin={playing}>
         <svg class="label" viewBox="0 0 100 100" aria-hidden="true">
-          <defs><path id="label-ring" d="M50,50 m-35,0 a35,35 0 1,1 70,0 a35,35 0 1,1 -70,0" /></defs>
+          <defs><path id={ring} d="M50,50 m-35,0 a35,35 0 1,1 70,0 a35,35 0 1,1 -70,0" /></defs>
           <circle cx="50" cy="50" r="48" class="paper" />
-          <text><textPath href="#label-ring" textLength="216">{label}</textPath></text>
+          <text><textPath href="#{ring}" textLength="216">{label}</textPath></text>
         </svg>
       </div>
       <!-- light falls on the record from one place: the shine stays put while the record turns under it -->
@@ -65,7 +67,7 @@
   }
   .platter {
     position: absolute;
-    left: 30cqi;
+    left: 28cqi;
     top: 6cqi;
     width: 60cqi;
     height: 60cqi;
@@ -117,8 +119,8 @@
   /* the tonearm hangs from its pivot at the top right and swings in over the record */
   .arm {
     position: absolute;
-    left: 94cqi;
-    top: 4cqi;
+    left: 91cqi;
+    top: 5.5cqi;
     width: 0;
     height: 0;
   }

@@ -16,12 +16,13 @@
     previousTrack,
     seek,
     setVolume,
+    toggleMute,
     toggleShuffle,
     togglePlay,
     volume,
   } from '../lib/player.svelte'
   import { toSides, whereOnRecord } from '../lib/sides'
-  import { clock, runtime } from '../lib/format'
+  import { clock } from '../lib/format'
 
   // the clock runs on between Spotify's reports
   let now = $state(performance.now())
@@ -42,10 +43,10 @@
       if (r.ok && player.track?.albumUri === uri) tracks = { albumUri: uri, list: r.value.tracks }
     })
   })
+  const sides = $derived(tracks && tracks.albumUri === player.track?.albumUri ? toSides(tracks.list) : null)
   const place = $derived.by(() => {
     const t = player.track
-    if (!t || !tracks || tracks.albumUri !== t.albumUri) return null
-    const sides = toSides(tracks.list)
+    if (!t || !sides) return null
     return whereOnRecord(sides, t.uri, position) ?? (t.listedUri ? whereOnRecord(sides, t.listedUri, position) : null)
   })
   const sideProgress = $derived(place ? place.segments.reduce((sum, s) => sum + s.share * s.fill, 0) : null)
@@ -54,6 +55,11 @@
   // dragging the seek bar shows where you'll land; letting go seeks there
   let scrubbing = $state<number | null>(null)
   const shown = $derived(scrubbing ?? position)
+  // a new song ends any drag that was under way (it was about the old one)
+  $effect(() => {
+    void player.track?.uri
+    scrubbing = null
+  })
 
   const repeatLabel = $derived({ off: 'Repeat: off', context: 'Repeat: the whole record', track: 'Repeat: this song' }[player.repeat])
 
@@ -86,7 +92,7 @@
           {#each place.segments as seg, i (seg.track.uri)}
             <button
               class="seg"
-              class:here={i === place.index}
+              aria-current={i === place.index ? 'true' : undefined}
               style:flex-grow={seg.share}
               style:--fill="{seg.fill * 100}%"
               onclick={() => playRecord(player.track!.albumUri, seg.track.uri)}
@@ -105,6 +111,7 @@
           max={Math.max(1, player.clock.durationMs)}
           step="1000"
           value={shown}
+          aria-valuetext="{clock(shown)} of {clock(player.clock.durationMs)}"
           style:--at="{player.clock.durationMs ? (shown / player.clock.durationMs) * 100 : 0}%"
           oninput={(e) => (scrubbing = Number(e.currentTarget.value))}
           onchange={(e) => {
@@ -132,16 +139,17 @@
 
       {#if place}
         <p class="where">
-          Side {place.side.label} · song {place.index + 1} of {place.count} · {runtime(place.leftMs)} left on the record
+          Side {place.side.label} · song {place.index + 1} of {place.count} · {clock(place.leftMs)} left on the record
         </p>
       {/if}
 
       <div class="volume">
-        <button class="ctl small" onclick={() => setVolume(volume.level > 0 ? 0 : 0.8)} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
+        <button class="ctl small" onclick={toggleMute} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
           <Icon name={volume.level > 0 ? 'volume' : 'mute'} size={18} />
         </button>
         <input
           aria-label="Volume"
+          aria-valuetext="{Math.round(volume.level * 100)} percent"
           type="range"
           min="0"
           max="100"
@@ -155,7 +163,7 @@
         <div class="next">
           <Cover src={player.nextUp.image} title={player.nextUp.name} class="next-cover" />
           <span>
-            <span class="kicker small">Next</span>
+            <span class="kicker small">Next in queue</span>
             <span class="next-name">{player.nextUp.name}</span>
             <span class="next-by">{player.nextUp.artist}</span>
           </span>
@@ -227,23 +235,41 @@
     color: var(--ink);
     text-decoration: underline;
   }
-  /* the side of the record, one segment per song, filled as it plays; click one to drop the needle there */
+  /* the side of the record, one segment per song, filled as it plays; click one to drop the needle there.
+     Each segment is a 24px-tall target; the bar you see is the 6px line through its middle. */
   .side-bar {
     display: flex;
     gap: 4px;
-    height: 6px;
-    margin-bottom: 14px;
+    margin: -9px 0 5px;
   }
   .seg {
-    min-width: 6px;
+    position: relative;
+    min-width: 8px;
+    height: 24px;
     padding: 0;
     border: 0;
-    border-radius: 3px;
-    background: linear-gradient(90deg, var(--brass) var(--fill), #ffffff1a var(--fill));
+    background: none;
     cursor: pointer;
   }
-  .seg:hover {
-    outline: 1px solid #ffffff40;
+  .seg::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 9px;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--brass) var(--fill), #ffffff1a var(--fill));
+    transition: height 120ms, top 120ms;
+  }
+  .seg:hover::before,
+  .seg:focus-visible::before {
+    top: 7px;
+    height: 10px;
+  }
+  .seg:focus-visible {
+    outline-offset: 0;
+    border-radius: 4px;
   }
   .seek input,
   .volume input {
@@ -360,8 +386,7 @@
     flex: none;
     font-size: 20px;
   }
-  .kicker.small,
-  .small.kicker {
+  .kicker.small {
     font-size: 11px;
   }
   .next-name {

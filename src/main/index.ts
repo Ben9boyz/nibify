@@ -2,7 +2,7 @@
 import { join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, components, ipcMain, net, protocol, safeStorage, shell } from 'electron'
-import type { Result } from '@shared/types'
+import { REPEAT_MODES, type RepeatMode, type Result } from '@shared/types'
 import { NibenClient } from './niben'
 import { fileStore } from './vault'
 
@@ -74,7 +74,14 @@ function bridge(): void {
   )
   ipcMain.handle('nibify:setShuffle', (_e, on: unknown) => (typeof on === 'boolean' ? client.setShuffle(on) : badRequest('Shuffle is on or off.')))
   ipcMain.handle('nibify:setRepeat', (_e, mode: unknown) =>
-    mode === 'off' || mode === 'context' || mode === 'track' ? client.setRepeat(mode) : badRequest('Repeat is off, all or one.'),
+    REPEAT_MODES.includes(mode as RepeatMode) ? client.setRepeat(mode as RepeatMode) : badRequest('Repeat is off, the whole record, or this song.'),
+  )
+  ipcMain.handle('nibify:control', (_e, op: unknown, ms: unknown) =>
+    (op === 'next' || op === 'previous') && ms === undefined
+      ? client.control(op)
+      : op === 'seek' && typeof ms === 'number' && Number.isFinite(ms) && ms >= 0
+        ? client.control('seek', ms)
+        : badRequest("That can't be done."),
   )
 }
 

@@ -36,6 +36,8 @@ export class FakeNiben {
   readonly trackTrouble = new Map<string, 'error' | 'hidden' | 'partial'>()
   readonly plays: { uri: string; device: string; track?: string }[] = []
   readonly controls: Record<string, unknown>[] = []
+  /** a listening lock (Intentional mode): seeking and skipping are refused with 423 until then */
+  lockedUntil = 0
   loginAttempts = 0
   private next = 1
   private opts: Required<FakeNibenOptions>
@@ -149,7 +151,11 @@ export class FakeNiben {
         const s = requireUser()
         if (s instanceof Response) return s
         if (action === 'spotify_repeat' && !['off', 'context', 'track'].includes(String(body?.state))) return fail('Ugyldig valg.')
-        if (action === 'spotify_control' && body?.op !== 'shuffle') return fail('Ukjent handling.')
+        const op = String(body?.op ?? '')
+        if (action === 'spotify_control' && !['shuffle', 'seek', 'next', 'previous'].includes(op)) return fail('Ukjent handling.')
+        if (action === 'spotify_control' && ['seek', 'next', 'previous'].includes(op) && this.lockedUntil > Date.now() / 1000) {
+          return json({ error: 'Låst – hør ferdig', lock_until: this.lockedUntil }, 423)
+        }
         this.controls.push({ action, ...body })
         return json({ ok: true })
       }

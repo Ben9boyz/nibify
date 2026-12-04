@@ -12,6 +12,9 @@ function load(): History {
 }
 
 let history = load()
+// the listening view is a mood, not a place to reopen in: nothing is playing yet at launch
+if (history.current.kind === 'now') history.back()
+if (history.current.kind === 'now') history = new History()
 
 export const nav = $state({
   view: history.current,

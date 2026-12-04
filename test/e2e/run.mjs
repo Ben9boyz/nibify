@@ -125,8 +125,11 @@ try {
   await win.getByRole('button', { name: 'Pause' }).last().click()
   await win.getByRole('button', { name: 'Next' }).click()
   await win.getByRole('button', { name: 'Previous' }).click()
+  await win.waitForTimeout(200)
   const calls = await win.evaluate(() => window.__fakePlayer.calls)
-  check(calls.join(',') === 'toggle,next,prev', `play/pause, next and previous in the corner card reach the player (${calls.join(',')})`)
+  const skips = fake.controls.map((c) => c.op).join(',')
+  check(calls.join(',') === 'toggle' && skips === 'next,previous', `play/pause goes to the player; next and previous go through niben (${calls.join(',')} / ${skips})`)
+  fake.controls.length = 0
   await win.screenshot({ path: join(shots, '3-album.png') })
 
   // ── listening: the corner card's record opens the turntable, full window ──
@@ -135,7 +138,7 @@ try {
   await win.getByRole('heading', { name: 'Song 4', level: 1 }).waitFor()
   check(!(await win.locator('aside.side').count()) && !(await win.locator('.peek').count()), 'the corner card opens the listening view: full window, no sidebar, no corner card')
   const where = await win.locator('.where').textContent()
-  check(/Side B · song 1 of 3 · \d+ min left on the record/.test(where), `it places the song on its side (${where.trim()})`)
+  check(/Side B · song 1 of 3 · \d+:\d\d left on the record/.test(where), `it places the song on its side (${where.trim()})`)
   check(await win.getByRole('group', { name: 'Side B' }).getByRole('button').count() === 3, 'the side bar has one segment per song on the side')
   check((await win.locator('.next-name').textContent()) === 'Song 5', 'it shows what plays next')
   const arm = await win.locator('.rod').evaluate((el) => parseFloat(getComputedStyle(el).rotate))
@@ -150,12 +153,21 @@ try {
   await win.getByRole('button', { name: /^Repeat/ }).click()
   await win.getByRole('button', { name: /^Repeat/ }).click()
   await win.waitForTimeout(200)
-  check(JSON.stringify(fake.controls) === JSON.stringify([{ action: 'spotify_control', op: 'shuffle', state: true }, { action: 'spotify_repeat', state: 'context' }, { action: 'spotify_repeat', state: 'track' }]), 'shuffle and repeat (off → record → song) reach niben')
+  check(JSON.stringify(fake.controls.slice(0, 3)) === JSON.stringify([{ action: 'spotify_control', op: 'shuffle', state: true }, { action: 'spotify_repeat', state: 'context' }, { action: 'spotify_repeat', state: 'track' }]), 'shuffle and repeat (off → record → song) reach niben')
   check((await win.getByRole('button', { name: 'Shuffle' }).getAttribute('aria-pressed')) === 'true' && (await win.getByRole('button', { name: 'Repeat: this song' }).count()) === 1, 'the buttons show shuffle on and repeat-one')
   await win.getByLabel('Position in the song').evaluate((el) => { el.value = '60000'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) })
   await win.getByLabel('Volume').evaluate((el) => { el.value = '30'; el.dispatchEvent(new Event('input', { bubbles: true })) })
+  await win.waitForTimeout(200)
   const lcalls = await win.evaluate(() => window.__fakePlayer.calls)
-  check(lcalls.includes('seek:60000') && lcalls.includes('volume:0.3'), `seeking and the volume go to the in-app player (${lcalls.join(',')})`)
+  check(fake.controls.at(-1)?.op === 'seek' && fake.controls.at(-1)?.ms === 60000 && lcalls.includes('volume:0.3'), `seeking goes through niben, the volume to the in-app player (${lcalls.join(',')})`)
+  check((await win.getByLabel('Position in the song').getAttribute('aria-valuetext')) === '1:00 of 3:04', 'the seek bar reads as a time, not milliseconds')
+
+  // a listening lock set on niben holds here too
+  fake.lockedUntil = Date.now() / 1000 + 600
+  await win.getByRole('button', { name: 'Next', exact: true }).click()
+  await win.getByText('This record is locked: listen to the end first.').waitFor()
+  check(true, 'a locked record refuses skipping, and says so')
+  fake.lockedUntil = 0
 
   await win.setViewportSize({ width: 420, height: 800 })
   await win.waitForTimeout(1500)
@@ -169,7 +181,7 @@ try {
   fake.trackTrouble.set('3333333333cccccccccc', 'hidden')
   await win.getByRole('button', { name: 'Kind of Blue Miles Davis' }).click()
   await win.getByRole('heading', { name: 'Kind of Blue', level: 1 }).waitFor()
-  const hiddenMsg = await win.getByRole('alert').textContent()
+  const hiddenMsg = await win.locator('main').getByRole('alert').textContent()
   check(hiddenMsg.includes("won't show this album's songs"), 'an album Spotify hides says so (no empty sides)')
   await win.getByRole('button', { name: 'Back', exact: true }).click()
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()

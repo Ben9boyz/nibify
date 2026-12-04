@@ -18,6 +18,8 @@
   let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
 
   let main = $state<HTMLElement>()
+  /** the listening view takes the whole window: no sidebar, no chips, no corner card */
+  const listening = $derived(nav.view.kind === 'now')
 
   void loadLibrary()
   void startPlayer()
@@ -63,24 +65,26 @@
 
 <svelte:window {onkeydown} {onmouseup} />
 
-<div class="shell" class:listening={nav.view.kind === 'now'}>
+<div class="shell" class:listening>
   <TopBar />
-  {#if nav.view.kind !== 'now'}<Sidebar {account} onlogout={logout} />{/if}
-  <main bind:this={main}>
-    {#if nav.view.kind !== 'now'}<NavChips onlogout={logout} />{/if}
-    {#if nav.view.kind === 'now'}
-      <Listening />
-    {:else if nav.view.kind === 'album'}
-      {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
-    {:else if nav.view.kind === 'mixes'}
-      <Soon title="Mixes" line="Your mixes arrive in a coming update." />
-    {:else if nav.view.kind === 'artists'}
-      <Soon title="Artists" line="The artists you follow arrive in a coming update." />
-    {:else}
-      <Records />
-    {/if}
-  </main>
-  {#if nav.view.kind !== 'now'}<Peek />{/if}
+  {#if listening}
+    <main bind:this={main}><Listening /></main>
+  {:else}
+    <Sidebar {account} onlogout={logout} />
+    <main bind:this={main}>
+      <NavChips onlogout={logout} />
+      {#if nav.view.kind === 'album'}
+        {#key nav.view.id}<AlbumView id={nav.view.id} />{/key}
+      {:else if nav.view.kind === 'mixes'}
+        <Soon title="Mixes" line="Your mixes arrive in a coming update." />
+      {:else if nav.view.kind === 'artists'}
+        <Soon title="Artists" line="The artists you follow arrive in a coming update." />
+      {:else}
+        <Records />
+      {/if}
+    </main>
+    <Peek />
+  {/if}
 </div>
 
 <style>
