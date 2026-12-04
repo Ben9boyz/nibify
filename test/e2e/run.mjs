@@ -12,7 +12,7 @@ import { FakeNiben, sampleAlbums } from '../fakeNiben.ts'
 const DEVICE = 'e2edevice0000000000000001'
 const FAKE_SDK = `
   window.Spotify = { Player: class {
-    constructor(o) { this.o = o; this.l = {} }
+    constructor(o) { this.o = o; this.l = {}; window.__fakePlayer = this }
     addListener(e, f) { this.l[e] = f; return true }
     async connect() { this.o.getOAuthToken(() => {}); setTimeout(() => this.l.ready?.({ device_id: '${DEVICE}' }), 50); return true }
     disconnect() {} async activateElement() {} async togglePlay() {} async nextTrack() {}
@@ -77,7 +77,20 @@ try {
   await win.getByRole('button', { name: 'Play Blue by Joni Mitchell' }).click()
   await win.waitForFunction(() => document.querySelector('.row.on .name')?.textContent === 'Blue')
   check(fake.plays.length === 1 && fake.plays[0].uri === sampleAlbums[0].uri && fake.plays[0].device === DEVICE, 'clicking a record asks niben to play it on the app device')
-  await win.waitForTimeout(800) // (let the record slide out)
+  // Spotify reports it playing: the record spins on its own spindle (it once orbited the sleeve instead)
+  await win.evaluate((uri) => window.__fakePlayer.l.player_state_changed({
+    paused: false, position: 0, duration: 1, context: { uri },
+    track_window: { current_track: { uri: 'spotify:track:x', name: 'A Case of You', album: { name: 'Blue', uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] } },
+  }), sampleAlbums[0].uri)
+  await win.locator('.row.on .disc.spin').waitFor()
+  await win.waitForTimeout(500) // (let the record finish sliding out)
+  const centres = []
+  for (let i = 0; i < 6; i++) {
+    centres.push(await win.locator('.row.on .disc').evaluate((el) => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }))
+    await win.waitForTimeout(170)
+  }
+  const drift = Math.max(...centres.map(([x, y]) => Math.hypot(x - centres[0][0], y - centres[0][1])))
+  check(drift < 0.5, `the playing record spins in place (centre drifted ${drift.toFixed(2)}px)`)
   await win.screenshot({ path: join(shots, '2-library.png') })
 
   await app.close()

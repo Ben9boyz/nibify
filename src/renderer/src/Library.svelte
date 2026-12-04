@@ -202,13 +202,13 @@
   .disc {
     position: absolute;
     inset: 2px;
-    transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: translate 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .row:hover .disc {
-    transform: translateX(16px);
+    translate: 16px 0;
   }
   .row.on .disc {
-    transform: translateX(30px);
+    translate: 30px 0;
   }
   .text {
     display: grid;
@@ -265,7 +265,7 @@
     object-fit: cover;
   }
   .mini-sleeve .disc {
-    transform: translateX(24px);
+    translate: 24px 0;
   }
   .round {
     width: 34px;
