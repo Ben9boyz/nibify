@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Account } from '@shared/types'
   import Icon from './Icon.svelte'
+  import Eq from './Eq.svelte'
   import Cover from './Cover.svelte'
   import { go, nav } from '../lib/nav.svelte'
   import { SHELVES, shelfOf } from '../lib/nav'
@@ -51,6 +52,7 @@
                 <span class="name" class:playing={player.context === m.uri}>{m.name}</span>
                 <span class="by">Mix · {m.editable ? 'yours' : m.owner}</span>
               </span>
+              {#if player.context === m.uri}<Eq playing={!player.paused} />{/if}
             </button>
           </li>
         {/each}
@@ -75,6 +77,7 @@
                 <span class="name" class:playing>{a.name}</span>
                 <span class="by">{a.artist}</span>
               </span>
+              {#if playing}<Eq playing={!player.paused} />{/if}
             </button>
           </li>
         {/each}
@@ -104,7 +107,7 @@
     padding: 10px 12px;
     background: none;
     border: 0;
-    color: var(--ink-2);
+    color: var(--muted);
     font-weight: 600;
     text-align: left;
     border-radius: 10px;
@@ -135,7 +138,7 @@
   h2 {
     margin: 0;
     font-size: 15px;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .plus {
     width: 30px;
@@ -170,8 +173,8 @@
     background: #ffffff1f;
   }
   .chips button.on {
-    background: var(--paper);
-    color: var(--paper-ink);
+    background: var(--cream);
+    color: #1a1512;
   }
   .list {
     list-style: none;
@@ -200,15 +203,15 @@
   }
   /* while songs are carried: the mixes that take them, and the one under the pointer */
   .item.target {
-    box-shadow: inset 0 0 0 1px #d1a54e33;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brass) 20%, transparent);
   }
   .item.over {
-    background: #d1a54e2e;
+    background: color-mix(in srgb, var(--brass) 16%, transparent);
     box-shadow: inset 0 0 0 2px var(--brass);
   }
   .drop-hint {
     margin: 0 8px 6px;
-    font: italic 14px var(--serif);
+    font: italic 14px 'Fraunces', serif;
     color: var(--brass);
   }
   .item :global(.thumb) {
@@ -236,9 +239,14 @@
   .name.playing {
     color: var(--brass);
   }
+  .item :global(.eq) {
+    flex: none;
+    margin: 0 4px 0 auto;
+    color: var(--brass);
+  }
   .by {
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .me {
     display: flex;
@@ -246,7 +254,7 @@
     justify-content: space-between;
     padding: 0 6px;
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .out {
     background: none;
@@ -254,7 +262,7 @@
     border-radius: 999px;
     padding: 4px 12px;
     cursor: pointer;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .out:hover {
     color: var(--ink);

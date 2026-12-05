@@ -43,7 +43,7 @@
 
     {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-    <button class="go" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+    <button class="btn pri go" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
   </form>
 </main>
 
@@ -58,7 +58,7 @@
     position: relative;
     margin-top: 70px;
     width: min(380px, 100%);
-    background: linear-gradient(160deg, #3b2c1f, var(--card) 55%);
+    background: linear-gradient(160deg, #3b2c1f, #221d19 55%);
     border: 1px solid var(--line);
     border-radius: 6px;
     padding: 34px 28px 28px;
@@ -79,13 +79,13 @@
   }
   h1 {
     margin: 0;
-    font: italic 600 40px/1 var(--serif);
+    font: italic 600 40px/1 'Fraunces', serif;
     letter-spacing: -0.01em;
     color: var(--brass);
   }
   .lede {
     margin: 0 0 8px;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   label {
     display: grid;
@@ -95,12 +95,12 @@
     font-size: 12px;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   input {
     font: inherit;
     color: var(--ink);
-    background: var(--bg-2);
+    background: var(--glass2);
     border: 1px solid var(--line);
     border-radius: 6px;
     padding: 10px 12px;
@@ -112,7 +112,7 @@
   .hint {
     margin: -4px 0 4px;
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .error {
     margin: 0;
@@ -120,16 +120,9 @@
   }
   .go {
     margin-top: 8px;
-    background: var(--brass);
-    color: var(--brass-ink);
-    border: 0;
-    border-radius: 999px;
-    padding: 11px;
-    font-weight: 650;
-    cursor: pointer;
+    justify-content: center;
   }
   .go:disabled {
-    opacity: 0.6;
     cursor: progress;
   }
   @keyframes rise {

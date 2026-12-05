@@ -24,7 +24,7 @@ function createWindow(): BrowserWindow {
     minWidth: 420,
     minHeight: 480,
     title: 'nibify',
-    backgroundColor: '#17120e',
+    backgroundColor: '#292420',
     show: false,
     // on a Mac the window's own top bar is nibify's: the traffic lights sit in it
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 22 } } : {}),

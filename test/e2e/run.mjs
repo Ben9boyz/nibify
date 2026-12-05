@@ -49,6 +49,7 @@ async function launch() {
   await win.route('https://sdk.scdn.co/**', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   win.on('pageerror', (e) => errors.push(String(e)))
+  win.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) fetchedFonts.push(r.url()) })
   await win.setViewportSize({ width: 1000, height: 700 }).catch(() => {})
   return { app, win }
 }
@@ -63,6 +64,7 @@ async function emit(win, n, position, duration = 184000) {
 }
 
 const errors = []
+const fetchedFonts = []
 const check = (ok, what) => { if (!ok) throw new Error(`✗ ${what}`); console.log(`✓ ${what}`) }
 let failed = false
 try {
@@ -123,6 +125,29 @@ try {
   await win.waitForTimeout(200)
   check(fake.plays.at(-1)?.track === 'spotify:track:1111111111aaaaaa0002', 'Enter on a focused song plays from it too')
   check(await win.locator('.song.now').filter({ hasText: 'Song 4' }).count() === 1, 'the playing song is marked on the album')
+
+  // ── the draft's base look (#20): its type, bundled; its buttons; the playing mark; reduced motion ──
+  const look = await win.evaluate(async () => {
+    await document.fonts.ready
+    const css = (sel, prop) => getComputedStyle(document.querySelector(sel))[prop]
+    return {
+      fonts: ['600 16px Manrope', '500 40px Fraunces', 'italic 400 20px Fraunces'].map((f) => document.fonts.check(f)),
+      loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')),
+      body: css('body', 'fontFamily'),
+      title: css('h1', 'fontFamily'),
+      play: css('.actions .btn.pri', 'backgroundColor'),
+      eq: document.querySelectorAll('.song.now .eq i').length,
+      big: css('.peek .cb.big', 'borderRadius'),
+    }
+  })
+  check(look.fonts.every(Boolean) && look.loaded.includes('Manrope') && look.loaded.includes('Fraunces'), `Manrope and Fraunces come with the app (${[...new Set(look.loaded)].join(', ')})`)
+  check(look.body.startsWith('Manrope') && look.title.startsWith('Fraunces'), `the interface is set in Manrope, titles in Fraunces (${look.body.split(',')[0]} / ${look.title.split(',')[0]})`)
+  check(look.play === 'rgb(239, 230, 214)' && look.big === '50%', "Play is the draft's cream button, play/pause a round one")
+  check(look.eq === 3, 'the playing song carries the three-bar playing mark')
+  await win.emulateMedia({ reducedMotion: 'reduce' })
+  const still = await win.locator('.song.now .eq i').first().evaluate((el) => [getComputedStyle(el).animationDuration, getComputedStyle(el).animationIterationCount])
+  check(still[0] === '0.001s' && still[1] === '1', `reduced motion turns the animations off (${still.join(' × ')})`)
+  await win.emulateMedia({ reducedMotion: 'no-preference' })
   await win.waitForTimeout(800)
   const centres = []
   for (let i = 0; i < 6; i++) {
@@ -265,6 +290,12 @@ try {
   const mixNames = await win.locator('.grid .name').allTextContents()
   check(mixNames.join('|') === 'Road trip|Sunday|Their hits', `Mixes shows your playlists, yours first (${mixNames.join(', ')})`)
   check((await win.locator('aside.side .item .name').allTextContents()).join('|') === 'Road trip|Sunday|Their hits', 'the sidebar list follows the Mixes chip')
+  const marker = await win.evaluate(async () => {
+    await document.fonts.ready
+    const jname = document.querySelector('.grid .jname')
+    return [jname?.textContent, getComputedStyle(jname).fontFamily, document.fonts.check('16px "Permanent Marker"')]
+  })
+  check(marker[0] === 'Road trip' && marker[1].startsWith('"Permanent Marker"') && marker[2], `a mix's name is written on its case in Permanent Marker, bundled (${marker[0]})`)
   await win.waitForTimeout(400)
   await win.screenshot({ path: join(shots, '9-mixes.png') })
   await win.getByRole('button', { name: /^Sunday, 6 songs/ }).click()
@@ -703,6 +734,7 @@ try {
   await win.getByRole('button', { name: 'Log out' }).click()
   await win.getByRole('button', { name: 'Log in' }).waitFor()
   await app.close()
+  check(fetchedFonts.length === 0, `nothing is fetched from Google${fetchedFonts.length ? ': ' + fetchedFonts.join(' ') : ''}`)
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.join(' | ') : ''}`)
 } catch (e) {
   failed = true

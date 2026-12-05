@@ -5,6 +5,7 @@
   import type { Album, Artist, Mix, Track } from '@shared/types'
   import Cover from '../parts/Cover.svelte'
   import Icon from '../parts/Icon.svelte'
+  import Eq from '../parts/Eq.svelte'
   import SelectionBar from '../parts/SelectionBar.svelte'
   import { go } from '../lib/nav.svelte'
   import { library } from '../lib/library.svelte'
@@ -82,7 +83,7 @@
         ondragstart={(e) => picks.drag(e, t)}
       >
         <span class="no">
-          {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}<b class="nn">{i + 1}</b>{/if}
+          {#if now}<Eq playing={!player.paused} />{:else}<b class="nn">{i + 1}</b>{/if}
           <button class="rp" tabindex="-1" aria-label="Play {t.name}" title="Play this song" onclick={(e) => (e.stopPropagation(), playSong(t))} ondblclick={(e) => e.stopPropagation()}>
             <Icon name="play" size={14} />
           </button>
@@ -224,12 +225,7 @@
 <SelectionBar songs={pickedSongs} onclear={picks.clear} />
 
 <style>
-  /* the draft's tokens, with this app's own as fallbacks until they arrive (#20) */
   .searchpage {
-    --s-muted: var(--muted, var(--ink-3));
-    --s-glass: var(--glass, #ffffff0d);
-    --s-glass2: var(--glass2, #ffffff1f);
-    --s-cream: var(--cream, var(--paper));
     padding-top: 14px;
   }
   .searchpage[aria-busy='true'] .sgrid,
@@ -246,23 +242,23 @@
     flex-wrap: wrap;
   }
   .vh h1 {
-    font: 500 clamp(30px, 3.4vw, 42px) / 1.05 var(--serif);
+    font: 500 clamp(30px, 3.4vw, 42px) / 1.05 'Fraunces', serif;
     letter-spacing: -0.02em;
     margin: 0;
   }
   .vh span {
-    color: var(--s-muted);
+    color: var(--muted);
     font-size: 15px;
   }
   .sec-h {
-    font: 500 24px/1.1 var(--serif);
+    font: 500 24px/1.1 'Fraunces', serif;
     margin: 28px 0 12px;
   }
   .sec-h.first {
     margin-top: 0;
   }
   .empty {
-    color: var(--s-muted);
+    color: var(--muted);
     padding: 30px 0;
     margin: 0;
   }
@@ -271,7 +267,7 @@
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--card);
+    background: var(--glass);
   }
   .note p {
     margin: 0;
@@ -285,19 +281,19 @@
   }
   .lchips button {
     border: 0;
-    background: var(--s-glass);
+    background: var(--glass);
     color: var(--ink);
     border-radius: 999px;
     padding: 6px 12px;
-    font: 600 13px var(--sans);
+    font: 600 13px 'Manrope', sans-serif;
     white-space: nowrap;
     cursor: pointer;
   }
   .lchips button:hover {
-    background: var(--s-glass2);
+    background: var(--glass2);
   }
   .lchips button[aria-pressed='true'] {
-    background: var(--s-cream);
+    background: var(--cream);
     color: #1a1512;
   }
   .fchips {
@@ -305,7 +301,7 @@
   }
   .lchips .qlink {
     background: none;
-    color: var(--s-muted);
+    color: var(--muted);
     text-decoration: underline;
   }
   .lchips .qlink:hover {
@@ -331,7 +327,7 @@
     gap: 12px;
     align-items: flex-start;
     border: 0;
-    background: var(--s-glass);
+    background: var(--glass);
     color: var(--ink);
     border-radius: 16px;
     padding: 20px;
@@ -341,19 +337,19 @@
     cursor: pointer;
   }
   .topres:hover {
-    background: var(--s-glass2);
+    background: var(--glass2);
   }
   .topres .cw,
   .topres .pt {
     width: 104px;
   }
   .topres h3 {
-    font: 500 30px/1.05 var(--serif);
+    font: 500 30px/1.05 'Fraunces', serif;
     margin: 6px 0 0;
     overflow-wrap: anywhere;
   }
   .topres small {
-    color: var(--s-muted);
+    color: var(--muted);
     font-size: 14px;
   }
   .kind {
@@ -361,7 +357,7 @@
     background: rgba(0, 0, 0, 0.35);
     border-radius: 999px;
     padding: 3px 10px;
-    font: 700 12px var(--sans);
+    font: 700 12px 'Manrope', sans-serif;
     color: var(--ink);
   }
 
@@ -415,16 +411,16 @@
     width: 100%;
     padding: 6px 8px;
     border-radius: 8px;
-    font: 15px var(--sans);
+    font: 15px 'Manrope', sans-serif;
     color: var(--ink);
     cursor: default;
     user-select: none;
   }
   .trk:hover {
-    background: var(--s-glass);
+    background: var(--glass);
   }
   .trk.sel {
-    background: var(--s-glass2);
+    background: var(--glass2);
   }
   .trk.cur .t1 {
     color: var(--brass);
@@ -433,16 +429,15 @@
     position: relative;
     display: grid;
     place-items: center;
-    color: var(--s-muted);
+    color: var(--muted);
     font-size: 14px;
     font-variant-numeric: tabular-nums;
   }
   .nn {
     font-weight: 400;
   }
-  .dot {
-    width: 16px;
-    height: 16px;
+  .no :global(.eq) {
+    color: var(--brass);
   }
   .rp {
     position: absolute;
@@ -487,11 +482,11 @@
     text-overflow: ellipsis;
   }
   .tc small {
-    color: var(--s-muted);
+    color: var(--muted);
     font-size: 13px;
   }
   .du {
-    color: var(--s-muted);
+    color: var(--muted);
     font-size: 14px;
     font-variant-numeric: tabular-nums;
   }
@@ -501,7 +496,7 @@
     border-radius: 50%;
     border: 0;
     background: none;
-    color: var(--ink-2);
+    color: var(--muted);
     font-size: 18px;
     line-height: 1;
     cursor: pointer;
@@ -514,7 +509,7 @@
   }
   .dots:hover {
     color: var(--ink);
-    background: var(--s-glass2);
+    background: var(--glass2);
   }
 
   /* cards: a row that scrolls sideways, or (under one chip) a grid */
@@ -545,17 +540,17 @@
     cursor: pointer;
   }
   .card:hover {
-    background: var(--s-glass);
+    background: var(--glass);
   }
   .card b {
-    font: 600 15px/1.25 var(--sans);
+    font: 600 15px/1.25 'Manrope', sans-serif;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .card small {
     font-size: 13px;
-    color: var(--s-muted);
+    color: var(--muted);
     margin-top: -6px;
     white-space: nowrap;
     overflow: hidden;

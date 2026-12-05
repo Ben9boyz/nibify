@@ -1,22 +1,29 @@
+/* The base look, ported from the design draft (niben music draft 6) as close to verbatim as it goes: its tokens,
+   type, buttons, round control buttons, toast, the playing mark and its animations. Components build on these.
+   nibify's own, on purpose: the focus ring, .visually-hidden, the record and CD (.vinyl, .cd, .spin) and .nocover. */
+@import './fonts.css';
+
 :root {
-  --bg: #17120e;
-  --bg-2: #1f1813;
-  --card: #2a211a;
-  --line: #3a2e24;
-  --ink: #f1e8da;
-  --ink-2: #b9aa95;
-  --ink-3: #8a7b68;
-  --brass: #d1a54e;
-  --brass-ink: #1b140c;
-  --vinyl: #0d0b0a;
+  color-scheme: dark;
+  --brass: #d6a84e;
+  --cream: #efe6d6;
+  --ink: #f3ece1;
+  --muted: #a89c8d;
+  --line: rgba(255, 240, 220, 0.1);
+  --glass: rgba(255, 245, 230, 0.07);
+  --glass2: rgba(255, 245, 230, 0.12);
+  /* the room's light: static for now (the draft's light at 1 p.m., no record playing); the room-light ticket
+     moves them with the time of day and the playing record */
+  --bg: #292420;
+  --glow: rgba(255, 238, 215, 0.16);
+  --gx: 42.5%;
+  --gy: -10%;
+  --amb: #a8521f;
+  --isle: #0000;
+  /* nibify's own: problems said out loud, and the crate's wood */
   --danger: #e2876b;
   --wood: #5a3d24;
   --wood-2: #3d2916;
-  --paper: #efe4cf;
-  --paper-ink: #2a1d10;
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color-scheme: dark;
 }
 
 * {
@@ -30,14 +37,293 @@ body,
   margin: 0;
 }
 
+/* the window: the draft's .win, a dark room lit by a lamp and the playing record */
 body {
-  background:
-    radial-gradient(1200px 600px at 85% -10%, #3a2a1a55, transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, #2b1d1255, transparent 60%),
-    var(--bg);
   color: var(--ink);
-  font: 15px/1.45 var(--sans);
+  background:
+    radial-gradient(90% 85% at 88% 105%, color-mix(in srgb, var(--isle) 26%, transparent), transparent 70%),
+    radial-gradient(60% 70% at 28% 45%, color-mix(in srgb, var(--amb) 34%, transparent), transparent 70%),
+    radial-gradient(120% 90% at var(--gx) var(--gy), var(--glow), transparent 60%),
+    var(--bg);
+  font: 16px/1.5 'Manrope', system-ui, sans-serif;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* buttons: a soft glass pill; .pri is the cream one (Play), .sm the small one */
+.btn {
+  border: 0;
+  background: var(--glass2);
+  color: var(--ink);
+  padding: 11px 18px;
+  border-radius: 999px;
+  font: 600 15px 'Manrope', sans-serif;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.btn svg {
+  width: 16px;
+  height: 16px;
+}
+.btn.pri {
+  background: var(--cream);
+  color: #1a1512;
+}
+.btn:hover {
+  filter: brightness(1.1);
+}
+.btn.sm {
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  filter: none;
+}
+
+/* round control buttons (previous, play, next, shuffle, repeat); .big is play/pause, .sel is switched on */
+.cb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.cb:hover {
+  background: var(--glass);
+}
+.cb svg {
+  width: 20px;
+  height: 20px;
+}
+.cb.big {
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916);
+  box-shadow:
+    0 0 0 1px rgba(255, 240, 220, 0.1),
+    0 8px 22px -6px rgba(0, 0, 0, 0.8),
+    0 0 26px -6px color-mix(in srgb, var(--amb) 60%, transparent);
+}
+.cb[data-locked='true'] {
+  opacity: 0.35;
+}
+.cb.sel {
+  color: var(--brass);
+}
+.cb.sel::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+.cb[data-one='true']::before {
+  content: '1';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font: 800 10px 'Manrope', sans-serif;
+  color: var(--brass);
+}
+
+/* icon buttons on glass (the top bar's) */
+.ib {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--glass);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ib:hover {
+  background: var(--glass2);
+}
+.ib[aria-pressed='true'] {
+  background: var(--cream);
+  color: #1a1512;
+}
+.ib svg {
+  width: 19px;
+  height: 19px;
+}
+.ib.sm {
+  width: 36px;
+  height: 36px;
+}
+.ib.sm svg {
+  width: 16px;
+  height: 16px;
+}
+
+kbd {
+  font: 12px 'Manrope', sans-serif;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 5px;
+  opacity: 0.7;
+}
+
+/* a short note at the bottom of the window */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 100px;
+  transform: translate(-50%, 8px);
+  z-index: 70;
+  background: var(--cream);
+  color: #1a1512;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font: 600 14px 'Manrope', sans-serif;
+  opacity: 0;
+  transition: 0.25s;
+  pointer-events: none;
+  max-width: min(520px, 86%);
+  text-align: center;
+}
+.toast.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (max-width: 860px) {
+  .toast {
+    bottom: 110px;
+  }
+}
+
+/* the playing mark: three bars that bounce while it plays, and hold still when paused */
+.eq {
+  display: inline-flex;
+  gap: 2px;
+  height: 12px;
+  align-items: flex-end;
+}
+.eq i {
+  width: 3px;
+  height: 100%;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: eq 0.9s ease-in-out infinite;
+}
+.eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+.eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.paused .eq i,
+.eq.paused i {
+  animation-play-state: paused;
+}
+
+/* ── the draft's animations ── */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pop {
+  from {
+    transform: translateY(10px) scale(0.98);
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(0);
+  }
+}
+@keyframes slideup {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+@keyframes slidein {
+  from {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+}
+@keyframes shake {
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(6px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes drop {
+  0% {
+    transform: translateZ(70px) scale(1.1);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateZ(8px);
+  }
+}
+@keyframes lid {
+  0%,
+  50% {
+    transform: translateZ(20px) rotateX(-78deg);
+  }
+  100% {
+    transform: translateZ(20px) rotateX(0);
+  }
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-3px) rotate(-1.5deg);
+  }
+}
+@keyframes mapin {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
 }
 
 /* a record: brass label, grooves, a sheen and a rim (used wherever vinyl shows) */
@@ -47,13 +333,9 @@ body {
     radial-gradient(circle, var(--bg) 0 2px, var(--brass) 3px 22%, #8a6a2e 23% 27%, transparent 28%),
     conic-gradient(from 20deg, #fff0, #ffffff1c 9%, #fff0 18%, #fff0 50%, #ffffff14 59%, #fff0 68%),
     repeating-radial-gradient(circle, #2c2622 0 1px, #100d0b 1px 3px);
-  box-shadow: 0 0 0 1px #45392f, 0 6px 14px -4px #000c;
-}
-
-@keyframes spin {
-  to {
-    rotate: 1turn;
-  }
+  box-shadow:
+    0 0 0 1px #45392f,
+    0 6px 14px -4px #000c;
 }
 
 /* a CD: silver, with the rainbow a burned disc throws back, a clear hub and the hole */
@@ -74,19 +356,14 @@ body {
   animation: spin 1.8s linear infinite;
 }
 
-/* a cover we have no picture for: the first letter, set in the serif, on a warm card */
+/* a cover we have no picture for: the first letter, set in the serif, on glass */
 .nocover {
   display: grid;
   place-items: center;
-  background: linear-gradient(150deg, #4a3826, var(--card));
-  color: var(--ink-2);
-  font-family: var(--serif);
+  background: linear-gradient(150deg, #4a3826, #2a211a);
+  color: var(--muted);
+  font-family: 'Fraunces', serif;
   font-style: italic;
-}
-
-button {
-  font: inherit;
-  color: inherit;
 }
 
 .visually-hidden {
@@ -98,18 +375,17 @@ button {
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation: none;
-  }
-  *,
-  *::before,
-  *::after {
-    transition-duration: 1ms !important;
-  }
-}
-
 :focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+  }
 }
