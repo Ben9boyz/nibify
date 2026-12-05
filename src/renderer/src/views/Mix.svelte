@@ -11,7 +11,10 @@
   import { library, loadLibrary, mixById, moveInMix, removeFromMix, renameMix, tracksFor } from '../lib/library.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { addToQueue } from '../lib/queue.svelte'
-  import { menuKey, openMenu, type MenuExtra, type MenuSong } from '../lib/menu.svelte'
+  import { menuKey, openMenu, openMenuForMany, songLink, type MenuExtra, type MenuSong } from '../lib/menu.svelte'
+  import { picker } from '../lib/picking.svelte'
+  import { endDrag, startDrag } from '../lib/drag.svelte'
+  import SelectionBar from '../parts/SelectionBar.svelte'
   import { naming } from '../lib/mixes.svelte'
   import { say } from '../lib/toast.svelte'
   import { totalMs } from '../lib/sides'
@@ -23,7 +26,7 @@
   let tracks = $state<Track[] | null>(null)
   let complete = $state(true)
   let problem = $state<string | null>(null)
-  let selected = $state<number | null>(null)
+  const picks = picker(() => tracks ?? [])
 
   async function load(): Promise<void> {
     problem = null
@@ -116,6 +119,24 @@
     return true
   }
 
+  const pickedSongs = $derived(picks.items().map(songOf))
+
+  /** right-click: the menu for everything picked, if this song is among several picked */
+  function rowMenu(e: MouseEvent, t: Track, i: number): void {
+    picks.press(i)
+    if (picks.size > 1) openMenuForMany(pickedSongs, e)
+    else openMenu(songOf(t), e, extrasFor(t))
+  }
+
+  /** A drag from the grip moves the song within the mix; from anywhere else it carries the song (or what's picked)
+   *  to another mix. Either way it can be dropped on a mix in the sidebar. */
+  function rowDrag(e: DragEvent, t: Track, i: number): void {
+    if (canMove && gripped === i) dragging = i
+    else picks.press(i)
+    const songs = dragging === null && picks.size > 1 ? pickedSongs : [songOf(t)]
+    startDrag(e, { label: songs.length > 1 ? `${songs.length} songs` : t.name, songs: async () => songs, links: songs.map(songLink) })
+  }
+
   function onrowkey(e: KeyboardEvent, t: Track, i: number): void {
     if (menuKey(songOf(t), e, extrasFor(t))) return
     if (e.key === 'Enter') {
@@ -123,7 +144,9 @@
       playFrom(t)
     } else if (e.key === ' ') {
       e.preventDefault()
-      selected = i
+      picks.click(i, e)
+    } else if (e.key === 'Escape' && picks.size) {
+      picks.clear()
     } else if (canMove && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault()
       const to = i + (e.key === 'ArrowUp' ? -1 : 1)
@@ -216,22 +239,19 @@
             <li
               class="track"
               class:now
-              class:sel={selected === i}
+              class:sel={picks.has(i)}
               class:lifted={dragging === i}
               class:over={over === i && dragging !== i}
               role="option"
-              aria-selected={selected === i}
+              aria-selected={picks.has(i)}
               aria-current={now ? 'true' : undefined}
               tabindex="0"
-              draggable={canMove && gripped === i}
-              onclick={() => (selected = i)}
+              draggable="true"
+              onclick={(e) => picks.click(i, e)}
               ondblclick={() => playFrom(t)}
               onkeydown={(e) => onrowkey(e, t, i)}
-              oncontextmenu={(e) => {
-                selected = i
-                openMenu(songOf(t), e, extrasFor(t))
-              }}
-              ondragstart={() => (dragging = i)}
+              oncontextmenu={(e) => rowMenu(e, t, i)}
+              ondragstart={(e) => rowDrag(e, t, i)}
               ondragover={(e) => {
                 if (dragging === null) return
                 e.preventDefault()
@@ -241,8 +261,12 @@
                 e.preventDefault()
                 if (dragging !== null) move(dragging, i)
                 dragging = over = gripped = null
+                endDrag()
               }}
-              ondragend={() => (dragging = over = gripped = null)}
+              ondragend={() => {
+                dragging = over = gripped = null
+                endDrag()
+              }}
             >
               <span class="c-n">
                 {#if canMove}<span class="grip" aria-hidden="true" onpointerdown={() => (gripped = i)}>⋮⋮</span>{/if}
@@ -268,6 +292,7 @@
       </div>
     {/if}
   </article>
+  <SelectionBar songs={pickedSongs} onclear={picks.clear} />
 {:else}
   <p class="quiet" aria-live="polite">Loading…</p>
 {/if}

@@ -6,6 +6,7 @@
   import { library, loadLibrary } from '../lib/library.svelte'
   import { player, playRecord } from '../lib/player.svelte'
   import { newMix } from '../lib/mixes.svelte'
+  import { drag, mixDropTarget } from '../lib/drag.svelte'
 
   let making = $state(false)
   async function make(): Promise<void> {
@@ -34,7 +35,7 @@
     <ul class="grid">
       {#each library.mixes as m (m.id)}
         {@const on = player.context === m.uri}
-        <li>
+        <li class:over={drag.over === m.uri} {...mixDropTarget(m)}>
           <button class="mix" onclick={() => go({ kind: 'mix', id: m.id })} aria-label="{m.name}, {m.count} songs{m.editable ? '' : `, by ${m.owner}`}">
             <JewelCase image={m.image ?? m.thumb} title={m.name} out={on} spinning={on && !player.paused} />
             <span class="name">{m.name}</span>
@@ -82,6 +83,11 @@
   }
   li {
     position: relative;
+    border-radius: 8px;
+  }
+  li.over {
+    outline: 2px solid var(--brass);
+    outline-offset: 6px;
   }
   .mix {
     width: 100%;

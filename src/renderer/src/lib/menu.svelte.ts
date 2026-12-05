@@ -1,4 +1,5 @@
-// The song menu (⋯ or right-click on any song): one at a time, for one song, at a point on screen.
+// The song menu (⋯ or right-click on any song): one at a time, for one song or a few picked together, at a point
+// on screen.
 
 import type { QueueItem } from '@shared/types'
 
@@ -16,16 +17,22 @@ export const menu = $state({
   x: 0,
   y: 0,
   song: null as MenuSong | null,
+  /** with several picked: all of them (the first is `song`) */
+  songs: [] as MenuSong[],
   extras: [] as MenuExtra[],
+  /** open straight on the mixes ("Add to mix ▸" from the selection bar) */
+  startIn: 'main' as 'main' | 'mixes',
 })
 
 let returnTo: HTMLElement | null = null
 
-function show(song: MenuSong, x: number, y: number, from: HTMLElement | null, extras: MenuExtra[]): void {
+function show(song: MenuSong, x: number, y: number, from: HTMLElement | null, extras: MenuExtra[], songs: MenuSong[] = [song]): void {
   menu.x = x
   menu.y = y
   menu.song = song
+  menu.songs = songs
   menu.extras = extras
+  menu.startIn = 'main'
   menu.open = true
   returnTo = from
 }
@@ -70,3 +77,20 @@ export const playingSong = (t: { uri: string; name: string; artist: string; ms: 
   image: t.image,
   albumUri: t.albumUri.startsWith('spotify:album:') ? t.albumUri : null,
 })
+
+/** The menu for several songs at once (a right-click on a selection, or the selection bar's buttons). */
+export function openMenuForMany(songs: MenuSong[], event: MouseEvent, startIn: 'main' | 'mixes' = 'main', extras: MenuExtra[] = []): void {
+  if (songs.length === 0) return
+  event.preventDefault()
+  event.stopPropagation()
+  const from = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+  if (event.type === 'contextmenu' || !from) show(songs[0]!, event.clientX, event.clientY, document.activeElement as HTMLElement | null, extras, songs)
+  else {
+    const r = from.getBoundingClientRect()
+    show(songs[0]!, r.left, r.top - 8, from, extras, songs)
+  }
+  menu.startIn = startIn
+}
+
+/** a song's link on open.spotify.com */
+export const songLink = (s: { uri: string }): string => `https://open.spotify.com/track/${s.uri.split(':')[2] ?? ''}`

@@ -6,7 +6,8 @@
   import Cover from './Cover.svelte'
   import { player } from '../lib/player.svelte'
   import { albumByUri, mixByUri, tracksFor } from '../lib/library.svelte'
-  import { clearQueue, jumpTo, moveInQueue, queue, removeFromQueue, removeQueued, toggleQueue } from '../lib/queue.svelte'
+  import { clearQueue, jumpTo, moveInQueue, queue, queuedItems, removeFromQueue, removeQueued, toggleQueue } from '../lib/queue.svelte'
+  import { burn, burning } from '../lib/mixes.svelte'
   import { clock } from '../lib/format'
   import { menuKey, openMenu, type MenuSong } from '../lib/menu.svelte'
   import type { NowPlaying } from '../lib/player.svelte'
@@ -147,8 +148,23 @@
     <section class="queued">
       <div class="head">
         <h3>Next in queue</h3>
-        {#if queue.items.length > queue.fixed}<button class="clear" onclick={clearQueue}>Clear</button>{/if}
+        <span class="tools">
+          {#if queue.items.length}
+            <button class="clear" onclick={async () => {
+                if (await burn(queuedItems())) toggleQueue(false) // (the new mix is there to be named)
+              }} disabled={burning.active} title="Make the queue into a mix"
+              >Burn to CD</button
+            >
+          {/if}
+          {#if queue.items.length > queue.fixed}<button class="clear" onclick={clearQueue}>Clear</button>{/if}
+        </span>
       </div>
+      {#if burning.active}
+        <div class="burn" role="status" aria-live="polite">
+          <span class="cd disc" style:--done="{burning.of ? (burning.done / burning.of) * 360 : 0}deg" aria-hidden="true"></span>
+          <span>Burning {burning.done} of {burning.of}…</span>
+        </div>
+      {/if}
       {#if queue.items.length === 0}
         <p class="quiet">Your queue is empty. Add songs with <b>Add to queue</b> on an album.</p>
       {:else}
@@ -294,8 +310,47 @@
     color: var(--ink-2);
     cursor: pointer;
   }
-  .clear:hover {
+  .clear:hover:not(:disabled) {
     color: var(--ink);
+  }
+  .clear:disabled {
+    opacity: 0.5;
+  }
+  .tools {
+    display: flex;
+    gap: 6px;
+    margin-right: 10px;
+  }
+  .tools .clear {
+    margin-right: 0;
+  }
+  /* burning: the disc spins fast, and a laser-red ring fills as the songs go on */
+  .burn {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 4px 10px 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #ffffff0a;
+    font: italic 15px var(--serif);
+  }
+  .burn .disc {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 46px;
+    animation: spin 0.6s linear infinite;
+  }
+  .burn .disc::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: conic-gradient(#ff5a4e var(--done), transparent var(--done));
+    -webkit-mask: radial-gradient(circle, transparent 0 60%, #000 61%);
+    mask: radial-gradient(circle, transparent 0 60%, #000 61%);
+    opacity: 0.85;
   }
   ol {
     list-style: none;

@@ -10,7 +10,10 @@
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
   import { addToQueue, toQueueItem } from '../lib/queue.svelte'
-  import { menuKey, openMenu, type MenuSong } from '../lib/menu.svelte'
+  import { menuKey, openMenu, openMenuForMany, songLink, type MenuSong } from '../lib/menu.svelte'
+  import { picker } from '../lib/picking.svelte'
+  import { endDrag, startDrag } from '../lib/drag.svelte'
+  import SelectionBar from '../parts/SelectionBar.svelte'
   import { clock, runtime } from '../lib/format'
 
   let { id }: { id: string } = $props()
@@ -34,7 +37,6 @@
   let tracks = $state<Track[] | null>(null)
   let complete = $state(true)
   let problem = $state<string | null>(null)
-  let selected = $state<string | null>(null)
 
   async function load(): Promise<void> {
     problem = null
@@ -83,6 +85,12 @@
     albumUri: album?.uri ?? null,
   })
 
+  // the songs in play order (side by side), for picking several and dragging them
+  const ordered = $derived(sides.flatMap((x) => x.tracks))
+  const picks = picker(() => ordered)
+  const placeOf = (t: Track): number => ordered.indexOf(t)
+  const pickedSongs = $derived(picks.items().map(songOf))
+
   function onrowkey(e: KeyboardEvent, t: Track): void {
     if (menuKey(songOf(t), e)) return
     if (e.key === 'Enter') {
@@ -90,8 +98,23 @@
       playFrom(t)
     } else if (e.key === ' ') {
       e.preventDefault()
-      selected = t.uri
+      picks.click(placeOf(t), e)
+    } else if (e.key === 'Escape' && picks.size) {
+      picks.clear()
     }
+  }
+
+  /** right-click: the menu for everything picked, if this song is among several picked */
+  function rowMenu(e: MouseEvent, t: Track): void {
+    picks.press(placeOf(t))
+    if (picks.size > 1) openMenuForMany(pickedSongs, e)
+    else openMenu(songOf(t), e)
+  }
+
+  function rowDrag(e: DragEvent, t: Track): void {
+    picks.press(placeOf(t))
+    const songs = picks.size > 1 ? pickedSongs : [songOf(t)]
+    startDrag(e, { label: songs.length > 1 ? `${songs.length} songs` : t.name, songs: async () => songs, links: songs.map(songLink) })
   }
 </script>
 
@@ -161,18 +184,18 @@
                 <li
                   class="song"
                   class:now
-                  class:sel={selected === t.uri}
+                  class:sel={picks.has(placeOf(t))}
                   role="option"
-                  aria-selected={selected === t.uri}
+                  aria-selected={picks.has(placeOf(t))}
                   aria-current={now ? 'true' : undefined}
                   tabindex="0"
-                  onclick={() => (selected = t.uri)}
+                  onclick={(e) => picks.click(placeOf(t), e)}
                   ondblclick={() => playFrom(t)}
                   onkeydown={(e) => onrowkey(e, t)}
-                  oncontextmenu={(e) => {
-                    selected = t.uri
-                    openMenu(songOf(t), e)
-                  }}
+                  oncontextmenu={(e) => rowMenu(e, t)}
+                  draggable="true"
+                  ondragstart={(e) => rowDrag(e, t)}
+                  ondragend={endDrag}
                 >
                     <span class="n">
                       {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}{t.n}{/if}
@@ -198,6 +221,7 @@
       </div>
     {/if}
   </article>
+  <SelectionBar songs={pickedSongs} onclear={picks.clear} />
 {:else}
   <p class="quiet" aria-live="polite">Loading…</p>
 {/if}

@@ -13,10 +13,7 @@
 
   let box = $state<HTMLElement>()
   /** the second panel: "Add to mix ▸" shows your mixes in place of the menu */
-  let panel = $state<'main' | 'mixes'>('main')
-  $effect(() => {
-    if (!menu.open) panel = 'main'
-  })
+  let panel = $derived<'main' | 'mixes'>(menu.open ? menu.startIn : 'main')
   let left = $state(0)
   let top = $state(0)
 
@@ -33,24 +30,43 @@
     opensMixes?: boolean
   }
 
+  // one song or several picked together: what the entries say and act on
+  const many = $derived(menu.songs.length > 1)
+  const what = $derived(many ? `${menu.songs.length} songs` : (menu.song?.name ?? ''))
+
+  /** add the songs (in order) to a mix; says how it went */
+  async function putOn(mixUri: string, mixName: string): Promise<void> {
+    const songs = [...menu.songs]
+    for (const x of songs) {
+      const error = await addToMix(mixUri, x.uri)
+      if (error) return say(error)
+    }
+    say(`${songs.length > 1 ? `${songs.length} songs` : songs[0]?.name} added to ${mixName}`)
+  }
+
   // the second panel: your mixes (and a new one), and the way back
   const mixEntries = $derived.by((): Entry[] => {
-    const s = menu.song
-    if (!s) return []
+    if (!menu.song) return []
     return [
       { label: '← Back', stay: true, run: () => openPanel('main') },
       {
         label: 'New mix',
         separated: true,
         run: async () => {
+          const songs = [...menu.songs]
           const m = await newMix()
-          if (m) say((await addToMix(m.uri, s.uri)) ?? `${s.name} is on ${m.name}`)
+          if (!m) return
+          for (const x of songs) {
+            const error = await addToMix(m.uri, x.uri)
+            if (error) return say(error)
+          }
+          say(`${songs.length > 1 ? `${songs.length} songs are` : `${songs[0]?.name} is`} on ${m.name}`)
         },
       },
       ...yourMixes().map((m, i) => ({
         label: m.name,
         separated: i === 0,
-        run: async () => say((await addToMix(m.uri, s.uri)) ?? `${s.name} added to ${m.name}`),
+        run: () => putOn(m.uri, m.name),
       })),
     ]
   })
@@ -64,11 +80,18 @@
   const entries = $derived.by((): Entry[] => {
     const s = menu.song
     if (!s) return []
-    const list: Entry[] = [
-      { label: 'Play next', run: () => (playNext([s]), say(`${s.name} will play next`)) },
-      { label: 'Add to queue', run: () => (addToQueue([s]), say(`${s.name} added to the queue`)) },
+    const songs = [...menu.songs]
+    const said = what
+    const together: Entry[] = [
+      { label: 'Play next', run: () => (playNext(songs), say(`${said} will play next`)) },
+      { label: 'Add to queue', run: () => (addToQueue(songs), say(`${said} added to the queue`)) },
       { label: 'Add to mix ▸', stay: true, opensMixes: true, run: () => openPanel('mixes') },
       ...menu.extras.map((x) => ({ label: x.label, run: x.run })),
+    ]
+    // (going somewhere, saving its album, copying its link: for one song only)
+    if (many) return together
+    const list: Entry[] = [
+      ...together,
       // (Spotify joins several artists with ", ": the first is the one to go to)
       { label: 'Go to artist', separated: true, run: () => go({ kind: 'artist', id: s.artistId, name: firstArtist(s.artist) }) },
     ]
@@ -156,7 +179,7 @@
 <svelte:window {onpointerdown} onresize={closeMenu} onblur={closeMenu} />
 
 {#if menu.open && menu.song}
-  <div class="menu" role="menu" aria-label="{menu.song.name}: options" bind:this={box} style:left="{left}px" style:top="{top}px" tabindex="-1" {onkeydown}>
+  <div class="menu" role="menu" aria-label="{what}: options" bind:this={box} style:left="{left}px" style:top="{top}px" tabindex="-1" {onkeydown}>
     {#each panel === 'mixes' ? mixEntries : entries as e, i (`${panel}-${i}`)}
       {#if e.separated}<div class="separator" role="separator"></div>{/if}
       <button role="menuitem" tabindex="-1" onclick={() => choose(e)}>{e.label}</button>

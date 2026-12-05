@@ -66,12 +66,15 @@ function show(save = false): void {
   editedAt = Date.now()
   clearTimeout(saveTimer)
   saveTimer = setTimeout(() => {
-    const items: QueueItem[] = q.items.map((e) => ({ uri: e.uri, name: e.name, artist: e.artist, ms: e.ms, image: e.image, albumUri: e.albumUri }))
+    const items = queuedItems()
     void window.nibify.queueSet(items).then((r) => {
       if (!r.ok) trouble(r.error)
     })
   }, 500)
 }
+
+/** The queue's songs as plain items (without the keys that tell copies apart). */
+export const queuedItems = (): QueueItem[] => q.items.map((e) => ({ uri: e.uri, name: e.name, artist: e.artist, ms: e.ms, image: e.image, albumUri: e.albumUri }))
 
 /** Change the list, then show and save it. */
 function edit(change: (q: Queue) => void, said = ''): void {

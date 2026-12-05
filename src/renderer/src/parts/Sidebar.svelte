@@ -6,6 +6,7 @@
   import { SHELVES, shelfOf } from '../lib/nav'
   import { library } from '../lib/library.svelte'
   import { newMix } from '../lib/mixes.svelte'
+  import { drag, dragRecord, endDrag, mixDropTarget } from '../lib/drag.svelte'
   import { player } from '../lib/player.svelte'
 
   let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
@@ -27,13 +28,22 @@
       {/each}
     </nav>
 
-    <!-- the list follows the shelf: mixes on Mixes, records otherwise -->
+    <!-- the list follows the shelf: mixes on Mixes (and while songs are carried, to drop them on), records otherwise -->
+    {#if drag.active}<p class="drop-hint" aria-live="polite">Drop {drag.label} on a mix</p>{/if}
     <ul class="list">
-      {#if shelf === 'mixes'}
+      {#if shelf === 'mixes' || drag.active}
         {#each library.mixes ?? [] as m (m.id)}
           {@const open = nav.view.kind === 'mix' && nav.view.id === m.id}
           <li>
-            <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'mix', id: m.id })}>
+            <button
+              class="item"
+              class:open
+              class:target={drag.active && m.editable}
+              class:over={drag.over === m.uri}
+              aria-current={open ? 'page' : undefined}
+              onclick={() => go({ kind: 'mix', id: m.id })}
+              {...mixDropTarget(m)}
+            >
               <Cover src={m.thumb ?? m.image} title={m.name} class="thumb" />
               <span class="txt">
                 <span class="name" class:playing={player.context === m.uri}>{m.name}</span>
@@ -47,7 +57,15 @@
           {@const open = nav.view.kind === 'album' && nav.view.id === a.id}
           {@const playing = player.track?.albumUri === a.uri}
           <li>
-            <button class="item" class:open aria-current={open ? 'page' : undefined} onclick={() => go({ kind: 'album', id: a.id })}>
+            <button
+              class="item"
+              class:open
+              aria-current={open ? 'page' : undefined}
+              onclick={() => go({ kind: 'album', id: a.id })}
+              draggable="true"
+              ondragstart={(e) => dragRecord(e, a)}
+              ondragend={endDrag}
+            >
               <Cover src={a.thumb ?? a.image} title={a.name} class="thumb" />
               <span class="txt">
                 <span class="name" class:playing>{a.name}</span>
@@ -169,6 +187,19 @@
   }
   .item.open {
     background: #ffffff14;
+  }
+  /* while songs are carried: the mixes that take them, and the one under the pointer */
+  .item.target {
+    box-shadow: inset 0 0 0 1px #d1a54e33;
+  }
+  .item.over {
+    background: #d1a54e2e;
+    box-shadow: inset 0 0 0 2px var(--brass);
+  }
+  .drop-hint {
+    margin: 0 8px 6px;
+    font: italic 14px var(--serif);
+    color: var(--brass);
   }
   .item :global(.thumb) {
     flex: none;
