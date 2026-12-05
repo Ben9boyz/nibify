@@ -1,4 +1,4 @@
-// Picking songs in a list on screen (lib/selection.ts's rules), shared by the album and mix pages: reactive, with the
+// Picking songs in a list on screen (lib/selection.ts's rules), shared by the album, mix and search pages: reactive, with the
 // keys read straight off the click (Ctrl / Cmd adds or takes away, Shift picks a run). Songs are picked by their
 // entry's key, so the picks follow the songs through moves, removals and reloads.
 // Also what a right-click and a drag do with what's picked, and how a selection is let go: Esc, or a click on empty

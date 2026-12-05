@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { NibenClient, type SessionStore } from '../src/main/niben'
 import { memoryStore } from './memoryStore'
-import { FakeNiben, sampleAlbums } from './fakeNiben'
+import { FakeNiben, sampleAlbums, sampleCatalog } from './fakeNiben'
 
 const BASE = 'https://niben.test'
 
@@ -169,11 +169,18 @@ describe('album songs', () => {
     expect(server.loginAttempts).toBe(2)
   })
 
-  it('a 404 for an album that really is unknown is passed on, without logging in again', async () => {
+  it("an album Spotify doesn't have says so, without logging in again", async () => {
     const { client, server } = setup()
     await client.login('kari', 'kari-pw')
-    expect(await client.tracks('album', '9999999999nosuchalbum')).toMatchObject({ ok: false, code: 'http_404' })
+    expect(await client.tracks('album', '9999999999nosuchalbum')).toMatchObject({ ok: false, code: 'not_available' })
     expect(server.loginAttempts).toBe(1)
+  })
+
+  it('opens an album found by search that is not in the library', async () => {
+    const { client } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.tracks('album', '5555555555eeeeeeeeee')
+    expect(r.ok && r.value.tracks.length).toBe(6)
   })
 })
 
@@ -370,5 +377,73 @@ describe('a server that never answers', () => {
       fetch: (_input, init) => new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))),
     })
     expect(await client.library()).toEqual({ ok: false, error: 'niben took too long to answer. Try again.', code: 'timeout' })
+  })
+})
+
+describe('search', () => {
+  it('finds songs, artists, albums and mixes on all of Spotify, in our own shapes', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    const r = await client.search('  blue ')
+    expect(server.calls.at(-1)?.action).toBe('spotify_search')
+    if (!r.ok) throw new Error(r.error)
+    expect(r.value.query).toBe('blue')
+    expect(r.value.artists.map((a) => a.name)).toEqual(['The Blue Nile'])
+    expect(r.value.albums.map((a) => a.name)).toEqual(['Blue', 'Blue Lines', 'Blue Train', 'Kind of Blue'])
+    expect(r.value.albums[2]).toEqual({ id: '5555555555eeeeeeeeee', uri: 'spotify:album:5555555555eeeeeeeeee', name: 'Blue Train', artist: 'John Coltrane', artistId: null, year: '1958', image: null, thumb: null })
+    expect(r.value.songs[0]).toMatchObject({ name: 'Blue Train', artist: 'John Coltrane', album: 'Blue Train', albumUri: 'spotify:album:5555555555eeeeeeeeee', uri: 'spotify:track:5555555555eeeeee0001' })
+    expect(r.value.mixes.map((m) => [m.name, m.editable])).toEqual([['Blue Monday', false]])
+  })
+
+  it('leaves out a song Spotify lists twice (one key per song on screen)', async () => {
+    const twice = { ...sampleCatalog, tracks: [sampleCatalog.tracks[0]!, sampleCatalog.tracks[0]!, sampleCatalog.tracks[1]!] }
+    const { client } = setup({ catalog: twice })
+    await client.login('kari', 'kari-pw')
+    const r = await client.search('blue')
+    expect(r.ok && r.value.songs.map((t) => t.name)).toEqual(['Blue Train', 'Blue Lines'])
+  })
+
+  it('asks nothing for under two letters', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    const calls = server.calls.length
+    expect(await client.search(' b ')).toEqual({ ok: true, value: { query: 'b', songs: [], artists: [], albums: [], mixes: [] } })
+    expect(server.calls.length).toBe(calls)
+  })
+
+  it('logs in again when the session lapsed, then searches', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.expireSessions()
+    const r = await client.search('coltrane')
+    expect(r.ok && r.value.artists.map((a) => a.name)).toEqual(['John Coltrane'])
+    expect(server.loginAttempts).toBe(2)
+  })
+
+  it('a lapsed Spotify connection comes back as niben says it (409)', async () => {
+    const { client } = setup({ spotifyConnected: false })
+    await client.login('kari', 'kari-pw')
+    expect(await client.search('blue')).toEqual({ ok: false, error: 'Spotify-tilkoblingen har gått ut. Koble til på nytt.', code: 'http_409' })
+  })
+
+  it('too many searches come back as niben says it (429)', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.searchRateLimited = true
+    expect(await client.search('blue')).toEqual({ ok: false, error: 'For mange søk – vent litt.', code: 'http_429' })
+  })
+
+  it('counts letters, not bytes, and searches for at most 100 of them', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect((await client.search('øy')).ok).toBe(true)
+    expect(server.searched.at(-1)).toBe('øy')
+    await client.search('æ'.repeat(150))
+    expect(server.searched.at(-1)).toBe('æ'.repeat(100))
+  })
+
+  it("passes niben's own message on", async () => {
+    const { client } = setup()
+    expect(await client.search('blue')).toEqual({ ok: false, error: 'Logg inn for å søke i hele Spotify.', code: 'http_401' })
   })
 })

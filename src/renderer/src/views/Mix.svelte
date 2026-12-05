@@ -9,7 +9,7 @@
   import Cover from '../parts/Cover.svelte'
   import JewelCase from '../parts/JewelCase.svelte'
   import { go } from '../lib/nav.svelte'
-  import { library, loadLibrary, mixById, moveInMix, removeFromMix, renameMix, tracksFor } from '../lib/library.svelte'
+  import { foundMix, library, loadLibrary, mixById, moveInMix, removeFromMix, renameMix, tracksFor } from '../lib/library.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { addToQueue } from '../lib/queue.svelte'
   import { menuKey, openMenu, songLink, type MenuExtra, type MenuSong } from '../lib/menu.svelte'
@@ -23,7 +23,9 @@
 
   let { id }: { id: string } = $props()
 
-  const mix = $derived(mixById(id))
+  // (a mix search found opens too, though it isn't in your library)
+  const found = $derived(foundMix(id))
+  const mix = $derived(mixById(id) ?? found)
   /** a song on the mix, with a key telling it apart from another copy of the same song (it keeps that key when it
    *  moves, so what's picked stays picked) */
   type Entry = Track & { key: string }

@@ -9,6 +9,7 @@
   import { newMix } from '../lib/mixes.svelte'
   import { drag, dragRecord, mixDropTarget } from '../lib/drag.svelte'
   import { player } from '../lib/player.svelte'
+  import { focusSearch } from '../lib/search.svelte'
 
   let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
 
@@ -16,7 +17,7 @@
 </script>
 
 <aside class="side" aria-label="Your library">
-  <button class="find" disabled title="Search arrives in a coming update"><Icon name="search" /> Search</button>
+  <button class="find" class:on={nav.view.kind === 'search'} aria-current={nav.view.kind === 'search' ? 'page' : undefined} onclick={focusSearch}><Icon name="search" /> Search</button>
 
   <section class="lib">
     <div class="head">
@@ -109,9 +110,15 @@
     color: var(--muted);
     font-weight: 600;
     text-align: left;
+    border-radius: 10px;
+    cursor: pointer;
   }
-  .find:disabled {
-    opacity: 0.6;
+  .find:hover,
+  .find.on {
+    color: var(--ink);
+  }
+  .find:hover {
+    background: var(--glass, #ffffff0d);
   }
   .lib {
     flex: 1;

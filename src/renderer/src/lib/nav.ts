@@ -1,7 +1,7 @@
 // Where you are in the app, and the trail behind and ahead of you (back / forward).
 // Plain data so it can be saved and restored: nibify opens where you left it.
 
-/** `now` is the listening view: the turntable, full window. */
+/** `now` is the listening view: the turntable, full window. `end` is the page shown when a record has played to its end. */
 export type View =
   | { kind: 'records' }
   | { kind: 'mixes' }
@@ -10,8 +10,10 @@ export type View =
   | { kind: 'mix'; id: string }
   | { kind: 'artist'; id: string | null; name: string }
   | { kind: 'now' }
+  | { kind: 'end' }
+  | { kind: 'search' }
 
-const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now'])
+const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now', 'end', 'search'])
 const LIMIT = 100
 
 export type Shelf = 'records' | 'mixes' | 'artists'
@@ -20,9 +22,12 @@ export const SHELVES: { kind: Shelf; label: string }[] = [
   { kind: 'mixes', label: 'Mixes' },
   { kind: 'artists', label: 'Artists' },
 ]
-/** The library shelf a view belongs to (an open album sits on Records). */
+/** The library shelf a view belongs to (an open album sits on Records; search shows the records beside it). */
 export const shelfOf = (view: View): Shelf =>
-  view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
+  view.kind === 'album' || view.kind === 'now' || view.kind === 'end' || view.kind === 'search' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
+
+/** Views about a moment, not places to reopen in at launch (nothing is playing yet). */
+export const isPassing = (view: View): boolean => view.kind === 'now' || view.kind === 'end'
 
 export interface HistorySnapshot {
   stack: View[]

@@ -7,7 +7,7 @@
   import Cover from '../parts/Cover.svelte'
   import { dragRecord } from '../lib/drag.svelte'
   import { go } from '../lib/nav.svelte'
-  import { library, loadLibrary } from '../lib/library.svelte'
+  import { library, loadLibrary, seenFresh } from '../lib/library.svelte'
   import { player, playRecord } from '../lib/player.svelte'
   import { fileIntoBins, shortYear } from '../lib/format'
 
@@ -47,9 +47,10 @@
             <span class="divider" aria-hidden="true"><span>{bin.letter}</span></span>
             {#each bin.albums as a (a.id)}
               <div class="sleeve" class:playing={playingUri === a.uri} onmouseenter={() => (looking = a)} onfocusin={() => (looking = a)} role="presentation">
-                <button class="pull" draggable="true" ondragstart={(e) => dragRecord(e, a)} onclick={() => go({ kind: 'album', id: a.id })} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}">
+                <button class="pull" draggable="true" ondragstart={(e) => dragRecord(e, a)} onclick={() => (seenFresh(a.uri), go({ kind: 'album', id: a.id }))} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}{library.fresh.includes(a.uri) ? ', new' : ''}">
                   <Cover src={a.image ?? a.thumb} title={a.name} class="art" />
                   {#if a.year}<span class="year" aria-hidden="true">{shortYear(a.year)}</span>{/if}
+                  {#if library.fresh.includes(a.uri)}<span class="newf" aria-hidden="true">new</span>{/if}
                 </button>
                 <button class="drop" onclick={() => playRecord(a.uri)} aria-label="Play {a.name}" title="Play"><Icon name="play" size={18} /></button>
               </div>
@@ -236,6 +237,20 @@
     color: #1a1512;
     font: 600 12px/1 'Fraunces', serif;
     box-shadow: 0 2px 6px #0007;
+  }
+  /* an album saved since you logged in: a little paper flag until you open it */
+  /* (bottom left: the next sleeve in the crate covers this one's right side) */
+  .newf {
+    position: absolute;
+    left: 7px;
+    bottom: 7px;
+    background: #ffe7a8;
+    color: #1a1512;
+    font: 800 10px 'Manrope', sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    border-radius: 4px;
   }
   /* the record that's playing: lifted a little, with a brass edge */
   .sleeve.playing :global(.art) {

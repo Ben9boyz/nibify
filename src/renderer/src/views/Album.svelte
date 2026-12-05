@@ -6,7 +6,7 @@
   import Eq from '../parts/Eq.svelte'
   import Cover from '../parts/Cover.svelte'
   import { go } from '../lib/nav.svelte'
-  import { albumById, library, loadLibrary, setAlbumSaved, tracksFor } from '../lib/library.svelte'
+  import { albumById, foundAlbum, library, loadLibrary, setAlbumSaved, tracksFor } from '../lib/library.svelte'
   import { say } from '../lib/toast.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
@@ -18,21 +18,26 @@
 
   let { id }: { id: string } = $props()
 
-  // the album as last seen in the library: if it's removed while you're on it, the page stays (to save it again)
+  // the album as last seen in the library: if it's removed while you're on it, the page stays (to save it again).
+  // An album search found opens too, with Save to library.
   let seen = $state<Album | undefined>()
   $effect(() => {
     const now = albumById(id)
     if (now) seen = now
   })
-  const album = $derived(albumById(id) ?? seen)
+  const found = $derived(foundAlbum(id))
+  const album = $derived(albumById(id) ?? seen ?? found)
   const removed = $derived(!!library.albums && !albumById(id) && !!seen)
+  const notSaved = $derived(!!library.albums && !albumById(id) && !seen && !!found)
   let saving = $state(false)
-  async function saveAgain(): Promise<void> {
-    if (!seen) return
+  async function save(): Promise<void> {
+    const a = album // (the page may have moved on by the time Spotify answers)
+    if (!a) return
+    const again = removed
     saving = true
-    const note = await setAlbumSaved(seen.uri, true)
+    const note = await setAlbumSaved(a.uri, true)
     saving = false
-    say(note ?? `${seen.name} is back in your library`)
+    say(note ?? (again ? `${a.name} is back in your library` : `${a.name} saved. It's in Records, marked new.`))
   }
   let tracks = $state<Track[] | null>(null)
   let complete = $state(true)
@@ -117,7 +122,7 @@
         {#if removed}
           <p class="removed" role="status">
             Not in your library anymore.
-            <button class="link" onclick={saveAgain} disabled={saving}>{saving ? 'Saving…' : 'Save it again'}</button>
+            <button class="link" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save it again'}</button>
           </p>
         {/if}
         <h1>{album.name}</h1>
@@ -130,6 +135,9 @@
             <Icon name={spinning ? 'pause' : 'play'} size={16} />
             {spinning ? 'Pause' : 'Play'}
           </button>
+          {#if notSaved}
+            <button class="btn" onclick={save} disabled={saving}><Icon name="plus" size={16} /> {saving ? 'Saving…' : 'Save to library'}</button>
+          {/if}
           <button class="btn" onclick={queueAll} disabled={!tracks}>Add to queue</button>
           {#if queuedNote}<span class="queued" role="status">{queuedNote}</span>{/if}
         </div>

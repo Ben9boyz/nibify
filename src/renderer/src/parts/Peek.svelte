@@ -6,7 +6,8 @@
   import { go } from '../lib/nav.svelte'
   import { albumByUri } from '../lib/library.svelte'
   import { player, positionNow, previousTrack, togglePlay } from '../lib/player.svelte'
-  import { next, queue, toggleQueue } from '../lib/queue.svelte'
+  import { queue, toggleQueue } from '../lib/queue.svelte'
+  import { skipNext } from '../lib/ending.svelte'
   import { menuKey, openMenu, playingSong } from '../lib/menu.svelte'
 
   // the clock runs on between Spotify's reports
@@ -47,9 +48,9 @@
       <span class="by">{player.track.artist}</span>
     </span>
     <span class="buttons">
-      <button class="cb" onclick={previousTrack} aria-label="Previous"><Icon name="prev" size={16} /></button>
-      <button class="cb big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}><Icon name={player.paused ? 'play' : 'pause'} size={18} /></button>
-      <button class="cb" onclick={next} aria-label="Next"><Icon name="next" size={16} /></button>
+      <button class="cb" onclick={previousTrack} aria-label="Previous"><Icon name="prev" /></button>
+      <button class="cb big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}><Icon name={player.paused ? 'play' : 'pause'} /></button>
+      <button class="cb" onclick={skipNext} aria-label="Next"><Icon name="next" /></button>
       {@render queueButton()}
     </span>
     <span class="bar" aria-hidden="true"><span style:width="{progress * 100}%"></span></span>

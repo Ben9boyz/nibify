@@ -8,7 +8,9 @@
   import Turntable from '../parts/Turntable.svelte'
   import { back, go, nav } from '../lib/nav.svelte'
   import { tracksFor } from '../lib/library.svelte'
-  import { next, queue, toggleQueue } from '../lib/queue.svelte'
+  import { queue, toggleQueue } from '../lib/queue.svelte'
+  import { skipNext } from '../lib/ending.svelte'
+  import { upNext } from '../lib/ending'
   import {
     cycleRepeat,
     player,
@@ -146,6 +148,9 @@
     now = performance.now()
   }
 
+  // the bottom line: a queued song, else the record's next song, else quiet
+  const coming = $derived(upNext(queue.items[0] ?? null, player.nextUp))
+
   const repeatLabel = $derived({ off: 'Repeat: off', context: 'Repeat: the whole record', track: 'Repeat: this song' }[player.repeat])
 
   function leave(): void {
@@ -228,7 +233,7 @@
         <button class="cb big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}>
           <Icon name={player.paused ? 'play' : 'pause'} size={22} />
         </button>
-        <button class="cb" onclick={next} aria-label="Next" title="Next"><Icon name="next" /></button>
+        <button class="cb" onclick={skipNext} aria-label="Next" title="Next"><Icon name="next" /></button>
         <button class="cb" class:sel={player.repeat !== 'off'} data-one={player.repeat === 'track'} onclick={cycleRepeat} aria-label={repeatLabel} title={repeatLabel}>
           <Icon name="repeat" />
         </button>
@@ -255,16 +260,22 @@
         </div>
       </div>
 
-      {#if player.nextUp}
-        <div class="upnext">
-          <Cover src={player.nextUp.image} title={player.nextUp.name} class="cv" />
+      <div class="upnext">
+        {#if coming.song}
+          <Cover src={coming.song.image} title={coming.song.name} class="cv" />
           <div>
-            <div class="k">Up next</div>
-            <b>{player.nextUp.name}</b>
-            <small>{player.nextUp.artist}</small>
+            <div class="k">{coming.kind === 'queue' ? 'Next in queue' : 'Up next'}</div>
+            <b>{coming.song.name}</b>
+            <small>{coming.song.artist}</small>
           </div>
-        </div>
-      {/if}
+        {:else}
+          <div>
+            <div class="k">After this</div>
+            <b>Quiet.</b>
+            <small>Nothing is queued, so the room goes silent when this ends.</small>
+          </div>
+        {/if}
+      </div>
 
       <div class="leave">
         <button class="btn" onclick={leave}><span aria-hidden="true">←</span> Back to browsing</button>
@@ -538,6 +549,7 @@
     text-overflow: ellipsis;
   }
   .upnext small {
+    display: block;
     color: var(--muted);
   }
   .leave {

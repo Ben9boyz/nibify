@@ -16,6 +16,7 @@ const api: NibifyApi = {
   spotifyToken: () => ipcRenderer.invoke('nibify:spotifyToken'),
   play: (uri, deviceId, trackUri) => ipcRenderer.invoke('nibify:play', uri, deviceId, trackUri),
   setAlbumSaved: (albumUri, saved) => ipcRenderer.invoke('nibify:setAlbumSaved', albumUri, saved),
+  search: (query) => ipcRenderer.invoke('nibify:search', query),
   copyText: (text) => ipcRenderer.invoke('nibify:copyText', text),
   cover: (url) => ipcRenderer.invoke('nibify:cover', url),
   queueGet: () => ipcRenderer.invoke('nibify:queueGet'),

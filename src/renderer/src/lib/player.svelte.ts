@@ -53,6 +53,9 @@ const idle = () => ({
   nextUp: null as UpNext | null,
   /** the songs Spotify has lined up next (a couple at most) */
   nextUris: [] as string[],
+  /** goes up whenever what Spotify said last stops holding: the player dropped out, sent no state, or came
+   *  back as another device */
+  lost: 0,
 })
 
 export const player = $state(idle())
@@ -141,10 +144,12 @@ export async function startPlayer(): Promise<void> {
   })
   sdk = created
   sdk.addListener('ready', ({ device_id }) => {
+    if (player.deviceId && player.deviceId !== device_id) player.lost++
     player.deviceId = device_id
     player.status = 'ready'
   })
   sdk.addListener('not_ready', () => {
+    player.lost++
     player.status = 'starting'
   })
   sdk.addListener('initialization_error', () => fail("This copy of nibify can't play Spotify (its Widevine module is missing or unsigned)."))
@@ -154,7 +159,11 @@ export async function startPlayer(): Promise<void> {
     player.error = `Spotify couldn't play that: ${e.message}`
   })
   sdk.addListener('player_state_changed', (s) => {
-    if (!s) return
+    // (no state: playback moved to another device)
+    if (!s) {
+      player.lost++
+      return
+    }
     player.paused = s.paused
     player.context = s.context.uri
     const at = performance.now()
@@ -205,8 +214,9 @@ async function control(op: ControlOp, ms?: number): Promise<boolean> {
   return r.ok
 }
 
-export function nextTrack(): void {
-  void control('next')
+/** Resolves true when Spotify took the skip (a lock on niben refuses it). */
+export function nextTrack(): Promise<boolean> {
+  return control('next')
 }
 
 export function previousTrack(): void {

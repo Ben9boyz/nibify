@@ -1,8 +1,16 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { back, forward, nav } from '../lib/nav.svelte'
+  import { search, searchBox, searchNow, setQuery } from '../lib/search.svelte'
 
   const isMac = navigator.platform.toLowerCase().includes('mac')
+
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      searchNow()
+    } else if (e.key === 'Escape' && e.currentTarget instanceof HTMLInputElement) e.currentTarget.blur()
+  }
 </script>
 
 <header class="top">
@@ -10,10 +18,20 @@
     <button class="round" onclick={back} disabled={!nav.canBack} aria-label="Back" title="Back"><Icon name="back" /></button>
     <button class="round" onclick={forward} disabled={!nav.canForward} aria-label="Forward" title="Forward"><Icon name="forward" /></button>
   </div>
-  <label class="search" title="Search arrives in a coming update">
+  <label class="search sbox">
     <Icon name="search" />
     <span class="visually-hidden">Search</span>
-    <input placeholder="What do you want to play?" disabled />
+    <input
+      type="search"
+      placeholder="What do you want to play?"
+      aria-label="Search all of Spotify"
+      autocomplete="off"
+      spellcheck="false"
+      value={search.query}
+      oninput={(e) => setQuery(e.currentTarget.value)}
+      {onkeydown}
+      {@attach searchBox}
+    />
     <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
   </label>
 </header>
@@ -73,11 +91,22 @@
     min-width: 0;
     background: none;
     border: 0;
-    font: inherit;
+    height: 100%;
+    font: 16px 'Manrope', sans-serif;
     color: var(--ink);
   }
   .search input::placeholder {
     color: var(--muted);
+  }
+  .search input::-webkit-search-cancel-button {
+    filter: invert(0.7);
+  }
+  .search input:focus {
+    outline: none;
+  }
+  .search:focus-within {
+    border-color: rgba(239, 230, 214, 0.6);
+    background: var(--glass2);
   }
   kbd {
     flex: none;
