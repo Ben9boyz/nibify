@@ -205,8 +205,9 @@ async function control(op: ControlOp, ms?: number): Promise<boolean> {
   return r.ok
 }
 
-export function nextTrack(): void {
-  void control('next')
+/** Resolves true when Spotify took the skip (a lock on niben refuses it). */
+export function nextTrack(): Promise<boolean> {
+  return control('next')
 }
 
 export function previousTrack(): void {

@@ -53,12 +53,13 @@ async function launch() {
   return { app, win }
 }
 
-// Spotify reports a song of Blue playing (n = 1–6), as the real player does
-async function emit(win, n, position, duration = 184000) {
+// Spotify reports a song of Blue playing (n = 1–6), as the real player does. `paused` with position 0 after the
+// last song is how Spotify says the record ran out; `context: null` is a song played on its own.
+async function emit(win, n, position, duration = 184000, { paused = false, context = sampleAlbums[0].uri } = {}) {
   const track = (k) => ({ uri: `spotify:track:1111111111aaaaaa000${k}`, name: `Song ${k}`, album: { name: 'Blue', uri: sampleAlbums[0].uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] })
   await win.evaluate((s) => window.__fakePlayer.l.player_state_changed(s), {
-    paused: false, position, duration, shuffle: false, repeat_mode: 0, context: { uri: sampleAlbums[0].uri },
-    track_window: { current_track: track(n), next_tracks: n < 6 ? [track(n + 1)] : [] },
+    paused, position, duration, shuffle: false, repeat_mode: 0, context: { uri: context },
+    track_window: { current_track: track(n), next_tracks: n < 6 && context ? [track(n + 1)] : [] },
   })
 }
 
@@ -149,7 +150,7 @@ try {
   const where = await win.locator('.where').textContent()
   check(/Side B · song 1 of 3 · \d+:\d\d left on the record/.test(where), `it places the song on its side (${where.trim()})`)
   check(await win.getByRole('group', { name: 'Side B' }).getByRole('button').count() === 3, 'the side bar has one segment per song on the side')
-  check((await win.locator('.next-name').textContent()) === 'Song 5', 'it shows what plays next')
+  check((await win.locator('.upnext .k').textContent()) === 'Up next' && (await win.locator('.upnext b').textContent()) === 'Song 5', '"Up next" shows the record’s next song')
   const arm = await win.locator('.rod').evaluate((el) => parseFloat(getComputedStyle(el).rotate))
   check(arm >= 20 && arm <= 37, `the tonearm is down on the record while it plays (${arm.toFixed(1)}°)`)
   await win.waitForTimeout(1500) // (let the arm settle)
@@ -177,6 +178,27 @@ try {
   await win.getByText('This record is locked: listen to the end first.').waitFor()
   check(true, 'a locked record refuses skipping, and says so')
   fake.lockedUntil = 0
+
+  // ── when the record ends (#27): the last song says what follows; Free listening only says it ended ──
+  await emit(win, 6, 120000)
+  await win.locator('.upnext').getByText('Quiet.').waitFor()
+  check((await win.locator('.upnext .k').textContent()) === 'After this' && (await win.locator('.upnext small').textContent()) === 'Nothing is queued, so the room goes silent when this ends.', 'on the last song with nothing queued: "After this · Quiet."')
+  await win.waitForTimeout(1500)
+  await win.screenshot({ path: join(shots, '12-after-this.png') })
+  const playsBeforeEnd = fake.plays.length
+  await emit(win, 6, 183000)
+  await win.waitForTimeout(1200)
+  await emit(win, 6, 0, 184000, { paused: true })
+  await win.getByText('That was the whole record. Nothing plays next unless you choose it.').waitFor()
+  check((await win.getByRole('heading', { name: 'Song 6', level: 1 }).count()) === 1 && fake.plays.length === playsBeforeEnd, 'Free listening: a record played to its end says so in a note, stays on the turntable, and nothing else starts')
+  await emit(win, 3, 183000, 184000, { context: null })
+  await win.waitForTimeout(1200)
+  await emit(win, 3, 0, 184000, { paused: true, context: null })
+  await win.getByText('That was it. Nothing else is queued.').waitFor()
+  check(true, 'a song played on its own ends with "That was it. Nothing else is queued."')
+  await emit(win, 4, 30000)
+  await win.locator('.upnext').getByText('Song 5').waitFor()
+  check(true, 'the bottom line follows the song, live')
 
   await win.setViewportSize({ width: 420, height: 800 })
   await win.waitForTimeout(1500)
@@ -497,6 +519,7 @@ try {
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
 
   // ── relaunch: still logged in, back on the album ──
+  await win.evaluate(() => localStorage.setItem('nibify:listening', 'intentional')) // (Tune the room, #16, sets this)
   await app.close()
   ;({ app, win } = await launch())
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
@@ -536,6 +559,48 @@ try {
   await win.getByText('Album saved to your library').waitFor()
   check((await win.locator('aside.side .item').count()) === 3, 'Save album puts it back in your library')
   await win.keyboard.press('Escape')
+
+  // ── Intentional listening: a record played to its end shows the end page (#27) ──
+  await win.locator('.peek').getByRole('button', { name: 'Queue' }).click()
+  await win.getByRole('complementary', { name: 'Queue' }).getByRole('button', { name: 'Clear' }).click()
+  await win.keyboard.press('Escape')
+  await win.waitForTimeout(800)
+  await emit(win, 2, 1000) // (the song already handed to Spotify plays, and leaves the queue)
+  await win.waitForTimeout(1200)
+  check(fake.myQueue.length === 0, 'the queue is empty before the record ends')
+  await win.getByRole('navigation', { name: 'Library shelves' }).getByRole('button', { name: 'Records' }).click()
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  await emit(win, 1, 30000)
+  await win.locator('.peek .disc.spin').waitFor()
+  await win.locator('.peek').getByRole('button', { name: 'Next' }).click() // before half the song: a skip
+  await win.waitForTimeout(200)
+  await emit(win, 2, 120000)
+  await win.locator('.peek').getByRole('button', { name: 'Next' }).click() // past half: not a skip
+  await win.waitForTimeout(200)
+  const playsBefore = fake.plays.length
+  await emit(win, 6, 182500)
+  await win.waitForTimeout(1500)
+  await emit(win, 6, 0, 184000, { paused: true })
+  await win.getByRole('heading', { name: 'That was the whole record.', level: 1 }).waitFor()
+  const endText = await win.locator('.after p').allTextContents()
+  // (Blue was taken out of the library and saved again above: the fake lists it back as "A saved one")
+  check(endText[0] === 'A saved one, Someone New. 18 minutes, 1 skipped.' && endText[1] === 'Nothing plays next unless you choose it.', `the end page says how long it was and how many songs were skipped (${endText[0]})`)
+  await win.waitForTimeout(500)
+  check(fake.plays.length === playsBefore && fake.controls.filter((c) => c.op === 'next').length >= 2, 'nothing else starts playing')
+  const picks = await win.getByRole('group', { name: 'Pick another record' }).getByRole('button').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
+  check(picks.length === 2 && !picks.some((p) => p.startsWith('A saved one')) && new Set(picks).size === 2, `it offers other records from your library to pick (${picks.join(', ')})`)
+  await win.screenshot({ path: join(shots, '13-the-end.png') })
+  await win.setViewportSize({ width: 420, height: 800 })
+  await win.waitForTimeout(400)
+  await win.screenshot({ path: join(shots, '14-the-end-narrow.png') })
+  await win.setViewportSize({ width: 1000, height: 700 })
+  await win.getByRole('button', { name: 'Kind of Blue by Miles Davis' }).click()
+  await win.getByRole('heading', { name: 'Kind of Blue', level: 1 }).waitFor()
+  check(true, 'a pick opens its album')
+  await win.getByRole('button', { name: 'Back', exact: true }).click()
+  await win.getByRole('button', { name: 'Sit in the quiet' }).click()
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  check(fake.plays.length === playsBefore, '"Sit in the quiet" goes to Records, and still nothing plays')
 
   await win.getByRole('button', { name: 'Log out' }).click()
   await win.getByRole('button', { name: 'Log in' }).waitFor()

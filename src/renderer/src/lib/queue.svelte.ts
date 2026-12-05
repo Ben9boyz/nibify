@@ -126,10 +126,11 @@ function sendNext(): Promise<boolean> {
   return sending
 }
 
-/** Next: the queue comes first (waiting for its song to be on its way), then the album or mix. */
-export async function next(): Promise<void> {
+/** Next: the queue comes first (waiting for its song to be on its way), then the album or mix. Resolves true when
+ *  Spotify took the skip. */
+export async function next(): Promise<boolean> {
   if (q.items.length > 0) await sendNext()
-  spotifyNext()
+  return spotifyNext()
 }
 
 /** Play a queued song now. Nothing changes until Spotify has it; then the songs before it leave the queue. */
@@ -147,7 +148,7 @@ export async function jumpTo(index: number): Promise<void> {
   }
   const sent: Sent = { uri: target.uri, after: after || null, at: Date.now() }
   edit((q) => q.jumped(target.key, sent), `Playing ${target.name} next`)
-  spotifyNext()
+  void spotifyNext()
 }
 
 /** An album's song as a queue entry. */

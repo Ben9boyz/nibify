@@ -7,7 +7,9 @@
   import Turntable from '../parts/Turntable.svelte'
   import { back, go, nav } from '../lib/nav.svelte'
   import { albumByUri, tracksFor } from '../lib/library.svelte'
-  import { next, queue, toggleQueue } from '../lib/queue.svelte'
+  import { queue, toggleQueue } from '../lib/queue.svelte'
+  import { skipNext } from '../lib/ending.svelte'
+  import { upNext } from '../lib/ending'
   import {
     cycleRepeat,
     player,
@@ -61,6 +63,9 @@
     void player.track?.uri
     scrubbing = null
   })
+
+  // the bottom line: a queued song, else the record's next song, else quiet
+  const coming = $derived(upNext(queue.items[0] ?? null, player.nextUp))
 
   const repeatLabel = $derived({ off: 'Repeat: off', context: 'Repeat: the whole record', track: 'Repeat: this song' }[player.repeat])
 
@@ -134,7 +139,7 @@
         <button class="ctl big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}>
           <Icon name={player.paused ? 'play' : 'pause'} size={22} />
         </button>
-        <button class="ctl" onclick={next} aria-label="Next" title="Next"><Icon name="next" /></button>
+        <button class="ctl" onclick={skipNext} aria-label="Next" title="Next"><Icon name="next" /></button>
         <button class="ctl" class:lit={player.repeat !== 'off'} onclick={cycleRepeat} aria-label={repeatLabel} title={repeatLabel}>
           <Icon name="repeat" />
           {#if player.repeat === 'track'}<span class="one" aria-hidden="true">1</span>{/if}
@@ -163,16 +168,22 @@
         />
       </div>
 
-      {#if player.nextUp}
-        <div class="next">
-          <Cover src={player.nextUp.image} title={player.nextUp.name} class="next-cover" />
-          <span>
-            <span class="kicker small">Next in queue</span>
-            <span class="next-name">{player.nextUp.name}</span>
-            <span class="next-by">{player.nextUp.artist}</span>
-          </span>
-        </div>
-      {/if}
+      <div class="upnext">
+        {#if coming.song}
+          <Cover src={coming.song.image} title={coming.song.name} class="cv" />
+          <div>
+            <div class="k">{coming.kind === 'queue' ? 'Next in queue' : 'Up next'}</div>
+            <b>{coming.song.name}</b>
+            <small>{coming.song.artist}</small>
+          </div>
+        {:else}
+          <div>
+            <div class="k">After this</div>
+            <b>Quiet.</b>
+            <small>Nothing is queued, so the room goes silent when this ends.</small>
+          </div>
+        {/if}
+      </div>
 
       <div class="leave">
         <button class="pill" onclick={leave}><Icon name="back" size={16} /> Back to browsing</button>
@@ -392,36 +403,44 @@
     max-width: 240px;
     margin-bottom: 18px;
   }
-  .next {
+  /* what comes next: a queued song, the record's next song, or the quiet */
+  .upnext {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 14px 0;
     border-top: 1px solid var(--line);
+    padding-top: 14px;
+    margin: 6px 0 16px;
   }
-  .next > span {
-    display: grid;
-    min-width: 0;
-  }
-  .next :global(.next-cover) {
+  .upnext :global(.cv) {
     width: 52px;
     height: 52px;
-    border-radius: 3px;
     flex: none;
+    border-radius: 3px;
     font-size: 20px;
   }
-  .kicker.small {
-    font-size: 11px;
+  .upnext div {
+    flex: 1;
+    min-width: 0;
   }
-  .next-name {
-    font-weight: 600;
+  .upnext .k {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted, var(--ink-3));
+  }
+  .upnext b {
+    display: block;
+    font-size: 16px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .next-by {
+  .upnext small {
+    display: block;
     font-size: 14px;
-    color: var(--ink-3);
+    color: var(--muted, var(--ink-3));
   }
   .leave {
     display: flex;

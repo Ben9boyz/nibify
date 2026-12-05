@@ -17,6 +17,8 @@
   import ArtistView from './views/Artist.svelte'
   import MixesView from './views/Mixes.svelte'
   import MixView from './views/Mix.svelte'
+  import End from './views/End.svelte'
+  import { resetEnding, startEnding } from './lib/ending.svelte'
   import { resetQueue, startQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
@@ -31,8 +33,10 @@
   void loadLibrary()
   void startPlayer()
   const stopQueue = startQueue()
+  const stopEnding = startEnding()
   onDestroy(() => {
     stopQueue()
+    stopEnding()
     stopPlayer()
   })
 
@@ -41,6 +45,7 @@
     forgetLibrary()
     resetNav()
     resetQueue()
+    resetEnding()
     await window.nibify.logout()
     onlogout()
   }
@@ -91,6 +96,8 @@
         {#key `${nav.view.id}|${nav.view.name}`}<ArtistView id={nav.view.id} name={nav.view.name} />{/key}
       {:else if nav.view.kind === 'mix'}
         {#key nav.view.id}<MixView id={nav.view.id} />{/key}
+      {:else if nav.view.kind === 'end'}
+        <End />
       {:else if nav.view.kind === 'mixes'}
         <MixesView />
       {:else if nav.view.kind === 'artists'}
