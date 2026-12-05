@@ -1,12 +1,13 @@
 <script lang="ts">
-  // Listening: the whole window becomes the turntable. The song, where it sits on its side of the record,
-  // the controls, the volume, and what plays next.
+  // Listening: the whole window becomes the turntable (the draft's stage). The record, its jacket and the arm on
+  // the left, leaning after the mouse; the song, where it sits on its side of the record, the controls, the
+  // volume and what plays next on the right.
   import type { Track } from '@shared/types'
   import Icon from '../parts/Icon.svelte'
   import Cover from '../parts/Cover.svelte'
   import Turntable from '../parts/Turntable.svelte'
   import { back, go, nav } from '../lib/nav.svelte'
-  import { albumByUri, tracksFor } from '../lib/library.svelte'
+  import { tracksFor } from '../lib/library.svelte'
   import { next, queue, toggleQueue } from '../lib/queue.svelte'
   import {
     cycleRepeat,
@@ -24,6 +25,8 @@
   import { toSides, whereOnRecord } from '../lib/sides'
   import { openMenu, playingSong } from '../lib/menu.svelte'
   import { clock } from '../lib/format'
+  import { BLANK_RECORD, tiltFor, type Palette, type Tilt } from '../lib/palette'
+  import { coverPalette } from '../lib/coverColours'
 
   // the clock runs on between Spotify's reports
   let now = $state(performance.now())
@@ -51,7 +54,57 @@
     return whereOnRecord(sides, t.uri, position) ?? (t.listedUri ? whereOnRecord(sides, t.listedUri, position) : null)
   })
   const sideProgress = $derived(place ? place.segments.reduce((sum, s) => sum + s.share * s.fill, 0) : null)
-  const album = $derived(player.track ? albumByUri(player.track.albumUri) : undefined)
+
+  // the record is pressed in the cover's colours
+  let palette = $state<Palette>(BLANK_RECORD)
+  $effect(() => {
+    const url = player.track?.image
+    if (!url) {
+      palette = BLANK_RECORD
+      return
+    }
+    let current = true
+    void coverPalette(url).then((p) => {
+      if (current) palette = p ?? BLANK_RECORD
+    })
+    return () => {
+      current = false
+    }
+  })
+
+  // the deck leans after the mouse, 10° at most; not at all when the system asks for less motion
+  let still = $state(matchMedia('(prefers-reduced-motion: reduce)').matches)
+  $effect(() => {
+    const mq = matchMedia('(prefers-reduced-motion: reduce)')
+    const change = (): void => {
+      still = mq.matches
+    }
+    mq.addEventListener('change', change)
+    return () => mq.removeEventListener('change', change)
+  })
+  let stage = $state<HTMLElement>()
+  let deck = $state<HTMLElement>()
+  let pointer = $state<{ x: number; y: number } | null>(null)
+  $effect(() => {
+    const el = stage
+    if (!el) return
+    const move = (e: PointerEvent): void => {
+      pointer = { x: e.clientX, y: e.clientY }
+    }
+    const leave = (): void => {
+      pointer = null
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerleave', leave)
+    return () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerleave', leave)
+    }
+  })
+  const tilt: Tilt = $derived.by(() => {
+    const box = deck?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 }
+    return tiltFor(pointer, box, still ? 0 : 10)
+  })
 
   // dragging the seek bar shows where you'll land; letting go seeks there
   let scrubbing = $state<number | null>(null)
@@ -70,35 +123,45 @@
   }
 </script>
 
-<section class="listening">
-  {#if player.track}
-    <div class="deck">
-      <Turntable image={player.track.image} album={player.track.album} artist={player.track.artist} playing={!player.paused} {sideProgress} />
+<section class="stage" bind:this={stage} style:--amb={player.track ? palette[1] : undefined}>
+  <div class="deck" bind:this={deck} style:--sh="{tilt.sheen}deg">
+    <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
+      {#if player.track}
+        <div class="slv"><Cover src={player.track.image} title={player.track.album} /></div>
+        <div class="tt">
+          <Turntable
+            image={player.track.image}
+            title={player.track.album}
+            label="{player.track.artist} ★ {player.track.album} ★"
+            {palette}
+            playing={!player.paused}
+            {sideProgress}
+            description={player.paused ? `${player.track.album} by ${player.track.artist} on the turntable` : `${player.track.album} by ${player.track.artist}, turning on the turntable`}
+          />
+        </div>
+      {:else}
+        <div class="slv" style:background="#1d1916"></div>
+        <div class="tt"><Turntable blank label="nibify ★ pick a record ★" description="An empty turntable" /></div>
+      {/if}
     </div>
+  </div>
 
-    <div class="info">
-      <p class="kicker">{player.paused ? 'Paused' : 'Now playing'}</p>
+  {#if player.track}
+    <div class="np">
+      <div class="k">{player.paused ? 'Paused' : 'Now playing'}</div>
       <div class="title">
         <h1>{player.track.name}</h1>
         <button class="more" onclick={(e) => player.track && openMenu(playingSong(player.track), e)} aria-label="More options for {player.track.name}"><Icon name="dots" /></button>
       </div>
-      <p class="by">
-        <em>{player.track.artist}</em>
-        {#if album}
-          · <button class="link" onclick={() => go({ kind: 'album', id: album.id })}>{album.name}</button>
-        {:else}
-          · {player.track.album}
-        {/if}
-      </p>
+      <p class="by">{player.track.artist}</p>
 
       {#if place}
-        <div class="side-bar" role="group" aria-label="Side {place.side.label}">
+        <div class="segs" role="group" aria-label="Side {place.side.label}" title="Side {place.side.label} of the record">
           {#each place.segments as seg, i (seg.track.uri)}
             <button
-              class="seg"
               aria-current={i === place.index ? 'true' : undefined}
-              style:flex-grow={seg.share}
-              style:--fill="{seg.fill * 100}%"
+              style:--f={seg.share}
+              style:--p="{seg.fill * 100}%"
               onclick={() => playRecord(player.track!.albumUri, seg.track.uri)}
               aria-label="Play {seg.track.name}"
               title={seg.track.name}
@@ -107,7 +170,7 @@
         </div>
       {/if}
 
-      <label class="seek">
+      <label class="bar">
         <span class="visually-hidden">Position in the song</span>
         <input
           type="range"
@@ -116,7 +179,7 @@
           step="1000"
           value={shown}
           aria-valuetext="{clock(shown)} of {clock(player.clock.durationMs)}"
-          style:--at="{player.clock.durationMs ? (shown / player.clock.durationMs) * 100 : 0}%"
+          style:--p="{player.clock.durationMs ? (shown / player.clock.durationMs) * 100 : 0}%"
           oninput={(e) => (scrubbing = Number(e.currentTarget.value))}
           onchange={(e) => {
             seek(Number(e.currentTarget.value))
@@ -126,7 +189,7 @@
       </label>
       <div class="times" aria-hidden="true"><span>{clock(shown)}</span><span>{clock(player.clock.durationMs)}</span></div>
 
-      <div class="controls">
+      <div class="pill">
         <button class="cb" class:sel={player.shuffle} aria-pressed={player.shuffle} onclick={toggleShuffle} aria-label="Shuffle" title="Shuffle">
           <Icon name="shuffle" />
         </button>
@@ -140,85 +203,134 @@
         </button>
       </div>
 
-      {#if place}
-        <p class="where">
-          Side {place.side.label} · song {place.index + 1} of {place.count} · {clock(place.leftMs)} left on the record
-        </p>
-      {/if}
-
-      <div class="volume">
-        <button class="cb small" onclick={toggleMute} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
-          <Icon name={volume.level > 0 ? 'vol' : 'mute'} size={18} />
-        </button>
-        <input
-          aria-label="Volume"
-          aria-valuetext="{Math.round(volume.level * 100)} percent"
-          type="range"
-          min="0"
-          max="100"
-          value={Math.round(volume.level * 100)}
-          style:--at="{volume.level * 100}%"
-          oninput={(e) => setVolume(Number(e.currentTarget.value) / 100)}
-        />
+      <div class="lockrow">
+        {#if place}
+          <span class="meta">Side {place.side.label} · song {place.index + 1} of {place.count} · {clock(place.leftMs)} left on the record</span>
+        {/if}
+        <div class="vol">
+          <button class="cb small" onclick={toggleMute} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
+            <Icon name={volume.level > 0 ? 'vol' : 'mute'} size={18} />
+          </button>
+          <input
+            aria-label="Volume"
+            aria-valuetext="{Math.round(volume.level * 100)} percent"
+            type="range"
+            min="0"
+            max="100"
+            value={Math.round(volume.level * 100)}
+            style:--p="{volume.level * 100}%"
+            oninput={(e) => setVolume(Number(e.currentTarget.value) / 100)}
+          />
+        </div>
       </div>
 
       {#if player.nextUp}
-        <div class="next">
-          <Cover src={player.nextUp.image} title={player.nextUp.name} class="next-cover" />
-          <span>
-            <span class="kicker small">Next in queue</span>
-            <span class="next-name">{player.nextUp.name}</span>
-            <span class="next-by">{player.nextUp.artist}</span>
-          </span>
+        <div class="upnext">
+          <Cover src={player.nextUp.image} title={player.nextUp.name} class="cv" />
+          <div>
+            <div class="k">Up next</div>
+            <b>{player.nextUp.name}</b>
+            <small>{player.nextUp.artist}</small>
+          </div>
         </div>
       {/if}
 
       <div class="leave">
-        <button class="btn" onclick={leave}><Icon name="back" size={16} /> Back to browsing</button>
+        <button class="btn" onclick={leave}><span aria-hidden="true">←</span> Back to browsing</button>
         <button class="btn" onclick={() => toggleQueue()} aria-expanded={queue.open}><Icon name="queue" size={16} /> Queue{queue.items.length ? ` (${queue.items.length})` : ''}</button>
       </div>
       {#if player.error}<p class="err" role="alert">{player.error}</p>{/if}
     </div>
   {:else}
-    <div class="empty">
-      <div class="idle-deck vinyl" aria-hidden="true"></div>
-      <h1>Nothing on the turntable</h1>
-      <p>Pick a record to put it on.</p>
-      <button class="btn" onclick={() => go({ kind: 'records' })}><Icon name="back" size={16} /> Back to browsing</button>
+    <div class="np">
+      <div class="k">Nothing playing</div>
+      <h1>The platter is empty.</h1>
+      <p class="by">Pull a record from a crate.</p>
+      <div><button class="btn pri" onclick={() => go({ kind: 'records' })}>Go to your library</button></div>
     </div>
   {/if}
 </section>
 
 <style>
-  .listening {
-    min-height: 100%;
+  /* the draft's stage, deck and now-playing column, as they are */
+  .stage {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 48px);
     align-items: center;
-    gap: 4cqi;
-    padding: 2cqi 2cqi 40px;
+    min-height: 100%;
+    padding: 8px 0;
+    /* (the arm and the leaning deck reach past the column; never a sideways scroll for it) */
+    overflow-x: clip;
   }
   .deck {
-    max-width: 720px;
-    justify-self: end;
+    position: relative;
     width: 100%;
+    max-width: 640px;
+    aspect-ratio: 1.42;
+    perspective: 1400px;
+    --sh: -30deg;
   }
-  .info {
-    max-width: 480px;
+  .rig {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .kicker {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.18em;
+  .rig.live {
+    transition: transform 0.15s ease-out;
+  }
+  .slv {
+    position: absolute;
+    left: 0;
+    top: 6%;
+    width: 62%;
+    aspect-ratio: 1;
+    z-index: 2;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.8);
+  }
+  .slv :global(.cover) {
+    width: 100%;
+    height: 100%;
+    display: block;
+    font-size: 120px;
+  }
+  .tt {
+    position: absolute;
+    left: 31%;
+    top: -2%;
+    width: 72%;
+    height: 104%;
+    z-index: 3;
+    overflow: visible;
+    transform-style: preserve-3d;
+    display: flex;
+    align-items: center;
+  }
+  .np {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 520px;
+  }
+  .k {
+    font: 700 13px 'Manrope', sans-serif;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
     color: var(--brass);
   }
   h1 {
-    margin: 10px 0 4px;
-    font: 500 clamp(34px, 5cqi, 56px)/1.02 'Fraunces', serif;
+    font: 500 clamp(34px, 4vw, 56px)/1.02 'Fraunces', serif;
     letter-spacing: -0.02em;
+    margin: 0;
     overflow-wrap: anywhere;
+  }
+  .by {
+    font: italic 400 22px 'Fraunces', serif;
+    color: var(--muted);
+    margin: -6px 0 4px;
   }
   .title {
     display: flex;
@@ -227,7 +339,7 @@
   }
   .more {
     flex: none;
-    margin-top: 18px;
+    margin-top: 10px;
     width: 36px;
     height: 36px;
     border-radius: 50%;
@@ -241,62 +353,46 @@
     background: var(--glass2);
     color: var(--ink);
   }
-  .by {
-    margin: 0 0 22px;
-    color: var(--muted);
-  }
-  .by em {
-    font: italic 400 22px 'Fraunces', serif;
-  }
-  .link {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    cursor: pointer;
-  }
-  .link:hover {
-    color: var(--ink);
-    text-decoration: underline;
-  }
-  /* the side of the record, one segment per song, filled as it plays; click one to drop the needle there.
-     Each segment is a 24px-tall target; the bar you see is the 6px line through its middle. */
-  .side-bar {
+  /* the side of the record, one segment per song, filled as it plays (the draft's .segs); each is a button that
+     drops the needle on that song: a 24px-tall target round the 6px bar you see */
+  .segs {
     display: flex;
-    gap: 4px;
-    margin: -9px 0 5px;
+    gap: 3px;
+    margin: -9px 0;
   }
-  .seg {
+  .segs button {
     position: relative;
-    min-width: 8px;
+    flex: var(--f);
+    min-width: 6px;
     height: 24px;
     padding: 0;
     border: 0;
     background: none;
-    cursor: pointer;
   }
-  .seg::before {
+  .segs button::before {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 9px;
-    height: 6px;
+    inset: 9px 0;
     border-radius: 3px;
-    background: linear-gradient(90deg, var(--brass) var(--fill), #ffffff1a var(--fill));
-    transition: height 120ms, top 120ms;
+    background: linear-gradient(90deg, var(--brass) var(--p), rgba(255, 240, 220, 0.13) var(--p));
+    transition: inset 120ms;
   }
-  .seg:hover::before,
-  .seg:focus-visible::before {
-    top: 7px;
-    height: 10px;
+  .segs button:hover::before,
+  .segs button:focus-visible::before {
+    inset: 7px 0;
   }
-  .seg:focus-visible {
+  .segs button:focus-visible {
     outline-offset: 0;
     border-radius: 4px;
   }
-  .seek input,
-  .volume input {
+  /* the seek bar is a real slider, drawn as the draft's .bar: 4px, a cream fill */
+  .bar {
+    display: block;
+    margin: -7px 0;
+  }
+  .bar input,
+  .vol input {
+    display: block;
     width: 100%;
     height: 18px;
     margin: 0;
@@ -304,25 +400,25 @@
     background: transparent;
     cursor: pointer;
   }
-  .seek input::-webkit-slider-runnable-track,
-  .volume input::-webkit-slider-runnable-track {
+  .bar input::-webkit-slider-runnable-track,
+  .vol input::-webkit-slider-runnable-track {
     height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--ink) var(--at), #ffffff22 var(--at));
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--cream) var(--p), rgba(255, 240, 220, 0.14) var(--p));
   }
-  .seek input::-webkit-slider-thumb,
-  .volume input::-webkit-slider-thumb {
+  .bar input::-webkit-slider-thumb,
+  .vol input::-webkit-slider-thumb {
     appearance: none;
     width: 14px;
     height: 14px;
     margin-top: -5px;
     border-radius: 50%;
-    background: var(--ink);
+    background: var(--cream);
     opacity: 0;
     transition: opacity 120ms;
   }
-  .seek:hover input::-webkit-slider-thumb,
-  .volume:hover input::-webkit-slider-thumb,
+  .bar:hover input::-webkit-slider-thumb,
+  .vol:hover input::-webkit-slider-thumb,
   input:focus-visible::-webkit-slider-thumb {
     opacity: 1;
   }
@@ -332,19 +428,40 @@
     font-size: 13px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    margin-top: -6px;
   }
-  /* the controls sit in the draft's pill */
-  .controls {
+  .pill {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 18px 0 10px;
-    padding: 8px 12px;
-    width: fit-content;
-    border-radius: 999px;
     background: linear-gradient(180deg, rgba(255, 245, 230, 0.09), rgba(255, 245, 230, 0.04));
     border: 1px solid rgba(255, 240, 220, 0.08);
+    border-radius: 999px;
+    padding: 8px 12px;
+    align-self: flex-start;
     box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.7);
+  }
+  .lockrow {
+    display: flex;
+    gap: 12px 18px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .meta {
+    font-size: 13px;
+    color: var(--muted);
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  /* the volume (nibify's own): the draft's rail .vol */
+  .vol {
+    flex: 1 1 160px;
+    max-width: 220px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
   }
   .cb.small {
     width: 32px;
@@ -356,89 +473,58 @@
     width: 18px;
     height: 18px;
   }
-  .where {
-    margin: 0 0 16px;
-    font-size: 14px;
-    color: var(--muted);
-  }
-  .volume {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 240px;
-    margin-bottom: 18px;
-  }
-  .next {
+  .upnext {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 14px 0;
     border-top: 1px solid var(--line);
+    padding-top: 14px;
+    margin-top: 6px;
   }
-  .next > span {
-    display: grid;
-    min-width: 0;
-  }
-  .next :global(.next-cover) {
+  .upnext :global(.cv) {
     width: 52px;
     height: 52px;
-    border-radius: 3px;
     flex: none;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.7);
     font-size: 20px;
   }
-  .kicker.small {
-    font-size: 12px;
+  .upnext div {
+    flex: 1;
+    min-width: 0;
+  }
+  .upnext .k {
     letter-spacing: 0.16em;
+    font-size: 12px;
     color: var(--muted);
   }
-  .next-name {
-    font-weight: 600;
+  .upnext b {
+    display: block;
+    font-size: 16px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .next-by {
-    font-size: 14px;
+  .upnext small {
     color: var(--muted);
   }
   .leave {
     display: flex;
-    flex-wrap: wrap;
     gap: 10px;
-    margin-top: 6px;
+    flex-wrap: wrap;
   }
   .err {
     color: var(--danger);
-  }
-  .empty {
-    grid-column: 1 / -1;
-    justify-self: center;
-    text-align: center;
-    display: grid;
-    justify-items: center;
-    gap: 6px;
-  }
-  .idle-deck {
-    width: 180px;
-    height: 180px;
-    opacity: 0.6;
-    margin-bottom: 18px;
-  }
-  .empty h1 {
-    font-size: 36px;
-  }
-  .empty p {
-    margin: 0 0 14px;
-    color: var(--muted);
+    margin: 0;
   }
   @container (max-width: 760px) {
-    .listening {
-      grid-template-columns: minmax(0, 1fr);
-      align-items: start;
+    .stage {
+      grid-template-columns: 1fr;
     }
     .deck {
-      justify-self: center;
-      max-width: 520px;
+      max-width: 440px;
+      margin: 0 auto;
     }
   }
 </style>

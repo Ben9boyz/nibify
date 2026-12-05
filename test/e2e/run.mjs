@@ -6,10 +6,30 @@ import { createServer } from 'node:http'
 import { mkdtempSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { crc32, deflateSync } from 'node:zlib'
 import { _electron as electron } from 'playwright'
 import { FakeNiben, sampleAlbums } from '../fakeNiben.ts'
 
 const DEVICE = 'e2edevice0000000000000001'
+const COVER = 'https://i.scdn.co/image/e2e-red-cover'
+// an 8×8 cover: mostly brick red, a cream band across it
+const COVER_PNG = (() => {
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4)
+    len.writeUInt32BE(data.length)
+    const td = Buffer.concat([Buffer.from(type), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(crc32(td))
+    return Buffer.concat([len, td, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(8, 0)
+  ihdr.writeUInt32BE(8, 4)
+  ihdr.set([8, 2, 0, 0, 0], 8)
+  const rows = []
+  for (let y = 0; y < 8; y++) rows.push(0, ...Array.from({ length: 8 }, () => (y === 5 ? [236, 226, 206] : [178, 52, 40])).flat())
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.from(rows))), chunk('IEND', Buffer.alloc(0))])
+})()
 const FAKE_SDK = `
   window.Spotify = { Player: class {
     constructor(o) { this.o = o; this.l = {}; this.calls = []; window.__fakePlayer = this }
@@ -47,6 +67,8 @@ async function launch() {
   const app = await electron.launch({ args: ['--no-sandbox', '.'], env })
   const win = await app.firstWindow()
   await win.route('https://sdk.scdn.co/**', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
+  // a cover on Spotify's image host, which allows reading its pixels (as i.scdn.co does)
+  await win.route(COVER, (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: COVER_PNG }))
   win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   win.on('pageerror', (e) => errors.push(String(e)))
   win.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) fetchedFonts.push(r.url()) })
@@ -55,8 +77,8 @@ async function launch() {
 }
 
 // Spotify reports a song of Blue playing (n = 1–6), as the real player does
-async function emit(win, n, position, duration = 184000) {
-  const track = (k) => ({ uri: `spotify:track:1111111111aaaaaa000${k}`, name: `Song ${k}`, album: { name: 'Blue', uri: sampleAlbums[0].uri, images: [] }, artists: [{ name: 'Joni Mitchell' }] })
+async function emit(win, n, position, duration = 184000, image = null) {
+  const track = (k) => ({ uri: `spotify:track:1111111111aaaaaa000${k}`, name: `Song ${k}`, album: { name: 'Blue', uri: sampleAlbums[0].uri, images: image ? [{ url: image }] : [] }, artists: [{ name: 'Joni Mitchell' }] })
   await win.evaluate((s) => window.__fakePlayer.l.player_state_changed(s), {
     paused: false, position, duration, shuffle: false, repeat_mode: 0, context: { uri: sampleAlbums[0].uri },
     track_window: { current_track: track(n), next_tracks: n < 6 ? [track(n + 1)] : [] },
@@ -171,14 +193,57 @@ try {
   await win.getByRole('button', { name: 'Open the turntable' }).click()
   await win.getByRole('heading', { name: 'Song 4', level: 1 }).waitFor()
   check(!(await win.locator('aside.side').count()) && !(await win.locator('.peek').count()), 'the corner card opens the listening view: full window, no sidebar, no corner card')
-  const where = await win.locator('.where').textContent()
+  const where = await win.locator('.np .meta').textContent()
   check(/Side B · song 1 of 3 · \d+:\d\d left on the record/.test(where), `it places the song on its side (${where.trim()})`)
   check(await win.getByRole('group', { name: 'Side B' }).getByRole('button').count() === 3, 'the side bar has one segment per song on the side')
-  check((await win.locator('.next-name').textContent()) === 'Song 5', 'it shows what plays next')
-  const arm = await win.locator('.rod').evaluate((el) => parseFloat(getComputedStyle(el).rotate))
-  check(arm >= 20 && arm <= 37, `the tonearm is down on the record while it plays (${arm.toFixed(1)}°)`)
+  check((await win.locator('.upnext b').textContent()) === 'Song 5', 'it shows what plays next')
+  const arm = await win.locator('.vy .arm').evaluate((el) => parseFloat(el.dataset.angle))
+  check(arm >= 12 && arm <= 30, `the tonearm is down on the record while it plays (${arm.toFixed(1)}°)`)
+  // the draft's turntable (#23): a see-through record in the cover's colours, grooves, sheen, label ring, brass arm
+  const vy = await win.locator('.vy').evaluate((el) => ({
+    press: el.dataset.press, label: el.dataset.label, arm: el.dataset.arm, on: el.classList.contains('on'),
+    parts: ['.plat', '.shd', '.rec', '.spin', '.art', '.tint', '.grv', '.lbl', '.sheen', '.rim', '.pin', '.tarm'].every((q) => el.querySelector(q)),
+    ring: el.querySelector('.lbl textPath')?.textContent,
+    spin: getComputedStyle(el.querySelector('.spin')).animationPlayState,
+  }))
+  check(vy.press === 'glass' && vy.label === 'ring' && vy.arm === 'brass' && vy.parts && vy.on && vy.spin === 'running', `the record is stained glass with a label ring and a brass arm, turning (${JSON.stringify(vy)})`)
+  check(vy.ring === 'JONI MITCHELL ★ BLUE ★', `the label carries the artist and the record round it (${vy.ring})`)
+  // the deck leans after the mouse
+  const deckBox = await win.locator('.deck').boundingBox()
+  await win.mouse.move(deckBox.x + deckBox.width, deckBox.y)
+  await win.waitForTimeout(300)
+  const leaning = await win.locator('.rig').evaluate((el) => el.style.transform)
+  const sheenAt = await win.locator('.deck').evaluate((el) => el.style.getPropertyValue('--sh'))
+  check(leaning === 'rotateX(17deg) rotateY(4deg)' && sheenAt === '15deg', `the deck tilts after the mouse, 10° at most, and the sheen moves (${leaning}, ${sheenAt})`)
+  await win.mouse.move(deckBox.x + deckBox.width * 0.6, deckBox.y + deckBox.height * 0.55)
   await win.waitForTimeout(1500) // (let the arm settle)
   await win.screenshot({ path: join(shots, '6-listening.png') })
+  // reduced motion: the record stands still and the deck doesn't lean
+  await win.emulateMedia({ reducedMotion: 'reduce' })
+  await win.mouse.move(deckBox.x + 10, deckBox.y + 10)
+  await win.waitForTimeout(300)
+  const calm = await win.evaluate(() => [getComputedStyle(document.querySelector('.vy .spin')).animationName, document.querySelector('.rig').style.transform])
+  check(calm[0] === 'none' && calm[1] === 'none', `with reduced motion the record doesn't spin and the deck doesn't tilt (${calm.join(', ')})`)
+  await win.emulateMedia({ reducedMotion: 'no-preference' })
+
+  // the record takes its colours from the playing cover
+  await emit(win, 4, 30000, 184000, COVER)
+  await win.waitForFunction(() => document.querySelector('.vy')?.style.getPropertyValue('--v1') !== '#3a332e')
+  const v = await win.locator('.vy').evaluate((el) => ['--v0', '--v1', '--v2'].map((k) => el.style.getPropertyValue(k)))
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(v[1].slice(i, i + 2), 16))
+  check(r > g + 40 && r > b + 40, `the record is pressed in the cover's colours (${v.join(' ')})`)
+  await win.mouse.move(deckBox.x + deckBox.width * 0.6, deckBox.y + deckBox.height * 0.55)
+  await win.waitForTimeout(800)
+  await win.screenshot({ path: join(shots, '6b-listening-coloured.png') })
+
+  // nothing on the turntable: the draft's empty platter
+  await win.evaluate(() => window.__fakePlayer.l.player_state_changed({ paused: true, position: 0, duration: 0, shuffle: false, repeat_mode: 0, context: { uri: null }, track_window: { current_track: null, next_tracks: [] } }))
+  await win.getByRole('heading', { name: 'The platter is empty.', level: 1 }).waitFor()
+  check((await win.getByText('Pull a record from a crate.').count()) === 1 && (await win.getByRole('button', { name: 'Go to your library' }).count()) === 1 && (await win.locator('.vy').getAttribute('data-press')) === 'black', 'with nothing playing, the platter is empty: a black record and a way to your library')
+  await win.waitForTimeout(1500)
+  await win.screenshot({ path: join(shots, '6c-listening-empty.png') })
+  await emit(win, 4, 30000)
+  await win.getByRole('heading', { name: 'Song 4', level: 1 }).waitFor()
 
   await win.getByRole('button', { name: 'Play Song 6' }).click()
   await win.waitForTimeout(200)
