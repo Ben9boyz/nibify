@@ -6,7 +6,7 @@
   import { SHELVES, shelfOf } from '../lib/nav'
   import { library } from '../lib/library.svelte'
   import { newMix } from '../lib/mixes.svelte'
-  import { drag, dragRecord, endDrag, mixDropTarget } from '../lib/drag.svelte'
+  import { drag, dragRecord, mixDropTarget } from '../lib/drag.svelte'
   import { player } from '../lib/player.svelte'
 
   let { account, onlogout }: { account: Account; onlogout: () => void } = $props()
@@ -28,10 +28,11 @@
       {/each}
     </nav>
 
-    <!-- the list follows the shelf: mixes on Mixes (and while songs are carried, to drop them on), records otherwise -->
+    <!-- the list follows the shelf: mixes on Mixes (and while songs are carried, to drop them on), records otherwise.
+         (While a record is carried from here, its list is only hidden: the drag needs the button it started from.) -->
     {#if drag.active}<p class="drop-hint" aria-live="polite">Drop {drag.label} on a mix</p>{/if}
-    <ul class="list">
-      {#if shelf === 'mixes' || drag.active}
+    {#if shelf === 'mixes' || drag.active}
+      <ul class="list">
         {#each library.mixes ?? [] as m (m.id)}
           {@const open = nav.view.kind === 'mix' && nav.view.id === m.id}
           <li>
@@ -52,7 +53,10 @@
             </button>
           </li>
         {/each}
-      {:else}
+      </ul>
+    {/if}
+    {#if shelf !== 'mixes'}
+      <ul class="list" hidden={drag.active}>
         {#each library.albums ?? [] as a (a.id)}
           {@const open = nav.view.kind === 'album' && nav.view.id === a.id}
           {@const playing = player.track?.albumUri === a.uri}
@@ -64,7 +68,6 @@
               onclick={() => go({ kind: 'album', id: a.id })}
               draggable="true"
               ondragstart={(e) => dragRecord(e, a)}
-              ondragend={endDrag}
             >
               <Cover src={a.thumb ?? a.image} title={a.name} class="thumb" />
               <span class="txt">
@@ -74,8 +77,8 @@
             </button>
           </li>
         {/each}
-      {/if}
-    </ul>
+      </ul>
+    {/if}
   </section>
 
   <div class="me">

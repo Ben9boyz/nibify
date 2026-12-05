@@ -1,8 +1,9 @@
 // Dragging songs (one, a selection, or a whole record) onto a mix. While a drag is under way the sidebar shows your
 // mixes, and the one under the pointer lights up. Dropped anywhere else (another app), it's Spotify links.
 import type { Album, Mix } from '@shared/types'
-import type { MenuSong } from './menu.svelte'
-import { addToMix, tracksFor } from './library.svelte'
+import { albumSong, type MenuSong } from './menu.svelte'
+import { tracksFor } from './library.svelte'
+import { putOnMix } from './mixes.svelte'
 import { say } from './toast.svelte'
 
 export interface DragLoad {
@@ -22,11 +23,14 @@ export function startDrag(e: DragEvent, load: DragLoad): void {
   carried = load
   drag.active = true
   drag.label = load.label
+  // However the drag ends, it ends here too: the element it started from may be gone by then (its own dragend never
+  // comes), and a drop anywhere in the window ends it. (Bubbling, so a mix's own drop handler goes first.)
+  addEventListener('dragend', endDrag)
+  addEventListener('drop', endDrag)
   const dt = e.dataTransfer
   if (!dt) return
   dt.effectAllowed = 'copyMove'
   dt.setData('text/plain', load.links.join('\n'))
-  dt.setData('application/x-nibify', load.label)
   const tag = document.createElement('div')
   tag.textContent = load.label
   Object.assign(tag.style, {
@@ -45,6 +49,8 @@ export function startDrag(e: DragEvent, load: DragLoad): void {
 }
 
 export function endDrag(): void {
+  removeEventListener('dragend', endDrag)
+  removeEventListener('drop', endDrag)
   carried = null
   drag.active = false
   drag.over = null
@@ -59,12 +65,7 @@ export async function dropOnMix(mix: Mix): Promise<void> {
   endDrag()
   if (!load) return
   const songs = await load.songs()
-  if (songs.length === 0) return
-  for (const s of songs) {
-    const error = await addToMix(mix.uri, s.uri)
-    if (error) return say(error)
-  }
-  say(songs.length === 1 ? `${songs[0]!.name} added to ${mix.name}` : `${songs.length} songs added to ${mix.name}`)
+  await putOnMix(mix, songs)
 }
 
 /** Props for a mix that takes drops: lights up while something is held over it. */
@@ -87,7 +88,8 @@ export function mixDropTarget(mix: Mix) {
   }
 }
 
-/** Drag a whole record (from the crate or the sidebar): its songs are read when it is dropped. */
+/** Drag a whole record (from the crate or the sidebar): its songs are read when it is dropped. A record Spotify only
+ *  sends part of is not added at all (half a record on a mix would look like the whole of it). */
 export function dragRecord(e: DragEvent, a: Album): void {
   startDrag(e, {
     label: a.name,
@@ -98,7 +100,11 @@ export function dragRecord(e: DragEvent, a: Album): void {
         say(r.error)
         return []
       }
-      return r.value.tracks.map((t) => ({ uri: t.uri, name: t.name, artist: t.artist, artistId: t.artistId, ms: t.ms, image: a.thumb ?? a.image, albumUri: a.uri }))
+      if (!r.value.complete) {
+        say(`Spotify only sent some of ${a.name}'s songs, so none were added. Try again in a moment.`)
+        return []
+      }
+      return r.value.tracks.map((t) => albumSong(t, a))
     },
   })
 }

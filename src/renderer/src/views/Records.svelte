@@ -5,7 +5,7 @@
   import type { Album } from '@shared/types'
   import Icon from '../parts/Icon.svelte'
   import Cover from '../parts/Cover.svelte'
-  import { dragRecord, endDrag } from '../lib/drag.svelte'
+  import { dragRecord } from '../lib/drag.svelte'
   import { go } from '../lib/nav.svelte'
   import { library, loadLibrary } from '../lib/library.svelte'
   import { player, playRecord } from '../lib/player.svelte'
@@ -47,7 +47,7 @@
             <span class="divider" aria-hidden="true"><span>{bin.letter}</span></span>
             {#each bin.albums as a (a.id)}
               <div class="sleeve" class:playing={playingUri === a.uri} onmouseenter={() => (looking = a)} onfocusin={() => (looking = a)} role="presentation">
-                <button class="pull" draggable="true" ondragstart={(e) => dragRecord(e, a)} ondragend={endDrag} onclick={() => go({ kind: 'album', id: a.id })} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}">
+                <button class="pull" draggable="true" ondragstart={(e) => dragRecord(e, a)} onclick={() => go({ kind: 'album', id: a.id })} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}">
                   <Cover src={a.image ?? a.thumb} title={a.name} class="art" />
                   {#if a.year}<span class="year" aria-hidden="true">{shortYear(a.year)}</span>{/if}
                 </button>

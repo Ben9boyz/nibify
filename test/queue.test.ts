@@ -55,6 +55,14 @@ describe('Queue', () => {
       expect(names(q)).toEqual(['1'])
     })
 
+    it('the songs still waiting: everything after the one on its way', () => {
+      const q = new Queue()
+      q.add([song(1), song(2), song(3)])
+      expect(q.waiting().map((i) => i.name)).toEqual(['Song 1', 'Song 2', 'Song 3'])
+      q.sent = { uri: song(1).uri, after: null, at: T0 }
+      expect(q.waiting().map((i) => i.name)).toEqual(['Song 2', 'Song 3'])
+    })
+
     it('a sent song arrives when it plays and is not the song that played when it was sent', () => {
       const q = new Queue()
       q.add([song(1), song(2)])

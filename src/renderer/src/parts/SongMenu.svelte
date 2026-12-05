@@ -5,15 +5,18 @@
   import { tick } from 'svelte'
   import { closeMenu, menu } from '../lib/menu.svelte'
   import { go } from '../lib/nav.svelte'
-  import { firstArtist } from '../lib/format'
-  import { addToMix, albumByUri, setAlbumSaved, yourMixes } from '../lib/library.svelte'
-  import { newMix } from '../lib/mixes.svelte'
+  import { firstArtist, songsLabel } from '../lib/format'
+  import { albumByUri, setAlbumSaved, yourMixes } from '../lib/library.svelte'
+  import { newMix, putOnMix } from '../lib/mixes.svelte'
   import { addToQueue, playNext } from '../lib/queue.svelte'
   import { say } from '../lib/toast.svelte'
 
   let box = $state<HTMLElement>()
-  /** the second panel: "Add to mix ▸" shows your mixes in place of the menu */
-  let panel = $derived<'main' | 'mixes'>(menu.open ? menu.startIn : 'main')
+  /** the second panel: "Add to mix ▸" shows your mixes in place of the menu (each opening starts where it asks) */
+  let panel = $derived.by<'main' | 'mixes'>(() => {
+    void menu.seq
+    return menu.startIn
+  })
   let left = $state(0)
   let top = $state(0)
 
@@ -32,41 +35,26 @@
 
   // one song or several picked together: what the entries say and act on
   const many = $derived(menu.songs.length > 1)
-  const what = $derived(many ? `${menu.songs.length} songs` : (menu.song?.name ?? ''))
-
-  /** add the songs (in order) to a mix; says how it went */
-  async function putOn(mixUri: string, mixName: string): Promise<void> {
-    const songs = [...menu.songs]
-    for (const x of songs) {
-      const error = await addToMix(mixUri, x.uri)
-      if (error) return say(error)
-    }
-    say(`${songs.length > 1 ? `${songs.length} songs` : songs[0]?.name} added to ${mixName}`)
-  }
+  const what = $derived(songsLabel(menu.songs))
 
   // the second panel: your mixes (and a new one), and the way back
   const mixEntries = $derived.by((): Entry[] => {
     if (!menu.song) return []
+    const songs = [...menu.songs] // (what the entries act on, taken now: the menu may open again during a wait)
     return [
       { label: '← Back', stay: true, run: () => openPanel('main') },
       {
         label: 'New mix',
         separated: true,
         run: async () => {
-          const songs = [...menu.songs]
           const m = await newMix()
-          if (!m) return
-          for (const x of songs) {
-            const error = await addToMix(m.uri, x.uri)
-            if (error) return say(error)
-          }
-          say(`${songs.length > 1 ? `${songs.length} songs are` : `${songs[0]?.name} is`} on ${m.name}`)
+          if (m) await putOnMix(m, songs)
         },
       },
       ...yourMixes().map((m, i) => ({
         label: m.name,
         separated: i === 0,
-        run: () => putOn(m.uri, m.name),
+        run: () => putOnMix(m, songs),
       })),
     ]
   })

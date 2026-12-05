@@ -73,8 +73,14 @@ function show(save = false): void {
   }, 500)
 }
 
-/** The queue's songs as plain items (without the keys that tell copies apart). */
-export const queuedItems = (): QueueItem[] => q.items.map((e) => ({ uri: e.uri, name: e.name, artist: e.artist, ms: e.ms, image: e.image, albumUri: e.albumUri }))
+// a queue entry as a plain item (without the key that tells copies apart)
+const plain = (e: QueueEntry): QueueItem => ({ uri: e.uri, name: e.name, artist: e.artist, ms: e.ms, image: e.image, albumUri: e.albumUri })
+
+/** The queue's songs as plain items. */
+export const queuedItems = (): QueueItem[] => q.items.map(plain)
+
+/** The songs still waiting in the queue: not the one already handed to Spotify (that one is as good as played). */
+export const waitingItems = (): QueueItem[] => q.waiting().map(plain)
 
 /** Change the list, then show and save it. */
 function edit(change: (q: Queue) => void, said = ''): void {

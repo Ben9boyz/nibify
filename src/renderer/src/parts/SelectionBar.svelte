@@ -4,6 +4,7 @@
   import { openMenuForMany, type MenuSong } from '../lib/menu.svelte'
   import { addToQueue, playNext } from '../lib/queue.svelte'
   import { say } from '../lib/toast.svelte'
+  import { songsLabel } from '../lib/format'
 
   let { songs, onclear }: { songs: MenuSong[]; onclear: () => void } = $props()
 </script>
@@ -11,8 +12,8 @@
 {#if songs.length > 1}
   <div class="bar" role="toolbar" aria-label="{songs.length} songs picked">
     <span class="count">{songs.length} picked</span>
-    <button onclick={() => (playNext(songs), say(`${songs.length} songs will play next`))}>Play next</button>
-    <button onclick={() => (addToQueue(songs), say(`${songs.length} songs added to the queue`))}>Add to queue</button>
+    <button onclick={() => (playNext(songs), say(`${songsLabel(songs)} will play next`))}>Play next</button>
+    <button onclick={() => (addToQueue(songs), say(`${songsLabel(songs)} added to the queue`))}>Add to queue</button>
     <button onclick={(e) => openMenuForMany(songs, e, 'mixes')}>Add to mix ▸</button>
     <button class="x" onclick={onclear} aria-label="Clear the selection" title="Clear (Esc)"><Icon name="plus" size={16} /></button>
   </div>

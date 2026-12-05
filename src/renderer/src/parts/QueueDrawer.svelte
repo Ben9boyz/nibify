@@ -6,7 +6,7 @@
   import Cover from './Cover.svelte'
   import { player } from '../lib/player.svelte'
   import { albumByUri, mixByUri, tracksFor } from '../lib/library.svelte'
-  import { clearQueue, jumpTo, moveInQueue, queue, queuedItems, removeFromQueue, removeQueued, toggleQueue } from '../lib/queue.svelte'
+  import { clearQueue, jumpTo, moveInQueue, queue, removeFromQueue, removeQueued, toggleQueue, waitingItems } from '../lib/queue.svelte'
   import { burn, burning } from '../lib/mixes.svelte'
   import { clock } from '../lib/format'
   import { menuKey, openMenu, type MenuSong } from '../lib/menu.svelte'
@@ -101,7 +101,9 @@
 
   // Esc closes the open drawer wherever the focus is (a removed button can leave it on the page)
   function onkeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && queue.open && !e.defaultPrevented) toggleQueue(false) // (an open menu takes its own Esc)
+    if (e.key !== 'Escape' || !queue.open || e.defaultPrevented) return // (an open menu takes its own Esc)
+    e.preventDefault() // (so a selection on the page behind stays)
+    toggleQueue(false)
   }
 </script>
 
@@ -149,14 +151,15 @@
       <div class="head">
         <h3>Next in queue</h3>
         <span class="tools">
-          {#if queue.items.length}
-            <button class="clear" onclick={async () => {
-                if (await burn(queuedItems())) toggleQueue(false) // (the new mix is there to be named)
-              }} disabled={burning.active} title="Make the queue into a mix"
+          <!-- (both leave the song on its way alone: Spotify has it already) -->
+          {#if queue.items.length > queue.fixed}
+            <button class="tool" onclick={async () => {
+                if (await burn(waitingItems())) toggleQueue(false) // (the new mix is there to be named)
+              }} disabled={burning.active} title="Make the songs waiting in the queue into a mix"
               >Burn to CD</button
             >
+            <button class="tool" onclick={clearQueue}>Clear</button>
           {/if}
-          {#if queue.items.length > queue.fixed}<button class="clear" onclick={clearQueue}>Clear</button>{/if}
         </span>
       </div>
       {#if burning.active}
@@ -300,8 +303,7 @@
     align-items: baseline;
     justify-content: space-between;
   }
-  .clear {
-    margin-right: 10px;
+  .tool {
     padding: 2px 10px;
     border: 1px solid var(--line);
     border-radius: 999px;
@@ -310,19 +312,16 @@
     color: var(--ink-2);
     cursor: pointer;
   }
-  .clear:hover:not(:disabled) {
+  .tool:hover:not(:disabled) {
     color: var(--ink);
   }
-  .clear:disabled {
+  .tool:disabled {
     opacity: 0.5;
   }
   .tools {
     display: flex;
     gap: 6px;
     margin-right: 10px;
-  }
-  .tools .clear {
-    margin-right: 0;
   }
   /* burning: the disc spins fast, and a laser-red ring fills as the songs go on */
   .burn {

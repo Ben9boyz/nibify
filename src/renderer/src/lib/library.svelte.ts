@@ -78,17 +78,29 @@ export async function renameMix(mixUri: string, name: string): Promise<string | 
   return null
 }
 
-export async function addToMix(mixUri: string, trackUri: string): Promise<string | null> {
-  const r = await window.nibify.addToMix(mixUri, trackUri)
-  if (!r.ok) return r.error
+/** Put songs on a mix, one after another and in order (niben takes one at a time), stopping at the first refusal.
+ *  The mix is read again once, at the end. Returns how many went on, and what went wrong (or null). */
+export async function addSongsToMix(mixUri: string, uris: readonly string[], onEach?: (added: number) => void): Promise<{ added: number; error: string | null }> {
+  let added = 0
+  let error: string | null = null
+  for (const uri of uris) {
+    const r = await window.nibify.addToMix(mixUri, uri)
+    if (!r.ok) {
+      error = r.error
+      break
+    }
+    added += 1
+    onEach?.(added)
+  }
+  if (added === 0) return { added, error }
   mixChanged(mixUri)
   const m = mixByUri(mixUri)
   if (m) {
-    m.count += 1
+    m.count += added
     // a mix's cover is made by Spotify from its first songs: read the library again to pick it up
-    if (!m.image) void loadLibrary()
+    if (!m.image) await loadLibrary()
   }
-  return null
+  return { added, error }
 }
 
 /** Take a song out (every copy of it, as Spotify does); `copies` is how many there were. */

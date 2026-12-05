@@ -274,10 +274,23 @@ try {
   await win.getByRole('option', { name: /Song 3/ }).dblclick()
   await win.waitForTimeout(200)
   check(fake.plays.at(-1)?.uri === 'spotify:playlist:9999999999mixmixmixx' && fake.plays.at(-1)?.track === 'spotify:track:1111111111aaaaaa0003', 'double-click plays the mix from that song')
+  // pick Song 2 and 3, then move Song 1 below them by its grip: the same songs stay picked, and nothing is carried
+  await win.getByRole('option', { name: /Song 2/ }).click()
+  await win.getByRole('option', { name: /Song 3/ }).click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })
   await win.locator('.track').nth(0).hover()
-  await win.locator('.track').nth(0).locator('.grip').dragTo(win.locator('.track').nth(2))
+  const grip = await win.locator('.track').nth(0).locator('.grip').boundingBox()
+  const row2 = await win.locator('.track').nth(2).boundingBox()
+  await win.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await win.mouse.down()
+  await win.mouse.move(grip.x + 10, grip.y + 14, { steps: 4 })
+  const hintWhileMoving = await win.locator('.drop-hint').count()
+  await win.mouse.move(row2.x + 60, row2.y + row2.height / 2, { steps: 8 })
+  await win.mouse.up()
   await win.waitForTimeout(300)
   check(JSON.stringify(fake.mixChanges.at(-1)) === JSON.stringify({ action: 'spotify_playlist_move', playlist: 'spotify:playlist:9999999999mixmixmixx', from: 0, to: 2 }), 'dragging a song by its grip moves it in the mix')
+  check(hintWhileMoving === 0, 'moving a song by its grip carries nothing (the sidebar stays as it is, no copy can land on a mix)')
+  const pickedAfterMove = await win.locator('.track.sel .name').allTextContents()
+  check(pickedAfterMove.join(',') === 'Song 2,Song 3', `picked songs stay picked when they move (${pickedAfterMove.join(', ')})`)
   await win.getByRole('option', { name: /Song 6/ }).click({ button: 'right' })
   await win.waitForTimeout(300)
   check((await win.getByRole('menu').count()) === 1, 'right-clicking a row that is partly out of view keeps its menu open (the row scrolls in)')
@@ -341,6 +354,16 @@ try {
   await win.getByRole('option', { name: /Song 2/ }).focus()
   await win.keyboard.press('Escape')
   check(!(await bar.count()), 'Esc clears the selection')
+  await win.getByRole('option', { name: /Song 1/ }).click()
+  await win.getByRole('option', { name: /Song 2/ }).click({ modifiers: [mod] })
+  await win.evaluate(() => document.activeElement.blur())
+  await win.keyboard.press('Escape')
+  check(!(await bar.count()), 'Esc clears the selection with the focus off the songs too')
+  await win.getByRole('option', { name: /Song 1/ }).click()
+  await win.getByRole('option', { name: /Song 2/ }).click({ modifiers: [mod] })
+  await bar.waitFor()
+  await win.getByRole('heading', { name: /^Side A/ }).click()
+  check(!(await bar.count()), 'a click on empty space clears the selection')
 
   // ── dragging songs and records onto a mix (#8): the sidebar shows your mixes while you carry them ──
   async function carry(source, targetName) {
@@ -363,22 +386,80 @@ try {
   await win.getByText('Song 4 added to Sunday').waitFor()
   check(lit && fake.mixChanges.length === before + 1 && fake.mixChanges.at(-1).uri === 'spotify:track:1111111111aaaaaa0004', 'a song dragged onto a mix in the sidebar goes on it (the mix lights up)')
   check((await win.locator('aside.side .item .name').first().textContent()) === 'Abbey Road', 'after the drop the sidebar shows the records again')
+  const blue = (n) => `spotify:track:1111111111aaaaaa000${n}`
+  await win.getByRole('option', { name: /Song 1/ }).click()
+  await win.getByRole('option', { name: /Song 3/ }).click({ modifiers: [mod] })
+  await win.getByRole('option', { name: /Song 6/ }).click({ modifiers: [mod] })
+  const n1 = fake.mixChanges.length
+  await carry(win.getByRole('option', { name: /Song 3/ }), 'Sunday')
+  await win.getByText('3 songs added to Sunday').waitFor()
+  check(fake.mixChanges.slice(n1).map((c) => c.uri).join(',') === [blue(1), blue(3), blue(6)].join(','), 'dragging a selection onto a mix adds them all, in order')
+  await win.keyboard.press('Escape')
+
+  // a record carried from the sidebar and let go somewhere else: the drag ends there (the sidebar shows records again),
+  // and nothing is left carried for a later drop (a file from the desktop) to add
+  const sideRecord = win.locator('aside.side').getByRole('button', { name: /^Abbey Road/ })
+  const sr = await sideRecord.boundingBox()
+  await win.mouse.move(sr.x + 20, sr.y + sr.height / 2)
+  await win.mouse.down()
+  await win.mouse.move(sr.x + 40, sr.y + sr.height / 2 + 8, { steps: 4 })
+  await win.locator('.drop-hint').waitFor()
+  const page = await win.getByRole('heading', { name: 'Blue', level: 1 }).boundingBox()
+  await win.mouse.move(page.x + 40, page.y + 10, { steps: 8 })
+  await win.mouse.up()
+  await win.waitForTimeout(200)
+  check(!(await win.locator('.drop-hint').count()) && (await win.locator('aside.side .item .name').first().isVisible()), 'a record carried from the sidebar and let go elsewhere: the sidebar goes back to the records')
+  await win.getByRole('navigation', { name: 'Library shelves' }).getByRole('button', { name: 'Mixes' }).click()
+  await win.getByRole('heading', { name: 'Mixes', level: 1 }).waitFor()
+  const n2 = fake.mixChanges.length
+  await win.locator('.grid li').filter({ hasText: 'Sunday' }).evaluate((li) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(['x'], 'song.mp3', { type: 'audio/mpeg' }))
+    li.dispatchEvent(new DragEvent('dragover', { dataTransfer: dt, bubbles: true, cancelable: true }))
+    li.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+  })
+  await win.waitForTimeout(400)
+  check(fake.mixChanges.length === n2, 'a file dropped on a mix afterwards adds nothing')
   await win.getByRole('navigation', { name: 'Library shelves' }).getByRole('button', { name: 'Records' }).click()
   await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
   const n0 = fake.mixChanges.length
   await carry(win.locator('.crate .pull').nth(0), 'Road trip')
   await win.getByText('6 songs added to Road trip').waitFor()
-  check(fake.mixChanges.length === n0 + 6, 'a record dragged from the crate puts all its songs on the mix')
+  const abbey = [1, 2, 3, 4, 5, 6].map((n) => `spotify:track:2222222222bbbbbb000${n}`)
+  check(fake.mixChanges.slice(n0).map((c) => c.uri).join(',') === abbey.join(','), 'a record dragged from the crate puts all its songs on the mix, in order')
+  // a record Spotify only sends part of is not half-added
+  fake.trackTrouble.set('3333333333cccccccccc', 'partial')
+  const n3 = fake.mixChanges.length
+  await carry(win.locator('.crate .pull').nth(2), 'Road trip')
+  await win.getByText("Spotify only sent some of Kind of Blue's songs, so none were added.", { exact: false }).waitFor()
+  check(fake.mixChanges.length === n3, 'a record Spotify only partly sends is not added, and it says so')
+  fake.trackTrouble.delete('3333333333cccccccccc')
 
-  // ── Burn to CD (#10): the queue becomes a mix ──
+  // ── Burn to CD (#10): the songs waiting in the queue become a mix (not the one already handed to Spotify) ──
   await win.locator('.peek').getByRole('button', { name: 'Queue' }).click()
   const qd = win.getByRole('complementary', { name: 'Queue' })
-  const queuedNow = (await qd.locator('.queued .name').allTextContents()).length
+  await emit(win, 2, 178000) // near the end of a song: the first queued song goes to Spotify
+  await win.waitForFunction(() => document.querySelector('.queued .row.fixed'))
+  const waiting = fake.myQueue.slice(1).map((t) => t.uri)
+  const nb = fake.mixChanges.length
   await qd.getByRole('button', { name: 'Burn to CD' }).click()
   await win.getByLabel('Mix name').waitFor()
-  const burned = fake.mixChanges.filter((c) => c.action === 'spotify_playlist_create').at(-1)
-  check(/^Burned \d+ \w+$/.test(burned?.name ?? '') && (await win.getByLabel('Mix name').inputValue()) === burned.name, `Burn to CD makes a mix of the queue (${burned?.name}) and opens it to be named`)
-  check(fake.mixChanges.slice(-queuedNow).every((c) => c.action === 'spotify_playlist_add'), `all ${queuedNow} queued songs are on it, in order`)
+  const burnedNow = fake.mixChanges.slice(nb)
+  const burned = burnedNow[0]
+  check(burned?.action === 'spotify_playlist_create' && /^Burned \d+ \w+$/.test(burned.name) && (await win.getByLabel('Mix name').inputValue()) === burned.name, `Burn to CD makes a mix of the queue (${burned?.name}) and opens it to be named`)
+  check(burnedNow.slice(1).map((c) => c.uri).join(',') === waiting.join(',') && burnedNow.slice(1).every((c) => c.action === 'spotify_playlist_add' && c.playlist === burnedNow.find((x) => x.uri)?.playlist), `the ${waiting.length} waiting songs are on it, in order (not the one already on its way)`)
+  await win.keyboard.press('Escape')
+  // a second burn the same day gets its own name; if Spotify stops taking songs partway, the mix still opens and says so
+  await win.locator('.peek').getByRole('button', { name: 'Queue' }).click()
+  fake.refuseAddsAfter = 2
+  const nf = fake.mixChanges.length
+  await qd.getByRole('button', { name: 'Burn to CD' }).click()
+  await win.getByLabel('Mix name').waitFor()
+  fake.refuseAddsAfter = null
+  const second = fake.mixChanges[nf]
+  check(second?.name === `${burned.name} (2)` && (await win.getByLabel('Mix name').inputValue()) === second.name, `a second burn that day is ${second?.name}, and it opens even though Spotify stopped partway`)
+  await win.getByText(`Only 2 of ${waiting.length} songs went on ${second.name}. Spotify svarte med feil (500).`).waitFor()
+  check(true, 'a burn that stops partway says how many songs are on the mix')
   await win.keyboard.press('Escape')
   await win.getByRole('navigation', { name: 'Library shelves' }).getByRole('button', { name: 'Records' }).click()
   await win.locator('aside.side').getByRole('button', { name: /^Blue/ }).click()

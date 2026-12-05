@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, crateLetter, dayAdded, fileIntoBins, runtime, shortYear } from '../src/renderer/src/lib/format'
+import { clock, crateLetter, dayAdded, fileIntoBins, freshName, runtime, shortYear, songsLabel } from '../src/renderer/src/lib/format'
 
 describe('format', () => {
   it('clock', () => {
@@ -45,5 +45,17 @@ describe('dayAdded', () => {
     expect(dayAdded(now / 1000 - 86400 * 1.2, now)).toBe('yesterday')
     expect(dayAdded(now / 1000 - 86400 * 3.5, now)).toBe('3 days ago')
     expect(dayAdded(Date.parse('2025-01-04T12:00:00Z') / 1000, now)).toBe('4 Jan 2025')
+  })
+})
+
+describe('naming', () => {
+  it('songsLabel: one song by its name, more by how many', () => {
+    expect(songsLabel([{ name: 'Song 4' }])).toBe('Song 4')
+    expect(songsLabel([{ name: 'a' }, { name: 'b' }, { name: 'c' }])).toBe('3 songs')
+  })
+  it('freshName: a name no mix has yet, numbered from (2)', () => {
+    expect(freshName('Burned 5 Dec', ['Sunday'])).toBe('Burned 5 Dec')
+    expect(freshName('Burned 5 Dec', ['Burned 5 Dec'])).toBe('Burned 5 Dec (2)')
+    expect(freshName('Burned 5 Dec', ['Burned 5 Dec', 'Burned 5 Dec (2)'])).toBe('Burned 5 Dec (3)')
   })
 })

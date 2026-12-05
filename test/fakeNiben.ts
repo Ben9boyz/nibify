@@ -67,6 +67,8 @@ export class FakeNiben {
     }
     return this.mixSongs.get(id)!
   }
+  /** after this many more songs are added to playlists, Spotify refuses the rest (as api.php passes it on); null: never */
+  refuseAddsAfter: number | null = null
   /** a niben.no from before playlists could be renamed, trimmed or reordered */
   oldNiben = false
   loginAttempts = 0
@@ -225,6 +227,7 @@ export class FakeNiben {
           const m = this.opts.mixes.find((x) => x.uri === body?.playlist)
           if (m) m.name = String(body?.name)
         } else if (action === 'spotify_playlist_add') {
+          if (this.refuseAddsAfter !== null && this.refuseAddsAfter-- <= 0) return fail('Spotify svarte med feil (500).', 502)
           const song = sampleTracks('1111111111aaaaaaaaaa').find((t) => t.uri === body?.uri)
           if (song) this.mixSongs.set(mixId, [...this.songsOf(mixId), { ...song, album: 'Blue', album_uri: 'spotify:album:1111111111aaaaaaaaaa', img: null, added: Math.floor(Date.now() / 1000) }])
         } else if (action === 'spotify_playlist_remove') {

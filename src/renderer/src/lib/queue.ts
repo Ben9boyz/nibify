@@ -45,6 +45,11 @@ export class Queue {
     return this.sent && this.items[0]?.uri === this.sent.uri ? 1 : 0
   }
 
+  /** The songs still waiting: all but the one on its way (Spotify has that one already). */
+  waiting(): QueueEntry[] {
+    return this.items.slice(this.fixedCount)
+  }
+
   isFixed(index: number): boolean {
     return index < this.fixedCount
   }

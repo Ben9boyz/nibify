@@ -1,7 +1,7 @@
 // The song menu (⋯ or right-click on any song): one at a time, for one song or a few picked together, at a point
 // on screen.
 
-import type { QueueItem } from '@shared/types'
+import type { Album, QueueItem, Track } from '@shared/types'
 
 /** What the menu needs to know about a song, wherever it was opened: a queue item, plus the artist's id. */
 export type MenuSong = QueueItem & { artistId: string | null }
@@ -22,17 +22,20 @@ export const menu = $state({
   extras: [] as MenuExtra[],
   /** open straight on the mixes ("Add to mix ▸" from the selection bar) */
   startIn: 'main' as 'main' | 'mixes',
+  /** goes up on every open (also over one already open), so the menu starts again on the right panel */
+  seq: 0,
 })
 
 let returnTo: HTMLElement | null = null
 
-function show(song: MenuSong, x: number, y: number, from: HTMLElement | null, extras: MenuExtra[], songs: MenuSong[] = [song]): void {
+function show(song: MenuSong, x: number, y: number, from: HTMLElement | null, extras: MenuExtra[], songs: MenuSong[] = [song], startIn: 'main' | 'mixes' = 'main'): void {
   menu.x = x
   menu.y = y
   menu.song = song
   menu.songs = songs
   menu.extras = extras
-  menu.startIn = 'main'
+  menu.startIn = startIn
+  menu.seq += 1
   menu.open = true
   returnTo = from
 }
@@ -84,13 +87,23 @@ export function openMenuForMany(songs: MenuSong[], event: MouseEvent, startIn: '
   event.preventDefault()
   event.stopPropagation()
   const from = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
-  if (event.type === 'contextmenu' || !from) show(songs[0]!, event.clientX, event.clientY, document.activeElement as HTMLElement | null, extras, songs)
+  if (event.type === 'contextmenu' || !from) show(songs[0]!, event.clientX, event.clientY, document.activeElement as HTMLElement | null, extras, songs, startIn)
   else {
     const r = from.getBoundingClientRect()
-    show(songs[0]!, r.left, r.top - 8, from, extras, songs)
+    show(songs[0]!, r.left, r.top - 8, from, extras, songs, startIn)
   }
-  menu.startIn = startIn
 }
 
 /** a song's link on open.spotify.com */
 export const songLink = (s: { uri: string }): string => `https://open.spotify.com/track/${s.uri.split(':')[2] ?? ''}`
+
+/** An album's song as the menu (and a drag) wants it: the album's cover, and its artist when the song has none. */
+export const albumSong = (t: Track, a: Album | undefined): MenuSong => ({
+  uri: t.uri,
+  name: t.name,
+  artist: t.artist,
+  artistId: t.artistId ?? a?.artistId ?? null,
+  ms: t.ms,
+  image: a?.thumb ?? a?.image ?? null,
+  albumUri: a?.uri ?? null,
+})

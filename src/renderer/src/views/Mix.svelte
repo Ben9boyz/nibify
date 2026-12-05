@@ -11,9 +11,9 @@
   import { library, loadLibrary, mixById, moveInMix, removeFromMix, renameMix, tracksFor } from '../lib/library.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { addToQueue } from '../lib/queue.svelte'
-  import { menuKey, openMenu, openMenuForMany, songLink, type MenuExtra, type MenuSong } from '../lib/menu.svelte'
+  import { menuKey, openMenu, songLink, type MenuExtra, type MenuSong } from '../lib/menu.svelte'
   import { picker } from '../lib/picking.svelte'
-  import { endDrag, startDrag } from '../lib/drag.svelte'
+  import { entryKeys } from '../lib/selection'
   import SelectionBar from '../parts/SelectionBar.svelte'
   import { naming } from '../lib/mixes.svelte'
   import { say } from '../lib/toast.svelte'
@@ -23,16 +23,22 @@
   let { id }: { id: string } = $props()
 
   const mix = $derived(mixById(id))
-  let tracks = $state<Track[] | null>(null)
+  /** a song on the mix, with a key telling it apart from another copy of the same song (it keeps that key when it
+   *  moves, so what's picked stays picked) */
+  type Entry = Track & { key: string }
+  const withKeys = (list: Track[]): Entry[] => {
+    const keys = entryKeys(list.map((t) => t.uri))
+    return list.map((t, i) => ({ ...t, key: keys[i]! }))
+  }
+  let tracks = $state<Entry[] | null>(null)
   let complete = $state(true)
   let problem = $state<string | null>(null)
-  const picks = picker(() => tracks ?? [])
 
   async function load(): Promise<void> {
     problem = null
     const r = await tracksFor('playlist', id)
     if (r.ok) {
-      tracks = r.value.tracks
+      tracks = withKeys(r.value.tracks)
       complete = r.value.complete
     } else problem = r.error
   }
@@ -88,6 +94,7 @@
 
   // ── a song as the menu wants it; "Remove from this mix" in your own ──
   const songOf = (t: Track): MenuSong => ({ uri: t.uri, name: t.name, artist: t.artist, artistId: t.artistId, ms: t.ms, image: t.image, albumUri: t.albumUri })
+  const picks = picker({ list: () => tracks ?? [], key: (t) => t.key, song: songOf })
   const extrasFor = (t: Track): MenuExtra[] => (mix?.editable ? [{ label: 'Remove from this mix', run: () => void takeOut(t) }] : [])
 
   async function takeOut(t: Track): Promise<void> {
@@ -119,34 +126,27 @@
     return true
   }
 
-  const pickedSongs = $derived(picks.items().map(songOf))
+  const pickedSongs = $derived(picks.songs())
 
-  /** right-click: the menu for everything picked, if this song is among several picked */
-  function rowMenu(e: MouseEvent, t: Track, i: number): void {
-    picks.press(i)
-    if (picks.size > 1) openMenuForMany(pickedSongs, e)
-    else openMenu(songOf(t), e, extrasFor(t))
+  /** A drag from the grip moves the song within the mix (nothing is carried, so it can't land on a mix as a copy);
+   *  from anywhere else it carries the song (or what's picked) to a mix. */
+  function rowDrag(e: DragEvent, t: Entry, i: number): void {
+    if (!(canMove && gripped === i)) return picks.drag(e, t)
+    dragging = i
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData('text/plain', songLink(t))
+    }
   }
 
-  /** A drag from the grip moves the song within the mix; from anywhere else it carries the song (or what's picked)
-   *  to another mix. Either way it can be dropped on a mix in the sidebar. */
-  function rowDrag(e: DragEvent, t: Track, i: number): void {
-    if (canMove && gripped === i) dragging = i
-    else picks.press(i)
-    const songs = dragging === null && picks.size > 1 ? pickedSongs : [songOf(t)]
-    startDrag(e, { label: songs.length > 1 ? `${songs.length} songs` : t.name, songs: async () => songs, links: songs.map(songLink) })
-  }
-
-  function onrowkey(e: KeyboardEvent, t: Track, i: number): void {
+  function onrowkey(e: KeyboardEvent, t: Entry, i: number): void {
     if (menuKey(songOf(t), e, extrasFor(t))) return
     if (e.key === 'Enter') {
       e.preventDefault()
       playFrom(t)
     } else if (e.key === ' ') {
       e.preventDefault()
-      picks.click(i, e)
-    } else if (e.key === 'Escape' && picks.size) {
-      picks.clear()
+      picks.click(t, e)
     } else if (canMove && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault()
       const to = i + (e.key === 'ArrowUp' ? -1 : 1)
@@ -234,23 +234,23 @@
           <span class="c-n">#</span><span>Title</span><span class="c-album">Album</span><span class="c-added">Date added</span><span class="c-len">⏱</span><span></span>
         </div>
         <ol role="listbox" aria-label="{mix.name}: songs">
-          {#each tracks as t, i (`${t.uri}-${i}`)}
+          {#each tracks as t, i (t.key)}
             {@const now = isPlayingSong(t.uri) && isThis}
             <li
               class="track"
               class:now
-              class:sel={picks.has(i)}
+              class:sel={picks.has(t)}
               class:lifted={dragging === i}
               class:over={over === i && dragging !== i}
               role="option"
-              aria-selected={picks.has(i)}
+              aria-selected={picks.has(t)}
               aria-current={now ? 'true' : undefined}
               tabindex="0"
               draggable="true"
-              onclick={(e) => picks.click(i, e)}
+              onclick={(e) => picks.click(t, e)}
               ondblclick={() => playFrom(t)}
               onkeydown={(e) => onrowkey(e, t, i)}
-              oncontextmenu={(e) => rowMenu(e, t, i)}
+              oncontextmenu={(e) => picks.menu(e, t, extrasFor(t))}
               ondragstart={(e) => rowDrag(e, t, i)}
               ondragover={(e) => {
                 if (dragging === null) return
@@ -261,12 +261,8 @@
                 e.preventDefault()
                 if (dragging !== null) move(dragging, i)
                 dragging = over = gripped = null
-                endDrag()
               }}
-              ondragend={() => {
-                dragging = over = gripped = null
-                endDrag()
-              }}
+              ondragend={() => (dragging = over = gripped = null)}
             >
               <span class="c-n">
                 {#if canMove}<span class="grip" aria-hidden="true" onpointerdown={() => (gripped = i)}>⋮⋮</span>{/if}

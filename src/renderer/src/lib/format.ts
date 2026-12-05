@@ -44,3 +44,15 @@ export function dayAdded(unixSeconds: number, now: number = Date.now()): string 
   if (days < 7) return days === 1 ? 'yesterday' : `${days} days ago`
   return new Date(unixSeconds * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+/** What a few songs are called together: one by its name ("Song 4"), more by how many ("3 songs"). */
+export const songsLabel = (songs: readonly { name: string }[]): string => (songs.length === 1 ? songs[0]!.name : `${songs.length} songs`)
+
+/** `base`, or if a mix is already called that, "base (2)", "base (3)", …: a name none of `taken` has. */
+export function freshName(base: string, taken: readonly string[]): string {
+  const names = new Set(taken)
+  if (!names.has(base)) return base
+  let n = 2
+  while (names.has(`${base} (${n})`)) n++
+  return `${base} (${n})`
+}

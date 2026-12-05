@@ -1,5 +1,7 @@
 // Picking several songs in a list, the way Spotify (and every file browser) does: a click picks one,
 // Ctrl / Cmd-click adds or takes away one, Shift-click picks the run from the last click to here.
+// Songs are picked by key (which entry it is), not by place, so a move, a removal or a reload never leaves the
+// wrong songs picked. Each call gets the list's keys as they are now.
 
 export interface ClickKeys {
   /** Ctrl (Windows) / Cmd (Mac) */
@@ -9,46 +11,54 @@ export interface ClickKeys {
 }
 
 export class Selection {
-  indices = new Set<number>()
+  private keys = new Set<string>()
   /** where the last plain or Ctrl click was: the start of a Shift run */
-  private anchor: number | null = null
+  private anchor: string | null = null
 
-  get size(): number {
-    return this.indices.size
+  has(key: string): boolean {
+    return this.keys.has(key)
   }
 
-  has(i: number): boolean {
-    return this.indices.has(i)
-  }
-
-  click(i: number, keys: ClickKeys = {}): void {
-    if (keys.range && this.anchor !== null) {
-      const [lo, hi] = this.anchor < i ? [this.anchor, i] : [i, this.anchor]
-      const run = Array.from({ length: hi - lo + 1 }, (_, k) => lo + k)
-      this.indices = new Set(keys.toggle ? [...this.indices, ...run] : run)
+  click(key: string, order: readonly string[], keys: ClickKeys = {}): void {
+    const from = this.anchor === null ? -1 : order.indexOf(this.anchor)
+    const to = order.indexOf(key)
+    if (keys.range && from >= 0 && to >= 0) {
+      const run = order.slice(Math.min(from, to), Math.max(from, to) + 1)
+      this.keys = new Set(keys.toggle ? [...this.keys, ...run] : run)
       return
     }
     if (keys.toggle) {
-      const next = new Set(this.indices)
-      if (next.has(i)) next.delete(i)
-      else next.add(i)
-      this.indices = next
-    } else this.indices = new Set([i])
-    this.anchor = i
+      const next = new Set(this.keys)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      this.keys = next
+    } else this.keys = new Set([key])
+    this.anchor = key
   }
 
   /** A press that may become a drag: on a picked song it keeps the whole selection (to drag them all). */
-  press(i: number): void {
-    if (!this.indices.has(i)) this.click(i)
+  press(key: string, order: readonly string[]): void {
+    if (!this.keys.has(key)) this.click(key, order)
   }
 
   clear(): void {
-    this.indices = new Set()
+    this.keys = new Set()
     this.anchor = null
   }
 
-  /** the picked items of `list`, in list order */
-  pick<T>(list: readonly T[]): T[] {
-    return list.filter((_, i) => this.indices.has(i))
+  /** the picked items of `list`, in list order (a picked song no longer in the list is left out) */
+  pick<T>(list: readonly T[], keyOf: (t: T) => string): T[] {
+    return list.filter((t) => this.keys.has(keyOf(t)))
   }
+}
+
+/** Keys for a list's entries: the song's uri, and for a second copy of it "uri#2", and so on. A song keeps its key
+ *  when it moves (unless it moves past another copy of itself). */
+export function entryKeys(uris: readonly string[]): string[] {
+  const seen = new Map<string, number>()
+  return uris.map((u) => {
+    const n = (seen.get(u) ?? 0) + 1
+    seen.set(u, n)
+    return n === 1 ? u : `${u}#${n}`
+  })
 }
