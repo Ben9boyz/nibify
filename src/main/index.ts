@@ -5,9 +5,12 @@ import { app, BrowserWindow, clipboard, components, ipcMain, net, protocol, safe
 import { REPEAT_MODES, type QueueItem, type RepeatMode, type Result } from '@shared/types'
 import { NibenClient } from './niben'
 import { fileStore } from './vault'
+import { coverUrl, fetchCover } from './cover'
 
 const NIBEN_URL = (process.env.NIBEN_URL || 'https://niben.no').replace(/\/+$/, '')
 const RENDERER_DIR = join(__dirname, '../renderer')
+// (tests only: where cover images are asked for instead of Spotify's image host)
+const COVER_ORIGIN = process.env.NIBIFY_COVER_ORIGIN || undefined
 // (tests run each launch in a throw-away profile)
 if (process.env.NIBIFY_USER_DATA) app.setPath('userData', process.env.NIBIFY_USER_DATA)
 
@@ -110,6 +113,10 @@ function bridge(): void {
     if (!isStr(text) || !SONG_LINK.test(text)) return badRequest("That can't be copied.")
     clipboard.writeText(text)
     return { ok: true, value: null }
+  })
+  ipcMain.handle('nibify:cover', (_e, url: unknown) => {
+    const u = coverUrl(url)
+    return u ? fetchCover(u, (input, init) => net.fetch(input, init), COVER_ORIGIN) : badRequest("That isn't a cover.")
   })
   ipcMain.handle('nibify:queueGet', () => client.queueGet())
   ipcMain.handle('nibify:queueSet', (_e, items: unknown) =>

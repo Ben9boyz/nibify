@@ -56,7 +56,7 @@
   const sideProgress = $derived(place ? place.segments.reduce((sum, s) => sum + s.share * s.fill, 0) : null)
 
   // the record is pressed in the cover's colours
-  let palette = $state<Palette>(BLANK_RECORD)
+  let palette = $state.raw<Palette>(BLANK_RECORD)
   $effect(() => {
     const url = player.track?.image
     if (!url) {
@@ -70,6 +70,14 @@
     return () => {
       current = false
     }
+  })
+
+  // the room's glow takes the record's colour while it plays (the draft's setAmb); app.css's amber otherwise
+  $effect(() => {
+    const root = document.documentElement.style
+    if (player.track) root.setProperty('--amb', palette[1])
+    else root.removeProperty('--amb')
+    return () => root.removeProperty('--amb')
   })
 
   // the deck leans after the mouse, 10° at most; not at all when the system asks for less motion
@@ -88,23 +96,36 @@
   $effect(() => {
     const el = stage
     if (!el) return
+    const enter = (): void => measure()
     const move = (e: PointerEvent): void => {
       pointer = { x: e.clientX, y: e.clientY }
     }
     const leave = (): void => {
       pointer = null
     }
+    el.addEventListener('pointerenter', enter)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerleave', leave)
     return () => {
+      el.removeEventListener('pointerenter', enter)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerleave', leave)
     }
   })
-  const tilt: Tilt = $derived.by(() => {
-    const box = deck?.getBoundingClientRect() ?? { left: 0, top: 0, width: 0, height: 0 }
-    return tiltFor(pointer, box, still ? 0 : 10)
+  // where the deck is, measured when it changes size and when the mouse comes in (not on every move)
+  let box = { left: 0, top: 0, width: 0, height: 0 }
+  const measure = (): void => {
+    if (deck) box = deck.getBoundingClientRect()
+  }
+  $effect(() => {
+    const el = deck
+    if (!el) return
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
   })
+  const tilt: Tilt = $derived(tiltFor(pointer, box, still ? 0 : 10))
 
   // dragging the seek bar shows where you'll land; letting go seeks there
   let scrubbing = $state<number | null>(null)
@@ -115,6 +136,16 @@
     scrubbing = null
   })
 
+  /** let go of the seek bar: seek where it was dragged to. Pointer up, cancel, blur and change all end a drag
+      (Chromium fires no change when you let go on the value you started from), and only the first one seeks. */
+  function letGo(): void {
+    if (scrubbing === null) return
+    const ms = scrubbing
+    scrubbing = null
+    seek(ms)
+    now = performance.now()
+  }
+
   const repeatLabel = $derived({ off: 'Repeat: off', context: 'Repeat: the whole record', track: 'Repeat: this song' }[player.repeat])
 
   function leave(): void {
@@ -123,11 +154,11 @@
   }
 </script>
 
-<section class="stage" bind:this={stage} style:--amb={player.track ? palette[1] : undefined}>
+<section class="stage" bind:this={stage}>
   <div class="deck" bind:this={deck} style:--sh="{tilt.sheen}deg">
     <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
       {#if player.track}
-        <div class="slv"><Cover src={player.track.image} title={player.track.album} /></div>
+        <div class="slv"><Cover src={player.track.image} title={player.track.album} cors /></div>
         <div class="tt">
           <Turntable
             image={player.track.image}
@@ -157,7 +188,7 @@
 
       {#if place}
         <div class="segs" role="group" aria-label="Side {place.side.label}" title="Side {place.side.label} of the record">
-          {#each place.segments as seg, i (seg.track.uri)}
+          {#each place.segments as seg, i (i)}
             <button
               aria-current={i === place.index ? 'true' : undefined}
               style:--f={seg.share}
@@ -181,10 +212,10 @@
           aria-valuetext="{clock(shown)} of {clock(player.clock.durationMs)}"
           style:--p="{player.clock.durationMs ? (shown / player.clock.durationMs) * 100 : 0}%"
           oninput={(e) => (scrubbing = Number(e.currentTarget.value))}
-          onchange={(e) => {
-            seek(Number(e.currentTarget.value))
-            scrubbing = null
-          }}
+          onchange={letGo}
+          onpointerup={letGo}
+          onpointercancel={letGo}
+          onblur={letGo}
         />
       </label>
       <div class="times" aria-hidden="true"><span>{clock(shown)}</span><span>{clock(player.clock.durationMs)}</span></div>

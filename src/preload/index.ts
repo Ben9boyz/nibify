@@ -17,6 +17,7 @@ const api: NibifyApi = {
   play: (uri, deviceId, trackUri) => ipcRenderer.invoke('nibify:play', uri, deviceId, trackUri),
   setAlbumSaved: (albumUri, saved) => ipcRenderer.invoke('nibify:setAlbumSaved', albumUri, saved),
   copyText: (text) => ipcRenderer.invoke('nibify:copyText', text),
+  cover: (url) => ipcRenderer.invoke('nibify:cover', url),
   queueGet: () => ipcRenderer.invoke('nibify:queueGet'),
   queueSet: (items) => ipcRenderer.invoke('nibify:queueSet', items),
   queueSend: (trackUri, after) => ipcRenderer.invoke('nibify:queueSend', trackUri, after),

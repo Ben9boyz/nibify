@@ -130,6 +130,8 @@ export interface NibifyApi {
   setAlbumSaved(albumUri: string, saved: boolean): Promise<Result<null>>
   /** Puts text on the system clipboard. */
   copyText(text: string): Promise<Result<null>>
+  /** A cover's bytes from Spotify's image host (https://*.scdn.co only), for when the window can't read it itself. */
+  cover(url: string): Promise<Result<{ type: string; bytes: Uint8Array }>>
   /** Hands one song to Spotify's own queue, once: `after` is the song playing now. `already` = another device beat us to it. */
   queueSend(trackUri: string, after: string): Promise<Result<{ already: boolean }>>
   setShuffle(on: boolean): Promise<Result<null>>

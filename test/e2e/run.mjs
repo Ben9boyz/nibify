@@ -12,8 +12,10 @@ import { FakeNiben, sampleAlbums } from '../fakeNiben.ts'
 
 const DEVICE = 'e2edevice0000000000000001'
 const COVER = 'https://i.scdn.co/image/e2e-red-cover'
-// an 8×8 cover: mostly brick red, a cream band across it
-const COVER_PNG = (() => {
+// a cover the image host lets the window read (CORS), and one it doesn't: the main process fetches that one
+const NOCORS_COVER = 'https://i.scdn.co/image/e2e-nocors-cover'
+// an 8×8 cover: mostly one colour, a cream band across it
+const png = (rgb) => {
   const chunk = (type, data) => {
     const len = Buffer.alloc(4)
     len.writeUInt32BE(data.length)
@@ -27,9 +29,12 @@ const COVER_PNG = (() => {
   ihdr.writeUInt32BE(8, 4)
   ihdr.set([8, 2, 0, 0, 0], 8)
   const rows = []
-  for (let y = 0; y < 8; y++) rows.push(0, ...Array.from({ length: 8 }, () => (y === 5 ? [236, 226, 206] : [178, 52, 40])).flat())
+  for (let y = 0; y < 8; y++) rows.push(0, ...Array.from({ length: 8 }, () => (y === 5 ? [236, 226, 206] : rgb)).flat())
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(Buffer.from(rows))), chunk('IEND', Buffer.alloc(0))])
-})()
+}
+const COVER_PNG = png([178, 52, 40]) // brick red
+const NOCORS_PNG = png([40, 70, 170]) // blue
+let coverFetches = 0
 const FAKE_SDK = `
   window.Spotify = { Player: class {
     constructor(o) { this.o = o; this.l = {}; this.calls = []; window.__fakePlayer = this }
@@ -44,6 +49,11 @@ const FAKE_SDK = `
 const fake = new FakeNiben({ albums: sampleAlbums })
 const server = createServer(async (req, res) => {
   const chunks = []
+  // (the main process asks here for covers, in place of Spotify's image host: NIBIFY_COVER_ORIGIN)
+  if (req.url === '/image/e2e-nocors-cover') {
+    coverFetches++
+    return res.writeHead(200, { 'content-type': 'image/png' }).end(NOCORS_PNG)
+  }
   for await (const c of req) chunks.push(c)
   const body = chunks.length ? Buffer.concat(chunks) : undefined
   const r = await fake.handle(`http://127.0.0.1${req.url}`, { method: req.method, headers: req.headers, body })
@@ -59,7 +69,7 @@ const profile = mkdtempSync(join(tmpdir(), 'nibify-e2e-'))
 const shots = new URL('./shots/', import.meta.url).pathname
 mkdirSync(shots, { recursive: true })
 
-const env = { ...process.env, NIBEN_URL, NIBIFY_USER_DATA: profile }
+const env = { ...process.env, NIBEN_URL, NIBIFY_USER_DATA: profile, NIBIFY_COVER_ORIGIN: NIBEN_URL }
 delete env.NODE_OPTIONS
 delete env.ELECTRON_RENDERER_URL
 
@@ -69,7 +79,11 @@ async function launch() {
   await win.route('https://sdk.scdn.co/**', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_SDK }))
   // a cover on Spotify's image host, which allows reading its pixels (as i.scdn.co does)
   await win.route(COVER, (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: COVER_PNG }))
-  win.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  // (CORS for some other site only: the window can't read its pixels. Playwright adds an allow-all header
+  // when there is none, so this one names another origin.)
+  await win.route(NOCORS_COVER, (route) => route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': 'https://elsewhere.example' }, body: NOCORS_PNG }))
+  // (the browser's own note that the no-CORS cover was refused is expected; nothing else is)
+  win.on('console', (m) => { if (m.type() === 'error' && !(m.text() + m.location().url).includes('e2e-nocors-cover')) errors.push(m.text()) })
   win.on('pageerror', (e) => errors.push(String(e)))
   win.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) fetchedFonts.push(r.url()) })
   await win.setViewportSize({ width: 1000, height: 700 }).catch(() => {})
@@ -235,6 +249,16 @@ try {
   await win.mouse.move(deckBox.x + deckBox.width * 0.6, deckBox.y + deckBox.height * 0.55)
   await win.waitForTimeout(800)
   await win.screenshot({ path: join(shots, '6b-listening-coloured.png') })
+  // a cover whose host sends no CORS header: the main process fetches it and the colours still come through
+  const red = v[1]
+  await emit(win, 4, 30000, 184000, NOCORS_COVER)
+  await win.waitForFunction((was) => document.querySelector('.vy')?.style.getPropertyValue('--v1') !== was, red, { timeout: 5000 })
+  const vb = await win.locator('.vy').evaluate((el) => el.style.getPropertyValue('--v1'))
+  const [rb, gb, bb] = [1, 3, 5].map((i) => parseInt(vb.slice(i, i + 2), 16))
+  check(bb > rb + 40 && bb > gb && coverFetches === 1, `a cover the window can't read is fetched by the main process, and its colours still come through (${vb}, ${coverFetches} fetch)`)
+  const sleeveShows = await win.locator('.slv img').evaluate((el) => el.complete && el.naturalWidth > 0)
+  check(sleeveShows, 'that cover still shows on the sleeve')
+  check((await win.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--amb').trim())) === vb, `the room's glow takes the record's colour (${vb})`)
 
   // nothing on the turntable: the draft's empty platter
   await win.evaluate(() => window.__fakePlayer.l.player_state_changed({ paused: true, position: 0, duration: 0, shuffle: false, repeat_mode: 0, context: { uri: null }, track_window: { current_track: null, next_tracks: [] } }))
@@ -260,6 +284,13 @@ try {
   const lcalls = await win.evaluate(() => window.__fakePlayer.calls)
   check(fake.controls.at(-1)?.op === 'seek' && fake.controls.at(-1)?.ms === 60000 && lcalls.includes('volume:0.3'), `seeking goes through niben, the volume to the in-app player (${lcalls.join(',')})`)
   check((await win.getByLabel('Position in the song').getAttribute('aria-valuetext')) === '1:00 of 3:04', 'the seek bar reads as a time, not milliseconds')
+  // let go of the seek bar with no change event (Chromium sends none when you let go where you started): it still seeks, and doesn't freeze
+  await win.getByLabel('Position in the song').evaluate((el) => { el.value = '90000'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })) })
+  await win.waitForTimeout(200)
+  check(fake.controls.at(-1)?.op === 'seek' && fake.controls.at(-1)?.ms === 90000, 'letting go of the seek bar seeks, even with no change event')
+  await emit(win, 4, 120000)
+  await win.waitForTimeout(100)
+  check((await win.getByLabel('Position in the song').getAttribute('aria-valuetext')) === '2:00 of 3:04', 'after letting go the seek bar follows the song again')
 
   // a listening lock set on niben holds here too
   fake.lockedUntil = Date.now() / 1000 + 600

@@ -59,11 +59,11 @@
     <div class="shd"></div>
     <div class="rec">
       <div class="spin">
-        {#if !blank}<div class="art"><Cover src={image} {title} /></div>{/if}
+        {#if !blank}<div class="art"><Cover src={image} {title} cors /></div>{/if}
         <div class="tint"></div>
         <div class="grv"></div>
         <div class="lbl">
-          {#if !blank}<div class="lart"><Cover src={image} {title} /></div>{/if}
+          {#if !blank}<div class="lart"><Cover src={image} {title} cors /></div>{/if}
           {#if text}
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <defs><path id="{id}p" d="M50 50 m-34 0 a34 34 0 1 1 68 0 a34 34 0 1 1 -68 0" /></defs>
