@@ -519,7 +519,7 @@ try {
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
 
   // ── relaunch: still logged in, back on the album ──
-  await win.evaluate(() => localStorage.setItem('nibify:listening', 'intentional')) // (Tune the room, #16, sets this)
+  await win.evaluate(() => localStorage.setItem('nibify:listening:kari', 'intentional')) // (Tune the room, #16, sets this)
   await app.close()
   ;({ app, win } = await launch())
   await win.getByRole('heading', { name: 'Blue', level: 1 }).waitFor()
@@ -601,6 +601,17 @@ try {
   await win.getByRole('button', { name: 'Sit in the quiet' }).click()
   await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
   check(fake.plays.length === playsBefore, '"Sit in the quiet" goes to Records, and still nothing plays')
+
+  // a song queued in the record's last seconds: when the record runs out, it plays (no end page, no silence)
+  await emit(win, 6, 182000)
+  await win.waitForTimeout(300)
+  fake.myQueue = [{ uri: 'spotify:track:3333333333cccccc0001', name: 'Song 1', artist: 'Someone', ms: 181000 }]
+  await win.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await win.waitForTimeout(400)
+  const nextsBefore = fake.controls.filter((c) => c.op === 'next').length
+  await emit(win, 6, 0, 184000, { paused: true })
+  await win.waitForTimeout(800)
+  check(fake.enqueued.at(-1) === 'spotify:track:3333333333cccccc0001' && fake.controls.filter((c) => c.op === 'next').length === nextsBefore + 1 && (await win.getByRole('heading', { name: 'Records', level: 1 }).count()) === 1, 'a song still queued when the record runs out is handed over and played, instead of the end page')
 
   await win.getByRole('button', { name: 'Log out' }).click()
   await win.getByRole('button', { name: 'Log in' }).waitFor()

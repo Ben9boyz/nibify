@@ -18,19 +18,97 @@ export interface Report {
   at: number
 }
 
-/** How close to its end the last song must have got for a stop at 0 to be the record ending. */
+/** How close to its end the last song must have got for a stop at 0 to be the record ending, and how late after
+ *  that the stop may still come. */
 export const END_SLACK_MS = 4000
+/** A stop paused this close to the end of the song (rather than back at 0) is the end as well. */
+export const END_AT_MS = 1500
+/** How long after Next on the last song a stop still counts as the record ending. */
+export const SKIP_WAIT_MS = 10_000
 
-/** Did the record (album or mix, or a song on its own: no context) just run out? `before` is the report before `now`. `skippedLast`: Next was
- *  pressed on the last song, which ends the record as well. */
-export function hasEnded(before: Report | null, now: Report, opts: { skippedLast?: boolean } = {}): boolean {
+/** Did the record (album or mix, or a song on its own: no context) just run out? `before` is the last report
+ *  that had it playing. `skippedAt`: when Next was pressed on the last song, which ends the record as well. */
+export function hasEnded(before: Report | null, now: Report, opts: { skippedAt?: number | null } = {}): boolean {
   if (!before || before.paused || !before.track) return false
   if (before.nextUris.length > 0 || before.repeat !== 'off') return false
-  if (!now.paused || now.positionMs !== 0) return false
+  if (!now.paused) return false
   if (now.context && now.context !== before.context) return false
-  if (opts.skippedLast) return true
-  const reached = before.positionMs + (now.at - before.at)
-  return before.durationMs > 0 && reached >= before.durationMs - END_SLACK_MS
+  const elapsed = now.at - before.at
+  if (elapsed < 0) return false
+  const skippedAt = opts.skippedAt ?? null
+  if (skippedAt !== null && now.at - skippedAt <= SKIP_WAIT_MS && now.positionMs === 0) return true
+  const remaining = before.durationMs - before.positionMs
+  // (a stop long after the song should have ended is something else: played on another device, a sleep)
+  if (before.durationMs <= 0 || elapsed > remaining + END_SLACK_MS) return false
+  if (now.positionMs === 0) return elapsed >= remaining - END_SLACK_MS
+  return now.track === before.track && now.positionMs >= before.durationMs - END_AT_MS
+}
+
+export interface Ended {
+  context: string | null
+  skips: number
+}
+
+/** The bookkeeping between Spotify's reports: the last one that had a song playing, the record playing and how
+ *  many of its songs were skipped, and a Next pressed on the last song. */
+export class EndWatch {
+  private playing: Report | null = null
+  private run = { context: null as string | null, skips: 0 }
+  private skippedAt: number | null = null
+
+  get skips(): number {
+    return this.run.skips
+  }
+
+  /** A report from Spotify. Returns what ended, once, when the record ran out. */
+  report(now: Report): Ended | null {
+    if (this.skippedAt !== null && now.at - this.skippedAt > SKIP_WAIT_MS) this.skippedAt = null
+    if (now.context && now.context !== this.run.context) this.run = { context: now.context, skips: 0 }
+    if (hasEnded(this.playing, now, { skippedAt: this.skippedAt })) {
+      const ended = { context: this.playing!.context, skips: this.run.skips }
+      // (done: playing the same record again starts its count afresh)
+      this.playing = null
+      this.run = { context: null, skips: 0 }
+      this.skippedAt = null
+      return ended
+    }
+    if (!now.paused && now.track) {
+      if (this.skippedAt !== null && now.track !== this.playing?.track) this.skippedAt = null // (it went on after all)
+      this.playing = now
+    }
+    return null
+  }
+
+  /** Next was pressed. Returns the undo, for when Spotify refused it. */
+  nextPressed(at: number, positionMs: number, durationMs: number, o: { last: boolean; fromQueue: boolean }): () => void {
+    const run = this.run
+    const skip = !o.fromQueue && countsAsSkip(positionMs, durationMs)
+    if (skip) run.skips++
+    if (o.last) this.skippedAt = at
+    return () => {
+      if (skip) run.skips = Math.max(0, run.skips - 1)
+      if (o.last && this.skippedAt === at) this.skippedAt = null
+    }
+  }
+
+  /** The player went away (another device took over, Spotify sent no state): what it said last no longer holds. */
+  lost(): void {
+    this.playing = null
+    this.skippedAt = null
+  }
+}
+
+export type AfterEnd = { do: 'carry-on' } | { do: 'note'; text: string } | { do: 'page'; kind: 'record' | 'CD'; source: 'album' | 'playlist'; id: string }
+
+/** What follows when Spotify ran out: a queued song plays, a song on its own or Free listening get a note,
+ *  Intentional listening gets the end page. */
+export function afterEnd(context: string | null, queued: number, mode: 'free' | 'intentional'): AfterEnd {
+  if (queued > 0) return { do: 'carry-on' }
+  const [, type, id] = context?.split(':') ?? []
+  if (!id || (type !== 'album' && type !== 'playlist')) return { do: 'note', text: 'That was it. Nothing else is queued.' }
+  const kind = type === 'playlist' ? 'CD' : 'record'
+  if (mode !== 'intentional') return { do: 'note', text: `That was the whole ${kind}. Nothing plays next unless you choose it.` }
+  return { do: 'page', kind, source: type, id }
 }
 
 /** Next pressed before half the song counts as a skip. */

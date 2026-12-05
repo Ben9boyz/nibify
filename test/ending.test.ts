@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { END_SLACK_MS, countsAsSkip, endLine, hasEnded, pickThree, upNext, type Report } from '../src/renderer/src/lib/ending'
+import { END_SLACK_MS, EndWatch, SKIP_WAIT_MS, afterEnd, countsAsSkip, endLine, hasEnded, pickThree, upNext, type Report } from '../src/renderer/src/lib/ending'
 import type { Album } from '@shared/types'
 
 const BLUE = 'spotify:album:blue'
@@ -64,7 +64,90 @@ describe('hasEnded: the record ran out (end of context, paused at 0)', () => {
   })
 
   it('Next on the last song ends the record too', () => {
-    expect(hasEnded(report({ positionMs: 20_000 }), stopped({ at: 1100 }), { skippedLast: true })).toBe(true)
+    expect(hasEnded(report({ positionMs: 20_000 }), stopped({ at: 1100 }), { skippedAt: 1050 })).toBe(true)
+  })
+
+  it('a skip long ago does not end it', () => {
+    expect(hasEnded(report({ positionMs: 20_000 }), stopped({ at: 1100 + SKIP_WAIT_MS + 1 }), { skippedAt: 1050 })).toBe(false)
+  })
+
+  it('not long after the song should have ended (played elsewhere, the computer slept)', () => {
+    // 10 s were left; the stop comes an hour later
+    expect(hasEnded(report(), stopped({ at: 1000 + 3_600_000 }))).toBe(false)
+    expect(hasEnded(report(), stopped({ at: 1000 + 10_000 + END_SLACK_MS + 1 }))).toBe(false)
+  })
+
+  it('a stop paused at the very end of the same song counts too', () => {
+    expect(hasEnded(report(), stopped({ positionMs: 179_800 }))).toBe(true)
+    expect(hasEnded(report(), stopped({ positionMs: 179_800, track: song(1) }))).toBe(false)
+  })
+})
+
+const playing = (n: number, positionMs: number, at: number, over: Partial<Report> = {}) => report({ track: song(n), positionMs, at, nextUris: n < 6 ? [song(n + 1)] : [], ...over })
+
+describe('EndWatch: watching Spotify for the end, counting skips', () => {
+  it('compares against the last playing report, not an in-between paused one', () => {
+    const w = new EndWatch()
+    expect(w.report(playing(6, 170_000, 1000))).toBeNull()
+    expect(w.report(report({ paused: true, positionMs: 175_000, at: 6000 }))).toBeNull()
+    expect(w.report(stopped({ at: 11_000 }))?.context).toBe(BLUE)
+  })
+
+  it('ends once, then starts over: playing the same record again counts its skips afresh', () => {
+    const w = new EndWatch()
+    w.report(playing(1, 10_000, 0))
+    w.nextPressed(0, 10_000, 180_000, { last: false, fromQueue: false })
+    w.report(playing(6, 170_000, 1000))
+    expect(w.report(stopped())?.skips).toBe(1)
+    expect(w.report(stopped({ at: 12_000 }))).toBeNull()
+    w.report(playing(1, 0, 20_000))
+    expect(w.skips).toBe(0)
+  })
+
+  it('Next on the last song: an in-between report does not lose it', () => {
+    const w = new EndWatch()
+    w.report(playing(6, 20_000, 1000))
+    w.nextPressed(1100, 20_000, 180_000, { last: true, fromQueue: false })
+    expect(w.report(report({ positionMs: 20_100, at: 1200 }))).toBeNull()
+    expect(w.report(stopped({ at: 1500 }))?.skips).toBe(1)
+  })
+
+  it('a refused Next takes its skip back', () => {
+    const w = new EndWatch()
+    w.report(playing(2, 10_000, 0))
+    const undo = w.nextPressed(0, 10_000, 180_000, { last: false, fromQueue: false })
+    expect(w.skips).toBe(1)
+    undo()
+    expect(w.skips).toBe(0)
+  })
+
+  it('skipping a song from the queue is not a skip on the record', () => {
+    const w = new EndWatch()
+    w.report(playing(2, 10_000, 0))
+    w.nextPressed(0, 10_000, 180_000, { last: false, fromQueue: true })
+    expect(w.skips).toBe(0)
+  })
+
+  it('losing the player (another device took over, no state) forgets the last report', () => {
+    const w = new EndWatch()
+    w.report(playing(6, 178_000, 1000))
+    w.lost()
+    expect(w.report(stopped({ at: 3000 }))).toBeNull()
+  })
+})
+
+describe('afterEnd: what happens when it ran out', () => {
+  it('something queued: carry on with it', () => {
+    expect(afterEnd(BLUE, 1, 'intentional')).toEqual({ do: 'carry-on' })
+  })
+  it('a song on its own: a note', () => {
+    expect(afterEnd(null, 0, 'intentional')).toEqual({ do: 'note', text: 'That was it. Nothing else is queued.' })
+  })
+  it('Free listening: a note', () => {
+    expect(afterEnd('spotify:playlist:p1', 0, 'free')).toEqual({ do: 'note', text: 'That was the whole CD. Nothing plays next unless you choose it.' })
+  })
+  it('Intentional listening: the end page', () => {
+    expect(afterEnd('spotify:album:a1', 0, 'intentional')).toEqual({ do: 'page', kind: 'record', source: 'album', id: 'a1' })
   })
 })
 

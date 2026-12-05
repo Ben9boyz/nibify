@@ -5,7 +5,7 @@
 import { untrack } from 'svelte'
 import type { Album, QueueItem, Track } from '@shared/types'
 import { Queue, type QueueEntry, type Sent } from './queue'
-import { player, positionNow, nextTrack as spotifyNext, type NowPlaying } from './player.svelte'
+import { player, positionNow, nextTrack as spotifyNext, togglePlay, type NowPlaying } from './player.svelte'
 import { say } from './toast.svelte'
 
 /** how long before a song ends the next queued song is handed to Spotify */
@@ -133,6 +133,18 @@ export async function next(): Promise<boolean> {
   return spotifyNext()
 }
 
+/** The record ran out while songs were still queued (one queued in its last seconds, or a hand-off held back after
+ *  a refusal): hand the first one over now, then go on to it. */
+export async function carryOn(): Promise<void> {
+  if (q.items.length === 0) return
+  retryAt = 0 // (this is the moment it's needed: try now)
+  if (!(await sendNext())) return
+  if (!(await spotifyNext()) && player.paused) togglePlay()
+}
+
+/** Is the song playing one that came from the queue (not from the record)? */
+export const playingQueued = (): boolean => player.track !== null && playingFromQueue === player.track.uri
+
 /** Play a queued song now. Nothing changes until Spotify has it; then the songs before it leave the queue. */
 export async function jumpTo(index: number): Promise<void> {
   if (!q.canJump(index)) {
@@ -168,6 +180,8 @@ export function toggleQueue(open = !queue.open): void {
 // ── the driver: runs while someone is logged in ──
 
 let lastTrack: NowPlaying | null = null
+/** the song that arrived from the queue and is playing */
+let playingFromQueue: string | null = null
 
 function drive(): void {
   const t = player.track
@@ -181,7 +195,12 @@ function drive(): void {
   }
   const now = Date.now()
   const pos = t ? positionNow(performance.now()) : 0
-  if (q.observe(t?.uri ?? null, pos, now) || (t?.listedUri && q.observe(t.listedUri, pos, now))) show(true)
+  const sent = q.sent?.uri
+  if (q.observe(t?.uri ?? null, pos, now) || (t?.listedUri && q.observe(t.listedUri, pos, now))) {
+    if (t && !q.sent && (sent === t.uri || sent === t.listedUri)) playingFromQueue = t.uri
+    show(true)
+  }
+  if (t?.uri !== playingFromQueue) playingFromQueue = null
   if (!t || player.paused || player.clock.durationMs <= 0 || q.items.length === 0) return
   if (player.clock.durationMs - pos <= LEAD_MS) void sendNext()
 }
@@ -233,6 +252,7 @@ export function resetQueue(): void {
   sending = null
   retryAt = 0
   lastTrack = null
+  playingFromQueue = null
   queue.played = []
   queue.open = false
   queue.error = null

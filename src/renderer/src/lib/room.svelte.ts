@@ -1,24 +1,18 @@
-// How you're listening: Free (the default) or Intentional. Kept on this computer. Tune the room (#16) is where
-// it is switched; until then it only changes when something sets `nibify:listening` here.
-export type ListeningMode = 'free' | 'intentional'
+// How you're listening: Free (the default) or Intentional, per account (lib/room.ts). Tune the room (#16) is
+// where it is switched; read again at login and logout.
+import { readMode, writeMode, type ListeningMode } from './room'
 
-const KEY = 'nibify:listening'
+let username: string | null = null
 
-function saved(): ListeningMode {
-  try {
-    return localStorage.getItem(KEY) === 'intentional' ? 'intentional' : 'free'
-  } catch {
-    return 'free'
-  }
+export const room = $state({ mode: 'free' as ListeningMode })
+
+/** Login (with the account) and logout (null). */
+export function loadRoom(account: string | null): void {
+  username = account
+  room.mode = readMode(localStorage, account)
 }
-
-export const room = $state({ mode: saved() })
 
 export function setListeningMode(mode: ListeningMode): void {
   room.mode = mode
-  try {
-    localStorage.setItem(KEY, mode)
-  } catch {
-    // (no storage: it just won't be remembered)
-  }
+  if (username !== null) writeMode(localStorage, username, mode)
 }

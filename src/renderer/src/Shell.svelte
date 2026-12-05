@@ -18,7 +18,8 @@
   import MixesView from './views/Mixes.svelte'
   import MixView from './views/Mix.svelte'
   import End from './views/End.svelte'
-  import { resetEnding, startEnding } from './lib/ending.svelte'
+  import { startEnding } from './lib/ending.svelte'
+  import { loadRoom } from './lib/room.svelte'
   import { resetQueue, startQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
@@ -30,6 +31,8 @@
   /** the listening view takes the whole window: no sidebar, no chips, no corner card */
   const listening = $derived(nav.view.kind === 'now')
 
+  // how this account listens (Free / Intentional)
+  $effect.pre(() => loadRoom(account.username))
   void loadLibrary()
   void startPlayer()
   const stopQueue = startQueue()
@@ -45,7 +48,7 @@
     forgetLibrary()
     resetNav()
     resetQueue()
-    resetEnding()
+    loadRoom(null)
     await window.nibify.logout()
     onlogout()
   }
