@@ -10,8 +10,9 @@ export type View =
   | { kind: 'mix'; id: string }
   | { kind: 'artist'; id: string | null; name: string }
   | { kind: 'now' }
+  | { kind: 'search' }
 
-const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now'])
+const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now', 'search'])
 const LIMIT = 100
 
 export type Shelf = 'records' | 'mixes' | 'artists'
@@ -20,9 +21,9 @@ export const SHELVES: { kind: Shelf; label: string }[] = [
   { kind: 'mixes', label: 'Mixes' },
   { kind: 'artists', label: 'Artists' },
 ]
-/** The library shelf a view belongs to (an open album sits on Records). */
+/** The library shelf a view belongs to (an open album sits on Records; search shows the records beside it). */
 export const shelfOf = (view: View): Shelf =>
-  view.kind === 'album' || view.kind === 'now' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
+  view.kind === 'album' || view.kind === 'now' || view.kind === 'search' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
 
 export interface HistorySnapshot {
   stack: View[]

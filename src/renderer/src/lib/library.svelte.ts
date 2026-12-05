@@ -9,11 +9,25 @@ export const library = $state({
   mixChanged: {} as Record<string, number>,
   error: null as string | null,
   code: null as ErrorCode | null,
+  /** albums saved since login (by uri): Records flags them "new" until they're opened from there */
+  fresh: [] as string[],
 })
 
 // plain caches of requests, not state anything renders from
 /* eslint-disable svelte/prefer-svelte-reactivity */
 const tracks = new Map<string, Promise<Result<TrackList>>>()
+// albums and mixes search has shown, by id: their pages open from these when they aren't in the library
+const foundAlbums = new Map<string, Album>()
+const foundMixes = new Map<string, Mix>()
+
+/** Search found these: their pages can open even though they aren't yours. */
+export function rememberFound(albums: readonly Album[], mixes: readonly Mix[]): void {
+  for (const a of albums) foundAlbums.set(a.id, a)
+  for (const m of mixes) foundMixes.set(m.id, m)
+}
+/** An album search found (not necessarily in the library). */
+export const foundAlbum = (id: string): Album | undefined => foundAlbums.get(id)
+export const foundMix = (id: string): Mix | undefined => foundMixes.get(id)
 
 export async function loadLibrary(): Promise<void> {
   library.error = null
@@ -141,7 +155,11 @@ export async function setAlbumSaved(albumUri: string, saved: boolean): Promise<s
     library.albums = before
     return r.error
   }
-  if (!saved) return null
+  if (!saved) {
+    seenFresh(albumUri)
+    return null
+  }
+  if (!library.fresh.includes(albumUri)) library.fresh = [...library.fresh, albumUri]
   await loadLibrary()
   // (Spotify can be slow to list a new album, or busy: then keep what we had rather than an empty shelf)
   if (!library.albums || (library.albums.length === 0 && before && before.length > 0)) {
@@ -153,11 +171,19 @@ export async function setAlbumSaved(albumUri: string, saved: boolean): Promise<s
   return null
 }
 
+/** A new album was looked at: it isn't new any more. */
+export function seenFresh(albumUri: string): void {
+  if (library.fresh.includes(albumUri)) library.fresh = library.fresh.filter((u) => u !== albumUri)
+}
+
 export function forgetLibrary(): void {
   library.albums = null
   library.mixes = null
   library.mixChanged = {}
   library.error = null
   library.code = null
+  library.fresh = []
   tracks.clear()
+  foundAlbums.clear()
+  foundMixes.clear()
 }

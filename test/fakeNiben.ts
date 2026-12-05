@@ -25,6 +25,14 @@ export interface FakeMix {
   count: number
 }
 
+/** What "all of Spotify" holds for spotify_search, in api.php's own shapes. */
+export interface FakeCatalog {
+  albums: FakeAlbum[]
+  tracks: Record<string, unknown>[]
+  artists: { id: string; name: string; image: string | null }[]
+  playlists: FakeMix[]
+}
+
 export interface FakeNibenOptions {
   ownerPassword?: string
   users?: Record<string, string>
@@ -35,6 +43,8 @@ export interface FakeNibenOptions {
   ownerAlbums?: FakeAlbum[]
   spotifyConnected?: boolean
   streaming?: boolean
+  /** everything spotify_search can find */
+  catalog?: FakeCatalog
 }
 
 interface Session {
@@ -72,6 +82,8 @@ export class FakeNiben {
   /** a niben.no from before playlists could be renamed, trimmed or reordered */
   oldNiben = false
   loginAttempts = 0
+  /** query → how long spotify_search takes to answer it (ms), to test answers arriving out of order */
+  readonly searchDelay = new Map<string, number>()
   private next = 1
   private opts: Required<FakeNibenOptions>
 
@@ -84,6 +96,7 @@ export class FakeNiben {
       ownerAlbums: [{ id: '0000000000ownerowner', uri: 'spotify:album:0000000000ownerowner', name: "The owner's record", artist: 'Owner', year: '2000', image: null, thumb: null }],
       spotifyConnected: true,
       streaming: true,
+      catalog: sampleCatalog,
       ...opts,
     }
     this.opts.users = { ...this.opts.users }
@@ -202,7 +215,10 @@ export class FakeNiben {
         const m = /^spotify:album:([A-Za-z0-9]{10,40})$/.exec(uri)
         if (!m) return fail('Ugyldig album.')
         if (action === 'spotify_unsave') this.opts.albums = this.opts.albums.filter((a) => a.uri !== uri)
-        else if (!this.opts.albums.some((a) => a.uri === uri)) this.opts.albums = [...this.opts.albums, { id: m[1]!, uri, name: 'A saved one', artist: 'Someone New', year: '2020', image: null, thumb: null }]
+        else if (!this.opts.albums.some((a) => a.uri === uri)) {
+          const known = this.opts.catalog.albums.find((a) => a.uri === uri)
+          this.opts.albums = [...this.opts.albums, known ? { ...known } : { id: m[1]!, uri, name: 'A saved one', artist: 'Someone New', year: '2020', image: null, thumb: null }]
+        }
         return json({ ok: true })
       }
       case 'spotify_playlist_create':
@@ -273,19 +289,38 @@ export class FakeNiben {
         const id = url.searchParams.get('id') ?? ''
         const type = url.searchParams.get('type')
         if ((type !== 'album' && type !== 'playlist') || !/^[A-Za-z0-9]{2,40}$/.test(id)) return fail('Ugyldig forespørsel.')
+        // in your own room anything on Spotify opens (what search found); Spotify's own 404 comes back as `hidden`
+        const ownRoom = !!session
         if (type === 'playlist') {
-          if (!this.opts.mixes.some((m) => m.id === id)) return fail('Ukjent spilleliste.', 404)
+          const known = this.opts.mixes.some((m) => m.id === id) || (ownRoom && this.opts.catalog.playlists.some((m) => m.id === id))
+          if (!known) return ownRoom ? json({ hidden: true, tracks: [] }) : fail('Ukjent spilleliste.', 404)
           // a mix of Blue's songs, as api.php passes them on (with album and the date each was added)
           return json({ tracks: this.songsOf(id) })
         }
         const room = session?.uid ?? 1
-        const known = (room === 1 ? this.opts.ownerAlbums : this.opts.albums).some((a) => a.id === id)
-        if (!known) return fail('Ukjent album.', 404)
+        const known = (room === 1 ? this.opts.ownerAlbums : this.opts.albums).some((a) => a.id === id) || (ownRoom && this.opts.catalog.albums.some((a) => a.id === id))
+        if (!known) return ownRoom ? json({ hidden: true, tracks: [] }) : fail('Ukjent album.', 404)
         const trouble = this.trackTrouble.get(id)
         if (trouble === 'error') return json({ tracks: [], error: true })
         if (trouble === 'hidden') return json({ hidden: true, tracks: [] })
         if (trouble === 'partial') return json({ tracks: sampleTracks(id).slice(0, 2), partial: true })
         return json({ tracks: sampleTracks(id) })
+      }
+      case 'spotify_search': {
+        // like api.php: only in your own room (it spends the app's quota); under two letters, nothing (and no artists key)
+        if (!session) return fail('Logg inn for å søke i hele Spotify.', 401)
+        const q = (url.searchParams.get('q') ?? '').trim()
+        const delay = this.searchDelay.get(q)
+        if (delay) await new Promise((ok) => setTimeout(ok, delay))
+        if (q.length < 2) return json({ albums: [], tracks: [], playlists: [] })
+        const has = (...fields: unknown[]): boolean => fields.some((f) => typeof f === 'string' && f.toLowerCase().includes(q.toLowerCase()))
+        const c = this.opts.catalog
+        return json({
+          albums: c.albums.filter((a) => has(a.name, a.artist)).slice(0, 10).map((a) => ({ id: a.id, uri: a.uri, name: a.name, artist: a.artist, year: a.year, image: a.image, image_large: a.image, thumb: a.thumb, url: null, tracks: 6 })),
+          tracks: c.tracks.filter((t) => has(t.name, t.artist, t.album)).slice(0, 10),
+          playlists: c.playlists.filter((p) => has(p.name, p.owner)).slice(0, 8).map((p) => ({ id: p.id, uri: p.uri, name: p.name, owner: p.owner, image: p.image, thumb: p.thumb, count: p.count, url: null })),
+          artists: c.artists.filter((a) => has(a.name)).slice(0, 6).map((a) => ({ ...a, genres: [] })),
+        })
       }
       default:
         return fail('Ukjent handling.', 404)
@@ -318,3 +353,31 @@ export const sampleMixes: FakeMix[] = [
   { id: '8888888888theirsthei', uri: 'spotify:playlist:8888888888theirsthei', name: 'Their hits', owner: 'Spotify', editable: false, image: null, thumb: null, count: 50 },
   { id: '7777777777roadtripro', uri: 'spotify:playlist:7777777777roadtripro', name: 'Road trip', owner: 'kari', editable: true, image: null, thumb: null, count: 12 },
 ]
+
+/** A song as spotify_search hands it over: sp_track() plus its album's fields. */
+function searchTrack(t: ReturnType<typeof sampleTracks>[number], album: FakeAlbum, name = t.name, artist = album.artist) {
+  return { ...t, name, artist, img: album.thumb, album: album.name, album_uri: album.uri, album_id: album.id, album_artist: album.artist, album_image: album.image, album_image_large: album.image, album_url: null }
+}
+
+const blueLines: FakeAlbum = { id: '4444444444dddddddddd', uri: 'spotify:album:4444444444dddddddddd', name: 'Blue Lines', artist: 'Massive Attack', year: '1991', image: null, thumb: null }
+const blueTrain: FakeAlbum = { id: '5555555555eeeeeeeeee', uri: 'spotify:album:5555555555eeeeeeeeee', name: 'Blue Train', artist: 'John Coltrane', year: '1958', image: null, thumb: null }
+
+/** "All of Spotify" for the fake: Blue (yours), two albums that aren't, some artists and mixes. */
+export const sampleCatalog: FakeCatalog = {
+  albums: [sampleAlbums[0]!, blueLines, blueTrain, sampleAlbums[2]!],
+  tracks: [
+    searchTrack(sampleTracks(blueTrain.id)[0]!, blueTrain, 'Blue Train'),
+    searchTrack(sampleTracks(blueLines.id)[0]!, blueLines, 'Blue Lines'),
+    ...sampleTracks(sampleAlbums[0]!.id).slice(0, 4).map((t) => searchTrack(t, sampleAlbums[0]!)),
+    searchTrack(sampleTracks(blueTrain.id)[1]!, blueTrain, 'Moment\'s Notice'),
+  ],
+  artists: [
+    { id: 'artist000bluenile00', name: 'The Blue Nile', image: null },
+    { id: 'artist00jonimitchel', name: 'Joni Mitchell', image: null },
+    { id: 'artist000coltrane00', name: 'John Coltrane', image: null },
+  ],
+  playlists: [
+    { id: '6666666666bluemonday', uri: 'spotify:playlist:6666666666bluemonday', name: 'Blue Monday', owner: 'Spotify', editable: false, image: null, thumb: null, count: 40 },
+    { id: '9999999999mixmixmixx', uri: 'spotify:playlist:9999999999mixmixmixx', name: 'Sunday', owner: 'kari', editable: false, image: null, thumb: null, count: 6 },
+  ],
+}

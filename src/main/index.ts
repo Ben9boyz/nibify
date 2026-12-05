@@ -106,6 +106,7 @@ function bridge(): void {
   ipcMain.handle('nibify:setAlbumSaved', (_e, uri: unknown, saved: unknown) =>
     isStr(uri) && ALBUM_URI.test(uri) && typeof saved === 'boolean' ? client.setAlbumSaved(uri, saved) : badRequest("That album can't be saved."),
   )
+  ipcMain.handle('nibify:search', (_e, query: unknown) => (isStr(query, 200) ? client.search(query) : badRequest('Search for something shorter.')))
   ipcMain.handle('nibify:copyText', (_e, text: unknown): Result<null> => {
     if (!isStr(text) || !SONG_LINK.test(text)) return badRequest("That can't be copied.")
     clipboard.writeText(text)

@@ -17,6 +17,8 @@
   import ArtistView from './views/Artist.svelte'
   import MixesView from './views/Mixes.svelte'
   import MixView from './views/Mix.svelte'
+  import SearchView from './views/Search.svelte'
+  import { focusSearch, resetSearch } from './lib/search.svelte'
   import { resetQueue, startQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
@@ -39,6 +41,7 @@
   async function logout(): Promise<void> {
     stopPlayer()
     forgetLibrary()
+    resetSearch()
     resetNav()
     resetQueue()
     await window.nibify.logout()
@@ -54,8 +57,14 @@
   const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
   function onkeydown(e: KeyboardEvent): void {
-    if (typing(e.target)) return
     const mod = e.metaKey || e.ctrlKey
+    // Ctrl / Cmd K: search, from anywhere (also from another box)
+    if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      focusSearch()
+      return
+    }
+    if (typing(e.target)) return
     if ((e.altKey && e.key === 'ArrowLeft') || (mod && e.key === '[')) {
       e.preventDefault()
       back()
@@ -91,6 +100,8 @@
         {#key `${nav.view.id}|${nav.view.name}`}<ArtistView id={nav.view.id} name={nav.view.name} />{/key}
       {:else if nav.view.kind === 'mix'}
         {#key nav.view.id}<MixView id={nav.view.id} />{/key}
+      {:else if nav.view.kind === 'search'}
+        <SearchView />
       {:else if nav.view.kind === 'mixes'}
         <MixesView />
       {:else if nav.view.kind === 'artists'}

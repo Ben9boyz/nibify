@@ -61,4 +61,13 @@ describe('History', () => {
     expect(h.snapshot().stack.length).toBeLessThanOrEqual(100)
     expect(h.current).toEqual(album('a499'))
   })
+
+  it('search is a place in the trail (typing more stays on it), and is restored after a relaunch', () => {
+    const h = new History()
+    h.go({ kind: 'search' })
+    h.go({ kind: 'search' })
+    h.go(album('a1'))
+    expect(h.back()).toEqual({ kind: 'search' })
+    expect(History.restore(h.snapshot()).current).toEqual({ kind: 'search' })
+  })
 })
