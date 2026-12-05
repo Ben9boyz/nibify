@@ -95,8 +95,8 @@
     fill: #17110c;
   }
   .label text {
-    fill: var(--paper);
-    font: 600 7.2px var(--sans);
+    fill: var(--cream);
+    font: 600 7.2px 'Manrope', sans-serif;
     letter-spacing: 0.06em;
   }
   .shine {

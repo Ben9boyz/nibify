@@ -6,7 +6,7 @@
 
   let { onlogout }: { onlogout: () => void } = $props()
 
-  const icons: Record<Shelf, IconName> = { records: 'crate', mixes: 'disc', artists: 'person' }
+  const icons: Record<Shelf, IconName> = { records: 'crate', mixes: 'cdic', artists: 'person' }
   const shelf = $derived(shelfOf(nav.view))
 </script>
 
@@ -44,18 +44,18 @@
       border: 1px solid var(--line);
       border-radius: 999px;
       padding: 7px 14px;
-      background: var(--card);
+      background: var(--glass);
       cursor: pointer;
     }
     .out {
       margin-left: auto;
       background: none;
-      color: var(--ink-2);
+      color: var(--muted);
     }
     button.on {
-      background: var(--paper);
-      color: var(--paper-ink);
-      border-color: var(--paper);
+      background: var(--cream);
+      color: #1a1512;
+      border-color: var(--cream);
     }
   }
 </style>

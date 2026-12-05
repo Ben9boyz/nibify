@@ -6,7 +6,7 @@
 //    vault.ts) and the client logs in again by itself, once, when the session is gone;
 //  - some actions don't need a session and quietly answer for the site owner's room instead (spotify_public):
 //    those are checked against the account's own room, so nobody is shown someone else's library.
-import type { Account, Album, ControlOp, ErrorCode, Library, Mix, QueueItem, RepeatMode, Result, SpotifyToken, Track, TrackList, TrackSource } from '@shared/types'
+import type { Account, Album, Artist, ControlOp, ErrorCode, Library, Mix, QueueItem, RepeatMode, Result, SearchResults, SpotifyToken, Track, TrackList, TrackSource } from '@shared/types'
 import { fileUnder } from '@shared/filing'
 import { CookieJar } from './cookies'
 
@@ -122,6 +122,27 @@ export class NibenClient {
       // (a playlist can hold local files and podcast episodes: they can't be played or taken out from here)
       const list = Array.isArray(reply.tracks) ? (reply.tracks as Reply[]) : []
       return { tracks: list.map(toTrack).filter((t) => t.uri.startsWith('spotify:track:')), complete: reply.partial !== true }
+    })
+  }
+
+  /** api.php's spotify_search (needs your own session; under two letters it finds nothing, so nothing is asked). */
+  search(query: string): Promise<Result<SearchResults>> {
+    return attempt(async () => {
+      const q = query.trim()
+      const found: SearchResults = { query: q, songs: [], artists: [], albums: [], mixes: [] }
+      if ([...q].length < 2) return found
+      const reply = await this.withSession('GET', 'spotify_search', { query: { q } })
+      const list = (v: unknown): Reply[] => (Array.isArray(v) ? (v as Reply[]).filter((x) => !!x && typeof x === 'object') : [])
+      found.songs = uniqueBy(
+        list(reply.tracks)
+          .map((t) => ({ ...toTrack(t), image: strOrNull(t.img) ?? strOrNull(t.album_image) }))
+          .filter((t) => t.uri.startsWith('spotify:track:')),
+        (t) => t.uri,
+      )
+      found.artists = uniqueBy(list(reply.artists).map(toArtist).filter((a) => a.id !== ''), (a) => a.id)
+      found.albums = uniqueBy(list(reply.albums).map(toAlbum).filter((a) => a.uri.startsWith('spotify:album:')), (a) => a.uri)
+      found.mixes = uniqueBy(list(reply.playlists).map(toMix).filter((m) => m.uri.startsWith('spotify:playlist:')), (m) => m.uri)
+      return found
     })
   }
 
@@ -344,6 +365,21 @@ const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v !==
 
 function toAlbum(a: Reply): Album {
   return { id: str(a.id), uri: str(a.uri), name: str(a.name), artist: str(a.artist), artistId: strOrNull(a.artist_id), year: str(a.year), image: strOrNull(a.image), thumb: strOrNull(a.thumb) }
+}
+
+function toArtist(a: Reply): Artist {
+  return { id: str(a.id), name: str(a.name), image: strOrNull(a.image) }
+}
+
+/** The list without repeats (Spotify can list the same thing twice): the first of each is kept. */
+function uniqueBy<T>(list: T[], key: (t: T) => string): T[] {
+  const seen = new Set<string>()
+  return list.filter((t) => {
+    const k = key(t)
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
 }
 
 // The queue's songs in api.php's own field names (myqueue_set keeps only these)

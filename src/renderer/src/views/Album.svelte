@@ -3,9 +3,10 @@
   // Each side is a list box: click or Space selects a song, double-click or Enter plays the album from it.
   import type { Album, Track } from '@shared/types'
   import Icon from '../parts/Icon.svelte'
+  import Eq from '../parts/Eq.svelte'
   import Cover from '../parts/Cover.svelte'
   import { go } from '../lib/nav.svelte'
-  import { albumById, library, loadLibrary, setAlbumSaved, tracksFor } from '../lib/library.svelte'
+  import { albumById, foundAlbum, library, loadLibrary, setAlbumSaved, tracksFor } from '../lib/library.svelte'
   import { say } from '../lib/toast.svelte'
   import { isPlayingSong, player, playRecord, togglePlay } from '../lib/player.svelte'
   import { toSides, totalMs } from '../lib/sides'
@@ -17,21 +18,26 @@
 
   let { id }: { id: string } = $props()
 
-  // the album as last seen in the library: if it's removed while you're on it, the page stays (to save it again)
+  // the album as last seen in the library: if it's removed while you're on it, the page stays (to save it again).
+  // An album search found opens too, with Save to library.
   let seen = $state<Album | undefined>()
   $effect(() => {
     const now = albumById(id)
     if (now) seen = now
   })
-  const album = $derived(albumById(id) ?? seen)
+  const found = $derived(foundAlbum(id))
+  const album = $derived(albumById(id) ?? seen ?? found)
   const removed = $derived(!!library.albums && !albumById(id) && !!seen)
+  const notSaved = $derived(!!library.albums && !albumById(id) && !seen && !!found)
   let saving = $state(false)
-  async function saveAgain(): Promise<void> {
-    if (!seen) return
+  async function save(): Promise<void> {
+    const a = album // (the page may have moved on by the time Spotify answers)
+    if (!a) return
+    const again = removed
     saving = true
-    const note = await setAlbumSaved(seen.uri, true)
+    const note = await setAlbumSaved(a.uri, true)
     saving = false
-    say(note ?? `${seen.name} is back in your library`)
+    say(note ?? (again ? `${a.name} is back in your library` : `${a.name} saved. It's in Records, marked new.`))
   }
   let tracks = $state<Track[] | null>(null)
   let complete = $state(true)
@@ -96,13 +102,13 @@
 {#if !library.albums && library.error}
   <div class="note" role="alert">
     <p>{library.error}</p>
-    <button class="pill" onclick={loadLibrary}>Try again</button>
+    <button class="btn sm" onclick={loadLibrary}>Try again</button>
   </div>
 {:else if library.albums && !album}
   <div class="gone">
     <h1>Not in your library</h1>
     <p>This record isn't among your saved albums anymore.</p>
-    <button class="pill" onclick={() => go({ kind: 'records' })}>Back to Records</button>
+    <button class="btn sm" onclick={() => go({ kind: 'records' })}>Back to Records</button>
   </div>
 {:else if album}
   <article class="album">
@@ -116,7 +122,7 @@
         {#if removed}
           <p class="removed" role="status">
             Not in your library anymore.
-            <button class="link" onclick={saveAgain} disabled={saving}>{saving ? 'Saving…' : 'Save it again'}</button>
+            <button class="link" onclick={save} disabled={saving}>{saving ? 'Saving…' : 'Save it again'}</button>
           </p>
         {/if}
         <h1>{album.name}</h1>
@@ -125,11 +131,14 @@
           {#if tracks}<span> · {tracks.length} songs · {runtime(total)}</span>{/if}
         </p>
         <div class="actions">
-          <button class="play" onclick={playAll}>
+          <button class="btn pri" onclick={playAll}>
             <Icon name={spinning ? 'pause' : 'play'} size={16} />
             {spinning ? 'Pause' : 'Play'}
           </button>
-          <button class="ghost" onclick={queueAll} disabled={!tracks}>Add to queue</button>
+          {#if notSaved}
+            <button class="btn" onclick={save} disabled={saving}><Icon name="plus" size={16} /> {saving ? 'Saving…' : 'Save to library'}</button>
+          {/if}
+          <button class="btn" onclick={queueAll} disabled={!tracks}>Add to queue</button>
           {#if queuedNote}<span class="queued" role="status">{queuedNote}</span>{/if}
         </div>
       </div>
@@ -138,7 +147,7 @@
     {#if problem}
       <div class="note" role="alert">
         <p>{problem}</p>
-        <button class="pill" onclick={load}>Try again</button>
+        <button class="btn sm" onclick={load}>Try again</button>
       </div>
     {:else if !tracks}
       <p class="quiet" aria-live="polite">Loading songs…</p>
@@ -146,7 +155,7 @@
       {#if !complete}
         <div class="note" role="status">
           <p>Spotify only sent some of this album's songs.</p>
-          <button class="pill" onclick={load}>Try again</button>
+          <button class="btn sm" onclick={load}>Try again</button>
         </div>
       {/if}
       <div class="sides">
@@ -172,7 +181,7 @@
                   ondragstart={(e) => picks.drag(e, t)}
                 >
                     <span class="n">
-                      {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}{t.n}{/if}
+                      {#if now}<Eq playing={!player.paused} />{:else}{t.n}{/if}
                     </span>
                     <span class="t">
                       <span class="name">{t.name}</span>
@@ -185,7 +194,7 @@
                       tabindex="-1"
                       aria-hidden="true"
                       onclick={(e) => openMenu(songOf(t), e, [], e.currentTarget.closest('li'))}
-                      ondblclick={(e) => e.stopPropagation()}>⋯</button
+                      ondblclick={(e) => e.stopPropagation()}><Icon name="dots" /></button
                     >
                 </li>
               {/each}
@@ -249,21 +258,21 @@
   }
   .kind {
     margin: 0;
-    color: var(--ink-2);
+    color: var(--muted);
     font-size: 14px;
   }
   h1 {
     margin: 4px 0 6px;
-    font: 600 clamp(32px, 6cqi, 60px)/1.02 var(--serif);
-    letter-spacing: -0.015em;
+    font: 500 clamp(32px, 6cqi, 60px)/1.03 'Fraunces', serif;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
   .by {
     margin: 0;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .by em {
-    font: italic 600 18px var(--serif);
+    font: italic 400 19px 'Fraunces', serif;
     color: var(--ink);
   }
   .actions {
@@ -271,35 +280,6 @@
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 18px;
-  }
-  .play {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: 0;
-    border-radius: 999px;
-    padding: 10px 20px;
-    background: var(--paper);
-    color: var(--paper-ink);
-    font-weight: 650;
-    cursor: pointer;
-  }
-  .play:hover {
-    background: #fff6e4;
-  }
-  .ghost {
-    border: 0;
-    border-radius: 999px;
-    padding: 10px 18px;
-    background: #ffffff14;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .ghost:hover:not(:disabled) {
-    background: #ffffff22;
-  }
-  .ghost:disabled {
-    opacity: 0.5;
   }
   .queued {
     align-self: center;
@@ -318,12 +298,12 @@
     margin: 0 0 6px;
     padding: 0 12px 8px;
     border-bottom: 1px solid var(--line);
-    font: italic 500 20px var(--serif);
-    color: var(--ink-2);
+    font: italic 500 20px 'Fraunces', serif;
+    color: var(--muted);
   }
   h2 span {
-    font: 13px var(--sans);
-    color: var(--ink-3);
+    font: 13px 'Manrope', sans-serif;
+    color: var(--muted);
   }
   ol {
     list-style: none;
@@ -347,15 +327,11 @@
     background: #ffffff16;
   }
   .n {
-    color: var(--ink-3);
+    color: var(--muted);
     text-align: right;
     font-variant-numeric: tabular-nums;
     display: grid;
     justify-items: end;
-  }
-  .dot {
-    width: 16px;
-    height: 16px;
   }
   .t {
     display: grid;
@@ -369,25 +345,28 @@
   }
   .feat {
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .song.now .name {
     color: var(--brass);
   }
+  .song.now .n {
+    color: var(--brass);
+  }
   .len {
-    color: var(--ink-3);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .more {
+    display: grid;
+    place-items: center;
+    padding: 0;
     width: 28px;
     height: 28px;
     border-radius: 50%;
     border: 0;
     background: none;
-    color: var(--ink-2);
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
+    color: var(--muted);
     opacity: 0;
   }
   .song:hover .more,
@@ -400,24 +379,17 @@
     background: #ffffff14;
   }
   .quiet {
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .note {
     margin-bottom: 16px;
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--card);
+    background: var(--glass);
   }
   .note p {
     margin: 0 0 10px;
-  }
-  .pill {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 14px;
-    cursor: pointer;
   }
   .gone {
     padding: 60px 0;
@@ -426,7 +398,7 @@
     font-size: 36px;
   }
   .gone p {
-    color: var(--ink-2);
+    color: var(--muted);
   }
   @container (max-width: 560px) {
     header {

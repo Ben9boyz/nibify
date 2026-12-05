@@ -26,7 +26,7 @@
 {:else if problem && !account}
   <div class="hush">
     <p>{problem}</p>
-    <button class="retry" onclick={check}>Try again</button>
+    <button class="btn" onclick={check}>Try again</button>
   </div>
 {:else if account}
   <Shell {account} onlogout={() => (account = null)} />
@@ -41,7 +41,7 @@
     place-content: center;
     justify-items: center;
     gap: 14px;
-    color: var(--ink-2);
+    color: var(--muted);
     padding: 16px;
     text-align: center;
   }
@@ -49,12 +49,5 @@
     width: 56px;
     height: 56px;
     animation: spin 1.6s linear infinite;
-  }
-  .retry {
-    border: 1px solid var(--line);
-    background: var(--card);
-    border-radius: 999px;
-    padding: 8px 16px;
-    cursor: pointer;
   }
 </style>

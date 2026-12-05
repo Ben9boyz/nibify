@@ -7,7 +7,7 @@
   import Cover from '../parts/Cover.svelte'
   import { dragRecord } from '../lib/drag.svelte'
   import { go } from '../lib/nav.svelte'
-  import { library, loadLibrary } from '../lib/library.svelte'
+  import { library, loadLibrary, seenFresh } from '../lib/library.svelte'
   import { player, playRecord } from '../lib/player.svelte'
   import { fileIntoBins, shortYear } from '../lib/format'
 
@@ -32,7 +32,7 @@
       {#if library.code === 'spotify_not_connected'}
         <a href="https://niben.no/#/lytte" target="_blank" rel="noreferrer">Open niben.no</a>
       {:else}
-        <button onclick={loadLibrary}>Try again</button>
+        <button class="btn sm" onclick={loadLibrary}>Try again</button>
       {/if}
     </div>
   {:else if library.albums === null}
@@ -47,9 +47,10 @@
             <span class="divider" aria-hidden="true"><span>{bin.letter}</span></span>
             {#each bin.albums as a (a.id)}
               <div class="sleeve" class:playing={playingUri === a.uri} onmouseenter={() => (looking = a)} onfocusin={() => (looking = a)} role="presentation">
-                <button class="pull" draggable="true" ondragstart={(e) => dragRecord(e, a)} onclick={() => go({ kind: 'album', id: a.id })} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}">
+                <button class="pull" draggable="true" ondragstart={(e) => dragRecord(e, a)} onclick={() => (seenFresh(a.uri), go({ kind: 'album', id: a.id }))} aria-label="{a.name} by {a.artist}{a.year ? `, ${a.year}` : ''}{library.fresh.includes(a.uri) ? ', new' : ''}">
                   <Cover src={a.image ?? a.thumb} title={a.name} class="art" />
                   {#if a.year}<span class="year" aria-hidden="true">{shortYear(a.year)}</span>{/if}
+                  {#if library.fresh.includes(a.uri)}<span class="newf" aria-hidden="true">new</span>{/if}
                 </button>
                 <button class="drop" onclick={() => playRecord(a.uri)} aria-label="Play {a.name}" title="Play"><Icon name="play" size={18} /></button>
               </div>
@@ -74,34 +75,27 @@
   }
   h1 {
     margin: 0;
-    font: 600 44px/1.05 var(--serif);
+    font: 500 44px/1.05 'Fraunces', serif;
     letter-spacing: -0.01em;
   }
   header p {
     margin: 6px 0 0;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .quiet {
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .note {
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--card);
+    background: var(--glass);
   }
   .note p {
     margin: 0 0 10px;
   }
   .note a {
     color: var(--brass);
-  }
-  .note button {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 14px;
-    cursor: pointer;
   }
 
   /* the crate: a wooden box; the records stand inside, the front board carries a paper label */
@@ -137,7 +131,7 @@
     height: calc(var(--sleeve) + 14px);
     margin-right: calc(var(--sleeve) * -0.3);
     margin-left: calc(var(--sleeve) * -0.42);
-    background: linear-gradient(90deg, #d9ccb4, var(--paper));
+    background: linear-gradient(90deg, #d9ccb4, var(--cream));
     border-radius: 3px 3px 2px 2px;
     box-shadow: 2px 0 6px #0006;
     z-index: 0;
@@ -149,9 +143,9 @@
     min-width: 30px;
     padding: 3px 8px 4px;
     border-radius: 5px 5px 0 0;
-    background: var(--paper);
-    color: var(--paper-ink);
-    font: 700 16px/1 var(--serif);
+    background: var(--cream);
+    color: #1a1512;
+    font: 700 16px/1 'Fraunces', serif;
     text-align: center;
   }
   /* each sleeve stands leaning on the one behind; hovering flips it forward and spreads the row */
@@ -193,7 +187,7 @@
     place-items: center;
     padding-left: 3px;
     background: var(--brass);
-    color: var(--brass-ink);
+    color: #1a1512;
     box-shadow: 0 6px 14px -4px #000c;
     cursor: pointer;
     opacity: 0;
@@ -240,9 +234,23 @@
     display: grid;
     place-items: center;
     background: var(--brass);
-    color: var(--brass-ink);
-    font: 600 12px/1 var(--serif);
+    color: #1a1512;
+    font: 600 12px/1 'Fraunces', serif;
     box-shadow: 0 2px 6px #0007;
+  }
+  /* an album saved since you logged in: a little paper flag until you open it */
+  /* (bottom left: the next sleeve in the crate covers this one's right side) */
+  .newf {
+    position: absolute;
+    left: 7px;
+    bottom: 7px;
+    background: #ffe7a8;
+    color: #1a1512;
+    font: 800 10px 'Manrope', sans-serif;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    border-radius: 4px;
   }
   /* the record that's playing: lifted a little, with a brass edge */
   .sleeve.playing :global(.art) {
@@ -263,8 +271,8 @@
     max-width: 100%;
     padding: 5px 14px;
     border-radius: 3px;
-    background: var(--paper);
-    color: var(--paper-ink);
+    background: var(--cream);
+    color: #1a1512;
     font-size: 14px;
     white-space: nowrap;
     overflow: hidden;
@@ -272,7 +280,7 @@
     box-shadow: 0 2px 4px #0006;
   }
   .quiet-label {
-    font: 600 14px var(--serif);
+    font: 600 14px 'Fraunces', serif;
     letter-spacing: 0.2em;
   }
 </style>

@@ -36,17 +36,18 @@
 <style>
   .kind {
     margin: 24px 0 0;
-    color: var(--ink-2);
+    color: var(--muted);
     font-size: 14px;
   }
   h1 {
     margin: 4px 0 26px;
-    font: 600 clamp(36px, 6cqi, 64px)/1.02 var(--serif);
+    font: 500 clamp(36px, 6cqi, 64px)/1 'Fraunces', serif;
+    letter-spacing: -0.02em;
   }
   h2 {
     margin: 0 0 14px;
-    font: italic 500 20px var(--serif);
-    color: var(--ink-2);
+    font: italic 500 20px 'Fraunces', serif;
+    color: var(--muted);
   }
   ul {
     list-style: none;
@@ -78,10 +79,10 @@
   }
   .year {
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .quiet {
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .more {
     margin-top: 28px;

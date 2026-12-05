@@ -69,6 +69,23 @@ export interface TrackList {
   complete: boolean
 }
 
+/** An artist found by search. */
+export interface Artist {
+  id: string
+  name: string
+  image: string | null
+}
+
+/** What search found on all of Spotify, in Spotify's order. A song's `image` is its album's small cover. Mixes
+ *  found are someone's playlists (`editable` false: whether one is yours is seen against the library). */
+export interface SearchResults {
+  query: string
+  songs: Track[]
+  artists: Artist[]
+  albums: Album[]
+  mixes: Mix[]
+}
+
 export interface Account {
   username: string
 }
@@ -128,6 +145,8 @@ export interface NibifyApi {
   queueGet(): Promise<Result<QueueItem[]>>
   queueSet(items: QueueItem[]): Promise<Result<null>>
   setAlbumSaved(albumUri: string, saved: boolean): Promise<Result<null>>
+  /** Searches all of Spotify (songs, artists, albums, mixes). Under two letters it finds nothing. */
+  search(query: string): Promise<Result<SearchResults>>
   /** Puts text on the system clipboard. */
   copyText(text: string): Promise<Result<null>>
   /** Hands one song to Spotify's own queue, once: `after` is the song playing now. `already` = another device beat us to it. */

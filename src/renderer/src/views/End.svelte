@@ -46,12 +46,12 @@
     padding-top: 10px;
   }
   .after h1 {
-    font: 500 clamp(34px, 4.6vw, 58px) / 1.03 var(--serif);
+    font: 500 clamp(34px, 4.6vw, 58px) / 1.03 'Fraunces', serif;
     letter-spacing: -0.02em;
     margin: 18px 0 10px;
   }
   .after p {
-    color: var(--muted, var(--ink-2));
+    color: var(--muted);
     margin: 0 0 6px;
     font-size: 17px;
   }
@@ -90,7 +90,7 @@
     background: none;
     padding: 0;
     text-align: left;
-    font: 14px/1.3 var(--sans);
+    font: 14px/1.3 'Manrope', sans-serif;
     color: var(--ink);
     cursor: pointer;
   }
@@ -119,24 +119,9 @@
   }
   .picks small {
     display: block;
-    color: var(--muted, var(--ink-3));
+    color: var(--muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .btn {
-    border: 0;
-    background: var(--glass2, #ffffff1f);
-    color: var(--ink);
-    padding: 11px 18px;
-    border-radius: 999px;
-    font: 600 15px var(--sans);
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    cursor: pointer;
-  }
-  .btn:hover {
-    filter: brightness(1.1);
   }
 </style>

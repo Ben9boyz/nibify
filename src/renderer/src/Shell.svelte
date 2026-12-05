@@ -20,6 +20,8 @@
   import End from './views/End.svelte'
   import { startEnding } from './lib/ending.svelte'
   import { loadRoom } from './lib/room.svelte'
+  import SearchView from './views/Search.svelte'
+  import { focusSearch, resetSearch, startSearch } from './lib/search.svelte'
   import { resetQueue, startQueue } from './lib/queue.svelte'
   import { back, forward, nav, resetNav } from './lib/nav.svelte'
   import { forgetLibrary, loadLibrary } from './lib/library.svelte'
@@ -34,6 +36,7 @@
   // how this account listens (Free / Intentional)
   $effect.pre(() => loadRoom(account.username))
   void loadLibrary()
+  $effect.pre(() => startSearch(account.username))
   void startPlayer()
   const stopQueue = startQueue()
   const stopEnding = startEnding()
@@ -46,6 +49,7 @@
   async function logout(): Promise<void> {
     stopPlayer()
     forgetLibrary()
+    resetSearch()
     resetNav()
     resetQueue()
     loadRoom(null)
@@ -59,11 +63,19 @@
     main?.scrollTo({ top: 0 })
   })
 
+  const isMac = navigator.platform.toLowerCase().includes('mac')
   const typing = (t: EventTarget | null): boolean => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
   function onkeydown(e: KeyboardEvent): void {
-    if (typing(e.target)) return
     const mod = e.metaKey || e.ctrlKey
+    // Cmd K (Mac) / Ctrl K: search, from anywhere (also from another box; on a Mac Ctrl K there still deletes to the
+    // end of the line)
+    if ((isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      focusSearch()
+      return
+    }
+    if (typing(e.target)) return
     if ((e.altKey && e.key === 'ArrowLeft') || (mod && e.key === '[')) {
       e.preventDefault()
       back()
@@ -101,6 +113,8 @@
         {#key nav.view.id}<MixView id={nav.view.id} />{/key}
       {:else if nav.view.kind === 'end'}
         <End />
+      {:else if nav.view.kind === 'search'}
+        <SearchView />
       {:else if nav.view.kind === 'mixes'}
         <MixesView />
       {:else if nav.view.kind === 'artists'}

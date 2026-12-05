@@ -11,8 +11,9 @@ export type View =
   | { kind: 'artist'; id: string | null; name: string }
   | { kind: 'now' }
   | { kind: 'end' }
+  | { kind: 'search' }
 
-const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now', 'end'])
+const KINDS = new Set(['records', 'mixes', 'artists', 'album', 'mix', 'artist', 'now', 'end', 'search'])
 const LIMIT = 100
 
 export type Shelf = 'records' | 'mixes' | 'artists'
@@ -21,9 +22,9 @@ export const SHELVES: { kind: Shelf; label: string }[] = [
   { kind: 'mixes', label: 'Mixes' },
   { kind: 'artists', label: 'Artists' },
 ]
-/** The library shelf a view belongs to (an open album sits on Records). */
+/** The library shelf a view belongs to (an open album sits on Records; search shows the records beside it). */
 export const shelfOf = (view: View): Shelf =>
-  view.kind === 'album' || view.kind === 'now' || view.kind === 'end' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
+  view.kind === 'album' || view.kind === 'now' || view.kind === 'end' || view.kind === 'search' ? 'records' : view.kind === 'artist' ? 'artists' : view.kind === 'mix' ? 'mixes' : view.kind
 
 /** Views about a moment, not places to reopen in at launch (nothing is playing yet). */
 export const isPassing = (view: View): boolean => view.kind === 'now' || view.kind === 'end'

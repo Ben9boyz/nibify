@@ -14,7 +14,7 @@
 <style>
   h1 {
     margin: 18px 0 24px;
-    font: 600 44px/1.05 var(--serif);
+    font: 500 44px/1.05 'Fraunces', serif;
   }
   .empty {
     display: flex;
@@ -24,7 +24,7 @@
     padding: 22px;
     border: 1px dashed var(--line);
     border-radius: 10px;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .vinyl {
     flex: none;
