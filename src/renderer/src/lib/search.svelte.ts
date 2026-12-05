@@ -2,23 +2,15 @@
 // searches (this computer's, per login). Typing asks niben a moment after the last key; only the answer to the
 // latest search is ever shown (lib/search.ts). Logging out stops everything still on its way.
 import type { SearchResults } from '@shared/types'
-import { Latest, RECENT_KEPT, rememberSearch, type SearchFilter } from './search'
+import { Latest, readRecent, recentKey, rememberSearch, type SearchFilter } from './search'
 import { rememberFound } from './library.svelte'
 import { go, nav } from './nav.svelte'
 
-const RECENT_KEY = 'nibify:recent-searches'
 /** wait this long after the last key before asking */
 const WAIT_MS = 250
 
-function readRecent(): string[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as unknown
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, RECENT_KEPT) : []
-  } catch {
-    return []
-  }
-}
-
+/** whose recent searches these are (set at login) */
+let recentKeyNow: string | null = null
 export const search = $state({
   /** what's in the box */
   query: '',
@@ -28,12 +20,14 @@ export const search = $state({
   /** a search is on its way */
   busy: false,
   error: null as string | null,
-  recent: readRecent(),
+  recent: [] as string[],
 })
 
 const latest = new Latest()
 let timer: ReturnType<typeof setTimeout> | undefined
 let box: HTMLInputElement | null = null
+/** the search on its way, if any */
+let asking: string | null = null
 
 const long = (q: string): boolean => [...q.trim()].length >= 2
 
@@ -41,9 +35,10 @@ const long = (q: string): boolean => [...q.trim()].length >= 2
 export function setQuery(query: string): void {
   search.query = query
   clearTimeout(timer)
+  latest.stop() // (an answer to what was typed before must not land while this one waits its turn)
+  asking = null
   if (nav.view.kind !== 'search') go({ kind: 'search' })
   if (!long(query)) {
-    latest.stop()
     search.results = null
     search.busy = false
     search.error = null
@@ -55,9 +50,11 @@ export function setQuery(query: string): void {
 
 async function ask(query: string): Promise<void> {
   const turn = latest.begin()
+  asking = query
   search.busy = true
   const r = await window.nibify.search(query)
   if (!latest.current(turn)) return // (a newer search, or a logout, came in meanwhile)
+  asking = null
   search.busy = false
   if (r.ok) {
     search.error = null
@@ -69,8 +66,12 @@ async function ask(query: string): Promise<void> {
 /** Enter: search now, and keep it among the recent searches. */
 export function searchNow(): void {
   if (!long(search.query)) return
-  clearTimeout(timer)
-  if (search.results?.query !== search.query.trim()) void ask(search.query.trim())
+  const q = search.query.trim()
+  // (already asked, or answered: nothing to ask again)
+  if (asking !== q && search.results?.query !== q) {
+    clearTimeout(timer)
+    void ask(q)
+  }
   rememberQuery()
 }
 
@@ -78,7 +79,7 @@ export function searchNow(): void {
 export function rememberQuery(): void {
   search.recent = rememberSearch(search.recent, search.query)
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(search.recent))
+    if (recentKeyNow) localStorage.setItem(recentKeyNow, JSON.stringify(search.recent))
   } catch {
     // (no storage: just not remembered)
   }
@@ -87,7 +88,7 @@ export function rememberQuery(): void {
 export function clearRecent(): void {
   search.recent = []
   try {
-    localStorage.removeItem(RECENT_KEY)
+    if (recentKeyNow) localStorage.removeItem(recentKeyNow)
   } catch {
     // (no storage)
   }
@@ -119,14 +120,29 @@ export function focusSearch(): void {
   box?.select()
 }
 
-/** Logging out: nothing on its way may land, and the next account starts with an empty box and no history. */
+/** Logging in: this account's recent searches (kept on this computer, one list per login). */
+export function startSearch(username: string): void {
+  recentKeyNow = recentKey(username)
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(recentKeyNow)
+  } catch {
+    // (no storage)
+  }
+  search.recent = readRecent(raw)
+}
+
+/** Logging out: nothing on its way may land, and the next account starts with an empty box. This account's recent
+ *  searches stay kept for its next login. */
 export function resetSearch(): void {
   clearTimeout(timer)
   latest.stop()
+  asking = null
   search.query = ''
   search.filter = 'all'
   search.results = null
   search.busy = false
   search.error = null
-  clearRecent()
+  search.recent = []
+  recentKeyNow = null
 }

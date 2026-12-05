@@ -84,6 +84,10 @@ export class FakeNiben {
   loginAttempts = 0
   /** query → how long spotify_search takes to answer it (ms), to test answers arriving out of order */
   readonly searchDelay = new Map<string, number>()
+  /** what spotify_search was asked for (after niben trims and cuts it) */
+  readonly searched: string[] = []
+  /** Spotify says "too many requests" to searches (api.php passes it on as 429) */
+  searchRateLimited = false
   private next = 1
   private opts: Required<FakeNibenOptions>
 
@@ -100,6 +104,11 @@ export class FakeNiben {
       ...opts,
     }
     this.opts.users = { ...this.opts.users }
+  }
+
+  /** The account's Spotify connection is lost (or back). */
+  setSpotifyConnected(on: boolean): void {
+    this.opts.spotifyConnected = on
   }
 
   setPassword(user: string, password: string): void {
@@ -288,7 +297,7 @@ export class FakeNiben {
         // like api.php: anyone may ask, but outside your own room only albums in that room's library are known
         const id = url.searchParams.get('id') ?? ''
         const type = url.searchParams.get('type')
-        if ((type !== 'album' && type !== 'playlist') || !/^[A-Za-z0-9]{2,40}$/.test(id)) return fail('Ugyldig forespørsel.')
+        if ((type !== 'album' && type !== 'playlist') || !/^[A-Za-z0-9]{10,40}$/.test(id)) return fail('Ugyldig forespørsel.')
         // in your own room anything on Spotify opens (what search found); Spotify's own 404 comes back as `hidden`
         const ownRoom = !!session
         if (type === 'playlist') {
@@ -309,10 +318,15 @@ export class FakeNiben {
       case 'spotify_search': {
         // like api.php: only in your own room (it spends the app's quota); under two letters, nothing (and no artists key)
         if (!session) return fail('Logg inn for å søke i hele Spotify.', 401)
-        const q = (url.searchParams.get('q') ?? '').trim()
+        const asked = (url.searchParams.get('q') ?? '').trim()
+        if ([...asked].length < 2) return json({ albums: [], tracks: [], playlists: [] })
+        const q = [...asked].slice(0, 100).join('') // (mb_substr($q, 0, 100))
+        this.searched.push(q)
         const delay = this.searchDelay.get(q)
         if (delay) await new Promise((ok) => setTimeout(ok, delay))
-        if (q.length < 2) return json({ albums: [], tracks: [], playlists: [] })
+        if (this.searchRateLimited) return fail('For mange søk – vent litt.', 429)
+        // (no Spotify token: Spotify answers 401, which api.php turns into this)
+        if (!this.opts.spotifyConnected) return json({ error: 'Spotify-tilkoblingen har gått ut. Koble til på nytt.', code: 'reconnect' }, 409)
         const has = (...fields: unknown[]): boolean => fields.some((f) => typeof f === 'string' && f.toLowerCase().includes(q.toLowerCase()))
         const c = this.opts.catalog
         return json({

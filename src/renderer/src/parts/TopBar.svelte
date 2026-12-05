@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { back, forward, go, nav } from '../lib/nav.svelte'
+  import { back, forward, nav } from '../lib/nav.svelte'
   import { search, searchBox, searchNow, setQuery } from '../lib/search.svelte'
 
   const isMac = navigator.platform.toLowerCase().includes('mac')
@@ -29,7 +29,6 @@
       spellcheck="false"
       value={search.query}
       oninput={(e) => setQuery(e.currentTarget.value)}
-      onfocus={() => nav.view.kind !== 'search' && go({ kind: 'search' })}
       {onkeydown}
       {@attach searchBox}
     />

@@ -420,6 +420,28 @@ describe('search', () => {
     expect(server.loginAttempts).toBe(2)
   })
 
+  it('a lapsed Spotify connection comes back as niben says it (409)', async () => {
+    const { client } = setup({ spotifyConnected: false })
+    await client.login('kari', 'kari-pw')
+    expect(await client.search('blue')).toEqual({ ok: false, error: 'Spotify-tilkoblingen har gått ut. Koble til på nytt.', code: 'http_409' })
+  })
+
+  it('too many searches come back as niben says it (429)', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    server.searchRateLimited = true
+    expect(await client.search('blue')).toEqual({ ok: false, error: 'For mange søk – vent litt.', code: 'http_429' })
+  })
+
+  it('counts letters, not bytes, and searches for at most 100 of them', async () => {
+    const { client, server } = setup()
+    await client.login('kari', 'kari-pw')
+    expect((await client.search('øy')).ok).toBe(true)
+    expect(server.searched.at(-1)).toBe('øy')
+    await client.search('æ'.repeat(150))
+    expect(server.searched.at(-1)).toBe('æ'.repeat(100))
+  })
+
   it("passes niben's own message on", async () => {
     const { client } = setup()
     expect(await client.search('blue')).toEqual({ ok: false, error: 'Logg inn for å søke i hele Spotify.', code: 'http_401' })

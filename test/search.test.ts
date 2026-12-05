@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Album, Mix, SearchResults, Track } from '../src/shared/types'
-import { Latest, rememberSearch, shown } from '../src/renderer/src/lib/search'
+import { Latest, readRecent, recentKey, rememberSearch, shown } from '../src/renderer/src/lib/search'
 
 const album = (id: string, name: string, artist: string, artistId: string | null = null): Album => ({ id, uri: `spotify:album:${id}`, name, artist, artistId, year: '2000', image: null, thumb: null })
 const mix = (id: string, name: string): Mix => ({ id, uri: `spotify:playlist:${id}`, name, owner: 'Spotify', editable: false, image: null, thumb: null, count: 3 })
@@ -69,6 +69,20 @@ describe('recent searches', () => {
     let list: string[] = []
     for (const q of ['kiel', 'odd hagen', ' Kiel ', 'b', 'a1', 'a2', 'a3', 'a4', 'a5']) list = rememberSearch(list, q)
     expect(list).toEqual(['a5', 'a4', 'a3', 'a2', 'a1', 'Kiel'])
+  })
+})
+
+describe('recent searches kept on this computer', () => {
+  it('each login has its own list', () => {
+    expect(recentKey('kari')).toBe('nibify:recent-searches:kari')
+    expect(recentKey('ola')).not.toBe(recentKey('kari'))
+  })
+
+  it('reads back what was kept, without repeats or anything that is not a search', () => {
+    expect(readRecent(JSON.stringify(['Kiel', 'odd', 'kiel', 3, null, 'x', 'a1', 'a2', 'a3', 'a4', 'a5']))).toEqual(['Kiel', 'odd', 'a1', 'a2', 'a3', 'a4'])
+    expect(readRecent(null)).toEqual([])
+    expect(readRecent('{oops')).toEqual([])
+    expect(readRecent('{"a":1}')).toEqual([])
   })
 })
 

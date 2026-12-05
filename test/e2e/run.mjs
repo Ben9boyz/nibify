@@ -571,16 +571,44 @@ try {
   const allSongs = await win.locator('.searchpage [role=option] .t1').allTextContents()
   check(allSongs.length === 7 && allSongs[0] === 'Blue Train', `the Songs chip lists every song found (${allSongs.length})`)
 
-  // a slow answer to an older search never covers a newer one
-  fake.searchDelay.set('kind', 1200)
+  // a slow answer to an older search never covers a newer one, not even while the newer one waits for typing to stop;
+  // Enter on a search already on its way doesn't ask again
   await chips.getByRole('button', { name: 'All' }).click()
+  await win.locator('.topres h3').filter({ hasText: 'The Blue Nile' }).waitFor()
+  await win.evaluate(() => {
+    window.__tops = []
+    new MutationObserver(() => window.__tops.push(document.querySelector('.topres h3')?.textContent)).observe(document.querySelector('main'), { subtree: true, childList: true, characterData: true })
+  })
+  fake.searchDelay.set('kind', 300)
+  fake.searchDelay.set('train', 900)
+  const asks = fake.searched.length
   await sbox.fill('kind')
-  await win.waitForTimeout(450)
+  await win.waitForTimeout(330)
+  for (const q of ['tr', 'tra', 'trai', 'train']) {
+    await sbox.fill(q)
+    await win.waitForTimeout(150)
+  }
+  await win.waitForTimeout(500)
+  await win.keyboard.press('Enter')
+  await win.locator('.topres h3').filter({ hasText: 'Blue Train' }).waitFor()
+  const tops = await win.evaluate(() => window.__tops)
+  check(fake.searched.slice(asks).join(',') === 'kind,train', `the older search was asked (${fake.searched.slice(asks).join(', ')}), and Enter didn't ask again`)
+  check(!tops.includes('Kind of Blue'), 'a slow answer to an earlier search never shows, even while the next one waits for typing to stop')
+  fake.searchDelay.clear()
+
+  // niben's own trouble is shown as it says it: too many searches, a lapsed Spotify connection
+  fake.searchRateLimited = true
+  await sbox.fill('coltrane')
+  await win.getByRole('alert').filter({ hasText: 'For mange søk – vent litt.' }).waitFor()
+  fake.searchRateLimited = false
+  fake.setSpotifyConnected(false)
+  await sbox.fill('coltran')
+  await win.getByRole('alert').filter({ hasText: 'Spotify-tilkoblingen har gått ut. Koble til på nytt.' }).waitFor()
+  fake.setSpotifyConnected(true)
   await sbox.fill('train')
   await win.keyboard.press('Enter')
-  await win.waitForTimeout(1400)
-  check((await win.locator('.topres h3').textContent()) === 'Blue Train', 'a slow answer to an earlier search does not replace the latest one')
-  fake.searchDelay.clear()
+  await win.locator('.topres h3').filter({ hasText: 'Blue Train' }).waitFor()
+  check(true, "a refused search shows niben's message (429, 409), and the next one works again")
 
   // several songs picked in search results, then a song played from search plays alone and the queue follows
   // (the song handed to Spotify earlier starts playing first, so the queue is free again)
@@ -646,10 +674,34 @@ try {
   await win.keyboard.press('Control+K')
   check(await sbox.evaluate((el) => el === document.activeElement && el.selectionEnd - el.selectionStart === el.value.length), 'Ctrl K selects what is in the box')
 
+  // Tab into the box doesn't leave the page; typing does
+  await win.getByRole('navigation', { name: 'Library shelves' }).getByRole('button', { name: 'Records' }).click()
+  await sbox.focus()
+  await win.waitForTimeout(200)
+  check((await win.getByRole('heading', { name: 'Records', level: 1 }).count()) === 1, 'moving the focus into the search box stays on the page')
+
+  const kept = await win.evaluate(() => JSON.parse(localStorage.getItem('nibify:recent-searches:kari') ?? '[]'))
   await win.getByRole('button', { name: 'Log out' }).click()
   await win.getByRole('button', { name: 'Log in' }).waitFor()
   check(true, 'log out returns to the login screen')
-  check((await win.evaluate(() => localStorage.getItem('nibify:recent-searches'))) === null, 'logging out forgets the recent searches')
+  // recent searches are each login's own, and wait for its next login
+  await win.getByLabel('Username').fill('')
+  await win.getByLabel('Password').fill('owner-pw')
+  await win.getByRole('button', { name: 'Log in' }).click()
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  await win.keyboard.press('Control+K')
+  await win.getByRole('heading', { name: 'Recent searches' }).waitFor()
+  check((await sbox.inputValue()) === '' && (await win.locator('.lchips.recent').count()) === 0, "another login has none of kari's searches (and an empty box)")
+  await win.getByRole('button', { name: 'Log out' }).click()
+  await win.getByLabel('Username').fill('kari')
+  await win.getByLabel('Password').fill('kari-pw')
+  await win.getByRole('button', { name: 'Log in' }).click()
+  await win.getByRole('heading', { name: 'Records', level: 1 }).waitFor()
+  await win.keyboard.press('Control+K')
+  const again = await win.locator('.lchips.recent button:not(.qlink)').allTextContents()
+  check(kept.length > 0 && again.join('|') === kept.join('|'), `logging in again brings kari's recent searches back (${again.join(', ')})`)
+  await win.getByRole('button', { name: 'Log out' }).click()
+  await win.getByRole('button', { name: 'Log in' }).waitFor()
   await app.close()
   check(errors.length === 0, `no console errors${errors.length ? ': ' + errors.join(' | ') : ''}`)
 } catch (e) {

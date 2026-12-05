@@ -246,10 +246,11 @@
     box-shadow: 0 2px 6px #0007;
   }
   /* an album saved since you logged in: a little paper flag until you open it */
+  /* (bottom left: the next sleeve in the crate covers this one's right side) */
   .newf {
     position: absolute;
-    right: 6px;
-    top: 6px;
+    left: 7px;
+    bottom: 7px;
     background: #ffe7a8;
     color: #1a1512;
     font: 800 10px var(--sans);

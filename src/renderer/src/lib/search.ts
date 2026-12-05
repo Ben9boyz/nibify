@@ -77,6 +77,24 @@ export function rememberSearch(list: readonly string[], query: string): string[]
   return [q, ...list.filter((r) => r.toLocaleLowerCase() !== same)].slice(0, RECENT_KEPT)
 }
 
+/** Where a login's recent searches are kept on this computer. */
+export const recentKey = (username: string): string => `nibify:recent-searches:${username}`
+
+/** The recent searches as kept (JSON): only searches, no repeats, at most RECENT_KEPT. */
+export function readRecent(raw: string | null): string[] {
+  let v: unknown
+  try {
+    v = JSON.parse(raw ?? '[]')
+  } catch {
+    return []
+  }
+  if (!Array.isArray(v)) return []
+  return v
+    .filter((x): x is string => typeof x === 'string')
+    .reverse()
+    .reduce<string[]>(rememberSearch, [])
+}
+
 /** Typed searches can answer out of order: each one takes a turn, and only the latest turn's answer counts. */
 export class Latest {
   private turn = 0
