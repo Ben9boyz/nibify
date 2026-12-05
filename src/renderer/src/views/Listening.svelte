@@ -80,7 +80,7 @@
       <p class="kicker">{player.paused ? 'Paused' : 'Now playing'}</p>
       <div class="title">
         <h1>{player.track.name}</h1>
-        <button class="more" onclick={(e) => player.track && openMenu(playingSong(player.track), e)} aria-label="More options for {player.track.name}">⋯</button>
+        <button class="more" onclick={(e) => player.track && openMenu(playingSong(player.track), e)} aria-label="More options for {player.track.name}"><Icon name="dots" /></button>
       </div>
       <p class="by">
         <em>{player.track.artist}</em>
@@ -127,17 +127,16 @@
       <div class="times" aria-hidden="true"><span>{clock(shown)}</span><span>{clock(player.clock.durationMs)}</span></div>
 
       <div class="controls">
-        <button class="ctl" class:lit={player.shuffle} aria-pressed={player.shuffle} onclick={toggleShuffle} aria-label="Shuffle" title="Shuffle">
+        <button class="cb" class:sel={player.shuffle} aria-pressed={player.shuffle} onclick={toggleShuffle} aria-label="Shuffle" title="Shuffle">
           <Icon name="shuffle" />
         </button>
-        <button class="ctl" onclick={previousTrack} aria-label="Previous" title="Previous"><Icon name="prev" /></button>
-        <button class="ctl big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}>
+        <button class="cb" onclick={previousTrack} aria-label="Previous" title="Previous"><Icon name="prev" /></button>
+        <button class="cb big" onclick={togglePlay} aria-label={player.paused ? 'Play' : 'Pause'}>
           <Icon name={player.paused ? 'play' : 'pause'} size={22} />
         </button>
-        <button class="ctl" onclick={next} aria-label="Next" title="Next"><Icon name="next" /></button>
-        <button class="ctl" class:lit={player.repeat !== 'off'} onclick={cycleRepeat} aria-label={repeatLabel} title={repeatLabel}>
+        <button class="cb" onclick={next} aria-label="Next" title="Next"><Icon name="next" /></button>
+        <button class="cb" class:sel={player.repeat !== 'off'} data-one={player.repeat === 'track'} onclick={cycleRepeat} aria-label={repeatLabel} title={repeatLabel}>
           <Icon name="repeat" />
-          {#if player.repeat === 'track'}<span class="one" aria-hidden="true">1</span>{/if}
         </button>
       </div>
 
@@ -148,8 +147,8 @@
       {/if}
 
       <div class="volume">
-        <button class="ctl small" onclick={toggleMute} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
-          <Icon name={volume.level > 0 ? 'volume' : 'mute'} size={18} />
+        <button class="cb small" onclick={toggleMute} aria-label={volume.level > 0 ? 'Mute' : 'Unmute'}>
+          <Icon name={volume.level > 0 ? 'vol' : 'mute'} size={18} />
         </button>
         <input
           aria-label="Volume"
@@ -175,8 +174,8 @@
       {/if}
 
       <div class="leave">
-        <button class="pill" onclick={leave}><Icon name="back" size={16} /> Back to browsing</button>
-        <button class="pill" onclick={() => toggleQueue()} aria-expanded={queue.open}><Icon name="queue" size={16} /> Queue{queue.items.length ? ` (${queue.items.length})` : ''}</button>
+        <button class="btn" onclick={leave}><Icon name="back" size={16} /> Back to browsing</button>
+        <button class="btn" onclick={() => toggleQueue()} aria-expanded={queue.open}><Icon name="queue" size={16} /> Queue{queue.items.length ? ` (${queue.items.length})` : ''}</button>
       </div>
       {#if player.error}<p class="err" role="alert">{player.error}</p>{/if}
     </div>
@@ -185,7 +184,7 @@
       <div class="idle-deck vinyl" aria-hidden="true"></div>
       <h1>Nothing on the turntable</h1>
       <p>Pick a record to put it on.</p>
-      <button class="pill" onclick={() => go({ kind: 'records' })}><Icon name="back" size={16} /> Back to browsing</button>
+      <button class="btn" onclick={() => go({ kind: 'records' })}><Icon name="back" size={16} /> Back to browsing</button>
     </div>
   {/if}
 </section>
@@ -217,8 +216,8 @@
   }
   h1 {
     margin: 10px 0 4px;
-    font: 600 clamp(32px, 5cqi, 58px)/1.04 var(--serif);
-    letter-spacing: -0.015em;
+    font: 500 clamp(34px, 5cqi, 56px)/1.02 'Fraunces', serif;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
   .title {
@@ -233,26 +232,27 @@
     height: 36px;
     border-radius: 50%;
     border: 0;
-    background: #ffffff10;
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
+    display: grid;
+    place-items: center;
+    background: var(--glass);
+    color: var(--muted);
   }
   .more:hover {
-    background: #ffffff1e;
+    background: var(--glass2);
+    color: var(--ink);
   }
   .by {
     margin: 0 0 22px;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .by em {
-    font: italic 22px var(--serif);
+    font: italic 400 22px 'Fraunces', serif;
   }
   .link {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--ink-2);
+    color: var(--muted);
     cursor: pointer;
   }
   .link:hover {
@@ -330,60 +330,36 @@
     display: flex;
     justify-content: space-between;
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
+  /* the controls sit in the draft's pill */
   .controls {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 6px;
     margin: 18px 0 10px;
-    padding: 8px 14px;
+    padding: 8px 12px;
+    width: fit-content;
     border-radius: 999px;
-    background: #00000038;
-    border: 1px solid #ffffff10;
+    background: linear-gradient(180deg, rgba(255, 245, 230, 0.09), rgba(255, 245, 230, 0.04));
+    border: 1px solid rgba(255, 240, 220, 0.08);
+    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.7);
   }
-  .ctl {
-    position: relative;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 0;
-    display: grid;
-    place-items: center;
-    background: none;
-    color: var(--ink-2);
-    cursor: pointer;
-  }
-  .ctl:hover {
-    color: var(--ink);
-    background: #ffffff0c;
-  }
-  .ctl.lit {
-    color: var(--brass);
-  }
-  .ctl.big {
-    width: 60px;
-    height: 60px;
-    background: #00000060;
-    color: var(--ink);
-    box-shadow: inset 0 0 0 1px #ffffff14;
-  }
-  .ctl.small {
+  .cb.small {
     width: 32px;
     height: 32px;
     flex: none;
+    color: var(--muted);
   }
-  .one {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    font: 700 10px/1 var(--sans);
+  .cb.small :global(svg) {
+    width: 18px;
+    height: 18px;
   }
   .where {
     margin: 0 0 16px;
     font-size: 14px;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .volume {
     display: flex;
@@ -411,7 +387,9 @@
     font-size: 20px;
   }
   .kicker.small {
-    font-size: 11px;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    color: var(--muted);
   }
   .next-name {
     font-weight: 600;
@@ -421,31 +399,13 @@
   }
   .next-by {
     font-size: 14px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .leave {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 6px;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    border: 0;
-    border-radius: 999px;
-    padding: 10px 18px;
-    background: #ffffff14;
-    cursor: pointer;
-    font-weight: 600;
-  }
-  .pill:hover:not(:disabled) {
-    background: #ffffff22;
-  }
-  .pill:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
   .err {
     color: var(--danger);
@@ -469,7 +429,7 @@
   }
   .empty p {
     margin: 0 0 14px;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   @container (max-width: 760px) {
     .listening {

@@ -5,6 +5,7 @@
   import type { Mix, Track } from '@shared/types'
   import { tick } from 'svelte'
   import Icon from '../parts/Icon.svelte'
+  import Eq from '../parts/Eq.svelte'
   import Cover from '../parts/Cover.svelte'
   import JewelCase from '../parts/JewelCase.svelte'
   import { go } from '../lib/nav.svelte'
@@ -167,13 +168,13 @@
 {#if !library.mixes && library.error}
   <div class="note" role="alert">
     <p>{library.error}</p>
-    <button class="pill" onclick={loadLibrary}>Try again</button>
+    <button class="btn sm" onclick={loadLibrary}>Try again</button>
   </div>
 {:else if library.mixes && !mix}
   <div class="gone">
     <h1>Not among your mixes</h1>
     <p>This mix isn't in your library anymore.</p>
-    <button class="pill" onclick={() => go({ kind: 'mixes' })}>Back to Mixes</button>
+    <button class="btn sm" onclick={() => go({ kind: 'mixes' })}>Back to Mixes</button>
   </div>
 {:else if mix}
   <article>
@@ -204,11 +205,11 @@
         {/if}
         <p class="by">{tracks ? `${tracks.length} songs · ${runtime(total)}` : `${mix.count} songs`}</p>
         <div class="actions">
-          <button class="play" onclick={playAll} disabled={!tracks?.length}>
+          <button class="btn pri" onclick={playAll} disabled={!tracks?.length}>
             <Icon name={spinning ? 'pause' : 'play'} size={16} />
             {spinning ? 'Pause' : 'Play'}
           </button>
-          <button class="ghost" onclick={queueAll} disabled={!tracks?.length}>Add to queue</button>
+          <button class="btn" onclick={queueAll} disabled={!tracks?.length}>Add to queue</button>
         </div>
       </div>
     </header>
@@ -216,7 +217,7 @@
     {#if problem}
       <div class="note" role="alert">
         <p>{problem}</p>
-        <button class="pill" onclick={load}>Try again</button>
+        <button class="btn sm" onclick={load}>Try again</button>
       </div>
     {:else if !tracks}
       <p class="quiet" aria-live="polite">Loading songs…</p>
@@ -226,7 +227,7 @@
       {#if !complete}
         <div class="note" role="status">
           <p>Spotify only sent some of this mix's songs.</p>
-          <button class="pill" onclick={load}>Try again</button>
+          <button class="btn sm" onclick={load}>Try again</button>
         </div>
       {/if}
       <div class="table">
@@ -266,7 +267,7 @@
             >
               <span class="c-n">
                 {#if canMove}<span class="grip" aria-hidden="true" onpointerdown={() => (gripped = i)}>⋮⋮</span>{/if}
-                {#if now}<span class="dot vinyl" class:spin={!player.paused} aria-hidden="true"></span>{:else}<span class="num">{i + 1}</span>{/if}
+                {#if now}<Eq playing={!player.paused} />{:else}<span class="num">{i + 1}</span>{/if}
               </span>
               <span class="title">
                 <Cover src={t.image} title={t.name} class="pic" />
@@ -280,7 +281,7 @@
                 tabindex="-1"
                 aria-hidden="true"
                 onclick={(e) => openMenu(songOf(t), e, extrasFor(t), e.currentTarget.closest('li'))}
-                ondblclick={(e) => e.stopPropagation()}>⋯</button
+                ondblclick={(e) => e.stopPropagation()}><Icon name="dots" /></button
               >
             </li>
           {/each}
@@ -307,13 +308,13 @@
   }
   .kind {
     margin: 0;
-    color: var(--ink-2);
+    color: var(--muted);
     font-size: 14px;
   }
   h1 {
     margin: 4px 0 6px;
-    font: italic 600 clamp(32px, 6cqi, 60px)/1.04 var(--serif);
-    letter-spacing: -0.01em;
+    font: 500 clamp(32px, 6cqi, 60px)/1.03 'Fraunces', serif;
+    letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }
   .name {
@@ -333,41 +334,19 @@
     padding: 2px 8px;
     border: 1px solid var(--brass);
     border-radius: 6px;
-    background: var(--bg-2);
+    background: var(--glass2);
     color: var(--ink);
-    font: italic 600 clamp(28px, 5cqi, 52px)/1.1 var(--serif);
+    font: 500 clamp(28px, 5cqi, 52px)/1.1 'Fraunces', serif;
   }
   .by {
     margin: 0;
-    color: var(--ink-2);
+    color: var(--muted);
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 18px;
-  }
-  .play,
-  .ghost {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    border: 0;
-    border-radius: 999px;
-    padding: 10px 20px;
-    font-weight: 650;
-    cursor: pointer;
-  }
-  .play {
-    background: var(--paper);
-    color: var(--paper-ink);
-  }
-  .ghost {
-    background: #ffffff14;
-  }
-  .play:disabled,
-  .ghost:disabled {
-    opacity: 0.5;
   }
   /* Spotify's columns: # · title · album · date added · length · ⋯ */
   .head,
@@ -382,7 +361,7 @@
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   ol {
     list-style: none;
@@ -411,11 +390,11 @@
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
-    color: var(--ink-3);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .grip {
-    color: var(--ink-3);
+    color: var(--muted);
     font-size: 11px;
     letter-spacing: -2px;
     cursor: grab;
@@ -424,10 +403,6 @@
   .track:hover .grip,
   .track:focus-visible .grip {
     opacity: 1;
-  }
-  .dot {
-    width: 16px;
-    height: 16px;
   }
   .title {
     display: flex;
@@ -459,27 +434,30 @@
   .track.now .t .name {
     color: var(--brass);
   }
+  .track.now .c-n {
+    color: var(--brass);
+  }
   .by,
   .c-album,
   .c-added,
   .c-len {
     font-size: 14px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .c-len {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
   .more {
+    display: grid;
+    place-items: center;
+    padding: 0;
     width: 28px;
     height: 28px;
     border-radius: 50%;
     border: 0;
     background: none;
-    color: var(--ink-2);
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
+    color: var(--muted);
     opacity: 0;
   }
   .track:hover .more,
@@ -488,24 +466,17 @@
     opacity: 1;
   }
   .quiet {
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .note {
     margin-bottom: 16px;
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: var(--card);
+    background: var(--glass);
   }
   .note p {
     margin: 0 0 10px;
-  }
-  .pill {
-    background: none;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 6px 14px;
-    cursor: pointer;
   }
   .gone {
     padding: 60px 0;

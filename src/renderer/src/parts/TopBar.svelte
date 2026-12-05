@@ -47,8 +47,8 @@
     display: grid;
     place-items: center;
     border: 0;
-    background: #00000040;
-    cursor: pointer;
+    background: rgba(0, 0, 0, 0.3);
+    color: var(--ink);
   }
   .round:hover:not(:disabled) {
     background: #00000070;
@@ -64,9 +64,9 @@
     height: 44px;
     padding: 0 10px 0 16px;
     border-radius: 999px;
-    background: #ffffff0d;
-    border: 1px solid #ffffff10;
-    color: var(--ink-3);
+    background: var(--glass);
+    border: 1px solid transparent;
+    color: var(--muted);
   }
   .search input {
     flex: 1;
@@ -77,14 +77,10 @@
     color: var(--ink);
   }
   .search input::placeholder {
-    color: var(--ink-3);
+    color: var(--muted);
   }
   kbd {
-    font: 11px/1 var(--sans);
-    padding: 4px 6px;
-    border: 1px solid var(--line);
-    border-radius: 5px;
-    color: var(--ink-3);
+    flex: none;
   }
   @media (max-width: 720px) {
     .top {

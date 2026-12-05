@@ -19,13 +19,13 @@
 <section>
   <header>
     <h1>Mixes</h1>
-    <button class="new" onclick={make} disabled={making}><Icon name="plus" size={16} /> {making ? 'Making…' : 'New mix'}</button>
+    <button class="btn" onclick={make} disabled={making}><Icon name="plus" size={16} /> {making ? 'Making…' : 'New mix'}</button>
   </header>
 
   {#if library.error && !library.mixes}
     <div class="note" role="alert">
       <p>{library.error}</p>
-      <button class="new" onclick={loadLibrary}>Try again</button>
+      <button class="btn sm" onclick={loadLibrary}>Try again</button>
     </div>
   {:else if !library.mixes}
     <p class="quiet" aria-live="polite">Loading your mixes…</p>
@@ -57,21 +57,7 @@
   }
   h1 {
     margin: 0;
-    font: 600 44px/1.05 var(--serif);
-  }
-  .new {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border: 0;
-    border-radius: 999px;
-    padding: 8px 16px;
-    background: #ffffff14;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .new:hover:not(:disabled) {
-    background: #ffffff22;
+    font: 500 44px/1.05 'Fraunces', serif;
   }
   .grid {
     list-style: none;
@@ -108,14 +94,14 @@
     translate: 22% 0;
   }
   .name {
-    font: italic 600 18px var(--serif);
+    font: 600 16px/1.25 'Manrope', sans-serif;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .meta {
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .drop {
     position: absolute;
@@ -129,7 +115,7 @@
     place-items: center;
     padding-left: 3px;
     background: var(--brass);
-    color: var(--brass-ink);
+    color: #1a1512;
     box-shadow: 0 6px 14px -4px #000c;
     cursor: pointer;
     opacity: 0;
@@ -140,7 +126,7 @@
     opacity: 1;
   }
   .quiet {
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .note p {
     margin: 0 0 10px;

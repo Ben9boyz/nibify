@@ -12,10 +12,10 @@
 {#if songs.length > 1}
   <div class="bar" role="toolbar" aria-label="{songs.length} songs picked">
     <span class="count">{songs.length} picked</span>
-    <button onclick={() => (playNext(songs), say(`${songsLabel(songs)} will play next`))}>Play next</button>
-    <button onclick={() => (addToQueue(songs), say(`${songsLabel(songs)} added to the queue`))}>Add to queue</button>
-    <button onclick={(e) => openMenuForMany(songs, e, 'mixes')}>Add to mix ▸</button>
-    <button class="x" onclick={onclear} aria-label="Clear the selection" title="Clear (Esc)"><Icon name="plus" size={16} /></button>
+    <button class="btn sm" onclick={() => (playNext(songs), say(`${songsLabel(songs)} will play next`))}>Play next</button>
+    <button class="btn sm" onclick={() => (addToQueue(songs), say(`${songsLabel(songs)} added to the queue`))}>Add to queue</button>
+    <button class="btn sm" onclick={(e) => openMenuForMany(songs, e, 'mixes')}>Add to mix ▸</button>
+    <button class="x" onclick={onclear} aria-label="Clear the selection" title="Clear (Esc)"><Icon name="x" size={16} /></button>
   </div>
 {/if}
 
@@ -28,30 +28,22 @@
     translate: -50% 0;
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 6px 6px 6px 16px;
+    gap: 8px;
+    padding: 6px 6px 6px 18px;
     border-radius: 999px;
-    background: var(--paper);
-    color: var(--paper-ink);
-    box-shadow: 0 18px 40px -14px #000;
+    background: var(--cream);
+    color: #1a1512;
+    box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.7);
     animation: up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .count {
     margin-right: 8px;
-    font: italic 600 16px var(--serif);
+    font: 700 14px 'Manrope', sans-serif;
   }
-  button {
-    border: 0;
-    border-radius: 999px;
-    padding: 7px 12px;
-    background: none;
-    color: inherit;
-    font-weight: 600;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  button:hover {
-    background: #2a1d1014;
+  /* the draft's .selbar: dark buttons on the cream bar */
+  .btn {
+    background: #1a1512;
+    color: var(--cream);
   }
   .x {
     display: grid;
@@ -59,7 +51,13 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    rotate: 45deg;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+  }
+  .x:hover {
+    background: rgba(26, 21, 18, 0.1);
   }
   @keyframes up {
     from {

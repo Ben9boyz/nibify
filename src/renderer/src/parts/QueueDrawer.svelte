@@ -4,6 +4,8 @@
   // Delete removes one, double-click or Enter plays one now. Changes are read out to screen readers.
   import type { Track } from '@shared/types'
   import Cover from './Cover.svelte'
+  import Icon from './Icon.svelte'
+  import Eq from './Eq.svelte'
   import { player } from '../lib/player.svelte'
   import { albumByUri, mixByUri, tracksFor } from '../lib/library.svelte'
   import { clearQueue, jumpTo, moveInQueue, queue, removeFromQueue, removeQueued, toggleQueue, waitingItems } from '../lib/queue.svelte'
@@ -110,11 +112,12 @@
 <svelte:window {onkeydown} />
 
 <!-- a song that is only shown (played, playing, coming from the album): its menu by right-click or the menu key -->
-{#snippet song(s: MenuSong, n?: number)}
+{#snippet song(s: MenuSong, n?: number, playing?: boolean)}
   <button class="song" oncontextmenu={(e) => openMenu(s, e)} onkeydown={(e) => menuKey(s, e)} aria-label="{s.name}, {s.artist}">
     {#if n !== undefined}<span class="n">{n}</span>{:else}<Cover src={s.image} title={s.name} class="pic" />{/if}
     <span class="t"><span class="name">{s.name}</span><span class="by">{s.artist}</span></span>
     {#if n !== undefined}<span class="len">{clock(s.ms)}</span>{/if}
+    {#if playing !== undefined}<span class="eqw"><Eq {playing} /></span>{/if}
   </button>
 {/snippet}
 
@@ -123,7 +126,7 @@
   <p class="visually-hidden" aria-live="polite">{queue.said}</p>
   <header>
     <h2>Queue</h2>
-    <button class="x" onclick={() => toggleQueue(false)} aria-label="Close the queue">×</button>
+    <button class="x" onclick={() => toggleQueue(false)} aria-label="Close the queue"><Icon name="x" size={18} /></button>
   </header>
 
   <div class="scroll">
@@ -141,7 +144,7 @@
     <section>
       <h3>Now playing</h3>
       {#if player.track}
-        <div class="row now">{@render song(fromPlaying(player.track))}</div>
+        <div class="row now">{@render song(fromPlaying(player.track), undefined, !player.paused)}</div>
       {:else}
         <p class="quiet">Nothing yet.</p>
       {/if}
@@ -218,9 +221,9 @@
                 </span>
                 <span class="len">{clock(item.ms)}</span>
               </button>
-              <button class="rm" onclick={(e) => openMenu(fromItem(item), e, fixed ? [] : removeExtra(item.key))} aria-label="More options for {item.name}">⋯</button>
+              <button class="rm" onclick={(e) => openMenu(fromItem(item), e, fixed ? [] : removeExtra(item.key))} aria-label="More options for {item.name}"><Icon name="dots" size={16} /></button>
               {#if !fixed}
-                <button class="rm" onclick={() => removeFromQueue(i)} aria-label="Remove {item.name} from the queue">×</button>
+                <button class="rm" onclick={() => removeFromQueue(i)} aria-label="Remove {item.name} from the queue"><Icon name="x" size={15} /></button>
               {/if}
             </li>
           {/each}
@@ -270,17 +273,20 @@
   }
   h2 {
     margin: 0;
-    font: 600 26px var(--serif);
+    font: 500 24px 'Fraunces', serif;
   }
   .x {
     width: 34px;
     height: 34px;
     border-radius: 50%;
     border: 0;
-    background: #ffffff10;
-    font-size: 20px;
-    line-height: 1;
-    cursor: pointer;
+    display: grid;
+    place-items: center;
+    background: var(--glass);
+    color: var(--ink);
+  }
+  .x:hover {
+    background: var(--glass2);
   }
   .scroll {
     flex: 1;
@@ -296,7 +302,7 @@
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .head {
     display: flex;
@@ -309,7 +315,7 @@
     border-radius: 999px;
     background: none;
     font-size: 13px;
-    color: var(--ink-2);
+    color: var(--muted);
     cursor: pointer;
   }
   .tool:hover:not(:disabled) {
@@ -332,7 +338,7 @@
     padding: 10px 12px;
     border-radius: 10px;
     background: #ffffff0a;
-    font: italic 15px var(--serif);
+    font: italic 15px 'Fraunces', serif;
   }
   .burn .disc {
     position: relative;
@@ -408,7 +414,7 @@
   }
   .row.fixed {
     cursor: default;
-    background: #d1a54e14;
+    background: color-mix(in srgb, var(--brass) 8%, transparent);
   }
   .row.now {
     background: #ffffff0f;
@@ -425,7 +431,7 @@
   }
   .grip {
     width: 12px;
-    color: var(--ink-3);
+    color: var(--muted);
     font-size: 11px;
     letter-spacing: -2px;
   }
@@ -437,7 +443,7 @@
   .n {
     width: 22px;
     text-align: right;
-    color: var(--ink-3);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .t {
@@ -458,16 +464,21 @@
   .now .name {
     color: var(--brass);
   }
+  .eqw {
+    margin-left: auto;
+    padding-right: 6px;
+    color: var(--brass);
+  }
   .by {
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
   }
   .fixed .by {
     color: var(--brass);
   }
   .len {
     font-size: 13px;
-    color: var(--ink-3);
+    color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .rm {
@@ -476,10 +487,10 @@
     border-radius: 50%;
     border: 0;
     background: none;
-    color: var(--ink-3);
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--muted);
     opacity: 0;
   }
   .row:hover .rm,
@@ -488,11 +499,11 @@
   }
   .rm:hover {
     color: var(--ink);
-    background: #ffffff12;
+    background: var(--glass2);
   }
   .quiet {
     margin: 0 10px;
-    color: var(--ink-3);
+    color: var(--muted);
     font-size: 14px;
   }
   .err {
