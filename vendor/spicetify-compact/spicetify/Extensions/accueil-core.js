@@ -688,8 +688,8 @@ function accueilSetting(key, fallback) {
     document.body.appendChild(t);
     setTimeout(() => t.remove(), 10000);
   }
-  // nibify: any right-click in the main view that opens no menu, whatever it landed on, reported (once): what the
-  // click landed on, and its parents, say whether it ever reached a card
+  // nibify: Option-right-click on a cover in the main view copies the menu report: what the click landed on and its
+  // parents, which menus were found, and every menu-shaped component (how the playlist menu was fixed for 1.3.13)
   const MENU_BUILD = 8;
   let lastTarget = "";
   addEventListener("contextmenu", (e) => {
@@ -698,12 +698,10 @@ function accueilSetting(key, fallback) {
     const chain = [];
     for (let n = el, i = 0; n && i < 9; n = n.parentElement, i++) chain.push(`${n.tagName.toLowerCase()}${n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : ""}${n.dataset?.uri ? `[${n.dataset.uri.split(":").slice(0, 2).join(":")}]` : ""}`);
     lastTarget = `${e.defaultPrevented ? "prevented" : "not prevented"} · ${chain.join(" < ")}`;
-    // (Option-right-click: the report whatever opens, for a menu that opens but is the wrong one)
-    if (e.altKey) {
-      reported = false;
-      return setTimeout(() => menuReport("option right-click"), 600);
-    }
-    setTimeout(() => document.querySelector('#context-menu, [role="menu"], [data-tippy-root] ul') || menuReport("page right-click"), 600);
+    // (Option-right-click on a cover: the report, should a Spotify update break its menus again)
+    if (!e.altKey) return;
+    reported = false;
+    setTimeout(() => menuReport("option right-click"), 600);
   }, true);
 
   // ---------- 8. épingles de l'accueil ----------
