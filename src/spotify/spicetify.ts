@@ -88,9 +88,26 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     const q = Spicetify.Queue?.track;
     return d?.item ?? d?.track ?? st?.item ?? st?.track ?? q?.contextTrack ?? (q?.uri ? q : null);
   };
+  // What plays from (an album, a playlist): Spotify 1.3.13 can leave Player.data's context empty (seen while this
+  // computer steers another one), so every place it keeps it is asked, the song's own metadata last.
+  const CONTEXTS: [string, () => unknown][] = [
+    ['data.context', () => Player.data?.context?.uri],
+    ['data.context_uri', () => Player.data?.context_uri],
+    ['origin.context', () => Player.origin?._state?.context?.uri],
+    ['PlayerAPI._state', () => Spicetify.Platform?.PlayerAPI?._state?.context?.uri],
+    ['PlayerAPI.getState', () => Spicetify.Platform?.PlayerAPI?.getState?.()?.context?.uri],
+    ['track.metadata', () => playing()?.metadata?.context_uri],
+  ];
+  const contextOf = (): string | null => {
+    for (const [, read] of CONTEXTS) {
+      const v = safe(read, null);
+      if (typeof v === 'string' && v.startsWith('spotify:')) return v;
+    }
+    return null;
+  };
   const nowPlaying = (): NowPlaying => ({
     track: withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0)),
-    contextUri: (Player.data ?? Player.origin?._state)?.context?.uri ?? null,
+    contextUri: contextOf(),
     positionMs: safe(() => Player.getProgress(), 0),
     paused: !safe(() => Player.isPlaying(), false),
     shuffle: safe(() => Player.getShuffle(), false),
@@ -336,21 +353,35 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         devices: (state?.devices ?? []).map(pick),
         hasPlayerAPI: !!api,
         playGuarded: api?.play?.name === 'wrapped',
-        context: safe(() => (Player.data ?? Player.origin?._state)?.context?.uri ?? null, null),
+        play: api ? { type: typeof api.play, name: safe(() => api.play?.name, '?'), own: Object.prototype.hasOwnProperty.call(api, 'play'), frozen: Object.isFrozen(api), platformGetter: !!Object.getOwnPropertyDescriptor(Spicetify.Platform, 'PlayerAPI')?.get, sameObject: Spicetify.Platform?.PlayerAPI === api } : null,
+        contexts: Object.fromEntries(CONTEXTS.map(([k, read]) => [k, safe(read, null) ?? null])),
       };
     },
+    // (put on again whenever Spotify has put its own back, or the API object has been replaced)
     guardPlays(allow) {
-      const api = Spicetify.Platform?.PlayerAPI;
-      if (typeof api?.play !== 'function') return () => {};
-      const original = api.play;
-      const wrapped = function (this: unknown, ...args: any[]) {
-        const play = { contextUri: args[0]?.uri ?? null, songUri: args[2]?.skipTo?.uri ?? null };
-        if (!safe(() => allow(play), true)) return Promise.resolve();
-        return original.apply(this, args);
+      let on: { api: any; original: any; wrapped: any } | null = null;
+      const put = () => {
+        const api = safe(() => Spicetify.Platform?.PlayerAPI, null);
+        if (typeof api?.play !== 'function' || (on && on.api === api && api.play === on.wrapped)) return;
+        const original = api.play;
+        const wrapped = function (this: unknown, ...args: any[]) {
+          const play = { contextUri: args[0]?.uri ?? null, songUri: args[2]?.skipTo?.uri ?? null };
+          if (!safe(() => allow(play), true)) return Promise.resolve();
+          return original.apply(this, args);
+        };
+        try {
+          api.play = wrapped;
+          on = { api, original, wrapped };
+        } catch {
+          // (a frozen API: the lock's watching still holds)
+        }
       };
-      api.play = wrapped;
+      put();
+      const again = setInterval(put, 2000);
       return () => {
-        if (api.play === wrapped) api.play = original;
+        clearInterval(again);
+        if (on && on.api.play === on.wrapped) on.api.play = on.original;
+        on = null;
       };
     },
     async playAlbum(uri, fromSongUri) {

@@ -157,6 +157,15 @@ describe('a locked album', () => {
     expect(song()).toBe('Elsewhere');
   });
 
+  it('still stops a play started here while this computer steers another one', async () => {
+    playing(1);
+    setMode('intentional');
+    await lockNow('album');
+    await spotify.transferTo('kitchen');
+    expect(spotify.playFromSpotify(stray, 'spotify:artist:moon')).toBe(false);
+    expect(song()).toBe('Two');
+  });
+
   it('lets another device (a phone) be', async () => {
     playing();
     setMode('intentional');
