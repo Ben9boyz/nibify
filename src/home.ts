@@ -8,10 +8,16 @@ export const VIEW_PATHS: Record<View, string> = { '2d': '/accueil', '3d': '/cd-s
 
 const isHome = (path: string) => path === '/' || path === '/home';
 
-/** Sends Home, now and from now on, to the view `view()` names at that moment. */
-export function ownHome(spotify: SpotifyAdapter, view: () => View): Unsubscribe {
+const viewAt = (path: string): View | undefined => (Object.keys(VIEW_PATHS) as View[]).find((v) => path === VIEW_PATHS[v]);
+
+/** Sends Home, now and from now on, to the view `view()` names at that moment. `used` hears which view was opened
+ *  each time one is, however it was reached (the switch, the shelf's own buttons, back and forward): the view last
+ *  used (#5). */
+export function ownHome(spotify: SpotifyAdapter, view: () => View, used?: (view: View) => void): Unsubscribe {
   const route = (path: string) => {
-    if (isHome(path)) spotify.replace(VIEW_PATHS[view()]);
+    if (isHome(path)) return spotify.replace(VIEW_PATHS[view()]);
+    const v = viewAt(path);
+    if (v) used?.(v);
   };
   const stop = spotify.onNavigate(route);
   route(spotify.location());

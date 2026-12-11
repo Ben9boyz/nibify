@@ -7,52 +7,15 @@
 //  - the room's ground, surfaces, text and accent take the playing cover's colours, unless Tune the room says it
 //    follows the clock. Between songs the last room holds for a moment, so it never flashes
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
-// Settings live in localStorage under one key, nibify:settings.
 import { coverColours, type Look } from './coverColours';
 import { groundFor, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
 import type { SpotifyAdapter } from '../spotify/adapter';
+import { settings as roomSettings, type RoomScheme } from './settings.svelte';
 
-export type RoomFollows = 'record' | 'clock';
-export type RoomScheme = 'auto' | 'light' | 'dark';
-export interface Settings {
-  room: RoomFollows;
-  scheme: RoomScheme;
-}
-
-const KEY = 'nibify:settings';
-
-export function loadSettings(): Settings {
-  let saved: Partial<Settings> = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
-  } catch {
-    // (a broken setting: the defaults)
-  }
-  return {
-    room: saved.room === 'clock' ? 'clock' : 'record',
-    scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
-  };
-}
-
-export const roomSettings = $state<Settings>(loadSettings());
-
-function save(): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...roomSettings }));
-  } catch {
-    // (no storage: it just won't be remembered)
-  }
-}
-export function setRoomFollows(room: RoomFollows): void {
-  roomSettings.room = room;
-  save();
-}
-export function setRoomScheme(scheme: RoomScheme): void {
-  roomSettings.scheme = scheme;
-  save();
-}
+export { loadSettings, settings as roomSettings, setRoomFollows, setRoomScheme } from './settings.svelte';
+export type { RoomFollows, RoomScheme } from './settings.svelte';
 
 /** groundFor's line between a light cover and a dark one */
 const LIGHT_COVER = 0.6;
@@ -81,6 +44,8 @@ export function roomFor(tone: CoverTone | null, scheme: RoomScheme): Ground | nu
 const EVERY_MS = 5 * 60_000;
 /** how long the last record's room stays when Spotify reports no cover (it does, for a moment, between songs) */
 const HOLD_MS = 1500;
+/** how often the cover is read again */
+const TICK_MS = 700;
 
 /** each of the room's colours, and the nibify.css token it goes to */
 const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
@@ -134,8 +99,12 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   window.addEventListener('focus', day);
 
   // the record
+  // Spotify's songchange can fire before its player data has the new song, so the cover is read again on a light
+  // tick too, as the sidebar's player is: the room never stays a song behind
   let cover = $state<string | null>(spotify.nowPlaying().track?.coverUrl ?? null);
-  const offSong = spotify.onSongChange(() => (cover = spotify.nowPlaying().track?.coverUrl ?? null));
+  const look = () => (cover = spotify.nowPlaying().track?.coverUrl ?? null);
+  const offSong = spotify.onSongChange(look);
+  const ticker = setInterval(look, TICK_MS);
 
   const paint = (g: Ground | null) => {
     if (!g) {
@@ -172,6 +141,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   return () => {
     stopEffects();
     offSong();
+    clearInterval(ticker);
     clearInterval(timer);
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);

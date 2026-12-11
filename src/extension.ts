@@ -3,6 +3,7 @@ import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
 import { ownHome } from './home';
 import { startRoom } from './lib/room.svelte';
+import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { keepInRightPanel } from './spotify/panel';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
@@ -14,8 +15,8 @@ function whenReady(start: () => void) {
 
 whenReady(() => {
   const spotify = createSpicetifyAdapter();
-  // For now Home always opens 2D. The 2D/3D switch (#5) makes this the last view used.
-  ownHome(spotify, () => '2d');
+  // Home opens the view last used, 2D or 3D (#5)
+  ownHome(spotify, () => settings.view, setView);
 
   // The sidebar, in Spotify's right panel, the same in 2D and 3D. The theme hides the bottom bar and the library.
   // nibify's type (Fraunces, Manrope), bundled in as data URLs.

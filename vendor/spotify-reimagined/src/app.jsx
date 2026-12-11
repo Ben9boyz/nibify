@@ -331,7 +331,7 @@ function SettingsPanel({ settings, quality, setQuality, tier, onClose, onDiagnos
         {heading('secShelf')}
         {toggle('home', 'setHome', 'setHomeHint')}
         {toggle('hideSidebar', 'setSidebar', 'setSidebarHint')}
-        {toggle('discCover', 'setDisc', 'setDiscHint')}
+        {/* nibify: the player bar's disc setting is gone with the disc (#5) */}
         {toggle('tvCorner', 'setCorner', 'setCornerHint')}
         {toggle('dividers', 'setDividers', 'setDividersHint')}
         {choice('size', 'size', 'size', ['small', 'normal', 'large', 'huge'], t('sizeHint'))}
