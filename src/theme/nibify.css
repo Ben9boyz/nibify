@@ -534,6 +534,27 @@ body.nibify .acc-more {
   border-radius: 6px;
   box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
 }
+.nib-flip-back:has(.nib-flip-page) {
+  overflow: hidden;
+}
+/* the page you were on, on the back of the record going home: a still, scaled with the record (fly.ts pageStill) */
+.nib-flip-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.nib-flip-page > .nib-page-still {
+  position: absolute !important;
+  margin: 0 !important;
+}
+.nib-flip-page * {
+  animation: none !important;
+  transition: none !important;
+}
 .nib-flip-front {
   background: var(--nib-panel) center / cover no-repeat;
 }
@@ -579,17 +600,17 @@ body.nibify .Root__main-view :is(.main-entityHeader-backgroundColor, .main-entit
 }
 /* the sleeve (src/lib/sleeve.ts): the page floats over the room, inset, rounded, lifted, as nibify's own pulled-out
    sleeve did; the room's paint shows round it. Its ground is the room held dark, a glow of the accent at the top. */
-body.nibify.nib-sleeve .Root__main-view {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) {
   position: relative;
   background: transparent !important;
 }
 /* (the sleeve's size, kept in step with SLEEVE in src/lib/fly.ts, where the cover turns over into it): it floats a
    little in from every side, and no wider than a page reads well, the room round it */
-body.nibify.nib-sleeve .Root__main-view {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) {
   --nib-sleeve-gap: 32px;
   --nib-sleeve-w: min(100% - 2 * var(--nib-sleeve-gap), 1180px);
 }
-body.nibify.nib-sleeve .Root__main-view .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
   margin: var(--nib-sleeve-gap) auto;
   width: var(--nib-sleeve-w) !important;
   height: calc(100% - 2 * var(--nib-sleeve-gap)) !important;
@@ -606,7 +627,7 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container:not(.nib-home-copy,
    across the main view, see-through as the room's everywhere else, so with the page floating it was over the room,
    behind the sleeve. In the sleeve it's moved into the sleeve's top edge, on the sleeve's own ground, rounded with
    it, over the songs. (Its fading in and out as you scroll stays Spotify's.) */
-body.nibify.nib-sleeve .Root__main-view .nib-topbar {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar {
   position: absolute !important;
   top: var(--nib-sleeve-gap) !important;
   left: calc((100% - var(--nib-sleeve-w)) / 2) !important;
@@ -619,16 +640,16 @@ body.nibify.nib-sleeve .Root__main-view .nib-topbar {
   box-sizing: border-box;
   padding-right: 64px !important;
 }
-body.nibify.nib-sleeve .Root__main-view :is(.main-topBar-background, .main-topBar-overlay),
-body.nibify.nib-sleeve .Root__main-view .nib-topbar [style*='background-color'] {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) :is(.main-topBar-background, .main-topBar-overlay),
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar [style*='background-color'] {
   /* (the sleeve's ground at its top, where the accent glows) */
   background: color-mix(in srgb, var(--nib-brass) 20%, var(--nib-dark-room, var(--nib-bg))) !important;
   background-image: none !important;
 }
 /* (the bar's name and buttons read on the sleeve's dark ground, as on Spotify's page under it, not in the room's
    colours, which are dark in a light room; the play button keeps its own) */
-body.nibify.nib-sleeve .Root__main-view .nib-topbar,
-body.nibify.nib-sleeve .Root__main-view .nib-topbar * {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar,
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar * {
   /* fixed colour: white text and white glass, for the sleeve's dark ground */
   --text-base: white;
   --text-subdued: color-mix(in srgb, white 70%, transparent);
@@ -641,22 +662,22 @@ body.nibify.nib-sleeve .Root__main-view .nib-topbar * {
 }
 /* the songs' column names, which stick under the top bar as you scroll: on the sleeve's ground, softly blurred over
    the songs going under, a hairline beneath, in the sleeve's quieter text (not a grey band across the page) */
-body.nibify.nib-sleeve .Root__main-view .main-trackList-trackListHeader,
-body.nibify.nib-sleeve .Root__main-view .main-trackList-trackListHeaderStuck.main-trackList-trackListHeader,
-body.nibify.nib-sleeve .Root__main-view .nib-colheads {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-trackList-trackListHeader,
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-trackList-trackListHeaderStuck.main-trackList-trackListHeader,
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-colheads {
   background: color-mix(in srgb, color-mix(in srgb, var(--nib-brass) 18%, var(--nib-dark-room, var(--nib-bg))) 86%, transparent) !important;
   backdrop-filter: blur(14px) saturate(1.2);
   border: 0 !important;
   box-shadow: 0 1px 0 var(--nib-line) !important;
 }
-body.nibify.nib-sleeve .Root__main-view .main-trackList-trackListHeaderStuck .main-trackList-trackListHeaderRow,
-body.nibify.nib-sleeve .Root__main-view .main-trackList-trackListHeaderRow,
-body.nibify.nib-sleeve .Root__main-view .nib-colheads * {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-trackList-trackListHeaderStuck .main-trackList-trackListHeaderRow,
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-trackList-trackListHeaderRow,
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-colheads * {
   background: transparent !important;
   border-bottom-color: transparent !important;
 }
 /* the 2D view underneath (src/lib/sleeve.ts): a still copy of it as you left it, a little dimmed; a click on it is Back */
-body.nibify.nib-sleeve .Root__main-view .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
   position: relative;
   z-index: 1;
 }
@@ -725,7 +746,7 @@ body.nibify .Root__main-view:has(> .nib-home-under) {
 body:not(.nib-sleeve) .nib-home-under:not(.leaving) {
   display: none;
 }
-body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container__scroll-node {
   background: transparent !important;
 }
 @keyframes nib-sleeve-in {
@@ -757,7 +778,7 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
   background: color-mix(in srgb, white 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify.nib-sleeve .Root__main-view .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
+  body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
     animation: none;
   }
 }

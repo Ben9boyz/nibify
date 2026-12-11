@@ -8,7 +8,7 @@ import { mount, unmount } from 'svelte';
 import PageSleeve from '../parts/PageSleeve.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { keepInside } from '../spotify/keep';
-import { HOME_LANDED, LANDING } from './fly';
+import { HOME_LANDED, LANDING, holdPage } from './fly';
 import { VIEW_PATHS } from '../home';
 
 const PAGES = /^\/(album|playlist|artist)\//;
@@ -23,7 +23,11 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   // Back, unless Spotify opened right on this page (a spotify: link) and there is nothing to go back to: then home
   let moved = false;
-  const close = () => (moved ? spotify.back() : spotify.navigate('/'));
+  const close = () => {
+    // (the page as it is, for the record to carry home, should Spotify swap it out before the way home hears of it)
+    holdPage();
+    return moved ? spotify.back() : spotify.navigate('/');
+  };
   x.addEventListener('click', close);
 
   // the header's cover, dressed as nibify's sleeve; looked for again as React draws the page
@@ -81,7 +85,12 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     let home = false;
     let drawn = false;
     const realCovers = () => [...document.querySelectorAll('.acc-card[data-uri], .acc-tile[data-uri]')].some((c) => !c.closest('.nib-home-under'));
+    // (once: a late check, from the wait for a 2D view that came home without its record, must not match it again
+    // after the copy has gone)
+    let went = false;
     const go = () => {
+      if (went) return;
+      went = true;
       clearTimeout(cap);
       watch.disconnect();
       removeEventListener(HOME_LANDED, landed);
@@ -248,7 +257,8 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
   const match = () => {
     const shown = mark >= 0 ? all[mark] : undefined;
     const real = markUri ? [...document.querySelectorAll<HTMLElement>(`[data-uri="${CSS.escape(markUri)}"]`)].find((c) => !c.closest('.nib-home-under')) : undefined;
-    if (!shown || !real) return;
+    // (the copy measured once it's gone would say its card is at the very top, and scroll the real one up there)
+    if (!shown?.isConnected || !real) return;
     const want = shown.getBoundingClientRect().top;
     const now = real.getBoundingClientRect().top;
     let scroller: HTMLElement | null = real.parentElement;

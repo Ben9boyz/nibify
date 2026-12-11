@@ -64,14 +64,17 @@ export function flight(from: Box, to: Box, even = false): Keyframe[] {
 /** The turn, as boxes and turns on something laid out at `from`: up out of the shelf a little bigger and towards
  *  the middle, then over (rotateY 180°) while growing to fill `to`. `back` plays it the other way: from `to` turned
  *  over, back round to the cover and into `from`. */
+/** where a turning cover is at its highest: a little bigger, a fifth of the way towards where it's going */
+const liftOf = (from: Box, to: Box): Box => ({
+  width: from.width * 1.25,
+  height: from.height * 1.25,
+  left: from.left + (to.left + to.width / 2 - (from.left + from.width / 2)) * 0.2 - from.width * 0.125,
+  top: from.top + (to.top + to.height / 2 - (from.top + from.height / 2)) * 0.2 - from.height * 0.125,
+});
+
 export function flip(from: Box, to: Box, back = false): Keyframe[] {
   const px = (b: Box) => ({ left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
-  const lift: Box = {
-    width: from.width * 1.25,
-    height: from.height * 1.25,
-    left: from.left + (to.left + to.width / 2 - (from.left + from.width / 2)) * 0.2 - from.width * 0.125,
-    top: from.top + (to.top + to.height / 2 - (from.top + from.height / 2)) * 0.2 - from.height * 0.125,
-  };
+  const lift = liftOf(from, to);
   const out: Keyframe[] = [
     { ...px(from), transform: 'perspective(1800px) rotateY(0deg)', offset: 0, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
     { ...px(lift), transform: 'perspective(1800px) rotateY(0deg) translateZ(60px)', offset: 0.3, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' },
@@ -220,6 +223,69 @@ async function turnOver(spotify: SpotifyAdapter, uri: string, page: string, slot
   flipper.remove();
 }
 
+/** Spotify's page in its sleeve, as it is now: a still copy that turns over and shrinks with the record going home,
+ *  so the page you were on goes home with it, rather than the sleeve going blank first. A stand-in main view (the
+ *  sleeve's look is the room's rules for Spotify's main view in a sleeve, nibify.css .nib-page-still), the page in it
+ *  scrolled as it was; seen but not used (inert, no ids, no uris). Null when there's no page in a sleeve to copy. */
+const PAGE_PARTS = "[data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container";
+function pageStill(): { el: HTMLElement; width: number; height: number; place: () => void } | null {
+  const main = document.querySelector<HTMLElement>(MAIN);
+  const page = main && [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under'));
+  if (!main || !page || !document.body.classList.contains('nib-sleeve') || page.querySelector('.acc-page')) return null;
+  // (a page, not what Spotify shows while it draws the next one: one of its pages by name, or something of a size)
+  if (!page.querySelector(PAGE_PARTS) && page.querySelectorAll('*').length < 60) return null;
+  const mainBox = boxOf(main);
+  const box = boxOf(page);
+  if (!box.width || !box.height) return null;
+  const still = main.cloneNode(false) as HTMLElement;
+  const scrolled: [HTMLElement, number, number][] = [];
+  for (const child of main.children) {
+    if (child.classList.contains('nib-home-under')) continue;
+    const copy = child.cloneNode(true) as HTMLElement;
+    // (a copy starts at the top: where each part was scrolled, put back once it's in)
+    const was = [child, ...child.querySelectorAll('*')];
+    const now = [copy, ...copy.querySelectorAll('*')];
+    was.forEach((el, i) => (el.scrollTop || el.scrollLeft) && scrolled.push([now[i] as HTMLElement, el.scrollTop, el.scrollLeft]));
+    for (const el of now) {
+      el.removeAttribute('id');
+      el.removeAttribute('data-uri');
+    }
+    for (const img of copy.querySelectorAll('img')) {
+      img.removeAttribute('loading');
+      img.decoding = 'sync';
+    }
+    still.appendChild(copy);
+  }
+  still.removeAttribute('id');
+  still.classList.add('nib-page-still');
+  still.inert = true;
+  Object.assign(still.style, { left: `${mainBox.left - box.left}px`, top: `${mainBox.top - box.top}px`, width: `${mainBox.width}px`, height: `${mainBox.height}px` });
+  const el = document.createElement('div');
+  el.className = 'nib-flip-page';
+  Object.assign(el.style, { width: `${box.width}px`, height: `${box.height}px` });
+  el.appendChild(still);
+  const place = () => scrolled.forEach(([c, t, l]) => Object.assign(c, { scrollTop: t, scrollLeft: l }));
+  return { el, width: box.width, height: box.height, place };
+}
+/** the page as you leave it, taken just before Back (lib/sleeve.ts): should Spotify swap its page out before the
+ *  way home hears of it, the record still carries it */
+let held: { still: NonNullable<ReturnType<typeof pageStill>>; at: number } | null = null;
+export function holdPage(): void {
+  const still = pageStill();
+  held = still && { still, at: Date.now() };
+}
+/** the page still, scaled to cover the record's back at `box`: from its own size down to the cover's, the middle of
+ *  its top kept in sight */
+const pageOn = (box: Box, page: { width: number; height: number }): Keyframe => {
+  const s = Math.max(box.width / page.width, box.height / page.height);
+  return { transform: `translate(${(box.width - page.width * s) / 2}px, 0px) scale(${s})` };
+};
+/** the page still's own steps for the record's way home (flip(aim, to, true)): the same offsets and easings */
+const pageHome = (aim: Box, to: Box, page: { width: number; height: number }): Keyframe[] => {
+  const steps = flip(aim, to, true);
+  return [to, liftOf(aim, to), aim].map((b, i) => ({ ...pageOn(b, page), offset: steps[i]!.offset, ...(steps[i]!.easing ? { easing: steps[i]!.easing } : {}) }));
+};
+
 /** Back (or Home) to the 2D view from the page a cover flew to: it flies home into its slot. */
 export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
   let at = spotify.location();
@@ -233,6 +299,17 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const to = sleeveBox();
     const flipper = flipperOf(to, '');
     flipper.style.transform = 'perspective(1800px) rotateY(180deg)';
+    // on its back, the page you were on, as you left it (taken now if Spotify hasn't swapped it out yet, else just
+    // before Back)
+    const fresh = pageStill();
+    const page = fresh ?? (held && Date.now() - held.at < 1500 ? held.still : null);
+    held = null;
+    let pageTurn: Animation | null = null;
+    if (page) {
+      flipper.lastElementChild!.appendChild(page.el);
+      page.place();
+      page.el.style.transform = pageOn(to, page).transform as string;
+    }
     // its slot: in the still copy of the 2D view lying over the real one as you go home (lib/sleeve.ts), there at once
     // and still, empty where the record came out; else in the real 2D view, once Spotify has drawn it again
     const inCopy = () => document.querySelector<HTMLElement>(`.nib-home-under [data-nib-was="${CSS.escape(f.uri)}"] :is(${SLOT})`);
@@ -250,6 +327,7 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
       slot.style.visibility = 'hidden';
       let aim = boxOf(slot);
       const turn = flipper.animate(flip(aim, to, true), { duration: HOME_MS, fill: 'forwards' });
+      if (page) pageTurn = page.el.animate(pageHome(aim, to, page), { duration: HOME_MS, fill: 'forwards' });
       // and should it move all the same while the record goes home, it follows it there, never jumping at the end
       let following = true;
       const follow = () => {
@@ -258,6 +336,7 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
         if (now.left !== aim.left || now.top !== aim.top || now.width !== aim.width) {
           aim = now;
           (turn.effect as KeyframeEffect | null)?.setKeyframes?.(flip(aim, to, true));
+          if (page) (pageTurn?.effect as KeyframeEffect | null)?.setKeyframes?.(pageHome(aim, to, page));
         }
         requestAnimationFrame(follow);
       };

@@ -77,3 +77,50 @@ const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
   document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="playlist-page"><div style="height:300px;padding:40px;color:#fff"><h1>Lover Boy</h1></div><div role="grid"><div class="kk22" role="presentation" style="position:sticky;top:64px;z-index:1;background:rgb(60,90,110)"><div role="row" aria-rowindex="1" style="height:36px;display:flex;align-items:center;gap:40px;padding:0 24px;color:#ddd;background:rgb(60,90,110)"><div role="columnheader">#</div><div role="columnheader">Title</div><div role="columnheader">Album</div></div></div>${rows}</div></section></div>`;
   document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy) .main-view-container__scroll-node')!.scrollTop = 500;
 };
+
+// Any card, any scroll: `__turn(i)` opens card i (Spotify's page arrives 500 ms later); `__back(restore)` goes home,
+// compact drawing its 2D view again at the top 350 ms later, its scroll then put back as `restore` says: 'none' (left
+// at the top), a number (put there at once), or 'late:<n>' (put at n another 300 ms later, as Spotify may).
+(window as any).__turn = (i: number) => {
+  const cover = document.querySelectorAll<HTMLElement>('.acc-card .acc-cover')[i]!;
+  void flyTo(spotify, `spotify:album:a${i}`, cover);
+  setTimeout(() => (window as any).__albumPage(), 500);
+};
+(window as any).__back = (restore: string) => {
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>';
+  spotify.navigate('/accueil');
+  setTimeout(() => {
+    real().innerHTML = gridHtml;
+    const sc = () => real().querySelector<HTMLElement>('.main-view-container__scroll-node')!;
+    if (/^\d+$/.test(restore)) sc().scrollTop = +restore;
+    const late = restore.match(/^late:(\d+)$/);
+    if (late) setTimeout(() => (sc().scrollTop = +late[1]!), 300);
+  }, 350);
+};
+
+// Back through the sleeve's ✕, as you would: Spotify hears of it first, then draws its 2D view again (blank, then
+// the grid 350 ms later at the top, its scroll put back as `restore` says, as for `__back`).
+(window as any).__close = (restore = 'none') => {
+  document.querySelector<HTMLElement>('.nib-sleeve-x')!.click();
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  requestAnimationFrame(() => (real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>'));
+  setTimeout(() => {
+    real().innerHTML = gridHtml;
+    if (/^\d+$/.test(restore)) real().querySelector<HTMLElement>('.main-view-container__scroll-node')!.scrollTop = +restore;
+  }, 350);
+};
+// a fuller album page for `__turn`, so there's something to see on the record's back going home
+(window as any).__albumPage = () => {
+  const rows = Array.from({ length: 30 }, (_, i) => `<div data-testid="tracklist-row" style="height:48px;display:flex;align-items:center;gap:16px;padding:0 24px;color:#fff"><span>${i + 1}</span><span>Song ${i + 1}</span></div>`).join('');
+  document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="album-page"><div class="main-entityHeader-container" style="display:flex;gap:24px;align-items:end;padding:40px;color:#fff"><img data-testid="album-image" src="${cover(5)}" style="width:200px;height:200px"><h1 style="font-size:64px;margin:0">Album 5</h1></div>${rows}</section></div>`;
+};
+// as `__close`, but Spotify swaps its page out before the way home hears of it: the record carries the page taken at ✕
+(window as any).__closeLate = () => {
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  const x = document.querySelector<HTMLElement>('.nib-sleeve-x')!;
+  const back = spotify.back.bind(spotify);
+  spotify.back = () => { real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>'; back(); spotify.back = back; };
+  x.click();
+  setTimeout(() => (real().innerHTML = gridHtml), 350);
+};
