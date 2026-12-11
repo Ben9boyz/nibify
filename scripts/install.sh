@@ -71,7 +71,13 @@ elif ! printf 'y\ny\ny\n' | spicetify backup apply; then
   printf 'y\ny\ny\n' | spicetify restore backup apply
 fi
 
-# (macOS: a patched app that still carries the download's quarantine mark is "damaged" to Gatekeeper)
-[[ "$(uname)" == Darwin ]] && xattr -cr "$app" 2>/dev/null || true
+# macOS: Spicetify changes files inside Spotify.app, so Spotify's signature no longer matches and newer macOS calls
+# the app "damaged". Clear the download's quarantine mark and sign it again for this Mac (ad hoc), as Spicetify's
+# own troubleshooting does.
+if [[ "$(uname)" == Darwin ]]; then
+  step 'Signing Spotify for this Mac'
+  xattr -cr "$app" 2>/dev/null || true
+  codesign --force --deep --sign - "$app" 2>/dev/null || sudo codesign --force --deep --sign - "$app"
+fi
 
 printf '\033[32mNibify is in the room. Home opens the 2D view; the 3D shelf is at /cd-shelf.\033[0m\n'
