@@ -123,6 +123,8 @@ export interface SpotifyAdapter {
   jumpTo(uid: string): Promise<void>;
   // elsewhere in Spotify
   devices(): Promise<Device[]>;
+  /** Whether the music plays on this computer, not on another device (a phone, a speaker): a lock holds only here. */
+  playingHere(): boolean;
   transferTo(deviceId: string): Promise<void>;
   /** The listener's playlists that songs can be added to. */
   playlists(): Promise<PlaylistRef[]>;

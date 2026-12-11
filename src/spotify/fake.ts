@@ -209,6 +209,9 @@ export function createFakeSpotify(
       if (ctx && tracks[Number(ctx[1])]) go(Number(ctx[1]));
     },
 
+    playingHere() {
+      return devices.find((d) => d.active)?.id === 'pc';
+    },
     async devices() {
       return devices.map((d) => ({ ...d }));
     },

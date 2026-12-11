@@ -22,6 +22,8 @@
   import { openFullScreen } from '../lib/fullscreen';
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
+  import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
+  import { locks, lockNow, lockedStep, setMode } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -103,6 +105,35 @@
     };
   }
 
+  // ── Intentional / Free, and the lock chip (#7) ──
+  const locked = $derived(isOn(locks.lock, locks.now));
+  const fromAlbum = $derived(!!track && now.contextUri === track.album.uri);
+  // the chip shakes on each refusal (restarted by a new key)
+  let chip = $state<HTMLElement>();
+  let shook = locks.shake;
+  $effect(() => {
+    if (locks.shake === shook || !chip) return;
+    shook = locks.shake;
+    chip.classList.remove('shake');
+    void chip.offsetWidth;
+    chip.classList.add('shake');
+  });
+  function openLock(e: MouseEvent): void {
+    const anchor = e.currentTarget as HTMLElement;
+    if (menu?.anchor === anchor) return void (menu = null);
+    if (locked) return void say(heldText(locks.lock!, locks.now));
+    const lockIt = (choice: 'album' | 'time', mins?: (typeof MINUTES)[number]) => () =>
+      void lockNow(choice, mins).then((ok) => (ok ? player.refresh() : say("Spotify didn't give the album's songs. Try again.")));
+    // (no "No lock" here: the question is what to lock, nibify-old's fix)
+    menu = {
+      title: 'Lock this record',
+      anchor,
+      empty: 'Play an album, then lock it.',
+      entries: fromAlbum ? [{ label: 'The whole record', icon: 'lock', run: lockIt('album') }, ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) }))] : [],
+    };
+  }
+  const stepOr = (dir: 'next' | 'previous') => act(() => lockedStep(dir) || (dir === 'next' ? spotify.next() : spotify.previous()));
+
   async function openDevices(e: MouseEvent): Promise<void> {
     const anchor = e.currentTarget as HTMLElement;
     if (menu?.anchor === anchor) return void (menu = null);
@@ -151,11 +182,11 @@
       <span class="pk-time" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
       <span class="pk-ctl">
         <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={16} /></button>
-        <button class="cb" type="button" onclick={act(() => spotify.previous())} aria-label="Previous"><Icon name="prev" size={18} /></button>
+        <button class="cb" type="button" onclick={stepOr('previous')} aria-label="Previous"><Icon name="prev" size={18} /></button>
         <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}>
           <Icon name={now.paused ? 'play' : 'pause'} size={18} />
         </button>
-        <button class="cb" type="button" onclick={act(() => spotify.next())} aria-label="Next"><Icon name="next" size={18} /></button>
+        <button class="cb" type="button" onclick={stepOr('next')} aria-label="Next"><Icon name="next" size={18} /></button>
         <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}>
           <Icon name="repeat" size={16} />
         </button>
@@ -180,7 +211,19 @@
             player.refresh();
           }} />
       </span>
-      <p class="said" aria-live="polite">{said}</p>
+      <span class="pk-mode">
+        <span class="modes" role="group" aria-label="Listening">
+          <button type="button" aria-pressed={locks.mode === 'intentional'} onclick={() => setMode('intentional')}>Intentional</button>
+          <button type="button" aria-pressed={locks.mode === 'free'} onclick={() => setMode('free')}>Free</button>
+        </span>
+        {#if locks.mode === 'intentional'}
+          <button class="lockchip" class:on={locked} class:open={menu?.title === 'Lock this record'} bind:this={chip} type="button" onclick={openLock} aria-haspopup={locked ? undefined : 'menu'}
+            title={locked ? heldText(locks.lock!, locks.now) : 'Lock this record'}>
+            <Icon name="lock" size={13} />{chipText(locks.lock, locks.now)}
+          </button>
+        {/if}
+      </span>
+      <p class="said" aria-live="polite">{locks.said || said}</p>
     {:else}
       <span class="pk-none">
         <b>Nothing playing</b>
@@ -492,6 +535,68 @@
     border-radius: 50%;
     background: var(--nib-ink);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+  /* Intentional / Free, and the lock chip (#7) */
+  .pk-mode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .modes {
+    display: inline-flex;
+    padding: 2px;
+    border: 1px solid var(--nib-line);
+    border-radius: 999px;
+    background: var(--nib-glass);
+  }
+  .modes button,
+  .lockchip {
+    border: 0;
+    background: none;
+    color: var(--nib-muted);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font: 600 12px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .modes button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--nib-brass) 22%, transparent);
+    color: var(--nib-ink);
+  }
+  .lockchip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--nib-line);
+    font-variant-numeric: tabular-nums;
+  }
+  .lockchip:hover,
+  .lockchip.open {
+    color: var(--nib-ink);
+  }
+  .lockchip.on {
+    border-color: var(--nib-brass);
+    color: var(--nib-brass);
+  }
+  .lockchip:global(.shake) {
+    animation: shake 0.4s;
+  }
+  @keyframes shake {
+    20%,
+    60% {
+      transform: translateX(-4px);
+    }
+    40%,
+    80% {
+      transform: translateX(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lockchip:global(.shake) {
+      animation: none;
+    }
   }
   .said {
     min-height: 18px;

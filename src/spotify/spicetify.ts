@@ -179,6 +179,11 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         active: !!(d.isActive ?? d.is_active ?? d.isCurrent),
       }));
     },
+    // (Spotify Connect's active device; when Spotify doesn't say, here: this computer is where Spicetify runs)
+    playingHere() {
+      const active = safe(() => Spicetify.Platform?.ConnectAPI?.state?.activeDevice, null);
+      return !active || active.isLocal !== false;
+    },
     async transferTo(id) {
       const connect = Spicetify.Platform?.ConnectAPI;
       if (typeof connect?.transferPlayback === 'function') return void (await connect.transferPlayback(id, {}));

@@ -4,12 +4,16 @@
 -->
 <script lang="ts">
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setPress, settings, type AlbumOpens, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setPress, setStartMode, settings, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
   let { cover = null }: { cover?: string | null } = $props();
 
+  const MODES: [ListenMode, string][] = [
+    ['free', 'Free'],
+    ['intentional', 'Intentional'],
+  ];
   const PRESSINGS: [Press, string][] = [
     ['glass', 'Stained glass'],
     ['clear', 'Tinted clear'],
@@ -70,6 +74,15 @@
       {/each}
     </div>
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+  </section>
+  <section>
+    <p class="ol" id="tune-listening">Listening starts</p>
+    <div class="chips" role="group" aria-labelledby="tune-listening">
+      {#each MODES as [v, label] (v)}
+        <button type="button" aria-pressed={settings.startMode === v} onclick={() => setStartMode(v)}>{label}</button>
+      {/each}
+    </div>
+    <p class="hint">How Spotify opens. Intentional lets you lock an album with the chip under the player; Free never holds anything.</p>
   </section>
   <section>
     <p class="ol" id="tune-pressing">Pressing</p>

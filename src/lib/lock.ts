@@ -1,0 +1,175 @@
+// Intentional listening's locks (#7): the rules. Ported from nibify-old (src/renderer/src/lib/lock.ts), where the
+// lock lived on niben. Here there is no niben: this computer keeps the lock (localStorage, nibify:lock) and holds to it
+// itself (lib/lock.svelte.ts), with the rules at the end of this file: what to do when the music leaves the locked
+// album, and where next and previous go inside it. Changes made on another device (a phone) are let be, by design.
+// The ported parts keep their words; niben's own (reconcile, spotify_play's seconds) are left out.
+
+export type Order = 'inorder' | 'shuffle';
+/** the lock question's choice, in the draft's words: no lock, the whole album, for a while */
+export type LockChoice = 'off' | 'album' | 'time';
+export type Minutes = 15 | 30 | 45 | 60;
+export const MINUTES: readonly Minutes[] = [15, 30, 45, 60];
+export interface StartChoice {
+  order: Order;
+  lock: LockChoice;
+  mins: Minutes;
+}
+export type Source = 'album' | 'playlist';
+
+/** What the start question offers the first time (the draft's DEF). */
+export const DEFAULTS: Record<Source, StartChoice> = {
+  album: { order: 'inorder', lock: 'album', mins: 30 },
+  playlist: { order: 'shuffle', lock: 'off', mins: 30 },
+};
+
+/** the longest a lock holds (niben's limit, kept: a lock can't be lifted, so it can't hold for ever) */
+export const MAX_LOCK_S = 3 * 3600;
+/** an album's lock outlasts the album by this much: it's lifted at the album's end anyway, and pauses are allowed */
+const ALBUM_SLACK_S = 600;
+
+/** How long a lock holds, in seconds. `totalMs`: what's left of the record (0: unknown). */
+export function lockSeconds(c: Pick<StartChoice, 'lock' | 'mins'>, source: Source, totalMs: number): number {
+  if (c.lock === 'off') return 0;
+  if (c.lock === 'time') return Math.min(MAX_LOCK_S, c.mins * 60);
+  if (totalMs <= 0) return MAX_LOCK_S;
+  const s = Math.ceil(totalMs / 1000);
+  // (a playlist's lock is never lifted early: it holds for exactly the CD)
+  return Math.min(MAX_LOCK_S, source === 'album' ? s + ALBUM_SLACK_S : s);
+}
+
+/** What the lock chip's question starts on: a lock, always. Locking what plays with no lock would do nothing, so a
+ *  last choice of no lock becomes the whole record (or CD). */
+export function chipChoice(c: StartChoice): StartChoice {
+  return c.lock === 'off' ? { ...c, lock: 'album' } : { ...c };
+}
+
+export type LockKind = 'record' | 'CD' | 'time';
+
+export function lockKind(choice: LockChoice, source: Source): LockKind | null {
+  if (choice === 'off') return null;
+  if (choice === 'time') return 'time';
+  return source === 'album' ? 'record' : 'CD';
+}
+
+/** A lock as this computer sees it. `endsAt`: Date.now() time it lets go at the latest. */
+export interface Lock {
+  endsAt: number;
+  kind: LockKind;
+  /** what it locks: the album (null: nothing to hold to) */
+  uri: string | null;
+}
+
+export const isOn = (lock: Lock | null, now: number): lock is Lock => !!lock && lock.endsAt > now;
+
+export function mmss(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** the lock chip */
+export function chipText(lock: Lock | null, now: number): string {
+  if (!isOn(lock, now)) return 'No lock';
+  return lock.kind === 'time' ? `Locked · ${mmss(lock.endsAt - now)}` : 'Locked to the end';
+}
+
+/** what a refused skip or switch says */
+export function denyText(lock: Lock | null): string {
+  const until = lock?.kind === 'record' ? 'the record ends' : lock?.kind === 'CD' ? 'the CD ends' : 'the time is up';
+  return `Locked. No skipping until ${until}. You can still queue things.`;
+}
+
+/** "You're locked in": how long it still holds */
+export function heldText(lock: Lock, now: number): string {
+  return lock.kind === 'time' ? `For another ${mmss(lock.endsAt - now)}.` : `Until the ${lock.kind} ends.`;
+}
+
+/** the note when a record is locked (none when it isn't) */
+export function startedText(title: string, kind: LockKind | null, leftMs: number): string | null {
+  if (!kind || !(leftMs > 0)) return null;
+  return `${title}. ${kind === 'time' ? `Locked for ${Math.round(leftMs / 60_000)} min.` : 'Locked to the end.'}`;
+}
+
+/** How long the record plays from `trackUri` on (from its start without one): what a whole-record lock has to cover. */
+export function msFrom(tracks: readonly { uri: string; ms: number }[], trackUri?: string): number {
+  const at = trackUri ? tracks.findIndex((t) => t.uri === trackUri) : 0;
+  return tracks.slice(Math.max(0, at)).reduce((sum, t) => sum + t.ms, 0);
+}
+
+interface Store {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+const KEY = 'nibify:lock';
+
+export function readLock(store: Store): Lock | null {
+  try {
+    const v = JSON.parse(store.getItem(KEY) ?? 'null') as Partial<Lock> | null;
+    if (!v || typeof v.endsAt !== 'number' || !['record', 'CD', 'time'].includes(v.kind as string)) return null;
+    return { endsAt: v.endsAt, kind: v.kind as LockKind, uri: typeof v.uri === 'string' ? v.uri : null };
+  } catch {
+    return null;
+  }
+}
+
+export function writeLock(store: Store, lock: Lock | null): void {
+  try {
+    if (lock) store.setItem(KEY, JSON.stringify(lock));
+    else store.removeItem(KEY);
+  } catch {
+    // (no storage: a relaunch just won't know the lock)
+  }
+}
+
+// ── holding to the lock, on this computer ──
+
+/** A song of the locked record, as it was last seen playing. */
+export interface Seen {
+  uri: string;
+  positionMs: number;
+  durationMs: number;
+}
+
+/** what playing now looks like to the lock */
+export interface Playing {
+  /** the song playing, null for none */
+  uri: string | null;
+  /** it plays on this computer (not a phone or a speaker) */
+  here: boolean;
+}
+
+/** what to do about it: nothing; go back into the record, at this song and place; or the record is over */
+export type Hold = { do: 'none' } | { do: 'back'; uri: string; ms: number } | { do: 'end' };
+
+/** the last song counts as heard to its end within this much of it */
+export const END_MS = 5000;
+
+/** The music moved: does the lock let it? `songs`: the locked record's songs, in order; `last`: the last of them seen
+ *  playing. Anything that isn't the record, started on this computer, goes back to the record where it was; after
+ *  the record's last song, heard to its end, the record is over; after another song heard to its end, the next one. Another device is let be. */
+export function hold(songs: readonly string[], playing: Playing, last: Seen | null): Hold {
+  if (!playing.here || !playing.uri || !songs.length || songs.includes(playing.uri)) return { do: 'none' };
+  const heard = !!last && last.positionMs >= last.durationMs - END_MS;
+  if (heard && last.uri === songs[songs.length - 1]) return { do: 'end' };
+  // (a song heard to its end goes on to the next, else a queued stray would bring it back for ever)
+  if (heard && songs.includes(last.uri)) return { do: 'back', uri: songs[songs.indexOf(last.uri) + 1]!, ms: 0 };
+  return { do: 'back', uri: last?.uri ?? songs[0]!, ms: last?.positionMs ?? 0 };
+}
+
+/** where a step goes inside the locked record: play a song of it, start this one again, or the record is over */
+export type Step = { do: 'play'; uri: string } | { do: 'restart' } | { do: 'end' };
+/** previous starts the song again after this much of it (as Spotify's does) */
+export const RESTART_AFTER_MS = 3000;
+
+/** Next or previous, kept inside the record: next on its last song ends it; previous on its first, or a few seconds
+ *  into a song, starts that song again. A song not on the record (just left it) steps from the record's start. */
+export function step(songs: readonly string[], uri: string | null, positionMs: number, dir: 'next' | 'previous'): Step {
+  const i = uri ? songs.indexOf(uri) : -1;
+  if (dir === 'next') {
+    if (i >= songs.length - 1) return { do: 'end' };
+    return { do: 'play', uri: songs[i + 1]! };
+  }
+  if (i <= 0 || positionMs > RESTART_AFTER_MS) return i < 0 ? { do: 'play', uri: songs[0]! } : { do: 'restart' };
+  return { do: 'play', uri: songs[i - 1]! };
+}

@@ -1,7 +1,8 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
 // and whether it's held light or dark (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
 // is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
-// covers to a row there and where their names go; and the record pressing (#11), for every record that plays.
+// covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
+// listening starts, Intentional or Free (#7).
 import type { View } from '../home';
 
 export type RoomFollows = 'record' | 'clock';
@@ -17,6 +18,8 @@ export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black';
 export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black'];
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
+/** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
+export type ListenMode = 'intentional' | 'free';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
@@ -29,6 +32,8 @@ export interface Settings {
   labels: Labels;
   press: Press;
   labelStyle: LabelStyle;
+  /** the mode Spotify opens in */
+  startMode: ListenMode;
 }
 
 const KEY = 'nibify:settings';
@@ -55,6 +60,7 @@ export function loadSettings(): Settings {
     labels: saved.labels === 'hover' ? 'hover' : 'under',
     press: PRESSES.includes(saved.press as Press) ? (saved.press as Press) : 'glass',
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
+    startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
   };
 }
 
@@ -103,5 +109,9 @@ export function setPress(press: Press): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setStartMode(startMode: ListenMode): void {
+  settings.startMode = startMode;
   save();
 }
