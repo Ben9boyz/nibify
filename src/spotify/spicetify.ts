@@ -314,9 +314,24 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           })),
       };
     },
-    // (unverified on real Spotify: Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album
-    // at a song)
-    playAlbum: (uri, fromSongUri) => Promise.resolve(Player.playUri(uri, {}, fromSongUri ? { skipTo: { uri: fromSongUri } } : {})).then(() => {}),
+    // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the
+    // song's place in the record as well as its uri (as spotify-reimagined's playFrom gives it); the uri alone can
+    // start the record from its first song.
+    async playAlbum(uri, fromSongUri) {
+      let skipTo: { uri: string; index?: number } | undefined;
+      if (fromSongUri) {
+        skipTo = { uri: fromSongUri };
+        try {
+          const record = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);
+          const songs = uri.startsWith('spotify:playlist:') ? record.songs : [...record.songs].sort((a, b) => a.disc - b.disc || a.n - b.n);
+          const index = songs.findIndex((t) => t.uri === fromSongUri);
+          if (index >= 0) skipTo.index = index;
+        } catch {
+          // (the record couldn't be read: the uri alone)
+        }
+      }
+      await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
+    },
     async playlists(): Promise<PlaylistRef[]> {
       const rootlist = Spicetify.Platform?.RootlistAPI;
       if (typeof rootlist?.getContents === 'function') {
