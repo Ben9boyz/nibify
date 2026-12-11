@@ -21,7 +21,7 @@ New-Item -ItemType Directory -Force $cfg | Out-Null
 Copy-Item -Recurse -Force "spicetify\Themes", "spicetify\CustomApps", "spicetify\Extensions" $cfg
 
 spicetify config current_theme Compact replace_colors 0 inject_theme_js 0 inject_css 1
-spicetify config custom_apps accueil custom_apps lecture extensions accueil-core.js extensions lecture-core.js
+spicetify config custom_apps accueil extensions accueil-core.js  # nibify: lecture removed (#10)
 
 # Patch de la hauteur de ligne du panneau Bibliothèque (64 -> 48 px), une seule fois
 $ini = "$cfg\config-xpui.ini"

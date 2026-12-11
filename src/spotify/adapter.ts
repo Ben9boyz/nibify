@@ -85,6 +85,15 @@ export interface ArtistInfo {
   bio: string;
 }
 
+/** A song's lyrics, as Spotify's own Lyrics view has them (#10). Line-synced when Spotify knows when each line comes. */
+export interface Lyrics {
+  synced: boolean;
+  /** who provides them ("Musixmatch"), or '' */
+  provider: string;
+  /** each line and when it starts (ms into the song; 0 on every line when not synced) */
+  lines: { ms: number; text: string }[];
+}
+
 export type Unsubscribe = () => void;
 
 export interface SpotifyAdapter {
@@ -118,10 +127,11 @@ export interface SpotifyAdapter {
   /** The listener's playlists that songs can be added to. */
   playlists(): Promise<PlaylistRef[]>;
   addToPlaylist(playlistUri: string, uris: string[]): Promise<void>;
-  /** Spotify's lyrics page. */
-  openLyrics(): void;
-  /** Spotify's own full-screen player (until #10 brings Nibify's). */
-  openFullScreen(): void;
+  /** The song's lyrics; null when Spotify has none for it. Rejects when Spotify can't be asked. */
+  lyrics(track: Track): Promise<Lyrics | null>;
+  /** Spotify's own full-screen buttons (the bottom bar's, the Now Playing panel's Expand) are caught and call `cb`
+   *  instead, so they open Nibify's full-screen player (#10). */
+  onFullScreenButton(cb: () => void): Unsubscribe;
   /** About an artist; null when Spotify says nothing. */
   artist(uri: string): Promise<ArtistInfo | null>;
   // albums (#9)

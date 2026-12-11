@@ -21,5 +21,5 @@ Start here. The spec is issue #1, and the tickets are #2–#11, all labelled `re
 ## Sources
 
 - https://github.com/WhiteRafalicu/spotify-reimagined (MIT): the 3D CD shelf, a custom app called `cd-shelf` plus a small extension. It hides the left sidebar, redirects Home to `/cd-shelf`, puts a spinning CD on the bottom bar, and its TV reads the canvas `<video>` from the right panel.
-- https://github.com/Simon-Gaspar/spicetify-compact (no license; private use only): theme `Compact`, extensions `accueil-core.js` and `lecture-core.js`, custom apps `accueil` (2D home) and `lecture` (full screen, to be removed), and an xpui row-height patch. It redirects Home to `/accueil`.
+- https://github.com/Simon-Gaspar/spicetify-compact (no license; private use only): theme `Compact`, extensions `accueil-core.js` and `lecture-core.js`, custom apps `accueil` (2D home) and `lecture` (full screen, removed in #10), and an xpui row-height patch. It redirects Home to `/accueil`.
 - `Ben9boyz/nibify-old`: the old Electron/Svelte app. The parts to port are under `src/renderer/src/parts` and `src/renderer/src/lib`. The unfinished branches `ticket-36` and `avatar` are kept there for reference only.

@@ -48,11 +48,15 @@ foreach ($dir in 'Themes', 'Extensions', 'CustomApps') {
 Step 'Setting the config'
 spicetify config current_theme Nibify color_scheme Base replace_colors 0 inject_theme_js 0 inject_css 1 | Out-Null
 $apps = (spicetify config custom_apps) -join ' '
-foreach ($app in 'accueil', 'lecture', 'cd-shelf') {
+# compact's own full screen (lecture) is gone: Nibify's full-screen player replaced it (#10). Taken out of older installs.
+spicetify config custom_apps lecture- extensions lecture-core.js- | Out-Null
+$old = Join-Path $cfg 'Extensions\lecture-core.js'
+if (Test-Path $old) { Remove-Item -Force $old }
+foreach ($app in 'accueil', 'cd-shelf') {
   if ($apps -notmatch "(^|\s|\|)$([regex]::Escape($app))(\s|\||$)") { spicetify config custom_apps $app | Out-Null }
 }
 $exts = (spicetify config extensions) -join ' '
-foreach ($ext in 'nibify.js', 'accueil-core.js', 'lecture-core.js') {
+foreach ($ext in 'nibify.js', 'accueil-core.js') {
   if ($exts -notmatch [regex]::Escape($ext)) { spicetify config extensions $ext | Out-Null }
 }
 

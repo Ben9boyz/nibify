@@ -1,7 +1,7 @@
 // Builds everything scripts/install.ps1 copies into Spicetify, laid out like Spicetify's own folders:
 //   dist/Themes/Nibify/            the theme (compact's CSS + ours)
-//   dist/Extensions/               nibify.js (Svelte, via Vite) + compact's accueil-core.js, lecture-core.js
-//   dist/CustomApps/accueil|lecture  2D (spicetify-compact)
+//   dist/Extensions/               nibify.js (Svelte, via Vite) + compact's accueil-core.js
+//   dist/CustomApps/accueil/       2D (spicetify-compact; its full-screen lecture is gone, #10)
 //   dist/CustomApps/cd-shelf/      3D (spotify-reimagined, esbuild with its upstream options)
 import * as esbuild from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,8 +25,8 @@ writeFileSync(
 cpSync(`${COMPACT}/Themes/Compact/color.ini`, `${DIST}/Themes/Nibify/color.ini`);
 
 // 3. 2D: spicetify-compact's extensions and custom apps, copied as they are.
-for (const ext of ['accueil-core.js', 'lecture-core.js']) cpSync(`${COMPACT}/Extensions/${ext}`, `${DIST}/Extensions/${ext}`);
-for (const app of ['accueil', 'lecture']) cpSync(`${COMPACT}/CustomApps/${app}`, `${DIST}/CustomApps/${app}`, { recursive: true });
+for (const ext of ['accueil-core.js']) cpSync(`${COMPACT}/Extensions/${ext}`, `${DIST}/Extensions/${ext}`);
+for (const app of ['accueil']) cpSync(`${COMPACT}/CustomApps/${app}`, `${DIST}/CustomApps/${app}`, { recursive: true });
 
 // 4. 3D: spotify-reimagined, built the way its own build.mjs does, with every model embedded.
 const ASSETS = { tv: 'pvm_ps1.glb', table: 'table.glb', board: 'whiteboard.glb', tray: 'ashtray.glb', font: 'fonts/PermanentMarker-Regular.ttf', fontAlt: 'fonts/Pangolin-Subset.woff2' };
