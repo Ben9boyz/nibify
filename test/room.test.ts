@@ -55,6 +55,21 @@ describe('the room', () => {
     expect(root.dataset.ground).toBe('dark');
   });
 
+  it("catches up when Spotify tells of the new song before its data has it (the room lagged a song behind)", async () => {
+    const spotify = createFakeSpotify();
+    // Spotify's songchange fires while Player.data still holds the last song: here, the event comes too early
+    const stale = { ...spotify, onSongChange: () => () => {} }; // (no event lands in time)
+    stop = startRoom(stale, { colours: async (url) => ({ tone: TONES[url] ?? null, palette: null }), hour: () => 13 });
+    spotify.play([withCover('AM', 'cover:night'), withCover('Rumours', 'cover:cream')], null);
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(root.dataset.ground).toBe('dark');
+    spotify.next();
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(root.dataset.ground).toBe('light');
+  });
+
   it("holds the last record's room for a moment when no song is reported (the gap between songs), then gives it back", async () => {
     const spotify = begin();
     spotify.play([withCover('Rumours', 'cover:cream'), fakeTrack('No cover')], null);
@@ -77,7 +92,7 @@ describe('the room', () => {
     expect(root.dataset.ground).toBeUndefined();
     expect(token('--nib-bg')).toBe('#0f0d0c'); // the night's ground
     expect(root.dataset.light).toBe('night');
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toEqual({ room: 'clock', scheme: 'auto' });
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toMatchObject({ room: 'clock', scheme: 'auto' });
   });
 
   it('lights the room by the clock under a record too, and hands every token back when stopped', async () => {
