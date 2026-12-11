@@ -94,13 +94,14 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     at = path;
     undress();
     const on = PAGES.test(path);
+    // (first, so the copy underneath is shown, and so laid out, when it's lined up)
+    document.body.classList.toggle('nib-sleeve', on);
     if (!on) dropUnder();
     // (from the 2D view into a sleeve: the 2D view stays underneath, until the sleeve closes)
     else if (was.startsWith(VIEW_PATHS['2d'])) {
       dropUnder();
       takeUnder();
     }
-    document.body.classList.toggle('nib-sleeve', on);
     if (on && !keep) keep = keepInside(x, () => document.querySelector('.Root__main-view'), { everyMs });
     if (!on && keep) {
       keep();
@@ -178,7 +179,8 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
   const align = () => {
     if (!markBox || !host.isConnected) return;
     const there = (all[mark] as Element | undefined)?.getBoundingClientRect();
-    if (!there) return;
+    // (not laid out, so nowhere to measure from: left as it is rather than thrown across the screen)
+    if (!there || !there.width || !markBox.width) return;
     const dx = markBox.left - there.left;
     const dy = markBox.top - there.top;
     if (dx || dy) copy.style.translate = `${dx}px ${dy}px`;
