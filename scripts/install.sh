@@ -61,6 +61,13 @@ if (!/xpui-routes-your-library-x\.js_find_0/.test(text)) {
 }
 JS
 
+# macOS: Spotify updates itself over the patched app (back to stock); Spicetify can stop that.
+if [[ "$(uname)" == Darwin ]]; then
+  step 'Stopping Spotify from updating over Nibify'
+  osascript -e 'quit app "Spotify"' >/dev/null 2>&1 || true
+  spicetify spotify-updates block || true
+fi
+
 # Back up Spotify, then apply. A backup of this same Spotify version already there: applying is enough.
 step 'Applying'
 backup_version=$(awk '/^\[Backup\]/{b=1;next} /^\[/{b=0} b && /^version/{print $3}' "$cfg/config-xpui.ini")
@@ -78,6 +85,14 @@ if [[ "$(uname)" == Darwin ]]; then
   step 'Signing Spotify for this Mac'
   xattr -cr "$app" 2>/dev/null || true
   codesign --force --deep --sign - "$app" 2>/dev/null || sudo codesign --force --deep --sign - "$app"
+  # Newer macOS (27) still turns a re-signed download away the first time: it asks for your OK once, in
+  # Privacy & Security → Open Anyway. Opening it here makes that button appear; then the settings page opens.
+  step 'Asking macOS to let the patched Spotify open'
+  open "$app" 2>/dev/null || true
+  sleep 3
+  open 'x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension' 2>/dev/null || true
+  printf '\033[33m   If Spotify says it is damaged: press Cancel, then in Privacy & Security scroll down to\n'
+  printf '   "Spotify" and press Open Anyway, and enter your password. Needed again only after a re-install.\033[0m\n'
 fi
 
 printf '\033[32mNibify is in the room. Home opens the 2D view; the 3D shelf is at /cd-shelf.\033[0m\n'
