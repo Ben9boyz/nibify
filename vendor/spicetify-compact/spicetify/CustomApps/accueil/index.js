@@ -1019,7 +1019,28 @@ function withMenu(uri, el, extra = {}) {
   let menu = null;
   if (dispatcher) menu = h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } });
   else if (RC[FALLBACK_MENUS[type]]) menu = h(RC[FALLBACK_MENUS[type]], { uri });
+  // nibify: a playlist without the native dispatcher still gets Spicetify's PlaylistMenu, rather than nothing
+  else if (type === "playlist" && RC.PlaylistMenu) menu = h(RC.PlaylistMenu, { uri });
   return menu ? h(RC.RightClickMenu, { trigger: "right-click", menu }, el) : el;
+}
+
+// nibify: Spotify's menu for Nibify's own rows (the album and playlist drop-downs, src/lib/menu.ts). Nibify asks
+// with the window event nibify:menu { uri, x, y }; this puts a 1px spot there, inside compact's React (where
+// Spotify's menus find what they need), wrapped as compact wraps its cards, and right-clicks it.
+function NibifyMenuHost() {
+  const [at, setAt] = useState(null);
+  const spot = useRef(null);
+  useEffect(() => {
+    const ask = (e) => setAt({ ...e.detail, n: Math.random() });
+    window.addEventListener("nibify:menu", ask);
+    return () => window.removeEventListener("nibify:menu", ask);
+  }, []);
+  useEffect(() => {
+    if (!at || !spot.current) return;
+    spot.current.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 2 }));
+  }, [at]);
+  return h("span", { "data-nib-menu-host": "" },
+    at && withMenu(at.uri, h("span", { key: at.n, ref: spot, style: { position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" } })));
 }
 
 function Card({ card }) {
@@ -2845,6 +2866,7 @@ function AccueilApp() {
 
   return h("div", { className: "acc-page" },
     h("style", null, CSS),
+    h(NibifyMenuHost),
     h(HealthBanner),
     h(UpdateBanner),
     h("header", { className: "acc-header" },

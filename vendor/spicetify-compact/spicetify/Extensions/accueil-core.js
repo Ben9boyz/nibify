@@ -522,6 +522,10 @@ function accueilSetting(key, fallback) {
   // album, titre, artiste, épisode, émission…). Non exposé par Spicetify (son « PlaylistMenu » est
   // en fait le bouton « ajouter à une playlist ») : on le cherche une fois parmi les modules webpack.
   let itemMenu;
+  // nibify: what the item-menu dispatcher looks like, loosely (see findItemMenu)
+  const isItemMenu = (src) =>
+    src.length < 4000 && /\bitem\b/.test(src) && /switch\(\w+(?:\.item)?\.type\)\{case/.test(src) &&
+    /\.PLAYLIST\b|["']playlist["']/.test(src) && /\.ALBUM\b|["']album["']/.test(src);
   function findItemMenu() {
     if (itemMenu !== undefined) return itemMenu;
     itemMenu = null;
@@ -537,7 +541,10 @@ function accueilSetting(key, fallback) {
           try { fn = ex[k]; } catch { continue; }
           if (typeof fn !== "function") continue;
           const src = Function.prototype.toString.call(fn);
-          if (src.length < 2000 && /^\(\{item:\w+\}\)=>\{switch\(\w+\.type\)\{case/.test(src) && src.includes(".PLAYLIST:") && src.includes(".ALBUM:")) {
+          // nibify: any shape of the same switch (an arrow or a function, the item destructured or not, the
+          // types as constants or strings): newer Spotify builds no longer match the first form, and without it
+          // playlists got no menu at all (albums and songs have Spicetify's own as a fallback).
+          if (isItemMenu(src)) {
             itemMenu = fn;
             return itemMenu;
           }
