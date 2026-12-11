@@ -133,12 +133,16 @@
   --nib-gy: -10%;
   --nib-amb-k: 34%;
   --nib-glow-k: 100%;
-  /* the room, painted: the record's glow, the clock's light, the record's own room over the clock's ground
-     (nibify-old's body background), with the playing cover blurred and faint over the room (--nib-cover, a picture
-     src/lib/room.svelte.ts makes; none when there isn't one). Sidebar, top bar and 2D view all wear it. */
+  /* how much of the room's own colour veils the blurred cover: enough that the room's text reads on it, little enough
+     that the cover is the background */
+  --nib-veil: 45%;
+  /* the room, painted: the record's glow, the clock's light, and under them the playing cover itself, blurred, as the
+     background (--nib-cover, a picture src/lib/room.svelte.ts makes; none when there isn't one), veiled in the record's
+     own room, over the clock's ground (nibify-old's body background). Sidebar, top bar and 2D view all wear it. */
   --nib-paint:
     radial-gradient(60% 70% at 28% 45%, color-mix(in srgb, var(--nib-amb) var(--nib-amb-k), transparent), transparent 70%),
     radial-gradient(120% 90% at var(--nib-gx) var(--nib-gy), color-mix(in srgb, var(--nib-glow) var(--nib-glow-k), transparent), transparent 60%),
+    linear-gradient(color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent), color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent)),
     var(--nib-cover, none) center / cover no-repeat,
     linear-gradient(var(--nib-room), var(--nib-room)),
     var(--nib-bg);

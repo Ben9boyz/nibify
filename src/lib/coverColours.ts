@@ -3,22 +3,23 @@
 // Ported from nibify-old (src/renderer/src/lib/coverColours.ts). Spotify's image host (i.scdn.co) allows this
 // (Access-Control-Allow-Origin: *), as the 3D shelf already relies on; the old Electron fallback through the main
 // process is gone. A cover that can't be read gives null.
-// The same read also gives the cover blurred, faint, as a picture (`blur`, a data: URL): the room wears it behind
-// everything, as the full-screen player's glow (#10). A canvas can blur and fade one picture where CSS can't blur
+// The same read also gives the cover blurred, as a picture (`blur`, a data: URL): the room's background, behind
+// everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
 import { toneFromPixels, type CoverTone } from './ground';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
-/** the blurred cover's size, its blur and how much of it shows over the room (the full-screen glow's 0.28) */
+/** the blurred cover's size, its blur and how much of it shows: all of it, the background itself (the room's own
+ *  colour veils it a little, in nibify.css) */
 const BLUR_SIZE = 120;
 const BLUR_PX = 12;
-const BLUR_ALPHA = 0.3;
+const BLUR_ALPHA = 1;
 
 export interface Look {
   palette: Palette | null;
   tone: CoverTone | null;
-  /** the cover blurred and faint, a data: URL (null where it can't be made) */
+  /** the cover blurred, a data: URL (null where it can't be made) */
   blur?: string | null;
 }
 
