@@ -526,8 +526,13 @@ function accueilSetting(key, fallback) {
   const isItemMenu = (src) =>
     src.length < 4000 && /\bitem\b/.test(src) && /switch\(\w+(?:\.item)?\.type\)\{case/.test(src) &&
     /\.PLAYLIST\b|["']playlist["']/.test(src) && /\.ALBUM\b|["']album["']/.test(src);
+  // nibify: not found is not for good: Spotify loads its menus' code when something first needs it (a search, say),
+  // so it's looked for again, at most every two seconds, until it's there
+  let itemMenuTried = 0;
   function findItemMenu() {
-    if (itemMenu !== undefined) return itemMenu;
+    if (itemMenu) return itemMenu;
+    if (itemMenu === null && Date.now() - itemMenuTried < 2000) return null;
+    itemMenuTried = Date.now();
     itemMenu = null;
     try {
       let req;
@@ -551,7 +556,7 @@ function accueilSetting(key, fallback) {
         }
       }
     } catch (e) { warn("menus")(e); }
-    if (!itemMenu) console.warn("[accueil] menu clic droit natif introuvable, menus de secours");
+    if (!itemMenu && itemMenuTried && !findItemMenu.warned) { findItemMenu.warned = true; console.warn("[accueil] menu clic droit natif introuvable, menus de secours"); }
     return itemMenu;
   }
 
@@ -562,7 +567,10 @@ function accueilSetting(key, fallback) {
   const typeMenus = {};
   function findTypeMenu(type) {
     if (type !== "playlist") return null;
-    if (type in typeMenus) return typeMenus[type];
+    if (typeMenus[type]) return typeMenus[type];
+    // (looked for again, at most every two seconds, as for the dispatcher)
+    if (type in typeMenus && Date.now() - (typeMenus.tried ?? 0) < 2000) return null;
+    typeMenus.tried = Date.now();
     typeMenus[type] = null;
     try {
       let req;
@@ -581,7 +589,7 @@ function accueilSetting(key, fallback) {
         }
       }
     } catch (e) { warn("menus")(e); }
-    if (!typeMenus[type]) console.warn(`[accueil] menu ${type} introuvable`);
+
     return typeMenus[type];
   }
 

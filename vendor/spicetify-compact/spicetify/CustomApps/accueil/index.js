@@ -1015,23 +1015,29 @@ function withMenu(uri, el, extra = {}) {
   const RC = Spicetify.ReactComponent;
   const type = uri?.split(":")[1];
   if (!RC?.RightClickMenu || !type) return el;
-  const dispatcher = window.AccueilCore?.findItemMenu?.();
-  let menu = null;
-  if (dispatcher) menu = h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } });
-  else if (RC[FALLBACK_MENUS[type]]) menu = h(RC[FALLBACK_MENUS[type]], { uri });
-  // nibify: a playlist without the native dispatcher: Spotify's own right-click on its row in Your Library, when
-  // Spotify has that row drawn (hidden, but there); else Spotify's own playlist menu (Spicetify's PlaylistMenu is
-  // the add-to-playlist button, no menu at all), guarded, so a menu that can't draw is no menu rather than a crash
-  else if (type === "playlist") {
-    const own = !badMenus.has("playlist") && window.AccueilCore?.findTypeMenu?.("playlist");
-    if (own) menu = h(MenuGuard, { kind: "playlist" }, h(own, { uri }));
+  // nibify: which menu is decided as it opens, not once as the card is drawn: Spotify loads the code for its menus
+  // only when something first needs it (a search, say), so a menu not there at first can be there by the right-click
+  if (type === "playlist") {
+    // a playlist: Spotify's own right-click on its row in Your Library first, when Spotify has that row drawn (hidden,
+    // but there); and should no menu show, whichever way it went, a report to fix it from what this Spotify has
     el = React.cloneElement(el, { onContextMenuCapture: (e) => {
-      const how = nativeRightClick(uri, e) ? "library row" : menu ? "playlist menu" : "nothing";
-      // (no menu on screen half a second later, whichever way it went: a report, to fix it from what this Spotify has)
+      const how = nativeRightClick(uri, e) ? "library row" : window.AccueilCore?.findItemMenu?.() ? "dispatcher" : window.AccueilCore?.findTypeMenu?.("playlist") ? "playlist menu" : "nothing";
       setTimeout(() => document.querySelector('#context-menu, [role="menu"], [data-tippy-root] ul') || window.AccueilCore?.menuReport?.(how), 500);
     } });
   }
-  return menu ? h(RC.RightClickMenu, { trigger: "right-click", menu }, el) : el;
+  return h(RC.RightClickMenu, { trigger: "right-click", menu: h(MenuGuard, { kind: type }, h(ItemMenu, { type, uri, extra })) }, el);
+}
+
+// nibify: Spotify's menu for one item, chosen as it opens: the native dispatcher; else Spicetify's own menu for the
+// kind (album, artist, song); for a playlist, Spotify's own playlist menu (Spicetify's PlaylistMenu is the
+// add-to-playlist button, no menu at all). Inside MenuGuard: a menu that can't draw is no menu rather than a crash.
+function ItemMenu({ type, uri, extra }) {
+  const RC = Spicetify.ReactComponent;
+  const dispatcher = !badMenus.has("dispatcher") && window.AccueilCore?.findItemMenu?.();
+  if (dispatcher) return h(MenuGuard, { kind: "dispatcher" }, h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } }));
+  if (RC[FALLBACK_MENUS[type]]) return h(RC[FALLBACK_MENUS[type]], { uri });
+  const own = type === "playlist" && !badMenus.has("playlist") && window.AccueilCore?.findTypeMenu?.("playlist");
+  return own ? h(own, { uri }) : null;
 }
 
 // nibify: Spotify's own row for `uri` in Your Library, right-clicked where `e` was: Spotify's own menu, as Spotify opens it
