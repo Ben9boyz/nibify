@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setPress, setStartMode, settings, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setLockAsk, setPress, setStartMode, settings, type LockAsk, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
@@ -13,6 +13,10 @@
   const MODES: [ListenMode, string][] = [
     ['free', 'Free'],
     ['intentional', 'Intentional'],
+  ];
+  const ASKS: [LockAsk, string][] = [
+    ['popup', 'As you press play'],
+    ['after', 'In the sidebar, after it starts'],
   ];
   const PRESSINGS: [Press, string][] = [
     ['glass', 'Stained glass'],
@@ -82,7 +86,14 @@
         <button type="button" aria-pressed={settings.startMode === v} onclick={() => setStartMode(v)}>{label}</button>
       {/each}
     </div>
-    <p class="hint">How Spotify opens. Intentional lets you lock an album with the chip under the player; Free never holds anything.</p>
+    <p class="hint">How Spotify opens. Intentional lets you lock an album; Free never holds anything.</p>
+    <p class="sub" id="tune-lock-ask">In Intentional, the lock is asked</p>
+    <div class="chips" role="group" aria-labelledby="tune-lock-ask">
+      {#each ASKS as [v, label] (v)}
+        <button type="button" aria-pressed={settings.lockAsk === v} onclick={() => setLockAsk(v)}>{label}</button>
+      {/each}
+    </div>
+    <p class="hint">{settings.lockAsk === 'popup' ? 'A pop-up as you press play on an album: in order or shuffled, and the lock. It plays once you answer.' : 'The album starts at once, and the sidebar asks whether to lock it.'}</p>
   </section>
   <section>
     <p class="ol" id="tune-pressing">Pressing</p>

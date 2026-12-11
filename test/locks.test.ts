@@ -2,7 +2,8 @@
 // album locked, the music coming back to it, next and previous kept inside it, the record's end, a phone let be, and
 // Free never in the way.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { loadSettings, setStartMode } from '../src/lib/settings.svelte';
+import { loadSettings, setLockAsk, setStartMode } from '../src/lib/settings.svelte';
+import { startSheet } from '../src/lib/lock.svelte';
 import { isLocked, lockNow, locks, setMode, startLocks } from '../src/lib/lock.svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
@@ -69,7 +70,9 @@ describe('the lock report', () => {
   });
 });
 
-describe('the start question', () => {
+describe('the start question in the sidebar (Lock is asked: after it starts)', () => {
+  beforeEach(() => setLockAsk('after'));
+  afterEach(() => setLockAsk('popup'));
   it('asks to lock the album as Intentional is turned on, and when another album starts; Not now lets it be', async () => {
     playing();
     render(Sidebar, { spotify, tickMs: 10 });
@@ -97,6 +100,69 @@ describe('the start question', () => {
     spotify.play(stray, 'spotify:playlist:mix');
     await new Promise((r) => setTimeout(r, 30));
     expect(locks.ask).toBeNull();
+  });
+});
+
+describe('the start question as a pop-up (Lock is asked: as you press play, the default)', () => {
+  let off = () => {};
+  afterEach(() => off());
+
+  it('asks before an album plays: Start plays it as chosen, locked, and remembers the choice', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null; // (the album already playing was asked about as it was found)
+    const moon = [fakeTrack('Moon one', 'spotify:album:moon'), fakeTrack('Moon two', 'spotify:album:moon')];
+    spotify.play(moon, 'spotify:album:moon');
+    spotify.play(record, 'spotify:album:sun', 0);
+    // (Spotify's own play button on the moon album, from its second song)
+    expect(spotify.playFromSpotify(moon, 'spotify:album:moon', 1)).toBe(false);
+    expect(song()).toBe('One');
+    const sheet = await screen.findByRole('dialog', { name: 'Start Fake Album' });
+    expect(within(sheet).getByText('First time: these are the defaults')).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: /Whole album/ }).getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Shuffle/ }));
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+    await waitFor(() => expect(isLocked()).toBe(true));
+    expect(locks.lock?.uri).toBe('spotify:album:moon');
+    expect(song()).toBe('Moon two');
+    expect(spotify.nowPlaying().shuffle).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(JSON.parse(localStorage.getItem('nibify:start-choice')!)).toMatchObject({ order: 'shuffle', lock: 'album' });
+  });
+
+  it('Not now (or Esc) plays nothing; No lock plays it free', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    const moon = [fakeTrack('Moon one', 'spotify:album:moon')];
+    spotify.play(moon, 'spotify:album:moon');
+    spotify.play(record, 'spotify:album:sun', 0);
+    spotify.playFromSpotify(moon, 'spotify:album:moon');
+    await screen.findByRole('dialog');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(song()).toBe('One');
+    spotify.playFromSpotify(moon, 'spotify:album:moon');
+    const sheet = await screen.findByRole('dialog');
+    await fireEvent.click(within(sheet).getByRole('button', { name: /No lock/ }));
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+    await waitFor(() => expect(song()).toBe('Moon one'));
+    expect(isLocked()).toBe(false);
+  });
+
+  it('when an album started without asking, asks the lock half alone, with no "No lock"', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    const sheet = await screen.findByRole('dialog', { name: 'Lock Fake Album' });
+    expect(within(sheet).queryByRole('button', { name: /No lock/ })).toBeNull();
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Lock it/ }));
+    await waitFor(() => expect(isLocked()).toBe(true));
+    expect(song()).toBe('One');
   });
 });
 
