@@ -615,14 +615,40 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container:not(.nib-home-copy,
   cursor: pointer;
   /* drawn once, on a layer of its own: the sleeve moving over it never draws it again */
   contain: strict;
-  will-change: filter;
-  /* the dim fades in once the real 2D view has gone (src/lib/sleeve.ts), as long as the cover takes to turn over
-     (src/lib/fly.ts) and evenly, not most of it at once; a fade, not motion, so always */
-  filter: brightness(1) saturate(1) blur(0);
-  transition: filter 0.85s cubic-bezier(0.45, 0, 0.35, 1);
+  transition: opacity 0.25s ease;
 }
-.nib-home-under.dim {
-  filter: brightness(0.6) saturate(0.85) blur(1.5px);
+/* the dim: a dark, softly blurred glass over the copy, faded in once the real 2D view has gone (src/lib/sleeve.ts),
+   as long as the cover takes to turn over (src/lib/fly.ts), evenly; out again as the record goes home. Only its
+   opacity changes, which the graphics card does on its own, smoothly, however busy the page is (a filter on the
+   whole 2D view had to be drawn again for every step, and skipped to the end). A fade, not motion, so always. */
+.nib-home-under::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--nib-shade) 42%, transparent);
+  backdrop-filter: blur(1.5px) saturate(0.85);
+  opacity: 0;
+  will-change: opacity;
+  transition: opacity 0.85s cubic-bezier(0.45, 0, 0.35, 1);
+}
+.nib-home-under.dim::after {
+  opacity: 1;
+}
+/* going home: over the real 2D view while Spotify draws it again, then gone */
+body.nibify .Root__main-view:has(> .nib-home-under) {
+  position: relative;
+}
+.nib-home-under.leaving {
+  z-index: 5;
+  pointer-events: none;
+  /* (on top now, so it hides what's under it: the room's own paint, lined up with the window's, as behind the 2D) */
+  background: var(--nib-paint);
+  background-attachment: fixed;
+}
+.nib-home-under.gone {
+  opacity: 0;
 }
 .nib-home-under > .nib-home-copy {
   position: absolute;
@@ -643,7 +669,7 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container:not(.nib-home-copy,
   animation: none !important;
   transition: none !important;
 }
-body:not(.nib-sleeve) .nib-home-under {
+body:not(.nib-sleeve) .nib-home-under:not(.leaving) {
   display: none;
 }
 body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
