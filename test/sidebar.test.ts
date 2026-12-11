@@ -256,4 +256,14 @@ describe('the Nibify sidebar', () => {
     await fireEvent.click(screen.getByRole('button', { name: '2D' }));
     await waitFor(() => expect(spotify.location()).toBe('/accueil'));
   });
+
+  it("Tune the room offers Spotify's bottom bar instead of the sidebar", async () => {
+    localStorage.clear();
+    setup();
+    await fireEvent.click(screen.getByRole('button', { name: 'Tune the room' }));
+    await fireEvent.click(screen.getByRole('button', { name: "Spotify's bottom bar" }));
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
+    await fireEvent.click(screen.getByRole('button', { name: 'Nibify sidebar' }));
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('sidebar');
+  });
 });

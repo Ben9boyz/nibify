@@ -14,10 +14,7 @@
   import { onDestroy } from 'svelte';
   import { clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
-  import { crossfade } from '../lib/crossfade';
   import { createQueue } from '../lib/queue.svelte';
-  import { settings, setView } from '../lib/settings.svelte';
-  import { VIEW_PATHS, type View } from '../home';
   import { pageOf } from '../lib/uri';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -25,6 +22,7 @@
   import Queue from './Queue.svelte';
   import Sleeve from './Sleeve.svelte';
   import TuneRoom from './TuneRoom.svelte';
+  import ViewSwitch from './ViewSwitch.svelte';
 
   let { spotify, tickMs = 500 }: { spotify: SpotifyAdapter; tickMs?: number } = $props();
 
@@ -78,16 +76,6 @@
   const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
 
-  // the 2D/3D switch (#5): the main view crossfades to the other view, which Home opens from now on
-  const show = (view: View) => {
-    setView(view);
-    if (spotify.location() !== VIEW_PATHS[view]) void crossfade(() => spotify.navigate(VIEW_PATHS[view]));
-  };
-  const VIEWS: [View, string, string][] = [
-    ['2d', '2D', 'The compact view'],
-    ['3d', '3D', 'The CD shelf'],
-  ];
-
   // ⚙ Tune the room (#6), over the sidebar; the focus goes back to ⚙ when it closes
   let tuning = $state(false);
   let tuneButton = $state<HTMLButtonElement>();
@@ -132,11 +120,7 @@
 
 <div class="room">
   <header class="head">
-    <div class="views" role="group" aria-label="View" data-on={settings.view}>
-      {#each VIEWS as [v, label, about] (v)}
-        <button type="button" aria-pressed={settings.view === v} onclick={() => show(v)} title={about}>{label}</button>
-      {/each}
-    </div>
+    <ViewSwitch {spotify} />
     <button class="ib bare" type="button" bind:this={tuneButton} onclick={() => (tuning = !tuning)} aria-label="Tune the room" aria-expanded={tuning} aria-controls="tune-room" title="Tune the room"><Icon name="tune" size={18} /></button>
   </header>
   <aside class="player" class:idle={!track} aria-label="Player">
@@ -242,53 +226,6 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 0 6px 4px;
-  }
-  /* the 2D/3D switch: two words on a glass pill, a brass thumb sliding under the one that's on */
-  .views {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 3px;
-    border-radius: 999px;
-    background: var(--nib-glass);
-    box-shadow: inset 0 0 0 1px var(--nib-line);
-  }
-  .views::before {
-    content: '';
-    position: absolute;
-    top: 3px;
-    bottom: 3px;
-    left: 3px;
-    width: calc(50% - 3px);
-    border-radius: 999px;
-    background: var(--nib-brass);
-    transition: transform 300ms cubic-bezier(0.3, 0.9, 0.3, 1);
-  }
-  .views[data-on='3d']::before {
-    transform: translateX(100%);
-  }
-  .head .views button {
-    position: relative;
-    min-width: 40px;
-    padding: 4px 12px;
-    border: 0;
-    background: none;
-    color: var(--nib-muted);
-    font: 700 13px/1.2 'Manrope', sans-serif;
-    letter-spacing: 0.04em;
-    transition: color 300ms;
-  }
-  .head .views button:hover {
-    color: var(--nib-ink);
-  }
-  .head .views button[aria-pressed='true'] {
-    color: var(--nib-on-brass);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .views::before,
-    .views button {
-      transition: none;
-    }
   }
   .room :global(*) {
     box-sizing: border-box;

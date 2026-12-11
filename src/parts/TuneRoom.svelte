@@ -1,12 +1,13 @@
 <!--
   Ported from nibify-old (src/renderer/src/parts/TuneRoom.svelte): the draft's settings drawer, here over the sidebar.
-  For now it holds what the room follows, the playing record's colour or the clock (#6), and nibify's own Light /
+  It holds where the player is (the Nibify sidebar or Spotify's bottom bar), what the room follows, the playing record's colour or the clock (#6), and nibify's own Light /
   Dark: the room held light or dark, or left to the cover. Both are kept on this computer (lib/room.svelte.ts).
   How you listen, the room light and the look of the records come with later tickets.
 -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
+  import { setPlayer, settings, type PlayerPlace } from '../lib/settings.svelte';
   import Icon from './Icon.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -21,6 +22,11 @@
     ['auto', 'As the cover is'],
     ['light', 'Always light'],
     ['dark', 'Always dark'],
+  ];
+
+  const PLACES: [PlayerPlace, string][] = [
+    ['sidebar', 'Nibify sidebar'],
+    ['bar', "Spotify's bottom bar"],
   ];
 
   $effect(() => {
@@ -58,6 +64,15 @@
       {/each}
     </div>
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+  </section>
+  <section>
+    <p class="ol" id="tune-player">Player</p>
+    <div class="chips" role="group" aria-labelledby="tune-player">
+      {#each PLACES as [v, label] (v)}
+        <button type="button" aria-pressed={settings.player === v} onclick={() => setPlayer(v)}>{label}</button>
+      {/each}
+    </div>
+    <p class="hint">The bottom bar is Spotify's own, with the record turning in it, and Spotify's right panel beside.</p>
   </section>
 </aside>
 
