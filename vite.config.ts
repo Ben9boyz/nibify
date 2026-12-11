@@ -10,6 +10,8 @@ export default defineConfig({
     target: 'chrome120',
     lib: { entry: 'src/extension.ts', formats: ['iife'], name: 'nibify', fileName: () => 'nibify.js' },
     cssCodeSplit: false,
+    // the fonts go inside nibify.js: Spicetify loads one file
+    assetsInlineLimit: 1_000_000,
   },
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: { environment: 'jsdom', globals: true, include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'] },

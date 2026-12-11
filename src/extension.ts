@@ -1,5 +1,6 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { mount } from 'svelte';
+import fonts from './theme/fonts.css?inline';
 import { ownHome } from './home';
 import Sidebar from './parts/Sidebar.svelte';
 import { keepInRightPanel } from './spotify/panel';
@@ -16,6 +17,12 @@ whenReady(() => {
   ownHome(spotify, () => '2d');
 
   // The sidebar, in Spotify's right panel, the same in 2D and 3D. The theme hides the bottom bar and the library.
+  // nibify's type (Fraunces, Manrope), bundled in as data URLs.
+  const type = document.createElement('style');
+  type.id = 'nibify-fonts';
+  type.textContent = fonts;
+  document.head.appendChild(type);
+
   document.body.classList.add('nibify');
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';

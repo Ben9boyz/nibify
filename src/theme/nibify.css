@@ -2,13 +2,20 @@
    Everything is under body.nibify, which the Nibify extension sets once it runs: without the extension,
    Spotify keeps its bottom bar and library, so it's never left without controls. */
 
-/* Room colour tokens: the only colours Nibify's parts use (records, covers and the tone arm excepted).
-   Fixed for now; #6 sets them from the playing cover. */
+/* Room colour tokens: the only colours Nibify's parts use (records, covers and the play knob excepted).
+   nibify-old's own (app.css :root), prefixed so they never meet Spotify's. Fixed for now; #6 sets them from
+   the playing cover and the clock. */
 :root {
-  --nib-surface: #17140f;
-  --nib-ink: #f4efe6;
-  --nib-ink-soft: rgba(244, 239, 230, 0.62);
-  --nib-line: rgba(244, 239, 230, 0.16);
+  --nib-ink: #f3ece1;
+  --nib-muted: #a89c8d;
+  --nib-brass: #d6a84e;
+  --nib-line: rgba(255, 240, 220, 0.1);
+  --nib-glass: rgba(255, 245, 230, 0.07);
+  --nib-shade: #000000;
+  --nib-panel: #181412;
+  --nib-bg: #292420;
+  --nib-glow: rgba(255, 238, 215, 0.16);
+  --nib-amb: #a8521f;
 }
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own

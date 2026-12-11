@@ -1,7 +1,9 @@
 <!--
-  The Nibify sidebar, in Spotify's right panel: a turntable with the playing song's record, the song and its
-  artist, the progress bar, and the transport. Everything goes through the Spotify adapter.
-  The record is always a vinyl LP, whatever plays (#1). The tone arm rests off the record while paused.
+  The Nibify sidebar, in Spotify's right panel. Its player is nibify-old's column player (parts/Player.svelte, after
+  niben.no's "Spilles nå"): the sleeve with the record peeking out of it (turning while it plays), the song (its name
+  opens the album, the artist opens the artist), how far it has got, and the buttons. Ported with its look; what
+  needed nibify-old's stores now goes through the Spotify adapter. The progress bar can be dragged to seek (#3).
+  Still to come: ＋ (#4), the lock (#7), the record opening the full-screen player (#10), the queue below (#4).
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -9,7 +11,8 @@
   import { createPlayer } from '../lib/player.svelte';
   import { pageOf } from '../lib/uri';
   import type { SpotifyAdapter } from '../spotify/adapter';
-  import Vinyl from './Vinyl.svelte';
+  import Icon from './Icon.svelte';
+  import Sleeve from './Sleeve.svelte';
 
   let { spotify, tickMs = 500 }: { spotify: SpotifyAdapter; tickMs?: number } = $props();
 
@@ -20,293 +23,258 @@
   const now = $derived(player.now);
   const track = $derived(now.track);
   const artist = $derived(track?.artists[0] ?? null);
-  const spinning = $derived(!!track && !now.paused);
-  const label = $derived(track ? `${track.artists.map((a) => a.name).join(', ')} ★ ${track.album.name} ★` : '');
 
   // While the bar is dragged it shows where it will land; Spotify seeks only when it's let go.
   let dragging = $state<number | null>(null);
-  const shown = $derived(dragging ?? Math.min(now.positionMs, track?.durationMs ?? 0));
-  const fill = $derived(track?.durationMs ? (shown / track.durationMs) * 100 : 0);
+  const at = $derived(dragging ?? Math.min(now.positionMs, track?.durationMs ?? 0));
+  const progress = $derived(track?.durationMs ? at / track.durationMs : 0);
 
   const act = (fn: () => void) => () => {
     fn();
     player.refresh();
   };
-  const toArtist = () => {
-    const page = artist && pageOf(artist.uri);
+  const open = (uri: string | undefined) => {
+    const page = uri && pageOf(uri);
     if (page) spotify.navigate(page);
   };
   const valueOf = (e: Event) => Number((e.currentTarget as HTMLInputElement).value);
 </script>
 
-<section class="sidebar" aria-label="Nibify">
-  <header class="mark" aria-hidden="true">nibify</header>
-
-  <div class="deck" class:playing={spinning}>
-    <div class="platter">
-      <Vinyl image={track?.coverUrl ?? null} title={track?.album.name ?? ''} {label} {spinning} blank={!track} />
-    </div>
-    <span class="arm" aria-hidden="true"><span class="head"></span></span>
-  </div>
-
-  <div class="song">
+<div class="room">
+  <aside class="player" class:idle={!track} aria-label="Player">
     {#if track}
-      <h2 class="title">{track.name}</h2>
-      {#if artist}
-        <button class="artist" type="button" onclick={toArtist}>{artist.name}</button>
-      {/if}
+      <span class="pk-rec">
+        <span class="pk-slv" aria-hidden="true">
+          <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" />
+        </span>
+      </span>
+      <span class="pk-i">
+        <h2 class="pk-t">
+          <button class="name link" type="button" onclick={() => open(track.album.uri)} title="Open {track.album.name}">{track.name}</button>
+        </h2>
+        {#if artist}
+          <button class="by link" type="button" onclick={() => open(artist.uri)}>{artist.name}</button>
+        {/if}
+      </span>
+      <span class="pk-bar" style:--done="{progress * 100}%">
+        <input
+          type="range"
+          aria-label="Seek"
+          min="0"
+          max={track.durationMs}
+          step="1000"
+          value={at}
+          oninput={(e) => (dragging = valueOf(e))}
+          onchange={(e) => {
+            spotify.seek(valueOf(e));
+            dragging = null;
+            player.refresh();
+          }}
+        />
+      </span>
+      <span class="pk-time" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
+      <span class="pk-ctl">
+        <button class="cb" type="button" onclick={act(() => spotify.previous())} aria-label="Previous"><Icon name="prev" size={18} /></button>
+        <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}>
+          <Icon name={now.paused ? 'play' : 'pause'} size={18} />
+        </button>
+        <button class="cb" type="button" onclick={act(() => spotify.next())} aria-label="Next"><Icon name="next" size={18} /></button>
+      </span>
     {:else}
-      <h2 class="title quiet">Nothing on the platter</h2>
-      <p class="artist quiet">Pick a record in 2D or 3D</p>
+      <span class="pk-none">
+        <b>Nothing playing</b>
+        <span class="status">Ready. Pick a record.</span>
+      </span>
     {/if}
-  </div>
-
-  <div class="progress" style:--fill="{fill}%">
-    <input
-      type="range"
-      aria-label="Seek"
-      min="0"
-      max={track?.durationMs ?? 0}
-      step="1000"
-      value={shown}
-      disabled={!track}
-      oninput={(e) => (dragging = valueOf(e))}
-      onchange={(e) => {
-        spotify.seek(valueOf(e));
-        dragging = null;
-        player.refresh();
-      }}
-    />
-    <div class="times">
-      <span>{clock(shown)}</span>
-      <span>{clock(track?.durationMs ?? 0)}</span>
-    </div>
-  </div>
-
-  <div class="transport">
-    <button type="button" class="ctl" aria-label="Previous" disabled={!track} onclick={act(() => spotify.previous())}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg>
-    </button>
-    <button type="button" class="ctl play" aria-label={now.paused ? 'Play' : 'Pause'} disabled={!track} onclick={act(() => spotify.togglePlay())}>
-      {#if now.paused}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-      {:else}
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" /></svg>
-      {/if}
-    </button>
-    <button type="button" class="ctl" aria-label="Next" disabled={!track} onclick={act(() => spotify.next())}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg>
-    </button>
-  </div>
-</section>
+  </aside>
+</div>
 
 <style>
-  .sidebar {
+  /* The room behind the player: nibify-old's window ground, a dark room lit by a lamp (app.css body). */
+  .room {
     box-sizing: border-box;
     height: 100%;
     overflow: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding: 14px 22px 24px;
-    background: var(--nib-surface);
+    padding: 10px 10px 10px 0;
     color: var(--nib-ink);
-    font-family: inherit;
+    background:
+      radial-gradient(60% 70% at 28% 45%, color-mix(in srgb, var(--nib-amb) 34%, transparent), transparent 70%),
+      radial-gradient(120% 90% at 42.5% -10%, var(--nib-glow), transparent 60%),
+      var(--nib-bg);
+    font: 16px/1.5 'Manrope', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  .mark {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.32em;
-    text-transform: lowercase;
-    color: var(--nib-ink-soft);
-  }
-
-  /* The turntable: the record on its platter, and a tone arm that swings onto it while music plays. */
-  .deck {
-    position: relative;
-    width: min(100%, 340px);
-    margin: 4px auto 0;
-    padding: 6%;
+  .room :global(*) {
     box-sizing: border-box;
   }
-  .platter {
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--nib-line);
-  }
-  .arm {
-    position: absolute;
-    top: 0;
-    right: 2%;
-    width: 4%;
-    height: 58%;
-    transform-origin: 50% 4%;
-    transform: rotate(-4deg);
-    transition: transform 900ms cubic-bezier(0.3, 0.7, 0.2, 1);
-    pointer-events: none;
-  }
-  /* the pivot, the arm and the head: brushed metal, fixed colours like the record's */
-  .arm::before {
-    content: '';
-    position: absolute;
-    left: -60%;
-    top: -6%;
-    width: 220%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #f1ece4, #8d877e 70%);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-  }
-  .arm::after {
-    content: '';
-    position: absolute;
-    left: 35%;
-    top: 4%;
-    width: 30%;
-    height: 92%;
-    border-radius: 2px;
-    background: linear-gradient(90deg, #a49e95, #ece7df 45%, #8d877e);
-    box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.35);
-  }
-  .head {
-    position: absolute;
-    left: -10%;
-    bottom: -6%;
-    width: 120%;
-    height: 14%;
-    border-radius: 2px;
-    background: linear-gradient(#3a3632, #1c1a18);
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-  }
-  .playing .arm {
-    transform: rotate(24deg);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .arm {
-      transition: none;
-    }
+  .room button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
   }
 
-  .song {
+  /* nibify-old's parts/Player.svelte, in the column: the record on top, then the song, the time and the buttons,
+     all centred */
+  .player {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 18px 16px 14px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
     text-align: center;
-    min-height: 48px;
+    min-width: 0;
   }
-  .title {
+  .player.idle {
+    padding: 22px 16px;
+  }
+  .pk-rec {
+    position: relative;
+    width: 216px;
+    height: 144px;
+    margin-bottom: 6px;
+  }
+  /* the sleeve with the record peeking out */
+  .pk-slv {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 144px;
+    --out: 0.42;
+  }
+  .pk-rec:hover .pk-slv {
+    --out: 0.5;
+  }
+  .pk-i {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .pk-t {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
     margin: 0;
-    font-size: 20px;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
-    overflow-wrap: anywhere;
+    font: inherit;
   }
-  .artist {
-    margin: 4px 0 0;
+  .pk-i .name {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--nib-ink-soft);
-    font: inherit;
-    font-size: 14px;
-    cursor: pointer;
-  }
-  button.artist:hover,
-  button.artist:focus-visible {
     color: var(--nib-ink);
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    font: 600 16px/1.25 'Manrope', sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
-  .quiet {
-    color: var(--nib-ink-soft);
-    cursor: default;
+  .pk-i .by {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: italic 400 15px 'Fraunces', serif;
+    color: var(--nib-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .link:hover {
+    text-decoration: underline;
   }
 
-  /* The progress bar: a thin groove that fills as the song plays, thicker under the hand. */
-  .progress input {
+  /* the progress: nibify-old's thin bar, brass as far as the song has got; here it can be dragged, and a knob
+     shows under the hand */
+  .pk-bar {
+    position: relative;
+    width: 100%;
+    margin-top: 6px;
+  }
+  .pk-bar input {
     display: block;
     width: 100%;
-    height: 14px;
+    height: 12px;
     margin: 0;
     background: transparent;
     appearance: none;
     cursor: pointer;
   }
-  .progress input::-webkit-slider-runnable-track {
+  .pk-bar input::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 2px;
-    background: linear-gradient(90deg, var(--nib-ink) var(--fill), var(--nib-line) var(--fill));
-    transition: height 120ms;
+    background: linear-gradient(90deg, var(--nib-brass) var(--done), color-mix(in srgb, var(--nib-ink) 12%, transparent) var(--done));
   }
-  .progress input:hover::-webkit-slider-runnable-track {
-    height: 6px;
-  }
-  .progress input::-webkit-slider-thumb {
+  .pk-bar input::-webkit-slider-thumb {
     appearance: none;
     width: 12px;
     height: 12px;
     margin-top: -4px;
     border-radius: 50%;
-    background: var(--nib-ink);
+    background: var(--nib-brass);
     opacity: 0;
     transition: opacity 120ms;
   }
-  .progress input:hover::-webkit-slider-thumb,
-  .progress input:focus-visible::-webkit-slider-thumb {
+  .pk-bar input:hover::-webkit-slider-thumb,
+  .pk-bar input:focus-visible::-webkit-slider-thumb {
     opacity: 1;
   }
-  .progress input:disabled {
-    cursor: default;
-  }
-  .times {
+  .pk-time {
     display: flex;
     justify-content: space-between;
-    margin-top: 4px;
-    font-size: 11px;
+    width: 100%;
+    font: 12px 'Manrope', sans-serif;
+    color: var(--nib-muted);
     font-variant-numeric: tabular-nums;
-    color: var(--nib-ink-soft);
+  }
+  .pk-ctl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
   }
 
-  .transport {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 22px;
-  }
-  .ctl {
+  /* nibify-old's round control buttons (app.css .cb); .big is play/pause, a dark knob in any room */
+  .cb {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--nib-ink);
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: none;
-    color: var(--nib-ink-soft);
-    cursor: pointer;
-    transition: color 120ms, transform 120ms;
+    position: relative;
   }
-  .ctl svg {
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
+  .cb:hover {
+    background: var(--nib-glass);
   }
-  .ctl:hover:not(:disabled) {
-    color: var(--nib-ink);
-    transform: scale(1.06);
+  .cb.big {
+    width: 46px;
+    height: 46px;
+    background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916);
+    color: #f3ece1;
+    box-shadow:
+      0 0 0 1px rgba(255, 240, 220, 0.1),
+      0 8px 22px -6px rgba(0, 0, 0, 0.8),
+      0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
   }
-  .ctl:disabled {
-    opacity: 0.4;
-    cursor: default;
+
+  /* nothing playing (niben.no's empty "Spilles nå") */
+  .pk-none {
+    display: grid;
+    gap: 4px;
   }
-  .play {
-    width: 52px;
-    height: 52px;
-    background: var(--nib-ink);
-    color: var(--nib-surface);
+  .pk-none b {
+    font: 500 22px 'Fraunces', serif;
   }
-  .play svg {
-    width: 24px;
-    height: 24px;
-  }
-  .play:hover:not(:disabled) {
-    color: var(--nib-surface);
+  .status {
+    color: var(--nib-muted);
+    font-size: 14px;
   }
 </style>

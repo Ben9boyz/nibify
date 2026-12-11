@@ -70,9 +70,21 @@ describe('the Nibify sidebar', () => {
     expect(spotify.nowPlaying().positionMs).toBe(90_000);
   });
 
-  it('shows a plain black record when nothing plays', () => {
+  it("opens the album's page from the song's name", async () => {
+    const spotify = setup();
+    await fireEvent.click(screen.getByRole('button', { name: 'Morning' }));
+    expect(spotify.location()).toBe('/album/sun');
+  });
+
+  it('shows the record in its sleeve, pulled out beside it', () => {
+    setup();
+    expect(document.querySelector('.sleeve .vinyl')).toBeTruthy();
+  });
+
+  it('says so when nothing plays', () => {
     render(Sidebar, { spotify: createFakeSpotify(), tickMs: 10 });
-    expect(screen.getByText(/nothing on the platter/i)).toBeTruthy();
-    expect(record().getAttribute('data-press')).toBe('black');
+    expect(screen.getByText('Nothing playing')).toBeTruthy();
+    expect(screen.getByText('Ready. Pick a record.')).toBeTruthy();
+    expect(document.querySelector('.vinyl')).toBeNull();
   });
 });
