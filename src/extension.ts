@@ -7,6 +7,7 @@ import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
+import { startPageReport } from './lib/pagereport';
 import { startFullScreen } from './lib/fullscreen';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
@@ -50,6 +51,7 @@ whenReady(() => {
   startFlightsHome(spotify);
   // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
   startSleeve(spotify);
+  startPageReport(spotify);
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
   startGridLook();
   // the long grids load on as you scroll, no Show more to press

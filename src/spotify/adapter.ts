@@ -154,4 +154,9 @@ export interface SpotifyAdapter {
   // Spotify's own storage on this computer (Spicetify.LocalStorage), where the 2D view keeps its settings
   stored(key: string): string | null;
   store(key: string, value: string): void;
+  // for reports the owner pastes back (lib/pagereport.ts)
+  /** Spotify's version, or '?'. */
+  version(): string;
+  /** Puts `text` on the clipboard; resolves once it's there, rejects if it can't. */
+  copy(text: string): Promise<void>;
 }

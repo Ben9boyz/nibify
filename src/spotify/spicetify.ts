@@ -404,6 +404,16 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       document.querySelector<HTMLButtonElement>('button[data-testid="control-button-npv"]')?.click();
     },
 
+    version() {
+      return String(Spicetify.Platform?.version ?? '?');
+    },
+
+    async copy(text) {
+      const api = Spicetify.Platform?.ClipboardAPI;
+      if (api?.copy) await api.copy(text);
+      else await navigator.clipboard.writeText(text);
+    },
+
     stored(key) {
       try {
         return Spicetify.LocalStorage?.get(key) ?? null;
