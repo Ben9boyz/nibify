@@ -236,12 +236,24 @@ describe('the Nibify sidebar', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Follows the clock' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Always light' }));
     expect(screen.getByRole('button', { name: 'Always light' }).getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toEqual({ room: 'clock', scheme: 'light' });
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toMatchObject({ room: 'clock', scheme: 'light' });
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('complementary', { name: 'Tune the room' })).toBeNull();
     expect(document.activeElement).toBe(gear);
     await fireEvent.click(gear);
     await fireEvent.click(screen.getByRole('button', { name: 'Follows the record' }));
     await fireEvent.click(screen.getByRole('button', { name: 'As the cover is' }));
+  });
+
+  it('the 2D/3D switch opens the other view and remembers it', async () => {
+    localStorage.clear();
+    const spotify = setup();
+    const three = screen.getByRole('button', { name: '3D' });
+    await fireEvent.click(three);
+    await waitFor(() => expect(spotify.location()).toBe('/cd-shelf'));
+    expect(three.getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).view).toBe('3d');
+    await fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    await waitFor(() => expect(spotify.location()).toBe('/accueil'));
   });
 });

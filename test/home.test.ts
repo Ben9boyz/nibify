@@ -37,3 +37,15 @@ describe('Home', () => {
     expect(spotify.location()).toBe('/album/xyz');
   });
 });
+
+describe('the view last used', () => {
+  it('is whichever view was last opened, however it was reached', () => {
+    const spotify = createFakeSpotify({ start: '/search' });
+    const used: string[] = [];
+    ownHome(spotify, () => '2d', (v) => used.push(v));
+    spotify.navigate('/cd-shelf');
+    spotify.navigate('/album/xyz');
+    spotify.navigate('/accueil');
+    expect(used).toEqual(['3d', '2d']);
+  });
+});

@@ -1,11 +1,10 @@
 // CD Shelf's companion extension, loaded on every page: the shelf becomes Spotify's home, and the
 // now-playing cover in the player bar becomes a disc that spins while music plays. Clicking the
 // disc opens its jewel case on the shelf (shift-click keeps Spotify's own behaviour).
+// nibify: the disc and its click are gone (#5); Nibify hides the player bar and its sidebar has the record.
 import './diagnostics';
 import css from './extension.css';
 import { getSettings, onSettings } from './settings';
-
-const SHELF = '/cd-shelf';
 
 function whenReady(cb) {
   const ok = () => window.Spicetify?.Player?.addEventListener && Spicetify.Platform?.History;
@@ -25,7 +24,6 @@ whenReady(() => {
   let settings = getSettings();
   const applyClasses = () => {
     document.body.classList.toggle('cds-hide-sidebar', settings.hideSidebar);
-    document.body.classList.toggle('cds-disc', settings.discCover);
   };
   applyClasses();
   onSettings((next) => {
@@ -35,30 +33,6 @@ whenReady(() => {
 
   // nibify: Home is routed by the Nibify extension (src/home.ts), not here, so the two views don't race.
 
-  document.addEventListener(
-    'click',
-    (e) => {
-      const button = e.target.closest?.('[data-testid="cover-art-button"]');
-      if (!settings.discCover || !button || e.shiftKey || !button.closest('.Root__now-playing-bar, footer, [data-testid="now-playing-bar"]'))
-        return;
-      const uri = Spicetify.Player.data?.context?.uri || Spicetify.Player.data?.item?.album?.uri;
-      if (!uri) return;
-      e.preventDefault();
-      e.stopPropagation();
-      History.push(SHELF, { cdsOpen: uri, at: Date.now() });
-    },
-    true,
-  );
-
-  // isPlaying() throws until the player has its first state, so this runs last and guarded.
-  const sync = () => {
-    let playing = false;
-    try {
-      playing = !!Spicetify.Player.isPlaying();
-    } catch {}
-    document.body.classList.toggle('cds-playing', playing);
-  };
-  Spicetify.Player.addEventListener('onplaypause', sync);
-  Spicetify.Player.addEventListener('songchange', sync);
-  sync();
+  // nibify: the click on the player bar's disc (open its jewel case on the shelf) and the cds-playing class that
+  // turned the disc are removed (#5).
 });
