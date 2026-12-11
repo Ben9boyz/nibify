@@ -90,6 +90,24 @@ describe('the start question', () => {
 });
 
 describe('a locked album', () => {
+  it('stops a play of something else on this computer before it starts, and says why', async () => {
+    playing(1);
+    setMode('intentional');
+    await lockNow('album');
+    expect(spotify.playFromSpotify(stray, 'spotify:artist:moon')).toBe(false);
+    expect(song()).toBe('Two');
+    expect(locks.said).toMatch(/No skipping until the record ends/);
+  });
+
+  it("plays a song of the record started from elsewhere (its artist's page) from the record itself", async () => {
+    playing(0);
+    setMode('intentional');
+    await lockNow('album');
+    expect(spotify.playFromSpotify([record[2]!], 'spotify:artist:fakes')).toBe(false);
+    await waitFor(() => expect(song()).toBe('Three'));
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
+  });
+
   it('comes back when something else starts on this computer, at the song and place it left', async () => {
     playing(1);
     setMode('intentional');
@@ -167,6 +185,7 @@ describe('Free', () => {
     playing();
     expect(locks.mode).toBe('free');
     expect(await lockNow('album')).toBe(false);
+    expect(spotify.playFromSpotify(stray, 'spotify:artist:moon')).toBe(true);
     spotify.play(stray, 'spotify:album:moon');
     await new Promise((r) => setTimeout(r, 50));
     expect(song()).toBe('Elsewhere');

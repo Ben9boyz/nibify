@@ -96,6 +96,12 @@ export interface Lyrics {
 
 export type Unsubscribe = () => void;
 
+/** A play about to start: what it plays (an album, a playlist, an artist…) and the song it starts at, if it says. */
+export interface PlayRequest {
+  contextUri: string | null;
+  songUri: string | null;
+}
+
 export interface SpotifyAdapter {
   // now playing
   nowPlaying(): NowPlaying;
@@ -140,6 +146,9 @@ export interface SpotifyAdapter {
   album(uri: string): Promise<Album>;
   /** A playlist's songs, in the same shape (one disc, numbered in order; each song keeps its own album and cover). */
   playlist(uri: string): Promise<Album>;
+  /** Every play started on this computer (Spotify's own buttons, the 2D view, playAlbum) is asked of `allow` first;
+   *  refused, it doesn't play at all. Another device's plays aren't seen. */
+  guardPlays(allow: (play: PlayRequest) => boolean): Unsubscribe;
   /** Plays an album or a playlist, from its first song or from `fromSongUri`. */
   playAlbum(uri: string, fromSongUri?: string): Promise<void>;
   // navigation inside Spotify

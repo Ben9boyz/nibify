@@ -3,10 +3,11 @@
 // it watches what plays (each song change, and a tick), and when something else starts on this computer while an
 // album is locked, it puts the album back on at the song and the place it left. The record heard to its end lifts the
 // lock; a lock for a while lifts when the time is up. In Free nothing is held, and a lock can't be lifted by switching
-// to Free: that is refused, as a skip is.
+// to Free: that is refused, as a skip is. Before that, every play started on this computer is asked first
+// (adapter.guardPlays): one that would leave the locked record doesn't start at all; watching is the fallback.
 import { isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
-import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import type { PlayRequest, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 export const locks = $state({
   mode: settings.startMode as ListenMode,
@@ -29,6 +30,31 @@ let songs: { uri: string; ms: number }[] = [];
 let last: Seen | null = null;
 /** a correction on its way: the moves it makes aren't judged */
 let busy = false;
+/** the lock's own plays on their way: let through its guard */
+let own = 0;
+/** plays the record itself, past the guard */
+function playRecord(s: SpotifyAdapter, uri: string, from?: string): Promise<void> {
+  own++;
+  return s.playAlbum(uri, from).finally(() => own--);
+}
+
+/** Asked before every play started on this computer: with a lock on, only the record plays. A song of the record
+ *  started from elsewhere (its artist's page, search) plays from the record instead; anything else is refused. */
+function allow(play: PlayRequest): boolean {
+  const s = spotify;
+  const lock = locks.lock;
+  if (!s || own || locks.mode !== 'intentional' || !isLocked() || !lock?.uri) return true;
+  if (play.contextUri === lock.uri) return true;
+  if (play.songUri && songs.some((t) => t.uri === play.songUri)) {
+    busy = true;
+    void playRecord(s, lock.uri, play.songUri)
+      .catch(() => {})
+      .finally(() => setTimeout(() => (busy = false), SETTLE_MS));
+    return false;
+  }
+  deny();
+  return false;
+}
 let saidTimer: ReturnType<typeof setTimeout> | undefined;
 /** after putting the record back, how long Spotify gets to say so */
 const SETTLE_MS = 1500;
@@ -122,7 +148,9 @@ export function lockedStep(dir: 'next' | 'previous'): boolean {
   else if (to.do === 'end') over();
   else {
     busy = true;
-    void s.playAlbum(lock.uri, to.uri).finally(() => (busy = false));
+    void playRecord(s, lock.uri, to.uri)
+      .catch(() => {})
+      .finally(() => (busy = false));
   }
   return true;
 }
@@ -162,8 +190,7 @@ function check(): void {
   busy = true;
   locks.shake++;
   say(denyText(lock));
-  void s
-    .playAlbum(lock.uri, h.uri)
+  void playRecord(s, lock.uri, h.uri)
     .then(() => h.ms > 0 && s.seek(h.ms))
     .catch(() => {})
     // (Spotify can tell of the old song for a moment after: judged again only once it has caught up)
@@ -184,9 +211,11 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     );
   } else if (kept) set(null);
   const offSong = s.onSongChange(() => check());
+  const offGuard = s.guardPlays(allow);
   const tick = setInterval(check, tickMs);
   return () => {
     offSong();
+    offGuard();
     clearInterval(tick);
     clearTimeout(saidTimer);
     if (spotify === s) spotify = null;

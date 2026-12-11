@@ -152,6 +152,27 @@ describe('the Spicetify adapter', () => {
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u1' }], { after: { uri: 'spotify:track:a', uid: 'u3' } }]);
   });
 
+  it("asks before each of Spotify's plays (PlayerAPI.play), refuses what it's told to, and lets go when stopped", async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    const played: unknown[] = [];
+    const api = { play: async (...args: unknown[]) => void played.push(args) };
+    s.Platform.PlayerAPI = api;
+    const original = api.play;
+    const spotify = createSpicetifyAdapter();
+    const asked: unknown[] = [];
+    const stop = spotify.guardPlays((p) => (asked.push(p), p.contextUri === 'spotify:album:ok'));
+    await api.play({ uri: 'spotify:artist:no' }, {}, { skipTo: { uri: 'spotify:track:x' } });
+    await api.play({ uri: 'spotify:album:ok' }, {}, {});
+    expect(asked).toEqual([
+      { contextUri: 'spotify:artist:no', songUri: 'spotify:track:x' },
+      { contextUri: 'spotify:album:ok', songUri: null },
+    ]);
+    expect(played).toEqual([[{ uri: 'spotify:album:ok' }, {}, {}]]);
+    stop();
+    expect(api.play).toBe(original);
+  });
+
   it('reads an album with its discs through the Web API, page by page, and plays it from a song', async () => {
     const { calls } = stubSpicetify();
     const s = (globalThis as any).Spicetify;
