@@ -484,6 +484,40 @@ body.nibify .acc-more {
   white-space: nowrap;
   overflow: visible;
 }
+/* a cover off the shelf turning over into the sleeve (src/lib/fly.ts): the cover on its front, the sleeve's own
+   ground on its back, so the page shows on it as it lands; the page is held hidden while it turns */
+.nib-flip {
+  position: fixed;
+  z-index: 9500;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  will-change: transform, left, top, width, height;
+}
+.nib-flip-front,
+.nib-flip-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 6px;
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.6);
+}
+.nib-flip-front {
+  background: var(--nib-panel) center / cover no-repeat;
+}
+.nib-flip-back {
+  transform: rotateY(180deg);
+  border-radius: 16px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px);
+  box-shadow:
+    inset 0 0 0 1px var(--nib-line),
+    0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+body.nib-flipping .Root__main-view .main-view-container {
+  opacity: 0 !important;
+}
+body.nibify.nib-sleeve:not(.nib-flipping) .Root__main-view .main-view-container {
+  transition: opacity 0.2s;
+}
 body.nib-landing-cover .Root__main-view :is([data-testid='entity-image'], .main-entityHeader-image, .main-entityHeader-imagePlaceholder, [data-testid='playlist-image'], [data-testid='album-image']),
 body.nib-landing-name .Root__main-view :is([data-testid='entityTitle'], .main-entityHeader-title) {
   opacity: 0 !important;
