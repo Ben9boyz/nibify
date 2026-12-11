@@ -73,3 +73,11 @@ describe('the fake Spotify', () => {
     expect(spotify.pages()).toEqual(['/', '/accueil', '/cd-shelf']);
   });
 });
+
+describe('the fake Spotify panel', () => {
+  it('counts the times Nibify asked for the Now Playing panel', () => {
+    const spotify = createFakeSpotify();
+    spotify.showNowPlayingPanel();
+    expect(spotify.panelRequests()).toBe(1);
+  });
+});

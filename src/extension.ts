@@ -1,7 +1,8 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { mount } from 'svelte';
 import { ownHome } from './home';
-import Arrival from './parts/Arrival.svelte';
+import Sidebar from './parts/Sidebar.svelte';
+import { keepInRightPanel } from './spotify/panel';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
 
 function whenReady(start: () => void) {
@@ -14,8 +15,10 @@ whenReady(() => {
   // For now Home always opens 2D. The 2D/3D switch (#5) makes this the last view used.
   ownHome(spotify, () => '2d');
 
+  // The sidebar, in Spotify's right panel, the same in 2D and 3D. The theme hides the bottom bar and the library.
+  document.body.classList.add('nibify');
   const host = document.createElement('div');
-  host.id = 'nibify-arrival';
-  document.body.appendChild(host);
-  mount(Arrival, { target: host });
+  host.id = 'nibify-sidebar';
+  mount(Sidebar, { target: host, props: { spotify } });
+  keepInRightPanel(host, { open: () => spotify.showNowPlayingPanel() });
 });

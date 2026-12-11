@@ -51,4 +51,7 @@ export interface SpotifyAdapter {
   /** Like navigate, but replaces the current history entry (no back step). */
   replace(path: string): void;
   onNavigate(cb: (path: string) => void): Unsubscribe;
+  // the right panel, where the Nibify sidebar lives
+  /** Opens Spotify's Now Playing panel (the right panel). */
+  showNowPlayingPanel(): void;
 }

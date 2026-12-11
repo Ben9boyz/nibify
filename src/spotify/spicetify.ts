@@ -86,5 +86,22 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         if (typeof path === 'string') cb(path);
       });
     },
+
+    showNowPlayingPanel() {
+      // Spotify's own panel API, where this Spotify has it; otherwise the bottom bar's Now Playing toggle
+      // (hidden by the theme, still clickable). Only called while the panel is closed, so a toggle opens it.
+      const api = Spicetify.Platform?.PanelAPI;
+      const ids = Spicetify._reservedPanelIds;
+      const id = ids?.NowPlayingView ?? ids?.NowPlaying;
+      if (typeof api?.openPanel === 'function' && id !== undefined) {
+        try {
+          api.openPanel(id);
+          return;
+        } catch {
+          // fall through to the button
+        }
+      }
+      document.querySelector<HTMLButtonElement>('button[data-testid="control-button-npv"]')?.click();
+    },
   };
 }
