@@ -50,7 +50,10 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     spot.appendChild(host);
     dressed = { spot, host, app: mount(PageSleeve, { target: host, props: { spotify, uri: `spotify:${kind}:${id}`, image, title } }) };
   };
-  const dressTimer = setInterval(dress, everyMs);
+  const dressTimer = setInterval(() => {
+    dress();
+    if (document.body.classList.contains('nib-sleeve')) markSleeveParts();
+  }, everyMs);
 
   // the 2D view underneath: a still copy, kept first in Spotify's main view while the sleeve floats over it
   let under: { host: HTMLElement; match: () => void; keep: Unsubscribe; watch: MutationObserver; hold: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
@@ -146,6 +149,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // before anything changes; put in (and lined up) once the sleeve is on, so it's laid out as it will be seen.
     const copied = on && was.startsWith(VIEW_PATHS['2d']) ? homeUnder(close) : null;
     document.body.classList.toggle('nib-sleeve', on);
+    if (on) markSleeveParts();
+    else unmarkSleeveParts();
     if (!on && path.startsWith(VIEW_PATHS['2d'])) leaveUnder();
     else if (!on || copied) dropUnder();
     takeUnder(copied);
@@ -177,6 +182,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     keep?.();
     dropUnder();
     document.body.classList.remove('nib-sleeve');
+    unmarkSleeveParts();
   };
 }
 
@@ -250,4 +256,37 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
     if (scroller && Math.abs(now - want) > 0.5) scroller.scrollTop += now - want;
   };
   return { host, align, match };
+}
+
+/**
+ * Spotify's parts of its page that the sleeve dresses, found by what they are rather than by their class names (which
+ * Spotify changes from version to version): `nib-topbar`, its top bar (where the play button and the name fade in as
+ * you scroll), a low strip across the top of the main view beside the page, not in it; and `nib-colheads`, the songs'
+ * column names, the part of the list that sticks as you scroll and holds the column headers.
+ */
+export function markSleeveParts(): void {
+  const main = document.querySelector<HTMLElement>('.Root__main-view');
+  if (!main) return;
+  const page = [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under'));
+  if (!page) return;
+  const top = main.getBoundingClientRect().top;
+  for (let el: HTMLElement | null = page; el && el !== main; el = el.parentElement) {
+    for (const beside of el.parentElement?.children ?? []) {
+      if (beside === el || beside.classList.contains('nib-topbar') || beside.matches('.nib-home-under, .nib-sleeve-x, .main-view-container')) continue;
+      const r = beside.getBoundingClientRect();
+      if (r.height > 0 && r.height < 140 && Math.abs(r.top - top) < 12) beside.classList.add('nib-topbar');
+    }
+  }
+  for (const head of page.querySelectorAll('[role="columnheader"]')) {
+    for (let el = head.parentElement; el && el !== page; el = el.parentElement) {
+      if (getComputedStyle(el).position === 'sticky') {
+        el.classList.add('nib-colheads');
+        break;
+      }
+    }
+  }
+}
+
+function unmarkSleeveParts(): void {
+  for (const el of document.querySelectorAll('.nib-topbar, .nib-colheads')) el.classList.remove('nib-topbar', 'nib-colheads');
 }
