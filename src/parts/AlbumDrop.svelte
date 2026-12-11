@@ -12,6 +12,7 @@
   import { addedWhen, clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, type PlayCounts } from '../lib/plays';
+  import { spotifyMenu } from '../lib/menu';
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -87,8 +88,25 @@
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
   /** 66:17, or past ten hours of music, 28 h 5 min */
   const length = (ms: number) => (ms >= 36_000_000 ? `${Math.floor(ms / 3_600_000)} h ${Math.round((ms % 3_600_000) / 60_000)} min` : clock(ms));
-  const artistsOf = (a: { artists: { name: string }[] }) => a.artists.map((x) => x.name).join(', ');
+  /** on an album, a song's artists when they aren't just the album's (a feature, a split) */
+  const featured = (song: { artists: { name: string; uri: string }[] }) =>
+    album && song.artists.map((a) => a.uri).join() !== album.artists.map((a) => a.uri).join() ? song.artists : null;
 
+  // like Spotify's lists: names open their pages, a right-click opens Spotify's own menu for what's under it
+  function go(e: MouseEvent, uri: string): void {
+    e.preventDefault();
+    e.stopPropagation();
+    const page = pageOf(uri);
+    if (!page) return;
+    spotify.navigate(page);
+    onclose();
+  }
+  const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
+  function rowKey(e: KeyboardEvent, uri: string): void {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    play(uri);
+  }
   const play = (from?: string) => void spotify.playAlbum(uri, from).then(player.refresh, () => {});
   const openPage = () => {
     const page = pageOf(uri);
@@ -97,6 +115,9 @@
   };
 </script>
 
+{#snippet link(uri: string, text: string)}<a class="lnk" href={pageOf(uri) ?? undefined} onclick={(e) => go(e, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
+{#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
+
 <section class="drop" class:sleeve={variant === 'sleeve'} aria-label={name ? `${name}, its songs` : what}>
   <button class="x" type="button" onclick={onclose} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   <div class="slv">
@@ -104,9 +125,10 @@
   </div>
   <div class="body">
     {#if album}
-      <header>
+      <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
+      <header oncontextmenu={menu(uri)}>
         <h3>{name}</h3>
-        <p class="by">{#if album.artists.length}{isList ? 'By ' : ''}{artistsOf(album)} · {/if}{album.songs.length} songs · {length(total)}</p>
+        <p class="by">{#if album.artists.length}{isList ? 'By ' : ''}{@render artistLinks(album.artists)} · {/if}{album.songs.length} songs · {length(total)}</p>
         <div class="acts">
           <button class="pri" type="button" onclick={() => play()}><Icon name="play" size={14} /> Play {what}</button>
           <button class="ghost" type="button" onclick={openPage}>Open {what} page</button>
@@ -126,17 +148,17 @@
           <ol class="rows">
             {#each album.songs as song, i (i)}
               <li>
-                <button type="button" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} title="Play from {song.name}">
+                <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
                   <span class="tt">
                     {#if song.coverUrl}<img src={song.coverUrl} alt="" loading="lazy" />{:else}<span class="ph" aria-hidden="true"></span>{/if}
-                    <span class="t"><span class="nm">{song.name}</span><small class="a">{artistsOf(song)}</small></span>
+                    <span class="t"><span class="nm">{@render link(song.uri, song.name)}</span><small class="a">{@render artistLinks(song.artists)}</small></span>
                   </span>
-                  <span class="alb">{song.album.name}</span>
+                  <span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>
                   {#if dated}<span class="when">{song.addedAt ? addedWhen(song.addedAt) : ''}</span>{/if}
                   {#if counted}<span class="pl">{plays.get(song.uri)?.toLocaleString('en') ?? ''}</span>{/if}
                   <span class="d">{clock(song.durationMs)}</span>
-                </button>
+                </div>
               </li>
             {/each}
           </ol>
@@ -148,11 +170,11 @@
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song (song.uri)}
                 <li>
-                  <button type="button" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} title="Play from {song.name}">
+                  <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                     <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
-                    <span class="t">{song.name}{#if isList}<small class="a">{artistsOf(song)}</small>{/if}</span>
+                    <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{clock(song.durationMs)}</span>
-                  </button>
+                  </div>
                 </li>
               {/each}
             </ol>
@@ -330,6 +352,19 @@
     text-align: left;
     cursor: pointer;
     break-inside: avoid;
+  }
+  /* names that open their pages: plain until pointed at, underlined then, as Spotify's */
+  .lnk {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .lnk:hover {
+    text-decoration: underline;
+  }
+  .song:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: -2px;
   }
   .song:hover {
     background: var(--nib-glass);

@@ -172,6 +172,75 @@ describe('the drop-down', () => {
     expect([...document.querySelectorAll('.nib-drop [role="columnheader"]')].map((h) => h.getAttribute('aria-label') ?? h.textContent?.trim())).toEqual(['#', 'Title', 'Album', 'Duration']);
   });
 
+  describe("like Spotify's lists", () => {
+    const ROAD = {
+      uri: 'spotify:playlist:p',
+      name: 'Road Trip',
+      songs: [{ ...fakeTrack('Coast', 'spotify:album:sea'), album: { name: 'Seaside', uri: 'spotify:album:sea' }, artists: [{ name: 'Sea Band', uri: 'spotify:artist:sea' }, { name: 'Gull', uri: 'spotify:artist:gull' }] }],
+    };
+    async function openRoad() {
+      page();
+      const spotify = createFakeSpotify({ playlists: [ROAD] });
+      stop = startDrops(spotify);
+      await fireEvent.click(card('spotify:playlist:p'));
+      await screen.findByText('Coast');
+      return spotify;
+    }
+    const host = () => {
+      const h = document.createElement('span');
+      h.setAttribute('data-nib-menu-host', '');
+      document.body.appendChild(h);
+      const asked: { uri: string; x: number; y: number }[] = [];
+      const listen = (e: Event) => asked.push((e as CustomEvent).detail);
+      window.addEventListener('nibify:menu', listen);
+      return { asked, done: () => (window.removeEventListener('nibify:menu', listen), h.remove()) };
+    };
+
+    it("artists, the album and the song's name open their pages, without playing", async () => {
+      const spotify = await openRoad();
+      await fireEvent.click(screen.getByRole('link', { name: 'Gull' }));
+      expect(spotify.location()).toBe('/artist/gull');
+      await fireEvent.click(card('spotify:playlist:p'));
+      await fireEvent.click(await screen.findByRole('link', { name: 'Seaside' }));
+      expect(spotify.location()).toBe('/album/sea');
+      await fireEvent.click(card('spotify:playlist:p'));
+      await fireEvent.click(await screen.findByRole('link', { name: 'Coast' }));
+      expect(spotify.location()).toBe('/track/coast');
+      expect(spotify.nowPlaying().track).toBeNull();
+    });
+
+    it("right-click on a song opens Spotify's own menu for it; on the header, the playlist's", async () => {
+      await openRoad();
+      const { asked, done } = host();
+      const row = screen.getByRole('button', { name: /Coast/ });
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 50 });
+      row.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(true);
+      expect(asked).toEqual([{ uri: 'spotify:track:coast', x: 40, y: 50 }]);
+      await fireEvent.contextMenu(screen.getByRole('heading', { name: 'Road Trip' }));
+      expect(asked.at(-1)!.uri).toBe('spotify:playlist:p');
+      await fireEvent.contextMenu(screen.getByRole('link', { name: 'Gull' }));
+      expect(asked.at(-1)!.uri).toBe('spotify:artist:gull');
+      done();
+    });
+
+    it("leaves the right-click alone where nothing can show Spotify's menu", async () => {
+      await openRoad();
+      const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      screen.getByRole('button', { name: /Coast/ }).dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    });
+
+    it("an album's artist opens their page too", async () => {
+      page();
+      const spotify = createFakeSpotify({ albums: [DOUBLE] });
+      stop = startDrops(spotify);
+      await fireEvent.click(card('spotify:album:double'));
+      await fireEvent.click(await screen.findByRole('link', { name: 'The Fakes' }));
+      expect(spotify.location()).toBe('/artist/fakes');
+    });
+  });
+
   it("opens from a playlist tile too (the My playlists tab's own covers)", async () => {
     document.body.innerHTML = `<div class="acc-tiles" style="grid-template-columns: 100px 100px">
       <div class="acc-tile" data-uri="spotify:playlist:p" tabindex="0" title="Road Trip — Ben · 3 plays"><div class="acc-tile-img"><img src="pic:p"><button class="acc-tile-play">▶</button></div><div class="acc-tile-name">Road Trip</div></div>
