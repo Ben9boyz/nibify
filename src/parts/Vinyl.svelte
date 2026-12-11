@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ported from nibify-old (src/renderer/src/parts/Vinyl.svelte), unchanged but for the DiscSize type.
+  // Ported from nibify-old (src/renderer/src/parts/Vinyl.svelte), unchanged.
   // The record, wherever one is drawn: the turntable's (the draft's vinyl()). A see-through record pressed in the
   // cover's colours (stained glass: the cover shows through the tint), its grooves, a sheen that stays put while the
   // record turns under it, the label with the name printed round it, and the spindle. A 45 (`size="45"`) is the same
@@ -10,8 +10,7 @@
   import Cover from './Cover.svelte'
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { coverPalette } from '../lib/coverColours'
-  /** an LP, or a 45 (7-inch proportions). Nibify's sidebar always plays an LP. */
-  type DiscSize = 'lp' | '45'
+  import type { DiscSize } from '../lib/discs'
 
   let {
     image = null,
