@@ -20,6 +20,9 @@ export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', '
 export type LabelStyle = 'ring' | 'art';
 /** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
 export type ListenMode = 'intentional' | 'free';
+/** in Intentional, when the lock is asked: a pop-up as you press play, before it plays (nibify-old's start question),
+ *  or in the sidebar once the record has started */
+export type LockAsk = 'popup' | 'after';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
@@ -34,6 +37,7 @@ export interface Settings {
   labelStyle: LabelStyle;
   /** the mode Spotify opens in */
   startMode: ListenMode;
+  lockAsk: LockAsk;
 }
 
 const KEY = 'nibify:settings';
@@ -61,6 +65,7 @@ export function loadSettings(): Settings {
     press: PRESSES.includes(saved.press as Press) ? (saved.press as Press) : 'glass',
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
+    lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
   };
 }
 
@@ -113,5 +118,9 @@ export function setLabelStyle(labelStyle: LabelStyle): void {
 }
 export function setStartMode(startMode: ListenMode): void {
   settings.startMode = startMode;
+  save();
+}
+export function setLockAsk(lockAsk: LockAsk): void {
+  settings.lockAsk = lockAsk;
   save();
 }

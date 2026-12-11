@@ -9,7 +9,7 @@ import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
 import { startPageReport } from './lib/pagereport';
 import { startFullScreen } from './lib/fullscreen';
-import { startLocks } from './lib/lock.svelte';
+import { startLocks, startSheet } from './lib/lock.svelte';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -66,6 +66,7 @@ whenReady(() => {
   // full-screen buttons
   startFullScreen(spotify);
   startLocks(spotify);
+  startSheet();
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   startSettingsButton(spotify);
 });

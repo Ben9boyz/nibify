@@ -6,8 +6,10 @@
 // to Free: that is refused, as a skip is. Before that, every play started on this computer is asked first
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
-import { isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen } from './lock';
+import { DEFAULTS, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
+import { mount, unmount } from 'svelte';
+import StartSheet from '../parts/StartSheet.svelte';
 import type { PlayRequest, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 export const locks = $state({
@@ -21,7 +23,36 @@ export const locks = $state({
   said: '',
   /** the start question (nibify-old's StartSheet, its lock half): in Intentional, an album started with no lock on */
   ask: null as { uri: string; name: string } | null,
+  /** the pop-up start question (Tune the room → Lock is asked → As you press play): 'start' before the album plays,
+   *  'lock' (its lock half alone) when it started without asking */
+  sheet: null as Sheet | null,
 });
+
+export interface Sheet {
+  mode: 'start' | 'lock';
+  uri: string;
+  /** the song it starts at (null: the first) */
+  songUri: string | null;
+  name: string;
+  byline: string;
+  image: string | null;
+  songs: number;
+  totalMs: number;
+  choice: StartChoice;
+  /** the choice is the one made last time (else the defaults) */
+  remembered: boolean;
+}
+
+const CHOICE_KEY = 'nibify:start-choice';
+function lastChoice(): { choice: StartChoice; remembered: boolean } {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? 'null') as Partial<StartChoice> | null;
+    if (v && ['inorder', 'shuffle'].includes(v.order!) && ['off', 'album', 'time'].includes(v.lock!) && [15, 30, 45, 60].includes(v.mins!)) return { choice: v as StartChoice, remembered: true };
+  } catch {
+    // (a broken one: the defaults)
+  }
+  return { choice: { ...DEFAULTS.album }, remembered: false };
+}
 /** the album last asked about (asked once per album started; switching to Intentional asks again) */
 let asked: string | null = null;
 
@@ -44,7 +75,13 @@ function playRecord(s: SpotifyAdapter, uri: string, from?: string): Promise<void
 function allow(play: PlayRequest): boolean {
   const s = spotify;
   const lock = locks.lock;
-  if (!s || own || locks.mode !== 'intentional' || !isLocked() || !lock?.uri) return true;
+  if (!s || own || locks.mode !== 'intentional') return true;
+  // no lock on, and the pop-up asked for: an album asks first, and plays once answered
+  if (!isLocked() && settings.lockAsk === 'popup' && play.contextUri?.startsWith('spotify:album:')) {
+    void openSheet('start', play.contextUri, play.songUri);
+    return false;
+  }
+  if (!isLocked() || !lock?.uri) return true;
   if (play.contextUri === lock.uri) return true;
   if (play.songUri && songs.some((t) => t.uri === play.songUri)) {
     busy = true;
@@ -94,7 +131,10 @@ export function setMode(mode: ListenMode): boolean {
   }
   locks.mode = mode;
   asked = null;
-  if (mode === 'free') locks.ask = null;
+  if (mode === 'free') {
+    locks.ask = null;
+    locks.sheet = null;
+  }
   else check();
   return true;
 }
@@ -114,16 +154,68 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   const now = s.nowPlaying();
   const t = now.track;
   if (!t || now.contextUri !== t.album.uri) return false;
-  const list = await songsOf(t.album.uri).catch(() => null);
-  if (!list?.length) return false;
-  const left = msFrom(list, t.uri) - Math.min(now.positionMs, t.durationMs);
+  return lockAlbum(t.album.uri, t.album.name, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins);
+}
+
+async function lockAlbum(uri: string, name: string, at: Seen | null, choice: Exclude<LockChoice, 'off'>, mins: Minutes): Promise<boolean> {
+  const list = await songsOf(uri).catch(() => null);
+  if (!list?.length || isLocked()) return false;
+  const left = msFrom(list, at?.uri) - (at ? Math.min(at.positionMs, at.durationMs) : 0);
   const seconds = lockSeconds({ lock: choice, mins }, 'album', left);
   songs = list;
   locks.ask = null;
-  last = { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs };
-  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, 'album')!, uri: t.album.uri });
-  say(choice === 'time' ? `${t.album.name}. Locked for ${mins} min.` : `${t.album.name}. Locked to the end.`);
+  last = at ?? { uri: list[0]!.uri, positionMs: 0, durationMs: list[0]!.ms };
+  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, 'album')!, uri });
+  say(choice === 'time' ? `${name}. Locked for ${mins} min.` : `${name}. Locked to the end.`);
   return true;
+}
+
+/** Opens the pop-up start question for an album (its details asked of Spotify first). */
+async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | null): Promise<void> {
+  const s = spotify;
+  if (!s) return;
+  const album = await s.album(uri).catch(() => null);
+  if (!album || spotify !== s) return;
+  const { choice, remembered } = lastChoice();
+  locks.ask = null;
+  locks.sheet = {
+    mode,
+    uri,
+    songUri,
+    name: album.name,
+    byline: album.artists.map((a) => a.name).join(', '),
+    image: album.coverUrl,
+    songs: album.songs.length,
+    totalMs: album.songs.reduce((sum, t) => sum + t.durationMs, 0),
+    choice: mode === 'lock' && choice.lock === 'off' ? { ...choice, lock: 'album' } : choice,
+    remembered,
+  };
+}
+
+/** "Not now": the question goes; nothing plays (a 'lock' one: the record goes on, unlocked). */
+export const closeSheet = (): void => void (locks.sheet = null);
+
+/** Start (or Lock it): plays the album as chosen, from its song, and locks it as chosen. The choice is remembered. */
+export async function goSheet(): Promise<void> {
+  const s = spotify;
+  const sh = locks.sheet;
+  if (!s || !sh) return;
+  locks.sheet = null;
+  try {
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(sh.choice));
+  } catch {
+    // (no storage: the defaults next time)
+  }
+  const { order, lock, mins } = sh.choice;
+  if (sh.mode === 'start') {
+    if (s.nowPlaying().shuffle !== (order === 'shuffle')) s.setShuffle(order === 'shuffle');
+    asked = sh.uri;
+    await playRecord(s, sh.uri, sh.songUri ?? undefined).catch(() => {});
+  }
+  if (lock === 'off') return;
+  const now = s.nowPlaying();
+  const at = now.track && now.track.album.uri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
+  await lockAlbum(sh.uri, sh.name, at, lock, mins);
 }
 
 function over(): void {
@@ -177,7 +269,9 @@ function check(): void {
     if (locks.ask && locks.ask.uri !== album?.uri) locks.ask = null;
     if (album && album.uri !== asked) {
       asked = album.uri;
-      locks.ask = { uri: album.uri, name: album.name };
+      // (the pop-up missed it, or it was asked in the sidebar: the lock half alone, the record playing on)
+      if (settings.lockAsk === 'popup') void openSheet('lock', album.uri, t!.uri);
+      else locks.ask = { uri: album.uri, name: album.name };
     }
     return;
   }
@@ -226,6 +320,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     locks.shake = 0;
     locks.said = '';
     locks.ask = null;
+    locks.sheet = null;
     asked = null;
     songs = [];
     last = null;
@@ -257,4 +352,16 @@ export function lockReport(): string {
     null,
     1,
   );
+}
+
+/** Puts the pop-up start question in the page (once, with the extension). */
+export function startSheet(): Unsubscribe {
+  const host = document.createElement('div');
+  host.id = 'nibify-start';
+  document.body.appendChild(host);
+  const app = mount(StartSheet, { target: host });
+  return () => {
+    void unmount(app);
+    host.remove();
+  };
 }
