@@ -31,7 +31,7 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 const RESTART_AFTER_MS = 3_000;
 
 export function createFakeSpotify(
-  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: Track[] }[] } = {},
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: Track[] }[]; stored?: Record<string, string> } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
@@ -54,6 +54,7 @@ export function createFakeSpotify(
   };
   const history = [opts.start ?? '/'];
   let panelRequests = 0;
+  const storage = new Map<string, string>(Object.entries(opts.stored ?? {}));
   const opened: string[] = [];
   const devices: Device[] = [
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
@@ -249,6 +250,11 @@ export function createFakeSpotify(
 
     showNowPlayingPanel() {
       panelRequests++;
+    },
+
+    stored: (key) => storage.get(key) ?? null,
+    store(key, value) {
+      storage.set(key, value);
     },
   };
 }

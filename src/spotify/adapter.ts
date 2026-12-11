@@ -137,4 +137,7 @@ export interface SpotifyAdapter {
   // the right panel, where the Nibify sidebar lives
   /** Opens Spotify's Now Playing panel (the right panel). */
   showNowPlayingPanel(): void;
+  // Spotify's own storage on this computer (Spicetify.LocalStorage), where the 2D view keeps its settings
+  stored(key: string): string | null;
+  store(key: string, value: string): void;
 }

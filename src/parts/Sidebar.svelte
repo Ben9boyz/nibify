@@ -9,7 +9,7 @@
   #5: the 2D/3D switch in the header.
   Under it: Next in queue (just the next song; Open queue for the whole queue), then About the artist and Credits,
   as Spotify's Now playing panel has them.
-  #6: the room's colour comes from lib/room.svelte.ts through the --nib-* tokens; ⚙ in the header tunes it.
+  #6: the room's colour comes from lib/room.svelte.ts through the --nib-* tokens; the one ⚙ in Spotify's top bar tunes it (Settings).
   Still to come: the lock (#7), the record opening the full-screen player (#10).
 -->
 <script lang="ts">
@@ -25,7 +25,6 @@
   import Credits from './Credits.svelte';
   import NextUp from './NextUp.svelte';
   import Sleeve from './Sleeve.svelte';
-  import TuneRoom from './TuneRoom.svelte';
   import ViewSwitch from './ViewSwitch.svelte';
 
   let { spotify, tickMs = 500 }: { spotify: SpotifyAdapter; tickMs?: number } = $props();
@@ -80,14 +79,6 @@
   const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
 
-  // ⚙ Tune the room (#6), over the sidebar; the focus goes back to ⚙ when it closes
-  let tuning = $state(false);
-  let tuneButton = $state<HTMLButtonElement>();
-  const closeTune = () => {
-    tuning = false;
-    tuneButton?.focus();
-  };
-
   // the open menu: ＋'s "Add to…" or the devices, under the button that opened it
   let menu = $state<{ title: string; entries: MenuEntry[]; anchor: HTMLElement; empty?: string } | null>(null);
 
@@ -125,7 +116,6 @@
 <div class="room">
   <header class="head">
     <ViewSwitch {spotify} />
-    <button class="ib bare" type="button" bind:this={tuneButton} onclick={() => (tuning = !tuning)} aria-label="Tune the room" aria-expanded={tuning} aria-controls="tune-room" title="Tune the room"><Icon name="tune" size={18} /></button>
   </header>
   <aside class="player" class:idle={!track} aria-label="Player">
     {#if track}
@@ -205,9 +195,6 @@
     {#if artist?.uri}<ArtistCard {spotify} uri={artist.uri} onopen={open} />{/if}
     {#if track}<Credits artists={track.artists} onopen={open} />{/if}
   </div>
-  {#if tuning}
-    <TuneRoom onclose={closeTune} />
-  {/if}
   {#if menu}
     <Menu title={menu.title} entries={menu.entries} anchor={menu.anchor} empty={menu.empty} onclose={() => (menu = null)} />
   {/if}
