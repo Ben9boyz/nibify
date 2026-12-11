@@ -9,8 +9,9 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
-  import { clock } from '../lib/format';
+  import { addedWhen, clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
+  import { playCounts, type PlayCounts } from '../lib/plays';
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -61,6 +62,23 @@
   });
 
   const discs = $derived(album ? byDisc(album.songs) : []);
+  // your plays of each song (the 2D view's play log); a playlist you've played from gets the Plays column
+  let plays = $state.raw<PlayCounts>(new Map());
+  $effect(() => {
+    if (!isList) return;
+    let current = true;
+    const read = () => void playCounts().then((p) => current && (plays = p));
+    read();
+    const again = () => setTimeout(read);
+    window.addEventListener('accueil:stats', again);
+    return () => {
+      current = false;
+      window.removeEventListener('accueil:stats', again);
+    };
+  });
+  const counted = $derived(!!album?.songs.some((x) => plays.get(x.uri)));
+  /** a playlist whose songs say when they were added gets the Date added column */
+  const dated = $derived(!!album?.songs.some((x) => x.addedAt));
   const headed = $derived(discHeadings(discs));
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
   const playingSong = $derived(player.now.track?.uri ?? null);
@@ -94,22 +112,53 @@
           <button class="ghost" type="button" onclick={openPage}>Open {what} page</button>
         </div>
       </header>
-      <div class="songs" class:long={album.songs.length > LONG}>
-        {#each discs as disc (disc.number)}
-          <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
-            {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
-            {#each disc.tracks as song (song.uri)}
+      {#if isList}
+        <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
+        <div class="songs table" class:long={album.songs.length > LONG} class:dated class:counted role="table" aria-label="{name}, its songs">
+          <div class="th" role="row">
+            <span class="n" role="columnheader">#</span>
+            <span role="columnheader">Title</span>
+            <span class="alb" role="columnheader">Album</span>
+            {#if dated}<span class="when" role="columnheader">Date added</span>{/if}
+            {#if counted}<span class="pl" role="columnheader">Plays</span>{/if}
+            <span class="d" role="columnheader" aria-label="Duration" title="Duration"><Icon name="clock" size={15} /></span>
+          </div>
+          <ol class="rows">
+            {#each album.songs as song, i (i)}
               <li>
                 <button type="button" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} title="Play from {song.name}">
                   <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
-                  <span class="t">{song.name}{#if isList}<small class="a">{artistsOf(song)}</small>{/if}</span>
+                  <span class="tt">
+                    {#if song.coverUrl}<img src={song.coverUrl} alt="" loading="lazy" />{:else}<span class="ph" aria-hidden="true"></span>{/if}
+                    <span class="t"><span class="nm">{song.name}</span><small class="a">{artistsOf(song)}</small></span>
+                  </span>
+                  <span class="alb">{song.album.name}</span>
+                  {#if dated}<span class="when">{song.addedAt ? addedWhen(song.addedAt) : ''}</span>{/if}
+                  {#if counted}<span class="pl">{plays.get(song.uri)?.toLocaleString('en') ?? ''}</span>{/if}
                   <span class="d">{clock(song.durationMs)}</span>
                 </button>
               </li>
             {/each}
           </ol>
-        {/each}
-      </div>
+        </div>
+      {:else}
+        <div class="songs" class:long={album.songs.length > LONG}>
+          {#each discs as disc (disc.number)}
+            <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
+              {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
+              {#each disc.tracks as song (song.uri)}
+                <li>
+                  <button type="button" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} title="Play from {song.name}">
+                    <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
+                    <span class="t">{song.name}{#if isList}<small class="a">{artistsOf(song)}</small>{/if}</span>
+                    <span class="d">{clock(song.durationMs)}</span>
+                  </button>
+                </li>
+              {/each}
+            </ol>
+          {/each}
+        </div>
+      {/if}
     {:else if failed}
       <p class="calm">Couldn't read this {what} just now. <button class="ghost" type="button" onclick={openPage}>Open its page</button></p>
     {:else}
@@ -312,6 +361,118 @@
     color: var(--nib-muted);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
+  }
+  /* a playlist, as Spotify lays one out: a row of headings that stays put, then one song to a row in columns.
+     Narrow, Album and Date added step aside. */
+  .songs.table {
+    columns: auto;
+    column-rule: none;
+    container-type: inline-size;
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 56px;
+  }
+  .songs.table.dated {
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 56px;
+  }
+  .songs.table.counted {
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 64px 56px;
+  }
+  .songs.table.dated.counted {
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 64px 56px;
+  }
+  /* your plays: right-aligned figures, as Spotify's album pages count them */
+  .pl {
+    text-align: right;
+    color: var(--nib-muted);
+    font-size: 13px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  .th,
+  .table .song {
+    display: grid;
+    grid-template-columns: var(--cols);
+    gap: 16px;
+    align-items: center;
+  }
+  .th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 6px 12px 8px;
+    margin-bottom: 6px;
+    background: var(--nib-panel);
+    border-bottom: 1px solid var(--nib-line);
+    color: var(--nib-muted);
+    font: 600 12.5px 'Manrope', sans-serif;
+  }
+  .th .d {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .table .song {
+    padding: 6px 12px;
+  }
+  .tt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .tt img,
+  .tt .ph {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    object-fit: cover;
+    background: var(--nib-glass2);
+  }
+  .table .t {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .table .a {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 13px;
+  }
+  .table .song[aria-current='true'] .a {
+    color: var(--nib-muted);
+  }
+  .alb,
+  .when {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--nib-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .table .d {
+    text-align: right;
+  }
+  @container (max-width: 560px) {
+    .th,
+    .table .song {
+      grid-template-columns: 34px minmax(0, 1fr) 56px;
+    }
+    .alb,
+    .when,
+    .pl {
+      display: none;
+    }
   }
   /* the playing song's little equaliser (still when paused) */
   .eq {
