@@ -1,7 +1,7 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
 // and whether it's held light or dark (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
 // is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
-// covers to a row there and where their names go.
+// covers to a row there and where their names go; and the record pressing (#11), for every record that plays.
 import type { View } from '../home';
 
 export type RoomFollows = 'record' | 'clock';
@@ -12,6 +12,11 @@ export type PlayerPlace = 'sidebar' | 'bar';
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
+/** the record's pressing (nibify-old's Vinyl `press`): coloured by the playing record, except black */
+export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black';
+export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black'];
+/** what the record's label shows: the name printed round it, or the cover's artwork */
+export type LabelStyle = 'ring' | 'art';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
@@ -22,6 +27,8 @@ export interface Settings {
   albumOpens: AlbumOpens;
   perRow: number;
   labels: Labels;
+  press: Press;
+  labelStyle: LabelStyle;
 }
 
 const KEY = 'nibify:settings';
@@ -46,6 +53,8 @@ export function loadSettings(): Settings {
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
     labels: saved.labels === 'hover' ? 'hover' : 'under',
+    press: PRESSES.includes(saved.press as Press) ? (saved.press as Press) : 'glass',
+    labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
   };
 }
 
@@ -86,5 +95,13 @@ export function setPerRow(perRow: number): void {
 }
 export function setLabels(labels: Labels): void {
   settings.labels = labels;
+  save();
+}
+export function setPress(press: Press): void {
+  settings.press = press;
+  save();
+}
+export function setLabelStyle(labelStyle: LabelStyle): void {
+  settings.labelStyle = labelStyle;
   save();
 }

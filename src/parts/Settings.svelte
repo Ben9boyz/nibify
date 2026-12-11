@@ -94,7 +94,7 @@
     {#key side}
       <div class="groove">
         {#if side === 'room'}
-          <RoomTab />
+          <RoomTab cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
         {:else if side === '2d'}
           {#each TWOD_SECTIONS as sec (sec.title)}
             <section>
