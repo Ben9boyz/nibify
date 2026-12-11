@@ -151,4 +151,27 @@ describe('the Spicetify adapter', () => {
     await spotify.moveInQueue('u1', 5);
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u1' }], { after: { uri: 'spotify:track:a', uid: 'u3' } }]);
   });
+
+  it('reads an album with its discs through the Web API, page by page, and plays it from a song', async () => {
+    const { calls } = stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    const pages: Record<string, unknown> = {
+      'https://api.spotify.com/v1/albums/dbl': {
+        name: 'Double',
+        artists: [{ name: 'Band', uri: 'spotify:artist:b' }],
+        images: [{ url: 'https://i.scdn.co/image/x' }],
+        tracks: { items: [{ uri: 'spotify:track:1', name: 'One', duration_ms: 1000, disc_number: 1, track_number: 1, artists: [] }], next: 'page2' },
+      },
+      page2: { items: [{ uri: 'spotify:track:2', name: 'Two', duration_ms: 2000, disc_number: 2, track_number: 1, artists: [] }], next: null },
+    };
+    s.CosmosAsync = { get: async (url: string) => pages[url] };
+    s.Player.playUri = (...args: unknown[]) => void calls.push(['playUri', ...args]);
+    const spotify = createSpicetifyAdapter();
+    const album = await spotify.album('spotify:album:dbl');
+    expect(album.name).toBe('Double');
+    expect(album.songs.map((t) => [t.name, t.disc, t.n])).toEqual([['One', 1, 1], ['Two', 2, 1]]);
+    expect(album.songs[1]!.album.uri).toBe('spotify:album:dbl');
+    await spotify.playAlbum('spotify:album:dbl', 'spotify:track:2');
+    expect(calls).toContainEqual(['playUri', 'spotify:album:dbl', {}, { skipTo: { uri: 'spotify:track:2' } }]);
+  });
 });

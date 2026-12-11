@@ -1,5 +1,5 @@
 // The one seam to Spotify. Nothing else in Nibify may touch `Spicetify.*` (spec #1, "One Spotify seam").
-// Tests use the in-memory fake in ./fake.ts. Widened in #4 for the queue, likes, devices and playlists.
+// Tests use the in-memory fake in ./fake.ts. Widened in #4 for the queue, likes, devices and playlists, and in #9 for albums.
 
 export type Repeat = 'off' | 'context' | 'track';
 
@@ -59,6 +59,21 @@ export interface PlaylistRef {
   name: string;
 }
 
+/** A song on an album: its place there, disc and number (each disc numbers its songs from 1). */
+export interface AlbumSong extends Track {
+  disc: number;
+  n: number;
+}
+
+/** An album and its songs (#9's drop-down). */
+export interface Album {
+  uri: string;
+  name: string;
+  artists: Artist[];
+  coverUrl: string | null;
+  songs: AlbumSong[];
+}
+
 export type Unsubscribe = () => void;
 
 export interface SpotifyAdapter {
@@ -96,6 +111,10 @@ export interface SpotifyAdapter {
   openLyrics(): void;
   /** Spotify's own full-screen player (until #10 brings Nibify's). */
   openFullScreen(): void;
+  // albums (#9)
+  album(uri: string): Promise<Album>;
+  /** Plays an album, from its first song or from `fromSongUri`. */
+  playAlbum(uri: string, fromSongUri?: string): Promise<void>;
   // navigation inside Spotify
   location(): string;
   navigate(path: string): void;
