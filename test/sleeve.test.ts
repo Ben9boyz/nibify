@@ -1,0 +1,73 @@
+// Spotify's own album, playlist and artist pages, in a floating sleeve over the room (as nibify's own pulled-out
+// sleeve was): a ✕ in its corner and Esc close it, which is Spotify's Back.
+import { fireEvent, screen } from '@testing-library/svelte';
+import { startSleeve } from '../src/lib/sleeve';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const sleeve = () => document.body.classList.contains('nib-sleeve');
+
+describe('the sleeve', () => {
+  let stop = () => {};
+  beforeEach(() => (document.body.innerHTML = '<div class="Root__main-view"></div>'));
+  afterEach(() => stop());
+
+  it('floats on an album, a playlist or an artist page, and not elsewhere', () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    expect(sleeve()).toBe(false);
+    for (const page of ['/playlist/p', '/album/a', '/artist/x']) {
+      spotify.navigate(page);
+      expect(sleeve()).toBe(true);
+    }
+    spotify.navigate('/search');
+    expect(sleeve()).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  it('closes with ✕, back to where it opened from', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/playlist/p');
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(spotify.location()).toBe('/accueil');
+    expect(sleeve()).toBe(false);
+  });
+
+  it('and with Esc, unless something else takes Esc or you are typing', async () => {
+    document.body.innerHTML = '<div class="Root__main-view"></div><input id="q">';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    await fireEvent.keyDown(document.getElementById('q')!, { key: 'Escape' });
+    expect(spotify.location()).toBe('/album/a');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(spotify.location()).toBe('/accueil');
+  });
+
+  it("dresses an album's cover as nibify's sleeve with its record, turning while it plays", async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify, { everyMs: 5 });
+    spotify.navigate('/album/a');
+    document.querySelector('.Root__main-view')!.innerHTML =
+      '<div class="main-entityHeader-imageContainer"><img data-testid="entity-image" src="pic:a"></div><span data-testid="entityTitle"><h1>Grace</h1></span>';
+    await new Promise((r) => setTimeout(r, 30));
+    const dressed = document.querySelector('.main-entityHeader-imageContainer.nib-has-sleeve .nib-page-sleeve');
+    expect(dressed?.querySelector('.jacket')).toBeTruthy();
+    expect(dressed?.querySelector('.vinyl')).toBeTruthy();
+    expect(dressed?.querySelector('.vinyl.on')).toBeNull();
+    spotify.play([{ ...fakeTrack('Mojo Pin', 'spotify:album:a') }], 'spotify:album:a');
+    await new Promise((r) => setTimeout(r, 800));
+    expect(dressed?.querySelector('.vinyl.on')).toBeTruthy();
+    spotify.navigate('/search');
+    expect(document.querySelector('.nib-page-sleeve')).toBeNull();
+  });
+
+  it('opens already floating on such a page; with nothing to go back to, ✕ goes home', async () => {
+    const spotify = createFakeSpotify({ start: '/album/a' });
+    stop = startSleeve(spotify);
+    expect(sleeve()).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(spotify.location()).toBe('/');
+    expect(sleeve()).toBe(false);
+  });
+});

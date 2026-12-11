@@ -6,6 +6,7 @@ import { startRoom } from './lib/room.svelte';
 import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
+import { startSleeve } from './lib/sleeve';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -46,6 +47,8 @@ whenReady(() => {
   startDrops(spotify);
   // back to the 2D view from a page a cover flew to: it flies home into its slot
   startFlightsHome(spotify);
+  // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
+  startSleeve(spotify);
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
   startGridLook();
   // the long grids load on as you scroll, no Show more to press

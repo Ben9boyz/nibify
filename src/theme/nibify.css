@@ -502,16 +502,63 @@ body.nibify .Root__main-view:has(:is([data-testid='playlist-page'], [data-testid
   --background-tinted-highlight: color-mix(in srgb, white 11%, transparent);
   --text-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
   --essential-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px) !important;
   font-family: 'Manrope', system-ui, sans-serif;
 }
 /* Spotify's coloured wash behind the header and the buttons gives way to the room's */
 body.nibify .Root__main-view :is(.main-entityHeader-backgroundColor, .main-entityHeader-overlay, .main-actionBarBackground-background, [data-testid='background-image-color']) {
   background: none !important;
 }
-body.nibify .Root__main-view .main-view-container,
-body.nibify .Root__main-view .main-view-container__scroll-node:has(.main-entityHeader-container, [data-testid='entityTitle']) {
+/* the sleeve (src/lib/sleeve.ts): the page floats over the room, inset, rounded, lifted, as nibify's own pulled-out
+   sleeve did; the room's paint shows round it. Its ground is the room held dark, a glow of the accent at the top. */
+body.nibify.nib-sleeve .Root__main-view {
+  position: relative;
   background: transparent !important;
+}
+body.nibify.nib-sleeve .Root__main-view .main-view-container {
+  margin: 12px;
+  height: calc(100% - 24px) !important;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px) !important;
+  box-shadow:
+    inset 0 0 0 1px var(--nib-line),
+    0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+  animation: nib-sleeve-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
+  background: transparent !important;
+}
+@keyframes nib-sleeve-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+.nib-sleeve-x {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 10;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  /* fixed colour: white glass over Spotify's dark page, as its own buttons there */
+  background: color-mix(in srgb, white 12%, transparent);
+  color: white;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.nib-sleeve-x:hover {
+  /* fixed colour: as above, a little brighter */
+  background: color-mix(in srgb, white 22%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify.nib-sleeve .Root__main-view .main-view-container {
+    animation: none;
+  }
 }
 /* the title, set in Fraunces; the cover, a record sleeve lying a little crooked, its record peeking out */
 body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHeader-title h1) {
@@ -519,26 +566,21 @@ body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHea
   font-weight: 500 !important;
   letter-spacing: -0.02em !important;
 }
-body.nibify .Root__main-view :is(.main-entityHeader-imageContainer, [data-testid='entity-image']):not(:has(.main-entityHeader-imageContainer)) {
+/* the cover: nibify's own sleeve with its record (src/parts/PageSleeve.svelte), over Spotify's picture, which stays
+   underneath unseen so a flying cover still lands on its spot */
+body.nibify .Root__main-view .nib-has-sleeve {
   position: relative;
-  border-radius: 8px;
-  transform: rotate(-1.5deg);
-  box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.7);
+  overflow: visible !important;
+  background: none !important;
+  box-shadow: none !important;
 }
-body.nibify .Root__main-view :is([data-testid='album-page'], [data-testid='playlist-page']) .main-entityHeader-imageContainer::before {
-  /* fixed colour: a record is black vinyl with a label */
-  content: '';
+body.nibify .Root__main-view .nib-has-sleeve > :not(.nib-page-sleeve) {
+  opacity: 0 !important;
+}
+body.nibify .Root__main-view .nib-page-sleeve {
   position: absolute;
-  inset: 4% -14% 4% 30%;
-  z-index: -1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, var(--nib-brass) 0 15%, #111 16% 17%, transparent 18%),
-    repeating-radial-gradient(circle, #151515 0 2px, #222 3px 4px);
-  transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
-}
-body.nibify .Root__main-view .main-entityHeader-imageContainer:hover::before {
-  transform: translateX(10%) rotate(40deg);
+  inset: 0;
+  z-index: 1;
 }
 /* Spotify's green ▶ in the room's accent */
 body.nibify .Root__main-view .encore-bright-accent-set {
