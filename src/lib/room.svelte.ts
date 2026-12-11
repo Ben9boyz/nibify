@@ -59,13 +59,23 @@ const LIGHT_COVER = 0.6;
 /** the room with no cover when it's held light: nibify's cream, brass for its accent */
 const CREAM: CoverTone = { main: '#efe6d6', accent: '#d6a84e', light: 0.85 };
 
+/** below this chroma (0–1) a colour reads as grey */
+const GREYISH = 0.12;
+const chroma = (h: string): number => {
+  const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return (Math.max(...v) - Math.min(...v)) / 255;
+};
+
 /** The room for a cover's tone (null: no cover, or following the clock) and the light/dark setting. Null: the
  *  clock's room, which is dark. Held light or dark, the cover keeps its colours and only its lightness is set. */
 export function roomFor(tone: CoverTone | null, scheme: RoomScheme): Ground | null {
   if (scheme === 'auto') return groundFor(tone);
   if (!tone) return scheme === 'light' ? groundFor(CREAM) : null;
   const light = scheme === 'light' ? Math.max(tone.light, LIGHT_COVER) : Math.min(tone.light, LIGHT_COVER - 0.01);
-  return groundFor({ ...tone, light });
+  // a mostly black (or white, or grey) cover would give every held room the same grey: its tint comes from its
+  // liveliest colour instead, so each album still colours the room
+  const main = chroma(tone.main) < GREYISH && chroma(tone.accent) >= GREYISH ? tone.accent : tone.main;
+  return groundFor({ ...tone, main, light });
 }
 
 const EVERY_MS = 5 * 60_000;

@@ -144,6 +144,17 @@ describe('a forced light or dark room stays readable on any cover', () => {
       }
     }
   });
+  it("held light, a mostly black cover still takes its colour: the tint comes from its liveliest one", () => {
+    const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const red = roomFor({ main: '#141210', accent: '#c0302a', light: 0.1 }, 'light')!.ground;
+    const blue = roomFor({ main: '#141210', accent: '#2a50c0', light: 0.1 }, 'light')!.ground;
+    expect(rgb(red)[0]! - rgb(red)[2]!).toBeGreaterThan(12);
+    expect(rgb(blue)[2]! - rgb(blue)[0]!).toBeGreaterThan(12);
+    // held dark too
+    const darkRed = roomFor({ main: '#e8e6e4', accent: '#c0302a', light: 0.9 }, 'dark')!.ground;
+    expect(rgb(darkRed)[0]! - rgb(darkRed)[2]!).toBeGreaterThan(6);
+  });
+
   it('dynamic: the cover decides, and no cover is the clock', () => {
     expect(roomFor(CREAM, 'auto')!.scheme).toBe('light');
     expect(roomFor(NIGHT, 'auto')!.scheme).toBe('dark');
