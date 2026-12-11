@@ -9,6 +9,7 @@ import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
 import { startPageReport } from './lib/pagereport';
 import { startFullScreen } from './lib/fullscreen';
+import { startLocks } from './lib/lock.svelte';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -64,6 +65,7 @@ whenReady(() => {
   // nibify's full-screen turntable, with the words (#10): from the sidebar's record, ⤢ and lyrics, and Spotify's own
   // full-screen buttons
   startFullScreen(spotify);
+  startLocks(spotify);
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   startSettingsButton(spotify);
 });

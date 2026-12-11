@@ -3,7 +3,8 @@
   sleeve and the record on the platter on the left, leaning after the mouse, the arm crossing the record as its side
   plays; the song, where it sits on its record, the controls and the volume in the middle; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
-  Left out for now: the lock chip (#7) and the record's pressing (#11).
+  The record is pressed as Tune the room says (#11); with a lock on, its chip shows by the kicker and next and
+  previous stay inside the record (#7).
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -13,6 +14,8 @@
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
   import { settings } from '../lib/settings.svelte';
+  import { chipText, isOn } from '../lib/lock';
+  import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Album, Lyrics, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Sleeve from './Sleeve.svelte';
@@ -162,7 +165,7 @@
     </div>
 
     <div class="np">
-      <div class="k">{kicker}</div>
+      <div class="k">{kicker}{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}</div>
       {#if track}
         <h1>{track.name}</h1>
         <p class="by">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
@@ -194,9 +197,9 @@
 
         <div class="pill">
           <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
-          <button class="cb" type="button" onclick={act(() => spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
+          <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
           <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
-          <button class="cb" type="button" onclick={act(() => spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
+          <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
           <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
         </div>
 
@@ -420,6 +423,15 @@
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--nib-brass);
+  }
+  .lk {
+    margin-left: 12px;
+    padding: 3px 9px;
+    border: 1px solid var(--nib-brass);
+    border-radius: 999px;
+    letter-spacing: 0.06em;
+    text-transform: none;
+    font-variant-numeric: tabular-nums;
   }
   h1 {
     font: 500 clamp(32px, 3.6vw, 58px)/1.02 'Fraunces', serif;
