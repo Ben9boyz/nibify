@@ -1,4 +1,4 @@
-// Pulled out: the cover turns over into the sleeve Spotify's own page floats in; a name flies into the page's title;
+// Album opens → Spotify's page: the cover turns over into the sleeve Spotify's own page floats in; a name flies into the page's title;
 // Back to the 2D view turns the sleeve back over to the cover and slides it home into its slot.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { flight, flip, flyTo, startFlightsHome } from '../src/lib/fly';
@@ -44,6 +44,22 @@ describe('the turn', () => {
     expect(f[1]!.width).toBe('200px');
     expect(f.at(-1)).toMatchObject({ left: '12px', top: '12px', width: '900px', height: '700px', transform: 'perspective(1800px) rotateY(180deg)' });
   });
+  it('lands on the sleeve exactly: in from every side, centred, no wider than the sleeve gets', async () => {
+    document.body.innerHTML = '<div class="Root__main-view"></div><div class="acc-card" data-uri="spotify:album:a"><div class="acc-cover"></div></div>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this.matches('.Root__main-view') ? rect(100, 60, 1600, 900) : rect(140, 300, 160, 160);
+    });
+    const turns: Keyframe[][] = [];
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, k, o) {
+      if (this.classList.contains('nib-flip')) turns.push(k as Keyframe[]);
+      return animate.call(this, k, o);
+    });
+    await flyTo(createFakeSpotify(), 'spotify:album:a', document.querySelector('.acc-cover'));
+    // 1600 wide: 1180 at most, centred (210 each side); 32 in from the top and the bottom
+    expect(turns[0]!.at(-1)).toMatchObject({ left: '310px', top: '92px', width: '1180px', height: '836px' });
+    vi.restoreAllMocks();
+  });
   it('backwards, it starts turned over in the sleeve and ends on the cover in its slot', () => {
     const f = flip(slot, sleeve, true);
     expect(f[0]).toMatchObject({ left: '12px', transform: 'perspective(1800px) rotateY(180deg)', offset: 0 });
@@ -82,7 +98,7 @@ describe('pulled out', () => {
     expect(document.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('');
   });
 
-  it('a click on a card turns it over (Tune the room → Album opens → Pulled out)', async () => {
+  it("a click on a card turns it over (Tune the room → Album opens → Spotify's page)", async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startDrops(spotify);
     await fireEvent.click(document.querySelector('.acc-card')!);
@@ -114,6 +130,32 @@ describe('pulled out', () => {
     await waitFor(() => expect(turning.querySelector<HTMLElement>('.nib-flip-front')!.style.backgroundImage).toContain('cover:p'));
     await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
     expect(document.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('');
+    home();
+  });
+
+  it('goes home to where its slot comes to rest, not where the 2D view first drew it', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startDrops(spotify);
+    const home = startFlightsHome(spotify);
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    spotify.navigate('/playlist/p');
+    spotify.navigate('/accueil');
+    const turns: Keyframe[][] = [];
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, k, o) {
+      if (this.classList.contains('nib-flip')) turns.push(k as Keyframe[]);
+      return animate.call(this, k, o);
+    });
+    page();
+    // (the grid's scroll is put back a moment later: the slot moves down)
+    let settledAt = 300;
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
+      return this.matches('.acc-cover') ? rect(40, settledAt, 160, 160) : rect(0, 0, 1000, 800);
+    });
+    setTimeout(() => (settledAt = 520), 40);
+    await waitFor(() => expect(turns.length).toBeGreaterThan(0), { timeout: 2000 });
+    expect(turns.at(-1)!.at(-1)).toMatchObject({ top: '520px' });
     home();
   });
 

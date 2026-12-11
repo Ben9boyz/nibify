@@ -466,7 +466,7 @@ body.nibify .acc-more {
   height: 24px;
 }
 
-/* Tune the room → Album opens → Pulled out, and every name that opens a page (src/lib/fly.ts): what you clicked
+/* Every name that opens a page (src/lib/fly.ts): what you clicked
    flies to its place on Spotify's page, which stays empty until it lands. Scaled from its top left corner. */
 .nib-flight {
   position: fixed;
@@ -484,6 +484,39 @@ body.nibify .acc-more {
   white-space: nowrap;
   overflow: visible;
 }
+/* Tune the room → Album opens → Nibify's sleeve (src/twod/pull.ts): the record out of its slot, turned over to its
+   back, the songs. Two faces: the cover, then the back; once it's out it lies flat. */
+.nib-pull {
+  position: fixed;
+  z-index: 60;
+  border-radius: 14px;
+  transform-style: preserve-3d;
+  transform: perspective(1800px) rotateY(180deg);
+}
+.nib-pull-front,
+.nib-pull-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  backface-visibility: hidden;
+}
+.nib-pull-front {
+  background: var(--nib-panel) center / cover no-repeat;
+}
+.nib-pull-back {
+  transform: rotateY(180deg);
+}
+.nib-pull.out {
+  transform: none;
+}
+.nib-pull.out .nib-pull-front {
+  display: none;
+}
+.nib-pull.out .nib-pull-back {
+  transform: none;
+}
+
 /* a cover off the shelf turning over into the sleeve (src/lib/fly.ts): the cover on its front, the sleeve's own
    ground on its back, so the page shows on it as it lands; the page is held hidden while it turns */
 .nib-flip {
@@ -548,16 +581,51 @@ body.nibify.nib-sleeve .Root__main-view {
   position: relative;
   background: transparent !important;
 }
+/* (the sleeve's size, kept in step with SLEEVE in src/lib/fly.ts, where the cover turns over into it): it floats a
+   little in from every side, and no wider than a page reads well, the room round it */
+body.nibify.nib-sleeve .Root__main-view {
+  --nib-sleeve-gap: 32px;
+  --nib-sleeve-w: min(100% - 2 * var(--nib-sleeve-gap), 1180px);
+}
 body.nibify.nib-sleeve .Root__main-view .main-view-container {
-  margin: 12px;
-  height: calc(100% - 24px) !important;
+  margin: var(--nib-sleeve-gap) auto;
+  width: var(--nib-sleeve-w) !important;
+  height: calc(100% - 2 * var(--nib-sleeve-gap)) !important;
   border-radius: 16px;
   overflow: hidden;
   background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px) !important;
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
-    0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+    0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent);
   animation: nib-sleeve-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* the 2D view underneath (src/lib/sleeve.ts): a still copy of it as you left it, a little dimmed; a click on it is Back */
+body.nibify.nib-sleeve .Root__main-view .main-view-container {
+  position: relative;
+  z-index: 1;
+}
+.nib-home-under {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+.nib-home-copy {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: brightness(0.6) saturate(0.85) blur(1.5px);
+  animation: nib-home-dim 0.42s ease-out;
+}
+@keyframes nib-home-dim {
+  from {
+    filter: none;
+  }
+}
+body:not(.nib-sleeve) .nib-home-under {
+  display: none;
 }
 body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
   background: transparent !important;
@@ -570,8 +638,9 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
 }
 .nib-sleeve-x {
   position: absolute;
-  top: 24px;
-  right: 24px;
+  /* in the sleeve's own corner */
+  top: calc(var(--nib-sleeve-gap, 12px) + 14px);
+  right: calc((100% - var(--nib-sleeve-w, 100%)) / 2 + 14px);
   z-index: 10;
   width: 34px;
   height: 34px;
@@ -590,7 +659,8 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
   background: color-mix(in srgb, white 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify.nib-sleeve .Root__main-view .main-view-container {
+  body.nibify.nib-sleeve .Root__main-view .main-view-container,
+  .nib-home-copy {
     animation: none;
   }
 }

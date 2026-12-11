@@ -22,8 +22,14 @@
   ];
   const OPENS: [AlbumOpens, string][] = [
     ['drop', 'Drop-down'],
-    ['pull', 'Pulled out'],
+    ['pull', "Spotify's page"],
+    ['sleeve', "Nibify's sleeve"],
   ];
+  const OPENS_SAID: Record<AlbumOpens, string> = {
+    drop: 'Drop-down: its songs open under its row, iTunes style.',
+    pull: "Spotify's page: the cover turns over into Spotify's own page for it, floating over the 2D view. Back, or a click beside it, turns it home.",
+    sleeve: "Nibify's sleeve: the record comes out of its place, turns over to its songs and fills the view, and goes back when you close it.",
+  };
   const PLACES: [PlayerPlace, string][] = [
     ['sidebar', 'Nibify sidebar'],
     ['bar', "Spotify's bottom bar"],
@@ -79,7 +85,7 @@
         <button type="button" aria-pressed={settings.albumOpens === v} onclick={() => setAlbumOpens(v)}>{label}</button>
       {/each}
     </div>
-    <p class="hint">Pulled out: the cover flies out of its place onto Spotify's own page for it, dressed in the room. Back flies it home.</p>
+    <p class="hint">{OPENS_SAID[settings.albumOpens]}</p>
   </section>
   <section>
     <p class="ol" id="tune-player">Player</p>

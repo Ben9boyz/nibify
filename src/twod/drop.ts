@@ -8,6 +8,7 @@ import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
 import { settings } from '../lib/settings.svelte';
 import { flyTo } from '../lib/fly';
+import { pullOut, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
 /** The grid row (1-based) the drop-down takes: the one under the row card `index` (from 0) is on. */
@@ -110,6 +111,14 @@ const shownOf = (card: HTMLElement) => ({
 
 export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
+  /** an album turned over into nibify's own sleeve instead (Tune the room → Album opens → Nibify's sleeve) */
+  let pulled: Pulled | null = null;
+  const putBack = () => {
+    const p = pulled;
+    if (!p) return;
+    pulled = null;
+    void p.close().then(() => p.card.isConnected && p.card.focus({ preventScroll: true }));
+  };
   const place = () => {
     if (!open) return;
     const { card, grid, host } = open;
@@ -151,8 +160,14 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
 
   function toggle(card: HTMLElement): void {
     const uri = card.dataset.uri!;
+    if (pulled) return; // (one out at a time: it goes back first)
+    if (settings.albumOpens === 'sleeve') {
+      close(false);
+      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), onclose: putBack });
+      return;
+    }
     if (settings.albumOpens === 'pull') {
-      // pulled out: the cover flies to Spotify's own page for it (lib/fly.ts)
+      // turned over into Spotify's own page for it (lib/fly.ts)
       close(false);
       void flyTo(spotify, uri, card.querySelector('.acc-cover, .acc-tile-img') ?? card);
       return;
@@ -200,6 +215,10 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     toggle(card);
   };
   const onEsc = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && pulled && !e.defaultPrevented) {
+      e.preventDefault();
+      return putBack();
+    }
     if (e.key === 'Escape' && open && !e.defaultPrevented) {
       e.preventDefault();
       close();
@@ -220,6 +239,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   window.addEventListener('resize', place);
   return () => {
     close(false);
+    void pulled?.close();
+    pulled = null;
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keydown', onEsc);

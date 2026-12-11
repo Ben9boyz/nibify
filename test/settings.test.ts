@@ -53,11 +53,14 @@ describe('the one ⚙', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Follows the clock' }));
       await fireEvent.click(screen.getByRole('button', { name: 'Always light' }));
       await fireEvent.click(screen.getByRole('button', { name: "Spotify's bottom bar" }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Pulled out' }));
+      await fireEvent.click(screen.getByRole('button', { name: "Spotify's page" }));
       await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
       expect(screen.getByText('6 to a row')).toBeTruthy();
       await fireEvent.click(screen.getByRole('button', { name: 'On hover' }));
       expect(saved()).toMatchObject({ room: 'clock', scheme: 'light', player: 'bar', albumOpens: 'pull', perRow: 6, labels: 'hover' });
+      await fireEvent.click(screen.getByRole('button', { name: "Nibify's sleeve" }));
+      expect(saved()).toMatchObject({ albumOpens: 'sleeve' });
+      expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
       await fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
       await fireEvent.click(screen.getByRole('button', { name: 'Nibify sidebar' }));
       await fireEvent.click(screen.getByRole('button', { name: 'Drop-down' }));

@@ -1,0 +1,71 @@
+// Tune the room → Album opens → Nibify's sleeve: the cover lifts out of its slot, turns over and fills the 2D section,
+// its back the songs; closing puts it back where it came from.
+import { fireEvent, screen } from '@testing-library/svelte';
+import { setAlbumOpens, settings } from '../src/lib/settings.svelte';
+import { startDrops } from '../src/twod/drop';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const song = (name: string, n: number) => ({ ...fakeTrack(name, 'spotify:album:x'), n, disc: 1 });
+const ALBUM = { uri: 'spotify:album:x', name: 'Turned Over', artists: [{ name: 'The Fakes', uri: 'spotify:artist:fakes' }], coverUrl: 'cover:x', songs: [song('Side B', 1), song('Run-out Groove', 2)] };
+
+function page() {
+  document.body.innerHTML = `
+    <div class="Root__main-view"><div class="acc-grid">
+      <div class="acc-card" data-uri="spotify:album:x" tabindex="0" title="Turned Over"><div class="acc-cover"><img src="cover:x"></div></div>
+      <div class="acc-card" data-uri="spotify:album:y" tabindex="0"><div class="acc-cover"></div></div>
+    </div></div>`;
+}
+const card = () => document.querySelector<HTMLElement>('[data-uri="spotify:album:x"]')!;
+const pulled = () => document.querySelector<HTMLElement>('.nib-pull');
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+describe('an album pulled out', () => {
+  let stop = () => {};
+  beforeEach(() => {
+    localStorage.clear();
+    setAlbumOpens('sleeve');
+    page();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const r = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} }) as DOMRect;
+      return this.classList.contains('Root__main-view') ? r(0, 64, 900, 700) : r(40, 300, 160, 160);
+    });
+    stop = startDrops(createFakeSpotify({ albums: [ALBUM] }));
+  });
+  afterEach(() => {
+    stop();
+    vi.restoreAllMocks();
+    setAlbumOpens('drop');
+  });
+
+  it('is a setting, the drop-down by default, remembered', () => {
+    setAlbumOpens('drop');
+    expect(settings.albumOpens).toBe('drop');
+    setAlbumOpens('sleeve');
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).albumOpens).toBe('sleeve');
+  });
+
+  it('lifts out of its slot, turns over and fills the 2D section with its songs', async () => {
+    await fireEvent.click(card());
+    expect(document.querySelector('.nib-drop')).toBeNull();
+    expect(pulled()).not.toBeNull();
+    expect(card().querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('hidden'); // its slot stands empty
+    await screen.findByText('Run-out Groove');
+    await settle();
+    const box = pulled()!;
+    expect([box.style.left, box.style.top, box.style.width, box.style.height]).toEqual(['12px', '76px', '876px', '676px']);
+  });
+
+  it('goes back into its slot on Esc or ×, and the focus with it', async () => {
+    await fireEvent.click(card());
+    await settle();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await settle();
+    expect(pulled()).toBeNull();
+    expect(card().querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('');
+    expect(document.activeElement).toBe(card());
+    await fireEvent.click(card());
+    await fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    await settle();
+    expect(pulled()).toBeNull();
+  });
+});
