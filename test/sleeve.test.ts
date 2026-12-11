@@ -222,3 +222,18 @@ describe('the real 2D view, while Spotify loads its page', () => {
     stop();
   });
 });
+
+describe('the dim, wherever Spotify keeps the 2D view', () => {
+  it("waits for the real 2D view even when it isn't in Spotify's usual container", async () => {
+    document.body.innerHTML = '<div class="Root__main-view"><div class="holder"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    const under = document.querySelector('.nib-home-under')!;
+    await new Promise((r) => setTimeout(r, 60));
+    expect(under.classList.contains('dim')).toBe(false);
+    document.querySelector('.holder')!.innerHTML = '<section data-testid="album-page"></section>';
+    await waitFor(() => expect(under.classList.contains('dim')).toBe(true));
+    stop();
+  });
+});
