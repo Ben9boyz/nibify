@@ -264,3 +264,30 @@ describe('the dim, wherever Spotify keeps the 2D view', () => {
     stop();
   });
 });
+
+describe("Spotify's parts the sleeve dresses, found by what they are, whatever Spotify names them", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('its top bar (a low strip across the top beside the page) and the column names that stick as you scroll', () => {
+    document.body.innerHTML = `<div class="Root__main-view">
+      <header class="xQ8rB"><button>Play</button></header>
+      <div class="main-view-container"><div role="grid"><div class="kk22" style="position: sticky"><div role="row"><div role="columnheader">Title</div></div></div></div></div>
+      <div class="tall-thing"></div>
+    </div>`;
+    const rect = (top: number, height: number) => ({ left: 0, top, right: 900, bottom: top + height, width: 900, height, x: 0, y: top, toJSON() {} }) as DOMRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('.Root__main-view')) return rect(60, 800);
+      if (this.matches('header')) return rect(60, 64);
+      return rect(60, 800);
+    });
+    const spotify = createFakeSpotify({ start: '/search' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/playlist/p');
+    expect(document.querySelector('header')!.classList.contains('nib-topbar')).toBe(true);
+    expect(document.querySelector('.tall-thing')!.classList.contains('nib-topbar')).toBe(false);
+    expect(document.querySelector('.kk22')!.classList.contains('nib-colheads')).toBe(true);
+    // (and let go of once the sleeve closes)
+    spotify.navigate('/search');
+    expect(document.querySelector('.nib-topbar, .nib-colheads')).toBeNull();
+    stop();
+  });
+});
