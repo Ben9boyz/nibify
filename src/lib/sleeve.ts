@@ -61,7 +61,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   const takeUnder = () => {
     const host = homeUnder(close);
     if (!host) return;
-    const keep = keepInside(host, () => document.querySelector('.Root__main-view'), { everyMs, first: true });
+    // (at the end, never moved again: its stacking puts it under the sleeve, and a move would draw it afresh)
+    const keep = keepInside(host, () => document.querySelector('.Root__main-view'), { everyMs });
     under = { host, keep };
   };
 
@@ -128,19 +129,27 @@ export function homeUnder(onclick: () => void): HTMLElement | null {
   copy.classList.remove('main-view-container');
   copy.classList.add('nib-home-copy');
   copy.inert = true;
+  // its covers are already loaded: shown at once, not one by one as a lazy picture comes into view
+  for (const img of copy.querySelectorAll('img')) {
+    img.removeAttribute('loading');
+    img.decoding = 'sync';
+  }
+  // where it was scrolled, held by moving what's inside rather than by scrolling (which a copy forgets, and moving it
+  // would lose): drawn right the first time
+  const all = [copy, ...copy.querySelectorAll('*')];
+  for (const [i, top, left] of scrolled) {
+    const el = all[i] as HTMLElement | undefined;
+    if (!el) continue;
+    el.style.overflow = 'hidden';
+    for (const child of el.children) (child as HTMLElement).style.translate = `${-left}px ${-top}px`;
+  }
   const host = document.createElement('div');
   host.className = 'nib-home-under';
   host.setAttribute('aria-hidden', 'true');
   host.title = 'Back';
   host.appendChild(copy);
   host.addEventListener('click', onclick);
-  // put back where it was scrolled once it's in the page
-  queueMicrotask(() => {
-    const all = [copy, ...copy.querySelectorAll('*')];
-    for (const [i, top, left] of scrolled) {
-      const el = all[i];
-      if (el) Object.assign(el, { scrollTop: top, scrollLeft: left });
-    }
-  });
+  // (it dims once: should Spotify ever put it back, it's simply there)
+  host.addEventListener('animationend', () => (host.style.animation = 'none'), { once: true });
   return host;
 }

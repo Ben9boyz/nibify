@@ -611,11 +611,9 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container {
   z-index: 0;
   overflow: hidden;
   cursor: pointer;
-}
-.nib-home-copy {
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  /* drawn once, on a layer of its own: the sleeve moving over it never draws it again */
+  contain: strict;
+  will-change: filter;
   filter: brightness(0.6) saturate(0.85) blur(1.5px);
   animation: nib-home-dim 0.42s ease-out;
 }
@@ -623,6 +621,17 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container {
   from {
     filter: none;
   }
+}
+.nib-home-copy {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* a still picture: nothing in it moves (the cards' own entrances, hovers and tilts) */
+.nib-home-copy,
+.nib-home-copy * {
+  animation: none !important;
+  transition: none !important;
 }
 body:not(.nib-sleeve) .nib-home-under {
   display: none;
@@ -660,7 +669,7 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
 }
 @media (prefers-reduced-motion: reduce) {
   body.nibify.nib-sleeve .Root__main-view .main-view-container,
-  .nib-home-copy {
+  .nib-home-under {
     animation: none;
   }
 }

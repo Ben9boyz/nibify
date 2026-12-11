@@ -89,11 +89,25 @@ describe('the 2D view underneath', () => {
     // (Spotify then swaps the 2D view for its page)
     document.querySelector('.main-view-container')!.innerHTML = '<section data-testid="album-page"></section>';
     expect(under()?.textContent).toContain('Grace');
-    expect(under()!.parentElement!.firstElementChild).toBe(under());
+    expect(under()!.parentElement!.matches('.Root__main-view')).toBe(true);
     // seen, not used: nothing takes the copy for the real 2D view
     expect(under()!.querySelector('[data-uri], [id]')).toBeNull();
     expect(under()!.querySelector<HTMLElement>('.nib-home-copy')!.inert).toBe(true);
     expect(under()!.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('hidden');
+  });
+
+  it('is drawn right at once: covers shown straight away, scrolled where you were', () => {
+    twoD();
+    document.querySelector('.acc-card')!.insertAdjacentHTML('beforeend', '<img loading="lazy" src="cover:a">');
+    const scroller = document.querySelector<HTMLElement>('.main-view-container__scroll-node')!;
+    scroller.scrollTop = 640;
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(under()!.querySelector('img')!.hasAttribute('loading')).toBe(false);
+    const copied = under()!.querySelector<HTMLElement>('.main-view-container__scroll-node')!;
+    expect(copied.style.overflow).toBe('hidden');
+    expect((copied.firstElementChild as HTMLElement).style.translate).toBe('0px -640px');
   });
 
   it('stays while you go on to another page in the sleeve, and goes when the sleeve closes', () => {
