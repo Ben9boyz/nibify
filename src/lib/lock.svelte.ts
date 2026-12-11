@@ -6,6 +6,7 @@
 // to Free: that is refused, as a skip is. Before that, every play started on this computer is asked first
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
+import { roomReport } from './room.svelte';
 import { DEFAULTS, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
@@ -398,6 +399,7 @@ export function lockReport(): string {
       contextUri: now?.contextUri ?? null,
       fromAlbum: !!now?.track && now.contextUri === now.track.album.uri,
       spotifySays: s?.playReport() ?? null,
+      room: roomReport(),
     },
     null,
     1,

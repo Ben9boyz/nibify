@@ -109,6 +109,24 @@ export interface RoomOptions {
   hour?: () => number;
 }
 
+/** what the room last made of the playing cover, for the report */
+let seen: { cover: boolean; read: boolean; tone: boolean; blur: number | null } = { cover: false, read: false, tone: false, blur: null };
+
+/** What the room sees, for the owner to paste back (in the lock report): whether the playing cover could be read, and
+ *  whether its blurred picture made it to the window's background. No names. */
+export function roomReport(): Record<string, unknown> {
+  const root = document.documentElement;
+  const bg = getComputedStyle(document.body).backgroundImage;
+  return {
+    settings: { room: roomSettings.room, scheme: roomSettings.scheme, coverGlow: roomSettings.coverGlow },
+    seen,
+    ground: root.dataset.ground ?? null,
+    accent: root.style.getPropertyValue('--nib-brass') || null,
+    coverVar: root.style.getPropertyValue('--nib-cover').length,
+    bodyBackground: { layers: bg.split(/,(?![^(]*\))/).length, hasCover: bg.includes('data:image'), start: bg.slice(0, 60) },
+  };
+}
+
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
   const root = document.documentElement;
   const read = opts.colours ?? coverColours;
@@ -163,6 +181,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       let current = true;
       void read(url).then((l) => {
         if (current) look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null };
+        if (current) seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
       });
       return () => {
         current = false;
