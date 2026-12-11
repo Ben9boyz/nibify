@@ -4,8 +4,10 @@
 // from outside, so this is how a look that's off on the owner's Spotify gets fixed from what's really there. Spotify's
 // own names (classes, test ids, labels) only, and the page's title; nothing else of the owner's.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { pageReadNow } from './room.svelte';
+import { headerImage } from './sleeve';
 
-const REPORT_BUILD = 1;
+const REPORT_BUILD = 2;
 
 const nameOf = (el: Element): string => {
   const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 3) : [];
@@ -90,6 +92,7 @@ export function pageReport(spotify: SpotifyAdapter): string {
       for (const why of hiddenBy(e, main)) out.push(`      hidden: ${why}`);
     }
   }
+  out.push(...ownPage(spotify, main as HTMLElement, page ?? null));
   // what's seen across the sleeve's top, left to right
   const top = (page ?? main).getBoundingClientRect();
   out.push('seen across the top:');
@@ -102,6 +105,52 @@ export function pageReport(spotify: SpotifyAdapter): string {
   return out.join('\n').slice(0, 12000);
 }
 
+const hostOf = (url: string | null): string => {
+  if (!url) return 'none';
+  try {
+    return new URL(url).host || url.split(':')[0]!;
+  } catch {
+    return url.split(':')[0]!;
+  }
+};
+
+/** An album's, a playlist's or an artist's page in its own picture: where the picture came from (its host, no path),
+ *  whether it could be read, whether the page got its blur, how far it's scrolled, and what could be the artist's
+ *  photo standing at the top, with how see-through each is. */
+function ownPage(spotify: SpotifyAdapter, main: HTMLElement, page: Element | null): string[] {
+  const [, kind, id] = spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? [];
+  if (!kind) return [];
+  const read = pageReadNow(`spotify:${kind}:${id}`);
+  const style = page instanceof HTMLElement ? page.style : null;
+  const out = [
+    'own picture:',
+    `  kind ${kind} · marked ${main.dataset.nibOwn ?? 'no'} · scrolled ${main.style.getPropertyValue('--nib-scrolled') || 'unset'}`,
+    `  header picture ${hostOf(headerImage())} · read ${read ? `${read.host} ${read.read}` : 'never tried'}`,
+    `  page ${page ? `nib-page ${(page as HTMLElement).dataset.nibPage ?? 'no'} · blur ${style?.getPropertyValue('--nib-page-cover') ? 'yes' : 'no'} · background ${getComputedStyle(page).backgroundImage.replace(/url\([^)]*\)/g, 'url(…)').slice(0, 160)}` : 'none'}`,
+  ];
+  // what scrolls in the main view, and how far
+  out.push('  scrolled:');
+  for (const el of main.querySelectorAll<HTMLElement>('*')) {
+    if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) out.push(`    ${nameOf(el)} top ${Math.round(el.scrollTop)} of ${el.scrollHeight - el.clientHeight}`);
+  }
+  // anything showing a picture across the top: the artist's photo is one of them
+  out.push('  pictures at the top:');
+  let n = 0;
+  const top = main.getBoundingClientRect().top;
+  for (const el of main.querySelectorAll<HTMLElement>('*')) {
+    if (n > 12 || el.closest('.nib-home-under, .nib-page-still, .nib-page-sleeve')) continue;
+    const s = getComputedStyle(el);
+    const pic = el.tagName === 'IMG' || /url\(/.test(s.backgroundImage);
+    const r = el.getBoundingClientRect();
+    if (!pic || r.width < 300 || r.height < 120 || r.top > top + 200) continue;
+    n++;
+    const parents: string[] = [];
+    for (let p = el.parentElement, i = 0; p && p !== main && i < 4; p = p.parentElement, i++) parents.push(`${nameOf(p)} op ${getComputedStyle(p).opacity}`);
+    out.push(`    ${nameOf(el)} ${boxOf(el)} ${s.position} op ${s.opacity} mask ${s.maskImage && s.maskImage !== 'none' ? 'yes' : 'no'} · ${parents.join(' < ')}`);
+  }
+  return out;
+}
+
 export function toast(text: string): void {
   const t = document.createElement('div');
   t.textContent = text;
@@ -110,12 +159,13 @@ export function toast(text: string): void {
   setTimeout(() => t.remove(), 8000);
 }
 
-/** Option-right-click in Spotify's page in the sleeve (not on a cover, which has its own menu report) copies the
- *  page report. */
+/** Option-right-click in Spotify's page in the sleeve, or on an album's, a playlist's or an artist's page anywhere
+ *  (not on a cover, which has its own menu report), copies the page report. */
 export function startPageReport(spotify: SpotifyAdapter): Unsubscribe {
   const on = (e: MouseEvent) => {
     const el = e.target instanceof Element ? e.target : null;
-    if (!e.altKey || !document.body.classList.contains('nib-sleeve') || !el?.closest('.Root__main-view') || el.closest('[data-uri]')) return;
+    if (!e.altKey || !el?.closest('.Root__main-view') || el.closest('[data-uri]')) return;
+    if (!document.body.classList.contains('nib-sleeve') && !el.closest('.Root__main-view[data-nib-own]')) return;
     const text = pageReport(spotify);
     spotify.copy(text).then(
       () => toast('nibify: page report copied — paste it to Claude (⌘V).'),

@@ -97,7 +97,7 @@ describe('the sleeve', () => {
     expect(sleeve()).toBe(false);
   });
 
-  it('an arrow goes one page back, saying where to; none on the page you pulled out', async () => {
+  it('an arrow goes one page back, just an arrow, saying where to only as its name; none on the page you pulled out', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startSleeve(spotify, { everyMs: 5 });
     spotify.navigate('/playlist/p');
@@ -108,7 +108,8 @@ describe('the sleeve', () => {
     document.querySelector('.Root__main-view')!.innerHTML = '<span data-testid="entityTitle"><h1>beabadoobee</h1></span>';
     await new Promise((r) => setTimeout(r, 20));
     const back = screen.getByRole('button', { name: 'Back to Bananas 4 Cats' });
-    expect(back.textContent).toContain('Back to Bananas 4 Cats');
+    expect(back.textContent).toBe('');
+    expect(back.title).toBe('Back to Bananas 4 Cats');
     await fireEvent.click(back);
     expect(spotify.location()).toBe('/playlist/p');
     expect(sleeve()).toBe(true);
@@ -355,5 +356,24 @@ describe("a record's page in its own colours", () => {
     expect(page.style.getPropertyValue('--nib-page-cover')).toContain('data:image');
     stop();
     warm.mockRestore();
+  });
+});
+
+describe("an artist's photo as the page scrolls", () => {
+  let stop = () => {};
+  afterEach(() => stop());
+  it("fades whether or not its picture could be read: the main view is marked as the artist's at once, and says how far it's scrolled", async () => {
+    document.body.innerHTML = '<div class="Root__main-view"><div class="under-main-view"></div><div class="scroller" style="overflow:auto"><div class="main-view-container"></div></div></div>';
+    const spotify = createFakeSpotify({ start: '/search' });
+    stop = startSleeve(spotify, { everyMs: 5 });
+    spotify.navigate('/artist/x');
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    await waitFor(() => expect(main.dataset.nibOwn).toBe('artist'));
+    const scroller = document.querySelector<HTMLElement>('.scroller')!;
+    scroller.scrollTop = 180;
+    scroller.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(main.style.getPropertyValue('--nib-scrolled')).toBe('0.5'));
+    spotify.navigate('/search');
+    await waitFor(() => expect(main.dataset.nibOwn).toBeUndefined());
   });
 });

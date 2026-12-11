@@ -126,7 +126,8 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
 
 type Own = NonNullable<Awaited<ReturnType<typeof ownRoom>>>;
 /** records' own rooms, read ahead (as a record is taken out) so its page has them the moment it shows */
-const pageRooms = new Map<string, { room: Own | null; image: string; ready: Promise<Own | null> }>();
+type Read = 'reading' | 'unreadable' | 'no blur' | 'blur';
+const pageRooms = new Map<string, { room: Own | null; image: string; read: Read; ready: Promise<Own | null> }>();
 const pageKey = (uri: string) => {
   const s = roomSettings;
   return [uri, s.scheme, s.coverGlow, s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
@@ -141,12 +142,28 @@ export function warmPage(uri: string, image: string): Promise<Own | null> {
   // own picture, once it has loaded, is)
   if (known && (known.room || known.image === image)) return known.ready;
   pageRooms.delete(key);
-  const entry: { room: Own | null; image: string; ready: Promise<Own | null> } = { room: null, image, ready: Promise.resolve(null) };
-  entry.ready = ownRoom(image).then((room) => (entry.room = room));
+  const entry: { room: Own | null; image: string; read: Read; ready: Promise<Own | null> } = { room: null, image, read: 'reading', ready: Promise.resolve(null) };
+  // (what the picture came to, for the page report: a host that doesn't allow reading it gives nothing)
+  const tracked = (url: string) =>
+    coverColours(url).then((look) => {
+      entry.read = !look ? 'unreadable' : look.blur ? 'blur' : 'no blur';
+      return look;
+    });
+  entry.ready = ownRoom(image, tracked).then((room) => (entry.room = room));
   pageRooms.set(key, entry);
   // (a few dozen is plenty; the oldest goes first)
   if (pageRooms.size > 40) pageRooms.delete(pageRooms.keys().next().value!);
   return entry.ready;
+}
+/** What the page's own picture came to, for the page report: its host (no path) and whether it could be read. */
+export function pageReadNow(uri: string): { host: string; read: Read } | null {
+  const e = pageRooms.get(pageKey(uri));
+  if (!e) return null;
+  let host = '?';
+  try {
+    host = new URL(e.image).host || e.image.split(':')[0]!;
+  } catch {}
+  return { host, read: e.read };
 }
 /** A record's own room, if it has been read already. */
 export const pageRoomNow = (uri: string): Own | null => pageRooms.get(pageKey(uri))?.room ?? null;

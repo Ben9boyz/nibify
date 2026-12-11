@@ -800,7 +800,7 @@ body.nibify:not(.nib-sleeve) .Root__main-view .main-view-container[data-nib-page
    scrolled, a wash the room has taken away. Here it fades out at its foot, and away as the songs come up over it
    (--nib-scrolled, src/lib/sleeve.ts), so the page's own blurred photo takes over: no hard edge, nothing left
    standing behind the songs. */
-body.nibify .Root__main-view:has(.main-view-container[data-nib-page]) .under-main-view {
+body.nibify .Root__main-view[data-nib-own='artist'] :is(.under-main-view, [data-testid='background-image'], .main-entityHeader-background, .main-entityHeader-backgroundImage) {
   -webkit-mask-image: linear-gradient(var(--nib-ink) 45%, transparent);
   mask-image: linear-gradient(var(--nib-ink) 45%, transparent);
   opacity: calc(1 - var(--nib-scrolled, 0)) !important;
@@ -994,12 +994,12 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   top: calc(var(--nib-sleeve-gap, 12px) + 14px);
   right: calc((100% - var(--nib-sleeve-w, 100%)) / 2 + 14px + 34px + 8px);
   z-index: 10;
+  width: 34px;
   height: 34px;
-  max-width: 280px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 14px 0 10px;
+  justify-content: center;
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
@@ -1010,11 +1010,6 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
 }
 .nib-sleeve-back[hidden] {
   display: none;
-}
-.nib-sleeve-back span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 .nib-sleeve-back:hover {
   background: color-mix(in srgb, var(--nib-sleeve-ink) 22%, transparent);

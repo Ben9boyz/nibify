@@ -301,6 +301,25 @@ describe("a page's own room, read ahead", () => {
   });
 });
 
+describe("what the page's own picture came to, for the page report", () => {
+  it("says whether the picture couldn't be read, was read without a blur, or gave one", async () => {
+    const { warmPage, pageReadNow } = await import('../src/lib/room.svelte');
+    const coverColours = await import('../src/lib/coverColours');
+    const spy = vi.spyOn(coverColours, 'coverColours');
+    expect(pageReadNow('spotify:playlist:r')).toBeNull();
+    spy.mockResolvedValueOnce(null);
+    await warmPage('spotify:playlist:r', 'https://mosaic.scdn.co/640/abc');
+    expect(pageReadNow('spotify:playlist:r')).toEqual({ host: 'mosaic.scdn.co', read: 'unreadable' });
+    spy.mockResolvedValueOnce({ tone: CREAM, palette: null, blur: null });
+    await warmPage('spotify:playlist:r', 'https://i.scdn.co/image/def');
+    expect(pageReadNow('spotify:playlist:r')).toEqual({ host: 'i.scdn.co', read: 'no blur' });
+    spy.mockResolvedValueOnce({ tone: CREAM, palette: null, blur: 'data:image/webp;base64,C' });
+    await warmPage('spotify:playlist:s', 'https://i.scdn.co/image/ghi');
+    expect(pageReadNow('spotify:playlist:s')).toEqual({ host: 'i.scdn.co', read: 'blur' });
+    spy.mockRestore();
+  });
+});
+
 describe("Spotify's black stays black", () => {
   const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const greyish = (h: string) => Math.max(...rgb(h)) - Math.min(...rgb(h)) <= 6;

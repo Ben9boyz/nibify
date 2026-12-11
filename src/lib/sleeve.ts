@@ -23,7 +23,7 @@ const ARTIST_HEADER = ['.under-main-view [style*="background-image"]', '[data-te
 
 /** the open page's header picture, once it has loaded (null before): an artist's photo across the top, else the
  *  cover (an album's, a playlist's, or an artist's round picture when there's no photo) */
-function headerImage(): string | null {
+export function headerImage(): string | null {
   for (const sel of ARTIST_HEADER) {
     const el = [...document.querySelectorAll<HTMLElement>(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still'));
     const url = el && (el.style.backgroundImage || getComputedStyle(el).backgroundImage).match(/url\(["']?([^"')]+)["']?\)/)?.[1];
@@ -58,7 +58,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     if (trail.length) spotify.backBy(trail.length);
   };
   x.addEventListener('click', close);
-  // and one page back inside it, saying where to: "← Back to Bananas 4 Cats"
+  // and one page back inside it: just an arrow, its name saying where to ("Back to Bananas 4 Cats")
   const backBtn = document.createElement('button');
   backBtn.type = 'button';
   backBtn.className = 'nib-sleeve-back';
@@ -73,9 +73,6 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     backBtn.title = said;
     backBtn.innerHTML =
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-    const words = document.createElement('span');
-    words.textContent = said;
-    backBtn.appendChild(words);
   };
   const titleNow = () => document.querySelector(`.Root__main-view :is(${LANDING.name.join(', ')})`)?.textContent?.trim() ?? '';
 
@@ -111,7 +108,13 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // (floating in the sleeve or filling the whole space, opened from search or the library)
     const [, kind, id] = spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? [];
     const uri = kind ? `spotify:${kind}:${id}` : null;
-    const main = document.querySelector('.Root__main-view');
+    const main = document.querySelector<HTMLElement>('.Root__main-view');
+    // (which of them it is, on the main view at once, whether or not its picture can be read: an artist's photo fades
+    // as you scroll on this alone, nibify.css)
+    if (main && main.dataset.nibOwn !== kind) {
+      if (kind) main.dataset.nibOwn = kind;
+      else delete main.dataset.nibOwn;
+    }
     const page = main && [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under, .nib-page-still'));
     const room = uri ? pageRoomNow(uri) : null;
     // (the header's picture as it is now: a playlist's often loads after its page is drawn)
