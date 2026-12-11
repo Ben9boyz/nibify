@@ -300,3 +300,18 @@ describe("a page's own room, read ahead", () => {
     spy.mockRestore();
   });
 });
+
+describe("Spotify's black stays black", () => {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const greyish = (h: string) => Math.max(...rgb(h)) - Math.min(...rgb(h)) <= 6;
+  it.each(['auto', 'dark', 'light'] as const)('held %s, its green accent never tints the room', (scheme) => {
+    const s = { background: 'spotify' as const, backgroundColour: '#000000', accent: 'spotify' as const, accentColour: '#000000', scheme };
+    const tone = chosenTone({ main: '#c0302a', accent: '#c0302a', light: 0.4 }, s)!;
+    for (const g of [roomFor(tone, scheme, s)!, roomFor(tone, 'dark', s)!]) {
+      expect(greyish(g.ground)).toBe(true);
+      expect(greyish(g.surface)).toBe(true);
+    }
+    // (near-black, as Spotify's own)
+    expect(Math.max(...rgb(roomFor(tone, 'dark', s)!.ground))).toBeLessThan(0x30);
+  });
+});

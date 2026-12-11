@@ -33,13 +33,14 @@ const chroma = (h: string): number => {
 
 /** The room for a cover's tone (null: no cover, or following the clock) and the light/dark setting. Null: the
  *  clock's room, which is dark. Held light or dark, the cover keeps its colours and only its lightness is set. */
-export function roomFor(tone: CoverTone | null, scheme: RoomScheme): Ground | null {
+export function roomFor(tone: CoverTone | null, scheme: RoomScheme, s: Pick<Choice, 'background'> = { background: 'album' }): Ground | null {
   if (scheme === 'auto') return groundFor(tone);
   if (!tone) return scheme === 'light' ? groundFor(CREAM) : null;
   const light = scheme === 'light' ? Math.max(tone.light, LIGHT_COVER) : Math.min(tone.light, LIGHT_COVER - 0.01);
   // a mostly black (or white, or grey) cover would give every held room the same grey: its tint comes from its
-  // liveliest colour instead, so each album still colours the room
-  const main = chroma(tone.main) < GREYISH && chroma(tone.accent) >= GREYISH ? tone.accent : tone.main;
+  // liveliest colour instead, so each album still colours the room. Only an album's: Spotify's black, or a grey you
+  // picked, stays as it is, whatever the accent (it went Spotify green)
+  const main = s.background === 'album' && chroma(tone.main) < GREYISH && chroma(tone.accent) >= GREYISH ? tone.accent : tone.main;
   return groundFor({ ...tone, main, light });
 }
 
@@ -108,8 +109,8 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
 export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverColours): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
   const look = await read(image).catch(() => null);
   const tone = chosenTone(look?.tone ?? null, roomSettings);
-  const g = tone && roomFor(tone, roomSettings.scheme);
-  const dark = tone && roomFor(tone, 'dark');
+  const g = tone && roomFor(tone, roomSettings.scheme, roomSettings);
+  const dark = tone && roomFor(tone, 'dark', roomSettings);
   if (!g || !dark) return null;
   const vars: Record<string, string> = {};
   for (const [name, k] of TOKENS) vars[k] = g[name];
@@ -254,7 +255,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     const tone = $derived(chosenTone(look?.tone ?? null, roomSettings));
     $effect(() => {
-      paint(roomFor(tone, roomSettings.scheme));
+      paint(roomFor(tone, roomSettings.scheme, roomSettings));
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
@@ -265,7 +266,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     // Spotify's own panels (its right panel, beside the bottom bar) are made for dark, with white text and dark
     // pictures: they get the record's room held dark, whatever Tune the room says (the clock's dark room otherwise)
     $effect(() => {
-      const dark = tone ? roomFor(tone, 'dark') : null;
+      const dark = tone ? roomFor(tone, 'dark', roomSettings) : null;
       if (dark) {
         set('--nib-dark-room', dark.ground);
         set('--nib-dark-panel', dark.surface);
