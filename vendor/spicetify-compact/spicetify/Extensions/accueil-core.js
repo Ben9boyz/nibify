@@ -603,7 +603,8 @@ function accueilSetting(key, fallback) {
     const cut = (src, at, n) => src.slice(Math.max(0, at - n), at + n).replace(/\s+/g, " ");
     try {
       const RC = Spicetify.ReactComponent || {};
-      out.push(`spotify ${Spicetify.Platform?.version ?? "?"} · spicetify ${Spicetify.Config?.version ?? "?"}`);
+      out.push(`build ${MENU_BUILD} · spotify ${Spicetify.Platform?.version ?? "?"} · spicetify ${Spicetify.Config?.version ?? "?"} · RightClickMenu ${Spicetify.ReactComponent?.RightClickMenu ? "yes" : "no"}`);
+      out.push(`clicked: ${lastTarget}`);
       out.push(`tried: ${how} · dispatcher: ${findItemMenu() ? "found" : "none"} · playlist menu: ${typeMenus.playlist ? "found" : "none"}`);
       out.push(`library rows: ${document.querySelectorAll('[aria-labelledby*="listrow-title-spotify:playlist"]').length} · any listrow: ${document.querySelectorAll('[aria-labelledby*="listrow-title"]').length}`);
       const fns = (m) => (typeof m === "function" ? m : m && typeof m === "object" && (typeof m.type === "function" ? m.type : typeof m.render === "function" ? m.render : typeof m.type?.render === "function" ? m.type.render : null));
@@ -641,9 +642,29 @@ function accueilSetting(key, fallback) {
     console.warn(text);
     const copy = Spicetify.Platform?.ClipboardAPI?.copy ? Spicetify.Platform.ClipboardAPI.copy(text) : navigator.clipboard?.writeText(text);
     Promise.resolve(copy).then(
-      () => Spicetify.showNotification?.("nibify: no playlist menu found. A report is copied: paste it to Claude.", false, 8000),
-      () => Spicetify.showNotification?.("nibify: no playlist menu found. Report in the console (DevTools).", true, 8000));
+      () => menuToast("nibify: no menu opened. A report is copied — paste it to Claude (⌘V)."),
+      () => menuToast("nibify: no menu opened, and the report couldn't be copied. It's in the console (DevTools)."));
   }
+  // (its own note, on top of everything: Spicetify's may not show)
+  function menuToast(text) {
+    const t = document.createElement("div");
+    t.textContent = text;
+    Object.assign(t.style, { position: "fixed", left: "50%", bottom: "96px", transform: "translateX(-50%)", zIndex: 2147483647, background: "#f3d27a", color: "#1a1410", font: "600 14px/1.4 system-ui, sans-serif", padding: "12px 18px", borderRadius: "10px", boxShadow: "0 12px 30px rgba(0,0,0,.45)", maxWidth: "80vw", pointerEvents: "none" });
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 10000);
+  }
+  // nibify: any right-click in the main view that opens no menu, whatever it landed on, reported (once): what the
+  // click landed on, and its parents, say whether it ever reached a card
+  const MENU_BUILD = 5;
+  let lastTarget = "";
+  addEventListener("contextmenu", (e) => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (!el?.closest(".Root__main-view")) return;
+    const chain = [];
+    for (let n = el, i = 0; n && i < 9; n = n.parentElement, i++) chain.push(`${n.tagName.toLowerCase()}${n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : ""}${n.dataset?.uri ? `[${n.dataset.uri.split(":").slice(0, 2).join(":")}]` : ""}`);
+    lastTarget = `${e.defaultPrevented ? "prevented" : "not prevented"} · ${chain.join(" < ")}`;
+    setTimeout(() => document.querySelector('#context-menu, [role="menu"], [data-tippy-root] ul') || menuReport("page right-click"), 600);
+  }, true);
 
   // ---------- 8. épingles de l'accueil ----------
   // Liste locale (accueil:pins) d'URI, dans l'ordre d'épinglage. Indépendante des épingles de la
