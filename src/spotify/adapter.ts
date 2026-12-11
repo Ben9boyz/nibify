@@ -1,5 +1,5 @@
 // The one seam to Spotify. Nothing else in Nibify may touch `Spicetify.*` (spec #1, "One Spotify seam").
-// Tests use the in-memory fake in ./fake.ts. Later tickets widen this (queue, likes, album tracks).
+// Tests use the in-memory fake in ./fake.ts. Widened in #4 for the queue, likes, devices and playlists.
 
 export type Repeat = 'off' | 'context' | 'track';
 
@@ -27,6 +27,36 @@ export interface NowPlaying {
   /** 0..1 */
   volume: number;
   muted: boolean;
+  /** the song is in Liked Songs (♥) */
+  liked: boolean;
+}
+
+/** One place in the queue. `uid` tells two copies of the same song apart (Spotify's own queue uid). */
+export interface QueueEntry {
+  uid: string;
+  track: Track;
+}
+
+export interface Queue {
+  /** Next in queue: the songs the listener queued, in order. These can be moved and removed. */
+  queued: QueueEntry[];
+  /** Next from: what the album or playlist plays after them. */
+  nextFrom: QueueEntry[];
+}
+
+/** A Spotify Connect device. */
+export interface Device {
+  id: string;
+  name: string;
+  /** Spotify's kind: 'computer', 'smartphone', 'speaker', 'tv', … (lower case) */
+  type: string;
+  active: boolean;
+}
+
+/** A playlist songs can be added to. */
+export interface PlaylistRef {
+  uri: string;
+  name: string;
 }
 
 export type Unsubscribe = () => void;
@@ -45,6 +75,27 @@ export interface SpotifyAdapter {
   setRepeat(mode: Repeat): void;
   setVolume(volume: number): void;
   toggleMute(): void;
+  /** ♥: puts the song in Liked Songs, or takes it out. */
+  setLiked(uri: string, on: boolean): Promise<void>;
+  // the queue
+  queue(): Queue;
+  onQueueChange(cb: (queue: Queue) => void): Unsubscribe;
+  addToQueue(uris: string[]): Promise<void>;
+  removeFromQueue(uid: string): Promise<void>;
+  /** Moves a queued song to place `to` in Next in queue. */
+  moveInQueue(uid: string, to: number): Promise<void>;
+  /** Plays a song from the queue (or from Next from) now; the songs before it are skipped. */
+  jumpTo(uid: string): Promise<void>;
+  // elsewhere in Spotify
+  devices(): Promise<Device[]>;
+  transferTo(deviceId: string): Promise<void>;
+  /** The listener's playlists that songs can be added to. */
+  playlists(): Promise<PlaylistRef[]>;
+  addToPlaylist(playlistUri: string, uris: string[]): Promise<void>;
+  /** Spotify's lyrics page. */
+  openLyrics(): void;
+  /** Spotify's own full-screen player (until #10 brings Nibify's). */
+  openFullScreen(): void;
   // navigation inside Spotify
   location(): string;
   navigate(path: string): void;

@@ -87,4 +87,143 @@ describe('the Nibify sidebar', () => {
     expect(screen.getByText('Ready. Pick a record.')).toBeTruthy();
     expect(document.querySelector('.vinyl')).toBeNull();
   });
+
+  describe('the rest of the bottom bar', () => {
+    it('switches shuffle, and goes round the repeat modes', async () => {
+      const spotify = setup();
+      await fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }));
+      expect(spotify.nowPlaying().shuffle).toBe(true);
+      expect(screen.getByRole('button', { name: 'Shuffle' }).getAttribute('aria-pressed')).toBe('true');
+      await fireEvent.click(screen.getByRole('button', { name: 'Repeat' }));
+      expect(spotify.nowPlaying().repeat).toBe('context');
+      await fireEvent.click(screen.getByRole('button', { name: 'Repeat all' }));
+      expect(spotify.nowPlaying().repeat).toBe('track');
+      await fireEvent.click(screen.getByRole('button', { name: 'Repeat one' }));
+      expect(spotify.nowPlaying().repeat).toBe('off');
+    });
+
+    it('sets the volume, and mutes and unmutes', async () => {
+      const spotify = setup();
+      await fireEvent.input(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '80' } });
+      expect(spotify.nowPlaying().volume).toBe(0.8);
+      await fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+      expect(spotify.nowPlaying().muted).toBe(true);
+      expect((screen.getByRole('slider', { name: 'Volume' }) as HTMLInputElement).value).toBe('0');
+      await fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+      expect(spotify.nowPlaying().muted).toBe(false);
+    });
+
+    it('likes the song with ♥, and unlikes it', async () => {
+      const spotify = setup();
+      await fireEvent.click(screen.getByRole('button', { name: 'Add to Liked Songs' }));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Remove from Liked Songs' })).toBeTruthy());
+      expect(spotify.nowPlaying().liked).toBe(true);
+      await fireEvent.click(screen.getByRole('button', { name: 'Remove from Liked Songs' }));
+      await waitFor(() => expect(spotify.nowPlaying().liked).toBe(false));
+    });
+
+    it('adds the song to the queue or a playlist with ＋', async () => {
+      const spotify = setup();
+      await fireEvent.click(screen.getByRole('button', { name: 'Add Morning to…' }));
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Add to queue' }));
+      await waitFor(() => expect(spotify.queue().queued.map((e) => e.track.name)).toEqual(['Morning']));
+      await fireEvent.click(screen.getByRole('button', { name: 'Add Morning to…' }));
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Road trip' }));
+      await waitFor(() => expect(spotify.playlistUris('spotify:playlist:road')).toEqual([songs[0]!.uri]));
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    it('moves playback to another device', async () => {
+      const spotify = setup();
+      await fireEvent.click(screen.getByRole('button', { name: 'Devices' }));
+      expect((await screen.findByRole('menuitemradio', { name: 'This computer' })).getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Kitchen' }));
+      await waitFor(async () => expect((await spotify.devices()).find((d) => d.active)!.id).toBe('kitchen'));
+    });
+
+    it("opens Spotify's lyrics and full screen", async () => {
+      const spotify = setup();
+      await fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+      expect(spotify.opened()).toEqual(['lyrics', 'fullscreen']);
+    });
+  });
+
+  describe('the queue', () => {
+    const extra = [fakeTrack('Rain'), fakeTrack('Snow')];
+    async function queued(...names: string[]) {
+      const spotify = createFakeSpotify({ catalog: extra });
+      spotify.play(songs, 'spotify:album:sun', 0);
+      await spotify.addToQueue(names.map((n) => `spotify:track:${n.toLowerCase()}`));
+      render(Sidebar, { spotify, tickMs: 10 });
+      return spotify;
+    }
+    const rows = () => [...document.querySelectorAll('ol[aria-label="Next in queue"] li')].map((li) => li.querySelector('.name')!.textContent);
+
+    it('shows what is queued, then what comes next from the album', async () => {
+      await queued('Rain');
+      expect(rows()).toEqual(['Rain']);
+      const from = [...document.querySelectorAll('ol[aria-label="Next from"] .name')].map((n) => n.textContent);
+      expect(from).toEqual(['Noon', 'Dusk']);
+      expect(screen.getByText('Fake Album')).toBeTruthy();
+    });
+
+    it('updates live when the queue changes elsewhere', async () => {
+      const spotify = await queued();
+      expect(screen.getByText(/Nothing queued/)).toBeTruthy();
+      await spotify.addToQueue(['spotify:track:snow']);
+      await waitFor(() => expect(rows()).toEqual(['Snow']));
+    });
+
+    it('takes a song out with ×, the right copy when it is queued twice', async () => {
+      const spotify = await queued('Rain', 'Snow', 'Rain');
+      const [, , second] = spotify.queue().queued;
+      const xs = screen.getAllByRole('button', { name: 'Remove Rain from the queue' });
+      await fireEvent.click(xs[1]!);
+      await waitFor(() => expect(rows()).toEqual(['Rain', 'Snow']));
+      expect(spotify.queue().queued.map((e) => e.uid)).not.toContain(second!.uid);
+    });
+
+    it('reorders by dragging a song by its grip', async () => {
+      const spotify = await queued('Rain', 'Snow', 'Rain');
+      const lis = document.querySelectorAll('ol[aria-label="Next in queue"] li');
+      await fireEvent.pointerDown(lis[2]!.querySelector('.grip')!);
+      expect(lis[2]!.getAttribute('draggable')).toBe('true');
+      await fireEvent.dragStart(lis[2]!);
+      await fireEvent.dragOver(lis[0]!);
+      await fireEvent.drop(lis[0]!);
+      await waitFor(() => expect(spotify.queue().queued.map((e) => e.track.name)).toEqual(['Rain', 'Rain', 'Snow']));
+      expect(rows()).toEqual(['Rain', 'Rain', 'Snow']);
+    });
+
+    it('only lets a row be dragged by its grip', async () => {
+      await queued('Rain', 'Snow');
+      const li = document.querySelector('ol[aria-label="Next in queue"] li')!;
+      expect(li.getAttribute('draggable')).toBe('false');
+    });
+
+    it('moves with Alt and the arrows, and takes out with Delete', async () => {
+      const spotify = await queued('Rain', 'Snow');
+      await fireEvent.keyDown(screen.getByRole('button', { name: 'Snow, The Fakes' }), { key: 'ArrowUp', altKey: true });
+      await waitFor(() => expect(rows()).toEqual(['Snow', 'Rain']));
+      await fireEvent.keyDown(screen.getByRole('button', { name: 'Rain, The Fakes' }), { key: 'Delete' });
+      await waitFor(() => expect(rows()).toEqual(['Snow']));
+      expect(spotify.queue().queued).toHaveLength(1);
+    });
+
+    it('jumps to a queued song, skipping the ones before it', async () => {
+      const spotify = await queued('Rain', 'Snow', 'Rain');
+      const copies = screen.getAllByRole('button', { name: 'Rain, The Fakes' });
+      await fireEvent.click(copies[1]!);
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Rain' })).toBeTruthy());
+      expect(spotify.queue().queued).toHaveLength(0);
+      expect(rows()).toEqual([]);
+    });
+
+    it('jumps ahead on the album from Next from', async () => {
+      await queued();
+      await fireEvent.click(screen.getByRole('button', { name: 'Dusk, The Fakes' }));
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
+    });
+  });
 });

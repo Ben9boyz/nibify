@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { NowPlaying, Repeat, SpotifyAdapter, Track } from './adapter';
+import type { Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -25,11 +25,36 @@ function toTrack(item: any): Track | null {
   return {
     uri: item.uri,
     name: item.name ?? meta.title ?? '',
-    artists: (item.artists ?? []).map((a: any) => ({ name: a.name, uri: a.uri })),
+    artists: item.artists?.length
+      ? item.artists.map((a: any) => ({ name: a.name, uri: a.uri }))
+      : meta.artist_name
+        ? [{ name: meta.artist_name, uri: meta.artist_uri ?? '' }]
+        : [],
     album: { name: item.album?.name ?? meta.album_title ?? '', uri: item.album?.uri ?? meta.album_uri ?? '' },
-    durationMs: item.duration?.milliseconds ?? Number(meta.duration ?? 0),
+    durationMs: item.duration?.milliseconds ?? (Number(meta.duration) || 0),
     coverUrl: coverHttps(meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url),
   };
+}
+
+/** A song whose length the metadata left out gets the player's. */
+function withLength(track: Track | null, length: () => number): Track | null {
+  return track && !track.durationMs ? { ...track, durationMs: length() } : track;
+}
+
+/** Spotify's queue (Spicetify.Queue.nextTracks): entries are `{ contextTrack, provider }` or, in some versions,
+ *  flat `{ uri, uid, metadata, provider }`. 'queue' is what the listener queued; the rest comes from the context.
+ *  The delimiter that marks the end of the context is left out. */
+export function readQueue(nextTracks: any[] | undefined): Queue {
+  const queued: QueueEntry[] = [];
+  const nextFrom: QueueEntry[] = [];
+  for (const e of nextTracks ?? []) {
+    const t = e?.contextTrack ?? e;
+    if (!t?.uri || !t.uid || t.uri === 'spotify:delimiter' || e.removed?.length) continue;
+    const track = toTrack({ uri: t.uri, metadata: t.metadata });
+    if (!track) continue;
+    (e.provider === 'queue' ? queued : nextFrom).push({ uid: t.uid, track });
+  }
+  return { queued, nextFrom };
 }
 
 // isPlaying() and friends throw until the player has its first state.
@@ -45,16 +70,33 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   const Player = Spicetify.Player;
   const History = Spicetify.Platform.History;
 
+  // Where the playing song is: Player.data.item, but Spicetify sets Player.data only after its first look at the
+  // player (null until then, and after some updates), and older Spicetify calls it `track`. So look in every place.
+  const playing = (): any => {
+    const d = Player.data;
+    const st = Player.origin?._state;
+    const q = Spicetify.Queue?.track;
+    return d?.item ?? d?.track ?? st?.item ?? st?.track ?? q?.contextTrack ?? (q?.uri ? q : null);
+  };
   const nowPlaying = (): NowPlaying => ({
-    track: toTrack(Player.data?.item),
-    contextUri: Player.data?.context?.uri ?? null,
+    track: withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0)),
+    contextUri: (Player.data ?? Player.origin?._state)?.context?.uri ?? null,
     positionMs: safe(() => Player.getProgress(), 0),
     paused: !safe(() => Player.isPlaying(), false),
     shuffle: safe(() => Player.getShuffle(), false),
     repeat: REPEATS[safe(() => Player.getRepeat(), 0)] ?? 'off',
     volume: safe(() => Player.getVolume(), 0),
     muted: safe(() => Player.getMute(), false),
+    liked: safe(() => Player.getHeart(), false),
   });
+  const queue = (): Queue => readQueue(Spicetify.Queue?.nextTracks);
+  const find = (uid: string) => {
+    const q = queue();
+    return [...q.queued, ...q.nextFrom].find((e) => e.uid === uid);
+  };
+  const ref = (e: QueueEntry) => ({ uri: e.track.uri, uid: e.uid });
+  // Spotify's own Web API, through Spicetify (a fallback where the desktop app's own API is missing)
+  const web = (method: 'get' | 'post' | 'put', path: string, body?: unknown) => Spicetify.CosmosAsync[method](`https://api.spotify.com/v1${path}`, body);
 
   const listen = (event: string) => (cb: (now: NowPlaying) => void) => {
     const handler = () => cb(nowPlaying());
@@ -75,6 +117,93 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     setRepeat: (mode) => Player.setRepeat(REPEATS.indexOf(mode)),
     setVolume: (v) => Player.setVolume(Math.min(Math.max(0, v), 1)),
     toggleMute: () => Player.toggleMute(),
+    async setLiked(uri, on) {
+      const library = Spicetify.Platform?.LibraryAPI;
+      if (library?.add) return void (await (on ? library.add({ uris: [uri] }) : library.remove({ uris: [uri] })));
+      if (playing()?.uri === uri && safe(() => Player.getHeart(), false) !== on) Player.toggleHeart();
+    },
+
+    queue,
+    onQueueChange(cb) {
+      // Spotify's player says 'queue_update' (lyrics-plus and Full App Display listen the same way)
+      const events = Player.origin?._events ?? Spicetify.Platform?.PlayerAPI?._events;
+      const handler = () => cb(queue());
+      events?.addListener?.('queue_update', handler);
+      Player.addEventListener('songchange', handler);
+      return () => {
+        events?.removeListener?.('queue_update', handler);
+        Player.removeEventListener('songchange', handler);
+      };
+    },
+    addToQueue: (uris) => Spicetify.addToQueue(uris.map((uri) => ({ uri }))),
+    async removeFromQueue(uid) {
+      const e = find(uid);
+      if (e) await Spicetify.removeFromQueue([ref(e)]);
+    },
+    async moveInQueue(uid, to) {
+      const list = queue().queued;
+      const e = list.find((x) => x.uid === uid);
+      const rest = list.filter((x) => x.uid !== uid);
+      if (!e || !rest.length) return;
+      const at = Math.max(0, Math.min(to, rest.length));
+      const where = at < rest.length ? { before: ref(rest[at]!) } : { after: ref(rest[rest.length - 1]!) };
+      await Spicetify.Platform.PlayerAPI.reorderQueue([ref(e)], where);
+    },
+    async jumpTo(uid) {
+      // Everything ahead of it leaves the queue; then it is next.
+      const q = queue();
+      const all = [...q.queued, ...q.nextFrom];
+      const at = all.findIndex((e) => e.uid === uid);
+      if (at < 0) return;
+      if (at > 0) await Spicetify.removeFromQueue(all.slice(0, at).map(ref));
+      Player.next();
+    },
+
+    async devices(): Promise<Device[]> {
+      const connect = Spicetify.Platform?.ConnectAPI;
+      const list: any[] = connect?.state?.devices ?? (await web('get', '/me/player/devices'))?.devices ?? [];
+      return list.map((d) => ({
+        id: String(d.id),
+        name: String(d.name ?? ''),
+        type: String(d.type ?? 'unknown').toLowerCase(),
+        active: !!(d.isActive ?? d.is_active ?? d.isCurrent),
+      }));
+    },
+    async transferTo(id) {
+      const connect = Spicetify.Platform?.ConnectAPI;
+      if (typeof connect?.transferPlayback === 'function') return void (await connect.transferPlayback(id, {}));
+      await web('put', '/me/player', { device_ids: [id] });
+    },
+    async playlists(): Promise<PlaylistRef[]> {
+      const rootlist = Spicetify.Platform?.RootlistAPI;
+      if (typeof rootlist?.getContents === 'function') {
+        const out: PlaylistRef[] = [];
+        const walk = (items: any[] = []) => {
+          for (const it of items) {
+            if (it?.type === 'folder') walk(it.items);
+            else if (it?.type === 'playlist' && (it.isOwnedBySelf || it.isCollaborative || it.canAdd)) out.push({ uri: it.uri, name: it.name });
+          }
+        };
+        walk((await rootlist.getContents())?.items);
+        return out;
+      }
+      const [me, mine] = await Promise.all([web('get', '/me'), web('get', '/me/playlists?limit=50')]);
+      return (mine?.items ?? [])
+        .filter((p: any) => p.collaborative || p.owner?.id === me?.id)
+        .map((p: any) => ({ uri: p.uri, name: p.name }));
+    },
+    async addToPlaylist(playlistUri, uris) {
+      try {
+        await Spicetify.Platform.PlaylistAPI.add(playlistUri, uris, { after: 'end' });
+      } catch {
+        await web('post', `/playlists/${playlistUri.split(':').pop()}/tracks`, { uris });
+      }
+    },
+    openLyrics: () => History.push('/lyrics'),
+    openFullScreen() {
+      // Spotify's own button on the (hidden) bottom bar
+      document.querySelector<HTMLButtonElement>('button[data-testid="fullscreen-mode-button"]')?.click();
+    },
 
     location: () => History.location?.pathname ?? '/',
     navigate: (path) => History.push(path),

@@ -1,0 +1,361 @@
+<!--
+  Ported from nibify-old (src/renderer/src/parts/Queue.svelte): its look (the draft's .r-head, .qh, .qr, .qx, .qe,
+  nibify's grip) and its keys. Under the player in the sidebar: Next in queue (what the listener queued), then Next
+  from (what the album or playlist plays after it). Here Spotify holds the queue, so nibify-old's server list and
+  hand-off are gone; what stays is how it is used (#4):
+  - drag a queued song by its grip to reorder it (or Alt+↑/↓ on it); drag-and-drop is for this only
+  - × (or Delete) takes it out
+  - clicking a song, queued or next from, plays it now; the songs before it are skipped
+  Rows are keyed by Spotify's uid, and every change goes by uid: the same song queued twice is two rows.
+-->
+<script lang="ts">
+  import type { QueueEntry, SpotifyAdapter } from '../spotify/adapter';
+  import type { LiveQueue } from '../lib/queue.svelte';
+  import Cover from './Cover.svelte';
+  import Icon from './Icon.svelte';
+
+  let { spotify, queue, from = '' }: { spotify: SpotifyAdapter; queue: LiveQueue; from?: string } = $props();
+
+  const queued = $derived(queue.now.queued);
+  const nextFrom = $derived(queue.now.nextFrom.slice(0, 12));
+  let said = $state('');
+  let list = $state<HTMLElement>();
+
+  const artistOf = (e: QueueEntry) => e.track.artists.map((a) => a.name).join(', ');
+  const after = (p: Promise<void>, say?: string) =>
+    void p.then(
+      () => {
+        queue.refresh();
+        if (say) said = say;
+      },
+      () => (said = "Spotify didn't take that. Try again."),
+    );
+
+  const jump = (e: QueueEntry) => after(spotify.jumpTo(e.uid), `Playing ${e.track.name}`);
+  const remove = (e: QueueEntry) => after(spotify.removeFromQueue(e.uid), `${e.track.name} taken out of the queue`);
+  const move = (e: QueueEntry, to: number) => {
+    if (to < 0 || to >= queued.length) return;
+    after(spotify.moveInQueue(e.uid, to), `${e.track.name} moved to ${to + 1} of ${queued.length}`);
+  };
+  const clear = () => after(Promise.all(queued.map((e) => spotify.removeFromQueue(e.uid))).then(() => {}), 'Queue cleared');
+
+  // dragging: which row is lifted (by uid), and where it would land
+  let dragging = $state<string | null>(null);
+  let over = $state<number | null>(null);
+  /** the row whose grip is held: only that row may be dragged (so clicks on × or a song stay clicks) */
+  let gripped = $state<string | null>(null);
+
+  function drop(to: number): void {
+    const e = queued.find((x) => x.uid === dragging);
+    if (e && queued.indexOf(e) !== to) move(e, to);
+    dragging = null;
+    over = null;
+    gripped = null;
+  }
+
+  function onrowkey(ev: KeyboardEvent, e: QueueEntry, i: number): void {
+    if (ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+      ev.preventDefault();
+      const to = ev.key === 'ArrowUp' ? i - 1 : i + 1;
+      move(e, to);
+      focusRow(e.uid);
+    } else if (ev.key === 'Delete' || ev.key === 'Backspace') {
+      ev.preventDefault();
+      remove(e);
+      focusRow(queued[i + 1]?.uid ?? queued[i - 1]?.uid);
+    }
+  }
+
+  function focusRow(uid: string | undefined): void {
+    if (!uid) return;
+    setTimeout(() => list?.querySelector<HTMLElement>(`[data-uid="${CSS.escape(uid)}"] .song`)?.focus(), 30);
+  }
+</script>
+
+<!-- a song from Next from: click plays it now -->
+{#snippet song(e: QueueEntry)}
+  <button class="song" onclick={() => jump(e)} aria-label="{e.track.name}, {artistOf(e)}" title="Play it now">
+    <Cover src={e.track.coverUrl} title={e.track.name} class="pic" />
+    <span class="t"><b class="name">{e.track.name}</b><small class="by">{artistOf(e)}</small></span>
+  </button>
+{/snippet}
+
+<!-- the draft's .rail (only its .r-head and .r-q: the playing record is the player's, above it) -->
+<section class="queue" aria-label="Queue">
+  <p class="visually-hidden" id="nib-queue-keys">Enter plays it now. Alt and the arrow keys move it. Delete takes it out.</p>
+  <p class="visually-hidden" aria-live="polite">{said}</p>
+  <header class="r-head">
+    <h2>Next up</h2>
+  </header>
+
+  <div class="r-q">
+    <div class="qh">
+      <h3>Next in queue</h3>
+      {#if queued.length}
+        <span><span class="qn">{queued.length} {queued.length === 1 ? 'song' : 'songs'}</span><button class="qlink" type="button" onclick={clear}>Clear</button></span>
+      {/if}
+    </div>
+    {#if queued.length === 0}
+      <p class="qe">Nothing queued. Use ＋ to add the song that's playing.</p>
+    {:else}
+      <ol aria-label="Next in queue" bind:this={list}>
+        {#each queued as e, i (e.uid)}
+          <li
+            class="qr qd"
+            data-uid={e.uid}
+            class:lifted={dragging === e.uid}
+            class:over={over === i && dragging !== e.uid}
+            draggable={gripped === e.uid}
+            ondragstart={(ev) => {
+              dragging = e.uid;
+              ev.dataTransfer?.setData('text/plain', e.track.uri);
+              if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+            }}
+            ondragover={(ev) => {
+              if (dragging === null) return;
+              ev.preventDefault();
+              over = i;
+            }}
+            ondragleave={() => (over = over === i ? null : over)}
+            ondrop={(ev) => {
+              ev.preventDefault();
+              drop(i);
+            }}
+            ondragend={() => {
+              dragging = null;
+              over = null;
+              gripped = null;
+            }}
+          >
+            <span class="grip" aria-hidden="true" title="Drag to move" onpointerdown={() => (gripped = e.uid)} onpointerup={() => (gripped = null)}>⋮⋮</span>
+            <button class="song" onclick={() => jump(e)} onkeydown={(ev) => onrowkey(ev, e, i)} aria-label="{e.track.name}, {artistOf(e)}" aria-describedby="nib-queue-keys" title="Play it now">
+              <Cover src={e.track.coverUrl} title={e.track.name} class="pic" />
+              <span class="t"><b class="name">{e.track.name}</b><small class="by">{artistOf(e)}</small></span>
+            </button>
+            <button class="qx" type="button" onclick={() => remove(e)} aria-label="Remove {e.track.name} from the queue"><Icon name="x" size={15} /></button>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+
+    {#if nextFrom.length}
+      <h3 class="qh">Next from{from ? ':' : ''} {#if from}<i>{from}</i>{/if}</h3>
+      <ol aria-label="Next from">
+        <!-- (a playlist can hold the same song twice: keyed by place and uid) -->
+        {#each nextFrom as e, i (`${i}:${e.uid}`)}
+          <li class="qr later">{@render song(e)}</li>
+        {/each}
+      </ol>
+    {/if}
+  </div>
+</section>
+
+<style>
+  /* the draft's .rail, .r-head, .r-q, .qh, .qr (.qd), .qx, .qe, .qlink; nibify's own grip. A panel under the player. */
+  .queue {
+    flex: 1;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
+  }
+  .r-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 4px;
+  }
+  h2 {
+    margin: 0;
+    font: 500 22px 'Fraunces', serif;
+    color: var(--nib-ink);
+  }
+  .qn {
+    color: var(--nib-muted);
+    font: 600 13px 'Manrope', sans-serif;
+  }
+  .r-q {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    margin: 4px -14px 0;
+    padding: 0 8px 16px;
+    border-top: 1px solid var(--nib-line);
+    scrollbar-width: thin;
+  }
+  .qh {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 14px 6px 6px;
+    font: 700 14px 'Manrope', sans-serif;
+    min-height: 46px;
+    color: var(--nib-ink);
+  }
+  .qh h3 {
+    margin: 0;
+    font: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  h3.qh {
+    display: block;
+    padding-top: 18px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .qh i {
+    font: italic 400 15px 'Fraunces', serif;
+    color: var(--nib-muted);
+  }
+  .qh > span {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .qlink {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--nib-muted);
+    font: 600 13px 'Manrope', sans-serif;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .qlink:hover {
+    color: var(--nib-ink);
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .qr {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 6px;
+    border-radius: 8px;
+    user-select: none;
+  }
+  .qr:hover,
+  .qr:focus-within {
+    background: var(--nib-glass);
+  }
+  .qr.later {
+    padding-left: 24px;
+  }
+  .qr.later .song {
+    opacity: 0.78;
+  }
+  .qr.qd .grip {
+    cursor: grab;
+  }
+  .song {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nib-ink);
+    text-align: left;
+    cursor: pointer;
+  }
+  .song:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+  .song :global(.pic) {
+    width: 40px;
+    height: 40px;
+    border-radius: 3px;
+    font: 600 16px 'Fraunces', serif;
+    place-items: center;
+    background: color-mix(in srgb, var(--nib-amb) 45%, #2a2420);
+    color: #f3ece1;
+  }
+  .t {
+    min-width: 0;
+  }
+  .name {
+    display: block;
+    font: 600 14px/1.25 'Manrope', sans-serif;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .by {
+    display: block;
+    font-size: 13px;
+    color: var(--nib-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .qx {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--nib-muted);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .qr:hover .qx,
+  .qr:focus-within .qx,
+  .qx:focus-visible {
+    opacity: 1;
+  }
+  .qx:hover {
+    color: var(--nib-ink);
+    background: var(--nib-glass);
+  }
+  .qe {
+    margin: 4px 6px 4px;
+    font-size: 13px;
+    color: var(--nib-muted);
+  }
+  .grip {
+    flex: none;
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    width: 12px;
+    color: var(--nib-muted);
+    font-size: 11px;
+    letter-spacing: -2px;
+  }
+  .qr.lifted {
+    opacity: 0.4;
+  }
+  .qr.over {
+    box-shadow: inset 0 2px 0 var(--nib-brass);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

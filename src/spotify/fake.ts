@@ -1,7 +1,7 @@
-// An in-memory Spotify for tests: a player with a context, a volume, and a page history.
-// It follows Spotify's habits where tests can see them (previous restarts a song after 3 s,
-// the end of a context pauses unless repeat is on, next skips even on repeat-one).
-import type { NowPlaying, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
+// An in-memory Spotify for tests: a player with a context, a queue, a volume, likes, devices, playlists and a page
+// history. It follows Spotify's habits where tests can see them (previous restarts a song after 3 s, the end of a
+// context pauses unless repeat is on, next skips even on repeat-one, queued songs play before the context goes on).
+import type { Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
@@ -10,6 +10,10 @@ export interface FakeSpotify extends SpotifyAdapter {
   pages(): string[];
   /** How many times the Now Playing panel was asked for. */
   panelRequests(): number;
+  /** What a playlist holds (uris). */
+  playlistUris(uri: string): string[];
+  /** What of Spotify's own was opened ('lyrics', 'fullscreen'), in order. */
+  opened(): string[];
 }
 
 export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 180_000): Track {
@@ -26,10 +30,16 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 
 const RESTART_AFTER_MS = 3_000;
 
-export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
+export function createFakeSpotify(opts: { start?: string; catalog?: Track[] } = {}): FakeSpotify {
   let tracks: Track[] = [];
   let index = -1;
-  const state: Omit<NowPlaying, 'track'> = {
+  /** a queued song playing now (the context waits at `index`) */
+  let fromQueue: Track | null = null;
+  let queued: QueueEntry[] = [];
+  let uids = 0;
+  const known = new Map<string, Track>((opts.catalog ?? []).map((t) => [t.uri, t]));
+  const liked = new Set<string>();
+  const state: Omit<NowPlaying, 'track' | 'liked'> = {
     contextUri: null,
     positionMs: 0,
     paused: true,
@@ -40,19 +50,50 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
   };
   const history = [opts.start ?? '/'];
   let panelRequests = 0;
+  const opened: string[] = [];
+  const devices: Device[] = [
+    { id: 'pc', name: 'This computer', type: 'computer', active: true },
+    { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
+  ];
+  const playlists = new Map<string, { name: string; uris: string[] }>([
+    ['spotify:playlist:rainy', { name: 'Rainy days', uris: [] }],
+    ['spotify:playlist:road', { name: 'Road trip', uris: [] }],
+  ]);
 
-  const listeners = { song: new Set<(n: NowPlaying) => void>(), playpause: new Set<(n: NowPlaying) => void>(), nav: new Set<(p: string) => void>() };
+  const listeners = {
+    song: new Set<(n: NowPlaying) => void>(),
+    playpause: new Set<(n: NowPlaying) => void>(),
+    queue: new Set<(q: Queue) => void>(),
+    nav: new Set<(p: string) => void>(),
+  };
   const on = <T>(set: Set<T>, cb: T): Unsubscribe => {
     set.add(cb);
     return () => set.delete(cb);
   };
 
-  const nowPlaying = (): NowPlaying => ({ ...state, track: tracks[index] ?? null });
+  const current = () => fromQueue ?? tracks[index] ?? null;
+  const nowPlaying = (): NowPlaying => {
+    const track = current();
+    return { ...state, track, liked: !!track && liked.has(track.uri) };
+  };
+  const queue = (): Queue => ({
+    queued: queued.map((e) => ({ ...e })),
+    nextFrom: tracks.slice(index + 1).map((track, i) => ({ uid: `ctx-${index + 1 + i}`, track })),
+  });
   const emit = (set: Set<(n: NowPlaying) => void>) => set.forEach((cb) => cb(nowPlaying()));
+  const emitQueue = () => listeners.queue.forEach((cb) => cb(queue()));
   const go = (to: number) => {
     index = to;
+    fromQueue = null;
     state.positionMs = 0;
     emit(listeners.song);
+    emitQueue();
+  };
+  const playQueued = () => {
+    fromQueue = queued.shift()!.track;
+    state.positionMs = 0;
+    emit(listeners.song);
+    emitQueue();
   };
   const setPaused = (paused: boolean) => {
     if (state.paused === paused) return;
@@ -64,38 +105,45 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
     else history.push(path);
     listeners.nav.forEach((cb) => cb(path));
   };
+  const trackOf = (uri: string): Track => known.get(uri) ?? { ...fakeTrack(uri.split(':').pop() ?? uri), uri };
+  const next = () => {
+    if (!tracks.length && !queued.length) return;
+    // Pressing next skips even on repeat-one; Spotify then repeats the whole context.
+    if (state.repeat === 'track') state.repeat = 'context';
+    if (queued.length) return playQueued();
+    if (index < tracks.length - 1) return go(index + 1);
+    if (state.repeat === 'context' && tracks.length) return go(0);
+    state.positionMs = 0;
+    setPaused(true);
+  };
 
   return {
     play(list, contextUri, from = 0) {
       tracks = list;
+      list.forEach((t) => known.set(t.uri, t));
       state.contextUri = contextUri;
       go(from);
       setPaused(false);
     },
     pages: () => [...history],
     panelRequests: () => panelRequests,
+    playlistUris: (uri) => [...(playlists.get(uri)?.uris ?? [])],
+    opened: () => [...opened],
 
     nowPlaying,
     onSongChange: (cb) => on(listeners.song, cb),
     onPlayPause: (cb) => on(listeners.playpause, cb),
 
     togglePlay: () => setPaused(!state.paused),
-    next() {
-      if (!tracks.length) return;
-      // Pressing next skips even on repeat-one; Spotify then repeats the whole context.
-      if (state.repeat === 'track') state.repeat = 'context';
-      if (index < tracks.length - 1) return go(index + 1);
-      if (state.repeat === 'context') return go(0);
-      state.positionMs = 0;
-      setPaused(true);
-    },
+    next,
     previous() {
-      if (!tracks.length) return;
-      if (state.positionMs > RESTART_AFTER_MS || index === 0) return go(index);
-      go(index - 1);
+      if (!current()) return;
+      if (state.positionMs > RESTART_AFTER_MS || (index <= 0 && !fromQueue)) return go(Math.max(index, 0));
+      // (from a queued song, back to the context song before it)
+      go(fromQueue ? index : index - 1);
     },
     seek(ms) {
-      const length = tracks[index]?.durationMs ?? 0;
+      const length = current()?.durationMs ?? 0;
       state.positionMs = Math.min(Math.max(0, ms), length);
     },
     setShuffle(on: boolean) {
@@ -109,6 +157,60 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
     },
     toggleMute() {
       state.muted = !state.muted;
+    },
+    async setLiked(uri, on) {
+      if (on) liked.add(uri);
+      else liked.delete(uri);
+    },
+
+    queue,
+    onQueueChange: (cb) => on(listeners.queue, cb),
+    async addToQueue(uris) {
+      queued = [...queued, ...uris.map((uri) => ({ uid: `q${++uids}`, track: trackOf(uri) }))];
+      emitQueue();
+    },
+    async removeFromQueue(uid) {
+      queued = queued.filter((e) => e.uid !== uid);
+      emitQueue();
+    },
+    async moveInQueue(uid, to) {
+      const from = queued.findIndex((e) => e.uid === uid);
+      if (from < 0) return;
+      const list = [...queued];
+      const [entry] = list.splice(from, 1);
+      list.splice(Math.max(0, Math.min(to, list.length)), 0, entry!);
+      queued = list;
+      emitQueue();
+    },
+    async jumpTo(uid) {
+      const at = queued.findIndex((e) => e.uid === uid);
+      if (at >= 0) {
+        queued = queued.slice(at);
+        return playQueued();
+      }
+      const ctx = /^ctx-(\d+)$/.exec(uid);
+      if (ctx && tracks[Number(ctx[1])]) go(Number(ctx[1]));
+    },
+
+    async devices() {
+      return devices.map((d) => ({ ...d }));
+    },
+    async transferTo(id) {
+      if (!devices.some((d) => d.id === id)) return;
+      for (const d of devices) d.active = d.id === id;
+    },
+    async playlists(): Promise<PlaylistRef[]> {
+      return [...playlists].map(([uri, p]) => ({ uri, name: p.name }));
+    },
+    async addToPlaylist(uri, uris) {
+      playlists.get(uri)?.uris.push(...uris);
+    },
+    openLyrics() {
+      opened.push('lyrics');
+      visit('/lyrics', false);
+    },
+    openFullScreen() {
+      opened.push('fullscreen');
     },
 
     location: () => history[history.length - 1]!,
