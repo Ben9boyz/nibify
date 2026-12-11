@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { columnsOf, dropRow, fitDrop, startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 import type { Album } from '../src/spotify/adapter';
+import { setPlaysSource } from '../src/lib/plays';
 
 describe('fitting the drop-down in a small window', () => {
   const view = { top: 0, height: 600 };
@@ -118,6 +119,57 @@ describe('the drop-down', () => {
     expect(spotify.nowPlaying().track?.name).toBe('Coast');
     expect(spotify.nowPlaying().contextUri).toBe('spotify:playlist:p');
     expect(screen.getByRole('button', { name: 'Play playlist' })).toBeTruthy();
+  });
+
+  it("lays a playlist out as Spotify does: #, Title with its artists, Album, Date added, and the length", async () => {
+    page();
+    const day = 86_400_000;
+    const spotify = createFakeSpotify({
+      playlists: [
+        {
+          uri: 'spotify:playlist:p',
+          name: 'Road Trip',
+          songs: [
+            { ...fakeTrack('Highway', 'spotify:album:hw'), album: { name: 'Long Roads', uri: 'spotify:album:hw' }, addedAt: Date.now() - 3 * day },
+            { ...fakeTrack('Coast'), artists: [{ name: 'Sea Band', uri: 'spotify:artist:sea' }, { name: 'Gull', uri: 'spotify:artist:gull' }], addedAt: Date.UTC(2024, 2, 4, 12) },
+          ],
+        },
+      ],
+    });
+    stop = startDrops(spotify);
+    await fireEvent.click(card('spotify:playlist:p'));
+    await screen.findByText('Highway');
+    const heads = [...document.querySelectorAll('.nib-drop [role="columnheader"]')].map((h) => h.getAttribute('aria-label') ?? h.textContent?.trim());
+    expect(heads).toEqual(['#', 'Title', 'Album', 'Date added', 'Duration']);
+    const coast = screen.getByRole('button', { name: /Coast/ });
+    expect(coast.querySelector('.alb')!.textContent).toBe('Fake Album');
+    expect(coast.querySelector('.t')!.textContent).toContain('Sea Band, Gull');
+    expect(coast.querySelector('.when')!.textContent).toBe('Mar 4, 2024');
+    expect(screen.getByRole('button', { name: /Highway/ }).querySelector('.when')!.textContent).toBe('3 days ago');
+    expect(document.querySelector('.nib-drop .songs')!.classList.contains('table')).toBe(true);
+  });
+
+  it('counts your plays of each song (skips left out), and counts again after a new play', async () => {
+    page();
+    const log = [{ u: 'spotify:track:highway' }, { u: 'spotify:track:highway' }, { u: 'spotify:track:highway', s: true }, { u: 'spotify:track:coast' }];
+    setPlaysSource(async () => log);
+    stop = startDrops(createFakeSpotify({ playlists: [{ uri: 'spotify:playlist:p', name: 'Road Trip', songs: [fakeTrack('Highway'), fakeTrack('Coast'), fakeTrack('Never')] }] }));
+    await fireEvent.click(card('spotify:playlist:p'));
+    await waitFor(() => expect(document.querySelector('.nib-drop [role="columnheader"].pl')?.textContent).toBe('Plays'));
+    const plays = (name: string) => screen.getByRole('button', { name: new RegExp(name) }).querySelector('.pl')!.textContent;
+    expect([plays('Highway'), plays('Coast'), plays('Never')]).toEqual(['2', '1', '']);
+    log.push({ u: 'spotify:track:never' });
+    window.dispatchEvent(new CustomEvent('accueil:stats', { detail: [] }));
+    await waitFor(() => expect(plays('Never')).toBe('1'));
+    setPlaysSource(async () => []);
+  });
+
+  it('leaves Date added out when Spotify gives no dates', async () => {
+    page();
+    stop = startDrops(createFakeSpotify({ playlists: [{ uri: 'spotify:playlist:p', name: 'Road Trip', songs: [fakeTrack('Highway')] }] }));
+    await fireEvent.click(card('spotify:playlist:p'));
+    await screen.findByText('Highway');
+    expect([...document.querySelectorAll('.nib-drop [role="columnheader"]')].map((h) => h.getAttribute('aria-label') ?? h.textContent?.trim())).toEqual(['#', 'Title', 'Album', 'Duration']);
   });
 
   it("opens from a playlist tile too (the My playlists tab's own covers)", async () => {

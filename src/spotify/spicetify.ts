@@ -66,6 +66,15 @@ function safe<T>(read: () => T, fallback: T): T {
   }
 }
 
+/** When a playlist item was added: Spotify gives a Date, a timestamp, an ISO string or { timestamp }, by version. */
+export function addedOf(item: any): { addedAt?: number } {
+  const v = item?.addedAt ?? item?.added_at;
+  const raw = v instanceof Date ? v.getTime() : typeof v === 'object' && v ? Number(v.timestamp ?? v.time) : typeof v === 'string' ? Date.parse(v) : Number(v);
+  if (!Number.isFinite(raw) || raw <= 0) return {};
+  // (seconds, not milliseconds, from some versions)
+  return { addedAt: raw < 1e11 ? raw * 1000 : raw };
+}
+
 export function createSpicetifyAdapter(): SpotifyAdapter {
   const Player = Spicetify.Player;
   const History = Spicetify.Platform.History;
@@ -300,6 +309,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             coverUrl: coverHttps(t.album?.images?.[0]?.url),
             disc: 1,
             n: i + 1,
+            ...addedOf(t),
           })),
       };
     },

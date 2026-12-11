@@ -31,7 +31,7 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 const RESTART_AFTER_MS = 3_000;
 
 export function createFakeSpotify(
-  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: Track[] }[]; stored?: Record<string, string> } = {},
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string> } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
@@ -64,8 +64,12 @@ export function createFakeSpotify(
     ['spotify:playlist:rainy', { name: 'Rainy days', uris: [] }],
     ['spotify:playlist:road', { name: 'Road trip', uris: [] }],
   ]);
+  const added = new Map<string, number>();
   for (const p of opts.playlists ?? []) {
-    p.songs.forEach((t) => known.set(t.uri, t));
+    p.songs.forEach(({ addedAt, ...t }) => {
+      known.set(t.uri, t);
+      if (addedAt !== undefined) added.set(`${p.uri} ${t.uri}`, addedAt);
+    });
     playlists.set(p.uri, { name: p.name, uris: p.songs.map((t) => t.uri) });
   }
 
@@ -221,7 +225,10 @@ export function createFakeSpotify(
     async playlist(uri) {
       const p = playlists.get(uri);
       if (!p) throw new Error(`no playlist ${uri}`);
-      const songs = p.uris.map((u, i) => ({ ...trackOf(u), disc: 1, n: i + 1 }));
+      const songs = p.uris.map((u, i) => {
+        const at = added.get(`${uri} ${u}`);
+        return { ...trackOf(u), disc: 1, n: i + 1, ...(at !== undefined ? { addedAt: at } : {}) };
+      });
       return { uri, name: p.name, artists: [], coverUrl: null, songs };
     },
     async playAlbum(uri, fromSongUri) {

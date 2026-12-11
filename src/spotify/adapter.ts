@@ -63,6 +63,8 @@ export interface PlaylistRef {
 export interface AlbumSong extends Track {
   disc: number;
   n: number;
+  /** in a playlist: when it was added (ms since 1970), where Spotify says */
+  addedAt?: number;
 }
 
 /** An album and its songs (#9's drop-down). */
