@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -174,6 +174,37 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (typeof connect?.transferPlayback === 'function') return void (await connect.transferPlayback(id, {}));
       await web('put', '/me/player', { device_ids: [id] });
     },
+    // #9. Spotify's Web API through CosmosAsync: an album with its songs' disc and number, page by page (50 a page).
+    async album(uri): Promise<Album> {
+      const a = await web('get', `/albums/${uri.split(':').pop()}`);
+      let items: any[] = a?.tracks?.items ?? [];
+      for (let next = a?.tracks?.next; next; ) {
+        const page = await Spicetify.CosmosAsync.get(next);
+        items = items.concat(page?.items ?? []);
+        next = page?.next;
+      }
+      const coverUrl = coverHttps(a?.images?.[0]?.url);
+      const artists = (x: any): Artist[] => (x?.artists ?? []).map((r: any) => ({ name: r.name, uri: r.uri }));
+      return {
+        uri,
+        name: a?.name ?? '',
+        artists: artists(a),
+        coverUrl,
+        songs: items.map((t: any, i: number) => ({
+          uri: t.uri,
+          name: t.name ?? '',
+          artists: artists(t),
+          album: { name: a?.name ?? '', uri },
+          durationMs: t.duration_ms ?? 0,
+          coverUrl,
+          disc: t.disc_number ?? 1,
+          n: t.track_number ?? i + 1,
+        })),
+      };
+    },
+    // (unverified on real Spotify: Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album
+    // at a song)
+    playAlbum: (uri, fromSongUri) => Promise.resolve(Player.playUri(uri, {}, fromSongUri ? { skipTo: { uri: fromSongUri } } : {})).then(() => {}),
     async playlists(): Promise<PlaylistRef[]> {
       const rootlist = Spicetify.Platform?.RootlistAPI;
       if (typeof rootlist?.getContents === 'function') {

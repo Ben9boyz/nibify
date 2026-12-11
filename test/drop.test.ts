@@ -1,0 +1,146 @@
+// #9: clicking an album card in the 2D view opens an iTunes-style drop-down under that card's row.
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { columnsOf, dropRow, startDrops } from '../src/twod/drop';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+import type { Album } from '../src/spotify/adapter';
+
+describe('where the drop-down goes', () => {
+  it.each([
+    // [card index, columns, the grid row it takes (1-based): the one under the card's]
+    [0, 4, 2],
+    [3, 4, 2],
+    [4, 4, 3],
+    [9, 4, 4],
+    [9, 2, 6],
+    [9, 7, 3],
+    [0, 1, 2],
+    [5, 1, 7],
+  ])('card %i of %i columns: row %i', (index, columns, row) => {
+    expect(dropRow(index, columns)).toBe(row);
+  });
+
+  it("counts the grid's columns as the browser lays them out", () => {
+    const g = document.createElement('div');
+    g.style.gridTemplateColumns = '164px 164px 164px';
+    document.body.appendChild(g);
+    expect(columnsOf(g)).toBe(3);
+    g.style.gridTemplateColumns = 'repeat(2, minmax(10px, 1fr)) 30px';
+    expect(columnsOf(g)).toBe(3);
+    g.remove();
+  });
+});
+
+const song = (name: string, n: number, disc = 1) => ({ ...fakeTrack(name, 'spotify:album:double'), n, disc });
+const DOUBLE: Album = {
+  uri: 'spotify:album:double',
+  name: 'Double Album',
+  artists: [{ name: 'The Fakes', uri: 'spotify:artist:fakes' }],
+  coverUrl: null,
+  songs: [song('One', 1), song('Two', 2), song('Three', 1, 2), song('Four', 2, 2)],
+};
+
+function page(cols = 3) {
+  const g = document.createElement('div');
+  g.className = 'acc-grid';
+  g.style.gridTemplateColumns = Array(cols).fill('100px').join(' ');
+  for (const uri of ['spotify:album:a', 'spotify:album:b', 'spotify:album:c', 'spotify:album:double', 'spotify:playlist:p']) {
+    const c = document.createElement('div');
+    c.className = 'acc-card';
+    c.dataset.uri = uri;
+    c.tabIndex = 0; // (as compact's Card, #8)
+    c.innerHTML = '<div class="acc-cover"><button class="acc-play">▶</button></div>';
+    g.appendChild(c);
+  }
+  document.body.appendChild(g);
+  return g;
+}
+const card = (uri: string) => document.querySelector<HTMLElement>(`[data-uri="${uri}"]`)!;
+const drop = () => document.querySelector<HTMLElement>('.nib-drop');
+
+describe('the drop-down', () => {
+  let stop = () => {};
+  afterEach(() => {
+    stop();
+    document.body.innerHTML = '';
+  });
+
+  function begin() {
+    const spotify = createFakeSpotify({ albums: [DOUBLE] });
+    stop = startDrops(spotify);
+    return spotify;
+  }
+
+  it("opens under the clicked album's row, instead of the album page, with its songs by disc", async () => {
+    page(3);
+    const spotify = begin();
+    await fireEvent.click(card('spotify:album:double'));
+    expect(spotify.location()).not.toContain('album');
+    expect(drop()!.style.gridRow).toBe('3');
+    await screen.findByText('Disc 2');
+    expect(screen.getByText('Disc 1')).toBeTruthy();
+    expect(screen.getByText('Four')).toBeTruthy();
+  });
+
+  it('leaves playlists, ▶ and modified clicks alone', async () => {
+    page();
+    begin();
+    await fireEvent.click(card('spotify:playlist:p'));
+    await fireEvent.click(card('spotify:album:a').querySelector('.acc-play')!);
+    await fireEvent.click(card('spotify:album:b'), { ctrlKey: true });
+    expect(drop()).toBeNull();
+  });
+
+  it('is one at a time: another album swaps it, the same one closes it', async () => {
+    page();
+    begin();
+    await fireEvent.click(card('spotify:album:a'));
+    await fireEvent.click(card('spotify:album:double'));
+    expect(document.querySelectorAll('.nib-drop')).toHaveLength(1);
+    await screen.findByText('Disc 2');
+    await fireEvent.click(card('spotify:album:double'));
+    expect(drop()).toBeNull();
+  });
+
+  it('closes with Esc and with ×, and hands the focus back to the card', async () => {
+    page();
+    begin();
+    await fireEvent.click(card('spotify:album:double'));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drop()).toBeNull();
+    expect(document.activeElement).toBe(card('spotify:album:double'));
+    await fireEvent.click(card('spotify:album:double'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(drop()).toBeNull();
+  });
+
+  it('opens from the keyboard too (Enter on a card)', async () => {
+    page();
+    begin();
+    await fireEvent.keyDown(card('spotify:album:double'), { key: 'Enter' });
+    expect(drop()).not.toBeNull();
+  });
+
+  it('plays the album, or from a song, and marks the playing song', async () => {
+    page();
+    const spotify = begin();
+    await fireEvent.click(card('spotify:album:double'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Play album' }));
+    expect(spotify.nowPlaying().track?.name).toBe('One');
+    await fireEvent.click(screen.getByRole('button', { name: /Three/ }));
+    expect(spotify.nowPlaying().track?.name).toBe('Three');
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:album:double');
+    await waitFor(() => expect(screen.getByRole('button', { name: /Three/ }).getAttribute('aria-current')).toBe('true'));
+  });
+
+  it('moves to the right row when the columns change', async () => {
+    const g = page(3);
+    begin();
+    await fireEvent.click(card('spotify:album:double'));
+    g.style.gridTemplateColumns = '100px 100px';
+    window.dispatchEvent(new Event('resize'));
+    expect(drop()!.style.gridRow).toBe('3');
+    g.style.gridTemplateColumns = '100px 100px 100px 100px';
+    window.dispatchEvent(new Event('resize'));
+    expect(drop()!.style.gridRow).toBe('2');
+  });
+});

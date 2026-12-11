@@ -1,7 +1,7 @@
 // An in-memory Spotify for tests: a player with a context, a queue, a volume, likes, devices, playlists and a page
 // history. It follows Spotify's habits where tests can see them (previous restarts a song after 3 s, the end of a
 // context pauses unless repeat is on, next skips even on repeat-one, queued songs play before the context goes on).
-import type { Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
+import type { Album, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
@@ -30,7 +30,8 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 
 const RESTART_AFTER_MS = 3_000;
 
-export function createFakeSpotify(opts: { start?: string; catalog?: Track[] } = {}): FakeSpotify {
+export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; albums?: Album[] } = {}): FakeSpotify {
+  const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
   let tracks: Track[] = [];
   let index = -1;
   /** a queued song playing now (the context waits at `index`) */
@@ -105,6 +106,7 @@ export function createFakeSpotify(opts: { start?: string; catalog?: Track[] } = 
     else history.push(path);
     listeners.nav.forEach((cb) => cb(path));
   };
+  const knownTracks = () => known.values();
   const trackOf = (uri: string): Track => known.get(uri) ?? { ...fakeTrack(uri.split(':').pop() ?? uri), uri };
   const next = () => {
     if (!tracks.length && !queued.length) return;
@@ -198,6 +200,19 @@ export function createFakeSpotify(opts: { start?: string; catalog?: Track[] } = 
     async transferTo(id) {
       if (!devices.some((d) => d.id === id)) return;
       for (const d of devices) d.active = d.id === id;
+    },
+    async album(uri) {
+      const known = albums.get(uri);
+      if (known) return known;
+      // (else the album's songs among those it has played, in that order, on one disc)
+      const songs = [...knownTracks()].filter((t) => t.album.uri === uri).map((t, i) => ({ ...t, disc: 1, n: i + 1 }));
+      if (!songs.length) throw new Error(`no album ${uri}`);
+      return { uri, name: songs[0]!.album.name, artists: songs[0]!.artists, coverUrl: songs[0]!.coverUrl, songs };
+    },
+    async playAlbum(uri, fromSongUri) {
+      const album = await this.album(uri);
+      const ordered = [...album.songs].sort((a, b) => a.disc - b.disc || a.n - b.n);
+      this.play(ordered, uri, Math.max(0, ordered.findIndex((t) => t.uri === fromSongUri)));
     },
     async playlists(): Promise<PlaylistRef[]> {
       return [...playlists].map(([uri, p]) => ({ uri, name: p.name }));

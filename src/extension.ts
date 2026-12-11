@@ -4,6 +4,7 @@ import fonts from './theme/fonts.css?inline';
 import { ownHome } from './home';
 import { startRoom } from './lib/room.svelte';
 import { dressCards } from './twod/cards';
+import { startDrops } from './twod/drop';
 import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { keepInRightPanel } from './spotify/panel';
@@ -37,6 +38,8 @@ whenReady(() => {
   const cards = dressCards({ playing: playingUris });
   spotify.onSongChange(() => cards.refresh());
   setInterval(() => cards.refresh(), 1000);
+  // a click on an album card opens its songs under its row (#9)
+  startDrops(spotify);
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });

@@ -301,7 +301,8 @@ body.nibify .acc-page .acc-card {
 }
 body.nibify .acc-page .acc-card:hover,
 body.nibify .acc-page .acc-card:focus-visible,
-body.nibify .acc-page .acc-card.nib-playing {
+body.nibify .acc-page .acc-card.nib-playing,
+body.nibify .acc-page .acc-card[aria-expanded='true'] {
   z-index: 2;
   transform: rotate(0deg) translateY(-6px);
 }
