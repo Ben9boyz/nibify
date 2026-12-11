@@ -1019,14 +1019,33 @@ function withMenu(uri, el, extra = {}) {
   let menu = null;
   if (dispatcher) menu = h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } });
   else if (RC[FALLBACK_MENUS[type]]) menu = h(RC[FALLBACK_MENUS[type]], { uri });
-  // nibify: a playlist without the native dispatcher gets Spotify's own playlist menu, found as Spicetify finds its
-  // menus (Spicetify's own PlaylistMenu is the add-to-playlist button); that button only when it can't be found
+  // nibify: a playlist without the native dispatcher: Spotify's own right-click on its row in Your Library, when
+  // Spotify has that row drawn (hidden, but there); else Spotify's own playlist menu (Spicetify's PlaylistMenu is
+  // the add-to-playlist button, no menu at all), guarded, so a menu that can't draw is no menu rather than a crash
   else if (type === "playlist") {
-    const own = window.AccueilCore?.findTypeMenu?.("playlist");
-    if (own) menu = h(own, { uri });
-    else if (RC.PlaylistMenu) menu = h(RC.PlaylistMenu, { uri });
+    const own = !badMenus.has("playlist") && window.AccueilCore?.findTypeMenu?.("playlist");
+    if (own) menu = h(MenuGuard, { kind: "playlist" }, h(own, { uri }));
+    el = React.cloneElement(el, { onContextMenuCapture: (e) => nativeRightClick(uri, e) });
   }
   return menu ? h(RC.RightClickMenu, { trigger: "right-click", menu }, el) : el;
+}
+
+// nibify: Spotify's own row for `uri` in Your Library, right-clicked where `e` was: Spotify's own menu, as Spotify opens it
+function nativeRightClick(uri, e) {
+  const row = [...document.querySelectorAll(`[aria-labelledby*="listrow-title-${CSS.escape(uri)}"]`)].find((r) => !r.closest(".Root__main-view"));
+  if (!row) return;
+  e.preventDefault();
+  e.stopPropagation();
+  row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 2 }));
+}
+
+// nibify: a menu that throws as it draws shows nothing (and isn't tried again) instead of taking the page down
+const badMenus = new Set();
+class MenuGuard extends React.Component {
+  constructor(props) { super(props); this.state = { failed: false }; }
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { badMenus.add(this.props.kind); console.warn(`[accueil] menu ${this.props.kind} :`, error); }
+  render() { return this.state.failed ? null : this.props.children; }
 }
 
 // nibify: Spotify's menu for Nibify's own rows (the album and playlist drop-downs, src/lib/menu.ts). Nibify asks
