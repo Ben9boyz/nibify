@@ -12,6 +12,13 @@ export function spicetifyReady(): boolean {
   return !!(s?.Player?.addEventListener && s.Platform?.History);
 }
 
+/** Spotify hands covers over as `spotify:image:<id>`; images and canvases need the https form. */
+export function coverHttps(uri: string | null | undefined): string | null {
+  if (!uri) return null;
+  const id = /^spotify:image:([0-9a-f]+)$/i.exec(uri)?.[1];
+  return id ? `https://i.scdn.co/image/${id}` : uri;
+}
+
 function toTrack(item: any): Track | null {
   if (!item?.uri) return null;
   const meta = item.metadata ?? {};
@@ -21,7 +28,7 @@ function toTrack(item: any): Track | null {
     artists: (item.artists ?? []).map((a: any) => ({ name: a.name, uri: a.uri })),
     album: { name: item.album?.name ?? meta.album_title ?? '', uri: item.album?.uri ?? meta.album_uri ?? '' },
     durationMs: item.duration?.milliseconds ?? Number(meta.duration ?? 0),
-    coverUrl: meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url ?? null,
+    coverUrl: coverHttps(meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url),
   };
 }
 

@@ -8,8 +8,9 @@ function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
-// Code that reaches for the global: `Spicetify.x`, `Spicetify?.x`, `globalThis.Spicetify`. Comments don't count.
-const TOUCHES = /\bSpicetify\s*\??\.|\.Spicetify\b|\[['"]Spicetify['"]\]/;
+// Any use of the global in code (`Spicetify.x`, `const { Player } = Spicetify`, `globalThis['Spicetify']`).
+// Comments don't count.
+const TOUCHES = /\bSpicetify\b/;
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|\/\/.*$/gm, '');
 
 it('nothing but the adapter talks to Spicetify', () => {

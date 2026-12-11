@@ -1,6 +1,6 @@
 // An in-memory Spotify for tests: a player with a context, a volume, and a page history.
 // It follows Spotify's habits where tests can see them (previous restarts a song after 3 s,
-// the end of a context pauses unless repeat is on).
+// the end of a context pauses unless repeat is on, next skips even on repeat-one).
 import type { NowPlaying, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
@@ -78,7 +78,8 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
     togglePlay: () => setPaused(!state.paused),
     next() {
       if (!tracks.length) return;
-      if (state.repeat === 'track') return go(index);
+      // Pressing next skips even on repeat-one; Spotify then repeats the whole context.
+      if (state.repeat === 'track') state.repeat = 'context';
       if (index < tracks.length - 1) return go(index + 1);
       if (state.repeat === 'context') return go(0);
       state.positionMs = 0;

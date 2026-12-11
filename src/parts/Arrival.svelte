@@ -33,8 +33,8 @@
     gap: 10px;
     padding: 8px 16px 8px 8px;
     border-radius: 999px;
-    background: var(--nib-surface, rgba(20, 20, 20, 0.92));
-    color: var(--nib-ink, #f4efe6);
+    background: var(--nib-surface);
+    color: var(--nib-ink);
     font: 600 13px/1 system-ui, sans-serif;
     letter-spacing: 0.02em;
     pointer-events: none;

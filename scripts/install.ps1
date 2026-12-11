@@ -56,12 +56,13 @@ foreach ($ext in 'nibify.js', 'accueil-core.js', 'lecture-core.js') {
   if ($exts -notmatch [regex]::Escape($ext)) { spicetify config extensions $ext | Out-Null }
 }
 
-# spicetify-compact's xpui patch: library rows 64 -> 48 px. Added once; uninstall removes it.
+# spicetify-compact's xpui patch: library rows 64 -> 48 px. Added once and tagged, so uninstall removes only ours.
 $ini = Join-Path $cfg 'config-xpui.ini'
 $text = [IO.File]::ReadAllText($ini)
 if ($text -notmatch 'xpui-routes-your-library-x\.js_find_0') {
   $patch = @(
     '[Patch]',
+    '; nibify: the two lines below (spicetify-compact row patch); uninstall removes them',
     'xpui-routes-your-library-x.js_find_0 = (LIST_DEFAULT\|\|\w+)\?64:32',
     'xpui-routes-your-library-x.js_repl_0 = ${1}?48:32'
   ) -join "`r`n"
@@ -86,6 +87,11 @@ if ($backupVersion -and $spotifyVersion -and $backupVersion.StartsWith($spotifyV
   spicetify apply
 } else {
   "y`ny`ny" | spicetify backup apply
+  # A backup of the old Spotify can block the new one: Spicetify's fix is restore, backup, apply.
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host '-> Backup refused; trying restore, backup, apply' -ForegroundColor Yellow
+    "y`ny`ny" | spicetify restore backup apply
+  }
 }
 if ($LASTEXITCODE -ne 0) { throw 'spicetify could not apply (see above). Close Spotify and re-run.' }
 

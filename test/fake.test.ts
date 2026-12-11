@@ -35,6 +35,14 @@ describe('the fake Spotify', () => {
     expect(spotify.nowPlaying().track!.name).toBe('One');
   });
 
+  it('skips on next even when repeating one song, and then repeats the context', () => {
+    const spotify = createFakeSpotify();
+    spotify.play(album, 'spotify:album:a', 0);
+    spotify.setRepeat('track');
+    spotify.next();
+    expect(spotify.nowPlaying()).toMatchObject({ track: { name: 'Two' }, repeat: 'context' });
+  });
+
   it('pauses, resumes and mutes, and tells listeners about play/pause', () => {
     const spotify = createFakeSpotify();
     spotify.play(album, 'spotify:album:a');

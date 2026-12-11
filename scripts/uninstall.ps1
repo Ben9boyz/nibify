@@ -15,10 +15,11 @@ spicetify config custom_apps accueil- custom_apps lecture- custom_apps cd-shelf-
 $empty = if ($PSVersionTable.PSVersion -ge [version]'7.3') { '' } else { '""' }
 spicetify config current_theme $empty | Out-Null
 
-# Drop spicetify-compact's xpui patch lines (the [Patch] section itself stays).
+# Drop the xpui patch lines the installer added: only when its '; nibify:' tag is there, so a patch
+# that was in place before Nibify stays. The [Patch] section itself stays.
 $ini = Join-Path $cfg 'config-xpui.ini'
-if (Test-Path $ini) {
-  $lines = [IO.File]::ReadAllLines($ini) | Where-Object { $_ -notmatch '^xpui-routes-your-library-x\.js_(find|repl)_0\s*=' }
+if ((Test-Path $ini) -and ((Get-Content $ini) -match '^; nibify:')) {
+  $lines = [IO.File]::ReadAllLines($ini) | Where-Object { $_ -notmatch '^(; nibify:|xpui-routes-your-library-x\.js_(find|repl)_0\s*=)' }
   [IO.File]::WriteAllLines($ini, $lines)
 }
 
