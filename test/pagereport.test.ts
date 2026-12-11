@@ -16,6 +16,11 @@ describe('the page report', () => {
     expect(report).toContain('blur no');
     expect(report).not.toContain('secret-path');
   });
+  it("reads a header picture given as a spotify: address from its https form", () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view" data-nib-own="playlist"><div class="main-view-container"><div data-testid="playlist-image"><img src="spotify:image:ab67aa"></div></div></div>';
+    expect(pageReport(createFakeSpotify({ start: '/playlist/p' }))).toContain('header picture i.scdn.co');
+  });
   it('says nothing of it elsewhere', () => {
     document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"></div></div>';
     expect(pageReport(createFakeSpotify({ start: '/search' }))).not.toContain('own picture:');

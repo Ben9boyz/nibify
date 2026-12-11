@@ -107,6 +107,8 @@ export function pageReport(spotify: SpotifyAdapter): string {
 
 const hostOf = (url: string | null): string => {
   if (!url) return 'none';
+  // (a spotify: address says only which kind it is)
+  if (url.startsWith('spotify:')) return url.split(':').slice(0, 2).join(':');
   try {
     return new URL(url).host || url.split(':')[0]!;
   } catch {

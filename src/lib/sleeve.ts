@@ -11,6 +11,7 @@ import { keepInside } from '../spotify/keep';
 import { HOME_LANDED, LANDING, holdPage } from './fly';
 import { VIEW_PATHS } from '../home';
 import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
+import { coverHttps } from './imageUrl';
 
 /** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
@@ -24,6 +25,11 @@ const ARTIST_HEADER = ['.under-main-view [style*="background-image"]', '[data-te
 /** the open page's header picture, once it has loaded (null before): an artist's photo across the top, else the
  *  cover (an album's, a playlist's, or an artist's round picture when there's no photo) */
 export function headerImage(): string | null {
+  const found = headerSrc();
+  // (Spotify's header gives a playlist's picture as a spotify: address, which can't be loaded as it is)
+  return found && coverHttps(found);
+}
+function headerSrc(): string | null {
   for (const sel of ARTIST_HEADER) {
     const el = [...document.querySelectorAll<HTMLElement>(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still'));
     const url = el && (el.style.backgroundImage || getComputedStyle(el).backgroundImage).match(/url\(["']?([^"')]+)["']?\)/)?.[1];
@@ -92,7 +98,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     if (dressed && (dressed.spot !== spot || !dressed.host.isConnected)) undress();
     if (!spot || dressed) return;
     const img = spot.querySelector('img') ?? (cover as HTMLImageElement | null);
-    const image = img?.currentSrc || img?.getAttribute('src') || null;
+    const image = coverHttps(img?.currentSrc || img?.getAttribute('src'));
     const title = document.querySelector(`.Root__main-view :is(${LANDING.name.join(', ')})`)?.textContent?.trim() ?? '';
     const host = document.createElement('span');
     host.className = 'nib-page-sleeve';

@@ -1,5 +1,6 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
 import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
+import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -12,12 +13,8 @@ export function spicetifyReady(): boolean {
   return !!(s?.Player?.addEventListener && s.Platform?.History);
 }
 
-/** Spotify hands covers over as `spotify:image:<id>`; images and canvases need the https form. */
-export function coverHttps(uri: string | null | undefined): string | null {
-  if (!uri) return null;
-  const id = /^spotify:image:([0-9a-f]+)$/i.exec(uri)?.[1];
-  return id ? `https://i.scdn.co/image/${id}` : uri;
-}
+/** (Spotify hands covers over as spotify: addresses; src/lib/imageUrl.ts gives their https form) */
+export { coverHttps };
 
 function toTrack(item: any): Track | null {
   if (!item?.uri) return null;
