@@ -124,3 +124,6 @@ const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
   x.click();
   setTimeout(() => (real().innerHTML = gridHtml), 350);
 };
+// the page report (Option-right-click in the sleeve), on whatever the stand-in shows
+import { pageReport } from '../../src/lib/pagereport';
+(window as any).__report = () => pageReport(spotify);

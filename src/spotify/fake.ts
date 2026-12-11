@@ -4,6 +4,8 @@
 import type { Album, ArtistInfo, Lyrics, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
+  /** what was put on the clipboard, in order */
+  copied: string[];
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
   play(tracks: Track[], contextUri: string | null, index?: number): void;
   /** Every history entry, oldest first. */
@@ -34,6 +36,7 @@ export function createFakeSpotify(
   opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'> } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
+  const copied: string[] = [];
   const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
   let tracks: Track[] = [];
   let index = -1;
@@ -267,6 +270,11 @@ export function createFakeSpotify(
       panelRequests++;
     },
 
+    version: () => 'fake',
+    copied,
+    async copy(text) {
+      copied.push(text);
+    },
     stored: (key) => storage.get(key) ?? null,
     store(key, value) {
       storage.set(key, value);
