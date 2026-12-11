@@ -388,6 +388,22 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         contexts: Object.fromEntries(CONTEXTS.map(([k, read]) => [k, safe(read, null) ?? null])),
       };
     },
+    panelReport() {
+      // every method an object offers, its prototypes' too (Spotify's APIs are classes)
+      const ways = (o: any): string[] => {
+        const names = new Set<string>();
+        for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) if (k !== 'constructor' && safe(() => typeof o[k] === 'function', false)) names.add(k);
+        return [...names].sort();
+      };
+      const api = Spicetify.Platform?.PanelAPI;
+      const panel = (Spicetify as any).Panel;
+      const state = (o: any) => safe(() => JSON.parse(JSON.stringify(o ?? null, (_k, v) => (typeof v === 'object' && v && Object.keys(v).length > 30 ? '[big]' : v))), '?');
+      return {
+        reservedIds: safe(() => Spicetify._reservedPanelIds ?? null, null),
+        panelAPI: api ? { ways: ways(api), state: state(safe(() => api.getState?.() ?? api.state ?? api._state, null)) } : null,
+        spicetifyPanel: panel ? { keys: Object.keys(panel).sort(), current: state(safe(() => panel.currentPanel, null)) } : null,
+      };
+    },
     // Spotify's own skips and seeks go through PlayerAPI.skipToNext, skipToPrevious and seekTo (Player.next and the
     // rest too): wrapped as play is, and put on again likewise.
     guardSkips(allow) {

@@ -235,6 +235,9 @@ export function createFakeSpotify(
     playReport() {
       return { fake: true, guards: guards.size };
     },
+    panelReport() {
+      return { fake: true };
+    },
     playingOn() {
       const d = devices.find((x) => x.active);
       return d && d.id !== 'pc' ? { ...d } : null;

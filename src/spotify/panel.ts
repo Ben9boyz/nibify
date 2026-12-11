@@ -53,14 +53,87 @@ export function friendsShown(): boolean {
   return false;
 }
 
+/** Spotify's Friend Activity button, in its top bar: found by what it says it is (label, test id), in any language
+ *  nibify knows */
+const FRIENDS_BUTTON = /friend|buddy|venneaktivitet/i;
+export function isFriendsButton(el: Element | null): el is HTMLElement {
+  const b = el?.closest?.('button, [role="button"]');
+  if (!b || b.closest('#nibify-sidebar, .Root__main-view, .Root__right-sidebar')) return false;
+  return FRIENDS_BUTTON.test(`${b.getAttribute('aria-label') ?? ''} ${b.getAttribute('data-testid') ?? ''} ${b.getAttribute('title') ?? ''}`);
+}
+
+/** What the right panel holds, for the Friend Activity report: each of Spotify's parts in it, by what it says it is
+ *  (tag, test id, role, label, its headings), and the top bar's Friend Activity buttons. No names of friends. */
+export function panelReport(): Record<string, unknown> {
+  const panel = document.querySelector(RIGHT_PANEL);
+  const describe = (el: Element) => ({
+    tag: el.tagName.toLowerCase(),
+    testid: el.getAttribute('data-testid'),
+    role: el.getAttribute('role'),
+    label: el.getAttribute('aria-label'),
+    classes: el.classList.length,
+    children: el.children.length,
+  });
+  return {
+    panel: panel
+      ? {
+          open: [...panel.children].some((c) => c.id !== 'nibify-sidebar'),
+          parts: [...panel.children].filter((c) => c.id !== 'nibify-sidebar').map((c) => ({
+            ...describe(c),
+            headings: [...c.querySelectorAll('h1, h2, h3')].slice(0, 6).map((h) => h.textContent?.trim().slice(0, 40)),
+            labelled: [...c.querySelectorAll('[aria-label]')].slice(0, 12).map((e) => e.getAttribute('aria-label')!.slice(0, 40)),
+            testids: [...new Set([...c.querySelectorAll('[data-testid]')].map((e) => e.getAttribute('data-testid')))].slice(0, 20),
+          })),
+        }
+      : null,
+    friendsButtons: [...document.querySelectorAll('button, [role="button"]')].filter(isFriendsButton).map((b) => ({ ...describe(b), pressed: b.getAttribute('aria-pressed'), expanded: b.getAttribute('aria-expanded') })),
+    friendsShown: friendsShown(),
+    stepAside: document.body.classList.contains('nib-friends'),
+  };
+}
+
 /** While Spotify shows its Friend Activity in the right panel (its top bar's button), the Nibify sidebar steps aside
- *  (the body class nib-friends; the look is in nibify.css); pressed again, or closed, the sidebar is back. */
-export function letFriendsShow({ everyMs = 400 } = {}): Unsubscribe {
-  const check = () => document.body.classList.toggle('nib-friends', friendsShown());
+ *  (the body class nib-friends; the look is in nibify.css); pressed again, or closed, the sidebar is back.
+ *  It steps aside as the button is pressed, not only once Spotify's panel is seen to say "Friend Activity" (the
+ *  owner's Spotify may call it otherwise): a press turns it on, the next press off, and it's off again when Spotify's
+ *  panel closes or once it shows its Now Playing again. Option-click on the button calls `report` instead (for the
+ *  owner to paste back) and leaves Spotify alone. */
+export function letFriendsShow({ everyMs = 400, report }: { everyMs?: number; report?: () => void } = {}): Unsubscribe {
+  let pressed = false;
+  // what the panel held as the button was pressed: once it holds something else, Spotify has shown its Friend Activity
+  let before: Element[] | null = null;
+  let changed = false;
+  const parts = () => [...(document.querySelector(RIGHT_PANEL)?.children ?? [])].filter((c) => c.id !== 'nibify-sidebar');
+  const check = () => {
+    const now = parts();
+    if (pressed && !now.length) pressed = false;
+    if (pressed && before) {
+      const differs = now.length !== before.length || now.some((c, i) => c !== before![i]);
+      if (differs) changed = true;
+      // (back to what it held: Spotify went back to its Now Playing)
+      else if (changed) pressed = false;
+    }
+    document.body.classList.toggle('nib-friends', pressed || friendsShown());
+  };
+  const click = (e: MouseEvent) => {
+    if (!isFriendsButton(e.target as Element)) return;
+    if (e.altKey && report) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      report();
+      return;
+    }
+    pressed = !pressed && !friendsShown();
+    before = pressed ? parts() : null;
+    changed = false;
+    check();
+  };
+  document.addEventListener('click', click, true);
   check();
   const timer = setInterval(check, everyMs);
   return () => {
     clearInterval(timer);
+    document.removeEventListener('click', click, true);
     document.body.classList.remove('nib-friends');
   };
 }

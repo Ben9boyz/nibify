@@ -93,4 +93,63 @@ describe("Spotify's Friend Activity", () => {
     vi.useRealTimers();
     document.body.innerHTML = '';
   });
+
+  it("steps aside as its button is pressed, whatever Spotify's panel calls itself, and back on the next press", async () => {
+    const { letFriendsShow } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Friend Activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv">Now playing</div></div>';
+    vi.useFakeTimers();
+    const stop = letFriendsShow({ everyMs: 100 });
+    const on = () => document.body.classList.contains('nib-friends');
+    document.getElementById('f')!.click();
+    expect(on()).toBe(true);
+    // Spotify swaps in its own panel (named nothing nibify knows)
+    document.querySelector('.npv')!.replaceWith(Object.assign(document.createElement('div'), { className: 'buddy' }));
+    vi.advanceTimersByTime(150);
+    expect(on()).toBe(true);
+    document.getElementById('f')!.click();
+    expect(on()).toBe(false);
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('steps back when Spotify closes the panel or goes back to its Now Playing', async () => {
+    const { letFriendsShow } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button data-testid="friend-activity-button" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv"></div></div>';
+    vi.useFakeTimers();
+    const stop = letFriendsShow({ everyMs: 100 });
+    const on = () => document.body.classList.contains('nib-friends');
+    const panel = document.querySelector('.Root__right-sidebar')!;
+    const npv = document.querySelector('.npv')!;
+    document.getElementById('f')!.click();
+    npv.replaceWith(Object.assign(document.createElement('div'), { className: 'buddy' }));
+    vi.advanceTimersByTime(150);
+    panel.querySelector('.buddy')!.replaceWith(npv);
+    vi.advanceTimersByTime(150);
+    expect(on()).toBe(false);
+    document.getElementById('f')!.click();
+    expect(on()).toBe(true);
+    npv.remove();
+    vi.advanceTimersByTime(150);
+    expect(on()).toBe(false);
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('Option-click on its button copies the report instead, and leaves Spotify alone', async () => {
+    const { letFriendsShow, panelReport } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Friend Activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><aside data-testid="npv" aria-label="Now playing view"><h2>Now playing</h2></aside></div>';
+    const report = vi.fn();
+    const spotifyHeard = vi.fn();
+    document.getElementById('f')!.addEventListener('click', spotifyHeard);
+    const stop = letFriendsShow({ report });
+    document.getElementById('f')!.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+    expect(report).toHaveBeenCalledOnce();
+    expect(spotifyHeard).not.toHaveBeenCalled();
+    expect(document.body.classList.contains('nib-friends')).toBe(false);
+    const r = panelReport() as any;
+    expect(r.panel.parts[0]).toMatchObject({ tag: 'aside', testid: 'npv', label: 'Now playing view', headings: ['Now playing'] });
+    expect(r.friendsButtons).toHaveLength(1);
+    stop();
+    document.body.innerHTML = '';
+  });
 });

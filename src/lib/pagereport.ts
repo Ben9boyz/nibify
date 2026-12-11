@@ -102,7 +102,7 @@ export function pageReport(spotify: SpotifyAdapter): string {
   return out.join('\n').slice(0, 12000);
 }
 
-function toast(text: string): void {
+export function toast(text: string): void {
   const t = document.createElement('div');
   t.textContent = text;
   Object.assign(t.style, { position: 'fixed', left: '50%', bottom: '96px', transform: 'translateX(-50%)', zIndex: '2147483647', background: '#f3d27a', color: '#1a1410', font: '600 14px/1.4 system-ui, sans-serif', padding: '12px 18px', borderRadius: '10px', boxShadow: '0 12px 30px rgba(0,0,0,.45)', maxWidth: '80vw', pointerEvents: 'none' });

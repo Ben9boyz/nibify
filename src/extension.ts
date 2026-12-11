@@ -11,7 +11,8 @@ import { startLegible } from './lib/legible';
 import { startPageReport } from './lib/pagereport';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
-import { letFriendsShow } from './spotify/panel';
+import { letFriendsShow, panelReport } from './spotify/panel';
+import { toast } from './lib/pagereport';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -75,7 +76,19 @@ whenReady(() => {
   whenLocked(() => settings.lockFullScreen && openFullScreen());
   startSheet();
   // Spotify's Friend Activity shows in the right panel when its button is pressed: the sidebar steps aside
-  letFriendsShow();
+  // (Option-click on its button copies a report of the right panel, for when it still does nothing)
+  letFriendsShow({
+    report: () => {
+      const text = JSON.stringify({ friendsReport: 1, spotify: spotify.version(), dom: panelReport(), spotifySays: spotify.panelReport() }, null, 1);
+      spotify.copy(text).then(
+        () => toast('nibify: Friend Activity report copied — paste it to Claude (⌘V).'),
+        () => {
+          console.log(text);
+          toast("nibify: the report couldn't be copied. It's in the console (DevTools).");
+        },
+      );
+    },
+  });
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   startSettingsButton(spotify);
 });
