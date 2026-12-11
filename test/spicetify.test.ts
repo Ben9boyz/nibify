@@ -174,4 +174,42 @@ describe('the Spicetify adapter', () => {
     await spotify.playAlbum('spotify:album:dbl', 'spotify:track:2');
     expect(calls).toContainEqual(['playUri', 'spotify:album:dbl', {}, { skipTo: { uri: 'spotify:track:2' } }]);
   });
+
+  it("reads an album through Spotify's own GraphQL first (getAlbum), its discs from the album when songs don't say", async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    const track = (uri: string, name: string, n: number, extra = {}) => ({ uid: uri, track: { uri, name, trackNumber: n, duration: { totalMilliseconds: 1000 * n }, artists: { items: [{ uri: 'spotify:artist:b', profile: { name: 'Band' } }] }, ...extra } });
+    const asked: unknown[] = [];
+    s.GraphQL = {
+      Definitions: { getAlbum: { name: 'getAlbum' } },
+      Request: async (def: unknown, vars: any) => {
+        asked.push([def, vars.uri, vars.offset]);
+        return {
+          data: {
+            albumUnion: {
+              name: 'Loveworm',
+              artists: { items: [{ uri: 'spotify:artist:b', profile: { name: 'beabadoobee' } }] },
+              coverArt: { sources: [{ url: 'https://i.scdn.co/image/small', width: 64 }, { url: 'https://i.scdn.co/image/big', width: 640 }] },
+              discs: { items: [{ number: 1, tracks: { totalCount: 2 } }, { number: 2, tracks: { totalCount: 1 } }] },
+              tracksV2: { totalCount: 3, items: [track('spotify:track:1', 'One', 1), track('spotify:track:2', 'Two', 2), track('spotify:track:3', 'Three', 1)] },
+            },
+          },
+        };
+      },
+    };
+    s.CosmosAsync = { get: async () => ({}) };
+    const album = await createSpicetifyAdapter().album('spotify:album:lw');
+    expect(asked[0]).toEqual([{ name: 'getAlbum' }, 'spotify:album:lw', 0]);
+    expect(album.name).toBe('Loveworm');
+    expect(album.coverUrl).toBe('https://i.scdn.co/image/big');
+    expect(album.artists[0]!.name).toBe('beabadoobee');
+    expect(album.songs.map((t) => [t.name, t.disc, t.n, t.durationMs])).toEqual([['One', 1, 1, 1000], ['Two', 1, 2, 2000], ['Three', 2, 1, 1000]]);
+  });
+
+  it('an album that comes back empty is a failure, not "0 songs"', async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };
+    await expect(createSpicetifyAdapter().album('spotify:album:x')).rejects.toThrow();
+  });
 });

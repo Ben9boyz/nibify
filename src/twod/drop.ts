@@ -2,7 +2,8 @@
 // album's songs under that card's grid row instead of the album page; one at a time; × or Esc closes it.
 // It's placed by CSS grid itself: the drop-down is the grid's last child, given the row under the card's
 // (`grid-row`) and every column, so the rows after it flow down around it. The row is worked out from the grid's
-// live column count, again whenever the window or the grid changes size.
+// live column count, again whenever the window or the grid changes size. In a small window the page scrolls so the
+// drop-down shows, as tall as the view at most (its songs then scroll inside it), and scrolls back when it closes.
 import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
@@ -48,6 +49,39 @@ export function columnsOf(grid: HTMLElement): number {
   return Math.max(1, count);
 }
 
+const GAP = 16;
+const MIN_HEIGHT = 240;
+
+/** In a small window: how far to scroll the page so the drop-down shows (0: it already does), and how tall it may be
+ *  (the whole view, less a gap at each end; then its songs scroll inside it). `drop` and `view` are on screen. */
+export function fitDrop(drop: { top: number; height: number }, view: { top: number; height: number }): { scroll: number; maxHeight: number } {
+  const maxHeight = Math.max(MIN_HEIGHT, view.height - 2 * GAP);
+  const height = Math.min(drop.height, maxHeight);
+  const over = drop.top + height - (view.top + view.height - GAP);
+  if (over <= 0) return { scroll: 0, maxHeight };
+  // just far enough to show all of it, never past its top
+  return { scroll: Math.min(over, drop.top - (view.top + GAP)), maxHeight };
+}
+
+/** the element the 2D page scrolls in (Spotify's main view), or the page itself */
+function scrollerOf(el: HTMLElement): HTMLElement {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return (document.scrollingElement as HTMLElement) ?? document.documentElement;
+}
+
+function scrollTo(el: HTMLElement, top: number): void {
+  if (typeof el.scrollTo === 'function' && !matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    try {
+      return el.scrollTo({ top, behavior: 'smooth' });
+    } catch {
+      // (fall through)
+    }
+  }
+  el.scrollTop = top;
+}
+
 interface Open {
   uri: string;
   card: HTMLElement;
@@ -56,6 +90,11 @@ interface Open {
   app: ReturnType<typeof mount>;
   sized: ResizeObserver | null;
   moved: MutationObserver;
+  scroller: HTMLElement;
+  /** where the page was when the first drop-down opened: it goes back there when the last one closes */
+  was: number;
+  /** where the page was when this one opened */
+  base: number;
 }
 
 const ALBUM_CARD = '.acc-card[data-uri^="spotify:album:"]';
@@ -76,37 +115,55 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     host.style.setProperty('--nib-notch', `${(((index % columns) + 0.5) / columns) * 100}%`);
   };
 
-  function close(focus = true): void {
+  /** scrolls the page so the drop-down shows, as much of it as fits */
+  const fit = () => {
     if (!open) return;
-    const { app, host, card, sized, moved } = open;
+    const { host, scroller, base } = open;
+    const view = scroller.getBoundingClientRect();
+    const box = host.getBoundingClientRect();
+    // where it would be on screen at the scroll it opened at: the same whenever this runs, mid-scroll included
+    const top = box.top + scroller.scrollTop - base;
+    const { scroll, maxHeight } = fitDrop({ top, height: box.height }, { top: view.top, height: view.height });
+    host.style.setProperty('--nib-drop-max', `${maxHeight}px`);
+    if (scroll && Math.abs(scroller.scrollTop - (base + scroll)) > 1) scrollTo(scroller, base + scroll);
+  };
+
+  function close(focus = true, scrollBack = true): void {
+    if (!open) return;
+    const { app, host, card, sized, moved, scroller, was } = open;
     open = null;
     sized?.disconnect();
     moved.disconnect();
     void unmount(app);
     host.remove();
     card.removeAttribute('aria-expanded');
-    if (focus && card.isConnected) card.focus();
+    if (focus && card.isConnected) card.focus({ preventScroll: true });
+    if (scrollBack) scrollTo(scroller, was);
   }
 
   function toggle(card: HTMLElement): void {
     const uri = card.dataset.uri!;
     const same = open?.uri === uri;
-    close(false);
-    if (same) return card.focus();
+    // (another album swaps it: the page goes back where it was when the first one opened)
+    const was = open?.was;
+    close(false, same);
+    if (same) return card.focus({ preventScroll: true });
     const grid = card.parentElement;
     if (!grid) return;
     const host = document.createElement('div');
     host.className = 'nib-drop';
     grid.appendChild(host);
-    const app = mount(AlbumDrop, { target: host, props: { spotify, uri, onclose: () => close() } });
+    const scroller = scrollerOf(grid);
+    const app = mount(AlbumDrop, { target: host, props: { spotify, uri, onclose: () => close(), onready: () => requestAnimationFrame(fit) } });
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
     sized?.observe(grid);
     // (React may redraw the grid: a card that's gone takes its drop-down with it)
     const moved = new MutationObserver(place);
     moved.observe(grid, { childList: true });
-    open = { uri, card, grid, host, app, sized, moved };
+    open = { uri, card, grid, host, app, sized, moved, scroller, was: was ?? scroller.scrollTop, base: scroller.scrollTop };
     card.setAttribute('aria-expanded', 'true');
     place();
+    requestAnimationFrame(fit);
   }
 
   const cardOf = (e: Event): HTMLElement | null => {

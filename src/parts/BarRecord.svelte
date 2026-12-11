@@ -1,12 +1,13 @@
 <!--
-  In Spotify's bottom bar (Tune the room → Player → Spotify's bottom bar): nibify's record, turning while it plays,
-  in place of the bar's album art. The art stays underneath, still Spotify's button.
+  In Spotify's bottom bar (Tune the room → Player → Spotify's bottom bar): the album art as the sidebar has it, in
+  its sleeve with the record peeking out to the right, turning while it plays. Spotify's own art stays underneath,
+  see-through, still its button.
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { createPlayer } from '../lib/player.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
-  import Vinyl from './Vinyl.svelte';
+  import Sleeve from './Sleeve.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
@@ -18,7 +19,7 @@
 </script>
 
 <span class="nib-bar-record" aria-hidden="true">
-  <Vinyl image={track?.coverUrl ?? null} title={track?.album.name ?? ''} blank={!track} spinning={!!track && !player.now.paused} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
+  <Sleeve image={track?.coverUrl} title={track?.album.name ?? ''} record out={0.45} spinning={!!track && !player.now.paused} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
 </span>
 
 <style>
