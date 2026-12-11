@@ -84,9 +84,7 @@ const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
 (window as any).__turn = (i: number) => {
   const cover = document.querySelectorAll<HTMLElement>('.acc-card .acc-cover')[i]!;
   void flyTo(spotify, `spotify:album:a${i}`, cover);
-  setTimeout(() => {
-    document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = '<div class="main-view-container__scroll-node"><section data-testid="album-page" style="padding:40px;color:#fff"><h1>Album page</h1></section></div>';
-  }, 500);
+  setTimeout(() => (window as any).__albumPage(), 500);
 };
 (window as any).__back = (restore: string) => {
   const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
@@ -99,4 +97,30 @@ const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
     const late = restore.match(/^late:(\d+)$/);
     if (late) setTimeout(() => (sc().scrollTop = +late[1]!), 300);
   }, 350);
+};
+
+// Back through the sleeve's ✕, as you would: Spotify hears of it first, then draws its 2D view again (blank, then
+// the grid 350 ms later at the top, its scroll put back as `restore` says, as for `__back`).
+(window as any).__close = (restore = 'none') => {
+  document.querySelector<HTMLElement>('.nib-sleeve-x')!.click();
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  requestAnimationFrame(() => (real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>'));
+  setTimeout(() => {
+    real().innerHTML = gridHtml;
+    if (/^\d+$/.test(restore)) real().querySelector<HTMLElement>('.main-view-container__scroll-node')!.scrollTop = +restore;
+  }, 350);
+};
+// a fuller album page for `__turn`, so there's something to see on the record's back going home
+(window as any).__albumPage = () => {
+  const rows = Array.from({ length: 30 }, (_, i) => `<div data-testid="tracklist-row" style="height:48px;display:flex;align-items:center;gap:16px;padding:0 24px;color:#fff"><span>${i + 1}</span><span>Song ${i + 1}</span></div>`).join('');
+  document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="album-page"><div class="main-entityHeader-container" style="display:flex;gap:24px;align-items:end;padding:40px;color:#fff"><img data-testid="album-image" src="${cover(5)}" style="width:200px;height:200px"><h1 style="font-size:64px;margin:0">Album 5</h1></div>${rows}</section></div>`;
+};
+// as `__close`, but Spotify swaps its page out before the way home hears of it: the record carries the page taken at ✕
+(window as any).__closeLate = () => {
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  const x = document.querySelector<HTMLElement>('.nib-sleeve-x')!;
+  const back = spotify.back.bind(spotify);
+  spotify.back = () => { real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>'; back(); spotify.back = back; };
+  x.click();
+  setTimeout(() => (real().innerHTML = gridHtml), 350);
 };
