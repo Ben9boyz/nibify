@@ -167,6 +167,17 @@
 :root[data-ground='light'] {
   color-scheme: light;
 }
+/* the sleeve Spotify's pages float in (and the record's back as it turns into it): the room held dark, with white
+   ink, as Spotify's pages are made; in a light room, the room's own light ground and its ink */
+:root {
+  /* fixed colour: white ink, as Spotify's pages are made for */
+  --nib-sleeve-ground: var(--nib-dark-room, var(--nib-bg));
+  --nib-sleeve-ink: white;
+}
+:root[data-ground='light'] {
+  --nib-sleeve-ground: var(--nib-room);
+  --nib-sleeve-ink: var(--nib-ink);
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     transition: none;
@@ -561,7 +572,7 @@ body.nibify .acc-more {
 .nib-flip-back {
   transform: rotateY(180deg);
   border-radius: 16px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px);
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
     0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
@@ -581,8 +592,9 @@ body.nib-landing-name .Root__main-view :is([data-testid='entityTitle'], .main-en
 }
 
 /* Spotify's own pages for an album, a playlist or an artist: Spotify's, so Back, right-click, sorting, adding and
-   the rest are as on Spotify; dressed in the room. Made for dark (white text over pictures), so the room held dark
-   (src/lib/room.svelte.ts), as Spotify's right panel; nibify's type, and the room's accent for Spotify's green. */
+   the rest are as on Spotify; dressed in the room. Made for dark (white text over pictures), so in a dark room the
+   room held dark (src/lib/room.svelte.ts), as Spotify's right panel; in a light room the room itself, light, with its
+   ink (below); nibify's type, and the room's accent for Spotify's green. */
 /* (on Spotify's page itself, not the whole main view: the still copy of the 2D view under the sleeve inherits from
    the main view, and must keep the look it had, to the pixel) */
 body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) {
@@ -596,6 +608,30 @@ body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([d
   --text-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
   --essential-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
   font-family: 'Manrope', system-ui, sans-serif;
+}
+/* in a light room the page follows it: the room's light ground, its ink for Spotify's text and icons, dark glass for
+   its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in) */
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)),
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *,
+:root[data-ground='light'] .Root__main-view.nib-page-still,
+:root[data-ground='light'] .Root__main-view.nib-page-still * {
+  /* fixed colour: black glass darkens the light ground for rows and hovers, as white lifts the dark one */
+  --background-base: var(--nib-room);
+  --background-highlight: color-mix(in srgb, var(--nib-panel) 86%, black);
+  --background-press: color-mix(in srgb, var(--nib-panel) 80%, black);
+  --background-elevated-base: var(--nib-panel);
+  --background-elevated-highlight: color-mix(in srgb, var(--nib-panel) 90%, black);
+  --background-tinted-base: color-mix(in srgb, black 6%, transparent);
+  --background-tinted-highlight: color-mix(in srgb, black 10%, transparent);
+  --background-tinted-press: color-mix(in srgb, black 14%, transparent);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: color-mix(in srgb, var(--nib-ink) 14%, transparent);
+  --text-bright-accent: color-mix(in srgb, var(--nib-brass) 70%, black);
+  --essential-bright-accent: var(--nib-brass);
 }
 /* Spotify's coloured wash behind the header and the buttons gives way to the room's */
 body.nibify .Root__main-view :is(.main-entityHeader-backgroundColor, .main-entityHeader-overlay, .main-actionBarBackground-background, [data-testid='background-image-color']) {
@@ -619,7 +655,7 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   height: calc(100% - 2 * var(--nib-sleeve-gap)) !important;
   border-radius: 16px;
   overflow: hidden;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px) !important;
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
     0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
@@ -646,29 +682,29 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) :is(.main-topBar-background, .main-topBar-overlay),
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar [style*='background-color'] {
   /* (the sleeve's ground at its top, where the accent glows) */
-  background: color-mix(in srgb, var(--nib-brass) 20%, var(--nib-dark-room, var(--nib-bg))) !important;
+  background: color-mix(in srgb, var(--nib-brass) 20%, var(--nib-sleeve-ground)) !important;
   background-image: none !important;
 }
 /* (the bar's name and buttons read on the sleeve's dark ground, as on Spotify's page under it, not in the room's
    colours, which are dark in a light room; the play button keeps its own) */
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar,
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-topbar * {
-  /* fixed colour: white text and white glass, for the sleeve's dark ground */
-  --text-base: white;
-  --text-subdued: color-mix(in srgb, white 70%, transparent);
-  --essential-base: white;
-  --essential-subdued: color-mix(in srgb, white 70%, transparent);
-  --background-highlight: color-mix(in srgb, white 10%, transparent);
-  --background-press: color-mix(in srgb, white 16%, transparent);
-  --decorative-base: white;
-  --decorative-subdued: color-mix(in srgb, white 12%, transparent);
+  /* the sleeve's ink: white text and white glass on its dark ground, the room's ink on a light one */
+  --text-base: var(--nib-sleeve-ink);
+  --text-subdued: color-mix(in srgb, var(--nib-sleeve-ink) 70%, transparent);
+  --essential-base: var(--nib-sleeve-ink);
+  --essential-subdued: color-mix(in srgb, var(--nib-sleeve-ink) 70%, transparent);
+  --background-highlight: color-mix(in srgb, var(--nib-sleeve-ink) 10%, transparent);
+  --background-press: color-mix(in srgb, var(--nib-sleeve-ink) 16%, transparent);
+  --decorative-base: var(--nib-sleeve-ink);
+  --decorative-subdued: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
 }
 /* the songs' column names, which stick under the top bar as you scroll: on the sleeve's ground, softly blurred over
    the songs going under, a hairline beneath, in the sleeve's quieter text (not a grey band across the page) */
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-trackList-trackListHeader,
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-trackList-trackListHeaderStuck.main-trackList-trackListHeader,
 body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .nib-colheads {
-  background: color-mix(in srgb, color-mix(in srgb, var(--nib-brass) 18%, var(--nib-dark-room, var(--nib-bg))) 86%, transparent) !important;
+  background: color-mix(in srgb, color-mix(in srgb, var(--nib-brass) 18%, var(--nib-sleeve-ground)) 86%, transparent) !important;
   backdrop-filter: blur(14px) saturate(1.2);
   border: 0 !important;
   box-shadow: 0 1px 0 var(--nib-line) !important;
@@ -770,15 +806,15 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   place-items: center;
   border: 0;
   border-radius: 50%;
-  /* fixed colour: white glass over Spotify's dark page, as its own buttons there */
-  background: color-mix(in srgb, white 12%, transparent);
-  color: white;
+  /* glass of the sleeve's ink: white over its dark ground, as Spotify's own buttons there; the room's ink on light */
+  background: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
+  color: var(--nib-sleeve-ink);
   cursor: pointer;
   backdrop-filter: blur(8px);
 }
 .nib-sleeve-x:hover {
-  /* fixed colour: as above, a little brighter */
-  background: color-mix(in srgb, white 22%, transparent);
+  /* as above, a little stronger */
+  background: color-mix(in srgb, var(--nib-sleeve-ink) 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
