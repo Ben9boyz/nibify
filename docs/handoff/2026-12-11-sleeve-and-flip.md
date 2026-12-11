@@ -59,12 +59,39 @@ Tools for checking:
 Owner's update command on the Mac (Terminal, one line at a time): `cd ~/nibify`, `git pull`,
 `bash scripts/install.sh`.
 
+## Open bug: going home from an album opened near the top of the 2D view scrolls it down
+
+Reported by the owner at the very end of the session and not yet investigated. Album opens is set to Spotify's page.
+When the album was opened from a card near the top of the 2D view, going back leaves the 2D view scrolled down. From
+a card in the middle of the grid, it comes back right. The owner thinks it's to do with the scrolling.
+
+Where to look, all in `src/lib/sleeve.ts`, `homeUnder`:
+
+- `match()` runs just before the still copy fades out. It scrolls the real 2D view so that the mark card sits where
+  the copy shows it.
+- The mark is the first card whose bottom is below the view's top.
+- `align()` may also have moved the copy (`copy.style.translate`) on the way in.
+
+Suspects:
+
+1. Near the top, `align()` shifted the copy (for example by the 2D header's height, or by a nudge as Spotify's page
+   came in), and `match()` then scrolls the real view to follow that shift.
+2. `match()` walks up to the wrong scroller. The real view's scroll node isn't scrollable yet while compact is still
+   drawing, so it scrolls an ancestor instead.
+3. compact puts its own scroll back after `match()` has run.
+
+Reproduce in `dev/sleeve-harness` by opening a card in the first row with the grid scrolled to 0. `both.cjs` scrolls
+the grid to 62 and opens card 8; change it to scroll to 0 and open card 1. Log the copy's `translate`, the scroller
+`match()` picks, and `scrollTop` before and after. The owner can send a screen recording if the stand-in doesn't
+show it.
+
 ## Next
 
-1. Confirm the sleeve's top bar and column names on the owner's Spotify, and fix from their screenshot.
-2. **#11, the record pressing** (https://github.com/Ben9boyz/nibify/issues/11). Unblocked, and it builds straight on
+1. Fix the scroll bug above.
+2. Confirm the sleeve's top bar and column names on the owner's Spotify, and fix from their screenshot.
+3. **#11, the record pressing** (https://github.com/Ben9boyz/nibify/issues/11). Unblocked, and it builds straight on
    `src/parts/Turntable.svelte` and `src/parts/Vinyl.svelte` (`press`, `labelStyle`) from #10.
-3. **#7, Intentional / Free and locks** (https://github.com/Ben9boyz/nibify/issues/7). The full-screen player has a
+4. **#7, Intentional / Free and locks** (https://github.com/Ben9boyz/nibify/issues/7). The full-screen player has a
    spot waiting for the lock chip (see the header comment in `src/parts/FullScreen.svelte`).
 
 ## The owner
