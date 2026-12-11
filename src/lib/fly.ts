@@ -17,8 +17,8 @@ export interface Box {
 const LIFT_MS = 180;
 const FLY_MS = 560;
 const FLIP_MS = 820;
-/** the sleeve's inset in Spotify's main view (nibify.css, body.nib-sleeve) */
-const SLEEVE_INSET = 12;
+/** the sleeve in Spotify's main view (nibify.css, body.nib-sleeve): this far in from every side, this wide at most */
+export const SLEEVE = { gap: 32, widest: 1180 };
 const WAIT_MS = 3000;
 
 /** where things land on Spotify's pages (in its main view, not the 2D view's own) */
@@ -88,7 +88,8 @@ export function flip(from: Box, to: Box, back = false): Keyframe[] {
 function sleeveBox(): Box {
   const main = document.querySelector(MAIN);
   const r = main ? boxOf(main) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
-  return { left: r.left + SLEEVE_INSET, top: r.top + SLEEVE_INSET, width: r.width - 2 * SLEEVE_INSET, height: r.height - 2 * SLEEVE_INSET };
+  const width = Math.min(r.width - 2 * SLEEVE.gap, SLEEVE.widest);
+  return { left: r.left + (r.width - width) / 2, top: r.top + SLEEVE.gap, width, height: r.height - 2 * SLEEVE.gap };
 }
 
 /** what turns over: the cover on its front, the sleeve's ground on its back (nibify.css .nib-flip) */
@@ -221,16 +222,50 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const to = sleeveBox();
     const flipper = flipperOf(to, '');
     flipper.style.transform = 'perspective(1800px) rotateY(180deg)';
-    void waitFor(() => document.querySelector<HTMLElement>(`[data-uri="${CSS.escape(f.uri)}"] :is(${SLOT})`), WAIT_MS).then(async (slot) => {
+    const find = () => document.querySelector<HTMLElement>(`[data-uri="${CSS.escape(f.uri)}"] :is(${SLOT})`);
+    void waitFor(find, WAIT_MS).then(async (found) => {
+      // the 2D view is still settling (its grid drawn again, its scroll put back): aim where the slot comes to rest
+      const slot = found && (await settled(find));
       if (!slot) {
         await flipper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.catch(() => {});
         return flipper.remove();
       }
       (flipper.firstElementChild as HTMLElement).style.backgroundImage = `url("${pictureOf(slot)}")`;
       slot.style.visibility = 'hidden';
-      await flipper.animate(flip(boxOf(slot), to, true), { duration: FLIP_MS, fill: 'forwards' }).finished.catch(() => {});
+      let aim = boxOf(slot);
+      const turn = flipper.animate(flip(aim, to, true), { duration: FLIP_MS, fill: 'forwards' });
+      // and should it move all the same while the record goes home, it follows it there, never jumping at the end
+      let following = true;
+      const follow = () => {
+        if (!following || !slot.isConnected) return;
+        const now = boxOf(slot);
+        if (now.left !== aim.left || now.top !== aim.top || now.width !== aim.width) {
+          aim = now;
+          (turn.effect as KeyframeEffect | null)?.setKeyframes?.(flip(aim, to, true));
+        }
+        requestAnimationFrame(follow);
+      };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(follow);
+      await turn.finished.catch(() => {});
+      following = false;
       slot.style.visibility = '';
       flipper.remove();
     });
   });
+}
+
+/** The slot once it has stopped moving: the same box twice in a row, 60 ms apart (1 s at most). Looked for afresh
+ *  each time, as the 2D view may draw its cards again; null if it's gone. */
+async function settled(find: () => HTMLElement | null): Promise<HTMLElement | null> {
+  let el = find();
+  let was = el && boxOf(el);
+  for (let i = 0; i < 16 && el; i++) {
+    await new Promise((r) => setTimeout(r, 60));
+    const now = find();
+    const box = now && boxOf(now);
+    if (now === el && box && was && box.width > 0 && box.left === was.left && box.top === was.top && box.width === was.width && box.height === was.height) return el;
+    el = now;
+    was = box;
+  }
+  return el;
 }

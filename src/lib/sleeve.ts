@@ -2,11 +2,14 @@
 // sleeve was: the body class nib-sleeve (the look is in nibify.css), and a ✕ in its corner. ✕ and Esc close it,
 // which is Spotify's own Back, so it goes back to where it opened from, the 2D view or anywhere else. On an album
 // or a playlist, the header's cover becomes nibify's own sleeve with its record (parts/PageSleeve.svelte).
+// Opened from the 2D view, the 2D view stays underneath as you left it (Spotify swaps it out, so a still copy of it,
+// taken as you leave), a little dimmed; a click on it closes the sleeve, as nibify's own did.
 import { mount, unmount } from 'svelte';
 import PageSleeve from '../parts/PageSleeve.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { keepInside } from '../spotify/keep';
 import { LANDING } from './fly';
+import { VIEW_PATHS } from '../home';
 
 const PAGES = /^\/(album|playlist|artist)\//;
 
@@ -49,10 +52,32 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   };
   const dressTimer = setInterval(dress, everyMs);
 
+  // the 2D view underneath: a still copy, kept first in Spotify's main view while the sleeve floats over it
+  let under: { host: HTMLElement; keep: Unsubscribe } | null = null;
+  const dropUnder = () => {
+    under?.keep();
+    under = null;
+  };
+  const takeUnder = () => {
+    const host = homeUnder(close);
+    if (!host) return;
+    const keep = keepInside(host, () => document.querySelector('.Root__main-view'), { everyMs, first: true });
+    under = { host, keep };
+  };
+
   let keep: Unsubscribe | null = null;
+  let at = spotify.location();
   const show = (path: string) => {
+    const was = at;
+    at = path;
     undress();
     const on = PAGES.test(path);
+    if (!on) dropUnder();
+    // (from the 2D view into a sleeve: the 2D view stays underneath, until the sleeve closes)
+    else if (was.startsWith(VIEW_PATHS['2d'])) {
+      dropUnder();
+      takeUnder();
+    }
     document.body.classList.toggle('nib-sleeve', on);
     if (on && !keep) keep = keepInside(x, () => document.querySelector('.Root__main-view'), { everyMs });
     if (!on && keep) {
@@ -80,6 +105,42 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     undress();
     window.removeEventListener('keydown', onEsc);
     keep?.();
+    dropUnder();
     document.body.classList.remove('nib-sleeve');
   };
+}
+
+/** A still copy of the 2D view as it is now (scrolled as it is, an album out of its slot left empty), to lie under
+ *  the sleeve: seen but not used (inert, no ids, no album uris, so nothing takes it for the real one). A click on it
+ *  calls `onclick`. Null when the 2D view isn't there. */
+export function homeUnder(onclick: () => void): HTMLElement | null {
+  const page = document.querySelector('.Root__main-view .acc-page');
+  if (!page) return null;
+  const view = page.closest('.main-view-container') ?? page;
+  const copy = view.cloneNode(true) as HTMLElement;
+  // (where it was scrolled: React's scroll isn't in the copy)
+  const scrolled = [view, ...view.querySelectorAll('*')].flatMap((el, i) => (el.scrollTop || el.scrollLeft ? [[i, el.scrollTop, el.scrollLeft] as const] : []));
+  for (const el of [copy, ...copy.querySelectorAll('*')]) {
+    el.removeAttribute('id');
+    el.removeAttribute('data-uri');
+    el.removeAttribute('data-testid');
+  }
+  copy.classList.remove('main-view-container');
+  copy.classList.add('nib-home-copy');
+  copy.inert = true;
+  const host = document.createElement('div');
+  host.className = 'nib-home-under';
+  host.setAttribute('aria-hidden', 'true');
+  host.title = 'Back';
+  host.appendChild(copy);
+  host.addEventListener('click', onclick);
+  // put back where it was scrolled once it's in the page
+  queueMicrotask(() => {
+    const all = [copy, ...copy.querySelectorAll('*')];
+    for (const [i, top, left] of scrolled) {
+      const el = all[i];
+      if (el) Object.assign(el, { scrollTop: top, scrollLeft: left });
+    }
+  });
+  return host;
 }

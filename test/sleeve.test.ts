@@ -71,3 +71,56 @@ describe('the sleeve', () => {
     expect(sleeve()).toBe(false);
   });
 });
+
+describe('the 2D view underneath', () => {
+  let stop = () => {};
+  const twoD = () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view"><div class="main-view-container"><div class="main-view-container__scroll-node"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a" id="c1"><div class="acc-cover" style="visibility: hidden"></div><span>Grace</span></div></div></div></div></div>';
+  };
+  afterEach(() => stop());
+  const under = () => document.querySelector<HTMLElement>('.nib-home-under');
+
+  it('opened from the 2D view, a still copy of it lies under the sleeve, the album still out of its slot', () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    // (Spotify then swaps the 2D view for its page)
+    document.querySelector('.main-view-container')!.innerHTML = '<section data-testid="album-page"></section>';
+    expect(under()?.textContent).toContain('Grace');
+    expect(under()!.parentElement!.firstElementChild).toBe(under());
+    // seen, not used: nothing takes the copy for the real 2D view
+    expect(under()!.querySelector('[data-uri], [id]')).toBeNull();
+    expect(under()!.querySelector<HTMLElement>('.nib-home-copy')!.inert).toBe(true);
+    expect(under()!.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('hidden');
+  });
+
+  it('stays while you go on to another page in the sleeve, and goes when the sleeve closes', () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    spotify.navigate('/artist/x');
+    expect(under()).toBeTruthy();
+    spotify.navigate('/accueil');
+    expect(under()).toBeNull();
+  });
+
+  it('a click on it closes the sleeve, back to the 2D view', async () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    await fireEvent.click(under()!);
+    expect(spotify.location()).toBe('/accueil');
+  });
+
+  it('opened from anywhere else, the room alone is underneath', () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/search' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(under()).toBeNull();
+  });
+});

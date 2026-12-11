@@ -8,7 +8,8 @@ export type RoomFollows = 'record' | 'clock';
 export type RoomScheme = 'auto' | 'light' | 'dark';
 export type PlayerPlace = 'sidebar' | 'bar';
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
-export type AlbumOpens = 'drop' | 'pull';
+/** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
+export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
@@ -42,7 +43,7 @@ export function loadSettings(): Settings {
     scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
     view: saved.view === '3d' ? '3d' : '2d',
     player: saved.player === 'bar' ? 'bar' : 'sidebar',
-    albumOpens: saved.albumOpens === 'pull' ? 'pull' : 'drop',
+    albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
     labels: saved.labels === 'hover' ? 'hover' : 'under',
   };
