@@ -24,7 +24,7 @@
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
   import { lockReport, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
-  import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
+  import type { Device, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import ArtistCard from './ArtistCard.svelte';
@@ -42,6 +42,17 @@
     player.stop();
     queue.stop();
   });
+
+  // where the music plays, when it isn't here (Spotify's "Playing on …" bar), looked at as the player is
+  // svelte-ignore state_referenced_locally
+  let away = $state.raw<Device | null>(spotify.playingOn());
+  const lookAway = () => {
+    const d = spotify.playingOn();
+    if (d?.id !== away?.id || d?.name !== away?.name) away = d;
+  };
+  // svelte-ignore state_referenced_locally
+  const awayTimer = setInterval(lookAway, Math.max(tickMs, 1000));
+  onDestroy(() => clearInterval(awayTimer));
 
   const now = $derived(player.now);
   const track = $derived(now.track);
@@ -144,7 +155,23 @@
       title: 'Play on',
       anchor,
       empty: 'No devices found. Open Spotify on another one.',
-      entries: list.map((d) => ({ label: d.name, icon: d.type === 'computer' ? 'devices' : 'vol', checked: d.active, run: () => (d.active ? undefined : tried(spotify.transferTo(d.id), `Playing on ${d.name}`)) })),
+      entries: list.map((d) => ({
+        label: d.name,
+        icon: d.type === 'computer' ? 'devices' : 'vol',
+        checked: d.active,
+        run: () =>
+          d.active
+            ? undefined
+            : void spotify.transferTo(d.id).then(
+                () => {
+                  lookAway();
+                  player.refresh();
+                  queue.refresh();
+                  say(spotify.playingOn() ? `Playing on ${d.name}` : 'Playing on this computer');
+                },
+                () => say("Spotify didn't move the music. Try again."),
+              ),
+      })),
     };
   }
 </script>
@@ -199,7 +226,7 @@
           <Icon name={now.liked ? 'hearted' : 'heart'} size={16} />
         </button>
         <button class="ib" class:open={menu?.title.startsWith('Add')} type="button" onclick={openAdd} aria-label="Add {track.name} to…" aria-haspopup="menu" title="Add to queue or a playlist"><Icon name="plus" size={16} /></button>
-        <button class="ib" class:open={menu?.title === 'Play on'} type="button" onclick={openDevices} aria-label="Devices" aria-haspopup="menu" title="Play on another device"><Icon name="devices" size={16} /></button>
+        <button class="ib" class:open={menu?.title === 'Play on'} class:sel={!!away} type="button" onclick={openDevices} aria-label="Devices" aria-haspopup="menu" title="Play on another device"><Icon name="devices" size={16} /></button>
         <button class="ib" type="button" onclick={openFullScreen} aria-label="Lyrics" title="Lyrics, full screen"><Icon name="lyrics" size={16} /></button>
         <button class="ib" type="button" onclick={openFullScreen} aria-label="Full screen" title="Full screen"><Icon name="expand" size={16} /></button>
       </span>
@@ -235,6 +262,11 @@
           </button>
         {/if}
       </span>
+      {#if away}
+        <button class="away" type="button" onclick={openDevices} aria-haspopup="menu" title="Play on another device">
+          <Icon name={away.type === 'computer' ? 'devices' : 'vol'} size={14} />Playing on {away.name}
+        </button>
+      {/if}
       <p class="said" aria-live="polite">{locks.said || said}</p>
     {:else}
       <span class="pk-none">
@@ -547,6 +579,21 @@
     border-radius: 50%;
     background: var(--nib-ink);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+  /* "Playing on …": the music is on another device, as Spotify's own bar says */
+  .away {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-top: 6px;
+    padding: 5px 11px;
+    border: 1px solid var(--nib-brass);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
+    color: var(--nib-ink);
+    font: 600 12px 'Manrope', sans-serif;
+    cursor: pointer;
   }
   /* the start question */
   .ask {

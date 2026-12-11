@@ -227,6 +227,10 @@ export function createFakeSpotify(
     playReport() {
       return { fake: true, guards: guards.size };
     },
+    playingOn() {
+      const d = devices.find((x) => x.active);
+      return d && d.id !== 'pc' ? { ...d } : null;
+    },
     playingHere() {
       return devices.find((d) => d.active)?.id === 'pc';
     },

@@ -140,6 +140,19 @@ describe('the Nibify sidebar', () => {
       expect((await screen.findByRole('menuitemradio', { name: 'This computer' })).getAttribute('aria-checked')).toBe('true');
       await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Kitchen' }));
       await waitFor(async () => expect((await spotify.devices()).find((d) => d.active)!.id).toBe('kitchen'));
+      // and says so, as Spotify's own bar does; from there it comes back
+      const away = await screen.findByRole('button', { name: /Playing on Kitchen/ });
+      await fireEvent.click(away);
+      await fireEvent.click(await screen.findByRole('menuitemradio', { name: 'This computer' }));
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Playing on/ })).toBeNull());
+      expect(spotify.playingHere()).toBe(true);
+    });
+
+    it('says where the music plays when it was moved elsewhere (another device, the phone)', async () => {
+      const spotify = setup();
+      expect(screen.queryByRole('button', { name: /Playing on/ })).toBeNull();
+      await spotify.transferTo('kitchen');
+      expect(await screen.findByRole('button', { name: /Playing on Kitchen/ }, { timeout: 2000 })).toBeTruthy();
     });
 
     it.each(['Lyrics', 'Full screen', 'Open Fake Album full screen'])('%s opens the full-screen player', async (name) => {

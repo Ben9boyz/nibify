@@ -201,10 +201,26 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const active = safe(() => Spicetify.Platform?.ConnectAPI?.state?.activeDevice, null);
       return !active || active.isLocal !== false;
     },
+    playingOn() {
+      const d = safe(() => Spicetify.Platform?.ConnectAPI?.state?.activeDevice, null);
+      if (!d || d.isLocal !== false) return null;
+      return { id: String(d.id), name: String(d.name ?? ''), type: String(d.type ?? 'unknown').toLowerCase(), active: true };
+    },
+    // As Spotify's own device picker: Spotify Connect moves the music (and its playing on); when the music hasn't moved
+    // a moment later (the owner's Spotify 1.3.13 didn't), the Web API is asked to move it and play there.
     async transferTo(id) {
       const connect = Spicetify.Platform?.ConnectAPI;
-      if (typeof connect?.transferPlayback === 'function') return void (await connect.transferPlayback(id, {}));
-      await web('put', '/me/player', { device_ids: [id] });
+      const moved = () => safe(() => String(connect?.state?.activeDevice?.id) === id, false);
+      if (typeof connect?.transferPlayback === 'function') {
+        try {
+          await connect.transferPlayback(id, {});
+        } catch {
+          // (the Web API, below)
+        }
+        for (let i = 0; i < 10 && !moved(); i++) await new Promise((r) => setTimeout(r, 200));
+        if (moved()) return;
+      }
+      await web('put', '/me/player', { device_ids: [id], play: true });
     },
     // About an artist: Spotify's own GraphQL (queryArtistOverview, what its Now playing panel shows), else the Web API
     // (no story, no listeners), else nothing.
