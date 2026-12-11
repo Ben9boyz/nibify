@@ -74,3 +74,23 @@ describe('keeping the sidebar in the right panel', () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("Spotify's Friend Activity", () => {
+  it('shows over the sidebar while Spotify has it in the right panel, and the sidebar comes back after', async () => {
+    const { letFriendsShow } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<div class="Root__right-sidebar"><div id="nibify-sidebar"><h2>Friend Activity</h2></div><div class="npv"><h2>Now playing</h2></div></div>';
+    vi.useFakeTimers();
+    const stop = letFriendsShow({ everyMs: 100 });
+    // (the sidebar's own words don't count)
+    expect(document.body.classList.contains('nib-friends')).toBe(false);
+    document.querySelector('.npv')!.innerHTML = '<aside aria-label="Friend Activity"><h1>Friend Activity</h1></aside>';
+    vi.advanceTimersByTime(150);
+    expect(document.body.classList.contains('nib-friends')).toBe(true);
+    document.querySelector('.npv')!.innerHTML = '<h2>Now playing</h2>';
+    vi.advanceTimersByTime(150);
+    expect(document.body.classList.contains('nib-friends')).toBe(false);
+    stop();
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+});

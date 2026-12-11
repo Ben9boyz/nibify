@@ -37,3 +37,30 @@ export function keepInRightPanel(host: HTMLElement, { open, everyMs = 500, retry
     host.remove();
   };
 }
+
+/** Spotify's Friend Activity, as its panel names itself (English and Norwegian Spotify) */
+const FRIENDS = /friend activity|venneaktivitet/i;
+
+/** Is Spotify's Friend Activity what its right panel holds now (under the Nibify sidebar)? Found by what the panel
+ *  calls itself, not by class name. */
+export function friendsShown(): boolean {
+  const panel = document.querySelector(RIGHT_PANEL);
+  if (!panel) return false;
+  for (const el of panel.querySelectorAll<HTMLElement>(':scope > :not(#nibify-sidebar) :is(h1, h2, h3, [aria-label])')) {
+    if (el.closest('#nibify-sidebar')) continue;
+    if (FRIENDS.test(el.getAttribute('aria-label') ?? '') || (/^H\d$/.test(el.tagName) && FRIENDS.test(el.textContent ?? ''))) return true;
+  }
+  return false;
+}
+
+/** While Spotify shows its Friend Activity in the right panel (its top bar's button), the Nibify sidebar steps aside
+ *  (the body class nib-friends; the look is in nibify.css); pressed again, or closed, the sidebar is back. */
+export function letFriendsShow({ everyMs = 400 } = {}): Unsubscribe {
+  const check = () => document.body.classList.toggle('nib-friends', friendsShown());
+  check();
+  const timer = setInterval(check, everyMs);
+  return () => {
+    clearInterval(timer);
+    document.body.classList.remove('nib-friends');
+  };
+}
