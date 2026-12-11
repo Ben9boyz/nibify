@@ -322,6 +322,22 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the
     // song's place in the record as well as its uri (as spotify-reimagined's playFrom gives it); the uri alone can
     // start the record from its first song.
+    // Spotify's own plays all go through Platform.PlayerAPI.play(context, origin, options) (Player.playUri too):
+    // wrapped, each is asked first. (Unverified on real Spotify that every button uses it: the lock also watches.)
+    guardPlays(allow) {
+      const api = Spicetify.Platform?.PlayerAPI;
+      if (typeof api?.play !== 'function') return () => {};
+      const original = api.play;
+      const wrapped = function (this: unknown, ...args: any[]) {
+        const play = { contextUri: args[0]?.uri ?? null, songUri: args[2]?.skipTo?.uri ?? null };
+        if (!safe(() => allow(play), true)) return Promise.resolve();
+        return original.apply(this, args);
+      };
+      api.play = wrapped;
+      return () => {
+        if (api.play === wrapped) api.play = original;
+      };
+    },
     async playAlbum(uri, fromSongUri) {
       let skipTo: { uri: string; index?: number } | undefined;
       if (fromSongUri) {

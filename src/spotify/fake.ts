@@ -6,6 +6,8 @@ import type { Album, ArtistInfo, Lyrics, Device, NowPlaying, PlaylistRef, Queue,
 export interface FakeSpotify extends SpotifyAdapter {
   /** what was put on the clipboard, in order */
   copied: string[];
+  /** A play started in Spotify's own window on this computer (a click on an artist page, search…): guarded. */
+  playFromSpotify(tracks: Track[], contextUri: string | null, index?: number): boolean;
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
   play(tracks: Track[], contextUri: string | null, index?: number): void;
   /** Every history entry, oldest first. */
@@ -134,7 +136,18 @@ export function createFakeSpotify(
     setPaused(true);
   };
 
+  const guards = new Set<(p: { contextUri: string | null; songUri: string | null }) => boolean>();
+  const allowed = (contextUri: string | null, songUri: string | null) => [...guards].every((g) => g({ contextUri, songUri }));
+
   return {
+    playFromSpotify(list, contextUri, from = 0) {
+      if (!allowed(contextUri, list[from]?.uri ?? null)) return false;
+      this.play(list, contextUri, from);
+      return true;
+    },
+    guardPlays(allow) {
+      return on(guards, allow);
+    },
     play(list, contextUri, from = 0) {
       tracks = list;
       list.forEach((t) => known.set(t.uri, t));
@@ -239,6 +252,7 @@ export function createFakeSpotify(
     },
     async playAlbum(uri, fromSongUri) {
       const album = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);
+      if (!allowed(uri, fromSongUri ?? null)) return;
       const ordered = [...album.songs].sort((a, b) => a.disc - b.disc || a.n - b.n);
       this.play(ordered, uri, Math.max(0, ordered.findIndex((t) => t.uri === fromSongUri)));
     },
