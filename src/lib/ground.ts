@@ -191,9 +191,18 @@ export function groundFor(tone: CoverTone | null): Ground | null {
   // near-white in a dark room and near-black in a light one (nibify: nibify-old gave it brass)
   const lively = acc.c >= 0.15
   const [ah, ac] = lively ? [acc.h, Math.max(0.45, Math.min(acc.c, 0.7))] : [h, 0]
-  const accent = readable(ah, ac, lively ? (lightRoom ? 0.42 : 0.6) : lightRoom ? 0.18 : 0.86, lightRoom ? -1 : 1, backs, 5)
+  // (in a light room a lively accent starts from its own lightness and needs 3:1, as bars, outlines and buttons do: it
+  // stays the record's colour (Beatopia's pink) rather than darkening to raspberry; the owner's choice)
+  const from = lively ? (lightRoom ? clamp((acc.l - 0.42) / 0.33) * 0.33 + 0.42 : 0.6) : lightRoom ? 0.18 : 0.86
   // (whichever of near-black and near-white reads better on it)
-  const onAccent = [fromHcl(ah, 0.05, 0.1), fromHcl(ah, 0.05, 0.97)].reduce((a, b) => (contrast(b, accent) > contrast(a, accent) ? b : a))
+  const onOf = (a: string) => [fromHcl(ah, 0.05, 0.1), fromHcl(ah, 0.05, 0.97)].reduce((x, y) => (contrast(y, a) > contrast(x, a) ? y : x))
+  let accent = readable(ah, ac, from, lightRoom ? -1 : 1, backs, lively && lightRoom ? 3 : 5)
+  // (and darker still, only as far as text on it needs: the lock chip, a year sticker)
+  for (let l = from; lively && lightRoom && contrast(onOf(accent), accent) < 4.5 && l >= 0; l -= 0.01) {
+    const a = fromHcl(ah, ac, l)
+    if (backs.every((b) => contrast(a, b) >= 3)) accent = a
+  }
+  const onAccent = onOf(accent)
   const danger = readable(12, 0.55, lightRoom ? 0.42 : 0.66, lightRoom ? -1 : 1, backs, 5)
   const strong = fromHcl(h, tc, lightRoom ? 0.14 : 0.9)
   const onStrong = fromHcl(h, tc, lightRoom ? 0.95 : 0.1)

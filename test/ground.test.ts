@@ -131,7 +131,8 @@ describe('contrast (WCAG AA) on every ground', () => {
     for (const back of [g.ground, g.surface, g.raised]) {
       expect(contrast(g.ink, back)).toBeGreaterThanOrEqual(7)
       expect(contrast(g.muted, back)).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(g.accent, back)).toBeGreaterThanOrEqual(4.5)
+      // (a lively accent in a light room: 3:1, as bars and outlines need, so it keeps the record's colour)
+      expect(contrast(g.accent, back)).toBeGreaterThanOrEqual(g.scheme === 'light' && chroma(g.accent) >= 8 ? 3 : 4.5)
     }
     // the ground as the window paints it: the record's glow (any colour, at its strength in this room) over it, and
     // no clock light
@@ -139,7 +140,8 @@ describe('contrast (WCAG AA) on every ground', () => {
     for (const amb of ['#000000', '#ffffff', '#ff0000', '#0000ff', '#a8521f', tone.main]) {
       const lit = composite(amb, parseFloat(g.amb) / 100, g.ground)
       expect(contrast(g.ink, lit)).toBeGreaterThanOrEqual(7)
-      for (const c of [g.muted, g.accent, g.danger]) expect(contrast(c, lit)).toBeGreaterThanOrEqual(4.5)
+      for (const c of [g.muted, g.danger]) expect(contrast(c, lit)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(g.accent, lit)).toBeGreaterThanOrEqual(g.scheme === 'light' && chroma(g.accent) >= 8 ? 3 : 4.5)
     }
     expect(contrast(g.muted, g.ground)).toBeGreaterThanOrEqual(5)
     expect(contrast(g.onStrong, g.strong)).toBeGreaterThanOrEqual(7)

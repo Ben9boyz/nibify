@@ -182,8 +182,12 @@ describe('a forced light or dark room stays readable on any cover', () => {
       for (const back of [g.ground, g.surface, g.raised]) {
         expect(contrast(g.ink, back)).toBeGreaterThanOrEqual(7);
         expect(contrast(g.muted, back)).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(g.accent, back)).toBeGreaterThanOrEqual(4.5);
+        // (a coloured accent in a light room: 3:1, as bars and outlines need, so it keeps the record's colour)
+        const [r, gr, b] = [1, 3, 5].map((i) => parseInt(g.accent.slice(i, i + 2), 16));
+        const coloured = Math.max(r!, gr!, b!) - Math.min(r!, gr!, b!) >= 8;
+        expect(contrast(g.accent, back)).toBeGreaterThanOrEqual(scheme === 'light' && coloured ? 3 : 4.5);
       }
+      expect(contrast(g.onAccent, g.accent)).toBeGreaterThanOrEqual(4.5);
     }
   });
   it("held light, a mostly black cover still takes its colour: the tint comes from its liveliest one", () => {
