@@ -1,9 +1,44 @@
 /* Nibify's own theme rules, appended after spicetify-compact's user.css (see build.mjs).
-   Hiding the bottom bar and the library comes in #3; the room takes the cover's colour in #6. */
+   Everything is under body.nibify, which the Nibify extension sets once it runs: without the extension,
+   Spotify keeps its bottom bar and library, so it's never left without controls. */
 
-/* Room colour tokens: the only colours Nibify's parts use (records and covers excepted).
+/* Room colour tokens: the only colours Nibify's parts use (records, covers and the tone arm excepted).
    Fixed for now; #6 sets them from the playing cover. */
 :root {
-  --nib-surface: rgba(20, 20, 20, 0.92);
+  --nib-surface: #17140f;
   --nib-ink: #f4efe6;
+  --nib-ink-soft: rgba(244, 239, 230, 0.62);
+  --nib-line: rgba(244, 239, 230, 0.16);
+}
+
+/* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own
+   buttons, the Now Playing toggle among them, still work when Nibify clicks them.) */
+body.nibify .Root__now-playing-bar,
+body.nibify footer[data-testid="now-playing-bar"] {
+  display: none !important;
+}
+
+/* Spotify's left library: gone. Browsing happens in the 2D and 3D views. */
+body.nibify #Desktop_LeftSidebar_Id,
+body.nibify .Root__nav-bar {
+  display: none !important;
+}
+body.nibify .Root__top-container {
+  grid-template-columns: 0px minmax(0, 1fr) auto !important;
+}
+
+/* The right panel: the Nibify sidebar lies over Spotify's Now Playing panel, which stays mounted
+   underneath (invisible, untouchable) so its Canvas video keeps playing for the 3D TV corner. */
+body.nibify .Root__right-sidebar {
+  position: relative !important;
+  min-width: 300px;
+}
+body.nibify .Root__right-sidebar > :not(#nibify-sidebar) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.nibify #nibify-sidebar {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
 }

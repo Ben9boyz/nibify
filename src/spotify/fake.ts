@@ -8,6 +8,8 @@ export interface FakeSpotify extends SpotifyAdapter {
   play(tracks: Track[], contextUri: string | null, index?: number): void;
   /** Every history entry, oldest first. */
   pages(): string[];
+  /** How many times the Now Playing panel was asked for. */
+  panelRequests(): number;
 }
 
 export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 180_000): Track {
@@ -37,6 +39,7 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
     muted: false,
   };
   const history = [opts.start ?? '/'];
+  let panelRequests = 0;
 
   const listeners = { song: new Set<(n: NowPlaying) => void>(), playpause: new Set<(n: NowPlaying) => void>(), nav: new Set<(p: string) => void>() };
   const on = <T>(set: Set<T>, cb: T): Unsubscribe => {
@@ -70,6 +73,7 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
       setPaused(false);
     },
     pages: () => [...history],
+    panelRequests: () => panelRequests,
 
     nowPlaying,
     onSongChange: (cb) => on(listeners.song, cb),
@@ -111,5 +115,9 @@ export function createFakeSpotify(opts: { start?: string } = {}): FakeSpotify {
     navigate: (path) => visit(path, false),
     replace: (path) => visit(path, true),
     onNavigate: (cb) => on(listeners.nav, cb),
+
+    showNowPlayingPanel() {
+      panelRequests++;
+    },
   };
 }
