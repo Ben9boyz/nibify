@@ -19,11 +19,14 @@ export function keepInRightPanel(host: HTMLElement, { open, everyMs = 500, retry
   let askedAt = -Infinity;
   const check = () => {
     const panel = document.querySelector<HTMLElement>(RIGHT_PANEL);
-    if (panel) {
+    // Open means Spotify has put something of its own in the panel; an empty cell may linger while closed.
+    const isOpen = panel && [...panel.children].some((c) => c !== host);
+    if (panel && isOpen) {
       if (host.parentElement !== panel) panel.appendChild(host);
       return;
     }
     if (Date.now() - askedAt < retryMs) return;
+    host.remove();
     askedAt = Date.now();
     open();
   };

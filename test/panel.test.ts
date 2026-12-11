@@ -39,6 +39,22 @@ describe('keeping the sidebar in the right panel', () => {
     expect(document.querySelector('[class*="canvasVideoContainer"] video')).toBeTruthy();
   });
 
+  it('treats an empty panel cell as closed, and asks for it', () => {
+    const empty = document.createElement('div');
+    empty.className = 'Root__right-sidebar';
+    document.body.appendChild(empty);
+    const host = document.createElement('div');
+    const open = vi.fn();
+    stop = keepInRightPanel(host, { open, everyMs: 100 });
+    expect(open).toHaveBeenCalledTimes(1);
+
+    empty.appendChild(document.createElement('aside'));
+    vi.advanceTimersByTime(100);
+    expect(host.parentElement).toBe(empty);
+    vi.advanceTimersByTime(5000);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
   it('moves back in when Spotify rebuilds its panel', () => {
     rightPanel().remove();
     const host = document.createElement('div');
