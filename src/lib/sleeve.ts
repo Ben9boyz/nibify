@@ -12,6 +12,8 @@ import { LANDING } from './fly';
 import { VIEW_PATHS } from '../home';
 
 const PAGES = /^\/(album|playlist|artist)\//;
+/** Spotify's main view itself, not the copy of the 2D view lying under the sleeve (which keeps its classes) */
+export const REAL_VIEW = '.main-view-container:not(.nib-home-copy)';
 
 export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const x = document.createElement('button');
@@ -53,16 +55,16 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   const dressTimer = setInterval(dress, everyMs);
 
   // the 2D view underneath: a still copy, kept first in Spotify's main view while the sleeve floats over it
-  let under: { host: HTMLElement; keep: Unsubscribe; watch: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
+  let under: { host: HTMLElement; keep: Unsubscribe; watch: MutationObserver; hold: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
   const dropUnder = () => {
     if (!under) return;
     under.keep();
     under.watch.disconnect();
+    under.hold.disconnect();
     clearTimeout(under.late);
     under = null;
   };
-  const takeUnder = () => {
-    const copied = homeUnder(close);
+  const takeUnder = (copied: ReturnType<typeof homeUnder>) => {
     if (!copied) return;
     const { host, align } = copied;
     // (at the end, never moved again: its stacking puts it under the sleeve, and a move would draw it afresh)
@@ -73,7 +75,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // cover turning over: dimmed sooner, it would do it unseen under the real one and then appear dimmed at once
     const dim = () => {
       if (host.classList.contains('dim')) return;
-      const real = document.querySelector('.Root__main-view .main-view-container .acc-page');
+      const real = document.querySelector(`.Root__main-view ${REAL_VIEW} .acc-page`);
       if (real && !document.body.classList.contains('nib-flipping')) return;
       // (a frame first, undimmed, so the fade has somewhere to start from)
       requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('dim')));
@@ -84,7 +86,12 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // (whatever happens, never left undimmed)
     const late = setTimeout(() => host.classList.add('dim'), 4000);
     dim();
-    under = { host, keep, watch, late };
+    // and held there: as Spotify swaps its page in, the room's look for its pages changes what the copy inherits too
+    // (the type), which would nudge it; lined up again in the same moment, before anything is drawn
+    const hold = new MutationObserver(align);
+    const main = document.querySelector('.Root__main-view');
+    if (main) hold.observe(main, { childList: true, subtree: true });
+    under = { host, keep, watch, hold, late };
   };
 
   let keep: Unsubscribe | null = null;
@@ -94,14 +101,12 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     at = path;
     undress();
     const on = PAGES.test(path);
-    // (first, so the copy underneath is shown, and so laid out, when it's lined up)
+    // from the 2D view into a sleeve: the 2D view stays underneath, until the sleeve closes. Copied and measured
+    // before anything changes; put in (and lined up) once the sleeve is on, so it's laid out as it will be seen.
+    const copied = on && was.startsWith(VIEW_PATHS['2d']) ? homeUnder(close) : null;
     document.body.classList.toggle('nib-sleeve', on);
-    if (!on) dropUnder();
-    // (from the 2D view into a sleeve: the 2D view stays underneath, until the sleeve closes)
-    else if (was.startsWith(VIEW_PATHS['2d'])) {
-      dropUnder();
-      takeUnder();
-    }
+    if (!on || copied) dropUnder();
+    takeUnder(copied);
     if (on && !keep) keep = keepInside(x, () => document.querySelector('.Root__main-view'), { everyMs });
     if (!on && keep) {
       keep();
@@ -137,23 +142,24 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
  *  the sleeve: seen but not used (inert, no ids, no album uris, so nothing takes it for the real one). A click on it
  *  calls `onclick`. Null when the 2D view isn't there. */
 export function homeUnder(onclick: () => void): { host: HTMLElement; align: () => void } | null {
-  const page = document.querySelector('.Root__main-view .acc-page');
+  const page = document.querySelector(`.Root__main-view ${REAL_VIEW} .acc-page`);
   if (!page) return null;
   const view = page.closest('.main-view-container') ?? page;
-  // a card you can see, and where it is on screen: once the copy is in, it's moved so its card is right there
+  // a card you can see, and where it is on screen: once the copy is in, it's checked against it
   const originals = [view, ...view.querySelectorAll('*')];
   const top = view.getBoundingClientRect().top;
   const mark = originals.findIndex((el) => el.matches('.acc-card, .acc-tile') && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().bottom > top);
   const markBox = mark >= 0 ? originals[mark]!.getBoundingClientRect() : null;
-  const copy = view.cloneNode(true) as HTMLElement;
-  // (where it was scrolled: React's scroll isn't in the copy)
+  // (where it was scrolled: a copy starts at the top)
   const scrolled = originals.flatMap((el, i) => (el.scrollTop || el.scrollLeft ? [[i, el.scrollTop, el.scrollLeft] as const] : []));
-  for (const el of [copy, ...copy.querySelectorAll('*')]) {
+  // the same elements, the same classes, so Spotify's and compact's styles lay it out just as the real one; only
+  // what would let it be taken for the real one goes (ids, album uris), and nothing in it can be used
+  const copy = view.cloneNode(true) as HTMLElement;
+  const all = [copy, ...copy.querySelectorAll('*')];
+  for (const el of all) {
     el.removeAttribute('id');
     el.removeAttribute('data-uri');
-    el.removeAttribute('data-testid');
   }
-  copy.classList.remove('main-view-container');
   copy.classList.add('nib-home-copy');
   copy.inert = true;
   // its covers are already loaded: shown at once, not one by one as a lazy picture comes into view
@@ -161,29 +167,29 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
     img.removeAttribute('loading');
     img.decoding = 'sync';
   }
-  // where it was scrolled, held by moving what's inside rather than by scrolling (which a copy forgets, and moving it
-  // would lose): drawn right the first time
-  const all = [copy, ...copy.querySelectorAll('*')];
-  for (const [i, top, left] of scrolled) {
-    const el = all[i] as HTMLElement | undefined;
-    if (!el) continue;
-    el.style.overflow = 'hidden';
-    for (const child of el.children) (child as HTMLElement).style.translate = `${-left}px ${-top}px`;
-  }
   const host = document.createElement('div');
   host.className = 'nib-home-under';
   host.setAttribute('aria-hidden', 'true');
   host.title = 'Back';
   host.appendChild(copy);
   host.addEventListener('click', onclick);
+  /** once it's in and shown: scrolled where the real one was, and should anything still differ, moved so the card
+   *  you could see sits exactly where it was */
   const align = () => {
-    if (!markBox || !host.isConnected) return;
-    const there = (all[mark] as Element | undefined)?.getBoundingClientRect();
+    if (!host.isConnected) return;
+    for (const [i, t, l] of scrolled) {
+      const el = all[i];
+      if (el) Object.assign(el, { scrollTop: t, scrollLeft: l });
+    }
+    const there = mark >= 0 ? all[mark]?.getBoundingClientRect() : null;
     // (not laid out, so nowhere to measure from: left as it is rather than thrown across the screen)
-    if (!there || !there.width || !markBox.width) return;
-    const dx = markBox.left - there.left;
-    const dy = markBox.top - there.top;
-    if (dx || dy) copy.style.translate = `${dx}px ${dy}px`;
+    if (!markBox || !there || !there.width || !markBox.width) return;
+    // (measured with whatever move it already has, so lining it up again only ever adds what's still off)
+    const [mx, my] = (copy.style.translate || '0px 0px').split(' ').map((v) => parseFloat(v) || 0);
+    const dx = (mx ?? 0) + markBox.left - there.left;
+    const dy = (my ?? 0) + markBox.top - there.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) copy.style.translate = `${dx}px ${dy}px`;
+    else copy.style.translate = '';
   };
   return { host, align };
 }
