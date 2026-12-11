@@ -1,5 +1,7 @@
 <!--
-  #9: the iTunes drop-down, opened under an album card in the 2D view (src/twod/drop.ts places it). iTunes 11's
+  #9: the iTunes drop-down, opened under an album or playlist card in the 2D view (src/twod/drop.ts places it).
+  A playlist's songs each say their artist; a long list (a playlist can hold hundreds) reads row by row, so it
+  scrolls in order, inside the box. iTunes 11's
   album view in nibify's room: the album's sleeve on the left with its record peeking out (turning while this album
   plays), its songs flowing in columns on the right, by disc for a double album (lib/byDisc.ts, ported), the playing
   one marked. Play album, play from a song, open the album's page, ×. A notch points up at the card it came from.
@@ -14,7 +16,25 @@
   import Icon from './Icon.svelte';
   import Sleeve from './Sleeve.svelte';
 
-  let { spotify, uri, onclose, onready }: { spotify: SpotifyAdapter; uri: string; onclose: () => void; onready?: () => void } = $props();
+  let {
+    spotify,
+    uri,
+    shown = { name: '', coverUrl: null },
+    onclose,
+    onready,
+  }: {
+    spotify: SpotifyAdapter;
+    uri: string;
+    /** the card's own name and picture, until (or where) Spotify says better */
+    shown?: { name: string; coverUrl: string | null };
+    onclose: () => void;
+    onready?: () => void;
+  } = $props();
+
+  const isList = $derived(uri.startsWith('spotify:playlist:'));
+  const what = $derived(isList ? 'playlist' : 'album');
+  /** past this many songs, the list reads row by row (it will scroll) */
+  const LONG = 40;
 
   // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
   const player = createPlayer(spotify, 700);
@@ -24,7 +44,7 @@
   let failed = $state(false);
   $effect(() => {
     let current = true;
-    spotify.album(uri).then(
+    (uri.startsWith('spotify:playlist:') ? spotify.playlist(uri) : spotify.album(uri)).then(
       (a) => {
         if (!current) return;
         album = a;
@@ -42,6 +62,11 @@
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
   const playingSong = $derived(player.now.track?.uri ?? null);
   const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
+  const name = $derived(album?.name || shown.name);
+  const cover = $derived(album?.coverUrl ?? shown.coverUrl);
+  /** 66:17, or past ten hours of music, 28 h 5 min */
+  const length = (ms: number) => (ms >= 36_000_000 ? `${Math.floor(ms / 3_600_000)} h ${Math.round((ms % 3_600_000) / 60_000)} min` : clock(ms));
+  const artistsOf = (a: { artists: { name: string }[] }) => a.artists.map((x) => x.name).join(', ');
 
   const play = (from?: string) => void spotify.playAlbum(uri, from).then(player.refresh, () => {});
   const openPage = () => {
@@ -51,22 +76,22 @@
   };
 </script>
 
-<section class="drop" aria-label={album ? `${album.name}, its songs` : 'Album'}>
+<section class="drop" aria-label={name ? `${name}, its songs` : what}>
   <button class="x" type="button" onclick={onclose} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   <div class="slv">
-    <Sleeve image={album?.coverUrl} title={album?.name ?? ''} record spinning={playingHere && !player.now.paused} label={album ? `${album.artists[0]?.name ?? ''} ★ ${album.name} ★` : ''} />
+    <Sleeve image={cover} title={name} record spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
   </div>
   <div class="body">
     {#if album}
       <header>
-        <h3>{album.name}</h3>
-        <p class="by">{album.artists.map((a) => a.name).join(', ')} · {album.songs.length} songs · {clock(total)}</p>
+        <h3>{name}</h3>
+        <p class="by">{#if album.artists.length}{isList ? 'By ' : ''}{artistsOf(album)} · {/if}{album.songs.length} songs · {length(total)}</p>
         <div class="acts">
-          <button class="pri" type="button" onclick={() => play()}><Icon name="play" size={14} /> Play album</button>
-          <button class="ghost" type="button" onclick={openPage}>Open album page</button>
+          <button class="pri" type="button" onclick={() => play()}><Icon name="play" size={14} /> Play {what}</button>
+          <button class="ghost" type="button" onclick={openPage}>Open {what} page</button>
         </div>
       </header>
-      <div class="songs">
+      <div class="songs" class:long={album.songs.length > LONG}>
         {#each discs as disc (disc.number)}
           <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
             {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
@@ -74,7 +99,7 @@
               <li>
                 <button type="button" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} title="Play from {song.name}">
                   <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
-                  <span class="t">{song.name}</span>
+                  <span class="t">{song.name}{#if isList}<small class="a">{artistsOf(song)}</small>{/if}</span>
                   <span class="d">{clock(song.durationMs)}</span>
                 </button>
               </li>
@@ -83,7 +108,7 @@
         {/each}
       </div>
     {:else if failed}
-      <p class="calm">Couldn't read this album just now. <button class="ghost" type="button" onclick={openPage}>Open its page</button></p>
+      <p class="calm">Couldn't read this {what} just now. <button class="ghost" type="button" onclick={openPage}>Open its page</button></p>
     {:else}
       <p class="calm">Taking the record out…</p>
     {/if}
@@ -213,6 +238,19 @@
     column-gap: 28px;
     column-rule: 1px solid var(--nib-line);
   }
+  /* a long list reads row by row (left to right, then down), so scrolling keeps its order */
+  .songs.long {
+    columns: auto;
+    column-rule: none;
+  }
+  .songs.long .disc {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: 28px;
+  }
+  .songs.long .dh {
+    grid-column: 1 / -1;
+  }
   .disc {
     margin: 0 0 10px;
     padding: 0;
@@ -259,6 +297,13 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* a playlist song's artist, after its name */
+  .a {
+    margin-left: 8px;
+    color: var(--nib-muted);
+    font-size: 12px;
+    font-weight: 400;
   }
   .d {
     color: var(--nib-muted);

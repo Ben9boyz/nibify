@@ -30,7 +30,9 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 
 const RESTART_AFTER_MS = 3_000;
 
-export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[] } = {}): FakeSpotify {
+export function createFakeSpotify(
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: Track[] }[] } = {},
+): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
   let tracks: Track[] = [];
@@ -61,6 +63,10 @@ export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; alb
     ['spotify:playlist:rainy', { name: 'Rainy days', uris: [] }],
     ['spotify:playlist:road', { name: 'Road trip', uris: [] }],
   ]);
+  for (const p of opts.playlists ?? []) {
+    p.songs.forEach((t) => known.set(t.uri, t));
+    playlists.set(p.uri, { name: p.name, uris: p.songs.map((t) => t.uri) });
+  }
 
   const listeners = {
     song: new Set<(n: NowPlaying) => void>(),
@@ -211,8 +217,14 @@ export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; alb
       if (!songs.length) throw new Error(`no album ${uri}`);
       return { uri, name: songs[0]!.album.name, artists: songs[0]!.artists, coverUrl: songs[0]!.coverUrl, songs };
     },
+    async playlist(uri) {
+      const p = playlists.get(uri);
+      if (!p) throw new Error(`no playlist ${uri}`);
+      const songs = p.uris.map((u, i) => ({ ...trackOf(u), disc: 1, n: i + 1 }));
+      return { uri, name: p.name, artists: [], coverUrl: null, songs };
+    },
     async playAlbum(uri, fromSongUri) {
-      const album = await this.album(uri);
+      const album = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);
       const ordered = [...album.songs].sort((a, b) => a.disc - b.disc || a.n - b.n);
       this.play(ordered, uri, Math.max(0, ordered.findIndex((t) => t.uri === fromSongUri)));
     },

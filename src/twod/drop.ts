@@ -1,4 +1,4 @@
-// #9: the iTunes drop-down in the 2D view. A click on an album card (compact's, marked with data-uri, #8) opens the
+// #9: the iTunes drop-down in the 2D view. A click on an album or playlist card (compact's, marked with data-uri, #8) opens the
 // album's songs under that card's grid row instead of the album page; one at a time; × or Esc closes it.
 // It's placed by CSS grid itself: the drop-down is the grid's last child, given the row under the card's
 // (`grid-row`) and every column, so the rows after it flow down around it. The row is worked out from the grid's
@@ -97,7 +97,8 @@ interface Open {
   base: number;
 }
 
-const ALBUM_CARD = '.acc-card[data-uri^="spotify:album:"]';
+/** the cards that open a drop-down: albums and playlists (Liked Songs and the rest keep compact's own click) */
+const ALBUM_CARD = '.acc-card:is([data-uri^="spotify:album:"], [data-uri^="spotify:playlist:"])';
 
 export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
@@ -154,7 +155,9 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     host.className = 'nib-drop';
     grid.appendChild(host);
     const scroller = scrollerOf(grid);
-    const app = mount(AlbumDrop, { target: host, props: { spotify, uri, onclose: () => close(), onready: () => requestAnimationFrame(fit) } });
+    // (the card's own name and picture, for a playlist Spotify says little about)
+    const shown = { name: card.title || '', coverUrl: card.querySelector<HTMLImageElement>('img')?.src || null };
+    const app = mount(AlbumDrop, { target: host, props: { spotify, uri, shown, onclose: () => close(), onready: () => requestAnimationFrame(fit) } });
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
     sized?.observe(grid);
     // (React may redraw the grid: a card that's gone takes its drop-down with it)

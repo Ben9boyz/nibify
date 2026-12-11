@@ -240,4 +240,21 @@ describe('the Spicetify adapter', () => {
     s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };
     expect(await createSpicetifyAdapter().artist('spotify:artist:b')).toBeNull();
   });
+
+  it("reads a playlist's songs through PlaylistAPI, as the 2D view does", async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    s.Platform.PlaylistAPI = {
+      getContents: async (uri: string, opts: any) => {
+        expect(opts.limit).toBeGreaterThan(100);
+        if (opts.offset) return { items: [] };
+        return { items: [{ uri: 'spotify:track:1', name: 'Highway', artists: [{ uri: 'spotify:artist:a', name: 'A' }], album: { name: 'Roads', uri: 'spotify:album:r', images: [{ url: 'https://i.scdn.co/image/r' }] }, duration: { milliseconds: 1000 } }] };
+      },
+      getMetadata: async () => ({ name: 'Road Trip', images: [{ url: 'https://i.scdn.co/image/p' }], owner: { displayName: 'Me' } }),
+    };
+    const list = await createSpicetifyAdapter().playlist('spotify:playlist:p');
+    expect(list.name).toBe('Road Trip');
+    expect(list.coverUrl).toBe('https://i.scdn.co/image/p');
+    expect(list.songs.map((t) => [t.name, t.album.name, t.coverUrl, t.n, t.disc])).toEqual([['Highway', 'Roads', 'https://i.scdn.co/image/r', 1, 1]]);
+  });
 });

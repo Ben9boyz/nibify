@@ -273,6 +273,36 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (!album) throw new Error(`Spotify gave no songs for ${uri}`);
       return album;
     },
+    // A playlist's songs: PlaylistAPI, as the 2D view reads them (it can hold hundreds: read in pages, 2000 at most).
+    // Its name and picture from getMetadata, where there is one.
+    async playlist(uri): Promise<Album> {
+      const P = Spicetify.Platform.PlaylistAPI;
+      let items: any[] = [];
+      for (let offset = 0; offset < 2000; offset += 500) {
+        const page = (await P.getContents(uri, { offset, limit: 500 }))?.items ?? [];
+        items = items.concat(page);
+        if (page.length < 500) break;
+      }
+      const meta = await Promise.resolve(P.getMetadata?.(uri)).catch(() => null);
+      return {
+        uri,
+        name: meta?.name ?? '',
+        artists: meta?.owner?.displayName ? [{ name: meta.owner.displayName, uri: meta.owner.uri ?? '' }] : [],
+        coverUrl: coverHttps(meta?.images?.[0]?.url),
+        songs: items
+          .filter((t: any) => t?.uri?.startsWith('spotify:track:'))
+          .map((t: any, i: number) => ({
+            uri: t.uri,
+            name: t.name ?? '',
+            artists: (t.artists ?? []).map((a: any) => ({ name: a.name, uri: a.uri })),
+            album: { name: t.album?.name ?? '', uri: t.album?.uri ?? '' },
+            durationMs: t.duration?.milliseconds ?? 0,
+            coverUrl: coverHttps(t.album?.images?.[0]?.url),
+            disc: 1,
+            n: i + 1,
+          })),
+      };
+    },
     // (unverified on real Spotify: Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album
     // at a song)
     playAlbum: (uri, fromSongUri) => Promise.resolve(Player.playUri(uri, {}, fromSongUri ? { skipTo: { uri: fromSongUri } } : {})).then(() => {}),
