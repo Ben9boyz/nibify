@@ -46,6 +46,17 @@ describe('the room', () => {
     expect(token('--nib-ink')).toMatch(/^#[0-3]/); // dark ink
   });
 
+  it("also gives a dark-held room for Spotify's own panels (made for dark), in the cover's colours", async () => {
+    const spotify = begin();
+    spotify.play([withCover('Rumours', 'cover:cream')], null);
+    await settle();
+    expect(root.dataset.ground).toBe('light');
+    const dark = token('--nib-dark-room');
+    expect(dark).toMatch(/^#/);
+    expect(contrast(dark, '#ffffff')).toBeGreaterThanOrEqual(7); // Spotify's white text reads on it
+    expect(token('--nib-dark-panel')).toMatch(/^#/);
+  });
+
   it("follows the next song's cover", async () => {
     const spotify = begin();
     spotify.play([withCover('Rumours', 'cover:cream'), withCover('AM', 'cover:night')], null);

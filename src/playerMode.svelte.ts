@@ -11,8 +11,9 @@ import { keepInside } from './spotify/keep';
 import { keepInRightPanel } from './spotify/panel';
 
 const BAR = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"]';
-/** the bar's album art: Spicetify's class, else the cover button Spotify marks */
-const COVER = `:is(${BAR}) .main-nowPlayingWidget-coverArt, :is(${BAR}) [data-testid="cover-art-button"]`;
+/** the bar's album art: Spicetify's class first, else the cover button Spotify marks */
+const COVER = [`:is(${BAR}) .main-nowPlayingWidget-coverArt`, `:is(${BAR}) [data-testid="cover-art-button"]`];
+const coverSpot = () => document.querySelector(COVER[0]!) ?? document.querySelector(COVER[1]!);
 /** the bar's right-hand controls */
 const EXTRAS = `:is(${BAR}) .main-nowPlayingBar-extraControls, :is(${BAR}) .main-nowPlayingBar-right`;
 
@@ -26,7 +27,7 @@ export interface PlayerModeOptions {
 function startBar(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   document.body.classList.add('nib-bar');
   const parts = [
-    { Part: BarRecord, cls: 'nib-bar-record-host', find: () => document.querySelector(COVER), first: false },
+    { Part: BarRecord, cls: 'nib-bar-record-host', find: coverSpot, first: false },
     { Part: BarTools, cls: 'nib-bar-tools-host', find: () => document.querySelector(EXTRAS), first: true },
   ].map(({ Part, cls, find, first }) => {
     const host = document.createElement('span');

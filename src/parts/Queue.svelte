@@ -14,7 +14,8 @@
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
 
-  let { spotify, queue, from = '' }: { spotify: SpotifyAdapter; queue: LiveQueue; from?: string } = $props();
+  // `bare`: inside the sidebar's Next in queue card (parts/NextUp.svelte), which has its own heading
+  let { spotify, queue, from = '', bare = false }: { spotify: SpotifyAdapter; queue: LiveQueue; from?: string; bare?: boolean } = $props();
 
   const queued = $derived(queue.now.queued);
   const nextFrom = $derived(queue.now.nextFrom.slice(0, 12));
@@ -84,9 +85,11 @@
 <section class="queue" aria-label="Queue">
   <p class="visually-hidden" id="nib-queue-keys">Enter plays it now. Alt and the arrow keys move it. Delete takes it out.</p>
   <p class="visually-hidden" aria-live="polite">{said}</p>
-  <header class="r-head">
-    <h2>Next up</h2>
-  </header>
+  {#if !bare}
+    <header class="r-head">
+      <h2>Next up</h2>
+    </header>
+  {/if}
 
   <div class="r-q">
     <div class="qh">

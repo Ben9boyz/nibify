@@ -74,6 +74,15 @@ export interface Album {
   songs: AlbumSong[];
 }
 
+/** What Spotify says about an artist (the sidebar's About the artist). `bio` may hold Spotify's links (HTML). */
+export interface ArtistInfo {
+  uri: string;
+  name: string;
+  imageUrl: string | null;
+  monthlyListeners: number | null;
+  bio: string;
+}
+
 export type Unsubscribe = () => void;
 
 export interface SpotifyAdapter {
@@ -111,6 +120,8 @@ export interface SpotifyAdapter {
   openLyrics(): void;
   /** Spotify's own full-screen player (until #10 brings Nibify's). */
   openFullScreen(): void;
+  /** About an artist; null when Spotify says nothing. */
+  artist(uri: string): Promise<ArtistInfo | null>;
   // albums (#9)
   album(uri: string): Promise<Album>;
   /** Plays an album, from its first song or from `fromSongUri`. */

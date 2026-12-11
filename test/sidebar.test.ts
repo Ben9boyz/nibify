@@ -1,5 +1,5 @@
 // The Nibify sidebar against the fake Spotify: what the listener sees, and what their clicks do.
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -18,7 +18,7 @@ describe('the Nibify sidebar', () => {
   it('shows the playing song and its artist on a spinning record', () => {
     setup();
     expect(screen.getByRole('heading', { name: 'Morning' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'The Fakes' })).toBeTruthy();
+    expect(within(screen.getByRole('complementary', { name: 'Player' })).getByRole('button', { name: 'The Fakes' })).toBeTruthy();
     expect(record().classList.contains('on')).toBe(true);
   });
 
@@ -46,7 +46,7 @@ describe('the Nibify sidebar', () => {
 
   it("goes to the artist's page", async () => {
     const spotify = setup();
-    await fireEvent.click(screen.getByRole('button', { name: 'The Fakes' }));
+    await fireEvent.click(within(screen.getByRole('complementary', { name: 'Player' })).getByRole('button', { name: 'The Fakes' }));
     expect(spotify.location()).toBe('/artist/fakes');
   });
 
@@ -156,6 +156,7 @@ describe('the Nibify sidebar', () => {
       spotify.play(songs, 'spotify:album:sun', 0);
       await spotify.addToQueue(names.map((n) => `spotify:track:${n.toLowerCase()}`));
       render(Sidebar, { spotify, tickMs: 10 });
+      await fireEvent.click(screen.getByRole('button', { name: 'Open queue' }));
       return spotify;
     }
     const rows = () => [...document.querySelectorAll('ol[aria-label="Next in queue"] li')].map((li) => li.querySelector('.name')!.textContent);
@@ -265,5 +266,56 @@ describe('the Nibify sidebar', () => {
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
     await fireEvent.click(screen.getByRole('button', { name: 'Nibify sidebar' }));
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('sidebar');
+  });
+
+  describe("like Spotify's Now playing", () => {
+    it('shows just the next song, and opens the whole queue on asking', async () => {
+      setup();
+      const next = screen.getByRole('region', { name: 'Next in queue' });
+      expect(next.textContent).toContain('Noon');
+      expect(next.textContent).not.toContain('Dusk');
+      expect(document.querySelector('ol[aria-label="Next from"]')).toBeNull();
+      await fireEvent.click(screen.getByRole('button', { name: 'Open queue' }));
+      expect(document.querySelector('ol[aria-label="Next from"]')!.textContent).toContain('Dusk');
+      await fireEvent.click(screen.getByRole('button', { name: 'Close queue' }));
+      expect(document.querySelector('ol[aria-label="Next from"]')).toBeNull();
+    });
+
+    it('the next song plays on a click', async () => {
+      const spotify = setup();
+      await fireEvent.click(within(screen.getByRole('region', { name: 'Next in queue' })).getByRole('button', { name: /Noon/ }));
+      await waitFor(() => expect(spotify.nowPlaying().track?.name).toBe('Noon'));
+    });
+
+    it('tells about the artist: picture, monthly listeners and their story', async () => {
+      const spotify = createFakeSpotify({
+        artists: [{ uri: 'spotify:artist:fakes', name: 'The Fakes', imageUrl: 'pic:fakes', monthlyListeners: 1234567, bio: 'Four friends <a href="x">from Bergen</a> who never met.' }],
+      });
+      spotify.play(songs, 'spotify:album:sun', 0);
+      render(Sidebar, { spotify, tickMs: 10 });
+      const about = await screen.findByRole('region', { name: 'About the artist' });
+      expect(about.textContent).toContain('1,234,567 monthly listeners');
+      expect(about.textContent).toContain('Four friends from Bergen who never met.');
+      await fireEvent.click(within(about).getByRole('button', { name: 'The Fakes' }));
+      expect(spotify.location()).toBe('/artist/fakes');
+    });
+
+    it('leaves the artist out when Spotify says nothing about them', async () => {
+      setup();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByRole('region', { name: 'About the artist' })).toBeNull();
+    });
+
+    it("credits the song's artists", () => {
+      const spotify = createFakeSpotify();
+      const duet = { ...fakeTrack('Duet', 'spotify:album:sun'), artists: [{ name: 'Ana', uri: 'spotify:artist:ana' }, { name: 'Bo', uri: 'spotify:artist:bo' }] };
+      spotify.play([duet], 'spotify:album:sun', 0);
+      render(Sidebar, { spotify, tickMs: 10 });
+      const credits = screen.getByRole('region', { name: 'Credits' });
+      expect(credits.textContent).toContain('Ana');
+      expect(credits.textContent).toContain('Main artist');
+      expect(credits.textContent).toContain('Bo');
+      expect(credits.textContent).toContain('Featured');
+    });
   });
 });

@@ -1,7 +1,7 @@
 // An in-memory Spotify for tests: a player with a context, a queue, a volume, likes, devices, playlists and a page
 // history. It follows Spotify's habits where tests can see them (previous restarts a song after 3 s, the end of a
 // context pauses unless repeat is on, next skips even on repeat-one, queued songs play before the context goes on).
-import type { Album, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
+import type { Album, ArtistInfo, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
@@ -30,7 +30,8 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 
 const RESTART_AFTER_MS = 3_000;
 
-export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; albums?: Album[] } = {}): FakeSpotify {
+export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[] } = {}): FakeSpotify {
+  const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
   let tracks: Track[] = [];
   let index = -1;
@@ -201,6 +202,7 @@ export function createFakeSpotify(opts: { start?: string; catalog?: Track[]; alb
       if (!devices.some((d) => d.id === id)) return;
       for (const d of devices) d.active = d.id === id;
     },
+    artist: async (uri) => artists.get(uri) ?? null,
     async album(uri) {
       const known = albums.get(uri);
       if (known) return known;

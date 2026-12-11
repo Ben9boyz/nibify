@@ -107,8 +107,6 @@
     font: 14px/1.45 'Manrope', system-ui, sans-serif;
     animation: unfold 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
     transform-origin: var(--nib-notch, 50%) top;
-    /* in a small window, no taller than the view (src/twod/drop.ts): the songs scroll inside */
-    max-height: calc(var(--nib-drop-max, 100000px) - 32px);
     box-sizing: border-box;
   }
   /* the notch, pointing up at the card */
@@ -155,13 +153,17 @@
   .drop:hover .slv {
     --out: 0.3;
   }
+  /* no taller than the view (src/twod/drop.ts works it out; less the margins and padding): the song list shrinks
+     to fit and scrolls inside, with its own scrollbar */
   .body {
     min-width: 0;
     min-height: 0;
+    max-height: calc(var(--nib-drop-max, 100000px) - 32px - 46px);
     display: flex;
     flex-direction: column;
   }
   header {
+    flex: none;
     margin-bottom: 14px;
     padding-right: 36px;
   }
@@ -202,10 +204,11 @@
     background: var(--nib-glass2);
   }
   /* the songs flow down in columns, iTunes-style; a disc never splits across a column where it can help it */
+  /* (no overscroll-behavior: with nothing to scroll inside, it would swallow the wheel and the page wouldn't move) */
   .songs {
+    flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
     columns: 2 260px;
     column-gap: 28px;
     column-rule: 1px solid var(--nib-line);

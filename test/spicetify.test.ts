@@ -212,4 +212,32 @@ describe('the Spicetify adapter', () => {
     s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };
     await expect(createSpicetifyAdapter().album('spotify:album:x')).rejects.toThrow();
   });
+
+  it("reads about an artist through Spotify's GraphQL (queryArtistOverview), else nothing", async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    s.GraphQL = {
+      Definitions: { queryArtistOverview: { name: 'queryArtistOverview' } },
+      Request: async () => ({
+        data: {
+          artistUnion: {
+            uri: 'spotify:artist:b',
+            profile: { name: 'beabadoobee', biography: { text: 'Bea <b>Kristi</b> Laus.' } },
+            stats: { monthlyListeners: 42 },
+            visuals: { avatarImage: { sources: [{ url: 'https://i.scdn.co/image/s', width: 160 }, { url: 'https://i.scdn.co/image/l', width: 640 }] } },
+          },
+        },
+      }),
+    };
+    expect(await createSpicetifyAdapter().artist('spotify:artist:b')).toEqual({
+      uri: 'spotify:artist:b',
+      name: 'beabadoobee',
+      imageUrl: 'https://i.scdn.co/image/l',
+      monthlyListeners: 42,
+      bio: 'Bea <b>Kristi</b> Laus.',
+    });
+    s.GraphQL = undefined;
+    s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };
+    expect(await createSpicetifyAdapter().artist('spotify:artist:b')).toBeNull();
+  });
 });

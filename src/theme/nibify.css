@@ -194,9 +194,7 @@ body.nibify .Root__globalNav *,
 body.nibify .Root__top-bar,
 body.nibify .Root__top-bar *,
 body.nibify.nib-bar .Root__now-playing-bar,
-body.nibify.nib-bar .Root__now-playing-bar *,
-body.nibify.nib-bar .Root__right-sidebar,
-body.nibify.nib-bar .Root__right-sidebar * {
+body.nibify.nib-bar .Root__now-playing-bar * {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -347,12 +345,21 @@ body.nibify.nib-bar footer[data-testid='now-playing-bar'] {
   background: transparent !important;
   color: var(--nib-ink);
 }
-/* Spotify's own right panel, in the room too */
+/* Spotify's own right panel, in the room too: held dark (src/lib/room.svelte.ts), since it's made for dark, with
+   its white text and its pictures; its text is left as Spotify has it */
 body.nibify.nib-bar .Root__right-sidebar,
-body.nibify.nib-bar .Root__right-sidebar > * {
-  background: transparent !important;
-  color: var(--nib-ink);
+body.nibify.nib-bar .Root__right-sidebar * {
+  /* fixed colour: white lifts Spotify's dark panel's cards and hovers, as its own dark theme does */
+  --background-base: var(--nib-dark-room, var(--nib-bg));
+  --background-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 80%, white);
+  --background-elevated-base: var(--nib-dark-panel, var(--nib-panel));
+  --background-elevated-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 85%, white);
+  --background-tinted-base: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 90%, white);
 }
+body.nibify.nib-bar .Root__right-sidebar {
+  background: var(--nib-dark-room, var(--nib-bg)) !important;
+}
+
 /* (room beside the art for the record peeking out) */
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
@@ -365,8 +372,13 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
 body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
   opacity: 0 !important;
 }
+/* the size of Spotify's art (56 px), whatever box it sits in */
 body.nibify.nib-bar .nib-bar-record-host {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 50%;
+  height: min(100%, 56px);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
   pointer-events: none;
 }
