@@ -285,6 +285,7 @@
     border-radius: 3px;
     font: 600 16px 'Fraunces', serif;
     place-items: center;
+    /* fixed colour: a cover with no picture, as the records are */
     background: color-mix(in srgb, var(--nib-amb) 45%, #2a2420);
     color: #f3ece1;
   }

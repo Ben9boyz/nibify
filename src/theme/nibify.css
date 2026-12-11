@@ -3,19 +3,202 @@
    Spotify keeps its bottom bar and library, so it's never left without controls. */
 
 /* Room colour tokens: the only colours Nibify's parts use (records, covers and the play knob excepted).
-   nibify-old's own (app.css :root), prefixed so they never meet Spotify's. Fixed for now; #6 sets them from
-   the playing cover and the clock. */
+   nibify-old's own (app.css :root), prefixed so they never meet Spotify's. src/lib/room.svelte.ts sets them from
+   the playing cover and the clock (#6); these are the clock's dark room. Registered so they fade from one record
+   to the next. */
+@property --nib-bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #292420;
+}
+@property --nib-glow {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 238, 215, 0.16);
+}
+@property --nib-amb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a8521f;
+}
+@property --nib-room {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0000;
+}
+@property --nib-ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f3ece1;
+}
+@property --nib-muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a89c8d;
+}
+@property --nib-brass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d6a84e;
+}
+@property --nib-on-brass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1a1512;
+}
+@property --nib-danger {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e2876b;
+}
+@property --nib-cream {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #efe6d6;
+}
+@property --nib-on-cream {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1a1512;
+}
+@property --nib-line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 240, 220, 0.1);
+}
+@property --nib-glass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 245, 230, 0.07);
+}
+@property --nib-glass2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(255, 245, 230, 0.12);
+}
+@property --nib-shade {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #000000;
+}
+@property --nib-panel {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #181412;
+}
+@property --nib-raised {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2a2420;
+}
+@property --nib-gx {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 42.5%;
+}
+@property --nib-gy {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: -10%;
+}
+@property --nib-amb-k {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 34%;
+}
+@property --nib-glow-k {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 100%;
+}
 :root {
-  --nib-ink: #f3ece1;
-  --nib-muted: #a89c8d;
-  --nib-brass: #d6a84e;
-  --nib-line: rgba(255, 240, 220, 0.1);
-  --nib-glass: rgba(255, 245, 230, 0.07);
-  --nib-shade: #000000;
-  --nib-panel: #181412;
   --nib-bg: #292420;
   --nib-glow: rgba(255, 238, 215, 0.16);
   --nib-amb: #a8521f;
+  --nib-room: #0000;
+  --nib-ink: #f3ece1;
+  --nib-muted: #a89c8d;
+  --nib-brass: #d6a84e;
+  --nib-on-brass: #1a1512;
+  --nib-danger: #e2876b;
+  --nib-cream: #efe6d6;
+  --nib-on-cream: #1a1512;
+  --nib-line: rgba(255, 240, 220, 0.1);
+  --nib-glass: rgba(255, 245, 230, 0.07);
+  --nib-glass2: rgba(255, 245, 230, 0.12);
+  --nib-shade: #000000;
+  --nib-panel: #181412;
+  --nib-raised: #2a2420;
+  --nib-gx: 42.5%;
+  --nib-gy: -10%;
+  --nib-amb-k: 34%;
+  --nib-glow-k: 100%;
+  /* the room, painted: the record's glow, the clock's light, the record's own room over the clock's ground
+     (nibify-old's body background). Sidebar, top bar and 2D view all wear it. */
+  --nib-paint:
+    radial-gradient(60% 70% at 28% 45%, color-mix(in srgb, var(--nib-amb) var(--nib-amb-k), transparent), transparent 70%),
+    radial-gradient(120% 90% at var(--nib-gx) var(--nib-gy), color-mix(in srgb, var(--nib-glow) var(--nib-glow-k), transparent), transparent 60%),
+    linear-gradient(var(--nib-room), var(--nib-room)),
+    var(--nib-bg);
+  transition:
+    --nib-bg 0.8s,
+    --nib-glow 0.8s,
+    --nib-amb 0.8s,
+    --nib-room 0.8s,
+    --nib-ink 0.8s,
+    --nib-muted 0.8s,
+    --nib-brass 0.8s,
+    --nib-on-brass 0.8s,
+    --nib-danger 0.8s,
+    --nib-cream 0.8s,
+    --nib-on-cream 0.8s,
+    --nib-line 0.8s,
+    --nib-glass 0.8s,
+    --nib-glass2 0.8s,
+    --nib-shade 0.8s,
+    --nib-panel 0.8s,
+    --nib-raised 0.8s,
+    --nib-gx 0.8s,
+    --nib-gy 0.8s,
+    --nib-amb-k 0.8s,
+    --nib-glow-k 0.8s;
+}
+/* a light room (a light cover, or Tune the room's Always light): Spotify's own scrollbars and controls go light too */
+:root[data-ground='light'] {
+  color-scheme: light;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
+/* The room across Spotify's whole window: behind its panels, its top bar, and the 2D view. Spotify's own pages
+   keep their own ground (their text is Spotify's, white); the 2D view takes the room's text too. The 3D shelf
+   draws its own scene over it. */
+body.nibify,
+body.nibify .Root__top-container {
+  background: var(--nib-paint);
+  background-attachment: fixed;
+}
+body.nibify .Root__globalNav,
+body.nibify .Root__top-bar {
+  background: transparent !important;
+  color: var(--nib-ink);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+}
+body.nibify .Root__main-view:has(.acc-page),
+body.nibify .Root__main-view:has(.acc-page) .main-view-container,
+body.nibify .Root__main-view:has(.acc-page) .main-view-container__scroll-node {
+  background: transparent !important;
+}
+body.nibify .acc-page {
+  --acc-green: var(--nib-brass);
+  --acc-text: var(--nib-ink);
+  --acc-sub: var(--nib-muted);
+  --acc-chip: var(--nib-glass);
+  --acc-chip-hover: var(--nib-glass2);
 }
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own

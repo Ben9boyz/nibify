@@ -1,0 +1,139 @@
+<!--
+  Ported from nibify-old (src/renderer/src/parts/TuneRoom.svelte): the draft's settings drawer, here over the sidebar.
+  For now it holds what the room follows, the playing record's colour or the clock (#6), and nibify's own Light /
+  Dark: the room held light or dark, or left to the cover. Both are kept on this computer (lib/room.svelte.ts).
+  How you listen, the room light and the look of the records come with later tickets.
+-->
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
+  import Icon from './Icon.svelte';
+
+  let { onclose }: { onclose: () => void } = $props();
+
+  let box = $state<HTMLElement>();
+
+  const GROUNDS: [RoomFollows, string][] = [
+    ['record', 'Follows the record'],
+    ['clock', 'Follows the clock'],
+  ];
+  const SCHEMES: [RoomScheme, string][] = [
+    ['auto', 'As the cover is'],
+    ['light', 'Always light'],
+    ['dark', 'Always dark'],
+  ];
+
+  $effect(() => {
+    void tick().then(() => box?.querySelector<HTMLElement>('[data-x]')?.focus());
+  });
+
+  function onkeydown(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault();
+      onclose();
+    }
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+<aside class="drawer" id="tune-room" aria-label="Tune the room" bind:this={box}>
+  <div class="dr-h">
+    <h3>Tune the room</h3>
+    <button class="ib" type="button" data-x onclick={onclose} aria-label="Close"><Icon name="x" size={19} /></button>
+  </div>
+  <section>
+    <p class="ol" id="tune-room-ground">Room</p>
+    <div class="chips" role="group" aria-labelledby="tune-room-ground">
+      {#each GROUNDS as [v, label] (v)}
+        <button type="button" aria-pressed={roomSettings.room === v} onclick={() => setRoomFollows(v)}>{label}</button>
+      {/each}
+    </div>
+  </section>
+  <section>
+    <p class="ol" id="tune-room-scheme">Light or dark</p>
+    <div class="chips" role="group" aria-labelledby="tune-room-scheme">
+      {#each SCHEMES as [v, label] (v)}
+        <button type="button" aria-pressed={roomSettings.scheme === v} onclick={() => setRoomScheme(v)}>{label}</button>
+      {/each}
+    </div>
+    <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+  </section>
+</aside>
+
+<style>
+  /* the draft's settings drawer: .drawer, .dr-h, .ol and .chips, as they are, sliding over the sidebar */
+  .drawer {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: var(--nib-panel);
+    padding: 18px 20px 28px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    animation: slidein 0.25s ease-out;
+  }
+  @keyframes slidein {
+    from {
+      transform: translateX(24px);
+      opacity: 0;
+    }
+  }
+  .dr-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .dr-h h3 {
+    font: 500 28px/1.05 'Fraunces', serif;
+    margin: 0;
+  }
+  .ol {
+    font: 600 15px 'Manrope', sans-serif;
+    margin: 0 0 8px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chips button {
+    border: 1px solid var(--nib-line);
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    padding: 9px 14px;
+    border-radius: 999px;
+    font: 600 14px 'Manrope', sans-serif;
+  }
+  .chips button[aria-pressed='true'] {
+    border-color: var(--nib-brass);
+    background: color-mix(in srgb, var(--nib-brass) 18%, transparent);
+  }
+  .hint {
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: var(--nib-muted);
+  }
+  .ib {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 0;
+    padding: 0;
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    display: grid;
+    place-items: center;
+  }
+  .ib:hover {
+    background: var(--nib-glass2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .drawer {
+      animation: none;
+    }
+  }
+</style>

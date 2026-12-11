@@ -226,4 +226,22 @@ describe('the Nibify sidebar', () => {
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
     });
   });
+
+  it('⚙ opens Tune the room; its choices are remembered, and Esc closes it back to ⚙', async () => {
+    localStorage.clear();
+    setup();
+    const gear = screen.getByRole('button', { name: 'Tune the room' });
+    await fireEvent.click(gear);
+    expect(screen.getByRole('complementary', { name: 'Tune the room' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Follows the clock' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Always light' }));
+    expect(screen.getByRole('button', { name: 'Always light' }).getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toEqual({ room: 'clock', scheme: 'light' });
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('complementary', { name: 'Tune the room' })).toBeNull();
+    expect(document.activeElement).toBe(gear);
+    await fireEvent.click(gear);
+    await fireEvent.click(screen.getByRole('button', { name: 'Follows the record' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'As the cover is' }));
+  });
 });
