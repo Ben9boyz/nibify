@@ -79,7 +79,7 @@
         <button type="button" aria-pressed={settings.albumOpens === v} onclick={() => setAlbumOpens(v)}>{label}</button>
       {/each}
     </div>
-    <p class="hint">Pulled out: the record comes out of its place, turns over and fills the view, and goes back when you close it.</p>
+    <p class="hint">Pulled out: the cover flies out of its place onto Spotify's own page for it, dressed in the room. Back flies it home.</p>
   </section>
   <section>
     <p class="ol" id="tune-player">Player</p>

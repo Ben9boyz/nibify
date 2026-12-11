@@ -5,7 +5,7 @@
 <script lang="ts">
   import type { Artist } from '../spotify/adapter';
 
-  let { artists, onopen }: { artists: Artist[]; onopen: (uri: string) => void } = $props();
+  let { artists, onopen }: { artists: Artist[]; onopen: (uri: string, from?: Element) => void } = $props();
 </script>
 
 {#if artists.length}
@@ -14,7 +14,7 @@
     <ul>
       {#each artists as a, i (a.uri || a.name)}
         <li>
-          <button class="who link" type="button" onclick={() => a.uri && onopen(a.uri)}>{a.name}</button>
+          <button class="who link" type="button" onclick={(e) => a.uri && onopen(a.uri, e.currentTarget)}>{a.name}</button>
           <small>{i === 0 ? 'Main artist' : 'Featured'}</small>
         </li>
       {/each}
