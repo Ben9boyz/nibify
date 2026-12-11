@@ -124,7 +124,9 @@ export interface SpotifyAdapter {
   artist(uri: string): Promise<ArtistInfo | null>;
   // albums (#9)
   album(uri: string): Promise<Album>;
-  /** Plays an album, from its first song or from `fromSongUri`. */
+  /** A playlist's songs, in the same shape (one disc, numbered in order; each song keeps its own album and cover). */
+  playlist(uri: string): Promise<Album>;
+  /** Plays an album or a playlist, from its first song or from `fromSongUri`. */
   playAlbum(uri: string, fromSongUri?: string): Promise<void>;
   // navigation inside Spotify
   location(): string;

@@ -97,13 +97,37 @@ describe('the drop-down', () => {
     expect(screen.getByText('Four')).toBeTruthy();
   });
 
-  it('leaves playlists, ▶ and modified clicks alone', async () => {
+  it('leaves ▶ and modified clicks alone', async () => {
     page();
     begin();
-    await fireEvent.click(card('spotify:playlist:p'));
     await fireEvent.click(card('spotify:album:a').querySelector('.acc-play')!);
     await fireEvent.click(card('spotify:album:b'), { ctrlKey: true });
     expect(drop()).toBeNull();
+  });
+
+  it("opens a playlist's songs too, each with its artist, and plays from one", async () => {
+    page();
+    const spotify = createFakeSpotify({ albums: [DOUBLE], playlists: [{ uri: 'spotify:playlist:p', name: 'Road Trip', songs: [fakeTrack('Highway'), { ...fakeTrack('Coast'), artists: [{ name: 'Sea Band', uri: 'spotify:artist:sea' }] }] }] });
+    stop = startDrops(spotify);
+    await fireEvent.click(card('spotify:playlist:p'));
+    expect(spotify.location()).not.toContain('playlist');
+    await screen.findByText('Road Trip');
+    expect(screen.getByText('Sea Band')).toBeTruthy();
+    expect(screen.queryByText('Disc 1')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: /Coast/ }));
+    expect(spotify.nowPlaying().track?.name).toBe('Coast');
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:playlist:p');
+    expect(screen.getByRole('button', { name: 'Play playlist' })).toBeTruthy();
+  });
+
+  it('shows all of a 500-song playlist, row by row so it scrolls in order', async () => {
+    page();
+    const songs = Array.from({ length: 500 }, (_, i) => fakeTrack(`Song ${i + 1}`));
+    stop = startDrops(createFakeSpotify({ playlists: [{ uri: 'spotify:playlist:p', name: 'Long', songs }] }));
+    await fireEvent.click(card('spotify:playlist:p'));
+    await screen.findByText('Song 500');
+    expect(document.querySelectorAll('.nib-drop .song')).toHaveLength(500);
+    expect(document.querySelector('.nib-drop .songs')!.classList.contains('long')).toBe(true);
   });
 
   it('is one at a time: another album swaps it, the same one closes it', async () => {
