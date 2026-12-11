@@ -249,12 +249,15 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           imageUrl: coverHttps(biggest(a.visuals?.avatarImage?.sources) ?? biggest(a.headerImage?.data?.sources)),
           monthlyListeners: a.stats?.monthlyListeners ?? null,
           bio: a.profile.biography?.text ?? '',
+          followers: a.stats?.followers ?? null,
+          worldRank: a.stats?.worldRank || null,
+          gallery: (a.visuals?.gallery?.items ?? []).map((i: any) => coverHttps(biggest(i?.sources))).filter(Boolean),
         };
       };
       const viaWebApi = async (): Promise<ArtistInfo | null> => {
         const a = await web('get', `/artists/${uri.split(':').pop()}`);
         if (!a?.name) return null;
-        return { uri, name: a.name, imageUrl: coverHttps(biggest(a.images)), monthlyListeners: null, bio: '' };
+        return { uri, name: a.name, imageUrl: coverHttps(biggest(a.images)), monthlyListeners: null, bio: '', followers: a.followers?.total ?? null, worldRank: null, gallery: [] };
       };
       return (await viaGraphQL().catch(() => null)) ?? (await viaWebApi().catch(() => null));
     },

@@ -83,6 +83,10 @@ export interface ArtistInfo {
   imageUrl: string | null;
   monthlyListeners: number | null;
   bio: string;
+  /** what Spotify's own About pop-up shows besides: followers, place in the world's most listened, their photos */
+  followers?: number | null;
+  worldRank?: number | null;
+  gallery?: string[];
 }
 
 /** A song's lyrics, as Spotify's own Lyrics view has them (#10). Line-synced when Spotify knows when each line comes. */
