@@ -1019,11 +1019,8 @@ function withMenu(uri, el, extra = {}) {
   // only when something first needs it (a search, say), so a menu not there at first can be there by the right-click
   if (type === "playlist") {
     // a playlist: Spotify's own right-click on its row in Your Library first, when Spotify has that row drawn (hidden,
-    // but there); and should no menu show, whichever way it went, a report to fix it from what this Spotify has
-    el = React.cloneElement(el, { onContextMenuCapture: (e) => {
-      const how = nativeRightClick(uri, e) ? "library row" : window.AccueilCore?.findItemMenu?.() ? "dispatcher" : window.AccueilCore?.findTypeMenu?.("playlist") ? "playlist menu" : "nothing";
-      setTimeout(() => document.querySelector('#context-menu, [role="menu"], [data-tippy-root] ul') || window.AccueilCore?.menuReport?.(how), 500);
-    } });
+    // but there)
+    el = React.cloneElement(el, { onContextMenuCapture: (e) => nativeRightClick(uri, e) });
   }
   return h(RC.RightClickMenu, { trigger: "right-click", menu: h(MenuGuard, { kind: type }, h(ItemMenu, { type, uri, extra })) }, el);
 }
