@@ -17,6 +17,8 @@ export interface Box {
 const LIFT_MS = 180;
 const FLY_MS = 560;
 const FLIP_MS = 820;
+/** going home is quicker than coming out */
+const HOME_MS = 600;
 /** the sleeve in Spotify's main view (nibify.css, body.nib-sleeve): this far in from every side, this wide at most */
 export const SLEEVE = { gap: 32, widest: 1180 };
 const WAIT_MS = 3000;
@@ -231,10 +233,14 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const to = sleeveBox();
     const flipper = flipperOf(to, '');
     flipper.style.transform = 'perspective(1800px) rotateY(180deg)';
-    const find = () => document.querySelector<HTMLElement>(`[data-uri="${CSS.escape(f.uri)}"] :is(${SLOT})`);
+    // its slot: in the still copy of the 2D view lying over the real one as you go home (lib/sleeve.ts), there at once
+    // and still, empty where the record came out; else in the real 2D view, once Spotify has drawn it again
+    const inCopy = () => document.querySelector<HTMLElement>(`.nib-home-under [data-nib-was="${CSS.escape(f.uri)}"] :is(${SLOT})`);
+    const find = () => inCopy() ?? document.querySelector<HTMLElement>(`[data-uri="${CSS.escape(f.uri)}"] :is(${SLOT})`);
     void waitFor(find, WAIT_MS).then(async (found) => {
-      // the 2D view is still settling (its grid drawn again, its scroll put back): aim where the slot comes to rest
-      const slot = found && (await settled(find));
+      // (the real 2D view is still settling, its grid drawn again and its scroll put back: aim where the slot comes to
+      // rest; the copy never moves)
+      const slot = found && (found.closest('.nib-home-under') ? found : await settled(find));
       if (!slot) {
         await fadeOut(flipper, 200);
         flipper.remove();
@@ -243,7 +249,7 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
       (flipper.firstElementChild as HTMLElement).style.backgroundImage = `url("${pictureOf(slot)}")`;
       slot.style.visibility = 'hidden';
       let aim = boxOf(slot);
-      const turn = flipper.animate(flip(aim, to, true), { duration: FLIP_MS, fill: 'forwards' });
+      const turn = flipper.animate(flip(aim, to, true), { duration: HOME_MS, fill: 'forwards' });
       // and should it move all the same while the record goes home, it follows it there, never jumping at the end
       let following = true;
       const follow = () => {

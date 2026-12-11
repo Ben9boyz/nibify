@@ -201,6 +201,9 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
   const all = [copy, ...copy.querySelectorAll('*')];
   for (const el of all) {
     el.removeAttribute('id');
+    // (each card still says which album it is, under another name: the record going home aims at its slot here)
+    const uri = el.getAttribute('data-uri');
+    if (uri) el.setAttribute('data-nib-was', uri);
     el.removeAttribute('data-uri');
   }
   copy.classList.add('nib-home-copy');

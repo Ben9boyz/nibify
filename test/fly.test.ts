@@ -159,6 +159,27 @@ describe('pulled out', () => {
     home();
   });
 
+  it('going home, it turns at once toward its slot in the still copy of the 2D view, not waiting for Spotify to draw it again', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startDrops(spotify);
+    const home = startFlightsHome(spotify);
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    // (the copy lying over the real view as you go home; the real one is still empty)
+    document.querySelector('.Root__main-view')!.innerHTML =
+      '<p>Loading…</p><div class="nib-home-under leaving"><div class="acc-card" data-nib-was="spotify:playlist:p"><div class="acc-cover" style="visibility: hidden"></div></div></div>';
+    const turns: Keyframe[][] = [];
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, k, o) {
+      if (this.classList.contains('nib-flip')) turns.push(k as Keyframe[]);
+      return animate.call(this, k, o);
+    });
+    spotify.navigate('/accueil');
+    await waitFor(() => expect(turns.length).toBe(1), { timeout: 100 });
+    await waitFor(() => expect(document.querySelector<HTMLElement>('.nib-home-under .acc-cover')!.style.visibility).toBe(''));
+    home();
+  });
+
   it('a drop-down name still flies, as it did', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     document.body.insertAdjacentHTML('beforeend', '<a id="song">Grace</a>');
