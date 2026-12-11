@@ -7,6 +7,7 @@ import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
+import { startFullScreen } from './lib/fullscreen';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -58,6 +59,9 @@ whenReady(() => {
   mount(Sidebar, { target: host, props: { spotify } });
   // the sidebar over Spotify's right panel, or Spotify's bottom bar with the record in it (Tune the room → Player)
   startPlayerMode(spotify, { sidebar: host, openPanel: () => spotify.showNowPlayingPanel() });
+  // nibify's full-screen turntable, with the words (#10): from the sidebar's record, ⤢ and lyrics, and Spotify's own
+  // full-screen buttons
+  startFullScreen(spotify);
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   startSettingsButton(spotify);
 });

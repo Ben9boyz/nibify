@@ -1,7 +1,7 @@
 // An in-memory Spotify for tests: a player with a context, a queue, a volume, likes, devices, playlists and a page
 // history. It follows Spotify's habits where tests can see them (previous restarts a song after 3 s, the end of a
 // context pauses unless repeat is on, next skips even on repeat-one, queued songs play before the context goes on).
-import type { Album, ArtistInfo, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
+import type { Album, ArtistInfo, Lyrics, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
@@ -12,8 +12,8 @@ export interface FakeSpotify extends SpotifyAdapter {
   panelRequests(): number;
   /** What a playlist holds (uris). */
   playlistUris(uri: string): string[];
-  /** What of Spotify's own was opened ('lyrics', 'fullscreen'), in order. */
-  opened(): string[];
+  /** Presses Spotify's own full-screen button (the hidden bottom bar's). */
+  pressFullScreen(): void;
 }
 
 export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 180_000): Track {
@@ -31,7 +31,7 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 const RESTART_AFTER_MS = 3_000;
 
 export function createFakeSpotify(
-  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string> } = {},
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'> } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const albums = new Map<string, Album>((opts.albums ?? []).map((a) => [a.uri, a]));
@@ -55,7 +55,7 @@ export function createFakeSpotify(
   const history = [opts.start ?? '/'];
   let panelRequests = 0;
   const storage = new Map<string, string>(Object.entries(opts.stored ?? {}));
-  const opened: string[] = [];
+  const fullScreenButton = new Set<() => void>();
   const devices: Device[] = [
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
     { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
@@ -142,7 +142,7 @@ export function createFakeSpotify(
     pages: () => [...history],
     panelRequests: () => panelRequests,
     playlistUris: (uri) => [...(playlists.get(uri)?.uris ?? [])],
-    opened: () => [...opened],
+    pressFullScreen: () => fullScreenButton.forEach((cb) => cb()),
 
     nowPlaying,
     onSongChange: (cb) => on(listeners.song, cb),
@@ -242,12 +242,15 @@ export function createFakeSpotify(
     async addToPlaylist(uri, uris) {
       playlists.get(uri)?.uris.push(...uris);
     },
-    openLyrics() {
-      opened.push('lyrics');
-      visit('/lyrics', false);
+    async lyrics(track) {
+      // (songs not listed have none)
+      const l = opts.lyrics?.[track.uri] ?? null;
+      if (l === 'fails') throw new Error('Spotify did not answer');
+      return l;
     },
-    openFullScreen() {
-      opened.push('fullscreen');
+    onFullScreenButton(cb) {
+      fullScreenButton.add(cb);
+      return () => fullScreenButton.delete(cb);
     },
 
     location: () => history[history.length - 1]!,

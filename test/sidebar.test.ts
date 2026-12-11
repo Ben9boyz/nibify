@@ -1,5 +1,6 @@
 // The Nibify sidebar against the fake Spotify: what the listener sees, and what their clicks do.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { startFullScreen } from '../src/lib/fullscreen';
 import Sidebar from '../src/parts/Sidebar.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -141,11 +142,12 @@ describe('the Nibify sidebar', () => {
       await waitFor(async () => expect((await spotify.devices()).find((d) => d.active)!.id).toBe('kitchen'));
     });
 
-    it("opens Spotify's lyrics and full screen", async () => {
+    it.each(['Lyrics', 'Full screen', 'Open Fake Album full screen'])('%s opens the full-screen player', async (name) => {
       const spotify = setup();
-      await fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
-      expect(spotify.opened()).toEqual(['lyrics', 'fullscreen']);
+      const stop = startFullScreen(spotify);
+      await fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy();
+      stop();
     });
   });
 

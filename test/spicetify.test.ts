@@ -1,5 +1,5 @@
 // The real adapter against a stand-in `Spicetify` global, shaped like Spotify's.
-import { createSpicetifyAdapter, readQueue, spicetifyReady } from '../src/spotify/spicetify';
+import { createSpicetifyAdapter, readLyrics, readQueue, spicetifyReady } from '../src/spotify/spicetify';
 
 function stubSpicetify() {
   const calls: unknown[][] = [];
@@ -256,5 +256,58 @@ describe('the Spicetify adapter', () => {
     expect(list.name).toBe('Road Trip');
     expect(list.coverUrl).toBe('https://i.scdn.co/image/p');
     expect(list.songs.map((t) => [t.name, t.album.name, t.coverUrl, t.n, t.disc])).toEqual([['Highway', 'Roads', 'https://i.scdn.co/image/r', 1, 1]]);
+  });
+
+  it("asks Spotify's lyrics source with the session's token, once per song; a 404 is no words", async () => {
+    stubSpicetify();
+    const S = (globalThis as any).Spicetify;
+    S.Platform.AuthorizationAPI = { getState: () => ({ token: { accessToken: 'tok' } }) };
+    const asked: [string, any][] = [];
+    const answers: Record<string, () => Response> = {
+      a: () => new Response(JSON.stringify({ lyrics: { syncType: 'LINE_SYNCED', providerDisplayName: 'Musixmatch', lines: [{ startTimeMs: '1500', words: 'la la' }, { startTimeMs: '4000', words: '♪' }] } })),
+      b: () => new Response('', { status: 404 }),
+      c: () => new Response('', { status: 500 }),
+    };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init: any) => {
+      asked.push([url, init]);
+      return answers[/track\/(\w)\//.exec(url)![1]!]!();
+    }) as typeof fetch;
+    try {
+      const spotify = createSpicetifyAdapter();
+      const song = (id: string) => ({ uri: `spotify:track:${id}`, name: id, artists: [], album: { name: '', uri: '' }, durationMs: 1, coverUrl: 'https://i.scdn.co/image/x' });
+      expect(await spotify.lyrics(song('a'))).toEqual({ synced: true, provider: 'Musixmatch', lines: [{ ms: 1500, text: 'la la' }, { ms: 4000, text: '' }] });
+      await spotify.lyrics(song('a'));
+      expect(asked).toHaveLength(1);
+      expect(asked[0]![0]).toContain('https://spclient.wg.spotify.com/color-lyrics/v2/track/a/image/https%3A%2F%2Fi.scdn.co%2Fimage%2Fx?');
+      expect(asked[0]![1].headers.Authorization).toBe('Bearer tok');
+      expect(await spotify.lyrics(song('b'))).toBeNull();
+      await expect(spotify.lyrics(song('c'))).rejects.toThrow('500');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it("reads words that aren't synced as they come, and an answer without lines as none", () => {
+    expect(readLyrics({ lyrics: { syncType: 'UNSYNCED', lines: [{ startTimeMs: '0', words: 'one' }] } })).toEqual({ synced: false, provider: '', lines: [{ ms: 0, text: 'one' }] });
+    expect(readLyrics({ lyrics: { lines: [] } })).toBeNull();
+    expect(readLyrics(null)).toBeNull();
+  });
+
+  it("catches Spotify's own full-screen buttons before Spotify does, and lets go of them again", () => {
+    stubSpicetify();
+    document.body.innerHTML =
+      '<div class="Root__now-playing-bar"><button data-testid="fullscreen-mode-button"><svg></svg></button></div><div class="main-nowPlayingView-headerButtonWrapper"><button>…</button><button id="expand">Expand</button></div><button id="other">Other</button>';
+    let spotifyOwn = 0;
+    document.body.addEventListener('click', () => spotifyOwn++);
+    let opened = 0;
+    const off = createSpicetifyAdapter().onFullScreenButton(() => opened++);
+    document.querySelector('[data-testid="fullscreen-mode-button"] svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.getElementById('expand')!.click();
+    document.getElementById('other')!.click();
+    expect([opened, spotifyOwn]).toEqual([2, 1]);
+    off();
+    document.getElementById('expand')!.click();
+    expect([opened, spotifyOwn]).toEqual([2, 2]);
   });
 });

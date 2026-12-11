@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Album, Artist, ArtistInfo, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -78,6 +78,7 @@ export function addedOf(item: any): { addedAt?: number } {
 export function createSpicetifyAdapter(): SpotifyAdapter {
   const Player = Spicetify.Player;
   const History = Spicetify.Platform.History;
+  const lyricsSeen = new Map<string, Lyrics | null>();
 
   // Where the playing song is: Player.data.item, but Spicetify sets Player.data only after its first look at the
   // player (null until then, and after some updates), and older Spicetify calls it `track`. So look in every place.
@@ -341,10 +342,37 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         await web('post', `/playlists/${playlistUri.split(':').pop()}/tracks`, { uris });
       }
     },
-    openLyrics: () => History.push('/lyrics'),
-    openFullScreen() {
-      // Spotify's own button on the (hidden) bottom bar
-      document.querySelector<HTMLButtonElement>('button[data-testid="fullscreen-mode-button"]')?.click();
+    async lyrics(track) {
+      if (lyricsSeen.has(track.uri)) return lyricsSeen.get(track.uri)!;
+      // the source of Spotify's own Lyrics view, as compact's full-screen app asked it: 404 means none for this song
+      const id = track.uri.split(':')[2];
+      const token = Spicetify.Platform?.AuthorizationAPI?.getState?.()?.token?.accessToken;
+      if (!id || !track.uri.startsWith('spotify:track:') || !token) return null;
+      const r = await fetch(
+        `https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}/image/${encodeURIComponent(track.coverUrl ?? '')}?format=json&vocalRemoval=false&market=from_token`,
+        { headers: { Authorization: `Bearer ${token}`, 'app-platform': 'WebPlayer' } },
+      );
+      if (r.status !== 404 && !r.ok) throw new Error(`lyrics: HTTP ${r.status}`);
+      const lyrics = r.status === 404 ? null : readLyrics(await r.json());
+      lyricsSeen.set(track.uri, lyrics);
+      return lyrics;
+    },
+    onFullScreenButton(cb) {
+      // caught before Spotify's own handler (capture, on document), found by test id and place rather than by their
+      // translated labels: the bottom bar's full screen, and the Now Playing panel header's last button (Expand)
+      const BUTTONS = [
+        '.Root__now-playing-bar button[data-testid="fullscreen-mode-button"]',
+        '.main-nowPlayingView-headerButtonWrapper > button:last-of-type',
+        'button[aria-label="Expand Now Playing view"]',
+      ].join(', ');
+      const click = (e: MouseEvent) => {
+        if (!(e.target as Element | null)?.closest?.(BUTTONS)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cb();
+      };
+      document.addEventListener('click', click, true);
+      return () => document.removeEventListener('click', click, true);
     },
 
     location: () => History.location?.pathname ?? '/',
@@ -390,5 +418,18 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         // (no storage: it just won't be remembered)
       }
     },
+  };
+}
+
+/** Spotify's color-lyrics answer, as nibify's lyrics: line-synced or not, blank lines kept as pauses. */
+export function readLyrics(json: any): Lyrics | null {
+  const l = json?.lyrics;
+  const lines = Array.isArray(l?.lines) ? l.lines : [];
+  if (!lines.length) return null;
+  const synced = l.syncType === 'LINE_SYNCED';
+  return {
+    synced,
+    provider: typeof l.providerDisplayName === 'string' ? l.providerDisplayName : '',
+    lines: lines.map((x: any) => ({ ms: synced ? Number(x.startTimeMs) || 0 : 0, text: String(x.words ?? '').replace(/^♪$/, '').trim() })),
   };
 }

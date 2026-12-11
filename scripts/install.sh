@@ -40,9 +40,12 @@ done
 step 'Setting the config'
 spicetify config current_theme Nibify color_scheme Base replace_colors 0 inject_theme_js 0 inject_css 1 >/dev/null
 apps=" $(spicetify config custom_apps | tr '\n|' '  ') "
-for a in accueil lecture cd-shelf; do [[ "$apps" == *" $a "* ]] || spicetify config custom_apps "$a" >/dev/null; done
+# compact's own full screen (lecture) is gone: Nibify's full-screen player replaced it (#10). Taken out of older installs.
+spicetify config custom_apps lecture- extensions lecture-core.js- >/dev/null 2>&1 || true
+rm -f "$cfg/Extensions/lecture-core.js"
+for a in accueil cd-shelf; do [[ "$apps" == *" $a "* ]] || spicetify config custom_apps "$a" >/dev/null; done
 exts=" $(spicetify config extensions | tr '\n|' '  ') "
-for e in nibify.js accueil-core.js lecture-core.js; do [[ "$exts" == *" $e "* ]] || spicetify config extensions "$e" >/dev/null; done
+for e in nibify.js accueil-core.js; do [[ "$exts" == *" $e "* ]] || spicetify config extensions "$e" >/dev/null; done
 
 # spicetify-compact's xpui patch: library rows 64 -> 48 px. Added once and tagged, as install.ps1 does.
 node - "$cfg/config-xpui.ini" <<'JS'

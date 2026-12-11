@@ -1,0 +1,192 @@
+// Nibify's full-screen player (#10) against the fake Spotify: how it opens and closes, the turntable, and the words.
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
+import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
+import { lineAt } from '../src/lib/lyrics';
+import { startSleeve } from '../src/lib/sleeve';
+import type { Lyrics } from '../src/spotify/adapter';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const songs = [fakeTrack('Morning', 'spotify:album:sun', 100_000), fakeTrack('Noon', 'spotify:album:sun', 300_000), fakeTrack('Dusk', 'spotify:album:sun', 100_000)];
+const SYNCED: Lyrics = {
+  synced: true,
+  provider: 'Musixmatch',
+  lines: [
+    { ms: 0, text: 'Here comes the light' },
+    { ms: 10_000, text: 'over the hill' },
+    { ms: 20_000, text: '' },
+    { ms: 30_000, text: 'and it stays' },
+  ],
+};
+
+const dialog = () => screen.queryByRole('dialog', { name: 'Now playing' });
+const words = () => within(screen.getByRole('region', { name: 'Lyrics' }));
+
+function setup(lyrics: Record<string, Lyrics | null | 'fails'> = {}, from = 0) {
+  const spotify = createFakeSpotify({ lyrics });
+  spotify.play(songs, 'spotify:album:sun', from);
+  const stop = startFullScreen(spotify, { tickMs: 10 });
+  return { spotify, stop };
+}
+
+let stop = () => {};
+afterEach(() => {
+  stop();
+  document.body.innerHTML = '';
+});
+
+describe('the full-screen player', () => {
+  it('opens from the sidebar (openFullScreen) and from Spotify’s own full-screen button, which also closes it', () => {
+    const s = setup();
+    stop = s.stop;
+    expect(dialog()).toBeNull();
+    openFullScreen();
+    expect(dialog()).toBeTruthy();
+    expect(document.body.classList.contains('nib-full')).toBe(true);
+    s.spotify.pressFullScreen();
+    expect(dialog()).toBeNull();
+    s.spotify.pressFullScreen();
+    expect(dialog()).toBeTruthy();
+  });
+
+  it('shows the song on a turning record, and pausing stops it', async () => {
+    stop = setup().stop;
+    openFullScreen();
+    expect(screen.getByRole('heading', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Fake Album by The Fakes, turning on the turntable/ })).toBeTruthy();
+    expect(document.querySelector('.full .vinyl.on')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(document.querySelector('.full .vinyl.on')).toBeNull();
+  });
+
+  it('closes with Esc, before a page’s sleeve can take it as Back', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    spotify.play(songs, 'spotify:album:sun');
+    const offSleeve = startSleeve(spotify);
+    const offFull = startFullScreen(spotify);
+    stop = () => {
+      offFull();
+      offSleeve();
+    };
+    spotify.navigate('/album/sun');
+    openFullScreen();
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(dialog()).toBeNull();
+    expect(spotify.location()).toBe('/album/sun');
+  });
+
+  it('closes with ✕, or a click on the empty room, but not a click on the song', async () => {
+    stop = setup().stop;
+    openFullScreen();
+    await fireEvent.click(screen.getByRole('heading', { name: 'Morning' }));
+    expect(dialog()).toBeTruthy();
+    await fireEvent.click(dialog()!);
+    expect(dialog()).toBeNull();
+    openFullScreen();
+    await fireEvent.click(screen.getByRole('button', { name: 'Close full screen' }));
+    expect(dialog()).toBeNull();
+  });
+
+  it('gives the focus back where it was', async () => {
+    stop = setup().stop;
+    const before = document.createElement('button');
+    document.body.appendChild(before);
+    before.focus();
+    openFullScreen();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close full screen' }));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(before);
+  });
+
+  it('places the song on its record: the arm crosses it, and its songs are a bar to drop the needle on', async () => {
+    const { spotify, stop: s } = setup({}, 1);
+    stop = s;
+    spotify.seek(150_000);
+    openFullScreen();
+    // Morning done (100 s) + half of Noon (150 s) of 500 s: halfway across, 12° + 0.5 × 18°
+    await waitFor(() => expect(document.querySelector('.full .arm')?.getAttribute('data-angle')).toBe('21'));
+    expect(screen.getByText('2 of 3 · 4 min left on this record')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Play Dusk' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
+  });
+
+  it("the record's songs can't be played from it while something else (a playlist) plays", async () => {
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:playlist:mix');
+    stop = startFullScreen(spotify);
+    openFullScreen();
+    expect(((await screen.findByRole('button', { name: 'Play Dusk' })) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  describe('the words', () => {
+    it('lights the line being sung, and a click on a line goes there', async () => {
+      const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED });
+      stop = s;
+      spotify.seek(12_000);
+      openFullScreen();
+      const lit = await words().findByRole('button', { current: true });
+      expect(lit.textContent).toBe('over the hill');
+      await fireEvent.click(words().getByRole('button', { name: 'and it stays' }));
+      expect(spotify.nowPlaying().positionMs).toBe(30_000);
+      await waitFor(() => expect(words().getByRole('button', { current: true }).textContent).toBe('and it stays'));
+      expect(words().getByText('Lyrics by Musixmatch')).toBeTruthy();
+    });
+
+    it('shows words that are not synced as they are, none lit', async () => {
+      stop = setup({ [songs[0]!.uri]: { synced: false, provider: '', lines: [{ ms: 0, text: 'all at once' }] } }).stop;
+      openFullScreen();
+      expect(await words().findByText('all at once')).toBeTruthy();
+      expect(words().queryByRole('button')).toBeNull();
+    });
+
+    it('a song without words gets a calm note, and so does one Spotify could not be asked about', async () => {
+      const { spotify, stop: s } = setup({ [songs[1]!.uri]: 'fails' });
+      stop = s;
+      openFullScreen();
+      expect(await words().findByText('No words on this one.')).toBeTruthy();
+      spotify.next();
+      expect(await words().findByText("The words didn't come through.")).toBeTruthy();
+    });
+
+    it('arrive however long Spotify takes to answer (the player reads Spotify again meanwhile)', async () => {
+      const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED });
+      stop = s;
+      const quick = spotify.lyrics.bind(spotify);
+      spotify.lyrics = (t) => new Promise((r) => setTimeout(() => r(quick(t)), 120));
+      const albumNow = spotify.album.bind(spotify);
+      spotify.album = (u) => new Promise((r) => setTimeout(() => r(albumNow(u)), 120));
+      // (as the real adapter does: a new song object every time it's read)
+      const read = spotify.nowPlaying.bind(spotify);
+      spotify.nowPlaying = () => {
+        const now = read();
+        return { ...now, track: now.track && { ...now.track, album: { ...now.track.album } } };
+      };
+      openFullScreen();
+      expect(await words().findByText('Here comes the light', {}, { timeout: 1000 })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: 'Play Dusk' }, { timeout: 1000 })).toBeTruthy();
+    });
+
+    it('come with the next song', async () => {
+      const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED, [songs[1]!.uri]: { synced: true, provider: '', lines: [{ ms: 0, text: 'noon now' }] } });
+      stop = s;
+      openFullScreen();
+      expect(await words().findByText('Here comes the light')).toBeTruthy();
+      spotify.next();
+      expect(await words().findByText('noon now')).toBeTruthy();
+      expect(words().queryByText('Here comes the light')).toBeNull();
+    });
+  });
+});
+
+describe('lineAt', () => {
+  it('is the last line that has started, a moment early', () => {
+    expect(lineAt(SYNCED, 0)).toBe(0);
+    expect(lineAt(SYNCED, 9_850)).toBe(1);
+    expect(lineAt(SYNCED, 25_000)).toBe(2);
+    expect(lineAt(SYNCED, 99_000)).toBe(3);
+  });
+  it('is none before the first line, and none when the words are not synced', () => {
+    expect(lineAt({ ...SYNCED, lines: [{ ms: 5_000, text: 'late' }] }, 0)).toBe(-1);
+    expect(lineAt({ ...SYNCED, synced: false }, 12_000)).toBe(-1);
+    expect(lineAt(null, 0)).toBe(-1);
+  });
+});

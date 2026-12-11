@@ -10,7 +10,8 @@
   Under it: Next in queue (just the next song; Open queue for the whole queue), then About the artist and Credits,
   as Spotify's Now playing panel has them.
   #6: the room's colour comes from lib/room.svelte.ts through the --nib-* tokens; the one ⚙ in Spotify's top bar tunes it (Settings).
-  Still to come: the lock (#7), the record opening the full-screen player (#10).
+  #10: the record, ⤢ and the lyrics button open the full-screen player (lib/fullscreen.ts), the words in it.
+  Still to come: the lock (#7).
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
@@ -18,6 +19,7 @@
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
   import { flyTo } from '../lib/fly';
+  import { openFullScreen } from '../lib/fullscreen';
   import { pageOf } from '../lib/uri';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -116,11 +118,11 @@
 <div class="room">
   <aside class="player" class:idle={!track} aria-label="Player">
     {#if track}
-      <span class="pk-rec">
+      <button class="pk-rec" type="button" onclick={openFullScreen} aria-label="Open {track.album.name} full screen" title="Full screen">
         <span class="pk-slv" aria-hidden="true">
           <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" />
         </span>
-      </span>
+      </button>
       <span class="pk-i">
         <h2 class="pk-t">
           <button class="name link" type="button" onclick={(e) => open(track.album.uri, e.currentTarget)} title="Open {track.album.name}">{track.name}</button>
@@ -164,8 +166,8 @@
         </button>
         <button class="ib" class:open={menu?.title.startsWith('Add')} type="button" onclick={openAdd} aria-label="Add {track.name} to…" aria-haspopup="menu" title="Add to queue or a playlist"><Icon name="plus" size={16} /></button>
         <button class="ib" class:open={menu?.title === 'Play on'} type="button" onclick={openDevices} aria-label="Devices" aria-haspopup="menu" title="Play on another device"><Icon name="devices" size={16} /></button>
-        <button class="ib" type="button" onclick={() => spotify.openLyrics()} aria-label="Lyrics" title="Lyrics"><Icon name="lyrics" size={16} /></button>
-        <button class="ib" type="button" onclick={() => spotify.openFullScreen()} aria-label="Full screen" title="Full screen"><Icon name="expand" size={16} /></button>
+        <button class="ib" type="button" onclick={openFullScreen} aria-label="Lyrics" title="Lyrics, full screen"><Icon name="lyrics" size={16} /></button>
+        <button class="ib" type="button" onclick={openFullScreen} aria-label="Full screen" title="Full screen"><Icon name="expand" size={16} /></button>
       </span>
       <span class="pk-vol" style:--done="{volume}%">
         <button class="ib bare" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted} title={now.muted ? 'Unmute' : 'Mute'}>
@@ -244,11 +246,21 @@
   .player.idle {
     padding: 22px 16px;
   }
+  /* (a button: it opens the full-screen player) */
   .pk-rec {
     position: relative;
+    display: block;
     width: 216px;
     height: 144px;
     margin-bottom: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .pk-rec:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 4px;
+    border-radius: 8px;
   }
   /* the sleeve with the record peeking out */
   .pk-slv {
