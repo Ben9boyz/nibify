@@ -51,6 +51,9 @@ export interface Ground {
 
 /** a cover is a light one when it is this light overall */
 const LIGHT_COVER = 0.6
+/** a shade this coloured (chroma) counts toward its hue's part of a cover; shades within SAME_HUE degrees are one colour */
+const COLOURED = 0.1
+const SAME_HUE = 25
 /** the record's glow's strength over a record's room */
 const AMB = 0.06
 
@@ -118,11 +121,17 @@ export function toneFromPixels(data: Uint8ClampedArray): CoverTone | null {
   if (!n) return null
   const colours = [...buckets.values()].map((bk) => ({ c: bk.sum.map((v) => v / bk.n) as RGB, n: bk.n }))
   const main = colours.reduce((a, b) => (b.n > a.n ? b : a)).c
-  // the liveliest colour that covers a fair part of it (a speck doesn't count), neither near-black nor near-white
-  const lively = colours
-    .map(({ c, n: k }) => ({ c, score: hcl(c).c * Math.min(1, (k / n) * 12) * (hcl(c).l > 0.1 && hcl(c).l < 0.92 ? 1 : 0) }))
-    .reduce((a, b) => (b.score > a.score ? b : a))
-  return { main: hex(main), accent: lively.score >= 0.12 ? hex(lively.c) : hex(main), light: light / n }
+  // the liveliest colour that covers a fair part of it (a speck doesn't count), neither near-black nor near-white. A
+  // coloured shade's part is all its hue's shades together (nibify): a cover drawn in thin strokes (Beatopia's pinks)
+  // has its colour in many close shades, none of them a fair part alone
+  const seen = colours.map(({ c: rgb, n: k }) => ({ rgb, k, ...hcl(rgb) })).filter((x) => x.l > 0.1 && x.l < 0.92)
+  const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+  const partOf = (x: (typeof seen)[number]) =>
+    x.c < COLOURED ? x.k : seen.filter((y) => y.c >= COLOURED && hueGap(x.h, y.h) <= SAME_HUE).reduce((sum, y) => sum + y.k, 0)
+  const lively = seen
+    .map((x) => ({ score: x.c * Math.min(1, (partOf(x) / n) * 12), at: x }))
+    .reduce<{ score: number; at: (typeof seen)[number] | null }>((a, b) => (b.score > a.score ? b : a), { score: 0, at: null })
+  return { main: hex(main), accent: lively.score >= 0.12 && lively.at ? hex(lively.at.rgb) : hex(main), light: light / n }
 }
 
 /** the lightness, from `from` toward `dir` (+1 lighter, −1 darker), at which hue `h` and chroma `c` reads on every

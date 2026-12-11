@@ -150,3 +150,17 @@ describe('contrast (WCAG AA) on every ground', () => {
     expect(contrast(g.strong, g.ground)).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('a cover drawn in thin strokes', () => {
+  it("finds its colour though it's spread over many close shades, none a fair part alone (Beatopia's pinks)", async () => {
+    const { toneFromPixels, groundFor } = await import('../src/lib/ground');
+    const parts: [number[], number][] = [[[245, 242, 238], 470], [[225, 222, 215], 40], [[120, 110, 100], 20], [[60, 55, 50], 10],
+      ...[[236, 160, 190], [220, 130, 170], [250, 180, 200], [210, 100, 150], [240, 140, 160], [200, 90, 120], [230, 170, 210], [245, 120, 140]].map((c) => [c, 4] as [number[], number])];
+    const px: number[] = [];
+    for (const [c, k] of parts) for (let i = 0; i < k; i++) px.push(c[0]!, c[1]!, c[2]!, 255);
+    const accent = groundFor(toneFromPixels(new Uint8ClampedArray(px))!)!.accent;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
+    // pink-red, not grey
+    expect(r! - Math.max(g!, b!)).toBeGreaterThan(60);
+  });
+});
