@@ -1,12 +1,14 @@
 <!--
-  The 2D/3D switch (#5): two words on a glass pill, a brass thumb sliding under the one that's on. The main view
-  crossfades to the other view, which Home opens from now on. In the sidebar's header, or in Spotify's bottom bar.
+  The 2D/3D switch (#5): a house (2D, the room you live in) and a CD player (3D, the shelf) on a glass pill, a
+  brass thumb sliding under the one that's on; the player's disc turns while it's on. The main view crossfades to the
+  other view, which Home opens from now on. In Spotify's top bar, beside ⚙.
 -->
 <script lang="ts">
   import { crossfade } from '../lib/crossfade';
   import { settings, setView } from '../lib/settings.svelte';
   import { VIEW_PATHS, type View } from '../home';
   import type { SpotifyAdapter } from '../spotify/adapter';
+  import Icon, { type IconName } from './Icon.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
@@ -14,15 +16,15 @@
     setView(view);
     if (spotify.location() !== VIEW_PATHS[view]) void crossfade(() => spotify.navigate(VIEW_PATHS[view]));
   };
-  const VIEWS: [View, string, string][] = [
-    ['2d', '2D', 'The compact view'],
-    ['3d', '3D', 'The CD shelf'],
+  const VIEWS: [View, string, string, IconName][] = [
+    ['2d', '2D', '2D: the room, your covers on the wall', 'house'],
+    ['3d', '3D', '3D: the CD shelf', 'cdplayer'],
   ];
 </script>
 
 <div class="views" role="group" aria-label="View" data-on={settings.view}>
-  {#each VIEWS as [v, label, about] (v)}
-    <button type="button" aria-pressed={settings.view === v} onclick={() => show(v)} title={about}>{label}</button>
+  {#each VIEWS as [v, label, about, icon] (v)}
+    <button type="button" aria-pressed={settings.view === v} aria-label={label} onclick={() => show(v)} title={about}><Icon name={icon} size={18} /></button>
   {/each}
 </div>
 
@@ -52,6 +54,8 @@
   }
   .views button {
     position: relative;
+    display: grid;
+    place-items: center;
     min-width: 40px;
     padding: 4px 12px;
     border: 0;
@@ -68,7 +72,27 @@
   .views button[aria-pressed='true'] {
     color: var(--nib-on-brass);
   }
+  /* the CD player's disc turns while 3D is on */
+  .views button :global(.disc) {
+    transform-box: view-box;
+    transform-origin: 9.5px 12px;
+  }
+  .views button[aria-pressed='true'] :global(.disc) {
+    animation: turn 2.4s linear infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  /* and the house's door glows a little while 2D is on */
+  .views button[aria-pressed='true'] :global(svg) {
+    filter: drop-shadow(0 0 3px color-mix(in srgb, var(--nib-on-brass) 40%, transparent));
+  }
   @media (prefers-reduced-motion: reduce) {
+    .views button[aria-pressed='true'] :global(.disc) {
+      animation: none;
+    }
     .views::before,
     .views button {
       transition: none;
