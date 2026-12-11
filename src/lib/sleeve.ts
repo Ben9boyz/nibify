@@ -10,7 +10,7 @@ import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { keepInside } from '../spotify/keep';
 import { HOME_LANDED, LANDING, holdPage } from './fly';
 import { VIEW_PATHS } from '../home';
-import { ownRoom, paintOwn } from './room.svelte';
+import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 
 const PAGES = /^\/(album|playlist|artist)\//;
 
@@ -58,25 +58,22 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
 
   // the album or playlist turned over into its page has its own cover's colours, not the playing record's: its room
   // tokens are put on the page and its top bar (dark ink on a light one), and taken off again when it goes
-  let own: { image: string; room: Awaited<ReturnType<typeof ownRoom>> } | null = null;
+  // (read ahead as the record was taken out, warmPage, so it's there the moment the page shows; else read now)
   const paintPage = () => {
-    const image = document.body.classList.contains('nib-sleeve') ? (dressed?.image ?? null) : null;
+    const on = document.body.classList.contains('nib-sleeve');
+    const [, kind, id] = on ? (spotify.location().match(/^\/(album|playlist)\/([^/?#]+)/) ?? []) : [];
+    const uri = kind ? `spotify:${kind}:${id}` : null;
     const main = document.querySelector('.Root__main-view');
     const page = main && [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under, .nib-page-still'));
-    const targets = image && page ? [page, ...main!.querySelectorAll<HTMLElement>('.nib-topbar')] : [];
+    const room = uri ? pageRoomNow(uri) : null;
+    if (uri && !room && dressed?.image) void warmPage(uri, dressed.image).then((r) => r && paintPage());
+    const targets = room && page ? [page, ...main!.querySelectorAll<HTMLElement>('.nib-topbar')] : [];
     for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still')) paintOwn(el, null);
-    if (!image) return;
-    if (own?.image !== image) {
-      const asked: NonNullable<typeof own> = (own = { image, room: null });
-      void ownRoom(image).then((room) => {
-        if (own !== asked) return;
-        asked.room = room;
-        paintPage();
-      });
-      return;
-    }
-    if (own.room) for (const el of targets) if (el.dataset.nibPage !== own.room.scheme || !el.style.getPropertyValue('--nib-room')) paintOwn(el, own.room);
+    if (room) for (const el of targets) if (el.dataset.nibPage !== room.scheme || el.style.getPropertyValue('--nib-room') !== room.vars['--nib-room']) paintOwn(el, room);
   };
+  // painted the moment Spotify draws the page (before the browser shows it), not on the next tick
+  const drawn = new MutationObserver(() => document.body.classList.contains('nib-sleeve') && paintPage());
+  drawn.observe(document.body, { childList: true, subtree: true });
   const dressTimer = setInterval(() => {
     dress();
     if (document.body.classList.contains('nib-sleeve')) markSleeveParts();
@@ -209,6 +206,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   window.addEventListener('keydown', onEsc);
   return () => {
     off();
+    drawn.disconnect();
     clearInterval(dressTimer);
     undress();
     window.removeEventListener('keydown', onEsc);

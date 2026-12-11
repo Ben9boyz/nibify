@@ -88,6 +88,27 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   return { scheme: g.scheme, vars };
 }
 
+type Own = NonNullable<Awaited<ReturnType<typeof ownRoom>>>;
+/** records' own rooms, read ahead (as a record is taken out) so its page has them the moment it shows */
+const pageRooms = new Map<string, { room: Own | null; ready: Promise<Own | null> }>();
+const pageKey = (uri: string) => `${uri}|${roomSettings.scheme}|${roomSettings.coverGlow}`;
+
+/** Starts reading a record's own room from its cover (once; again if Tune the room changes), and returns when it's
+ *  read. */
+export function warmPage(uri: string, image: string): Promise<Own | null> {
+  const key = pageKey(uri);
+  const known = pageRooms.get(key);
+  if (known) return known.ready;
+  const entry: { room: Own | null; ready: Promise<Own | null> } = { room: null, ready: Promise.resolve(null) };
+  entry.ready = ownRoom(image).then((room) => (entry.room = room));
+  pageRooms.set(key, entry);
+  // (a few dozen is plenty; the oldest goes first)
+  if (pageRooms.size > 40) pageRooms.delete(pageRooms.keys().next().value!);
+  return entry.ready;
+}
+/** A record's own room, if it has been read already. */
+export const pageRoomNow = (uri: string): Own | null => pageRooms.get(pageKey(uri))?.room ?? null;
+
 /** Puts a record's own room on an element (null takes it off). */
 export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars: Record<string, string> } | null): void {
   if (!own) {

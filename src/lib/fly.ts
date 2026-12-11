@@ -3,6 +3,7 @@
 // showing on it as it lands: as nibify's pulled-out sleeve did, but the page is Spotify's, so Back, right-click and
 // everything on it are Spotify's. Back to the 2D view plays it backwards: the sleeve turns over to the cover, shrinks
 // and slides home into its slot. A name lifts out of its place and flies into the page's title.
+import { warmPage } from './room.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from './uri';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -174,6 +175,10 @@ let last: { uri: string; page: string } | null = null;
 export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element | null): Promise<void> {
   const page = pageOf(uri);
   if (!page) return;
+  // its own room (colours and blurred cover) read now, while it turns over, so its page shows in them at once
+  const pic = from && (from.matches('img') ? (from as HTMLImageElement) : from.querySelector('img'));
+  const image = pic?.currentSrc || pic?.getAttribute('src');
+  if (image && /^spotify:(album|playlist):/.test(uri)) void warmPage(uri, image);
   const kind: 'cover' | 'name' = from && (from.matches(`img, ${SLOT}`) || from.querySelector('img')) ? 'cover' : 'name';
   if (!from || reduced() || boxOf(from).width === 0) return spotify.navigate(page);
   if (kind === 'cover' && from.matches(SLOT) && PAGES_IN_SLEEVE.test(page)) return turnOver(spotify, uri, page, from as HTMLElement);

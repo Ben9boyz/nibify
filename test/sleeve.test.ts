@@ -291,3 +291,23 @@ describe("Spotify's parts the sleeve dresses, found by what they are, whatever S
     stop();
   });
 });
+
+describe("a record's page in its own colours", () => {
+  it('shows in them the moment Spotify draws it, when they were read as the record was taken out', async () => {
+    const room = await import('../src/lib/room.svelte');
+    const own = { scheme: 'light' as const, vars: { '--nib-room': '#f0e0e8', '--nib-page-cover': 'url("data:image/webp;base64,AAA")' } };
+    const warm = vi.spyOn(room, 'pageRoomNow').mockImplementation((uri) => (uri === 'spotify:album:beatopia' ? own : null));
+    document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"></div></div>';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    // (the tick far off: only the page being drawn may paint it)
+    const stop = startSleeve(spotify, { everyMs: 60_000 });
+    spotify.navigate('/album/beatopia');
+    document.querySelector('.main-view-container')!.innerHTML = '<section data-testid="album-page"></section>';
+    await Promise.resolve();
+    const page = document.querySelector<HTMLElement>('.main-view-container')!;
+    expect(page.dataset.nibPage).toBe('light');
+    expect(page.style.getPropertyValue('--nib-page-cover')).toContain('data:image');
+    stop();
+    warm.mockRestore();
+  });
+});
