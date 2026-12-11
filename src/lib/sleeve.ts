@@ -81,7 +81,12 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     let home = false;
     let drawn = false;
     const realCovers = () => [...document.querySelectorAll('.acc-card[data-uri], .acc-tile[data-uri]')].some((c) => !c.closest('.nib-home-under'));
+    // (once: a late check, from the wait for a 2D view that came home without its record, must not match it again
+    // after the copy has gone)
+    let went = false;
     const go = () => {
+      if (went) return;
+      went = true;
       clearTimeout(cap);
       watch.disconnect();
       removeEventListener(HOME_LANDED, landed);
@@ -248,7 +253,8 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
   const match = () => {
     const shown = mark >= 0 ? all[mark] : undefined;
     const real = markUri ? [...document.querySelectorAll<HTMLElement>(`[data-uri="${CSS.escape(markUri)}"]`)].find((c) => !c.closest('.nib-home-under')) : undefined;
-    if (!shown || !real) return;
+    // (the copy measured once it's gone would say its card is at the very top, and scroll the real one up there)
+    if (!shown?.isConnected || !real) return;
     const want = shown.getBoundingClientRect().top;
     const now = real.getBoundingClientRect().top;
     let scroller: HTMLElement | null = real.parentElement;

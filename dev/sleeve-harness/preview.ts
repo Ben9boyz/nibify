@@ -77,3 +77,26 @@ const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
   document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="playlist-page"><div style="height:300px;padding:40px;color:#fff"><h1>Lover Boy</h1></div><div role="grid"><div class="kk22" role="presentation" style="position:sticky;top:64px;z-index:1;background:rgb(60,90,110)"><div role="row" aria-rowindex="1" style="height:36px;display:flex;align-items:center;gap:40px;padding:0 24px;color:#ddd;background:rgb(60,90,110)"><div role="columnheader">#</div><div role="columnheader">Title</div><div role="columnheader">Album</div></div></div>${rows}</div></section></div>`;
   document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy) .main-view-container__scroll-node')!.scrollTop = 500;
 };
+
+// Any card, any scroll: `__turn(i)` opens card i (Spotify's page arrives 500 ms later); `__back(restore)` goes home,
+// compact drawing its 2D view again at the top 350 ms later, its scroll then put back as `restore` says: 'none' (left
+// at the top), a number (put there at once), or 'late:<n>' (put at n another 300 ms later, as Spotify may).
+(window as any).__turn = (i: number) => {
+  const cover = document.querySelectorAll<HTMLElement>('.acc-card .acc-cover')[i]!;
+  void flyTo(spotify, `spotify:album:a${i}`, cover);
+  setTimeout(() => {
+    document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = '<div class="main-view-container__scroll-node"><section data-testid="album-page" style="padding:40px;color:#fff"><h1>Album page</h1></section></div>';
+  }, 500);
+};
+(window as any).__back = (restore: string) => {
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>';
+  spotify.navigate('/accueil');
+  setTimeout(() => {
+    real().innerHTML = gridHtml;
+    const sc = () => real().querySelector<HTMLElement>('.main-view-container__scroll-node')!;
+    if (/^\d+$/.test(restore)) sc().scrollTop = +restore;
+    const late = restore.match(/^late:(\d+)$/);
+    if (late) setTimeout(() => (sc().scrollTop = +late[1]!), 300);
+  }, 350);
+};
