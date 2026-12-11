@@ -26,6 +26,8 @@ let last: Seen | null = null;
 /** a correction on its way: the moves it makes aren't judged */
 let busy = false;
 let saidTimer: ReturnType<typeof setTimeout> | undefined;
+/** after putting the record back, how long Spotify gets to say so */
+const SETTLE_MS = 1500;
 
 const say = (text: string) => {
   locks.said = text;
@@ -141,7 +143,8 @@ function check(): void {
     .playAlbum(lock.uri, h.uri)
     .then(() => h.ms > 0 && s.seek(h.ms))
     .catch(() => {})
-    .finally(() => (busy = false));
+    // (Spotify can tell of the old song for a moment after: judged again only once it has caught up)
+    .finally(() => setTimeout(() => (busy = false), SETTLE_MS));
 }
 
 /** Starts holding to locks (once, with the extension). A lock kept from before a restart holds again. */
