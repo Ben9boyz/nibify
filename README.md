@@ -3,8 +3,7 @@
 Nibify turns the Spotify desktop app into nibify: a theme, a sidebar extension, a 2D view (a changed
 copy of [spicetify-compact](https://github.com/Simon-Gaspar/spicetify-compact)) and a 3D view
 ([spotify-reimagined](https://github.com/WhiteRafalicu/spotify-reimagined), MIT). It's built for one
-listener. **This repo is private**: spicetify-compact has no licence, so it must never be shared or
-published. The spec is issue #1.
+listener. The spec is issue #1.
 
 All commands below are for **Windows PowerShell 5**, one per line. Run them as your normal user, not
 as administrator. Close Spotify first.
