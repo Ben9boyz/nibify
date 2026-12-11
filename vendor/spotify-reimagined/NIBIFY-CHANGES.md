@@ -1,0 +1,8 @@
+# Nibify's changes to spotify-reimagined
+
+The 3D view stays as untouched as possible. Each change is marked `nibify:` in the code and listed here.
+
+| Ticket | File | Change |
+| --- | --- | --- |
+| #2 | `src/extension.js` | Removed the Home → `/cd-shelf` redirect. Nibify's extension routes Home now (`src/home.ts`). Side effect: the shelf's "Spotify home" and "classic" buttons push `/`, which Nibify sends to the current view instead of Spotify's own Home. |
+| #2 | build | Built by Nibify's root `build.mjs` with the upstream esbuild options, models embedded from `assets/`. |

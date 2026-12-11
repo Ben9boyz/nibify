@@ -1,0 +1,665 @@
+.cds-root {
+  min-height: 100%;
+}
+.cds-world {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: inherit;
+  color: #fff;
+  background: #0e0d0c;
+}
+.cds-world-gl {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.cds-shelf-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cds-head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(14, 13, 12, 0.9) 30%, rgba(14, 13, 12, 0));
+  padding-top: 26px !important;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 32px 44px;
+}
+.cds-head > * {
+  pointer-events: auto;
+}
+.cds-head h1 {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.cds-head p {
+  margin: 4px 0 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+}
+.cds-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.cds-chip {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: 600 13px/1.2 inherit;
+  font-family: inherit;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.cds-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.cds-chip:active {
+  transform: scale(0.97);
+}
+.cds-chip.is-on {
+  background: #fff;
+  color: #000;
+}
+.cds-chip.is-play {
+  background: #1ed760;
+  color: #000;
+}
+.cds-search {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 16px;
+  width: 180px;
+  font: inherit;
+  font-size: 13px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  outline: none;
+}
+.cds-search:focus {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+}
+
+.cds-empty {
+  position: absolute;
+  top: 45%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+.cds-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  max-width: 80%;
+  padding: 8px 16px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  background: rgba(20, 18, 16, 0.72);
+  backdrop-filter: blur(8px);
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+.cds-caption.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.cds-caption span {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.cds-stage {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  overflow: hidden;
+  background: #0d0d0e;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.cds-stage.is-ready {
+  opacity: 1;
+}
+/* Until the case is showing, the (transparent) stage lets clicks through to the page. */
+.cds-stage:not(.is-ready) {
+  pointer-events: none;
+}
+.cds-stage-gl {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.cds-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cds-hud {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  pointer-events: none;
+}
+.cds-hud > * {
+  pointer-events: auto;
+}
+.cds-hud .cds-chip {
+  backdrop-filter: blur(10px);
+}
+.cds-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 18px;
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+}
+
+.cds-settings {
+  position: absolute;
+  z-index: 10;
+  top: 92px;
+  right: 24px;
+  width: min(384px, calc(100% - 48px));
+  padding: 16px 18px 14px;
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(24, 22, 20, 0.94);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  font-size: 13px;
+}
+.cds-settings-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+.cds-toggle {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  cursor: pointer;
+}
+.cds-toggle input {
+  order: 2;
+  width: 18px;
+  height: 18px;
+  accent-color: #1ed760;
+  flex: none;
+}
+.cds-toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cds-toggle small {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11.5px;
+}
+.cds-settings-foot {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.cds-settings-note {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+}
+
+.cds-empty.is-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+.cds-empty.is-action p {
+  margin: 0;
+}
+.cds-crash {
+  padding: 48px 32px;
+  color: #fff;
+}
+.cds-crash h1 {
+  font-size: 32px;
+  margin: 0 0 8px;
+}
+
+.cds-world-gl:focus {
+  outline: none;
+}
+.cds-world-gl:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline-offset: -4px;
+}
+
+/* Looks: the room colour behind the canvas and the header's fade follow the theme. */
+.cds-world.is-birch {
+  background: #c9c2b7;
+  color: #1a1714;
+}
+.cds-world.is-minimal {
+  background: #1d1d1f;
+}
+.cds-world.is-birch .cds-head {
+  background: linear-gradient(rgba(201, 194, 183, 0.92) 30%, rgba(201, 194, 183, 0));
+}
+.cds-world.is-minimal .cds-head {
+  background: linear-gradient(rgba(29, 29, 31, 0.9) 30%, rgba(29, 29, 31, 0));
+}
+.cds-world.is-birch .cds-head p {
+  color: rgba(26, 23, 20, 0.65);
+}
+.cds-world.is-birch .cds-head .cds-chip,
+.cds-world.is-birch .cds-search {
+  color: #1a1714;
+  background: rgba(0, 0, 0, 0.08);
+}
+.cds-world.is-birch .cds-head .cds-chip:hover {
+  background: rgba(0, 0, 0, 0.14);
+}
+.cds-world.is-birch .cds-head .cds-chip.is-on {
+  color: #fff;
+  background: #1a1714;
+}
+.cds-world.is-birch .cds-empty {
+  color: rgba(26, 23, 20, 0.7);
+}
+
+/* In-page choices (see Segmented and Menu in app.jsx). */
+.cds-toggle.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  cursor: default;
+}
+.cds-seg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.cds-seg-btn {
+  flex: 1;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 8px;
+  font: 600 12.5px/1.2 inherit;
+  font-family: inherit;
+  color: rgba(255, 255, 255, 0.8);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+.cds-seg-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.cds-seg-btn.is-on {
+  color: #000;
+  background: #fff;
+}
+.cds-menu-box {
+  position: relative;
+}
+.cds-menu-btn::after {
+  content: '';
+  display: inline-block;
+  margin-left: 8px;
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+  vertical-align: middle;
+}
+.cds-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 8px;
+  background: #282828;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.cds-menu-item {
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 12px;
+  font: 500 13px/1.2 inherit;
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.85);
+  background: transparent;
+  cursor: pointer;
+}
+.cds-menu-item:hover,
+.cds-menu-item:focus-visible {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+}
+.cds-menu-item.is-on {
+  color: #1ed760;
+}
+
+.cds-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cds-swatch {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.15s;
+}
+.cds-swatch:hover {
+  transform: scale(1.1);
+}
+.cds-swatch.is-on {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(30, 215, 96, 0.9);
+}
+/* The look's own wall colour: half dark, half light. */
+.cds-swatch.is-theme {
+  background: linear-gradient(135deg, #1b1816 50%, #d6d0c6 50%);
+}
+
+/* The panel scrolls inside the window; the heading and the buttons at the foot stay put. */
+.cds-settings {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 116px);
+}
+.cds-settings-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -18px;
+  padding: 0 18px 8px;
+}
+.cds-settings-section {
+  margin: 14px 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+.cds-settings-section:first-child {
+  margin-top: 4px;
+}
+.cds-settings-body {
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+/* Choices share the row's width; a long label shortens rather than widening the panel. */
+.cds-seg-btn {
+  min-width: 0;
+  padding: 6px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cds-diag {
+  position: absolute;
+  z-index: 40;
+  inset: 80px 24px auto auto;
+  width: min(560px, calc(100% - 48px));
+  padding: 16px 18px;
+  border-radius: 12px;
+  color: #fff;
+  background: rgba(24, 22, 20, 0.97);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+.cds-diag textarea {
+  width: 100%;
+  height: min(52vh, 420px);
+  margin-top: 8px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  resize: vertical;
+  color: #d8f5dc;
+  background: #0f0f10;
+  font: 12px/1.45 ui-monospace, Consolas, monospace;
+}
+
+.cds-shelfie img {
+  display: block;
+  width: 100%;
+  margin: 10px 0 12px;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+}
+.cds-shelfie .cds-tools {
+  align-items: center;
+}
+
+.cds-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+}
+
+/* Under the case: the console button with the hint line beneath it (see Stage, --case-* from
+   stage.js). Without the console, just the hint, at the foot as before. */
+.cds-under {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+/* With the console, the pair waits (hidden) until the case has said where its bottom edge is. */
+.cds-under.has-console {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.cds-stage.has-case-box .cds-under.has-console {
+  opacity: 1;
+  bottom: auto;
+  /* Right under the case, but the pair always ends at least 18 px above the foot. */
+  top: min(calc(var(--case-bottom, 80%) + 20px), calc(100% - 118px));
+}
+.cds-under > * {
+  pointer-events: auto;
+}
+.cds-under .cds-hint {
+  position: static;
+  pointer-events: none;
+}
+/* "Play in the console": a small grey console. */
+.cds-console {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px 10px 12px;
+  border: 0;
+  border-radius: 10px 10px 14px 14px;
+  color: #2a2a2c;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(180deg, #d9d6d0 0%, #c7c4be 55%, #b5b2ac 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 10px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.3s;
+}
+.cds-stage.has-case-box .cds-console {
+  opacity: 1;
+  pointer-events: auto;
+}
+.cds-console:hover {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -3px 0 rgba(0, 0, 0, 0.12), 0 14px 30px rgba(0, 0, 0, 0.5);
+}
+.cds-console:active {
+  transform: translateY(1px);
+}
+/* Ridges along the back, like the real thing's vents. */
+.cds-console::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  right: 14px;
+  top: 6px;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 2px, transparent 2px 6px);
+  border-radius: 2px;
+}
+.cds-console-lid {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #e4e1db, #b9b6b0 70%, #a9a6a0);
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.6), inset 0 -2px 4px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  transition: transform 0.25s;
+}
+.cds-console-disc {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #d7d7dc, #9fd8ff, #f2b8ff, #fff2a8, #d7d7dc) center / cover;
+  background-size: cover;
+  background-position: center;
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+  mask: radial-gradient(circle, transparent 5px, #000 5.5px);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.cds-console:hover .cds-console-disc {
+  opacity: 1;
+  transform: scale(1);
+  animation: cds-spin 1.6s linear infinite;
+}
+@keyframes cds-spin {
+  to {
+    transform: scale(1) rotate(360deg);
+  }
+}
+.cds-console-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.15;
+}
+.cds-console-label b {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+.cds-console-label small {
+  font-size: 11px;
+  color: rgba(42, 42, 44, 0.65);
+}
+.cds-console-led {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #3a8f3e;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+.cds-console:hover .cds-console-led {
+  background: #5dff6a;
+  box-shadow: 0 0 8px #5dff6a, 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cds-console:hover .cds-console-disc {
+    animation: none;
+  }
+}
+
+/* TV mode: the room only, the header and captions out of the way; one way out, top left. */
+/* (The caption stays: it names what the pointer is on, the Up next cases and the TV's buttons.) */
+.cds-world.is-tv .cds-head,
+.cds-world.is-tv .cds-settings {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.cds-tv-exit {
+  position: absolute;
+  z-index: 20;
+  top: 16px;
+  left: 16px;
+  opacity: 0.35;
+  backdrop-filter: blur(10px);
+  transition: opacity 0.2s;
+}
+.cds-tv-exit:hover,
+.cds-tv-exit:focus-visible {
+  opacity: 1;
+}
+.cds-world:fullscreen {
+  background: #000;
+}

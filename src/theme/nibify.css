@@ -1,0 +1,9 @@
+/* Nibify's own theme rules, appended after spicetify-compact's user.css (see build.mjs).
+   Hiding the bottom bar and the library comes in #3; the room takes the cover's colour in #6. */
+
+/* Room colour tokens: the only colours Nibify's parts use (records and covers excepted).
+   Fixed for now; #6 sets them from the playing cover. */
+:root {
+  --nib-surface: rgba(20, 20, 20, 0.92);
+  --nib-ink: #f4efe6;
+}
