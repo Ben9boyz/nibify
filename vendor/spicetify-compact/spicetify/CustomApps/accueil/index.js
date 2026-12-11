@@ -1019,8 +1019,13 @@ function withMenu(uri, el, extra = {}) {
   let menu = null;
   if (dispatcher) menu = h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } });
   else if (RC[FALLBACK_MENUS[type]]) menu = h(RC[FALLBACK_MENUS[type]], { uri });
-  // nibify: a playlist without the native dispatcher still gets Spicetify's PlaylistMenu, rather than nothing
-  else if (type === "playlist" && RC.PlaylistMenu) menu = h(RC.PlaylistMenu, { uri });
+  // nibify: a playlist without the native dispatcher gets Spotify's own playlist menu, found as Spicetify finds its
+  // menus (Spicetify's own PlaylistMenu is the add-to-playlist button); that button only when it can't be found
+  else if (type === "playlist") {
+    const own = window.AccueilCore?.findTypeMenu?.("playlist");
+    if (own) menu = h(own, { uri });
+    else if (RC.PlaylistMenu) menu = h(RC.PlaylistMenu, { uri });
+  }
   return menu ? h(RC.RightClickMenu, { trigger: "right-click", menu }, el) : el;
 }
 

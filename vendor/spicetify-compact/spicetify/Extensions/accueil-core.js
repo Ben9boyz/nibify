@@ -555,6 +555,41 @@ function accueilSetting(key, fallback) {
     return itemMenu;
   }
 
+  // nibify: Spotify's own menu for one kind of item (its "PlaylistMenu", its "AlbumMenu"…), found as Spicetify finds
+  // them (a memo whose component says value:"playlist", or type:x.y.PLAYLIST), for when the dispatcher above isn't
+  // found. Spicetify's own ReactComponent.PlaylistMenu is the add-to-playlist button, not this, so without it a
+  // playlist's right-click did nothing while an album's worked.
+  const typeMenus = {};
+  function findTypeMenu(type) {
+    if (type in typeMenus) return typeMenus[type];
+    typeMenus[type] = null;
+    try {
+      let req;
+      window.webpackChunkclient_web.push([[Symbol("accueil-menu")], {}, (r) => { req = r; }]);
+      const MEMO = Symbol.for("react.memo");
+      for (const id of Object.keys(req.m)) {
+        let ex;
+        try { ex = req(id); } catch { continue; }
+        if (!ex || typeof ex !== "object") continue;
+        for (const k of Object.keys(ex)) {
+          let m;
+          try { m = ex[k]; } catch { continue; }
+          if (!m || m.$$typeof !== MEMO || typeof m.type !== "function") continue;
+          const src = Function.prototype.toString.call(m.type);
+          // (the add-to-playlist button names the playlist too: it's the one that places a label and a menu)
+          if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
+          const named = src.match(/value:["']([\w-]+)["']/)?.[1] ?? src.match(/type:[\w$]+\.[\w$]+\.([A-Z_]+)/)?.[1]?.toLowerCase();
+          if (named === type) {
+            typeMenus[type] = m;
+            return m;
+          }
+        }
+      }
+    } catch (e) { warn("menus")(e); }
+    if (!typeMenus[type]) console.warn(`[accueil] menu ${type} introuvable`);
+    return typeMenus[type];
+  }
+
   // ---------- 8. épingles de l'accueil ----------
   // Liste locale (accueil:pins) d'URI, dans l'ordre d'épinglage. Indépendante des épingles de la
   // bibliothèque Spotify (limitées en nombre, et invisibles dans un dossier). Déclarations
@@ -739,6 +774,6 @@ function accueilSetting(key, fallback) {
   }, 15000);
   begin();
 
-  Object.assign(window.AccueilCore, { version: ACCUEIL_VERSION, showVinyl, rym: (uri) => albumInfo(uri).then(openRym), statsAll, statsAdd, statsRemove, readLater, addLater, removeLater, inLater, findItemMenu, describe, readPins, pinUri, unpinUri, isPinned,
+  Object.assign(window.AccueilCore, { version: ACCUEIL_VERSION, showVinyl, rym: (uri) => albumInfo(uri).then(openRym), statsAll, statsAdd, statsRemove, readLater, addLater, removeLater, inLater, findItemMenu, findTypeMenu, describe, readPins, pinUri, unpinUri, isPinned,
     setPins: (list) => { if (Array.isArray(list) && list.every((u) => typeof u === "string")) writePins(list); } });
 })();
