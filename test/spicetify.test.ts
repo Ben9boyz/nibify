@@ -1,5 +1,5 @@
 // The real adapter against a stand-in `Spicetify` global, shaped like Spotify's.
-import { createSpicetifyAdapter, spicetifyReady } from '../src/spotify/spicetify';
+import { createSpicetifyAdapter, readQueue, spicetifyReady } from '../src/spotify/spicetify';
 
 function stubSpicetify() {
   const calls: unknown[][] = [];
@@ -74,6 +74,7 @@ describe('the Spicetify adapter', () => {
       repeat: 'track',
       volume: 0.7,
       muted: false,
+      liked: false,
     });
   });
 
@@ -94,5 +95,60 @@ describe('the Spicetify adapter', () => {
     visit({ pathname: '/' });
     visit({ location: { pathname: '/home' } });
     expect(seen).toEqual(['/', '/home']);
+  });
+
+  it('finds the playing song before Spicetify has filled in Player.data, and in older shapes', () => {
+    stubSpicetify();
+    const S = (globalThis as Record<string, any>).Spicetify;
+    const item = S.Player.data.item;
+    S.Player.data = null;
+    S.Player.origin = { _state: { item, context: { uri: 'spotify:album:r' } } };
+    expect(createSpicetifyAdapter().nowPlaying()).toMatchObject({ track: { name: 'Song' }, contextUri: 'spotify:album:r' });
+
+    S.Player.origin = undefined;
+    S.Player.data = { track: { uri: 'spotify:track:2', metadata: { title: 'Old', artist_name: 'Band', album_title: 'Rec', duration: '90000' } } };
+    expect(createSpicetifyAdapter().nowPlaying().track).toMatchObject({ name: 'Old', artists: [{ name: 'Band' }], durationMs: 90_000 });
+
+    S.Player.data = null;
+    S.Player.getDuration = () => 120_000;
+    S.Queue = { track: { contextTrack: { uri: 'spotify:track:3', metadata: { title: 'Queued' } } } };
+    expect(createSpicetifyAdapter().nowPlaying().track).toMatchObject({ name: 'Queued', durationMs: 120_000 });
+  });
+
+  it("reads Spotify's queue: what was queued apart from what the album plays next", () => {
+    const q = readQueue([
+      { contextTrack: { uri: 'spotify:track:a', uid: 'u1', metadata: { title: 'A' } }, provider: 'queue' },
+      { contextTrack: { uri: 'spotify:track:a', uid: 'u2', metadata: { title: 'A' } }, provider: 'queue' },
+      { contextTrack: { uri: 'spotify:track:b', uid: 'u3', metadata: { title: 'B' } }, provider: 'context' },
+      { contextTrack: { uri: 'spotify:delimiter', uid: 'd' }, provider: 'context' },
+      { uri: 'spotify:track:c', uid: 'u4', metadata: { title: 'C' }, provider: 'autoplay' },
+    ]);
+    expect(q.queued.map((e) => e.uid)).toEqual(['u1', 'u2']);
+    expect(q.nextFrom.map((e) => e.track.name)).toEqual(['B', 'C']);
+  });
+
+  it('jumps by taking everything ahead out of the queue, then skipping', async () => {
+    const { calls } = stubSpicetify();
+    const S = (globalThis as Record<string, any>).Spicetify;
+    S.Queue = {
+      nextTracks: [
+        { contextTrack: { uri: 'spotify:track:a', uid: 'u1', metadata: { title: 'A' } }, provider: 'queue' },
+        { contextTrack: { uri: 'spotify:track:b', uid: 'u2', metadata: { title: 'B' } }, provider: 'queue' },
+        { contextTrack: { uri: 'spotify:track:a', uid: 'u3', metadata: { title: 'A' } }, provider: 'queue' },
+      ],
+    };
+    S.removeFromQueue = async (...a: unknown[]) => void calls.push(['removeFromQueue', ...a]);
+    S.Player.next = () => void calls.push(['next']);
+    S.Platform.PlayerAPI = { reorderQueue: async (...a: unknown[]) => void calls.push(['reorderQueue', ...a]) };
+    const spotify = createSpicetifyAdapter();
+    await spotify.jumpTo('u3');
+    expect(calls.slice(-2)).toEqual([
+      ['removeFromQueue', [{ uri: 'spotify:track:a', uid: 'u1' }, { uri: 'spotify:track:b', uid: 'u2' }]],
+      ['next'],
+    ]);
+    await spotify.moveInQueue('u3', 0);
+    expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u3' }], { before: { uri: 'spotify:track:a', uid: 'u1' } }]);
+    await spotify.moveInQueue('u1', 5);
+    expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u1' }], { after: { uri: 'spotify:track:a', uid: 'u3' } }]);
   });
 });
