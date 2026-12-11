@@ -568,7 +568,7 @@ function accueilSetting(key, fallback) {
   // (Spicetify's own PlaylistMenu is the add-to-playlist button, no menu at all.)
   const typeMenus = {};
   const PLAYLIST_SIGNS = [/value:"playlist"/, /canView/, /permissions/, /isOwnedBySelf|isOwnPlaylist|ownedBySelf/, /collaborat/i, /curat/i, /[Pp]laylist/];
-  function playlistMenuCandidates() {
+  function playlistMenuCandidates(all = false) {
     const RC = Spicetify.ReactComponent || {};
     const fnOf = (m) => (typeof m === "function" ? m : typeof m?.type === "function" ? m.type : null);
     const known = new Set(["AlbumMenu", "ArtistMenu", "TrackMenu", "PodcastShowMenu", "PlaylistMenu"].map((k) => fnOf(RC[k])).filter(Boolean));
@@ -595,8 +595,11 @@ function accueilSetting(key, fallback) {
         if (!src.includes("SpecProvider") || !/data:\{uri:/.test(src)) continue;
         if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
         const score = PLAYLIST_SIGNS.reduce((n, re) => n + (re.test(src) ? 2 : re.test(fsrc) ? 1 : 0), 0);
-        if (/albumUri|artistUri|saveTrackUri|PodcastShow|showUri|[Ff]older|[Ee]pisode|[Aa]udiobook/.test(src)) continue;
-        out.push({ m, src, score, id, k });
+        // (nor an album's, artist's, show's, folder's or episode's; nor a song's, in a playlist or not: Spotify's song
+        // menu takes a uid, a context, the playlist item…)
+        const skip = src.match(/albumUri|artistUri|saveTrackUri|PodcastShow|showUri|[Ff]older|[Ee]pisode|[Aa]udiobook|\buid:|contextUri|playlistItem|removePlaylistItems|canBeRemoved|canBan|[Cc]anvas|trackUri|[Tt]rack[A-Z]|isLocal/)?.[0];
+        if (skip && !all) continue;
+        out.push({ m, src, score, id, k, skip });
       }
     }
     return out.sort((a, b) => b.score - a.score);
@@ -628,6 +631,8 @@ function accueilSetting(key, fallback) {
       out.push(`build ${MENU_BUILD} · spotify ${Spicetify.Platform?.version ?? "?"} · spicetify ${Spicetify.Config?.version ?? "?"} · RightClickMenu ${Spicetify.ReactComponent?.RightClickMenu ? "yes" : "no"}`);
       out.push(`clicked: ${lastTarget}`);
       out.push(`tried: ${how} · dispatcher: ${findItemMenu() ? "found" : "none"} · playlist menu: ${typeMenus.playlist ? "found" : "none"}`);
+      const chosen = typeMenus.playlist && (typeof typeMenus.playlist === "function" ? typeMenus.playlist : typeMenus.playlist.type);
+      if (chosen) out.push(`chosen: ${cut(Function.prototype.toString.call(chosen), 0, 300)}`);
       out.push(`library rows: ${document.querySelectorAll('[aria-labelledby*="listrow-title-spotify:playlist"]').length} · any listrow: ${document.querySelectorAll('[aria-labelledby*="listrow-title"]').length}`);
       const fns = (m) => (typeof m === "function" ? m : m && typeof m === "object" && (typeof m.type === "function" ? m.type : typeof m.render === "function" ? m.render : typeof m.type?.render === "function" ? m.type.render : null));
       for (const k of Object.keys(RC).filter((k) => /Menu/.test(k))) {
@@ -660,7 +665,7 @@ function accueilSetting(key, fallback) {
       }
       out.push(`modules naming value:"playlist": ${valuePl}, with canView: ${canView}`);
       try {
-        for (const c of playlistMenuCandidates().slice(0, 6)) out.push(`menu-shaped ${c.id}.${c.k} score ${c.score} ${c.src.length}: ${cut(c.src, 0, 200)}`);
+        for (const c of playlistMenuCandidates(true).slice(0, 12)) out.push(`menu-shaped ${c.id}.${c.k} score ${c.score}${c.skip ? ` (skipped: ${c.skip})` : ""} ${c.src.length}: ${cut(c.src, 0, 260)}`);
       } catch (e) { out.push("menu-shaped error " + (e?.message || e)); }
       cands.sort((a, b) => a.src.length - b.src.length);
       for (const c of cands.slice(0, 10)) out.push(`cand ${c.id}.${c.k} ${c.src.length}: ${cut(c.src, 0, 120)} … ${cut(c.src, c.src.search(/switch|case/), 260)}`);
@@ -682,7 +687,7 @@ function accueilSetting(key, fallback) {
   }
   // nibify: any right-click in the main view that opens no menu, whatever it landed on, reported (once): what the
   // click landed on, and its parents, say whether it ever reached a card
-  const MENU_BUILD = 6;
+  const MENU_BUILD = 7;
   let lastTarget = "";
   addEventListener("contextmenu", (e) => {
     const el = e.target instanceof Element ? e.target : null;
@@ -690,6 +695,11 @@ function accueilSetting(key, fallback) {
     const chain = [];
     for (let n = el, i = 0; n && i < 9; n = n.parentElement, i++) chain.push(`${n.tagName.toLowerCase()}${n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : ""}${n.dataset?.uri ? `[${n.dataset.uri.split(":").slice(0, 2).join(":")}]` : ""}`);
     lastTarget = `${e.defaultPrevented ? "prevented" : "not prevented"} · ${chain.join(" < ")}`;
+    // (Option-right-click: the report whatever opens, for a menu that opens but is the wrong one)
+    if (e.altKey) {
+      reported = false;
+      return setTimeout(() => menuReport("option right-click"), 600);
+    }
     setTimeout(() => document.querySelector('#context-menu, [role="menu"], [data-tippy-root] ul') || menuReport("page right-click"), 600);
   }, true);
 
