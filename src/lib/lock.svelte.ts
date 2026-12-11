@@ -4,7 +4,8 @@
 // album is locked, it puts the album back on at the song and the place it left. The record heard to its end lifts the
 // lock; a lock for a while lifts when the time is up. In Free nothing is held, and a lock can't be lifted by switching
 // to Free: that is refused, as a skip is. Before that, every play started on this computer is asked first
-// (adapter.guardPlays): one that would leave the locked record doesn't start at all; watching is the fallback.
+// (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
+// steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import type { PlayRequest, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -171,7 +172,8 @@ function check(): void {
   if (!lock) {
     // the start question: an album, started here, from the album itself
     const t = now.track;
-    const album = t && now.contextUri === t.album.uri && t.album.uri.startsWith('spotify:album:') && s.playingHere() ? t.album : null;
+    // (wherever it sounds: this computer may be steering another one)
+    const album = t && now.contextUri === t.album.uri && t.album.uri.startsWith('spotify:album:') ? t.album : null;
     if (locks.ask && locks.ask.uri !== album?.uri) locks.ask = null;
     if (album && album.uri !== asked) {
       asked = album.uri;

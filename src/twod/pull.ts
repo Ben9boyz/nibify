@@ -1,10 +1,11 @@
 // Tune the room → Album opens → Nibify's sleeve (the first Pulled out, kept as a choice): the album's cover lifts out of its slot in the 2D view, turns over as
 // it grows, and its back (the songs, parts/AlbumDrop.svelte as a sleeve) fills the 2D section. Closing plays it
 // backwards: it turns back, shrinks and slides into its slot, like a record put back on the shelf. Its slot stands
-// empty while it's out.
+// empty while it's out. It is in its own cover's colours (lib/room.svelte.ts ownRoom), not the playing record's.
 import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
+import { ownRoom, paintOwn } from '../lib/room.svelte';
 
 const MS = 800;
 const INSET = 12;
@@ -73,6 +74,8 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   box.append(front, back);
   document.body.appendChild(box);
   const app = mount(AlbumDrop, { target: back, props: { spotify, uri, shown, variant: 'sleeve', onclose } });
+  // its own cover's colours, not the playing record's (dark ink on a light one)
+  if (shown.coverUrl) void ownRoom(shown.coverUrl).then((room) => box.isConnected && paintOwn(box, room));
 
   const from = slot(card);
   let to = target();
