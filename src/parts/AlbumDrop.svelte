@@ -22,6 +22,7 @@
     shown = { name: '', coverUrl: null },
     onclose,
     onready,
+    variant = 'drop',
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -29,6 +30,8 @@
     shown?: { name: string; coverUrl: string | null };
     onclose: () => void;
     onready?: () => void;
+    /** 'sleeve': the back of a record pulled out (src/twod/pull.ts), filling its box, no notch */
+    variant?: 'drop' | 'sleeve';
   } = $props();
 
   const isList = $derived(uri.startsWith('spotify:playlist:'));
@@ -76,7 +79,7 @@
   };
 </script>
 
-<section class="drop" aria-label={name ? `${name}, its songs` : what}>
+<section class="drop" class:sleeve={variant === 'sleeve'} aria-label={name ? `${name}, its songs` : what}>
   <button class="x" type="button" onclick={onclose} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   <div class="slv">
     <Sleeve image={cover} title={name} record spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
@@ -341,6 +344,29 @@
   .calm {
     color: var(--nib-muted);
     font: italic 400 15px 'Fraunces', serif;
+  }
+  /* the back of a record pulled out: the whole box, the songs scrolling inside */
+  .drop.sleeve {
+    grid-template-columns: 240px minmax(0, 1fr);
+    height: 100%;
+    margin: 0;
+    grid-template-rows: minmax(0, 1fr);
+    padding: 32px 36px 28px 32px;
+    animation: none;
+    box-shadow: inset 0 0 0 1px var(--nib-line);
+  }
+  .drop.sleeve::before {
+    display: none;
+  }
+  .drop.sleeve .body {
+    max-height: none;
+    height: 100%;
+  }
+  .drop.sleeve .slv {
+    width: min(220px, 100%);
+  }
+  .drop.sleeve h3 {
+    font-size: 34px;
   }
   @media (max-width: 640px) {
     .drop {

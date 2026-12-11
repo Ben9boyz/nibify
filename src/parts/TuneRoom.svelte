@@ -7,7 +7,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { setPlayer, settings, type PlayerPlace } from '../lib/settings.svelte';
+  import { setAlbumOpens, setPlayer, settings, type AlbumOpens, type PlayerPlace } from '../lib/settings.svelte';
   import Icon from './Icon.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -24,6 +24,10 @@
     ['dark', 'Always dark'],
   ];
 
+  const OPENS: [AlbumOpens, string][] = [
+    ['drop', 'Drop-down'],
+    ['pull', 'Pulled out'],
+  ];
   const PLACES: [PlayerPlace, string][] = [
     ['sidebar', 'Nibify sidebar'],
     ['bar', "Spotify's bottom bar"],
@@ -64,6 +68,15 @@
       {/each}
     </div>
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+  </section>
+  <section>
+    <p class="ol" id="tune-opens">Album opens</p>
+    <div class="chips" role="group" aria-labelledby="tune-opens">
+      {#each OPENS as [v, label] (v)}
+        <button type="button" aria-pressed={settings.albumOpens === v} onclick={() => setAlbumOpens(v)}>{label}</button>
+      {/each}
+    </div>
+    <p class="hint">Pulled out: the record comes out of its place, turns over and fills the view, and goes back when you close it.</p>
   </section>
   <section>
     <p class="ol" id="tune-player">Player</p>

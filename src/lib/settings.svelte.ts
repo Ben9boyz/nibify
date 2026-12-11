@@ -6,11 +6,14 @@ import type { View } from '../home';
 export type RoomFollows = 'record' | 'clock';
 export type RoomScheme = 'auto' | 'light' | 'dark';
 export type PlayerPlace = 'sidebar' | 'bar';
+/** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
+export type AlbumOpens = 'drop' | 'pull';
 export interface Settings {
   room: RoomFollows;
   scheme: RoomScheme;
   view: View;
   player: PlayerPlace;
+  albumOpens: AlbumOpens;
 }
 
 const KEY = 'nibify:settings';
@@ -27,6 +30,7 @@ export function loadSettings(): Settings {
     scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
     view: saved.view === '3d' ? '3d' : '2d',
     player: saved.player === 'bar' ? 'bar' : 'sidebar',
+    albumOpens: saved.albumOpens === 'pull' ? 'pull' : 'drop',
   };
 }
 
@@ -55,5 +59,9 @@ export function setView(view: View): void {
 }
 export function setPlayer(player: PlayerPlace): void {
   settings.player = player;
+  save();
+}
+export function setAlbumOpens(albumOpens: AlbumOpens): void {
+  settings.albumOpens = albumOpens;
   save();
 }

@@ -318,4 +318,14 @@ describe('the Nibify sidebar', () => {
       expect(credits.textContent).toContain('Featured');
     });
   });
+
+  it('Tune the room chooses how an album opens', async () => {
+    localStorage.clear();
+    setup();
+    await fireEvent.click(screen.getByRole('button', { name: 'Tune the room' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Pulled out' }));
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).albumOpens).toBe('pull');
+    await fireEvent.click(screen.getByRole('button', { name: 'Drop-down' }));
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).albumOpens).toBe('drop');
+  });
 });
