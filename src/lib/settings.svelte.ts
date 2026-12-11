@@ -11,6 +11,8 @@ export type Background = 'album' | 'nibify' | 'spotify' | 'custom';
 /** the accent: the playing album's, Spotify's green, or one you pick */
 export type Accent = 'album' | 'spotify' | 'custom';
 export type RoomScheme = 'auto' | 'light' | 'dark';
+/** the look as one choice: everything from the album, Spotify's own, or each part set by hand ('custom') */
+export type Look = 'album' | 'spotify' | 'custom';
 const HEX = /^#[0-9a-f]{6}$/i;
 const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
 export type PlayerPlace = 'sidebar' | 'bar';
@@ -32,6 +34,7 @@ export type LockAsk = 'popup' | 'after';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
+  look: Look;
   background: Background;
   /** the colour picked for the background ('custom') */
   backgroundColour: string;
@@ -64,6 +67,12 @@ const perRowOf = (n: unknown): number => {
   return !Number.isFinite(v) || v <= 0 ? 0 : Math.max(PER_ROW.min, Math.min(PER_ROW.max, v));
 };
 
+/** what each of the two ready-made looks sets */
+export const LOOKS = {
+  album: { background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' },
+  spotify: { background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false, coverStrength: 'full' },
+} as const;
+
 export function loadSettings(): Settings {
   let saved: Partial<Settings> = {};
   try {
@@ -74,12 +83,21 @@ export function loadSettings(): Settings {
   // (before, the room followed the record or the clock: the clock's room is nibify's own)
   const old = (saved as { room?: string }).room;
   const background: Background = (['album', 'nibify', 'spotify', 'custom'] as const).find((b) => b === saved.background) ?? (old === 'clock' ? 'nibify' : 'album');
+  const accent = (['album', 'spotify', 'custom'] as const).find((a) => a === saved.accent) ?? 'album';
+  const scheme = saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto';
+  const coverGlow = saved.coverGlow !== false;
+  const coverStrength = saved.coverStrength === 'faint' ? 'faint' : 'full';
+  const now = { background, accent, scheme, coverGlow, coverStrength } as const;
+  // (saved before there was one choice: whichever look the parts make, else custom)
+  const look: Look =
+    (['album', 'spotify', 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
   return {
+    look,
     background,
     backgroundColour: hexOr(saved.backgroundColour, '#2a3550'),
-    accent: (['album', 'spotify', 'custom'] as const).find((a) => a === saved.accent) ?? 'album',
+    accent,
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
-    scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
+    scheme,
     view: saved.view === '3d' ? '3d' : '2d',
     player: saved.player === 'bar' ? 'bar' : 'sidebar',
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
@@ -89,8 +107,8 @@ export function loadSettings(): Settings {
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
-    coverGlow: saved.coverGlow !== false,
-    coverStrength: saved.coverStrength === 'faint' ? 'faint' : 'full',
+    coverGlow,
+    coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
   };
 }
@@ -103,6 +121,13 @@ function save(): void {
   } catch {
     // (no storage: it just won't be remembered)
   }
+}
+
+/** Album or Spotify set every part of the look; Custom keeps the parts as they are, to be set one by one. */
+export function setLook(look: Look): void {
+  settings.look = look;
+  if (look !== 'custom') Object.assign(settings, LOOKS[look]);
+  save();
 }
 
 export function setBackground(background: Background, colour?: string): void {

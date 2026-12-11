@@ -46,39 +46,57 @@ describe('the one ⚙', () => {
     expect(screen.getByRole('tab', { name: '3D' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  const pick = (group: string, name: string) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name }));
+  const pick = (group: string, name: string) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: group === 'Look' ? new RegExp(`^${name}`) : name }));
 
-  describe('Look: the colours, the cover behind and the record', () => {
-    it('background, light or dark, cover behind and accent, all remembered', async () => {
+  describe('Look: Album, Spotify, or Custom', () => {
+    it('Album and Spotify set the whole look; the parts show only under Custom', async () => {
       open();
       await fireEvent.click(gear());
-      await pick('Colour', 'Spotify');
-      await pick('Light or dark', 'Light');
-      await pick('Cover behind', 'Faint glow');
-      await pick('Accent', 'Spotify green');
+      await pick('Look', 'Spotify');
+      expect(saved()).toMatchObject({ look: 'spotify', background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false });
+      expect(screen.queryByRole('radiogroup', { name: 'Background' })).toBeNull();
+      await pick('Look', 'Album');
+      expect(saved()).toMatchObject({ look: 'album', background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' });
+      await pick('Look', 'Custom');
+      // (Custom starts from the look you had)
+      expect(saved()).toMatchObject({ look: 'custom', background: 'album' });
+      await pick('Background', 'Spotify black');
+      await pick('Brightness', 'Always light');
+      await pick('Album blur behind', 'Soft');
+      await pick('Accent colour', 'Spotify green');
       expect(saved()).toMatchObject({ background: 'spotify', scheme: 'light', coverGlow: true, coverStrength: 'faint', accent: 'spotify' });
-      await pick('Cover behind', 'None');
+      await pick('Album blur behind', 'Off');
       expect(saved().coverGlow).toBe(false);
     });
 
-    it('"Your colour" shows a colour well, and what is picked there is kept', async () => {
+    it('"Pick…" shows a colour well, and what is picked there is kept', async () => {
       open();
       await fireEvent.click(gear());
-      expect(screen.queryByLabelText('Background colour')).toBeNull();
-      await pick('Colour', 'Your colour');
-      await fireEvent.input(screen.getByLabelText('Background colour'), { target: { value: '#123456' } });
-      await pick('Accent', 'Your colour');
-      await fireEvent.input(screen.getByLabelText('Accent colour'), { target: { value: '#ff8800' } });
+      await pick('Look', 'Custom');
+      expect(screen.queryByLabelText('Pick the background colour')).toBeNull();
+      await pick('Background', 'Pick…');
+      await fireEvent.input(screen.getByLabelText('Pick the background colour'), { target: { value: '#123456' } });
+      await pick('Accent colour', 'Pick…');
+      await fireEvent.input(screen.getByLabelText('Pick the accent colour'), { target: { value: '#ff8800' } });
       expect(saved()).toMatchObject({ background: 'custom', backgroundColour: '#123456', accent: 'custom', accentColour: '#ff8800' });
     });
 
-    it('← → move between the choices', async () => {
+    it('← → move between the looks', async () => {
       open();
       await fireEvent.click(gear());
-      await pick('Colour', 'Album');
-      const album = within(screen.getByRole('radiogroup', { name: 'Colour' })).getByRole('radio', { name: 'Album' });
-      await fireEvent.keyDown(album, { key: 'ArrowRight' });
-      expect(saved().background).toBe('spotify');
+      await pick('Look', 'Album');
+      await fireEvent.keyDown(within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /Album/ }), { key: 'ArrowRight' });
+      expect(saved().look).toBe('spotify');
+    });
+
+    it('settings saved before there was one choice open on the look they make', async () => {
+      const { loadSettings } = await import('../src/lib/settings.svelte');
+      localStorage.setItem('nibify:settings', JSON.stringify({ room: 'record' }));
+      expect(loadSettings().look).toBe('album');
+      localStorage.setItem('nibify:settings', JSON.stringify({ background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false }));
+      expect(loadSettings().look).toBe('spotify');
+      localStorage.setItem('nibify:settings', JSON.stringify({ room: 'clock' }));
+      expect(loadSettings().look).toBe('custom');
     });
   });
 

@@ -45,7 +45,8 @@ export function roomFor(tone: CoverTone | null, scheme: RoomScheme): Ground | nu
 
 /** Spotify's own colours: its near-black (or, held light, near-white) and its green */
 export const SPOTIFY_GREEN = '#1ed760';
-const SPOTIFY_DARK: CoverTone = { main: '#121212', accent: SPOTIFY_GREEN, light: 0.07 };
+export const SPOTIFY_BLACK = '#121212';
+const SPOTIFY_DARK: CoverTone = { main: SPOTIFY_BLACK, accent: SPOTIFY_GREEN, light: 0.07 };
 const SPOTIFY_LIGHT: CoverTone = { main: '#f6f6f6', accent: SPOTIFY_GREEN, light: 0.96 };
 /** nibify's own dark room (nibify.css), for working out a picked accent on it */
 const NIBIFY: CoverTone = { main: '#292420', accent: '#d6a84e', light: 0.15 };
