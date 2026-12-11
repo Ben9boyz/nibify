@@ -1,0 +1,48 @@
+// The 2D view's album cards, dressed as nibify's records on a table (#8). The cards are compact's (vendored
+// accueil); it marks each with its album's uri (data-uri), and this, from outside React, gives each its tilt and
+// marks the playing one. The look is nibify.css's: each lies at its own small angle, overlapping its neighbours a
+// little; the hovered, focused or playing one straightens and lifts, and the playing one wears the room's accent.
+
+const MAX_TILT = 2.5;
+
+/** An album's tilt in degrees, from its uri: the same every time it's drawn, between −2.5 and 2.5. */
+export function tiltFor(uri: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < uri.length; i++) h = Math.imul(h ^ uri.charCodeAt(i), 16777619);
+  const unit = ((h >>> 0) % 1001) / 1000; // 0–1
+  return Math.round((unit * 2 - 1) * MAX_TILT * 10) / 10;
+}
+
+export interface DressedCards {
+  (): void;
+  /** Marks the playing card again (after a song change). */
+  refresh(): void;
+}
+
+/** Dresses every card on the page, now and as React adds more. `playing`: the uris that count as playing (the
+ *  song's album, and what it plays from). Calling the result stops it. */
+export function dressCards({ playing }: { playing: () => (string | null | undefined)[] }): DressedCards {
+  const dress = (root: ParentNode) => {
+    const now = new Set(playing().filter(Boolean));
+    for (const card of root.querySelectorAll<HTMLElement>('.acc-card[data-uri]')) {
+      const uri = card.dataset.uri!;
+      if (!card.style.getPropertyValue('--nib-tilt')) card.style.setProperty('--nib-tilt', `${tiltFor(uri)}deg`);
+      card.classList.toggle('nib-playing', now.has(uri));
+    }
+  };
+  // (Spotify's page changes all the time: once a frame at most)
+  let queued = false;
+  const seen = new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      dress(document);
+    });
+  });
+  seen.observe(document.body, { childList: true, subtree: true });
+  dress(document);
+  const stop = (() => seen.disconnect()) as DressedCards;
+  stop.refresh = () => dress(document);
+  return stop;
+}
