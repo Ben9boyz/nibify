@@ -137,6 +137,8 @@ export function createFakeSpotify(
     setPaused(true);
   };
 
+  const skipGuards = new Set<(k: 'next' | 'previous' | 'seek') => boolean>();
+  const skipAllowed = (k: 'next' | 'previous' | 'seek') => [...skipGuards].every((g) => g(k));
   const guards = new Set<(p: { contextUri: string | null; songUri: string | null }) => boolean>();
   const allowed = (contextUri: string | null, songUri: string | null) => [...guards].every((g) => g({ contextUri, songUri }));
 
@@ -149,6 +151,9 @@ export function createFakeSpotify(
     },
     guardPlays(allow) {
       return on(guards, allow);
+    },
+    guardSkips(allow) {
+      return on(skipGuards, allow);
     },
     play(list, contextUri, from = 0) {
       tracks = list;
@@ -167,14 +172,17 @@ export function createFakeSpotify(
     onPlayPause: (cb) => on(listeners.playpause, cb),
 
     togglePlay: () => setPaused(!state.paused),
-    next,
+    next: () => {
+      if (skipAllowed('next')) next();
+    },
     previous() {
-      if (!current()) return;
+      if (!current() || !skipAllowed('previous')) return;
       if (state.positionMs > RESTART_AFTER_MS || (index <= 0 && !fromQueue)) return go(Math.max(index, 0));
       // (from a queued song, back to the context song before it)
       go(fromQueue ? index : index - 1);
     },
     seek(ms) {
+      if (!skipAllowed('seek')) return;
       const length = current()?.durationMs ?? 0;
       state.positionMs = Math.min(Math.max(0, ms), length);
     },

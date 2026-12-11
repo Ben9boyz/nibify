@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setCoverGlow, setLockAsk, setPress, setStartMode, settings, type LockAsk, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setCoverGlow, setLockAsk, setLockFullScreen, setPress, setStartMode, settings, type LockAsk, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
@@ -97,6 +97,11 @@
       {#each ASKS as [v, label] (v)}
         <button type="button" aria-pressed={settings.lockAsk === v} onclick={() => setLockAsk(v)}>{label}</button>
       {/each}
+    </div>
+    <p class="sub" id="tune-lock-full">Locking an album</p>
+    <div class="chips" role="group" aria-labelledby="tune-lock-full">
+      <button type="button" aria-pressed={settings.lockFullScreen} onclick={() => setLockFullScreen(true)}>Opens full screen</button>
+      <button type="button" aria-pressed={!settings.lockFullScreen} onclick={() => setLockFullScreen(false)}>Stays where you are</button>
     </div>
     <p class="hint">{settings.lockAsk === 'popup' ? 'A pop-up as you press play on an album: in order or shuffled, and the lock. It plays once you answer.' : 'The album starts at once, and the sidebar asks whether to lock it.'}</p>
   </section>

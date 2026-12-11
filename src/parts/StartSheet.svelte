@@ -109,8 +109,15 @@
             {/each}
           </div>
         {/if}
+        {#if open.choice.lock !== 'off'}
+          <p class="ol sk" id="sheet-skip">Skipping</p>
+          <div class="seg mins" role="group" aria-labelledby="sheet-skip">
+            <button type="button" aria-pressed={!open.choice.skip} onclick={() => (open.choice.skip = false)}>Not allowed</button>
+            <button type="button" aria-pressed={open.choice.skip} onclick={() => (open.choice.skip = true)}>Allowed, inside the album</button>
+          </div>
+        {/if}
         <p class="hint">
-          {#if open.choice.lock === 'off'}Skip and switch freely.{:else}No skipping, no switching. You can still browse and queue what comes next.{/if}
+          {#if open.choice.lock === 'off'}Skip and switch freely.{:else if open.choice.skip}No switching to anything else. Skip and seek inside the album as you like; you can still queue what comes next.{:else}No skipping, no switching. You can still browse and queue what comes next.{/if}
         </p>
       </div>
       <div class="sh-foot">
@@ -228,6 +235,9 @@
   }
   .mins {
     margin-top: 8px;
+  }
+  .ol.sk {
+    margin-top: 14px;
   }
   .mins button {
     flex: 1 1 0;

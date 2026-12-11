@@ -23,6 +23,8 @@ function playing(from = 0) {
   return spotify;
 }
 const song = () => spotify.nowPlaying().track?.name;
+/** the next lock lets you skip inside the album (the pop-up's choice, remembered) */
+const skipsAllowed = () => localStorage.setItem('nibify:start-choice', JSON.stringify({ order: 'inorder', lock: 'album', mins: 30, skip: true }));
 afterEach(() => {
   stop();
   document.body.innerHTML = '';
@@ -194,6 +196,7 @@ describe('a locked album', () => {
 
   it('comes back when something else starts on this computer, at the song and place it left', async () => {
     playing(1);
+    skipsAllowed();
     setMode('intentional');
     expect(await lockNow('album')).toBe(true);
     spotify.seek(40_000);
@@ -206,6 +209,7 @@ describe('a locked album', () => {
 
   it('keeps next and previous inside it, and next on the last song ends the record and the lock', async () => {
     playing(2);
+    skipsAllowed();
     setMode('intentional');
     await lockNow('album');
     render(Sidebar, { spotify, tickMs: 10 });
@@ -221,6 +225,7 @@ describe('a locked album', () => {
 
   it('ends when its last song is heard to the end, letting what comes after play', async () => {
     playing(2);
+    skipsAllowed();
     setMode('intentional');
     await lockNow('album');
     spotify.seek(98_000);
@@ -269,6 +274,36 @@ describe('a locked album', () => {
     expect(locks.mode).toBe('intentional');
     await new Promise((r) => setTimeout(r, 30));
     spotify.play(stray, 'spotify:album:moon');
+    await waitFor(() => expect(song()).toBe('One'));
+  });
+});
+
+describe('a lock with skipping not allowed (the default)', () => {
+  it('refuses next, previous and seeking, here and in Spotify, saying why; the record plays on', async () => {
+    playing(1);
+    setMode('intentional');
+    await lockNow('album');
+    expect(locks.lock?.skip).toBe(false);
+    render(Sidebar, { spotify, tickMs: 10 });
+    await fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+    spotify.next();
+    spotify.seek(50_000);
+    expect(song()).toBe('Two');
+    expect(spotify.nowPlaying().positionMs).toBe(0);
+    expect(screen.getByText(/No skipping until the record ends/)).toBeTruthy();
+    // the record's other songs, pressed (full screen's bar, its page): refused too
+    await spotify.playAlbum('spotify:album:sun', record[2]!.uri);
+    expect(song()).toBe('Two');
+  });
+
+  it('a skip that slipped past goes back to the song and the place it was at', async () => {
+    playing(0);
+    setMode('intentional');
+    await lockNow('album');
+    spotify.play(record, 'spotify:album:sun', 0); // (an unguarded way back to the start, then on)
+    await new Promise((r) => setTimeout(r, 30));
+    spotify.play(record, 'spotify:album:sun', 2);
     await waitFor(() => expect(song()).toBe('One'));
   });
 });
