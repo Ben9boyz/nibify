@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Ported from nibify-old (src/renderer/src/parts/Sleeve.svelte), unchanged.
+  // Ported from nibify-old (src/renderer/src/parts/Sleeve.svelte); it also passes the record's label style on (#11).
   // A record in its sleeve, wherever one is drawn: the cover on the front and, with `record`, the record itself
   // (parts/Vinyl) behind it. `out` says how far the record is out of the sleeve, 0 (all the way in) to 1 (out beside
   // it), to the right; without it the sleeve reads `--out` from the page, so a hover rule can slide the record out.
@@ -22,6 +22,7 @@
     label = '',
     palette,
     press,
+    labelStyle,
   }: {
     image: string | null | undefined
     /** a small copy of the cover, for the record's colours */
@@ -40,11 +41,13 @@
     palette?: Palette
     /** the record's pressing (the record's own default when not given) */
     press?: ComponentProps<typeof Vinyl>['press']
+    /** what the record's label shows (the record's own default when not given) */
+    labelStyle?: ComponentProps<typeof Vinyl>['labelStyle']
   } = $props()
 </script>
 
 <span class="sleeve" data-size={size} class:holds={record} style:--out={out} style:--scale={size === '45' ? SINGLE_SCALE : 1}>
-  {#if record}<span class="slot"><Vinyl image={image ?? null} {thumb} {title} {label} {palette} {spinning} {size} {press} /></span>{/if}
+  {#if record}<span class="slot"><Vinyl image={image ?? null} {thumb} {title} {label} {palette} {spinning} {size} {press} {labelStyle} /></span>{/if}
   <span class="jacket">{#if image || title}<Cover src={image} {title} class="front" cors />{/if}</span>
 </span>
 

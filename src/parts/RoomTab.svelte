@@ -1,10 +1,26 @@
 <!--
   Settings → Room: what Tune the room held (ported from nibify-old's settings drawer, #6): what the room follows, light
-  or dark, the 2D covers, how an album opens, and where the player is. Kept on this computer (lib/settings.svelte.ts).
+  or dark, the record pressing and its label (#11), the 2D covers, how an album opens, and where the player is. Kept on this computer (lib/settings.svelte.ts).
 -->
 <script lang="ts">
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { PER_ROW, setAlbumOpens, setLabels, setPerRow, setPlayer, settings, type AlbumOpens, type Labels, type PlayerPlace } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setPress, settings, type AlbumOpens, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
+  import Vinyl from './Vinyl.svelte';
+
+  /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
+  let { cover = null }: { cover?: string | null } = $props();
+
+  const PRESSINGS: [Press, string][] = [
+    ['glass', 'Stained glass'],
+    ['clear', 'Tinted clear'],
+    ['solid', 'Solid colour'],
+    ['marble', 'Marbled'],
+    ['black', 'Black'],
+  ];
+  const LABEL_STYLES: [LabelStyle, string][] = [
+    ['ring', 'Name round the label'],
+    ['art', 'Artwork'],
+  ];
 
   const GROUNDS: [RoomFollows, string][] = [
     ['record', 'Follows the record'],
@@ -54,6 +70,23 @@
       {/each}
     </div>
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+  </section>
+  <section>
+    <p class="ol" id="tune-pressing">Pressing</p>
+    <div class="chips" role="group" aria-labelledby="tune-pressing">
+      {#each PRESSINGS as [v, label] (v)}
+        <button type="button" class="pressing" aria-pressed={settings.press === v} onclick={() => setPress(v)}>
+          <span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} /></span>{label}
+        </button>
+      {/each}
+    </div>
+    <p class="sub" id="tune-label">Label</p>
+    <div class="chips" role="group" aria-labelledby="tune-label">
+      {#each LABEL_STYLES as [v, label] (v)}
+        <button type="button" aria-pressed={settings.labelStyle === v} onclick={() => setLabelStyle(v)}>{label}</button>
+      {/each}
+    </div>
+    <p class="hint">For the record in the sidebar, in the bottom bar and on the full-screen turntable. Each pressing takes the playing record's colours, except Black.</p>
   </section>
   <section>
     <p class="ol" id="tune-covers">2D covers</p>
@@ -120,6 +153,17 @@
     padding: 9px 14px;
     border-radius: 999px;
     font: 600 14px 'Manrope', sans-serif;
+  }
+  .chips .pressing {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 6px;
+  }
+  .disc {
+    display: block;
+    width: 26px;
+    flex: none;
   }
   .chips button[aria-pressed='true'] {
     border-color: var(--nib-brass);

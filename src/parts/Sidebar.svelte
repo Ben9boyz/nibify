@@ -21,6 +21,7 @@
   import { flyTo } from '../lib/fly';
   import { openFullScreen } from '../lib/fullscreen';
   import { pageOf } from '../lib/uri';
+  import { settings } from '../lib/settings.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -120,7 +121,7 @@
     {#if track}
       <button class="pk-rec" type="button" onclick={openFullScreen} aria-label="Open {track.album.name} full screen" title="Full screen">
         <span class="pk-slv" aria-hidden="true">
-          <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" />
+          <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} press={settings.press} labelStyle={settings.labelStyle} label="{artist?.name ?? ''} ★ {track.album.name} ★" />
         </span>
       </button>
       <span class="pk-i">
