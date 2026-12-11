@@ -5,6 +5,7 @@ import { ownHome } from './home';
 import { startRoom } from './lib/room.svelte';
 import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
+import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { startPlayerMode } from './playerMode.svelte';
@@ -40,6 +41,8 @@ whenReady(() => {
   setInterval(() => cards.refresh(), 1000);
   // a click on an album card opens its songs under its row (#9)
   startDrops(spotify);
+  // how many covers to a row, and where their names go (Tune the room → 2D covers)
+  startGridLook();
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });

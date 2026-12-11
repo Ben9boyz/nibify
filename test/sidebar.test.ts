@@ -328,4 +328,17 @@ describe('the Nibify sidebar', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Drop-down' }));
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).albumOpens).toBe('drop');
   });
+
+  it('Tune the room sets how many covers to a row, and where their names go', async () => {
+    localStorage.clear();
+    setup();
+    await fireEvent.click(screen.getByRole('button', { name: 'Tune the room' }));
+    await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).perRow).toBe(6);
+    expect(screen.getByText('6 to a row')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).perRow).toBe(0);
+    await fireEvent.click(screen.getByRole('button', { name: 'On hover' }));
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).labels).toBe('hover');
+  });
 });

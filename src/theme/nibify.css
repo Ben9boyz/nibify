@@ -415,3 +415,51 @@ body.nibify.nib-bar .nib-bar-record-host {
 .nib-pull.out .nib-pull-back {
   transform: none;
 }
+
+/* Tune the room → 2D covers (src/twod/look.svelte.ts): so many covers to a row, however wide the window */
+:root[data-nib-per-row] body.nibify .acc-page .acc-grid {
+  grid-template-columns: repeat(var(--nib-per-row), minmax(0, 1fr)) !important;
+}
+/* … and their names only on hover (or keyboard focus): they rise in over the cover's foot on a soft shade, leaving
+   room for ▶ at the right */
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-cover::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--nib-shade) 75%, transparent));
+  opacity: 0;
+  transition: opacity 200ms;
+  pointer-events: none;
+}
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card :is(.acc-name, .acc-sub) {
+  /* fixed colour: text over a cover, on its shade */
+  position: absolute;
+  left: 20px;
+  right: 62px;
+  z-index: 1;
+  margin: 0;
+  color: #fff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 200ms,
+    transform 200ms;
+  pointer-events: none;
+}
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-name {
+  bottom: 38px;
+}
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-sub {
+  bottom: 20px;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card:is(:hover, :focus-visible) .acc-cover::after,
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card:is(:hover, :focus-visible) :is(.acc-name, .acc-sub) {
+  opacity: 1;
+  transform: none;
+}
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-cover {
+  margin-bottom: 0;
+}
