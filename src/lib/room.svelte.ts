@@ -66,6 +66,39 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
   ['amb', '--nib-amb-k'],
   ['glow', '--nib-glow-k'],
 ];
+/** A record's own room, for one page of it rather than the window (the album or playlist turned over into its
+ *  page, #6): every room token, the dark room Spotify's own parts want, and the sleeve's ground and ink, from its
+ *  cover, held light or dark as Tune the room says. Set on an element, they colour only what's in it. Null: no cover
+ *  colours to be read. */
+export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverColours): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
+  const tone = (await read(image).catch(() => null))?.tone ?? null;
+  const g = tone && roomFor(tone, roomSettings.scheme);
+  const dark = tone && roomFor(tone, 'dark');
+  if (!g || !dark) return null;
+  const vars: Record<string, string> = {};
+  for (const [name, k] of TOKENS) vars[k] = g[name];
+  vars['--nib-dark-room'] = dark.ground;
+  vars['--nib-dark-panel'] = dark.surface;
+  vars['--nib-sleeve-ground'] = g.scheme === 'light' ? g.ground : dark.ground;
+  // fixed colour: white ink on the dark sleeve, as Spotify's pages are made for
+  vars['--nib-sleeve-ink'] = g.scheme === 'light' ? g.ink : 'white';
+  return { scheme: g.scheme, vars };
+}
+
+/** Puts a record's own room on an element (null takes it off). */
+export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars: Record<string, string> } | null): void {
+  if (!own) {
+    for (const k of OWN_KEYS) el.style.removeProperty(k);
+    el.style.removeProperty('color-scheme');
+    delete el.dataset.nibPage;
+    return;
+  }
+  for (const [k, v] of Object.entries(own.vars)) el.style.setProperty(k, v);
+  el.style.colorScheme = own.scheme;
+  el.dataset.nibPage = own.scheme;
+}
+const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink'];
+
 const CLOCK = ['--nib-bg', '--nib-glow', '--nib-gx', '--nib-gy'];
 const DARK = ['--nib-dark-room', '--nib-dark-panel'];
 

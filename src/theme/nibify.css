@@ -178,6 +178,10 @@
   --nib-sleeve-ground: var(--nib-room);
   --nib-sleeve-ink: var(--nib-ink);
 }
+/* a page in its own cover's room (src/lib/sleeve.ts sets the tokens on it): the window's ink isn't its ink */
+body.nibify [data-nib-page] {
+  color: var(--nib-sleeve-ink);
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     transition: none;
@@ -610,11 +614,14 @@ body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([d
   font-family: 'Manrope', system-ui, sans-serif;
 }
 /* in a light room the page follows it: the room's light ground, its ink for Spotify's text and icons, dark glass for
-   its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in) */
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)),
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *,
-:root[data-ground='light'] .Root__main-view.nib-page-still,
-:root[data-ground='light'] .Root__main-view.nib-page-still * {
+   its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in). A page with
+   its own cover's room (data-nib-page, src/lib/sleeve.ts) follows that instead, light or dark */
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)),
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *,
+:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])),
+:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *,
+body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy),
+body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) * {
   /* fixed colour: black glass darkens the light ground for rows and hovers, as white lifts the dark one */
   --background-base: var(--nib-room);
   --background-highlight: color-mix(in srgb, var(--nib-panel) 86%, black);
