@@ -585,6 +585,58 @@ function accueilSetting(key, fallback) {
     return typeMenus[type];
   }
 
+  // nibify: when a playlist's right-click finds no menu, a short report of what this Spotify has that looks like its
+  // menus, copied for the owner to paste to whoever fixes it (no personal data: only Spotify's own code, trimmed)
+  let reported = false;
+  function menuReport(how) {
+    if (reported) return;
+    reported = true;
+    const out = [];
+    const cut = (src, at, n) => src.slice(Math.max(0, at - n), at + n).replace(/\s+/g, " ");
+    try {
+      const RC = Spicetify.ReactComponent || {};
+      out.push(`spotify ${Spicetify.Platform?.version ?? "?"} · spicetify ${Spicetify.Config?.version ?? "?"}`);
+      out.push(`tried: ${how} · dispatcher: ${findItemMenu() ? "found" : "none"} · playlist menu: ${typeMenus.playlist ? "found" : "none"}`);
+      out.push(`library rows: ${document.querySelectorAll('[aria-labelledby*="listrow-title-spotify:playlist"]').length} · any listrow: ${document.querySelectorAll('[aria-labelledby*="listrow-title"]').length}`);
+      const fns = (m) => (typeof m === "function" ? m : m && typeof m === "object" && (typeof m.type === "function" ? m.type : typeof m.render === "function" ? m.render : typeof m.type?.render === "function" ? m.type.render : null));
+      for (const k of Object.keys(RC).filter((k) => /Menu/.test(k))) {
+        const f = fns(RC[k]);
+        const src = f ? Function.prototype.toString.call(f) : "";
+        out.push(`RC.${k}: ${src.length} ${cut(src, 0, 220)}`);
+      }
+      let req;
+      window.webpackChunkclient_web.push([[Symbol("accueil-report")], {}, (r) => { req = r; }]);
+      const cands = [];
+      let valuePl = 0, canView = 0;
+      for (const id of Object.keys(req.m)) {
+        const fsrc = Function.prototype.toString.call(req.m[id]);
+        if (fsrc.includes('value:"playlist"')) valuePl++;
+        if (fsrc.includes('value:"playlist"') && fsrc.includes("canView")) canView++;
+        let ex;
+        try { ex = req(id); } catch { continue; }
+        if (!ex || typeof ex !== "object") continue;
+        for (const k of Object.keys(ex)) {
+          let f;
+          try { f = fns(ex[k]); } catch { continue; }
+          if (!f) continue;
+          const src = Function.prototype.toString.call(f);
+          if (src.length > 6000 || !/case/.test(src)) continue;
+          if (!/PLAYLIST|["']playlist["']/.test(src) || !/ALBUM|["']album["']/.test(src)) continue;
+          cands.push({ id, k, src });
+        }
+      }
+      out.push(`modules naming value:"playlist": ${valuePl}, with canView: ${canView}`);
+      cands.sort((a, b) => a.src.length - b.src.length);
+      for (const c of cands.slice(0, 10)) out.push(`cand ${c.id}.${c.k} ${c.src.length}: ${cut(c.src, 0, 120)} … ${cut(c.src, c.src.search(/switch|case/), 260)}`);
+    } catch (e) { out.push("error " + (e?.message || e)); }
+    const text = ("nibify menu report\n" + out.join("\n")).slice(0, 9000);
+    console.warn(text);
+    const copy = Spicetify.Platform?.ClipboardAPI?.copy ? Spicetify.Platform.ClipboardAPI.copy(text) : navigator.clipboard?.writeText(text);
+    Promise.resolve(copy).then(
+      () => Spicetify.showNotification?.("nibify: no playlist menu found. A report is copied: paste it to Claude.", false, 8000),
+      () => Spicetify.showNotification?.("nibify: no playlist menu found. Report in the console (DevTools).", true, 8000));
+  }
+
   // ---------- 8. épingles de l'accueil ----------
   // Liste locale (accueil:pins) d'URI, dans l'ordre d'épinglage. Indépendante des épingles de la
   // bibliothèque Spotify (limitées en nombre, et invisibles dans un dossier). Déclarations
@@ -769,6 +821,6 @@ function accueilSetting(key, fallback) {
   }, 15000);
   begin();
 
-  Object.assign(window.AccueilCore, { version: ACCUEIL_VERSION, showVinyl, rym: (uri) => albumInfo(uri).then(openRym), statsAll, statsAdd, statsRemove, readLater, addLater, removeLater, inLater, findItemMenu, findTypeMenu, describe, readPins, pinUri, unpinUri, isPinned,
+  Object.assign(window.AccueilCore, { version: ACCUEIL_VERSION, showVinyl, rym: (uri) => albumInfo(uri).then(openRym), statsAll, statsAdd, statsRemove, readLater, addLater, removeLater, inLater, findItemMenu, findTypeMenu, menuReport, describe, readPins, pinUri, unpinUri, isPinned,
     setPins: (list) => { if (Array.isArray(list) && list.every((u) => typeof u === "string")) writePins(list); } });
 })();

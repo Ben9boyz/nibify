@@ -1025,7 +1025,11 @@ function withMenu(uri, el, extra = {}) {
   else if (type === "playlist") {
     const own = !badMenus.has("playlist") && window.AccueilCore?.findTypeMenu?.("playlist");
     if (own) menu = h(MenuGuard, { kind: "playlist" }, h(own, { uri }));
-    el = React.cloneElement(el, { onContextMenuCapture: (e) => nativeRightClick(uri, e) });
+    el = React.cloneElement(el, { onContextMenuCapture: (e) => {
+      const how = nativeRightClick(uri, e) ? "library row" : menu ? "playlist menu" : "nothing";
+      // (no menu on screen half a second later, whichever way it went: a report, to fix it from what this Spotify has)
+      setTimeout(() => document.querySelector('#context-menu, [role="menu"], [data-tippy-root] ul') || window.AccueilCore?.menuReport?.(how), 500);
+    } });
   }
   return menu ? h(RC.RightClickMenu, { trigger: "right-click", menu }, el) : el;
 }
@@ -1033,10 +1037,11 @@ function withMenu(uri, el, extra = {}) {
 // nibify: Spotify's own row for `uri` in Your Library, right-clicked where `e` was: Spotify's own menu, as Spotify opens it
 function nativeRightClick(uri, e) {
   const row = [...document.querySelectorAll(`[aria-labelledby*="listrow-title-${CSS.escape(uri)}"]`)].find((r) => !r.closest(".Root__main-view"));
-  if (!row) return;
+  if (!row) return false;
   e.preventDefault();
   e.stopPropagation();
   row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 2 }));
+  return true;
 }
 
 // nibify: a menu that throws as it draws shows nothing (and isn't tried again) instead of taking the page down
