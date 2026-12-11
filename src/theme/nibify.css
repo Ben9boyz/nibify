@@ -614,13 +614,12 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container {
   /* drawn once, on a layer of its own: the sleeve moving over it never draws it again */
   contain: strict;
   will-change: filter;
-  filter: brightness(0.6) saturate(0.85) blur(1.5px);
-  animation: nib-home-dim 0.42s ease-out;
+  /* the dim fades in once the real 2D view has gone (src/lib/sleeve.ts); a fade, not motion, so always */
+  filter: brightness(1) saturate(1) blur(0);
+  transition: filter 0.6s ease-out;
 }
-@keyframes nib-home-dim {
-  from {
-    filter: none;
-  }
+.nib-home-under.dim {
+  filter: brightness(0.6) saturate(0.85) blur(1.5px);
 }
 .nib-home-copy {
   width: 100%;
@@ -668,8 +667,7 @@ body.nibify.nib-sleeve .Root__main-view .main-view-container__scroll-node {
   background: color-mix(in srgb, white 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify.nib-sleeve .Root__main-view .main-view-container,
-  .nib-home-under {
+  body.nibify.nib-sleeve .Root__main-view .main-view-container {
     animation: none;
   }
 }

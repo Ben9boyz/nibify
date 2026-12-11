@@ -53,17 +53,38 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   const dressTimer = setInterval(dress, everyMs);
 
   // the 2D view underneath: a still copy, kept first in Spotify's main view while the sleeve floats over it
-  let under: { host: HTMLElement; keep: Unsubscribe } | null = null;
+  let under: { host: HTMLElement; keep: Unsubscribe; watch: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
   const dropUnder = () => {
-    under?.keep();
+    if (!under) return;
+    under.keep();
+    under.watch.disconnect();
+    clearTimeout(under.late);
     under = null;
   };
   const takeUnder = () => {
-    const host = homeUnder(close);
-    if (!host) return;
+    const copied = homeUnder(close);
+    if (!copied) return;
+    const { host, align } = copied;
     // (at the end, never moved again: its stacking puts it under the sleeve, and a move would draw it afresh)
     const keep = keepInside(host, () => document.querySelector('.Root__main-view'), { everyMs });
-    under = { host, keep };
+    // right over the real one, to the pixel, before either is drawn again
+    align();
+    // it dims only once the real 2D view has gone (Spotify swaps it out when its page is ready) or is hidden by the
+    // cover turning over: dimmed sooner, it would do it unseen under the real one and then appear dimmed at once
+    const dim = () => {
+      if (host.classList.contains('dim')) return;
+      const real = document.querySelector('.Root__main-view .main-view-container .acc-page');
+      if (real && !document.body.classList.contains('nib-flipping')) return;
+      // (a frame first, undimmed, so the fade has somewhere to start from)
+      requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('dim')));
+      watch.disconnect();
+    };
+    const watch = new MutationObserver(dim);
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    // (whatever happens, never left undimmed)
+    const late = setTimeout(() => host.classList.add('dim'), 4000);
+    dim();
+    under = { host, keep, watch, late };
   };
 
   let keep: Unsubscribe | null = null;
@@ -114,13 +135,18 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
 /** A still copy of the 2D view as it is now (scrolled as it is, an album out of its slot left empty), to lie under
  *  the sleeve: seen but not used (inert, no ids, no album uris, so nothing takes it for the real one). A click on it
  *  calls `onclick`. Null when the 2D view isn't there. */
-export function homeUnder(onclick: () => void): HTMLElement | null {
+export function homeUnder(onclick: () => void): { host: HTMLElement; align: () => void } | null {
   const page = document.querySelector('.Root__main-view .acc-page');
   if (!page) return null;
   const view = page.closest('.main-view-container') ?? page;
+  // a card you can see, and where it is on screen: once the copy is in, it's moved so its card is right there
+  const originals = [view, ...view.querySelectorAll('*')];
+  const top = view.getBoundingClientRect().top;
+  const mark = originals.findIndex((el) => el.matches('.acc-card, .acc-tile') && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().bottom > top);
+  const markBox = mark >= 0 ? originals[mark]!.getBoundingClientRect() : null;
   const copy = view.cloneNode(true) as HTMLElement;
   // (where it was scrolled: React's scroll isn't in the copy)
-  const scrolled = [view, ...view.querySelectorAll('*')].flatMap((el, i) => (el.scrollTop || el.scrollLeft ? [[i, el.scrollTop, el.scrollLeft] as const] : []));
+  const scrolled = originals.flatMap((el, i) => (el.scrollTop || el.scrollLeft ? [[i, el.scrollTop, el.scrollLeft] as const] : []));
   for (const el of [copy, ...copy.querySelectorAll('*')]) {
     el.removeAttribute('id');
     el.removeAttribute('data-uri');
@@ -149,7 +175,13 @@ export function homeUnder(onclick: () => void): HTMLElement | null {
   host.title = 'Back';
   host.appendChild(copy);
   host.addEventListener('click', onclick);
-  // (it dims once: should Spotify ever put it back, it's simply there)
-  host.addEventListener('animationend', () => (host.style.animation = 'none'), { once: true });
-  return host;
+  const align = () => {
+    if (!markBox || !host.isConnected) return;
+    const there = (all[mark] as Element | undefined)?.getBoundingClientRect();
+    if (!there) return;
+    const dx = markBox.left - there.left;
+    const dy = markBox.top - there.top;
+    if (dx || dy) copy.style.translate = `${dx}px ${dy}px`;
+  };
+  return { host, align };
 }

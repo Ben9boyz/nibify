@@ -1,6 +1,6 @@
 // Spotify's own album, playlist and artist pages, in a floating sleeve over the room (as nibify's own pulled-out
 // sleeve was): a ✕ in its corner and Esc close it, which is Spotify's Back.
-import { fireEvent, screen } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { startSleeve } from '../src/lib/sleeve';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -136,5 +136,53 @@ describe('the 2D view underneath', () => {
     stop = startSleeve(spotify);
     spotify.navigate('/album/a');
     expect(under()).toBeNull();
+  });
+});
+
+describe('the copy lines up with the real 2D view', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('is moved so a card you could see sits exactly where it was on screen', () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const rect = (left: number, top: number) => ({ left, top, right: left + 100, bottom: top + 100, width: 100, height: 100, x: left, y: top, toJSON() {} }) as DOMRect;
+    // the real card at (300, 220); the same card in the copy, laid out a little differently, at (290, 180)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (!this.matches('.acc-card')) return rect(0, 0);
+      return this.closest('.nib-home-under') ? rect(290, 180) : rect(300, 220);
+    });
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(document.querySelector<HTMLElement>('.nib-home-copy')!.style.translate).toBe('10px 40px');
+    stop();
+  });
+});
+
+describe('the dim under the sleeve', () => {
+  it('waits until the real 2D view has gone, then fades in', async () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    const under = document.querySelector('.nib-home-under')!;
+    await new Promise((r) => setTimeout(r, 60));
+    // (Spotify is still loading its page: the real 2D view is on top)
+    expect(under.classList.contains('dim')).toBe(false);
+    document.querySelector('.main-view-container')!.innerHTML = '<section data-testid="album-page"></section>';
+    await waitFor(() => expect(under.classList.contains('dim')).toBe(true));
+    stop();
+  });
+
+  it('dims as the cover turns over, which hides the real 2D view', async () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    document.body.classList.add('nib-flipping');
+    spotify.navigate('/album/a');
+    await waitFor(() => expect(document.querySelector('.nib-home-under')!.classList.contains('dim')).toBe(true));
+    document.body.classList.remove('nib-flipping');
+    stop();
   });
 });
