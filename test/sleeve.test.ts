@@ -144,16 +144,32 @@ describe('the copy lines up with the real 2D view', () => {
   it('is moved so a card you could see sits exactly where it was on screen', () => {
     document.body.innerHTML =
       '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
-    const rect = (left: number, top: number) => ({ left, top, right: left + 100, bottom: top + 100, width: 100, height: 100, x: left, y: top, toJSON() {} }) as DOMRect;
+    const rect = (left: number, top: number, size = 100) => ({ left, top, right: left + size, bottom: top + size, width: size, height: size, x: left, y: top, toJSON() {} }) as DOMRect;
     // the real card at (300, 220); the same card in the copy, laid out a little differently, at (290, 180)
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       if (!this.matches('.acc-card')) return rect(0, 0);
-      return this.closest('.nib-home-under') ? rect(290, 180) : rect(300, 220);
+      // (as a browser does: a copy that isn't shown yet has no place at all)
+      if (this.closest('.nib-home-under')) return document.body.classList.contains('nib-sleeve') ? rect(290, 180) : rect(0, 0, 0);
+      return rect(300, 220);
     });
     const spotify = createFakeSpotify({ start: '/accueil' });
     const stop = startSleeve(spotify);
     spotify.navigate('/album/a');
     expect(document.querySelector<HTMLElement>('.nib-home-copy')!.style.translate).toBe('10px 40px');
+    stop();
+  });
+
+  it('a copy that measures as nowhere is left where it is, never thrown across the screen', () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const rect = (left: number, top: number, size = 100) => ({ left, top, right: left + size, bottom: top + size, width: size, height: size, x: left, y: top, toJSON() {} }) as DOMRect;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.closest('.nib-home-under') ? rect(0, 0, 0) : rect(300, 220);
+    });
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(document.querySelector<HTMLElement>('.nib-home-copy')!.style.translate).toBe('');
     stop();
   });
 });
