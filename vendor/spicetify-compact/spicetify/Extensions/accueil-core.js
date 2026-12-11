@@ -560,36 +560,58 @@ function accueilSetting(key, fallback) {
     return itemMenu;
   }
 
-  // nibify: Spotify's own menu for a playlist, for when the dispatcher above isn't found, found as Spicetify's own
-  // runtime finds it: the module that names value:"playlist" and checks canView and permissions (a menu's work), not
-  // the add-to-playlist button (which places a label and a menu). Anything looser picked other parts of Spotify
-  // that name playlists (a filter chip) and crashed as a menu.
+  // nibify: Spotify's own menu for a playlist, for when the dispatcher above isn't found. Spotify's menus for one
+  // kind of item share a shape (seen in Spotify 1.3.13: AlbumMenu, ArtistMenu, PodcastShowMenu are each
+  // function({uri, canPin, isPinned, useDialogForUnfollow, …}) { … SpecProvider … ({data:{uri}}) … }), and Spicetify's
+  // runtime knows the playlist one's module by value:"playlist" with canView and permissions. So: every component of
+  // that shape that isn't one of the menus Spicetify already has, scored by what a playlist menu does, best first.
+  // (Spicetify's own PlaylistMenu is the add-to-playlist button, no menu at all.)
   const typeMenus = {};
+  const PLAYLIST_SIGNS = [/value:"playlist"/, /canView/, /permissions/, /isOwnedBySelf|isOwnPlaylist|ownedBySelf/, /collaborat/i, /curat/i, /[Pp]laylist/];
+  function playlistMenuCandidates() {
+    const RC = Spicetify.ReactComponent || {};
+    const fnOf = (m) => (typeof m === "function" ? m : typeof m?.type === "function" ? m.type : null);
+    const known = new Set(["AlbumMenu", "ArtistMenu", "TrackMenu", "PodcastShowMenu", "PlaylistMenu"].map((k) => fnOf(RC[k])).filter(Boolean));
+    let req;
+    window.webpackChunkclient_web.push([[Symbol("accueil-menu")], {}, (r) => { req = r; }]);
+    const out = [];
+    for (const id of Object.keys(req.m)) {
+      const factory = req.m[id];
+      // (not every module is a function: reading one that isn't as code stopped the whole search before)
+      if (typeof factory !== "function") continue;
+      let fsrc;
+      try { fsrc = Function.prototype.toString.call(factory); } catch { continue; }
+      if (!fsrc.includes("SpecProvider") || !/[Pp]laylist/.test(fsrc)) continue;
+      let ex;
+      try { ex = req(id); } catch { continue; }
+      if (!ex || typeof ex !== "object") continue;
+      for (const k of Object.keys(ex)) {
+        let m, f;
+        try { m = ex[k]; f = fnOf(m); } catch { continue; }
+        if (!f || known.has(f)) continue;
+        let src;
+        try { src = Function.prototype.toString.call(f); } catch { continue; }
+        if (!/^function\s*\(\{uri:/.test(src) && !/^\(\{uri:/.test(src)) continue;
+        if (!src.includes("SpecProvider") || !/data:\{uri:/.test(src)) continue;
+        if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
+        const score = PLAYLIST_SIGNS.reduce((n, re) => n + (re.test(src) ? 2 : re.test(fsrc) ? 1 : 0), 0);
+        if (/albumUri|artistUri|saveTrackUri|PodcastShow|showUri|[Ff]older|[Ee]pisode|[Aa]udiobook/.test(src)) continue;
+        out.push({ m, src, score, id, k });
+      }
+    }
+    return out.sort((a, b) => b.score - a.score);
+  }
   function findTypeMenu(type) {
     if (type !== "playlist") return null;
     if (typeMenus[type]) return typeMenus[type];
-    // (looked for again, at most every two seconds, as for the dispatcher)
+    // (looked for again, at most every two seconds, as Spotify may load it later)
     if (type in typeMenus && Date.now() - (typeMenus.tried ?? 0) < 2000) return null;
     typeMenus.tried = Date.now();
     typeMenus[type] = null;
     try {
-      let req;
-      window.webpackChunkclient_web.push([[Symbol("accueil-menu")], {}, (r) => { req = r; }]);
-      for (const id of Object.keys(req.m)) {
-        const src = Function.prototype.toString.call(req.m[id]);
-        if (!src.includes('value:"playlist"') || !src.includes("canView") || !src.includes("permissions")) continue;
-        if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
-        let ex;
-        try { ex = req(id); } catch { continue; }
-        if (!ex || typeof ex !== "object") continue;
-        const menu = Object.values(ex).find((m) => typeof m === "function" || (m && m.$$typeof === Symbol.for("react.memo")));
-        if (menu) {
-          typeMenus[type] = menu;
-          break;
-        }
-      }
+      const best = playlistMenuCandidates()[0];
+      if (best && best.score >= 2) typeMenus[type] = best.m;
     } catch (e) { warn("menus")(e); }
-
     return typeMenus[type];
   }
 
@@ -618,7 +640,9 @@ function accueilSetting(key, fallback) {
       const cands = [];
       let valuePl = 0, canView = 0;
       for (const id of Object.keys(req.m)) {
-        const fsrc = Function.prototype.toString.call(req.m[id]);
+        if (typeof req.m[id] !== "function") continue;
+        let fsrc;
+        try { fsrc = Function.prototype.toString.call(req.m[id]); } catch { continue; }
         if (fsrc.includes('value:"playlist"')) valuePl++;
         if (fsrc.includes('value:"playlist"') && fsrc.includes("canView")) canView++;
         let ex;
@@ -635,6 +659,9 @@ function accueilSetting(key, fallback) {
         }
       }
       out.push(`modules naming value:"playlist": ${valuePl}, with canView: ${canView}`);
+      try {
+        for (const c of playlistMenuCandidates().slice(0, 6)) out.push(`menu-shaped ${c.id}.${c.k} score ${c.score} ${c.src.length}: ${cut(c.src, 0, 200)}`);
+      } catch (e) { out.push("menu-shaped error " + (e?.message || e)); }
       cands.sort((a, b) => a.src.length - b.src.length);
       for (const c of cands.slice(0, 10)) out.push(`cand ${c.id}.${c.k} ${c.src.length}: ${cut(c.src, 0, 120)} … ${cut(c.src, c.src.search(/switch|case/), 260)}`);
     } catch (e) { out.push("error " + (e?.message || e)); }
@@ -655,11 +682,11 @@ function accueilSetting(key, fallback) {
   }
   // nibify: any right-click in the main view that opens no menu, whatever it landed on, reported (once): what the
   // click landed on, and its parents, say whether it ever reached a card
-  const MENU_BUILD = 5;
+  const MENU_BUILD = 6;
   let lastTarget = "";
   addEventListener("contextmenu", (e) => {
     const el = e.target instanceof Element ? e.target : null;
-    if (!el?.closest(".Root__main-view")) return;
+    if (!el?.closest(".Root__main-view") || !el.closest("[data-uri]")) return;
     const chain = [];
     for (let n = el, i = 0; n && i < 9; n = n.parentElement, i++) chain.push(`${n.tagName.toLowerCase()}${n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).slice(0, 3).join(".") : ""}${n.dataset?.uri ? `[${n.dataset.uri.split(":").slice(0, 2).join(":")}]` : ""}`);
     lastTarget = `${e.defaultPrevented ? "prevented" : "not prevented"} · ${chain.join(" < ")}`;
