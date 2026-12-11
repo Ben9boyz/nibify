@@ -106,8 +106,9 @@ describe('the 2D view underneath', () => {
     spotify.navigate('/album/a');
     expect(under()!.querySelector('img')!.hasAttribute('loading')).toBe(false);
     const copied = under()!.querySelector<HTMLElement>('.main-view-container__scroll-node')!;
-    expect(copied.style.overflow).toBe('hidden');
-    expect((copied.firstElementChild as HTMLElement).style.translate).toBe('0px -640px');
+    expect(copied.scrollTop).toBe(640);
+    // (laid out by the same styles as the real one: it keeps its classes)
+    expect(under()!.querySelector('.nib-home-copy')!.classList.contains('main-view-container')).toBe(true);
   });
 
   it('stays while you go on to another page in the sleeve, and goes when the sleeve closes', () => {
@@ -199,6 +200,25 @@ describe('the dim under the sleeve', () => {
     spotify.navigate('/album/a');
     await waitFor(() => expect(document.querySelector('.nib-home-under')!.classList.contains('dim')).toBe(true));
     document.body.classList.remove('nib-flipping');
+    stop();
+  });
+});
+
+describe('the real 2D view, while Spotify loads its page', () => {
+  afterEach(() => vi.restoreAllMocks());
+  it('is measured for the copy before the sleeve comes on (the sleeve never squeezes it)', () => {
+    document.body.innerHTML =
+      '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const seen: boolean[] = [];
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('.acc-card') && !this.closest('.nib-home-under')) seen.push(document.body.classList.contains('nib-sleeve'));
+      return { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10, x: 0, y: 0, toJSON() {} } as DOMRect;
+    });
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((on) => !on)).toBe(true);
     stop();
   });
 });

@@ -6,7 +6,8 @@ const AHEAD = 1200;
 export function startAutoMore({ everyMs = 300 } = {}): () => void {
   const pressed = new WeakSet<Element>();
   const check = () => {
-    const b = document.querySelector<HTMLButtonElement>('.acc-more > button');
+    // (the real one: not the still copy of the 2D view lying under a sleeve)
+    const b = [...document.querySelectorAll<HTMLButtonElement>('.acc-more > button')].find((x) => !x.closest('.nib-home-under'));
     if (!b || pressed.has(b) || b.getBoundingClientRect().top > innerHeight + AHEAD) return;
     pressed.add(b);
     b.click();
