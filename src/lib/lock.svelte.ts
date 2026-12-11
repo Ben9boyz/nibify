@@ -117,7 +117,8 @@ const say = (text: string) => {
 function set(lock: Lock | null): void {
   locks.lock = lock;
   locks.now = Date.now();
-  writeLock(localStorage, lock);
+  // (only while Spotify is open: a reload of its page keeps it, quitting the app lifts it, as the owner wants)
+  writeLock(sessionStorage, lock);
   if (!lock) {
     songs = [];
     last = null;
@@ -337,7 +338,9 @@ function check(): void {
 export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscribe {
   spotify = s;
   locks.mode = settings.startMode;
-  const kept = readLock(localStorage);
+  // (a lock kept by an older nibify on this computer, which outlived quitting: gone)
+  writeLock(localStorage, null);
+  const kept = readLock(sessionStorage);
   if (isOn(kept, Date.now()) && kept.uri) {
     locks.lock = kept;
     locks.mode = 'intentional';

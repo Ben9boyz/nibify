@@ -17,6 +17,7 @@ let spotify: FakeSpotify;
 const moon = [fakeTrack('Moon one', 'spotify:album:moon'), fakeTrack('Moon two', 'spotify:album:moon')];
 function playing(from = 0) {
   localStorage.clear();
+  sessionStorage.clear();
   spotify = createFakeSpotify({ catalog: moon });
   spotify.play(record, 'spotify:album:sun', from);
   stop = startLocks(spotify, { tickMs: 10 });
@@ -33,6 +34,7 @@ afterEach(() => {
 describe('Intentional / Free', () => {
   it('opens as Tune the room says, Free until chosen, and the choice is remembered', async () => {
     localStorage.clear();
+  sessionStorage.clear();
     setStartMode('free');
     expect(loadSettings().startMode).toBe('free');
     render(SettingsButton, { spotify: createFakeSpotify() });
@@ -264,7 +266,21 @@ describe('a locked album', () => {
     await waitFor(() => expect(locks.lock).toBeNull());
   });
 
-  it('holds again after a restart', async () => {
+  it('is lifted when Spotify is quit and opened again (a lock an older nibify kept too)', async () => {
+    playing();
+    setMode('intentional');
+    await lockNow('album');
+    stop();
+    // (quitting clears what's kept while Spotify is open; an older nibify kept it for good)
+    const kept = sessionStorage.getItem('nibify:lock')!;
+    sessionStorage.clear();
+    localStorage.setItem('nibify:lock', kept);
+    stop = startLocks(spotify, { tickMs: 10 });
+    expect(isLocked()).toBe(false);
+    expect(localStorage.getItem('nibify:lock')).toBeNull();
+  });
+
+  it('holds again after Spotify reloads its page', async () => {
     playing();
     setMode('intentional');
     await lockNow('album');
