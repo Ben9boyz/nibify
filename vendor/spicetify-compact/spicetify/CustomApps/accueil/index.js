@@ -2855,11 +2855,28 @@ const SettingsIcon = () =>
     h("path", { d: "M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" }),
     h("circle", { cx: 15, cy: 6, r: 2 }), h("circle", { cx: 9, cy: 12, r: 2 }), h("circle", { cx: 17, cy: 18, r: 2 }));
 
+// nibify: the tab you were on, kept while Spotify runs. Spotify draws the view afresh each time you come back to it
+// (from an album, a playlist, the sleeve), which put you back on My playlists.
+// (also in sessionStorage, should Spotify load the app's code again)
+const nibTabs = (() => {
+  const first = { main: "music", sub: { music: "playlists", podcasts: "episodes" }, period: "week" };
+  try {
+    const kept = { ...first, ...JSON.parse(sessionStorage.getItem("nibify:accueil-tabs") || "{}") };
+    // (only tabs that still exist)
+    const ok = MAIN_TABS.every((m) => m.tabs.some((t) => t.id === kept.sub?.[m.id])) && MAIN_TABS.some((m) => m.id === kept.main);
+    return ok ? kept : first;
+  } catch { return first; }
+})();
+
 function AccueilApp() {
-  const [main, setMain] = useState("music");
+  const [main, setMain] = useState(nibTabs.main);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sub, setSub] = useState({ music: "playlists", podcasts: "episodes" });
-  const [period, setPeriod] = useState("week");
+  const [sub, setSub] = useState(nibTabs.sub);
+  const [period, setPeriod] = useState(nibTabs.period);
+  useEffect(() => {
+    Object.assign(nibTabs, { main, sub, period });
+    try { sessionStorage.setItem("nibify:accueil-tabs", JSON.stringify(nibTabs)); } catch {}
+  }, [main, sub, period]);
   const mainTab = MAIN_TABS.find((m) => m.id === main);
   const tabs = mainTab.tabs;
   const tab = tabs.find((t) => t.id === sub[main]);
