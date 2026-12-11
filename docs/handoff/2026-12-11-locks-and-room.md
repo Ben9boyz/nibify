@@ -45,7 +45,21 @@ pass. Read `HANDOFF.md` and `CLAUDE.md` first.
     `room.svelte.ts`, applied in `sleeve.ts` and `twod/pull.ts`).
   - The 2D view remembers its tab (`nibTabs` in compact's `AccueilApp`; listed in `NIBIFY-CHANGES.md`).
 
-## Open: fix these next (the owner's last report, with a screenshot of the playlist "Drive")
+## Since then (branch `claude/quirky-feynman-k63spt`, not yet merged into `main`; waiting for the owner's check)
+
+1. **Pages readable in the room** (`src/lib/legible.ts`, `startLegible` in `extension.ts`): every Spotify page but the
+   2D/3D views. On a light page (own room or the room's) white text gets `nib-ink`, pale grey `nib-muted`, small dark
+   grey pills `nib-chip`; wide coloured bands near the top (Spotify's header wash) get `nib-wash` and are cleared, on
+   any page. Found by colour and place, not class names. Spotify's other pages (What's New, search…) now lie on the
+   room instead of Spotify's black (owner's screenshot). Harness: `__drive()`, `__whatsNew()`, `legible.cjs`.
+2. **Friend Activity** (`letFriendsShow`): the press itself now counts (on, off with the next press, off when Spotify
+   closes the panel or goes back to Now Playing). Option-click on the top bar's button copies a report
+   (`panelReport` in `panel.ts` and the adapter). If it still fails, ask for that report.
+3. **Drop-downs** (`src/lib/menus.ts`): each `[role=menu]`/`[role=listbox]` portal is caught as it opens, its snug box
+   marked `nib-menu` with the open page's own tokens copied on (or the room's), then run through `makeLegible`.
+   Harness: `__menu()`, `menu.cjs`.
+
+## Open: fix these next (done above, unconfirmed) (the owner's last report, with a screenshot of the playlist "Drive")
 
 1. **The opened playlist page is hard to read.**
    - Its own room came out light, but the song titles are nearly invisible: very light text on the light ground.

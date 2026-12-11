@@ -337,22 +337,60 @@ body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-pag
 }
 /* Spotify's text and icons the room's colour variables don't reach (src/lib/legible.ts marks them on a light page,
    found by their colour): its white in the page's ink, its pale grey in the page's muted ink */
-body.nibify .Root__main-view .nib-ink {
+body.nibify :is(.Root__main-view, .nib-menu) .nib-ink {
   color: var(--nib-ink) !important;
 }
-body.nibify .Root__main-view .nib-muted {
+body.nibify :is(.Root__main-view, .nib-menu) .nib-muted {
   color: var(--nib-muted) !important;
 }
 /* Spotify's dark grey pills and chips on a light page (src/lib/legible.ts): the room's glass */
-body.nibify .Root__main-view .nib-chip {
+body.nibify :is(.Root__main-view, .nib-menu) .nib-chip {
   background-color: var(--nib-glass2) !important;
 }
 /* Spotify's coloured wash behind a page's header and play-button row (src/lib/legible.ts): gone, the page's own ground
    shows */
-body.nibify .Root__main-view .nib-wash,
-body.nibify .Root__main-view .nib-wash::before,
-body.nibify .Root__main-view .nib-wash::after {
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash,
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::before,
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::after {
   background: none !important;
+}
+
+/* Spotify's drop-downs (right-click menus, the sort menu with "Custom order"…; src/lib/menus.ts): on the room's
+   surface, or the open page's own room's, its ink and glass for Spotify's colours inside */
+body.nibify .nib-menu {
+  background: var(--nib-panel) !important;
+  color: var(--nib-ink);
+  color-scheme: dark;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px var(--nib-line),
+    0 16px 40px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent) !important;
+}
+body.nibify .nib-menu[data-nib-menu='light'] {
+  color-scheme: light;
+}
+body.nibify .nib-menu,
+body.nibify .nib-menu * {
+  --background-base: var(--nib-panel);
+  --background-highlight: var(--nib-glass2);
+  --background-press: var(--nib-glass2);
+  --background-elevated-base: var(--nib-panel);
+  --background-elevated-highlight: var(--nib-glass2);
+  --background-elevated-press: var(--nib-glass2);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --background-tinted-press: var(--nib-glass2);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --text-bright-accent: var(--nib-brass);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --essential-bright-accent: var(--nib-brass);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: var(--nib-line);
+}
+body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']):is(:hover, :focus-visible) {
+  background-color: var(--nib-glass2) !important;
 }
 
 /* The 2D/3D switch's crossfade (#5, src/lib/crossfade.ts): the main view fades out, the page changes, it fades in. */

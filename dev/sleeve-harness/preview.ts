@@ -143,7 +143,7 @@ const songRows = (n: number) => Array.from({ length: n }, (_, i) => `<div role="
   page.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="playlist-page"><div class="k5" style="padding:40px;height:260px;display:flex;align-items:end"><h1 class="k1">Drive</h1></div><div class="k6" style="height:80px;padding:16px 40px"><span class="k8">▶</span></div><div role="grid">${songRows(30)}</div></section></div>`;
   // a light room (the stand-in has no cover for sleeve.ts to give the page its own; pageIsLight reads either alike)
   document.documentElement.dataset.ground = 'light';
-  for (const [k, v] of Object.entries({ '--nib-room': '#eadfc8', '--nib-ink': '#2a2118', '--nib-muted': '#6d5f4e', '--nib-glass2': 'rgba(0,0,0,.1)' })) document.documentElement.style.setProperty(k, v);
+  for (const [k, v] of Object.entries({ '--nib-room': '#eadfc8', '--nib-ink': '#2a2118', '--nib-muted': '#6d5f4e', '--nib-panel': '#f3ead8', '--nib-glass2': 'rgba(0,0,0,.1)', '--nib-line': 'rgba(0,0,0,.1)' })) document.documentElement.style.setProperty(k, v);
 };
 (window as any).__whatsNew = () => {
   spotify.navigate('/content-feed');
@@ -151,4 +151,10 @@ const songRows = (n: number) => Array.from({ length: n }, (_, i) => `<div role="
   for (const [k, v] of Object.entries({ '--nib-room': '#e9e1d3', '--nib-ink': '#221c16', '--nib-muted': '#6b6156', '--nib-glass': 'rgba(0,0,0,.06)' })) document.documentElement.style.setProperty(k, v);
   const page = document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy)')!;
   page.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto;padding:40px 120px"><h1 class="k1">What's New</h1><p class="k3">The latest releases from artists, podcasts, and shows you follow.</p><span class="k8">Music</span> <span class="k8">Podcast &amp; Shows</span><h2 class="k1" style="font-size:28px">New</h2>${songRows(8)}</div>`;
+};
+// `__menu()`: one of Spotify's right-click menus, a portal at the end of <body>, as it draws it
+import { startMenus } from '../../src/lib/menus';
+startMenus();
+(window as any).__menu = () => {
+  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;left:300px;top:300px;z-index:99"><ul role="menu" style="list-style:none;margin:0;padding:4px;width:240px;background:#282828;border-radius:4px;font:14px sans-serif">${['Add to queue', 'Go to artist', 'Custom order', 'Title', 'Date added'].map((t, i) => `<li><button role="menuitem" class="k3" style="all:unset;display:block;padding:12px;width:216px;${i === 2 ? 'color:#1ed760' : ''}">${t}</button></li>`).join('')}</ul></div>`);
 };
