@@ -172,7 +172,7 @@ describe('the Spicetify adapter', () => {
     expect(album.songs.map((t) => [t.name, t.disc, t.n])).toEqual([['One', 1, 1], ['Two', 2, 1]]);
     expect(album.songs[1]!.album.uri).toBe('spotify:album:dbl');
     await spotify.playAlbum('spotify:album:dbl', 'spotify:track:2');
-    expect(calls).toContainEqual(['playUri', 'spotify:album:dbl', {}, { skipTo: { uri: 'spotify:track:2' } }]);
+    expect(calls).toContainEqual(['playUri', 'spotify:album:dbl', {}, { skipTo: { uri: 'spotify:track:2', index: 1 } }]);
   });
 
   it("reads an album through Spotify's own GraphQL first (getAlbum), its discs from the album when songs don't say", async () => {

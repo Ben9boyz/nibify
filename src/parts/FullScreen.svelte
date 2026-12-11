@@ -49,8 +49,6 @@
   const discs = $derived(album && album.uri === track?.album.uri ? byDisc(album.songs) : null);
   const place = $derived(track && discs ? whereOnRecord(discs, track.uri, now.positionMs) : null);
   const needle = $derived(place ? needleAt(place) : null);
-  /** the songs of the record are buttons only while the record itself is what plays */
-  const fromRecord = $derived(!!track && now.contextUri === track.album.uri);
   /** one per album and disc: another one drops onto the platter */
   const onDeck = $derived(track ? `${track.album.uri} ${place?.disc.number ?? 1}` : '');
 
@@ -175,7 +173,6 @@
               <button
                 type="button"
                 aria-current={i === place.index ? 'true' : undefined}
-                disabled={!fromRecord}
                 style:--f={seg.share}
                 style:--p="{seg.fill * 100}%"
                 onclick={() => void spotify.playAlbum(track.album.uri, seg.track.uri).then(() => player.refresh())}
@@ -282,6 +279,25 @@
     from {
       opacity: 0;
       transform: scale(1.02);
+    }
+  }
+  /* closing: the room sinks back into Spotify, the record and the words drifting down a little ahead of it */
+  :global(.nib-leaving) > .full {
+    animation: sink 0.38s cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+    pointer-events: none;
+  }
+  :global(.nib-leaving) > .full .stage {
+    animation: drift 0.38s cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+  }
+  @keyframes sink {
+    to {
+      opacity: 0;
+      transform: scale(1.02);
+    }
+  }
+  @keyframes drift {
+    to {
+      transform: translateY(14px) scale(0.985);
     }
   }
   .glow {
@@ -434,9 +450,6 @@
     border: 0;
     background: none;
   }
-  .segs button:disabled {
-    cursor: default;
-  }
   .segs button::before {
     content: '';
     position: absolute;
@@ -451,7 +464,7 @@
   .segs.many button {
     min-width: 1px;
   }
-  .segs button:not(:disabled):hover::before,
+  .segs button:hover::before,
   .segs button:focus-visible::before {
     inset: 7px 0;
   }
@@ -671,7 +684,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .full,
-    .groove {
+    .groove,
+    :global(.nib-leaving) > .full,
+    :global(.nib-leaving) > .full .stage {
       animation: none;
     }
     .synced li {
