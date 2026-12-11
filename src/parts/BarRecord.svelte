@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { createPlayer } from '../lib/player.svelte';
+  import { settings } from '../lib/settings.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Sleeve from './Sleeve.svelte';
 
@@ -19,7 +20,7 @@
 </script>
 
 <span class="nib-bar-record" aria-hidden="true">
-  <Sleeve image={track?.coverUrl} title={track?.album.name ?? ''} record out={0.45} spinning={!!track && !player.now.paused} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
+  <Sleeve image={track?.coverUrl} title={track?.album.name ?? ''} record out={0.45} spinning={!!track && !player.now.paused} press={settings.press} labelStyle={settings.labelStyle} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
 </span>
 
 <style>

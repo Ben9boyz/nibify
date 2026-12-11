@@ -12,6 +12,7 @@
   import { lineAt } from '../lib/lyrics';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
+  import { settings } from '../lib/settings.svelte';
   import type { Album, Lyrics, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Sleeve from './Sleeve.svelte';
@@ -148,6 +149,8 @@
               title={track.album.name}
               label="{artist?.name ?? ''} ★ {track.album.name} ★"
               playing={!now.paused}
+              press={settings.press}
+              labelStyle={settings.labelStyle}
               {needle}
               record={onDeck}
               description={now.paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
