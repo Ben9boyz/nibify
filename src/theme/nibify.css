@@ -319,7 +319,7 @@ body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-pag
   background: transparent !important;
 }
 body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) * {
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -370,7 +370,7 @@ body.nibify .nib-menu[data-nib-menu='light'] {
   color-scheme: light;
 }
 body.nibify .nib-menu,
-body.nibify .nib-menu * {
+body.nibify .nib-menu :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
   --background-base: var(--nib-panel);
   --background-highlight: var(--nib-glass2);
   --background-press: var(--nib-glass2);
@@ -720,11 +720,11 @@ body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([d
    its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in). A page with
    its own cover's room (data-nib-page, src/lib/sleeve.ts) follows that instead, light or dark */
 :root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)),
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *,
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
 :root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])),
-:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *,
+:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
 body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy),
-body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) * {
+body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
   /* fixed colour: black glass darkens the light ground for rows and hovers, as white lifts the dark one */
   --background-base: var(--nib-room);
   --background-highlight: color-mix(in srgb, var(--nib-panel) 86%, black);
