@@ -1,12 +1,13 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
-import { ownHome } from './home';
+import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
 import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
+import { startLegible } from './lib/legible';
 import { startPageReport } from './lib/pagereport';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
@@ -53,6 +54,9 @@ whenReady(() => {
   startFlightsHome(spotify);
   // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
   startSleeve(spotify);
+  // every Spotify page readable on the room (its white text inked on a light one), and Spotify's coloured header
+  // washes cleared: found by what they are, as the owner's Spotify lacks the class names themes know
+  startLegible({ ownView: () => Object.values(OWN_VIEWS).some((p) => spotify.location().startsWith(p)) });
   startPageReport(spotify);
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
   startGridLook();

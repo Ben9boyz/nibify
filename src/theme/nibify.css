@@ -311,6 +311,50 @@ body.nibify.nib-friends .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
 }
 
+/* Spotify's other pages (What's New, search, a show, a genre…): on the room itself, as the 2D view is, not on
+   Spotify's black; its surfaces glass over the room, its text the room's ink (as in the top bar). Album, playlist and
+   artist pages float in the sleeve instead (below). */
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) :is(.main-view-container, .main-view-container__scroll-node) {
+  background: transparent !important;
+}
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) * {
+  --background-base: transparent;
+  --background-highlight: var(--nib-glass);
+  --background-press: var(--nib-glass2);
+  --background-elevated-base: var(--nib-panel);
+  --background-elevated-highlight: var(--nib-raised);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --background-tinted-press: color-mix(in srgb, var(--nib-ink) 18%, transparent);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: var(--nib-line);
+}
+/* Spotify's text and icons the room's colour variables don't reach (src/lib/legible.ts marks them on a light page,
+   found by their colour): its white in the page's ink, its pale grey in the page's muted ink */
+body.nibify .Root__main-view .nib-ink {
+  color: var(--nib-ink) !important;
+}
+body.nibify .Root__main-view .nib-muted {
+  color: var(--nib-muted) !important;
+}
+/* Spotify's dark grey pills and chips on a light page (src/lib/legible.ts): the room's glass */
+body.nibify .Root__main-view .nib-chip {
+  background-color: var(--nib-glass2) !important;
+}
+/* Spotify's coloured wash behind a page's header and play-button row (src/lib/legible.ts): gone, the page's own ground
+   shows */
+body.nibify .Root__main-view .nib-wash,
+body.nibify .Root__main-view .nib-wash::before,
+body.nibify .Root__main-view .nib-wash::after {
+  background: none !important;
+}
+
 /* The 2D/3D switch's crossfade (#5, src/lib/crossfade.ts): the main view fades out, the page changes, it fades in. */
 body.nibify .Root__main-view {
   transition: opacity 150ms ease;
