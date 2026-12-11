@@ -555,34 +555,29 @@ function accueilSetting(key, fallback) {
     return itemMenu;
   }
 
-  // nibify: Spotify's own menu for one kind of item (its "PlaylistMenu", its "AlbumMenu"…), found as Spicetify finds
-  // them (a memo whose component says value:"playlist", or type:x.y.PLAYLIST), for when the dispatcher above isn't
-  // found. Spicetify's own ReactComponent.PlaylistMenu is the add-to-playlist button, not this, so without it a
-  // playlist's right-click did nothing while an album's worked.
+  // nibify: Spotify's own menu for a playlist, for when the dispatcher above isn't found, found as Spicetify's own
+  // runtime finds it: the module that names value:"playlist" and checks canView and permissions (a menu's work), not
+  // the add-to-playlist button (which places a label and a menu). Anything looser picked other parts of Spotify
+  // that name playlists (a filter chip) and crashed as a menu.
   const typeMenus = {};
   function findTypeMenu(type) {
+    if (type !== "playlist") return null;
     if (type in typeMenus) return typeMenus[type];
     typeMenus[type] = null;
     try {
       let req;
       window.webpackChunkclient_web.push([[Symbol("accueil-menu")], {}, (r) => { req = r; }]);
-      const MEMO = Symbol.for("react.memo");
       for (const id of Object.keys(req.m)) {
+        const src = Function.prototype.toString.call(req.m[id]);
+        if (!src.includes('value:"playlist"') || !src.includes("canView") || !src.includes("permissions")) continue;
+        if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
         let ex;
         try { ex = req(id); } catch { continue; }
         if (!ex || typeof ex !== "object") continue;
-        for (const k of Object.keys(ex)) {
-          let m;
-          try { m = ex[k]; } catch { continue; }
-          if (!m || m.$$typeof !== MEMO || typeof m.type !== "function") continue;
-          const src = Function.prototype.toString.call(m.type);
-          // (the add-to-playlist button names the playlist too: it's the one that places a label and a menu)
-          if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
-          const named = src.match(/value:["']([\w-]+)["']/)?.[1] ?? src.match(/type:[\w$]+\.[\w$]+\.([A-Z_]+)/)?.[1]?.toLowerCase();
-          if (named === type) {
-            typeMenus[type] = m;
-            return m;
-          }
+        const menu = Object.values(ex).find((m) => typeof m === "function" || (m && m.$$typeof === Symbol.for("react.memo")));
+        if (menu) {
+          typeMenus[type] = menu;
+          break;
         }
       }
     } catch (e) { warn("menus")(e); }
