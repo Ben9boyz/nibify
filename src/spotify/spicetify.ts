@@ -349,6 +349,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
 
     location: () => History.location?.pathname ?? '/',
     navigate: (path) => History.push(path),
+    back: () => History.goBack(),
     replace: (path) => History.replace(path),
     onNavigate(cb) {
       // History.listen hands over a location (or, in some versions, { location }).

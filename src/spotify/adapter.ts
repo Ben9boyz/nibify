@@ -133,6 +133,8 @@ export interface SpotifyAdapter {
   // navigation inside Spotify
   location(): string;
   navigate(path: string): void;
+  /** Spotify's own Back. */
+  back(): void;
   /** Like navigate, but replaces the current history entry (no back step). */
   replace(path: string): void;
   onNavigate(cb: (path: string) => void): Unsubscribe;

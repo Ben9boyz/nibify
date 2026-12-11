@@ -252,6 +252,11 @@ export function createFakeSpotify(
 
     location: () => history[history.length - 1]!,
     navigate: (path) => visit(path, false),
+    back() {
+      if (history.length < 2) return;
+      history.pop();
+      listeners.nav.forEach((cb) => cb(history[history.length - 1]!));
+    },
     replace: (path) => visit(path, true),
     onNavigate: (cb) => on(listeners.nav, cb),
 
