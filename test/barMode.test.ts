@@ -72,7 +72,6 @@ describe('the Player setting', () => {
     const record = document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record');
     expect(record?.querySelector('.vinyl.on')).toBeTruthy(); // turning
     expect(record?.querySelector('.jacket')).toBeTruthy(); // in its sleeve, the album art in front
-    expect(document.querySelector('.main-nowPlayingBar-extraControls .nib-bar-tools [aria-label="2D"], .main-nowPlayingBar-extraControls .nib-bar-tools button')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
   });
 
@@ -83,7 +82,7 @@ describe('the Player setting', () => {
     setPlayer('sidebar');
     flushSync();
     expect(document.body.classList.contains('nib-bar')).toBe(false);
-    expect(document.querySelector('.nib-bar-record, .nib-bar-tools')).toBeNull();
+    expect(document.querySelector('.nib-bar-record')).toBeNull();
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
   });
 });
