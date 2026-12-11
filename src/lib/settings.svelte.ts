@@ -40,6 +40,8 @@ export interface Settings {
   lockAsk: LockAsk;
   /** the playing cover, blurred, behind the room (as in full screen) */
   coverGlow: boolean;
+  /** locking an album opens the full-screen player (#7) */
+  lockFullScreen: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -69,6 +71,7 @@ export function loadSettings(): Settings {
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
     coverGlow: saved.coverGlow !== false,
+    lockFullScreen: saved.lockFullScreen !== false,
   };
 }
 
@@ -129,5 +132,9 @@ export function setLockAsk(lockAsk: LockAsk): void {
 }
 export function setCoverGlow(coverGlow: boolean): void {
   settings.coverGlow = coverGlow;
+  save();
+}
+export function setLockFullScreen(lockFullScreen: boolean): void {
+  settings.lockFullScreen = lockFullScreen;
   save();
 }

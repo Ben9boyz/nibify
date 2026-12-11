@@ -10,8 +10,8 @@ const store = () => {
 
 describe('the start question: defaults (the draft\'s DEF)', () => {
   it('an album: in order, locked for the whole album; a mix: shuffled, no lock', () => {
-    expect(DEFAULTS.album).toEqual({ order: 'inorder', lock: 'album', mins: 30 })
-    expect(DEFAULTS.playlist).toEqual({ order: 'shuffle', lock: 'off', mins: 30 })
+    expect(DEFAULTS.album).toEqual({ order: 'inorder', lock: 'album', mins: 30, skip: false })
+    expect(DEFAULTS.playlist).toEqual({ order: 'shuffle', lock: 'off', mins: 30, skip: false })
   })
 })
 
@@ -76,6 +76,7 @@ describe('what the lock chip, the deny note and the start say (the draft\'s word
     expect(denyText(cd)).toBe('Locked. No skipping until the CD ends. You can still queue things.')
     expect(denyText(timed)).toBe('Locked. No skipping until the time is up. You can still queue things.')
     expect(denyText(null)).toBe('Locked. No skipping until the time is up. You can still queue things.')
+    expect(denyText({ ...record, skip: true })).toBe('Locked. Nothing else plays until the record ends. You can still skip inside it and queue things.')
   })
   it('"You\'re locked in": how long it holds', () => {
     expect(heldText(record, at)).toBe('Until the record ends.')
@@ -112,12 +113,12 @@ describe('the lock is remembered, so a relaunch still holds to it', () => {
 
 describe("the lock chip's question", () => {
   it('starts on a lock, never on no lock (its "Lock it" would do nothing)', () => {
-    expect(chipChoice({ order: 'inorder', lock: 'off', mins: 30 })).toEqual({ order: 'inorder', lock: 'album', mins: 30 })
+    expect(chipChoice({ order: 'inorder', lock: 'off', mins: 30, skip: false })).toEqual({ order: 'inorder', lock: 'album', mins: 30, skip: false })
     expect(chipChoice(DEFAULTS.playlist).lock).toBe('album')
-    expect(chipChoice({ order: 'shuffle', lock: 'time', mins: 45 })).toEqual({ order: 'shuffle', lock: 'time', mins: 45 })
+    expect(chipChoice({ order: 'shuffle', lock: 'time', mins: 45, skip: true })).toEqual({ order: 'shuffle', lock: 'time', mins: 45, skip: true })
   })
   it('leaves the remembered choice as it was', () => {
-    const last = { order: 'inorder' as const, lock: 'off' as const, mins: 15 as const }
+    const last = { order: 'inorder' as const, lock: 'off' as const, mins: 15 as const, skip: false }
     chipChoice(last)
     expect(last.lock).toBe('off')
   })
@@ -143,6 +144,19 @@ describe('hold: the music moved, does the lock let it', () => {
   it('another device (a phone), or nothing playing: let be', () => {
     expect(hold(songs, { uri: 'zz', here: false }, { uri: 'b', positionMs: 0, durationMs: 9000 })).toEqual({ do: 'none' })
     expect(hold(songs, here(null), null)).toEqual({ do: 'none' })
+  })
+})
+
+describe('hold, with skipping not allowed', () => {
+  const songs = ['a', 'b', 'c']
+  it('another song of the record before this one was heard out: back to it, where it was', () => {
+    expect(hold(songs, { uri: 'c', here: true }, { uri: 'a', positionMs: 2000, durationMs: 90000 }, false)).toEqual({ do: 'back', uri: 'a', ms: 2000 })
+  })
+  it('the next song after this one was heard out: on it goes', () => {
+    expect(hold(songs, { uri: 'b', here: true }, { uri: 'a', positionMs: 88000, durationMs: 90000 }, false)).toEqual({ do: 'none' })
+  })
+  it('skipping allowed: any song of the record', () => {
+    expect(hold(songs, { uri: 'c', here: true }, { uri: 'a', positionMs: 2000, durationMs: 90000 }, true)).toEqual({ do: 'none' })
   })
 })
 

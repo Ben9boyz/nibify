@@ -13,13 +13,15 @@ export interface StartChoice {
   order: Order;
   lock: LockChoice;
   mins: Minutes;
+  /** while locked, skipping and seeking are allowed (inside the record); not, as nibify's locks were */
+  skip: boolean;
 }
 export type Source = 'album' | 'playlist';
 
 /** What the start question offers the first time (the draft's DEF). */
 export const DEFAULTS: Record<Source, StartChoice> = {
-  album: { order: 'inorder', lock: 'album', mins: 30 },
-  playlist: { order: 'shuffle', lock: 'off', mins: 30 },
+  album: { order: 'inorder', lock: 'album', mins: 30, skip: false },
+  playlist: { order: 'shuffle', lock: 'off', mins: 30, skip: false },
 };
 
 /** the longest a lock holds (niben's limit, kept: a lock can't be lifted, so it can't hold for ever) */
@@ -57,7 +59,12 @@ export interface Lock {
   kind: LockKind;
   /** what it locks: the album (null: nothing to hold to) */
   uri: string | null;
+  /** skipping and seeking inside the record are allowed (not given: allowed, as locks kept before this were) */
+  skip?: boolean;
 }
+
+/** May the record be skipped through or seeked in now? */
+export const canSkip = (lock: Lock | null, now: number): boolean => !isOn(lock, now) || lock.skip !== false;
 
 export const isOn = (lock: Lock | null, now: number): lock is Lock => !!lock && lock.endsAt > now;
 
@@ -75,6 +82,8 @@ export function chipText(lock: Lock | null, now: number): string {
 /** what a refused skip or switch says */
 export function denyText(lock: Lock | null): string {
   const until = lock?.kind === 'record' ? 'the record ends' : lock?.kind === 'CD' ? 'the CD ends' : 'the time is up';
+  // (a lock that lets you skip inside the record refuses only leaving it)
+  if (lock?.skip === true) return `Locked. Nothing else plays until ${until}. You can still skip inside it and queue things.`;
   return `Locked. No skipping until ${until}. You can still queue things.`;
 }
 
@@ -107,7 +116,7 @@ export function readLock(store: Store): Lock | null {
   try {
     const v = JSON.parse(store.getItem(KEY) ?? 'null') as Partial<Lock> | null;
     if (!v || typeof v.endsAt !== 'number' || !['record', 'CD', 'time'].includes(v.kind as string)) return null;
-    return { endsAt: v.endsAt, kind: v.kind as LockKind, uri: typeof v.uri === 'string' ? v.uri : null };
+    return { endsAt: v.endsAt, kind: v.kind as LockKind, uri: typeof v.uri === 'string' ? v.uri : null, ...(v.skip === false ? { skip: false } : {}) };
   } catch {
     return null;
   }
@@ -147,10 +156,16 @@ export const END_MS = 5000;
 
 /** The music moved: does the lock let it? `songs`: the locked record's songs, in order; `last`: the last of them seen
  *  playing. Anything that isn't the record, started on this computer, goes back to the record where it was; after
- *  the record's last song, heard to its end, the record is over; after another song heard to its end, the next one. Another device is let be. */
-export function hold(songs: readonly string[], playing: Playing, last: Seen | null): Hold {
-  if (!playing.here || !playing.uri || !songs.length || songs.includes(playing.uri)) return { do: 'none' };
+ *  the record's last song, heard to its end, the record is over; after another song heard to its end, the next one.
+ *  With skipping not allowed (`skip` false), moving to another song of the record early goes back too. Another device is let be. */
+export function hold(songs: readonly string[], playing: Playing, last: Seen | null, skip = true): Hold {
+  if (!playing.here || !playing.uri || !songs.length) return { do: 'none' };
   const heard = !!last && last.positionMs >= last.durationMs - END_MS;
+  if (songs.includes(playing.uri)) {
+    // with skipping not allowed, another song of the record before this one was heard out is a skip: back to it
+    if (!skip && last && playing.uri !== last.uri && !heard) return { do: 'back', uri: last.uri, ms: last.positionMs };
+    return { do: 'none' };
+  }
   if (heard && last.uri === songs[songs.length - 1]) return { do: 'end' };
   // (a song heard to its end goes on to the next, else a queued stray would bring it back for ever)
   if (heard && songs.includes(last.uri)) return { do: 'back', uri: songs[songs.indexOf(last.uri) + 1]!, ms: 0 };

@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -208,17 +208,31 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     },
     // As Spotify's own device picker: Spotify Connect moves the music (and its playing on); when the music hasn't moved
     // a moment later (the owner's Spotify 1.3.13 didn't), the Web API is asked to move it and play there.
+    // Back to this computer (the owner's: moving away worked, coming back didn't), Spotify's own way is to pull it
+    // here (ConnectAPI.pullToLocal), which is tried first, then the same as for any device.
     async transferTo(id) {
       const connect = Spicetify.Platform?.ConnectAPI;
       const moved = () => safe(() => String(connect?.state?.activeDevice?.id) === id, false);
+      const target = safe(() => (connect?.state?.devices ?? []).find((d: any) => String(d.id) === id), null);
+      const wait = async () => {
+        for (let i = 0; i < 10 && !moved(); i++) await new Promise((r) => setTimeout(r, 200));
+        return moved();
+      };
+      if (target?.isLocal && typeof connect?.pullToLocal === 'function') {
+        try {
+          await connect.pullToLocal();
+        } catch {
+          // (the next way)
+        }
+        if (await wait()) return;
+      }
       if (typeof connect?.transferPlayback === 'function') {
         try {
           await connect.transferPlayback(id, {});
         } catch {
           // (the Web API, below)
         }
-        for (let i = 0; i < 10 && !moved(); i++) await new Promise((r) => setTimeout(r, 200));
-        if (moved()) return;
+        if (await wait()) return;
       }
       await web('put', '/me/player', { device_ids: [id], play: true });
     },
@@ -364,6 +378,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const api = Spicetify.Platform?.PlayerAPI;
       return {
         hasConnectAPI: !!connect,
+        connectWays: connect ? ['transferPlayback', 'pullToLocal'].filter((k) => typeof connect[k] === 'function').join(',') : null,
         stateKeys: state ? Object.keys(state).sort().join(',') : null,
         activeDevice: pick(state?.activeDevice),
         devices: (state?.devices ?? []).map(pick),
@@ -371,6 +386,42 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         playGuarded: api?.play?.name === 'wrapped',
         play: api ? { type: typeof api.play, name: safe(() => api.play?.name, '?'), own: Object.prototype.hasOwnProperty.call(api, 'play'), frozen: Object.isFrozen(api), platformGetter: !!Object.getOwnPropertyDescriptor(Spicetify.Platform, 'PlayerAPI')?.get, sameObject: Spicetify.Platform?.PlayerAPI === api } : null,
         contexts: Object.fromEntries(CONTEXTS.map(([k, read]) => [k, safe(read, null) ?? null])),
+      };
+    },
+    // Spotify's own skips and seeks go through PlayerAPI.skipToNext, skipToPrevious and seekTo (Player.next and the
+    // rest too): wrapped as play is, and put on again likewise.
+    guardSkips(allow) {
+      const KINDS: [string, SkipKind][] = [
+        ['skipToNext', 'next'],
+        ['skipToPrevious', 'previous'],
+        ['seekTo', 'seek'],
+      ];
+      const on = new Map<string, { api: any; original: any; wrapped: any }>();
+      const put = () => {
+        const api = safe(() => Spicetify.Platform?.PlayerAPI, null);
+        if (!api) return;
+        for (const [name, kind] of KINDS) {
+          const was = on.get(name);
+          if (typeof api[name] !== 'function' || (was && was.api === api && api[name] === was.wrapped)) continue;
+          const original = api[name];
+          const wrapped = function (this: unknown, ...args: any[]) {
+            if (!safe(() => allow(kind), true)) return Promise.resolve();
+            return original.apply(this, args);
+          };
+          try {
+            api[name] = wrapped;
+            on.set(name, { api, original, wrapped });
+          } catch {
+            // (a frozen API: the lock's watching still holds)
+          }
+        }
+      };
+      put();
+      const again = setInterval(put, 2000);
+      return () => {
+        clearInterval(again);
+        for (const [name, w] of on) if (w.api[name] === w.wrapped) w.api[name] = w.original;
+        on.clear();
       };
     },
     // (put on again whenever Spotify has put its own back, or the API object has been replaced)

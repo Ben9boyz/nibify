@@ -6,11 +6,11 @@
 // to Free: that is refused, as a skip is. Before that, every play started on this computer is asked first
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
-import { DEFAULTS, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type StartChoice } from './lock';
+import { DEFAULTS, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
-import type { PlayRequest, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import type { PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 export const locks = $state({
   mode: settings.startMode as ListenMode,
@@ -47,7 +47,8 @@ const CHOICE_KEY = 'nibify:start-choice';
 function lastChoice(): { choice: StartChoice; remembered: boolean } {
   try {
     const v = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? 'null') as Partial<StartChoice> | null;
-    if (v && ['inorder', 'shuffle'].includes(v.order!) && ['off', 'album', 'time'].includes(v.lock!) && [15, 30, 45, 60].includes(v.mins!)) return { choice: v as StartChoice, remembered: true };
+    if (v && ['inorder', 'shuffle'].includes(v.order!) && ['off', 'album', 'time'].includes(v.lock!) && [15, 30, 45, 60].includes(v.mins!))
+      return { choice: { ...(v as StartChoice), skip: v.skip === true }, remembered: true };
   } catch {
     // (a broken one: the defaults)
   }
@@ -87,7 +88,12 @@ function allow(play: PlayRequest): boolean {
     return false;
   }
   if (!isLocked() || !lock?.uri) return true;
-  if (play.contextUri === lock.uri) return true;
+  // (the record itself, from another of its songs, is a skip: refused when skipping isn't allowed)
+  if (play.contextUri === lock.uri) {
+    if (lock.skip !== false || !play.songUri) return true;
+    deny();
+    return false;
+  }
   if (play.songUri && songs.some((t) => t.uri === play.songUri)) {
     busy = true;
     void playRecord(s, lock.uri, play.songUri)
@@ -159,10 +165,17 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   const now = s.nowPlaying();
   const t = now.track;
   if (!t || now.contextUri !== t.album.uri) return false;
-  return lockAlbum(t.album.uri, t.album.name, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins);
+  return lockAlbum(t.album.uri, t.album.name, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
 }
 
-async function lockAlbum(uri: string, name: string, at: Seen | null, choice: Exclude<LockChoice, 'off'>, mins: Minutes): Promise<boolean> {
+/** what the extension does once a lock is on (it opens the full-screen player, as Tune the room says) */
+let onLocked: () => void = () => {};
+export const whenLocked = (cb: () => void): void => void (onLocked = cb);
+
+/** May you skip and seek now (no lock on, or one that allows it)? */
+export const maySkip = (): boolean => canSkip(locks.lock, Date.now());
+
+async function lockAlbum(uri: string, name: string, at: Seen | null, choice: Exclude<LockChoice, 'off'>, mins: Minutes, skip: boolean): Promise<boolean> {
   const list = await songsOf(uri).catch(() => null);
   if (!list?.length || isLocked()) return false;
   const left = msFrom(list, at?.uri) - (at ? Math.min(at.positionMs, at.durationMs) : 0);
@@ -170,8 +183,9 @@ async function lockAlbum(uri: string, name: string, at: Seen | null, choice: Exc
   songs = list;
   locks.ask = null;
   last = at ?? { uri: list[0]!.uri, positionMs: 0, durationMs: list[0]!.ms };
-  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, 'album')!, uri });
+  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, 'album')!, uri, skip });
   say(choice === 'time' ? `${name}. Locked for ${mins} min.` : `${name}. Locked to the end.`);
+  onLocked();
   return true;
 }
 
@@ -220,7 +234,7 @@ export async function goSheet(): Promise<void> {
   if (lock === 'off') return;
   const now = s.nowPlaying();
   const at = now.track && now.track.album.uri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
-  await lockAlbum(sh.uri, sh.name, at, lock, mins);
+  await lockAlbum(sh.uri, sh.name, at, lock, mins, sh.choice.skip);
 }
 
 function over(): void {
@@ -235,6 +249,10 @@ export function lockedStep(dir: 'next' | 'previous'): boolean {
   const s = spotify;
   const lock = locks.lock;
   if (!s || !isLocked() || !lock?.uri || !songs.length) return false;
+  if (lock.skip === false) {
+    deny();
+    return true;
+  }
   const now = s.nowPlaying();
   const to = step(
     songs.map((t) => t.uri),
@@ -291,7 +309,7 @@ function check(): void {
   }
   if (!lock.uri || !songs.length || busy) return;
   const uris = songs.map((t) => t.uri);
-  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere() }, last);
+  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere() }, last, lock.skip !== false);
   if (h.do === 'none') {
     if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs };
     return;
@@ -301,7 +319,15 @@ function check(): void {
   locks.shake++;
   say(denyText(lock));
   void playRecord(s, lock.uri, h.uri)
-    .then(() => h.ms > 0 && s.seek(h.ms))
+    .then(() => {
+      if (h.ms <= 0) return;
+      own++;
+      try {
+        s.seek(h.ms);
+      } finally {
+        own--;
+      }
+    })
     .catch(() => {})
     // (Spotify can tell of the old song for a moment after: judged again only once it has caught up)
     .finally(() => setTimeout(() => (busy = false), SETTLE_MS));
@@ -322,10 +348,17 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
   } else if (kept) set(null);
   const offSong = s.onSongChange(() => check());
   const offGuard = s.guardPlays(allow);
+  // with skipping not allowed, Spotify's own skips and seeks are refused too
+  const offSkips = s.guardSkips((_kind: SkipKind) => {
+    if (own || locks.mode !== 'intentional' || maySkip()) return true;
+    deny();
+    return false;
+  });
   const tick = setInterval(check, tickMs);
   return () => {
     offSong();
     offGuard();
+    offSkips();
     clearInterval(tick);
     clearTimeout(saidTimer);
     if (spotify === s) spotify = null;

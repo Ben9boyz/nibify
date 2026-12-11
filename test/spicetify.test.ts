@@ -152,6 +152,21 @@ describe('the Spicetify adapter', () => {
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u1' }], { after: { uri: 'spotify:track:a', uid: 'u3' } }]);
   });
 
+  it('moves the music back to this computer as Spotify does (pullToLocal), and elsewhere by transferPlayback', async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    const state: any = { activeDevice: { id: 'other', isLocal: false }, devices: [{ id: 'me', isLocal: true }, { id: 'other', isLocal: false }] };
+    const transferPlayback = vi.fn(async (id: string) => void (state.activeDevice = { id, isLocal: false }));
+    s.Platform.ConnectAPI = { state, transferPlayback, pullToLocal: async () => void (state.activeDevice = { id: 'me', isLocal: true }) };
+    const spotify = createSpicetifyAdapter();
+    expect(spotify.playingOn()).toMatchObject({ id: 'other' });
+    await spotify.transferTo('me');
+    expect(transferPlayback).not.toHaveBeenCalled();
+    expect(spotify.playingOn()).toBeNull();
+    await spotify.transferTo('other');
+    expect(transferPlayback).toHaveBeenCalledWith('other', {});
+  });
+
   it("asks before each of Spotify's plays (PlayerAPI.play), refuses what it's told to, and lets go when stopped", async () => {
     stubSpicetify();
     const s = (globalThis as any).Spicetify;

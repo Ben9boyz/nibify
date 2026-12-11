@@ -8,8 +8,8 @@ import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
 import { startPageReport } from './lib/pagereport';
-import { startFullScreen } from './lib/fullscreen';
-import { startLocks, startSheet } from './lib/lock.svelte';
+import { openFullScreen, startFullScreen } from './lib/fullscreen';
+import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
 import { letFriendsShow } from './spotify/panel';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
@@ -67,6 +67,8 @@ whenReady(() => {
   // full-screen buttons
   startFullScreen(spotify);
   startLocks(spotify);
+  // locking an album opens the full-screen turntable, unless Tune the room says it stays
+  whenLocked(() => settings.lockFullScreen && openFullScreen());
   startSheet();
   // Spotify's Friend Activity shows in the right panel when its button is pressed: the sidebar steps aside
   letFriendsShow();
