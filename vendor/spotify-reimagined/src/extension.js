@@ -33,12 +33,7 @@ whenReady(() => {
     applyClasses();
   });
 
-  // Home is the shelf. The shelf's "Spotify home" button navigates with cdsHome to get through.
-  const toShelf = (loc) => {
-    if (settings.home && loc?.pathname === '/' && !loc.state?.cdsHome) History.replace(SHELF);
-  };
-  toShelf(History.location);
-  History.listen(toShelf);
+  // nibify: Home is routed by the Nibify extension (src/home.ts), not here, so the two views don't race.
 
   document.addEventListener(
     'click',

@@ -119,12 +119,7 @@ function accueilSetting(key, fallback) {
       window.addEventListener("accueil:settings", syncSidebar);
       // Réglages propres au Mac dans le thème (boutons de fenêtre à gauche).
       if (/Mac/i.test(navigator.platform || navigator.userAgent)) document.body.classList.add("acc-mac");
-      const redirect = (arg) => {
-        const loc = arg?.location ?? arg;
-        if (loc && (loc.pathname === "/" || loc.pathname === "/home")) History.replace("/accueil");
-      };
-      redirect(History.location);
-      History.listen(redirect);
+      // nibify: Home is routed by the Nibify extension (src/home.ts), not here, so the two views don't race.
     })
     .catch(() => {});
 

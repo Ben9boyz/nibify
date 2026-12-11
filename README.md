@@ -1,0 +1,80 @@
+# Nibify on Spicetify
+
+Nibify turns the Spotify desktop app into nibify: a theme, a sidebar extension, a 2D view (a changed
+copy of [spicetify-compact](https://github.com/Simon-Gaspar/spicetify-compact)) and a 3D view
+([spotify-reimagined](https://github.com/WhiteRafalicu/spotify-reimagined), MIT). It's built for one
+listener. **This repo is private**: spicetify-compact has no licence, so it must never be shared or
+published. The spec is issue #1.
+
+All commands below are for **Windows PowerShell 5**, one per line. Run them as your normal user, not
+as administrator. Close Spotify first.
+
+## Before the first install
+
+You need Spotify from spotify.com (not the Microsoft Store), opened once; Node.js; and git.
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+winget install Git.Git
+```
+
+Open a new PowerShell afterwards so it finds them. The installer installs Spicetify itself if it's
+missing. If Spicetify asks about the Marketplace, answer **N**.
+
+## Install
+
+```powershell
+git clone https://github.com/Ben9boyz/nibify $HOME\nibify
+cd $HOME\nibify
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+When it finishes, open Spotify. Home opens the 2D view (`/accueil`), and the 3D shelf is at `/cd-shelf`.
+
+## Update Nibify
+
+```powershell
+cd $HOME\nibify
+git pull
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+## After a Spotify update
+
+Spotify updates undo Spicetify. Re-run the installer once: it backs up the new Spotify and re-applies.
+
+```powershell
+cd $HOME\nibify
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
+```
+
+## Uninstall
+
+This takes Nibify out of Spicetify and restores stock Spotify. Spicetify stays installed.
+
+```powershell
+cd $HOME\nibify
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
+```
+
+## Develop
+
+```powershell
+npm ci
+npm test
+npm run typecheck
+npm run build
+```
+
+`npm run build` writes `dist/`, laid out like Spicetify's own folders (`Themes`, `Extensions`,
+`CustomApps`). The installer copies it in.
+
+### Layout
+
+- `src/spotify/adapter.ts`: the seam to Spotify. Only `src/spotify/spicetify.ts` may touch `Spicetify.*`;
+  tests use the in-memory fake in `src/spotify/fake.ts`.
+- `src/extension.ts`: the Nibify extension (Svelte 5, bundled by Vite).
+- `src/home.ts`: Nibify owns Spotify's Home (for now, always 2D).
+- `src/theme/nibify.css`: Nibify's theme rules, appended to compact's.
+- `vendor/spicetify-compact`, `vendor/spotify-reimagined`: the upstreams. Each has `SOURCE.md` (the commit it
+  came from and its licence) and `NIBIFY-CHANGES.md` (every change Nibify made to it).
