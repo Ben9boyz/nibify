@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setLockAsk, setPress, setStartMode, settings, type LockAsk, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabelStyle, setLabels, setPerRow, setPlayer, setCoverGlow, setLockAsk, setPress, setStartMode, settings, type LockAsk, type AlbumOpens, type ListenMode, type LabelStyle, type Labels, type PlayerPlace, type Press } from '../lib/settings.svelte';
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
@@ -78,6 +78,11 @@
       {/each}
     </div>
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+    <p class="sub" id="tune-cover-glow">The cover behind the room</p>
+    <div class="chips" role="group" aria-labelledby="tune-cover-glow">
+      <button type="button" aria-pressed={settings.coverGlow} onclick={() => setCoverGlow(true)}>Blurred, as in full screen</button>
+      <button type="button" aria-pressed={!settings.coverGlow} onclick={() => setCoverGlow(false)}>None</button>
+    </div>
   </section>
   <section>
     <p class="ol" id="tune-listening">Listening starts</p>

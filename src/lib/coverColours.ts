@@ -3,14 +3,42 @@
 // Ported from nibify-old (src/renderer/src/lib/coverColours.ts). Spotify's image host (i.scdn.co) allows this
 // (Access-Control-Allow-Origin: *), as the 3D shelf already relies on; the old Electron fallback through the main
 // process is gone. A cover that can't be read gives null.
+// The same read also gives the cover blurred, faint, as a picture (`blur`, a data: URL): the room wears it behind
+// everything, as the full-screen player's glow (#10). A canvas can blur and fade one picture where CSS can't blur
+// one background layer, so it is made here once per cover.
 import { toneFromPixels, type CoverTone } from './ground';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
+/** the blurred cover's size, its blur and how much of it shows over the room (the full-screen glow's 0.28) */
+const BLUR_SIZE = 120;
+const BLUR_PX = 12;
+const BLUR_ALPHA = 0.3;
 
 export interface Look {
   palette: Palette | null;
   tone: CoverTone | null;
+  /** the cover blurred and faint, a data: URL (null where it can't be made) */
+  blur?: string | null;
+}
+
+function blurOf(img: HTMLImageElement): string | null {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = BLUR_SIZE;
+    canvas.height = BLUR_SIZE;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.filter = `blur(${BLUR_PX}px) saturate(1.3)`;
+    ctx.globalAlpha = BLUR_ALPHA;
+    // (drawn a little larger, so the blur doesn't fade at the edges)
+    const over = BLUR_PX * 2;
+    ctx.drawImage(img, -over, -over, BLUR_SIZE + 2 * over, BLUR_SIZE + 2 * over);
+    const url = canvas.toDataURL('image/webp', 0.8);
+    return url.startsWith('data:image/') ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 const cache = new Map<string, Promise<Look | null>>();
@@ -45,7 +73,7 @@ function read(url: string): Promise<Look | null> {
         if (!ctx) return done(null);
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
         const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
-        done({ palette: paletteFromPixels(px), tone: toneFromPixels(px) });
+        done({ palette: paletteFromPixels(px), tone: toneFromPixels(px), blur: blurOf(img) });
       } catch {
         done(null); // a tainted canvas: the host didn't allow reading it
       }
