@@ -163,6 +163,8 @@ export interface SpotifyAdapter {
   navigate(path: string): void;
   /** Spotify's own Back. */
   back(): void;
+  /** Back `steps` pages at once, in one move (the pages between aren't shown). */
+  backBy(steps: number): void;
   /** Like navigate, but replaces the current history entry (no back step). */
   replace(path: string): void;
   onNavigate(cb: (path: string) => void): Unsubscribe;

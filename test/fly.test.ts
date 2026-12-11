@@ -133,6 +133,28 @@ describe('pulled out', () => {
     home();
   });
 
+  it('flies home from a page opened inside the sleeve too (an artist from the playlist), but not after leaving it', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startDrops(spotify);
+    const home = startFlightsHome(spotify);
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    spotify.navigate('/artist/x');
+    spotifyPage('<div data-testid="entity-image"></div>');
+    spotify.backBy(2);
+    expect(spotify.location()).toBe('/accueil');
+    expect(document.querySelector('.nib-flip')).toBeTruthy();
+    page();
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    // (out of the sleeve to search and home again: nothing flies)
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    spotify.navigate('/search');
+    spotify.navigate('/accueil');
+    expect(document.querySelector('.nib-flip')).toBeNull();
+    home();
+  });
+
   it('goes home to where its slot comes to rest, not where the 2D view first drew it', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startDrops(spotify);

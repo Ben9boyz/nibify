@@ -63,13 +63,59 @@ describe('the sleeve', () => {
     expect(document.querySelector('.nib-page-sleeve')).toBeNull();
   });
 
-  it('opens already floating on such a page; with nothing to go back to, ✕ goes home', async () => {
+  it('floats only when pulled out of the 2D view: opened from search or on start, the page fills its whole space', () => {
     const spotify = createFakeSpotify({ start: '/album/a' });
     stop = startSleeve(spotify);
-    expect(sleeve()).toBe(true);
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(spotify.location()).toBe('/');
     expect(sleeve()).toBe(false);
+    spotify.navigate('/search');
+    spotify.navigate('/playlist/p');
+    expect(sleeve()).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  it('whatever you open from the page in the sleeve floats too: an artist, an album, a profile, a song, a podcast', () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/playlist/p');
+    for (const page of ['/artist/x', '/album/a', '/user/u', '/track/t', '/show/s', '/episode/e']) {
+      spotify.navigate(page);
+      expect(sleeve()).toBe(true);
+    }
+  });
+
+  it('✕ closes it all the way, from however deep you went, in one move', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/playlist/p');
+    spotify.navigate('/artist/x');
+    spotify.navigate('/album/a');
+    const seen: string[] = [];
+    const off = spotify.onNavigate((p) => seen.push(p));
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    off();
+    expect(seen).toEqual(['/accueil']);
+    expect(sleeve()).toBe(false);
+  });
+
+  it('an arrow goes one page back, saying where to; none on the page you pulled out', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify, { everyMs: 5 });
+    spotify.navigate('/playlist/p');
+    document.querySelector('.Root__main-view')!.innerHTML = '<span data-testid="entityTitle"><h1>Bananas 4 Cats</h1></span>';
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    spotify.navigate('/artist/x');
+    document.querySelector('.Root__main-view')!.innerHTML = '<span data-testid="entityTitle"><h1>beabadoobee</h1></span>';
+    await new Promise((r) => setTimeout(r, 20));
+    const back = screen.getByRole('button', { name: 'Back to Bananas 4 Cats' });
+    expect(back.textContent).toContain('Back to Bananas 4 Cats');
+    await fireEvent.click(back);
+    expect(spotify.location()).toBe('/playlist/p');
+    expect(sleeve()).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    // (and ✕ from there still goes home)
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(spotify.location()).toBe('/accueil');
   });
 });
 
@@ -279,7 +325,7 @@ describe("Spotify's parts the sleeve dresses, found by what they are, whatever S
       if (this.matches('header')) return rect(60, 64);
       return rect(60, 800);
     });
-    const spotify = createFakeSpotify({ start: '/search' });
+    const spotify = createFakeSpotify({ start: '/accueil' });
     const stop = startSleeve(spotify);
     spotify.navigate('/playlist/p');
     expect(document.querySelector('header')!.classList.contains('nib-topbar')).toBe(true);

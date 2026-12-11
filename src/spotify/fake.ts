@@ -300,6 +300,12 @@ export function createFakeSpotify(
       history.pop();
       listeners.nav.forEach((cb) => cb(history[history.length - 1]!));
     },
+    backBy(steps) {
+      const n = Math.min(Math.max(0, Math.floor(steps)), history.length - 1);
+      if (!n) return;
+      history.splice(history.length - n, n);
+      listeners.nav.forEach((cb) => cb(history[history.length - 1]!));
+    },
     replace: (path) => visit(path, true),
     onNavigate: (cb) => on(listeners.nav, cb),
 

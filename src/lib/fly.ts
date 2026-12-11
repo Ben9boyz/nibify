@@ -211,6 +211,8 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
 }
 
 const PAGES_IN_SLEEVE = /^\/(album|playlist)\//;
+/** pages that float in the sleeve (lib/sleeve.ts), from which ✕ flies the record home */
+const IN_SLEEVE = /^\/(album|playlist|artist|user|track|show|episode)\//;
 
 /** A cover off the shelf: it turns over into the sleeve, Spotify's page showing on its back as it lands. The page is
  *  held hidden while it turns (body.nib-flipping), then shown, and the copy lets go. */
@@ -350,8 +352,12 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const was = at;
     at = path;
     const f = last;
-    if (!f || was !== f.page || !path.startsWith(VIEW_PATHS['2d']) || reduced()) return;
+    if (!f) return;
+    // (on to another page in the sleeve, an artist from the playlist: the record still flies home from there, after)
+    const home = path.startsWith(VIEW_PATHS['2d']);
+    if (!home && IN_SLEEVE.test(path)) return;
     last = null;
+    if (!home || !IN_SLEEVE.test(was) || reduced()) return;
     // the sleeve turns back over to the cover, shrinks and slides into its slot as the 2D view comes back
     const to = sleeveBox();
     const flipper = flipperOf(to, '');

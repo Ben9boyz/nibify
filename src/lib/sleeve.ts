@@ -12,7 +12,11 @@ import { HOME_LANDED, LANDING, holdPage } from './fly';
 import { VIEW_PATHS } from '../home';
 import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 
-const PAGES = /^\/(album|playlist|artist)\//;
+/** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
+const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
+
+/** pages in their own picture's colours and blur, in the sleeve or not */
+const OWN_ROOM = /^\/(album|playlist|artist)\//;
 
 /** an artist page's header: the wide photo behind the name (a picture set as the element's background) */
 const ARTIST_HEADER = ['.under-main-view [style*="background-image"]', '[data-testid="background-image"]', '.main-entityHeader-background', '.main-entityHeader-backgroundImage'];
@@ -44,14 +48,36 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   x.title = 'Close (Esc)';
   x.innerHTML =
     '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  // Back, unless Spotify opened right on this page (a spotify: link) and there is nothing to go back to: then home
-  let moved = false;
+  // the pages in the sleeve, oldest first: the one pulled out of the 2D view, then each one opened from it (an artist
+  // from a playlist…), with its name once it's drawn. Empty: no sleeve, and Spotify's page fills its whole space.
+  let trail: { path: string; title: string }[] = [];
+  // ✕ closes it all: back past every page in it at once, to the 2D view, and the record flies home from where you are
   const close = () => {
     // (the page as it is, for the record to carry home, should Spotify swap it out before the way home hears of it)
     holdPage();
-    return moved ? spotify.back() : spotify.navigate('/');
+    if (trail.length) spotify.backBy(trail.length);
   };
   x.addEventListener('click', close);
+  // and one page back inside it, saying where to: "← Back to Bananas 4 Cats"
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'nib-sleeve-back';
+  backBtn.addEventListener('click', () => spotify.back());
+  const showBack = () => {
+    const prev = trail.length >= 2 ? trail[trail.length - 2]! : null;
+    const said = prev ? `Back to ${prev.title || 'the page before'}` : '';
+    if (backBtn.dataset.said === said) return;
+    backBtn.dataset.said = said;
+    backBtn.hidden = !prev;
+    backBtn.setAttribute('aria-label', said);
+    backBtn.title = said;
+    backBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    const words = document.createElement('span');
+    words.textContent = said;
+    backBtn.appendChild(words);
+  };
+  const titleNow = () => document.querySelector(`.Root__main-view :is(${LANDING.name.join(', ')})`)?.textContent?.trim() ?? '';
 
   // the header's cover, dressed as nibify's sleeve; looked for again as React draws the page
   let dressed: { spot: Element; host: HTMLElement; app: ReturnType<typeof mount>; image: string | null } | null = null;
@@ -82,8 +108,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   // tokens are put on the page and its top bar (dark ink on a light one), and taken off again when it goes
   // (read ahead as the record was taken out, warmPage, so it's there the moment the page shows; else read now)
   const paintPage = () => {
-    const on = document.body.classList.contains('nib-sleeve');
-    const [, kind, id] = on ? (spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? []) : [];
+    // (floating in the sleeve or filling the whole space, opened from search or the library)
+    const [, kind, id] = spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? [];
     const uri = kind ? `spotify:${kind}:${id}` : null;
     const main = document.querySelector('.Root__main-view');
     const page = main && [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under, .nib-page-still'));
@@ -101,7 +127,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   const onScroll = (e: Event) => {
     const t = e.target as HTMLElement;
     const main = t instanceof Element ? t.closest('.Root__main-view') : null;
-    if (!main || !document.body.classList.contains('nib-sleeve') || frame) return;
+    if (!main || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
       (main as HTMLElement).style.setProperty('--nib-scrolled', String(Math.min(1, t.scrollTop / 360)));
@@ -109,9 +135,15 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   // painted the moment Spotify draws the page (before the browser shows it), not on the next tick
-  const drawn = new MutationObserver(() => document.body.classList.contains('nib-sleeve') && paintPage());
+  const drawn = new MutationObserver(() => OWN_ROOM.test(spotify.location()) && paintPage());
   drawn.observe(document.body, { childList: true, subtree: true });
   const dressTimer = setInterval(() => {
+    // (the open page's name, for the arrow on the page after it)
+    const here = trail.at(-1);
+    if (here && here.path === spotify.location()) {
+      const t = titleNow();
+      if (t) here.title = t;
+    }
     dress();
     if (document.body.classList.contains('nib-sleeve')) markSleeveParts();
     paintPage();
@@ -206,12 +238,25 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   };
 
   let keep: Unsubscribe | null = null;
+  let keepBack: Unsubscribe | null = null;
   let at = spotify.location();
   const show = (path: string) => {
     const was = at;
     at = path;
+    // (the page you were on keeps its name as it was drawn)
+    const left = trail.at(-1);
+    if (left && left.path === was && !left.title) left.title = titleNow();
     undress();
-    const on = PAGES.test(path);
+    if (!PAGES.test(path)) trail = [];
+    // pulled out of the 2D view: a sleeve of its own
+    else if (was.startsWith(VIEW_PATHS['2d'])) trail = [{ path, title: '' }];
+    // inside the sleeve: back a page (Spotify's Back, or the arrow), or on to one opened from it
+    else if (trail.length) {
+      if (trail.length >= 2 && trail[trail.length - 2]!.path === path) trail.pop();
+      else if (trail.at(-1)!.path !== path) trail.push({ path, title: '' });
+    }
+    const on = trail.length > 0;
+    showBack();
     // from the 2D view into a sleeve: the 2D view stays underneath, until the sleeve closes. Copied and measured
     // before anything changes; put in (and lined up) once the sleeve is on, so it's laid out as it will be seen.
     const copied = on && was.startsWith(VIEW_PATHS['2d']) ? homeUnder(close) : null;
@@ -222,9 +267,14 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     else if (!on || copied) dropUnder();
     takeUnder(copied);
     if (on && !keep) keep = keepInside(x, () => document.querySelector('.Root__main-view'), { everyMs });
+    if (on && !keepBack) keepBack = keepInside(backBtn, () => document.querySelector('.Root__main-view'), { everyMs });
     if (!on && keep) {
       keep();
       keep = null;
+    }
+    if (!on && keepBack) {
+      keepBack();
+      keepBack = null;
     }
     if (on) dress();
   };
@@ -236,10 +286,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     close();
   };
   show(spotify.location());
-  const off = spotify.onNavigate((path) => {
-    moved = true;
-    show(path);
-  });
+  const off = spotify.onNavigate(show);
   window.addEventListener('keydown', onEsc);
   return () => {
     off();
@@ -250,6 +297,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     undress();
     window.removeEventListener('keydown', onEsc);
     keep?.();
+    keepBack?.();
     dropUnder();
     document.body.classList.remove('nib-sleeve');
     unmarkSleeveParts();

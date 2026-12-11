@@ -788,11 +788,19 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
     0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent);
   animation: nib-sleeve-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* A page opened anywhere but the 2D view (search, the library) fills the main view as Spotify's does, not floating;
+   in its own picture's room as the sleeve is (src/lib/sleeve.ts), its picture blurred behind it, veiled. */
+body.nibify:not(.nib-sleeve) .Root__main-view .main-view-container[data-nib-page] {
+  background:
+    linear-gradient(color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent), color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent)),
+    var(--nib-page-cover, none) center / cover no-repeat,
+    var(--nib-sleeve-ground) !important;
+}
 /* An artist's photo: Spotify keeps it still under the page (.under-main-view) and covered it with its own wash as you
    scrolled, a wash the room has taken away. Here it fades out at its foot, and away as the songs come up over it
    (--nib-scrolled, src/lib/sleeve.ts), so the page's own blurred photo takes over: no hard edge, nothing left
    standing behind the songs. */
-body.nibify .nib-sleeve .Root__main-view .under-main-view {
+body.nibify .Root__main-view:has(.main-view-container[data-nib-page]) .under-main-view {
   -webkit-mask-image: linear-gradient(var(--nib-ink) 45%, transparent);
   mask-image: linear-gradient(var(--nib-ink) 45%, transparent);
   opacity: calc(1 - var(--nib-scrolled, 0)) !important;
@@ -809,19 +817,19 @@ body.nibify .nib-sleeve .Root__main-view:has(.main-view-container[style*='--nib-
 /* On a page over its own blurred picture, Spotify's cards, chips and outlined buttons have nothing to stand on: each
    gets a hairline and a little glass in the page's own ink, so it reads against the blur. As strong as Tune the room's
    "Cover behind" says: clear with the blur, softer with the faint glow, Spotify's own with none. */
-body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page] {
+body.nibify .Root__main-view .main-view-container[data-nib-page] {
   --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 18%, transparent);
   --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 6%, transparent);
 }
-:root[data-nib-cover='faint'] body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page] {
+:root[data-nib-cover='faint'] body.nibify .Root__main-view .main-view-container[data-nib-page] {
   --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
   --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 4%, transparent);
 }
-body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
+body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
   border: 1px solid var(--nib-page-edge) !important;
   background-color: var(--nib-page-pane) !important;
 }
-body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {
+body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {
   border-color: var(--nib-page-edge) !important;
 }
 body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) {
@@ -979,6 +987,37 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   color: var(--nib-sleeve-ink);
   cursor: pointer;
   backdrop-filter: blur(8px);
+}
+/* one page back inside the sleeve, beside ✕, saying where to: "← Back to Bananas 4 Cats" */
+.nib-sleeve-back {
+  position: absolute;
+  top: calc(var(--nib-sleeve-gap, 12px) + 14px);
+  right: calc((100% - var(--nib-sleeve-w, 100%)) / 2 + 14px + 34px + 8px);
+  z-index: 10;
+  height: 34px;
+  max-width: 280px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
+  color: var(--nib-sleeve-ink);
+  font: 600 13px 'Manrope', sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.nib-sleeve-back[hidden] {
+  display: none;
+}
+.nib-sleeve-back span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.nib-sleeve-back:hover {
+  background: color-mix(in srgb, var(--nib-sleeve-ink) 22%, transparent);
 }
 .nib-sleeve-x:hover {
   /* as above, a little stronger */
