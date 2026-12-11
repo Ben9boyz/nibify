@@ -522,6 +522,9 @@ function accueilSetting(key, fallback) {
   // album, titre, artiste, épisode, émission…). Non exposé par Spicetify (son « PlaylistMenu » est
   // en fait le bouton « ajouter à une playlist ») : on le cherche une fois parmi les modules webpack.
   let itemMenu;
+  // nibify: a function's code, or "" for what can't be read as code: on Spotify 1.3.13 something read as code threw
+  // ("Function.prototype.toString requires that 'this' be a Function") and stopped the search it was in
+  const srcOf = (f) => { try { return Function.prototype.toString.call(f); } catch { return ""; } };
   // nibify: what the item-menu dispatcher looks like, loosely (see findItemMenu)
   const isItemMenu = (src) =>
     src.length < 4000 && /\bitem\b/.test(src) && /switch\(\w+(?:\.item)?\.type\)\{case/.test(src) &&
@@ -545,7 +548,7 @@ function accueilSetting(key, fallback) {
           let fn;
           try { fn = ex[k]; } catch { continue; }
           if (typeof fn !== "function") continue;
-          const src = Function.prototype.toString.call(fn);
+          const src = srcOf(fn);
           // nibify: any shape of the same switch (an arrow or a function, the item destructured or not, the
           // types as constants or strings): newer Spotify builds no longer match the first form, and without it
           // playlists got no menu at all (albums and songs have Spicetify's own as a fallback).
@@ -580,7 +583,7 @@ function accueilSetting(key, fallback) {
       // (not every module is a function: reading one that isn't as code stopped the whole search before)
       if (typeof factory !== "function") continue;
       let fsrc;
-      try { fsrc = Function.prototype.toString.call(factory); } catch { continue; }
+      fsrc = srcOf(factory);
       if (!fsrc.includes("SpecProvider") || !/[Pp]laylist/.test(fsrc)) continue;
       let ex;
       try { ex = req(id); } catch { continue; }
@@ -590,7 +593,7 @@ function accueilSetting(key, fallback) {
         try { m = ex[k]; f = fnOf(m); } catch { continue; }
         if (!f || known.has(f)) continue;
         let src;
-        try { src = Function.prototype.toString.call(f); } catch { continue; }
+        src = srcOf(f);
         if (!/^function\s*\(\{uri:/.test(src) && !/^\(\{uri:/.test(src)) continue;
         if (!src.includes("SpecProvider") || !/data:\{uri:/.test(src)) continue;
         if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
@@ -632,12 +635,12 @@ function accueilSetting(key, fallback) {
       out.push(`clicked: ${lastTarget}`);
       out.push(`tried: ${how} · dispatcher: ${findItemMenu() ? "found" : "none"} · playlist menu: ${typeMenus.playlist ? "found" : "none"}`);
       const chosen = typeMenus.playlist && (typeof typeMenus.playlist === "function" ? typeMenus.playlist : typeMenus.playlist.type);
-      if (chosen) out.push(`chosen: ${cut(Function.prototype.toString.call(chosen), 0, 300)}`);
+      if (chosen) out.push(`chosen: ${cut(srcOf(chosen), 0, 300)}`);
       out.push(`library rows: ${document.querySelectorAll('[aria-labelledby*="listrow-title-spotify:playlist"]').length} · any listrow: ${document.querySelectorAll('[aria-labelledby*="listrow-title"]').length}`);
       const fns = (m) => (typeof m === "function" ? m : m && typeof m === "object" && (typeof m.type === "function" ? m.type : typeof m.render === "function" ? m.render : typeof m.type?.render === "function" ? m.type.render : null));
       for (const k of Object.keys(RC).filter((k) => /Menu/.test(k))) {
         const f = fns(RC[k]);
-        const src = f ? Function.prototype.toString.call(f) : "";
+        const src = f ? srcOf(f) : "";
         out.push(`RC.${k}: ${src.length} ${cut(src, 0, 220)}`);
       }
       let req;
@@ -647,7 +650,7 @@ function accueilSetting(key, fallback) {
       for (const id of Object.keys(req.m)) {
         if (typeof req.m[id] !== "function") continue;
         let fsrc;
-        try { fsrc = Function.prototype.toString.call(req.m[id]); } catch { continue; }
+        fsrc = srcOf(req.m[id]);
         if (fsrc.includes('value:"playlist"')) valuePl++;
         if (fsrc.includes('value:"playlist"') && fsrc.includes("canView")) canView++;
         let ex;
@@ -657,7 +660,7 @@ function accueilSetting(key, fallback) {
           let f;
           try { f = fns(ex[k]); } catch { continue; }
           if (!f) continue;
-          const src = Function.prototype.toString.call(f);
+          const src = srcOf(f);
           if (src.length > 6000 || !/case/.test(src)) continue;
           if (!/PLAYLIST|["']playlist["']/.test(src) || !/ALBUM|["']album["']/.test(src)) continue;
           cands.push({ id, k, src });
@@ -687,7 +690,7 @@ function accueilSetting(key, fallback) {
   }
   // nibify: any right-click in the main view that opens no menu, whatever it landed on, reported (once): what the
   // click landed on, and its parents, say whether it ever reached a card
-  const MENU_BUILD = 7;
+  const MENU_BUILD = 8;
   let lastTarget = "";
   addEventListener("contextmenu", (e) => {
     const el = e.target instanceof Element ? e.target : null;
