@@ -1,5 +1,7 @@
 # Handoff
 
+Latest session notes: `docs/handoff/2026-12-11-sleeve-and-flip.md` (the sleeve, the flip, #10, what's unverified on real Spotify, what's next).
+
 Start here. The spec is issue #1, and the tickets are #2–#11, all labelled `ready-for-agent`.
 
 ## Order (work the frontier: a ticket whose blockers are all closed)

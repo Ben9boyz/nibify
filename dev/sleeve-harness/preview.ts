@@ -1,0 +1,79 @@
+import fonts from '../../src/theme/fonts.css?inline';
+import compact from '../../vendor/spicetify-compact/spicetify/Themes/Compact/user.css?inline';
+import theme from '../../src/theme/nibify.css?inline';
+import { startSleeve } from '../../src/lib/sleeve';
+import { flyTo, startFlightsHome } from '../../src/lib/fly';
+import { createFakeSpotify } from '../../src/spotify/fake';
+
+for (const css of [fonts, compact, theme]) { const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s); }
+document.body.classList.add('nibify');
+const cover = (i: number) => { const c = document.createElement('canvas'); c.width = c.height = 120; const g = c.getContext('2d')!; g.fillStyle = `hsl(${i * 37 % 360} 55% 45%)`; g.fillRect(0, 0, 120, 120); g.fillStyle = '#fff'; g.font = 'bold 40px sans-serif'; g.fillText(String(i), 20, 70); return c.toDataURL(); };
+const cards = Array.from({ length: 60 }, (_, i) => `<div class="acc-card" data-uri="spotify:album:a${i}" style="--nib-tilt:${(i % 5) - 2}deg"><div class="acc-cover"><img loading="lazy" src="${cover(i)}"></div><div class="acc-name">Album ${i}</div></div>`).join('');
+document.body.innerHTML = `
+<div class="harness" style="display:grid;grid-template-columns:minmax(0,1fr) 300px;height:100vh">
+ <div class="Root__main-view" style="position:relative;overflow:hidden">
+  <div class="main-view-container" style="height:100%">
+   <div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto">
+    <div class="acc-page" style="padding:64px 24px">
+      <div class="acc-head" style="position:sticky;top:0;background:#333;color:#fff;padding:12px;z-index:2">My library · sticky header</div>
+      <div class="acc-grid" style="display:grid;grid-template-columns:repeat(6,1fr);gap:20px">${cards}</div>
+    </div>
+   </div>
+  </div>
+ </div>
+ <div style="background:#222"></div>
+</div>`;
+const sc = document.querySelector<HTMLElement>('.main-view-container__scroll-node')!;
+sc.scrollTop = 700;
+const spotify = createFakeSpotify({ start: '/accueil' });
+startSleeve(spotify);
+startFlightsHome(spotify);
+const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
+(window as any).go = () => {
+  const real = [...document.querySelectorAll('.acc-card')].slice(0, 60).map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; });
+  spotify.navigate('/album/a3');
+  const copy = [...document.querySelectorAll('.nib-home-under .acc-card')].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; });
+  return { real, copy };
+};
+(window as any).swap = async () => {
+  document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = '<div class="main-view-container__scroll-node"><section data-testid="album-page" style="padding:40px;color:#fff;height:2000px"><h1>Album page</h1></section></div>';
+  // (as the browser does before it draws: the pending reactions run first)
+  await new Promise((r) => requestAnimationFrame(r));
+  return [...document.querySelectorAll('.nib-home-under .acc-card')].map((c) => { const r = c.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; });
+};
+
+(window as any).turn = () => {
+  const cover = document.querySelectorAll<HTMLElement>('.acc-card .acc-cover')[8]!;
+  void flyTo(spotify, 'spotify:album:a8', cover);
+  // Spotify's page arrives 500 ms later
+  setTimeout(() => {
+    document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = '<div class="main-view-container__scroll-node"><section data-testid="album-page" style="padding:40px;color:#fff"><h1>Album page</h1></section></div>';
+  }, 500);
+};
+
+(window as any).back = () => {
+  const real = () => document.querySelector('.main-view-container:not(.nib-home-copy)')!;
+  real().innerHTML = '<p style="color:#fff;padding:40px">Loading…</p>';
+  spotify.navigate('/accueil');
+  // compact draws its 2D view again 350 ms later, at the top first, then its scroll is put back
+  setTimeout(() => { real().innerHTML = gridHtml; real().querySelector<HTMLElement>('.main-view-container__scroll-node')!.scrollTop = 62; }, 350);
+};
+
+(window as any).listPage = () => {
+  spotify.navigate('/playlist/p');
+  const mv = document.querySelector('.Root__main-view')!;
+  const rows = Array.from({ length: 40 }, (_, i) => `<div style="height:56px;display:flex;align-items:center;gap:16px;padding:0 24px;color:#fff"><span>${i + 1}</span><span>Song ${i + 1}</span></div>`).join('');
+  mv.insertAdjacentHTML('afterbegin', `<header class="Root__top-bar" style="position:absolute;top:0;left:0;right:0;height:64px;z-index:2"><div class="main-topBar-container" style="position:relative;height:64px"><div class="main-topBar-background" style="position:absolute;inset:0;background-color:rgb(80,120,40);opacity:1"></div><div class="main-topBar-topbarContent" style="position:relative;display:flex;align-items:center;gap:12px;height:64px;padding:0 20px"><span class="main-playButton-PlayButton" style="width:40px;height:40px;border-radius:50%;background:#1ed760;display:grid;place-items:center;color:#000">▶</span><span style="color:var(--text-base);font-weight:700;font-size:22px">Lover Boy</span></div></div></header>`);
+  document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="playlist-page"><div style="height:300px;padding:40px;color:#fff"><h1>Lover Boy</h1></div><div class="main-trackList-trackListHeader main-trackList-trackListHeaderStuck" style="position:sticky;top:64px;z-index:1;background:#bbb"><div class="main-trackList-trackListHeaderRow" style="height:36px;display:flex;align-items:center;gap:16px;padding:0 24px;color:#ddd">#  Title  Album  Date added</div></div>${rows}</section></div>`;
+  document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy) .main-view-container__scroll-node')!.scrollTop = 500;
+};
+
+(window as any).anonPage = () => {
+  spotify.navigate('/playlist/p');
+  const mv = document.querySelector('.Root__main-view')!;
+  const rows = Array.from({ length: 40 }, (_, i) => `<div role="row" style="height:56px;display:flex;align-items:center;gap:16px;padding:0 24px;color:#fff"><span>${i + 1}</span><span>Song ${i + 1}</span></div>`).join('');
+  // (names as a newer Spotify might have them: hashed, nothing a theme knows)
+  mv.insertAdjacentHTML('beforeend', `<header class="xQ8rB" style="position:absolute;top:0;left:0;right:0;height:64px;z-index:2"><div class="aB3cd" style="position:absolute;inset:0;background-color:rgb(80,120,40);opacity:1"></div><div class="zz91" style="position:relative;display:flex;align-items:center;justify-content:space-between;height:64px;padding:0 20px"><span style="color:var(--text-base);font-weight:700;font-size:22px">Lover Boy</span><button style="width:48px;height:48px;border-radius:50%;background:#1ed760;border:0;color:#000">▶</button></div></header>`);
+  document.querySelector('.main-view-container:not(.nib-home-copy)')!.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="playlist-page"><div style="height:300px;padding:40px;color:#fff"><h1>Lover Boy</h1></div><div role="grid"><div class="kk22" role="presentation" style="position:sticky;top:64px;z-index:1;background:rgb(60,90,110)"><div role="row" aria-rowindex="1" style="height:36px;display:flex;align-items:center;gap:40px;padding:0 24px;color:#ddd;background:rgb(60,90,110)"><div role="columnheader">#</div><div role="columnheader">Title</div><div role="columnheader">Album</div></div></div>${rows}</div></section></div>`;
+  document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy) .main-view-container__scroll-node')!.scrollTop = 500;
+};
