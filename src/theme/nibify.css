@@ -788,6 +788,30 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
     0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent);
   animation: nib-sleeve-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* On a page over its own blurred picture, Spotify's cards, chips and outlined buttons have nothing to stand on: each
+   gets a hairline and a little glass in the page's own ink, so it reads against the blur. As strong as Tune the room's
+   "Cover behind" says: clear with the blur, softer with the faint glow, Spotify's own with none. */
+body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page] {
+  --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 18%, transparent);
+  --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 6%, transparent);
+}
+:root[data-nib-cover='faint'] body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page] {
+  --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
+  --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 4%, transparent);
+}
+body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
+  border: 1px solid var(--nib-page-edge) !important;
+  background-color: var(--nib-page-pane) !important;
+}
+body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {
+  border-color: var(--nib-page-edge) !important;
+}
+body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) {
+  box-shadow:
+    inset 0 0 0 1px var(--nib-page-edge),
+    0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent) !important;
+}
 /* Spotify's top bar on its pages (the play button and the name fade into it as you scroll down the songs): it lies
    across the main view, see-through as the room's everywhere else, so with the page floating it was over the room,
    behind the sleeve. In the sleeve it's moved into the sleeve's top edge, on the sleeve's own ground, rounded with

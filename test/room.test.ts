@@ -2,7 +2,7 @@
 import { flushSync } from 'svelte';
 import type { CoverTone } from '../src/lib/ground';
 import { contrast } from '../src/lib/ground';
-import { roomFor, roomSettings, setRoomFollows, setRoomScheme, startRoom } from '../src/lib/room.svelte';
+import { accentOnNibify, chosenTone, roomFor, roomSettings, setAccent, setBackground, setRoomScheme, SPOTIFY_GREEN, startRoom } from '../src/lib/room.svelte';
 import { setCoverGlow } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -22,7 +22,8 @@ const settle = async () => {
 let stop: () => void = () => {};
 beforeEach(() => {
   localStorage.clear();
-  setRoomFollows('record');
+  setBackground('album');
+  setAccent('album');
   setRoomScheme('auto');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 });
@@ -47,10 +48,11 @@ describe('the room', () => {
     setCoverGlow(false);
     flushSync();
     expect(token('--nib-cover')).toBe('');
+    // (the blur is its own setting: on Spotify's colours, the cover is still behind)
     setCoverGlow(true);
-    setRoomFollows('clock');
+    setBackground('spotify');
     flushSync();
-    expect(token('--nib-cover')).toBe('');
+    expect(token('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
   });
 
   it("takes a light cover's colour: a light room, dark text", async () => {
@@ -110,16 +112,16 @@ describe('the room', () => {
     expect(token('--nib-room')).toBe('');
   });
 
-  it('follows the clock when told to, and remembers it', async () => {
+  it("nibify's own room, lit by the clock, when told to, and remembers it", async () => {
     const spotify = begin(23);
     spotify.play([withCover('Rumours', 'cover:cream')], null);
     await settle();
-    setRoomFollows('clock');
+    setBackground('nibify');
     await settle();
     expect(root.dataset.ground).toBeUndefined();
     expect(token('--nib-bg')).toBe('#0f0d0c'); // the night's ground
     expect(root.dataset.light).toBe('night');
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toMatchObject({ room: 'clock', scheme: 'auto' });
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toMatchObject({ background: 'nibify', scheme: 'auto' });
   });
 
   it('lights the room by the clock under a record too, and hands every token back when stopped', async () => {
@@ -133,13 +135,53 @@ describe('the room', () => {
     expect(root.dataset.light).toBeUndefined();
   });
 
-  it('reads the saved setting, and survives a broken one', async () => {
-    localStorage.setItem('nibify:settings', '{"room":"clock"}');
+  it("reads the saved setting (an old 'follows the clock' is nibify's own room), and survives a broken one", async () => {
     const { loadSettings } = await import('../src/lib/room.svelte');
-    expect(loadSettings().room).toBe('clock');
+    localStorage.setItem('nibify:settings', '{"room":"clock"}');
+    expect(loadSettings().background).toBe('nibify');
+    localStorage.setItem('nibify:settings', '{"background":"custom","backgroundColour":"#AA3300","accent":"custom","accentColour":"nope"}');
+    expect(loadSettings()).toMatchObject({ background: 'custom', backgroundColour: '#aa3300', accent: 'custom', accentColour: '#d6a84e' });
     localStorage.setItem('nibify:settings', 'not json');
-    expect(loadSettings().room).toBe('record');
-    expect(roomSettings.room).toBe('record');
+    expect(loadSettings().background).toBe('album');
+    expect(roomSettings.background).toBe('album');
+  });
+
+  it("Spotify's colours: near-black, and its green for the accent", async () => {
+    const spotify = begin();
+    setBackground('spotify');
+    setAccent('spotify');
+    spotify.play([withCover('Rumours', 'cover:cream')], null);
+    await settle();
+    expect(root.dataset.ground).toBe('dark');
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(token('--nib-room').slice(i, i + 2), 16));
+    expect(Math.max(r!, g!, b!)).toBeLessThan(40);
+    const [ar, ag, ab] = [1, 3, 5].map((i) => parseInt(token('--nib-brass').slice(i, i + 2), 16));
+    expect(ag!).toBeGreaterThan(ar! + 60);
+    expect(ag!).toBeGreaterThan(ab! + 30);
+  });
+
+  it('your own colour, and your own accent, kept as you picked them', async () => {
+    const spotify = begin();
+    setBackground('custom', '#1e3a8a');
+    setAccent('custom', '#ff8800');
+    spotify.play([withCover('AM', 'cover:night')], null);
+    await settle();
+    expect(root.dataset.ground).toBe('dark');
+    const [r, , b] = [1, 3, 5].map((i) => parseInt(token('--nib-room').slice(i, i + 2), 16));
+    expect(b!).toBeGreaterThan(r!);
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toMatchObject({ backgroundColour: '#1e3a8a', accentColour: '#ff8800' });
+  });
+
+  it("an accent of your own on nibify's own room changes only the accent", async () => {
+    begin();
+    setBackground('nibify');
+    setAccent('spotify');
+    await settle();
+    expect(root.dataset.ground).toBeUndefined();
+    expect(token('--nib-brass')).toBe(accentOnNibify(roomSettings)!.accent);
+    setAccent('album');
+    await settle();
+    expect(token('--nib-brass')).toBe('');
   });
 
   it('always light: a dark cover still gives a light room, in its own colour', async () => {
@@ -208,6 +250,22 @@ describe('a forced light or dark room stays readable on any cover', () => {
   });
 });
 
+describe('chosenTone: the cover, and what Tune the room says', () => {
+  const base = { backgroundColour: '#336699', accentColour: '#ff0000', scheme: 'auto' as const };
+  it('album: the cover as it is; nothing playing, nibify’s own', () => {
+    expect(chosenTone(CREAM, { ...base, background: 'album', accent: 'album' })).toEqual(CREAM);
+    expect(chosenTone(null, { ...base, background: 'album', accent: 'album' })).toBeNull();
+  });
+  it("the album's accent on another background; a picked one over the album", () => {
+    expect(chosenTone(CREAM, { ...base, background: 'custom', accent: 'album' })).toMatchObject({ main: '#336699', accent: CREAM.accent });
+    expect(chosenTone(CREAM, { ...base, background: 'album', accent: 'spotify' })).toMatchObject({ main: CREAM.main, accent: SPOTIFY_GREEN });
+    expect(chosenTone(null, { ...base, background: 'spotify', accent: 'custom' })).toMatchObject({ accent: '#ff0000' });
+  });
+  it("Spotify's held light is near-white", () => {
+    expect(roomFor(chosenTone(null, { ...base, scheme: 'light', background: 'spotify', accent: 'spotify' }), 'light')!.scheme).toBe('light');
+  });
+});
+
 describe("a page in its own cover's room", () => {
   it('wears its own cover, blurred, as its background, unless Tune the room says none', async () => {
     const { ownRoom, paintOwn, roomSettings } = await import('../src/lib/room.svelte');
@@ -223,5 +281,22 @@ describe("a page in its own cover's room", () => {
     roomSettings.coverGlow = false;
     expect((await ownRoom('pic:drive', read))!.vars['--nib-page-cover']).toBeUndefined();
     roomSettings.coverGlow = was;
+  });
+});
+
+describe("a page's own room, read ahead", () => {
+  it("is read again once the page's own picture loads, after one that couldn't be read", async () => {
+    const { warmPage, pageRoomNow } = await import('../src/lib/room.svelte');
+    const coverColours = await import('../src/lib/coverColours');
+    const spy = vi.spyOn(coverColours, 'coverColours');
+    spy.mockResolvedValueOnce(null).mockResolvedValueOnce({ tone: CREAM, palette: ['#000000', '#c0392b', '#ffffff'], blur: 'data:image/webp;base64,B' });
+    expect(await warmPage('spotify:playlist:p', 'pic:placeholder')).toBeNull();
+    // (the same picture isn't tried over and over)
+    expect(await warmPage('spotify:playlist:p', 'pic:placeholder')).toBeNull();
+    expect(spy).toHaveBeenCalledTimes(1);
+    const room = await warmPage('spotify:playlist:p', 'pic:loaded');
+    expect(room?.vars['--nib-page-cover']).toContain('data:image');
+    expect(pageRoomNow('spotify:playlist:p')).toBe(room);
+    spy.mockRestore();
   });
 });

@@ -1,13 +1,18 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
-// and whether it's held light or dark (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
+// and whether it's held light or dark, the accent (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
 // is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 import type { View } from '../home';
 
 export type CoverStrength = 'full' | 'faint';
-export type RoomFollows = 'record' | 'clock';
+/** the room's colour: the playing album's, nibify's own (lit by the clock), Spotify's, or one you pick */
+export type Background = 'album' | 'nibify' | 'spotify' | 'custom';
+/** the accent: the playing album's, Spotify's green, or one you pick */
+export type Accent = 'album' | 'spotify' | 'custom';
 export type RoomScheme = 'auto' | 'light' | 'dark';
+const HEX = /^#[0-9a-f]{6}$/i;
+const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
 export type PlayerPlace = 'sidebar' | 'bar';
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
@@ -27,7 +32,12 @@ export type LockAsk = 'popup' | 'after';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
-  room: RoomFollows;
+  background: Background;
+  /** the colour picked for the background ('custom') */
+  backgroundColour: string;
+  accent: Accent;
+  /** the colour picked for the accent ('custom') */
+  accentColour: string;
   scheme: RoomScheme;
   view: View;
   player: PlayerPlace;
@@ -61,8 +71,14 @@ export function loadSettings(): Settings {
   } catch {
     // (a broken setting: the defaults)
   }
+  // (before, the room followed the record or the clock: the clock's room is nibify's own)
+  const old = (saved as { room?: string }).room;
+  const background: Background = (['album', 'nibify', 'spotify', 'custom'] as const).find((b) => b === saved.background) ?? (old === 'clock' ? 'nibify' : 'album');
   return {
-    room: saved.room === 'clock' ? 'clock' : 'record',
+    background,
+    backgroundColour: hexOr(saved.backgroundColour, '#2a3550'),
+    accent: (['album', 'spotify', 'custom'] as const).find((a) => a === saved.accent) ?? 'album',
+    accentColour: hexOr(saved.accentColour, '#d6a84e'),
     scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
     view: saved.view === '3d' ? '3d' : '2d',
     player: saved.player === 'bar' ? 'bar' : 'sidebar',
@@ -89,8 +105,14 @@ function save(): void {
   }
 }
 
-export function setRoomFollows(room: RoomFollows): void {
-  settings.room = room;
+export function setBackground(background: Background, colour?: string): void {
+  settings.background = background;
+  if (colour) settings.backgroundColour = hexOr(colour, settings.backgroundColour);
+  save();
+}
+export function setAccent(accent: Accent, colour?: string): void {
+  settings.accent = accent;
+  if (colour) settings.accentColour = hexOr(colour, settings.accentColour);
   save();
 }
 export function setRoomScheme(scheme: RoomScheme): void {

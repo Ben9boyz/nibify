@@ -1,0 +1,45 @@
+<!--
+  Settings → Listening: how Spotify opens, Free or Intentional (#7), and, in Intentional, how a lock is asked and what
+  it does; and where the player is.
+-->
+<script lang="ts">
+  import { setLockAsk, setLockFullScreen, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
+  import Chips from './Chips.svelte';
+
+  const MODES = [
+    ['free', 'Free'],
+    ['intentional', 'Intentional'],
+  ] as const;
+  const ASKS = [
+    ['popup', 'As you press play'],
+    ['after', 'After it starts'],
+  ] as const;
+  const ON_LOCK = [
+    ['full', 'Opens full screen'],
+    ['stay', 'Stays where you are'],
+  ] as const;
+  const PLACES = [
+    ['sidebar', 'Nibify sidebar'],
+    ['bar', 'Spotify’s bottom bar'],
+  ] as const;
+</script>
+
+<section>
+  <h4>Listening</h4>
+  <Chips label="Spotify opens in" options={MODES} value={settings.startMode} onpick={(v: ListenMode) => setStartMode(v)} hint={settings.startMode === 'free' ? 'Nothing is ever held.' : 'An album can be locked: played through, start to end.'} />
+  {#if settings.startMode === 'intentional'}
+    <Chips
+      label="The lock is asked"
+      options={ASKS}
+      value={settings.lockAsk}
+      onpick={(v: LockAsk) => setLockAsk(v)}
+      hint={settings.lockAsk === 'popup' ? 'A pop-up as you press play on an album: in order or shuffled, and the lock. It plays once you answer.' : 'The album starts at once, and the sidebar asks whether to lock it.'}
+    />
+    <Chips label="Locking an album" options={ON_LOCK} value={settings.lockFullScreen ? 'full' : 'stay'} onpick={(v: 'full' | 'stay') => setLockFullScreen(v === 'full')} />
+  {/if}
+</section>
+
+<section>
+  <h4>Player</h4>
+  <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={settings.player === 'bar' ? 'Spotify’s own bottom bar, with the record turning in it, and Spotify’s right panel beside.' : 'Nibify’s sidebar: the record, the queue and the lock.'} />
+</section>

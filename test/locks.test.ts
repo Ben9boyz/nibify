@@ -39,7 +39,8 @@ describe('Intentional / Free', () => {
     expect(loadSettings().startMode).toBe('free');
     render(SettingsButton, { spotify: createFakeSpotify() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Listening starts' })).getByRole('button', { name: 'Intentional' }));
+    await fireEvent.click(screen.getByRole('tab', { name: /Listening/ }));
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Spotify opens in' })).getByRole('radio', { name: 'Intentional' }));
     expect(loadSettings().startMode).toBe('intentional');
     stop = startLocks(createFakeSpotify());
     expect(locks.mode).toBe('intentional');

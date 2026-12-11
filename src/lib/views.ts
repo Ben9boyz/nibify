@@ -24,22 +24,21 @@ const TWOD_KEY = 'accueil:settings';
 /** compact's SETTINGS_DEFAULTS (index.js) */
 export const TWOD_DEFAULTS = { splitPlaylists: true, showPlays: true, showSidebar: false, seasons: true, updateCheck: true, recordPlays: true, chipAxis: 'styles' };
 export type TwoD = typeof TWOD_DEFAULTS & Record<string, unknown>;
-type TwoDSwitch = 'splitPlaylists' | 'showPlays' | 'recordPlays' | 'seasons' | 'updateCheck';
+type TwoDSwitch = 'splitPlaylists' | 'showPlays' | 'recordPlays' | 'seasons';
 
 export const TWOD_SECTIONS: { title: string; items: Toggle<TwoDSwitch>[] }[] = [
   {
-    title: 'On the page',
+    title: 'Playlists',
     items: [
       { key: 'splitPlaylists', label: 'Playlists by owner', hint: 'Yours, other people’s and Spotify’s, in three columns. Off: one grid.' },
       { key: 'showPlays', label: 'Play counts on the covers', hint: 'How often you played a playlist or album, on its cover and under its name.' },
     ],
   },
   {
-    title: 'Behind the counter',
+    title: 'Plays and seasons',
     items: [
       { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'Every song you hear is noted on this computer for the Stats page. Off: nothing more is noted.' },
       { key: 'seasons', label: 'Seasons by themselves', hint: 'Makes and pins the new season’s playlist, and files the last one under SAISONS (if that folder exists).' },
-      { key: 'updateCheck', label: 'Tell me about updates', hint: 'When Spotify starts, then every 6 hours, looks whether the 2D view has a new version.' },
     ],
   },
 ];

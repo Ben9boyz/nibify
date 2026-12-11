@@ -4,18 +4,20 @@
 //  - the clock lights the room (--nib-bg, --nib-glow from --nib-gx --nib-gy), looked at again every few minutes and
 //    when Spotify comes back to the front
 //  - the record's glow (--nib-amb) takes the playing cover's main colour, warm brass with nothing playing
-//  - the room's ground, surfaces, text and accent take the playing cover's colours, unless Tune the room says it
-//    follows the clock. Between songs the last room holds for a moment, so it never flashes
+//  - the room's ground, surfaces, text and accent take the playing cover's colours, or Spotify's, nibify's own (lit by
+//    the clock) or a colour of your own, as Tune the room says; the accent too. Between songs the last room holds for a
+//    moment, so it never flashes
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
 import { coverColours, type Look } from './coverColours';
 import { groundFor, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
 import type { SpotifyAdapter } from '../spotify/adapter';
-import { settings as roomSettings, type RoomScheme } from './settings.svelte';
+import { lightness } from './palette';
+import { settings as roomSettings, type Settings, type RoomScheme } from './settings.svelte';
 
-export { loadSettings, settings as roomSettings, setRoomFollows, setRoomScheme } from './settings.svelte';
-export type { RoomFollows, RoomScheme } from './settings.svelte';
+export { loadSettings, settings as roomSettings, setBackground, setAccent, setRoomScheme } from './settings.svelte';
+export type { Background, Accent, RoomScheme } from './settings.svelte';
 
 /** groundFor's line between a light cover and a dark one */
 const LIGHT_COVER = 0.6;
@@ -39,6 +41,38 @@ export function roomFor(tone: CoverTone | null, scheme: RoomScheme): Ground | nu
   // liveliest colour instead, so each album still colours the room
   const main = chroma(tone.main) < GREYISH && chroma(tone.accent) >= GREYISH ? tone.accent : tone.main;
   return groundFor({ ...tone, main, light });
+}
+
+/** Spotify's own colours: its near-black (or, held light, near-white) and its green */
+export const SPOTIFY_GREEN = '#1ed760';
+const SPOTIFY_DARK: CoverTone = { main: '#121212', accent: SPOTIFY_GREEN, light: 0.07 };
+const SPOTIFY_LIGHT: CoverTone = { main: '#f6f6f6', accent: SPOTIFY_GREEN, light: 0.96 };
+/** nibify's own dark room (nibify.css), for working out a picked accent on it */
+const NIBIFY: CoverTone = { main: '#292420', accent: '#d6a84e', light: 0.15 };
+
+type Choice = Pick<Settings, 'background' | 'backgroundColour' | 'accent' | 'accentColour' | 'scheme'>;
+
+/** The tone the room is made from, from the playing cover's (null: none) and Tune the room's background and accent.
+ *  Null: nibify's own room (the clock's), which is also what an album background gives with nothing playing. */
+export function chosenTone(cover: CoverTone | null, s: Choice): CoverTone | null {
+  const base: CoverTone | null =
+    s.background === 'album'
+      ? cover
+      : s.background === 'spotify'
+        ? s.scheme === 'light' ? SPOTIFY_LIGHT : SPOTIFY_DARK
+        : s.background === 'custom'
+          ? { main: s.backgroundColour, accent: s.backgroundColour, light: lightness(s.backgroundColour) }
+          : null;
+  if (!base) return null;
+  const accent = s.accent === 'spotify' ? SPOTIFY_GREEN : s.accent === 'custom' ? s.accentColour : (cover?.accent ?? base.accent);
+  return { ...base, accent };
+}
+
+/** On nibify's own room, the accent picked (Spotify's green or yours), made readable there; null: its own brass. */
+export function accentOnNibify(s: Choice): { accent: string; onAccent: string } | null {
+  if (s.accent === 'album') return null;
+  const g = groundFor({ ...NIBIFY, accent: s.accent === 'spotify' ? SPOTIFY_GREEN : s.accentColour })!;
+  return { accent: g.accent, onAccent: g.onAccent };
 }
 
 const EVERY_MS = 5 * 60_000;
@@ -72,7 +106,7 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
  *  colours to be read. */
 export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverColours): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
   const look = await read(image).catch(() => null);
-  const tone = look?.tone ?? null;
+  const tone = chosenTone(look?.tone ?? null, roomSettings);
   const g = tone && roomFor(tone, roomSettings.scheme);
   const dark = tone && roomFor(tone, 'dark');
   if (!g || !dark) return null;
@@ -90,16 +124,22 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
 
 type Own = NonNullable<Awaited<ReturnType<typeof ownRoom>>>;
 /** records' own rooms, read ahead (as a record is taken out) so its page has them the moment it shows */
-const pageRooms = new Map<string, { room: Own | null; ready: Promise<Own | null> }>();
-const pageKey = (uri: string) => `${uri}|${roomSettings.scheme}|${roomSettings.coverGlow}`;
+const pageRooms = new Map<string, { room: Own | null; image: string; ready: Promise<Own | null> }>();
+const pageKey = (uri: string) => {
+  const s = roomSettings;
+  return [uri, s.scheme, s.coverGlow, s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
+};
 
 /** Starts reading a record's own room from its cover (once; again if Tune the room changes), and returns when it's
  *  read. */
 export function warmPage(uri: string, image: string): Promise<Own | null> {
   const key = pageKey(uri);
   const known = pageRooms.get(key);
-  if (known) return known.ready;
-  const entry: { room: Own | null; ready: Promise<Own | null> } = { room: null, ready: Promise.resolve(null) };
+  // (read again only for another picture: a cover that couldn't be read isn't tried over and over, but the page's
+  // own picture, once it has loaded, is)
+  if (known && (known.room || known.image === image)) return known.ready;
+  pageRooms.delete(key);
+  const entry: { room: Own | null; image: string; ready: Promise<Own | null> } = { room: null, image, ready: Promise.resolve(null) };
   entry.ready = ownRoom(image).then((room) => (entry.room = room));
   pageRooms.set(key, entry);
   // (a few dozen is plenty; the oldest goes first)
@@ -142,7 +182,7 @@ export function roomReport(): Record<string, unknown> {
   const root = document.documentElement;
   const bg = getComputedStyle(document.body).backgroundImage;
   return {
-    settings: { room: roomSettings.room, scheme: roomSettings.scheme, coverGlow: roomSettings.coverGlow },
+    settings: { background: roomSettings.background, accent: roomSettings.accent, scheme: roomSettings.scheme, coverGlow: roomSettings.coverGlow },
     seen,
     ground: root.dataset.ground ?? null,
     accent: root.style.getPropertyValue('--nib-brass') || null,
@@ -211,11 +251,20 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         current = false;
       };
     });
-    $effect(() => paint(roomFor(roomSettings.room === 'record' ? (look?.tone ?? null) : null, roomSettings.scheme)));
+    const tone = $derived(chosenTone(look?.tone ?? null, roomSettings));
+    $effect(() => {
+      paint(roomFor(tone, roomSettings.scheme));
+      // nibify's own room with an accent of your choosing: only the accent changes
+      const own = !root.dataset.ground && accentOnNibify(roomSettings);
+      if (own) {
+        set('--nib-brass', own.accent);
+        set('--nib-on-brass', own.onAccent);
+      }
+    });
     // Spotify's own panels (its right panel, beside the bottom bar) are made for dark, with white text and dark
     // pictures: they get the record's room held dark, whatever Tune the room says (the clock's dark room otherwise)
     $effect(() => {
-      const dark = roomSettings.room === 'record' && look?.tone ? roomFor(look.tone, 'dark') : null;
+      const dark = tone ? roomFor(tone, 'dark') : null;
       if (dark) {
         set('--nib-dark-room', dark.ground);
         set('--nib-dark-panel', dark.surface);
@@ -224,7 +273,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
     // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
     $effect(() => {
-      const blur = roomSettings.room === 'record' && roomSettings.coverGlow ? (look?.blur ?? null) : null;
+      const blur = roomSettings.coverGlow ? (look?.blur ?? null) : null;
       if (blur) set('--nib-cover', `url("${blur}")`);
       else root.style.removeProperty('--nib-cover');
       // (faint: a glow over the room, as it first was; nibify.css veils it more)

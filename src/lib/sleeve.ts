@@ -14,6 +14,26 @@ import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 
 const PAGES = /^\/(album|playlist|artist)\//;
 
+/** an artist page's header: the wide photo behind the name (a picture set as the element's background) */
+const ARTIST_HEADER = ['[data-testid="background-image"]', '.main-entityHeader-background', '.main-entityHeader-backgroundImage'];
+
+/** the open page's header picture, once it has loaded (null before): an artist's photo across the top, else the
+ *  cover (an album's, a playlist's, or an artist's round picture when there's no photo) */
+function headerImage(): string | null {
+  for (const sel of ARTIST_HEADER) {
+    const el = [...document.querySelectorAll<HTMLElement>(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still'));
+    const url = el && (el.style.backgroundImage || getComputedStyle(el).backgroundImage).match(/url\(["']?([^"')]+)["']?\)/)?.[1];
+    if (url && !url.startsWith('data:')) return url;
+  }
+  for (const sel of LANDING.cover) {
+    const el = [...document.querySelectorAll(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still, .nib-page-sleeve'));
+    const img = el && (el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector<HTMLImageElement>('img:not(.nib-page-sleeve img)'));
+    const src = img?.currentSrc || img?.getAttribute('src');
+    if (src && !src.startsWith('data:')) return src;
+  }
+  return null;
+}
+
 export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const x = document.createElement('button');
   x.type = 'button';
@@ -56,17 +76,19 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     dressed = { spot, host, image, app: mount(PageSleeve, { target: host, props: { spotify, uri: `spotify:${kind}:${id}`, image, title } }) };
   };
 
-  // the album or playlist turned over into its page has its own cover's colours, not the playing record's: its room
+  // the album, playlist or artist turned over into its page has its own picture's colours, not the playing record's: its room
   // tokens are put on the page and its top bar (dark ink on a light one), and taken off again when it goes
   // (read ahead as the record was taken out, warmPage, so it's there the moment the page shows; else read now)
   const paintPage = () => {
     const on = document.body.classList.contains('nib-sleeve');
-    const [, kind, id] = on ? (spotify.location().match(/^\/(album|playlist)\/([^/?#]+)/) ?? []) : [];
+    const [, kind, id] = on ? (spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? []) : [];
     const uri = kind ? `spotify:${kind}:${id}` : null;
     const main = document.querySelector('.Root__main-view');
     const page = main && [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under, .nib-page-still'));
     const room = uri ? pageRoomNow(uri) : null;
-    if (uri && !room && dressed?.image) void warmPage(uri, dressed.image).then((r) => r && paintPage());
+    // (the header's picture as it is now: a playlist's often loads after its page is drawn)
+    const image = uri && !room ? headerImage() : null;
+    if (uri && image) void warmPage(uri, image).then((r) => r && paintPage());
     const targets = room && page ? [page, ...main!.querySelectorAll<HTMLElement>('.nib-topbar')] : [];
     for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still')) paintOwn(el, null);
     if (room) for (const el of targets) if (el.dataset.nibPage !== room.scheme || el.style.getPropertyValue('--nib-room') !== room.vars['--nib-room']) paintOwn(el, room);

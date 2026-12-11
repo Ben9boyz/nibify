@@ -38,16 +38,16 @@ describe('the record pressing', () => {
   it('is chosen in Tune the room, each pressing shown as a small record, and remembered', async () => {
     render(SettingsButton, { spotify: playing() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    const pressing = within(screen.getByRole('group', { name: 'Pressing' }));
-    const names = ['Stained glass', 'Tinted clear', 'Solid colour', 'Marbled', 'Black'];
-    expect(pressing.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(names);
+    const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
+    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black'];
+    expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);
     // each chip carries its own pressing, so you see it before choosing it
-    expect(pressing.getAllByRole('button').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black']);
-    expect(pressing.getByRole('button', { name: 'Stained glass' }).getAttribute('aria-pressed')).toBe('true');
+    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black']);
+    expect(pressing.getByRole('radio', { name: 'Stained glass' }).getAttribute('aria-checked')).toBe('true');
 
-    await fireEvent.click(pressing.getByRole('button', { name: 'Marbled' }));
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Label' })).getByRole('button', { name: 'Artwork' }));
-    expect(pressing.getByRole('button', { name: 'Marbled' }).getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(pressing.getByRole('radio', { name: 'Marbled' }));
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Label' })).getByRole('radio', { name: 'Artwork' }));
+    expect(pressing.getByRole('radio', { name: 'Marbled' }).getAttribute('aria-checked')).toBe('true');
     expect(saved()).toMatchObject({ press: 'marble', labelStyle: 'art' });
     expect(loadSettings()).toMatchObject({ press: 'marble', labelStyle: 'art' });
   });
