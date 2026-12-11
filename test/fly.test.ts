@@ -1,7 +1,7 @@
-// Pulled out: the cover flies to Spotify's own page for it, into the header; a name flies into the page's title;
-// Back to the 2D view flies the cover home into its slot.
+// Pulled out: the cover turns over into the sleeve Spotify's own page floats in; a name flies into the page's title;
+// Back to the 2D view turns the sleeve back over to the cover and slides it home into its slot.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { flight, flyTo, startFlightsHome } from '../src/lib/fly';
+import { flight, flip, flyTo, startFlightsHome } from '../src/lib/fly';
 import { setAlbumOpens } from '../src/lib/settings.svelte';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify } from '../src/spotify/fake';
@@ -35,6 +35,22 @@ describe('the flight', () => {
   });
 });
 
+describe('the turn', () => {
+  const slot = { left: 40, top: 300, width: 160, height: 160 };
+  const sleeve = { left: 12, top: 12, width: 900, height: 700 };
+  it('lifts out of the slot, then turns over as it grows to fill the sleeve', () => {
+    const f = flip(slot, sleeve);
+    expect(f[0]).toMatchObject({ left: '40px', top: '300px', width: '160px', transform: 'perspective(1800px) rotateY(0deg)' });
+    expect(f[1]!.width).toBe('200px');
+    expect(f.at(-1)).toMatchObject({ left: '12px', top: '12px', width: '900px', height: '700px', transform: 'perspective(1800px) rotateY(180deg)' });
+  });
+  it('backwards, it starts turned over in the sleeve and ends on the cover in its slot', () => {
+    const f = flip(slot, sleeve, true);
+    expect(f[0]).toMatchObject({ left: '12px', transform: 'perspective(1800px) rotateY(180deg)', offset: 0 });
+    expect(f.at(-1)).toMatchObject({ left: '40px', width: '160px', transform: 'perspective(1800px) rotateY(0deg)', offset: 1 });
+  });
+});
+
 describe('pulled out', () => {
   let stop = () => {};
   beforeEach(() => {
@@ -50,17 +66,27 @@ describe('pulled out', () => {
     setAlbumOpens('drop');
   });
 
-  it("the cover flies to Spotify's own page, into its header, and its slot waits empty", async () => {
+  it("the cover turns over into Spotify's own page, which shows once it has landed; its slot waits empty", async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    // (the turn itself, caught mid-way: the test's animations finish at once)
+    const going = flyTo(spotify, 'spotify:playlist:p', document.querySelector('.acc-cover'));
+    expect(spotify.location()).toBe('/playlist/p'); // Spotify's page: Back works as on Spotify
+    const turning = document.querySelector<HTMLElement>('.nib-flip')!;
+    expect(turning.querySelector<HTMLElement>('.nib-flip-front')!.style.backgroundImage).toContain('cover:p');
+    expect(turning.querySelector('.nib-flip-back')).toBeTruthy();
+    expect(document.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('hidden');
+    expect(document.body.classList.contains('nib-flipping')).toBe(true);
+    await going;
+    expect(document.querySelector('.nib-flip')).toBeNull();
+    expect(document.body.classList.contains('nib-flipping')).toBe(false);
+    expect(document.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('');
+  });
+
+  it('a click on a card turns it over (Tune the room → Album opens → Pulled out)', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startDrops(spotify);
     await fireEvent.click(document.querySelector('.acc-card')!);
-    expect(spotify.location()).toBe('/playlist/p'); // Spotify's page: Back works as on Spotify
-    expect(flying()?.style.backgroundImage).toContain('cover:p');
-    expect(document.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('hidden');
-    expect(document.body.classList.contains('nib-landing-cover')).toBe(true);
-    spotifyPage('<section data-testid="playlist-page"><div data-testid="entity-image"></div><span data-testid="entityTitle"><h1>Grace</h1></span></section>');
-    await waitFor(() => expect(flying()).toBeNull());
-    expect(document.body.classList.contains('nib-landing-cover')).toBe(false);
+    expect(spotify.location()).toBe('/playlist/p');
   });
 
   it('opens the page all the same when it never finds where to land', async () => {
@@ -74,18 +100,31 @@ describe('pulled out', () => {
     vi.useRealTimers();
   });
 
-  it('Back to the 2D view flies the cover home into its slot', async () => {
+  it('Back to the 2D view turns the sleeve back over to the cover, home into its slot', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startDrops(spotify);
     const home = startFlightsHome(spotify);
     await fireEvent.click(document.querySelector('.acc-card')!);
-    spotifyPage('<div data-testid="entity-image" style="background-image: url(cover:p)"></div>');
-    await waitFor(() => expect(flying()).toBeNull());
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    spotifyPage('<div data-testid="entity-image"></div>');
     spotify.navigate('/accueil');
-    expect(flying()).toBeTruthy();
+    const turning = document.querySelector<HTMLElement>('.nib-flip')!;
+    expect(turning.style.transform).toContain('rotateY(180deg)');
     page();
-    await waitFor(() => expect(flying()).toBeNull());
+    await waitFor(() => expect(turning.querySelector<HTMLElement>('.nib-flip-front')!.style.backgroundImage).toContain('cover:p'));
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    expect(document.querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('');
     home();
+  });
+
+  it('a drop-down name still flies, as it did', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    document.body.insertAdjacentHTML('beforeend', '<a id="song">Grace</a>');
+    const going = flyTo(spotify, 'spotify:album:a', document.getElementById('song'));
+    expect(document.querySelector('.nib-flight.name')).toBeTruthy();
+    expect(document.querySelector('.nib-flip')).toBeNull();
+    spotifyPage('<span data-testid="entityTitle"><h1>Grace</h1></span>');
+    await going;
   });
 });
 
