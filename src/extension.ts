@@ -10,6 +10,7 @@ import { startSleeve } from './lib/sleeve';
 import { startPageReport } from './lib/pagereport';
 import { startFullScreen } from './lib/fullscreen';
 import { startLocks, startSheet } from './lib/lock.svelte';
+import { letFriendsShow } from './spotify/panel';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -67,6 +68,8 @@ whenReady(() => {
   startFullScreen(spotify);
   startLocks(spotify);
   startSheet();
+  // Spotify's Friend Activity shows in the right panel when its button is pressed: the sidebar steps aside
+  letFriendsShow();
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   startSettingsButton(spotify);
 });

@@ -291,6 +291,25 @@ body.nibify #nibify-sidebar {
   inset: 0;
   z-index: 5;
 }
+/* Spotify's Friend Activity (its top bar's button, src/spotify/panel.ts letFriendsShow): the sidebar steps aside and
+   Spotify's panel shows, held dark as in the bottom-bar mode, since it's made for dark */
+body.nibify.nib-friends #nibify-sidebar {
+  display: none;
+}
+body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar > :not(#nibify-sidebar) {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+body.nibify.nib-friends .Root__right-sidebar,
+body.nibify.nib-friends .Root__right-sidebar * {
+  /* fixed colour: white lifts Spotify's dark panel's cards and hovers, as its own dark theme does */
+  --background-base: var(--nib-dark-room, var(--nib-bg));
+  --background-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 80%, white);
+  --background-elevated-base: var(--nib-dark-panel, var(--nib-panel));
+}
+body.nibify.nib-friends .Root__right-sidebar {
+  background: var(--nib-dark-room, var(--nib-bg)) !important;
+}
 
 /* The 2D/3D switch's crossfade (#5, src/lib/crossfade.ts): the main view fades out, the page changes, it fades in. */
 body.nibify .Root__main-view {
