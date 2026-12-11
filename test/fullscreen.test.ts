@@ -109,12 +109,43 @@ describe('the full-screen player', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
   });
 
-  it("the record's songs can't be played from it while something else (a playlist) plays", async () => {
+  it("plays the song's record from a song on the bar, even while something else (a playlist) plays", async () => {
     const spotify = createFakeSpotify();
     spotify.play(songs, 'spotify:playlist:mix');
-    stop = startFullScreen(spotify);
+    stop = startFullScreen(spotify, { tickMs: 10 });
     openFullScreen();
-    expect(((await screen.findByRole('button', { name: 'Play Dusk' })) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Play Dusk' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
+  });
+
+  it('sinks away before it goes, and opened again meanwhile it goes at once', async () => {
+    const s = setup();
+    stop = s.stop;
+    let done = () => {};
+    const finished = new Promise<void>((r) => (done = r));
+    const real = HTMLElement.prototype.getAnimations;
+    HTMLElement.prototype.getAnimations = function () {
+      return this.classList.contains('nib-leaving') ? [{ finished } as unknown as Animation] : [];
+    };
+    try {
+      openFullScreen();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      const host = document.getElementById('nibify-full')!;
+      expect(host.classList.contains('nib-leaving')).toBe(true);
+      expect(host.inert).toBe(true);
+      expect(document.body.classList.contains('nib-full')).toBe(false);
+      done();
+      await waitFor(() => expect(document.getElementById('nibify-full')).toBeNull());
+
+      openFullScreen();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      openFullScreen();
+      expect(document.querySelectorAll('#nibify-full')).toHaveLength(1);
+      expect(document.getElementById('nibify-full')!.classList.contains('nib-leaving')).toBe(false);
+    } finally {
+      HTMLElement.prototype.getAnimations = real;
+    }
   });
 
   describe('the words', () => {
