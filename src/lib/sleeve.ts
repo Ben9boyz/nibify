@@ -15,7 +15,7 @@ import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 const PAGES = /^\/(album|playlist|artist)\//;
 
 /** an artist page's header: the wide photo behind the name (a picture set as the element's background) */
-const ARTIST_HEADER = ['[data-testid="background-image"]', '.main-entityHeader-background', '.main-entityHeader-backgroundImage'];
+const ARTIST_HEADER = ['.under-main-view [style*="background-image"]', '[data-testid="background-image"]', '.main-entityHeader-background', '.main-entityHeader-backgroundImage'];
 
 /** the open page's header picture, once it has loaded (null before): an artist's photo across the top, else the
  *  cover (an album's, a playlist's, or an artist's round picture when there's no photo) */
@@ -25,6 +25,8 @@ function headerImage(): string | null {
     const url = el && (el.style.backgroundImage || getComputedStyle(el).backgroundImage).match(/url\(["']?([^"')]+)["']?\)/)?.[1];
     if (url && !url.startsWith('data:')) return url;
   }
+  const photo = document.querySelector<HTMLImageElement>('.Root__main-view .under-main-view img');
+  if (photo?.currentSrc && !photo.currentSrc.startsWith('data:')) return photo.currentSrc;
   for (const sel of LANDING.cover) {
     const el = [...document.querySelectorAll(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still, .nib-page-sleeve'));
     const img = el && (el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector<HTMLImageElement>('img:not(.nib-page-sleeve img)'));
@@ -93,6 +95,19 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still')) paintOwn(el, null);
     if (room) for (const el of targets) if (el.dataset.nibPage !== room.scheme || el.style.getPropertyValue('--nib-room') !== room.vars['--nib-room']) paintOwn(el, room);
   };
+  // how far the page is scrolled, 0 at the top to 1 a header's height down (--nib-scrolled, on the main view): an
+  // artist's photo, which Spotify keeps still under the page, fades away as the songs come up over it (nibify.css)
+  let frame = 0;
+  const onScroll = (e: Event) => {
+    const t = e.target as HTMLElement;
+    const main = t instanceof Element ? t.closest('.Root__main-view') : null;
+    if (!main || !document.body.classList.contains('nib-sleeve') || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      (main as HTMLElement).style.setProperty('--nib-scrolled', String(Math.min(1, t.scrollTop / 360)));
+    });
+  };
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   // painted the moment Spotify draws the page (before the browser shows it), not on the next tick
   const drawn = new MutationObserver(() => document.body.classList.contains('nib-sleeve') && paintPage());
   drawn.observe(document.body, { childList: true, subtree: true });
@@ -229,6 +244,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   return () => {
     off();
     drawn.disconnect();
+    document.removeEventListener('scroll', onScroll, { capture: true });
+    cancelAnimationFrame(frame);
     clearInterval(dressTimer);
     undress();
     window.removeEventListener('keydown', onEsc);
