@@ -324,6 +324,21 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     // start the record from its first song.
     // Spotify's own plays all go through Platform.PlayerAPI.play(context, origin, options) (Player.playUri too):
     // wrapped, each is asked first. (Unverified on real Spotify that every button uses it: the lock also watches.)
+    playReport() {
+      const connect = Spicetify.Platform?.ConnectAPI;
+      const state = safe(() => connect?.state, null);
+      const pick = (d: any) => (d ? { isLocal: d.isLocal, isActive: d.isActive, isCurrent: d.isCurrent, type: d.type, keys: Object.keys(d).sort().join(',') } : null);
+      const api = Spicetify.Platform?.PlayerAPI;
+      return {
+        hasConnectAPI: !!connect,
+        stateKeys: state ? Object.keys(state).sort().join(',') : null,
+        activeDevice: pick(state?.activeDevice),
+        devices: (state?.devices ?? []).map(pick),
+        hasPlayerAPI: !!api,
+        playGuarded: api?.play?.name === 'wrapped',
+        context: safe(() => (Player.data ?? Player.origin?._state)?.context?.uri ?? null, null),
+      };
+    },
     guardPlays(allow) {
       const api = Spicetify.Platform?.PlayerAPI;
       if (typeof api?.play !== 'function') return () => {};

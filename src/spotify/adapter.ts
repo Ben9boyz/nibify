@@ -166,6 +166,8 @@ export interface SpotifyAdapter {
   stored(key: string): string | null;
   store(key: string, value: string): void;
   // for reports the owner pastes back (lib/pagereport.ts)
+  /** What Spotify says about where it plays and whether plays are guarded, for the lock's report (no names). */
+  playReport(): Record<string, unknown>;
   /** Spotify's version, or '?'. */
   version(): string;
   /** Puts `text` on the clipboard; resolves once it's there, rejects if it can't. */
