@@ -566,11 +566,14 @@ body.nibify .acc-more {
     inset 0 0 0 1px var(--nib-line),
     0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
 }
-body.nib-flipping .Root__main-view .main-view-container:not(.nib-home-copy) {
+body.nib-flipping .Root__main-view:not(.nib-page-still) .main-view-container:not(.nib-home-copy) {
   opacity: 0 !important;
 }
 body.nibify.nib-sleeve:not(.nib-flipping) .Root__main-view .main-view-container:not(.nib-home-copy) {
   transition: opacity 0.2s;
+}
+body.nibify.nib-flip-handover .Root__main-view .main-view-container:not(.nib-home-copy) {
+  transition: none !important;
 }
 body.nib-landing-cover .Root__main-view :is([data-testid='entity-image'], .main-entityHeader-image, .main-entityHeader-imagePlaceholder, [data-testid='playlist-image'], [data-testid='album-image']),
 body.nib-landing-name .Root__main-view :is([data-testid='entityTitle'], .main-entityHeader-title) {

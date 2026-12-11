@@ -216,11 +216,19 @@ async function turnOver(spotify: SpotifyAdapter, uri: string, page: string, slot
   document.body.classList.add('nib-flipping');
   last = { uri, page };
   spotify.navigate(page);
-  await flipper.animate(flip(from, sleeveBox()), { duration: FLIP_MS, fill: 'forwards' }).finished.catch(() => {});
+  const to = sleeveBox();
+  const turn = flipper.animate(flip(from, to), { duration: FLIP_MS, fill: 'forwards' });
+  const showing = showPageOnBack(flipper, turn, from, to);
+  await turn.finished.catch(() => {});
+  // landed showing the page: the real one is there at once under it, and the record fades off it (both fading at once
+  // would let the 2D view show through for a moment)
+  const handover = showing();
+  document.body.classList.toggle('nib-flip-handover', handover);
   document.body.classList.remove('nib-flipping');
   slot.style.visibility = '';
   await fadeOut(flipper, 260);
   flipper.remove();
+  document.body.classList.remove('nib-flip-handover');
 }
 
 /** Spotify's page in its sleeve, as it is now: a still copy that turns over and shrinks with the record going home,
@@ -280,11 +288,55 @@ const pageOn = (box: Box, page: { width: number; height: number }): Keyframe => 
   const s = Math.max(box.width / page.width, box.height / page.height);
   return { transform: `translate(${(box.width - page.width * s) / 2}px, 0px) scale(${s})` };
 };
+/** the page still's own steps for the record turning out of its slot (flip(from, to)): the same offsets and easings */
+const pageOut = (from: Box, to: Box, page: { width: number; height: number }): Keyframe[] => {
+  const steps = flip(from, to);
+  return [from, liftOf(from, to), to].map((b, i) => ({ ...pageOn(b, page), offset: steps[i]!.offset, ...(steps[i]!.easing ? { easing: steps[i]!.easing } : {}) }));
+};
 /** the page still's own steps for the record's way home (flip(aim, to, true)): the same offsets and easings */
 const pageHome = (aim: Box, to: Box, page: { width: number; height: number }): Keyframe[] => {
   const steps = flip(aim, to, true);
   return [to, liftOf(aim, to), aim].map((b, i) => ({ ...pageOn(b, page), offset: steps[i]!.offset, ...(steps[i]!.easing ? { easing: steps[i]!.easing } : {}) }));
 };
+
+/** Spotify's page on the back of the record turning out of its slot, as soon as Spotify has drawn it (the real one is
+ *  held hidden while the record turns): a still copy, turning and growing with the record, taken afresh as Spotify
+ *  fills it in, so the record lands showing the page it then hands over to. Returns what stops it, which says
+ *  whether the page was shown. */
+function showPageOnBack(flipper: HTMLElement, turn: Animation, from: Box, to: Box): () => boolean {
+  const back = flipper.lastElementChild as HTMLElement;
+  let shown: { el: HTMLElement; anim: Animation } | null = null;
+  let changed = true;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const take = () => {
+    timer = null;
+    if (!changed) return;
+    const page = pageStill();
+    if (!page) return;
+    changed = false;
+    back.appendChild(page.el);
+    page.place();
+    const anim = page.el.animate(pageOut(from, to, page), { duration: FLIP_MS, fill: 'forwards' });
+    anim.currentTime = turn.currentTime;
+    // the first one comes in softly (the back may already be facing you); each after it lies over the one before,
+    // which then goes
+    if (!shown) page.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+    shown?.el.remove();
+    shown = { el: page.el, anim };
+  };
+  const watch = new MutationObserver(() => {
+    changed = true;
+    timer ??= setTimeout(take, shown ? 140 : 0);
+  });
+  const main = document.querySelector(MAIN);
+  if (main) watch.observe(main, { childList: true, subtree: true, characterData: true });
+  take();
+  return () => {
+    watch.disconnect();
+    if (timer) clearTimeout(timer);
+    return !!shown;
+  };
+}
 
 /** Back (or Home) to the 2D view from the page a cover flew to: it flies home into its slot. */
 export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
