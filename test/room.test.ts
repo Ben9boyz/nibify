@@ -3,6 +3,7 @@ import { flushSync } from 'svelte';
 import type { CoverTone } from '../src/lib/ground';
 import { contrast } from '../src/lib/ground';
 import { roomFor, roomSettings, setRoomFollows, setRoomScheme, startRoom } from '../src/lib/room.svelte';
+import { setCoverGlow } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 const withCover = (name: string, coverUrl: string) => ({ ...fakeTrack(name), coverUrl });
@@ -37,6 +38,21 @@ function begin(hour = 13) {
 }
 
 describe('the room', () => {
+  it('wears the playing cover, blurred, behind it (as in full screen), unless Tune the room says none', async () => {
+    const spotify = createFakeSpotify();
+    stop = startRoom(spotify, { colours: async () => ({ tone: CREAM, palette: null, blur: 'data:image/webp;base64,AAAA' }), hour: () => 13 });
+    spotify.play([withCover('Rumours', 'cover:cream')], null);
+    await settle();
+    expect(token('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
+    setCoverGlow(false);
+    flushSync();
+    expect(token('--nib-cover')).toBe('');
+    setCoverGlow(true);
+    setRoomFollows('clock');
+    flushSync();
+    expect(token('--nib-cover')).toBe('');
+  });
+
   it("takes a light cover's colour: a light room, dark text", async () => {
     const spotify = begin();
     spotify.play([withCover('Rumours', 'cover:cream')], null);

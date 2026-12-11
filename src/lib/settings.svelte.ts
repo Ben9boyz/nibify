@@ -38,6 +38,8 @@ export interface Settings {
   /** the mode Spotify opens in */
   startMode: ListenMode;
   lockAsk: LockAsk;
+  /** the playing cover, blurred, behind the room (as in full screen) */
+  coverGlow: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -66,6 +68,7 @@ export function loadSettings(): Settings {
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
+    coverGlow: saved.coverGlow !== false,
   };
 }
 
@@ -122,5 +125,9 @@ export function setStartMode(startMode: ListenMode): void {
 }
 export function setLockAsk(lockAsk: LockAsk): void {
   settings.lockAsk = lockAsk;
+  save();
+}
+export function setCoverGlow(coverGlow: boolean): void {
+  settings.coverGlow = coverGlow;
   save();
 }

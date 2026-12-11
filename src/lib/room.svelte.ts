@@ -151,7 +151,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   };
 
   const stopEffects = $effect.root(() => {
-    let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null } | null>(null);
+    let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null } | null>(null);
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
     $effect(() => {
       const url = cover;
@@ -162,7 +162,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       }
       let current = true;
       void read(url).then((l) => {
-        if (current) look = l && { tone: l.tone, palette: l.palette };
+        if (current) look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null };
       });
       return () => {
         current = false;
@@ -179,6 +179,12 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       } else for (const k of DARK) root.style.removeProperty(k);
     });
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
+    // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
+    $effect(() => {
+      const blur = roomSettings.room === 'record' && roomSettings.coverGlow ? (look?.blur ?? null) : null;
+      if (blur) set('--nib-cover', `url("${blur}")`);
+      else root.style.removeProperty('--nib-cover');
+    });
   });
 
   return () => {
@@ -189,7 +195,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, ...DARK, '--nib-amb']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover']) root.style.removeProperty(k);
     delete root.dataset.light;
   };
 }
