@@ -1,0 +1,111 @@
+<!--
+  About the artist, as Spotify's Now playing panel has it: the artist's picture with the card's name over it, then
+  their name (opens their page), monthly listeners and their story, a few lines of it until Show more. Nothing at all
+  when Spotify says nothing.
+-->
+<script lang="ts">
+  import type { ArtistInfo, SpotifyAdapter } from '../spotify/adapter';
+
+  let { spotify, uri, onopen }: { spotify: SpotifyAdapter; uri: string; onopen: (uri: string) => void } = $props();
+
+  const known = new Map<string, Promise<ArtistInfo | null>>();
+  let info = $state.raw<ArtistInfo | null>(null);
+  let more = $state(false);
+
+  $effect(() => {
+    const u = uri;
+    more = false;
+    let current = true;
+    if (!known.has(u)) known.set(u, spotify.artist(u).catch(() => null));
+    void known.get(u)!.then((a) => current && (info = a));
+    return () => {
+      current = false;
+    };
+  });
+
+  /** Spotify's story comes with its own links in it: read as plain text */
+  const plain = (html: string): string => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
+  const bio = $derived(info ? plain(info.bio) : '');
+</script>
+
+{#if info && info.uri === uri}
+  <section class="card about" aria-label="About the artist">
+    <div class="pic" style:background-image={info.imageUrl ? `url("${info.imageUrl}")` : undefined}>
+      <h3>About the artist</h3>
+    </div>
+    <div class="txt">
+      <button class="name link" type="button" onclick={() => onopen(info!.uri)}>{info.name}</button>
+      {#if info.monthlyListeners != null}<p class="ml">{info.monthlyListeners.toLocaleString('en-US')} monthly listeners</p>{/if}
+      {#if bio}
+        <p class="bio" class:more>{bio}</p>
+        {#if bio.length > 160}<button class="qlink" type="button" onclick={() => (more = !more)}>{more ? 'Show less' : 'Show more'}</button>{/if}
+      {/if}
+    </div>
+  </section>
+{/if}
+
+<style>
+  .card {
+    border-radius: 14px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
+  }
+  .pic {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    background: var(--nib-glass) center / cover no-repeat;
+  }
+  /* the card's name over the picture, on a soft shade so it reads on any photo */
+  .pic h3 {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+    padding: 14px 16px 30px;
+    font: 500 17px 'Fraunces', serif;
+    color: var(--nib-ink);
+    background: linear-gradient(color-mix(in srgb, var(--nib-room, var(--nib-bg)) 80%, transparent), transparent);
+  }
+  .txt {
+    padding: 12px 16px 16px;
+  }
+  .name {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nib-ink);
+    font: 600 16px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .ml {
+    margin: 2px 0 8px;
+    color: var(--nib-muted);
+    font-size: 13px;
+  }
+  .bio {
+    margin: 0;
+    color: var(--nib-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .bio.more {
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+  .qlink {
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nib-ink);
+    font: 700 13px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+</style>

@@ -32,7 +32,7 @@ describe('colours come from the room', () => {
       .replace(/[^{}]*\{[^{}]*fixed colour:[^{}]*\}/g, '') // rules that say why they keep a colour
       .replace(/\/\*[^]*?\*\//g, '')
       .replace(/box-shadow:[^;]*;/g, '')
-      .match(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|:\s*(?:white|black)\b/gi) ?? [];
+      .match(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b(?!-)/gi) ?? [];
 
   it.each(sheets)('$file uses only the room tokens', ({ css }) => {
     expect(hardColours(css)).toEqual([]);
@@ -41,5 +41,6 @@ describe('colours come from the room', () => {
   it('catches a hard-coded colour', () => {
     expect(hardColours('.x { color: #fff; } .y { background: rgba(1, 2, 3, 0.5); }')).toHaveLength(2);
     expect(hardColours('.x { /* fixed colour: why */ color: #fff; }')).toEqual([]);
+    expect(hardColours('.x { background: color-mix(in srgb, red 80%, white); white-space: nowrap; }')).toEqual(['white']);
   });
 });

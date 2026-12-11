@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Album, Artist, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track } from './adapter';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -173,6 +173,31 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const connect = Spicetify.Platform?.ConnectAPI;
       if (typeof connect?.transferPlayback === 'function') return void (await connect.transferPlayback(id, {}));
       await web('put', '/me/player', { device_ids: [id] });
+    },
+    // About an artist: Spotify's own GraphQL (queryArtistOverview, what its Now playing panel shows), else the Web API
+    // (no story, no listeners), else nothing.
+    async artist(uri): Promise<ArtistInfo | null> {
+      const biggest = (sources: any[] = []) => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
+      const viaGraphQL = async (): Promise<ArtistInfo | null> => {
+        const G = Spicetify.GraphQL;
+        if (!G?.Definitions?.queryArtistOverview) return null;
+        const locale = safe(() => Spicetify.Locale?.getLocale?.(), 'en');
+        const a = (await G.Request(G.Definitions.queryArtistOverview, { uri, locale, includePrerelease: false }))?.data?.artistUnion;
+        if (!a?.profile?.name) return null;
+        return {
+          uri,
+          name: a.profile.name,
+          imageUrl: coverHttps(biggest(a.visuals?.avatarImage?.sources) ?? biggest(a.headerImage?.data?.sources)),
+          monthlyListeners: a.stats?.monthlyListeners ?? null,
+          bio: a.profile.biography?.text ?? '',
+        };
+      };
+      const viaWebApi = async (): Promise<ArtistInfo | null> => {
+        const a = await web('get', `/artists/${uri.split(':').pop()}`);
+        if (!a?.name) return null;
+        return { uri, name: a.name, imageUrl: coverHttps(biggest(a.images)), monthlyListeners: null, bio: '' };
+      };
+      return (await viaGraphQL().catch(() => null)) ?? (await viaWebApi().catch(() => null));
     },
     // #9. An album with its songs' disc and number. First Spotify's own GraphQL (getAlbum, as the 2D view reads
     // everything), then the Web API through CosmosAsync, which Spotify may refuse; an empty answer is a failure.

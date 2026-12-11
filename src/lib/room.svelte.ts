@@ -67,6 +67,7 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
   ['glow', '--nib-glow-k'],
 ];
 const CLOCK = ['--nib-bg', '--nib-glow', '--nib-gx', '--nib-gy'];
+const DARK = ['--nib-dark-room', '--nib-dark-panel'];
 
 export interface RoomOptions {
   /** reads a cover (tests give their own) */
@@ -135,6 +136,15 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       };
     });
     $effect(() => paint(roomFor(roomSettings.room === 'record' ? (look?.tone ?? null) : null, roomSettings.scheme)));
+    // Spotify's own panels (its right panel, beside the bottom bar) are made for dark, with white text and dark
+    // pictures: they get the record's room held dark, whatever Tune the room says (the clock's dark room otherwise)
+    $effect(() => {
+      const dark = roomSettings.room === 'record' && look?.tone ? roomFor(look.tone, 'dark') : null;
+      if (dark) {
+        set('--nib-dark-room', dark.ground);
+        set('--nib-dark-panel', dark.surface);
+      } else for (const k of DARK) root.style.removeProperty(k);
+    });
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
   });
 
@@ -146,7 +156,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, '--nib-amb']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb']) root.style.removeProperty(k);
     delete root.dataset.light;
   };
 }
