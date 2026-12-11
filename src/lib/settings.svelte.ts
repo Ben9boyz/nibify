@@ -1,6 +1,7 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
 // and whether it's held light or dark (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
-// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it.
+// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
+// covers to a row there and where their names go.
 import type { View } from '../home';
 
 export type RoomFollows = 'record' | 'clock';
@@ -8,15 +9,26 @@ export type RoomScheme = 'auto' | 'light' | 'dark';
 export type PlayerPlace = 'sidebar' | 'bar';
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 export type AlbumOpens = 'drop' | 'pull';
+/** where a 2D cover's name and artist go: under it, or over it on hover */
+export type Labels = 'under' | 'hover';
+/** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
+export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
   room: RoomFollows;
   scheme: RoomScheme;
   view: View;
   player: PlayerPlace;
   albumOpens: AlbumOpens;
+  perRow: number;
+  labels: Labels;
 }
 
 const KEY = 'nibify:settings';
+
+const perRowOf = (n: unknown): number => {
+  const v = Math.round(Number(n));
+  return !Number.isFinite(v) || v <= 0 ? 0 : Math.max(PER_ROW.min, Math.min(PER_ROW.max, v));
+};
 
 export function loadSettings(): Settings {
   let saved: Partial<Settings> = {};
@@ -31,6 +43,8 @@ export function loadSettings(): Settings {
     view: saved.view === '3d' ? '3d' : '2d',
     player: saved.player === 'bar' ? 'bar' : 'sidebar',
     albumOpens: saved.albumOpens === 'pull' ? 'pull' : 'drop',
+    perRow: perRowOf(saved.perRow),
+    labels: saved.labels === 'hover' ? 'hover' : 'under',
   };
 }
 
@@ -63,5 +77,13 @@ export function setPlayer(player: PlayerPlace): void {
 }
 export function setAlbumOpens(albumOpens: AlbumOpens): void {
   settings.albumOpens = albumOpens;
+  save();
+}
+export function setPerRow(perRow: number): void {
+  settings.perRow = perRowOf(perRow);
+  save();
+}
+export function setLabels(labels: Labels): void {
+  settings.labels = labels;
   save();
 }

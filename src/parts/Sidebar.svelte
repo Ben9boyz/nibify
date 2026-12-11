@@ -7,8 +7,8 @@
   around the transport, then ♥, ＋ (Add to queue or a playlist), the devices, lyrics and full screen, then the
   volume with mute; and the queue below.
   #5: the 2D/3D switch in the header.
-  Under it, as Spotify's Now playing panel: About the artist, Credits, and Next in queue (just the next song; Open
-  queue for the whole queue).
+  Under it: Next in queue (just the next song; Open queue for the whole queue), then About the artist and Credits,
+  as Spotify's Now playing panel has them.
   #6: the room's colour comes from lib/room.svelte.ts through the --nib-* tokens; ⚙ in the header tunes it.
   Still to come: the lock (#7), the record opening the full-screen player (#10).
 -->
@@ -198,11 +198,12 @@
       </span>
     {/if}
   </aside>
-  <!-- under the player, as Spotify's Now playing panel: about the artist, the credits, and what's next -->
+  <!-- under the player: what's next, then about the artist and the credits (as Spotify's Now playing panel has them,
+       the queue moved up) -->
   <div class="cards">
+    <NextUp {spotify} {queue} from={now.contextUri?.startsWith('spotify:album:') ? (track?.album.name ?? '') : ''} />
     {#if artist?.uri}<ArtistCard {spotify} uri={artist.uri} onopen={open} />{/if}
     {#if track}<Credits artists={track.artists} onopen={open} />{/if}
-    <NextUp {spotify} {queue} from={now.contextUri?.startsWith('spotify:album:') ? (track?.album.name ?? '') : ''} />
   </div>
   {#if tuning}
     <TuneRoom onclose={closeTune} />

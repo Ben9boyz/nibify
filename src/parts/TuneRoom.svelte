@@ -7,7 +7,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { roomSettings, setRoomFollows, setRoomScheme, type RoomFollows, type RoomScheme } from '../lib/room.svelte';
-  import { setAlbumOpens, setPlayer, settings, type AlbumOpens, type PlayerPlace } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabels, setPerRow, setPlayer, settings, type AlbumOpens, type Labels, type PlayerPlace } from '../lib/settings.svelte';
   import Icon from './Icon.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -24,6 +24,10 @@
     ['dark', 'Always dark'],
   ];
 
+  const LABELS: [Labels, string][] = [
+    ['under', 'Under the cover'],
+    ['hover', 'On hover'],
+  ];
   const OPENS: [AlbumOpens, string][] = [
     ['drop', 'Drop-down'],
     ['pull', 'Pulled out'],
@@ -68,6 +72,29 @@
       {/each}
     </div>
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
+  </section>
+  <section>
+    <p class="ol" id="tune-covers">2D covers</p>
+    <div class="row">
+      <button class="chip" type="button" aria-pressed={settings.perRow === 0} onclick={() => setPerRow(0)}>Auto</button>
+      <input
+        type="range"
+        aria-label="Covers per row"
+        min={PER_ROW.min}
+        max={PER_ROW.max}
+        step="1"
+        value={settings.perRow || 6}
+        class:off={settings.perRow === 0}
+        oninput={(e) => setPerRow(Number((e.currentTarget as HTMLInputElement).value))}
+      />
+      <span class="val">{settings.perRow ? `${settings.perRow} to a row` : 'As many as fit'}</span>
+    </div>
+    <p class="sub" id="tune-labels">Names</p>
+    <div class="chips" role="group" aria-labelledby="tune-labels">
+      {#each LABELS as [v, label] (v)}
+        <button type="button" aria-pressed={settings.labels === v} onclick={() => setLabels(v)}>{label}</button>
+      {/each}
+    </div>
   </section>
   <section>
     <p class="ol" id="tune-opens">Album opens</p>
@@ -139,6 +166,43 @@
   .chips button[aria-pressed='true'] {
     border-color: var(--nib-brass);
     background: color-mix(in srgb, var(--nib-brass) 18%, transparent);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .chip {
+    border: 1px solid var(--nib-line);
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font: 600 13px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .chip[aria-pressed='true'] {
+    border-color: var(--nib-brass);
+    background: color-mix(in srgb, var(--nib-brass) 18%, transparent);
+  }
+  .row input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--nib-brass);
+  }
+  .row input.off {
+    opacity: 0.45;
+  }
+  .val {
+    min-width: 92px;
+    color: var(--nib-muted);
+    font-size: 13px;
+    text-align: right;
+  }
+  .sub {
+    margin: 12px 0 6px;
+    color: var(--nib-muted);
+    font: 600 13px 'Manrope', sans-serif;
   }
   .hint {
     margin: 8px 0 0;
