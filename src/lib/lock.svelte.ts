@@ -76,9 +76,14 @@ function allow(play: PlayRequest): boolean {
   const s = spotify;
   const lock = locks.lock;
   if (!s || own || locks.mode !== 'intentional') return true;
-  // no lock on, and the pop-up asked for: an album asks first, and plays once answered
+  // no lock on, and the pop-up asked for: a whole album (its play button, no song pressed) asks first, and plays once
+  // answered; a song pressed just plays, unasked
   if (!isLocked() && settings.lockAsk === 'popup' && play.contextUri?.startsWith('spotify:album:')) {
-    void openSheet('start', play.contextUri, play.songUri);
+    if (play.songUri) {
+      asked = play.contextUri;
+      return true;
+    }
+    void openSheet('start', play.contextUri, null);
     return false;
   }
   if (!isLocked() || !lock?.uri) return true;
@@ -269,8 +274,17 @@ function check(): void {
     if (locks.ask && locks.ask.uri !== album?.uri) locks.ask = null;
     if (album && album.uri !== asked) {
       asked = album.uri;
-      // (the pop-up missed it, or it was asked in the sidebar: the lock half alone, the record playing on)
-      if (settings.lockAsk === 'popup') void openSheet('lock', album.uri, t!.uri);
+      // (the pop-up missed it, or it was asked in the sidebar: the lock half alone, the record playing on; only for
+      // the whole album, which starts at its first song: a song pressed isn't asked about)
+      if (settings.lockAsk === 'popup') {
+        void s.album(album.uri).then(
+          (a) => {
+            const first = [...a.songs].sort((x, y) => x.disc - y.disc || x.n - y.n)[0];
+            if (first?.uri === t!.uri && !locks.lock && locks.mode === 'intentional') void openSheet('lock', album.uri, t!.uri);
+          },
+          () => {},
+        );
+      }
       else locks.ask = { uri: album.uri, name: album.name };
     }
     return;

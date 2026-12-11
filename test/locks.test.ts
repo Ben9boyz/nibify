@@ -14,9 +14,10 @@ const stray = [fakeTrack('Elsewhere', 'spotify:album:moon')];
 
 let stop = () => {};
 let spotify: FakeSpotify;
+const moon = [fakeTrack('Moon one', 'spotify:album:moon'), fakeTrack('Moon two', 'spotify:album:moon')];
 function playing(from = 0) {
   localStorage.clear();
-  spotify = createFakeSpotify();
+  spotify = createFakeSpotify({ catalog: moon });
   spotify.play(record, 'spotify:album:sun', from);
   stop = startLocks(spotify, { tickMs: 10 });
   return spotify;
@@ -113,11 +114,8 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     setMode('intentional');
     await new Promise((r) => setTimeout(r, 30));
     locks.sheet = null; // (the album already playing was asked about as it was found)
-    const moon = [fakeTrack('Moon one', 'spotify:album:moon'), fakeTrack('Moon two', 'spotify:album:moon')];
-    spotify.play(moon, 'spotify:album:moon');
-    spotify.play(record, 'spotify:album:sun', 0);
-    // (Spotify's own play button on the moon album, from its second song)
-    expect(spotify.playFromSpotify(moon, 'spotify:album:moon', 1)).toBe(false);
+    // (Spotify's own play button on the moon album: the whole album)
+    expect(spotify.playFromSpotify(moon, 'spotify:album:moon')).toBe(false);
     expect(song()).toBe('One');
     const sheet = await screen.findByRole('dialog', { name: 'Start Fake Album' });
     expect(within(sheet).getByText('First time: these are the defaults')).toBeTruthy();
@@ -126,10 +124,22 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
     await waitFor(() => expect(isLocked()).toBe(true));
     expect(locks.lock?.uri).toBe('spotify:album:moon');
-    expect(song()).toBe('Moon two');
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:album:moon');
     expect(spotify.nowPlaying().shuffle).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(JSON.parse(localStorage.getItem('nibify:start-choice')!)).toMatchObject({ order: 'shuffle', lock: 'album' });
+  });
+
+  it('a song pressed (not the whole album) just plays, unasked, and is not asked about after', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    expect(spotify.playFromSpotify(moon, 'spotify:album:moon', 1)).toBe(true);
+    expect(song()).toBe('Moon two');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('Not now (or Esc) plays nothing; No lock plays it free', async () => {
@@ -138,9 +148,6 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     setMode('intentional');
     await new Promise((r) => setTimeout(r, 30));
     locks.sheet = null;
-    const moon = [fakeTrack('Moon one', 'spotify:album:moon')];
-    spotify.play(moon, 'spotify:album:moon');
-    spotify.play(record, 'spotify:album:sun', 0);
     spotify.playFromSpotify(moon, 'spotify:album:moon');
     await screen.findByRole('dialog');
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -180,7 +187,7 @@ describe('a locked album', () => {
     playing(0);
     setMode('intentional');
     await lockNow('album');
-    expect(spotify.playFromSpotify([record[2]!], 'spotify:artist:fakes')).toBe(false);
+    expect(spotify.playFromSpotify([record[2]!], 'spotify:artist:fakes', 0)).toBe(false);
     await waitFor(() => expect(song()).toBe('Three'));
     expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
   });

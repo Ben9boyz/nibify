@@ -6,7 +6,8 @@ import type { Album, ArtistInfo, Lyrics, Device, NowPlaying, PlaylistRef, Queue,
 export interface FakeSpotify extends SpotifyAdapter {
   /** what was put on the clipboard, in order */
   copied: string[];
-  /** A play started in Spotify's own window on this computer (a click on an artist page, search…): guarded. */
+  /** A play started in Spotify's own window on this computer: guarded. With `index`, a song pressed; without, the
+   *  album's or playlist's own play button. */
   playFromSpotify(tracks: Track[], contextUri: string | null, index?: number): boolean;
   /** Starts playing `tracks` (the context `contextUri`) from `index`. */
   play(tracks: Track[], contextUri: string | null, index?: number): void;
@@ -140,9 +141,10 @@ export function createFakeSpotify(
   const allowed = (contextUri: string | null, songUri: string | null) => [...guards].every((g) => g({ contextUri, songUri }));
 
   return {
-    playFromSpotify(list, contextUri, from = 0) {
-      if (!allowed(contextUri, list[from]?.uri ?? null)) return false;
-      this.play(list, contextUri, from);
+    playFromSpotify(list, contextUri, from) {
+      // (with `from`, a song pressed; without, the whole thing's play button)
+      if (!allowed(contextUri, from === undefined ? null : (list[from]?.uri ?? null))) return false;
+      this.play(list, contextUri, from ?? 0);
       return true;
     },
     guardPlays(allow) {
