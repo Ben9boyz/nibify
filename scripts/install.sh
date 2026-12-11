@@ -71,4 +71,7 @@ elif ! printf 'y\ny\ny\n' | spicetify backup apply; then
   printf 'y\ny\ny\n' | spicetify restore backup apply
 fi
 
+# (macOS: a patched app that still carries the download's quarantine mark is "damaged" to Gatekeeper)
+[[ "$(uname)" == Darwin ]] && xattr -cr "$app" 2>/dev/null || true
+
 printf '\033[32mNibify is in the room. Home opens the 2D view; the 3D shelf is at /cd-shelf.\033[0m\n'
