@@ -65,6 +65,13 @@ describe('making a page legible', () => {
     expect(document.querySelector('[role="row"]')!.classList.contains('nib-wash')).toBe(false);
   });
 
+  it("leaves a pop-up's own background (an artist's About), and everything in it, as Spotify's", () => {
+    page().insertAdjacentHTML('beforeend', '<dialog open class="ab1" style="background-color: rgb(18, 18, 18)"><ul class="ab2" style="background-color: rgb(40, 40, 40)"></ul></dialog><div role="dialog" class="ab3" style="background-color: rgb(18, 18, 18)"></div>');
+    makeLegible(page(), { light: false });
+    expect(has('.hX1', 'nib-wash')).toBe(true);
+    expect(document.querySelector('.ab1.nib-wash, .ab2.nib-wash, .ab3.nib-wash')).toBeNull();
+  });
+
   it('looks again when the page turns from light to dark, and when a part changes', () => {
     makeLegible(page(), { light: true });
     makeLegible(page(), { light: false });

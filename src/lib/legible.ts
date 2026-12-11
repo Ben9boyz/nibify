@@ -63,7 +63,8 @@ const seen = new WeakMap<Element, string>();
  */
 export function makeLegible(page: HTMLElement, { light }: { light: boolean }): void {
   const key = (el: Element) => `${light}|${[...el.classList].filter((c) => !MARKS.includes(c)).join(' ')}|${el.getAttribute('style') ?? ''}`;
-  const all = [...page.querySelectorAll<HTMLElement>('*')].filter((el) => !el.closest('.nib-page-sleeve, .nib-sleeve-x'));
+  // (a pop-up Spotify opens over the page, an artist's About, has a background of its own: frosted in nibify.css)
+  const all = [...page.querySelectorAll<HTMLElement>('*')].filter((el) => !el.closest('.nib-page-sleeve, .nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]'));
   const fresh = all.filter((el) => seen.get(el) !== key(el));
   if (!fresh.length) return;
 

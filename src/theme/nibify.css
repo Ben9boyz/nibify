@@ -366,6 +366,15 @@ body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::after {
   background: none !important;
 }
 
+/* A pop-up Spotify opens over its page (an artist's About): frosted glass in the page's own ground, so the page
+   behind goes soft and its words read; Spotify's own panels inside it stay as they are */
+body.nibify .Root__main-view :is(dialog, [role='dialog'], [aria-modal='true']) {
+  background: color-mix(in srgb, var(--nib-sleeve-ground, var(--nib-panel)) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(1.2);
+  backdrop-filter: blur(40px) saturate(1.2);
+  border: 1px solid var(--nib-page-edge, var(--nib-line));
+}
+
 /* Spotify's drop-downs (right-click menus, the sort menu with "Custom order"…; src/lib/menus.ts): on the room's
    surface, or the open page's own room's, its ink and glass for Spotify's colours inside */
 body.nibify .nib-menu {
