@@ -29,6 +29,17 @@ describe('the one ⚙', () => {
     expect(document.activeElement).toBe(gear());
   });
 
+  it('has the 2D/3D switch beside it, which opens the other view and remembers it', async () => {
+    const spotify = open('/accueil');
+    const three = screen.getByRole('button', { name: '3D' });
+    await fireEvent.click(three);
+    await waitFor(() => expect(spotify.location()).toBe('/cd-shelf'));
+    expect(three.getAttribute('aria-pressed')).toBe('true');
+    expect(saved().view).toBe('3d');
+    await fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    await waitFor(() => expect(spotify.location()).toBe('/accueil'));
+  });
+
   it('opens on the tab of the view you are in', async () => {
     open('/cd-shelf');
     await fireEvent.click(gear());

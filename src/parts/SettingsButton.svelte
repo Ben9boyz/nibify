@@ -1,11 +1,12 @@
 <!--
-  The one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It turns a quarter as the panel opens under it;
+  The 2D/3D switch and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It turns a quarter as the panel opens under it;
   Esc, ✕ or a click elsewhere closes it, and the focus goes back to ⚙.
 -->
 <script lang="ts">
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Settings from './Settings.svelte';
+  import ViewSwitch from './ViewSwitch.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
@@ -24,6 +25,8 @@
 
 <svelte:window {onpointerdown} />
 
+<span class="tools">
+<ViewSwitch {spotify} />
 <button
   class="gear"
   type="button"
@@ -34,11 +37,18 @@
   aria-controls="nibify-settings-panel"
   title="Settings: the room, 2D and 3D"><Icon name="tune" size={18} /></button
 >
+</span>
 {#if open}
   <div class="pop" bind:this={pop}><Settings {spotify} onclose={close} /></div>
 {/if}
 
 <style>
+  .tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font: 14px 'Manrope', sans-serif;
+  }
   .gear {
     width: 32px;
     height: 32px;

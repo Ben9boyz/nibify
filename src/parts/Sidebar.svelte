@@ -25,7 +25,6 @@
   import Credits from './Credits.svelte';
   import NextUp from './NextUp.svelte';
   import Sleeve from './Sleeve.svelte';
-  import ViewSwitch from './ViewSwitch.svelte';
 
   let { spotify, tickMs = 500 }: { spotify: SpotifyAdapter; tickMs?: number } = $props();
 
@@ -114,9 +113,6 @@
 </script>
 
 <div class="room">
-  <header class="head">
-    <ViewSwitch {spotify} />
-  </header>
   <aside class="player" class:idle={!track} aria-label="Player">
     {#if track}
       <span class="pk-rec">
@@ -221,13 +217,6 @@
     display: grid;
     gap: 10px;
     margin-top: 10px;
-  }
-  /* the sidebar's header: ⚙ Tune the room on the right (#5's 2D/3D switch joins it) */
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 0 6px 4px;
   }
   .room :global(*) {
     box-sizing: border-box;

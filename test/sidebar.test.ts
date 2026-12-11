@@ -228,18 +228,6 @@ describe('the Nibify sidebar', () => {
     });
   });
 
-  it('the 2D/3D switch opens the other view and remembers it', async () => {
-    localStorage.clear();
-    const spotify = setup();
-    const three = screen.getByRole('button', { name: '3D' });
-    await fireEvent.click(three);
-    await waitFor(() => expect(spotify.location()).toBe('/cd-shelf'));
-    expect(three.getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).view).toBe('3d');
-    await fireEvent.click(screen.getByRole('button', { name: '2D' }));
-    await waitFor(() => expect(spotify.location()).toBe('/accueil'));
-  });
-
   describe("like Spotify's Now playing", () => {
     it('shows just the next song, and opens the whole queue on asking', async () => {
       setup();
