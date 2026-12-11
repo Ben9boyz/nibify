@@ -157,6 +157,10 @@ function waitFor<T>(find: () => T | null, ms: number): Promise<T | null> {
   });
 }
 
+/** Said (on window) when a record that turned over into a sleeve is home in its slot again, or won't be. */
+export const HOME_LANDED = 'nibify:home-landed';
+const landedHome = () => dispatchEvent(new Event(HOME_LANDED));
+
 /** the flight the last cover took: Back to the 2D view flies it home */
 let last: { uri: string; page: string } | null = null;
 
@@ -233,7 +237,8 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
       const slot = found && (await settled(find));
       if (!slot) {
         await fadeOut(flipper, 200);
-        return flipper.remove();
+        flipper.remove();
+        return landedHome();
       }
       (flipper.firstElementChild as HTMLElement).style.backgroundImage = `url("${pictureOf(slot)}")`;
       slot.style.visibility = 'hidden';
@@ -255,16 +260,18 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
       following = false;
       slot.style.visibility = '';
       flipper.remove();
+      landedHome();
     });
   });
 }
 
-/** The slot once it has stopped moving: the same box twice in a row, 60 ms apart (1 s at most). Looked for afresh
+/** The slot once it has stopped moving: the same box twice in a row, 60 ms apart (a third of a second at most: it
+ *  follows the slot anyway, should it still move). Looked for afresh
  *  each time, as the 2D view may draw its cards again; null if it's gone. */
 async function settled(find: () => HTMLElement | null): Promise<HTMLElement | null> {
   let el = find();
   let was = el && boxOf(el);
-  for (let i = 0; i < 16 && el; i++) {
+  for (let i = 0; i < 6 && el; i++) {
     await new Promise((r) => setTimeout(r, 60));
     const now = find();
     const box = now && boxOf(now);

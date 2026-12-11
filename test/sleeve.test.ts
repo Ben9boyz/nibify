@@ -2,6 +2,7 @@
 // sleeve was): a ✕ in its corner and Esc close it, which is Spotify's Back.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { startSleeve } from '../src/lib/sleeve';
+import { HOME_LANDED } from '../src/lib/fly';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 const sleeve = () => document.body.classList.contains('nib-sleeve');
@@ -111,14 +112,40 @@ describe('the 2D view underneath', () => {
     expect(under()!.querySelector('.nib-home-copy')!.classList.contains('main-view-container')).toBe(true);
   });
 
-  it('stays while you go on to another page in the sleeve, and goes when the sleeve closes', () => {
+  it('stays while you go on to another page in the sleeve', () => {
     twoD();
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startSleeve(spotify);
     spotify.navigate('/album/a');
     spotify.navigate('/artist/x');
     expect(under()).toBeTruthy();
+  });
+
+  it('going home, it stays over the 2D view Spotify draws again, its dim fading, until that has its covers and the record is home', async () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    under()!.classList.add('dim');
+    // (Spotify's page, then back: the 2D view is drawn again, empty at first)
+    document.querySelector('.Root__main-view .main-view-container')!.innerHTML = '<p>Loading…</p>';
     spotify.navigate('/accueil');
+    expect(under()!.classList.contains('leaving')).toBe(true);
+    expect(under()!.classList.contains('dim')).toBe(false);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(under()!.classList.contains('gone')).toBe(false);
+    document.querySelector('.Root__main-view .main-view-container')!.innerHTML = '<div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div>';
+    dispatchEvent(new Event(HOME_LANDED));
+    await waitFor(() => expect(under()?.classList.contains('gone')).toBe(true));
+    await waitFor(() => expect(under()).toBeNull());
+  });
+
+  it('going anywhere else, it goes at once', () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    spotify.navigate('/search');
     expect(under()).toBeNull();
   });
 

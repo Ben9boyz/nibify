@@ -8,7 +8,7 @@ import { mount, unmount } from 'svelte';
 import PageSleeve from '../parts/PageSleeve.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { keepInside } from '../spotify/keep';
-import { LANDING } from './fly';
+import { HOME_LANDED, LANDING } from './fly';
 import { VIEW_PATHS } from '../home';
 
 const PAGES = /^\/(album|playlist|artist)\//;
@@ -53,7 +53,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   const dressTimer = setInterval(dress, everyMs);
 
   // the 2D view underneath: a still copy, kept first in Spotify's main view while the sleeve floats over it
-  let under: { host: HTMLElement; keep: Unsubscribe; watch: MutationObserver; hold: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
+  let under: { host: HTMLElement; match: () => void; keep: Unsubscribe; watch: MutationObserver; hold: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
   const dropUnder = () => {
     if (!under) return;
     under.keep();
@@ -62,9 +62,51 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     clearTimeout(under.late);
     under = null;
   };
+  // back to the 2D view: Spotify draws it afresh (empty a moment, "Loading…"), so the copy stays, now on top of it,
+  // while its dim fades away as the record turns home; once the real one has its covers and the record is home, the
+  // copy, the same to the pixel, fades out over it
+  const leaveUnder = () => {
+    const u = under;
+    if (!u) return;
+    under = null;
+    u.watch.disconnect();
+    u.hold.disconnect();
+    clearTimeout(u.late);
+    const { host } = u;
+    host.classList.add('leaving');
+    host.classList.remove('dim');
+    let home = false;
+    let drawn = false;
+    const realCovers = () => [...document.querySelectorAll('.acc-card[data-uri], .acc-tile[data-uri]')].some((c) => !c.closest('.nib-home-under'));
+    const go = () => {
+      clearTimeout(cap);
+      watch.disconnect();
+      removeEventListener(HOME_LANDED, landed);
+      u.match();
+      host.classList.add('gone');
+      setTimeout(u.keep, 260);
+    };
+    const check = () => {
+      if (!drawn && realCovers()) {
+        drawn = true;
+        // (no record coming home, as after a page opened from a name: a moment for the 2D view to settle)
+        setTimeout(() => (home = true) && check(), 900);
+      }
+      if (drawn && home) go();
+    };
+    const landed = () => {
+      home = true;
+      check();
+    };
+    addEventListener(HOME_LANDED, landed);
+    const watch = new MutationObserver(check);
+    watch.observe(document.body, { childList: true, subtree: true });
+    const cap = setTimeout(go, 4000);
+    check();
+  };
   const takeUnder = (copied: ReturnType<typeof homeUnder>) => {
     if (!copied) return;
-    const { host, align } = copied;
+    const { host, align, match } = copied;
     // (at the end, never moved again: its stacking puts it under the sleeve, and a move would draw it afresh)
     const keep = keepInside(host, () => document.querySelector('.Root__main-view'), { everyMs });
     // right over the real one, to the pixel, before either is drawn again
@@ -90,7 +132,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     const hold = new MutationObserver(align);
     const main = document.querySelector('.Root__main-view');
     if (main) hold.observe(main, { childList: true, subtree: true });
-    under = { host, keep, watch, hold, late };
+    under = { host, match, keep, watch, hold, late };
   };
 
   let keep: Unsubscribe | null = null;
@@ -104,7 +146,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // before anything changes; put in (and lined up) once the sleeve is on, so it's laid out as it will be seen.
     const copied = on && was.startsWith(VIEW_PATHS['2d']) ? homeUnder(close) : null;
     document.body.classList.toggle('nib-sleeve', on);
-    if (!on || copied) dropUnder();
+    if (!on && path.startsWith(VIEW_PATHS['2d'])) leaveUnder();
+    else if (!on || copied) dropUnder();
     takeUnder(copied);
     if (on && !keep) keep = keepInside(x, () => document.querySelector('.Root__main-view'), { everyMs });
     if (!on && keep) {
@@ -140,7 +183,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
 /** A still copy of the 2D view as it is now (scrolled as it is, an album out of its slot left empty), to lie under
  *  the sleeve: seen but not used (inert, no ids, no album uris, so nothing takes it for the real one). A click on it
  *  calls `onclick`. Null when the 2D view isn't there. */
-export function homeUnder(onclick: () => void): { host: HTMLElement; align: () => void } | null {
+export function homeUnder(onclick: () => void): { host: HTMLElement; align: () => void; match: () => void } | null {
   const page = [...document.querySelectorAll('.Root__main-view .acc-page')].find((p) => !p.closest('.nib-home-under'));
   if (!page) return null;
   const view = page.closest('.main-view-container') ?? page;
@@ -149,6 +192,7 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
   const top = view.getBoundingClientRect().top;
   const mark = originals.findIndex((el) => el.matches('.acc-card, .acc-tile') && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().bottom > top);
   const markBox = mark >= 0 ? originals[mark]!.getBoundingClientRect() : null;
+  const markUri = mark >= 0 ? (originals[mark] as HTMLElement).dataset.uri : undefined;
   // (where it was scrolled: a copy starts at the top)
   const scrolled = originals.flatMap((el, i) => (el.scrollTop || el.scrollLeft ? [[i, el.scrollTop, el.scrollLeft] as const] : []));
   // the same elements, the same classes, so Spotify's and compact's styles lay it out just as the real one; only
@@ -190,5 +234,17 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
     if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) copy.style.translate = `${dx}px ${dy}px`;
     else copy.style.translate = '';
   };
-  return { host, align };
+  /** back home: the real 2D view, drawn again, scrolled so its card sits where the copy shows it (where you left it),
+   *  so the copy fades into the very same picture */
+  const match = () => {
+    const shown = mark >= 0 ? all[mark] : undefined;
+    const real = markUri ? [...document.querySelectorAll<HTMLElement>(`[data-uri="${CSS.escape(markUri)}"]`)].find((c) => !c.closest('.nib-home-under')) : undefined;
+    if (!shown || !real) return;
+    const want = shown.getBoundingClientRect().top;
+    const now = real.getBoundingClientRect().top;
+    let scroller: HTMLElement | null = real.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    if (scroller && Math.abs(now - want) > 0.5) scroller.scrollTop += now - want;
+  };
+  return { host, align, match };
 }
