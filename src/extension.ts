@@ -3,6 +3,7 @@ import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
 import { ownHome } from './home';
 import { startRoom } from './lib/room.svelte';
+import { dressCards } from './twod/cards';
 import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { keepInRightPanel } from './spotify/panel';
@@ -28,6 +29,14 @@ whenReady(() => {
   document.body.classList.add('nibify');
   // the room takes the playing cover's colour, or the clock's (#6)
   startRoom(spotify);
+  // the 2D view's album cards: tilted, the playing one marked (#8); looked at again as the song changes
+  const playingUris = () => {
+    const now = spotify.nowPlaying();
+    return [now.track?.album.uri, now.contextUri];
+  };
+  const cards = dressCards({ playing: playingUris });
+  spotify.onSongChange(() => cards.refresh());
+  setInterval(() => cards.refresh(), 1000);
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });

@@ -285,3 +285,51 @@ body.nibify.nib-fade .Root__main-view {
     transition: none;
   }
 }
+
+/* The 2D view's album cards (#8, src/twod/cards.ts): records on a table. Each lies at its own small angle
+   (--nib-tilt, from its album), overlapping its neighbours a little; the hovered, focused or playing one straightens
+   and lifts, and the playing one wears the room's accent round its cover. compact's columns stay. */
+body.nibify .acc-page .acc-grid {
+  column-gap: 0;
+}
+body.nibify .acc-page .acc-card {
+  position: relative;
+  margin-inline: -4px;
+  background: none !important;
+  transform: rotate(var(--nib-tilt, 0deg));
+  transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+body.nibify .acc-page .acc-card:hover,
+body.nibify .acc-page .acc-card:focus-visible,
+body.nibify .acc-page .acc-card.nib-playing {
+  z-index: 2;
+  transform: rotate(0deg) translateY(-6px);
+}
+body.nibify .acc-page .acc-card:focus-visible {
+  outline: 2px solid var(--nib-brass);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+body.nibify .acc-page .acc-cover {
+  transition: box-shadow 260ms;
+}
+body.nibify .acc-page .acc-card:hover .acc-cover {
+  box-shadow: 0 18px 30px -10px color-mix(in srgb, var(--nib-shade) 55%, transparent);
+}
+body.nibify .acc-page .acc-card.nib-playing .acc-cover {
+  box-shadow:
+    0 0 0 3px var(--nib-brass),
+    0 16px 34px -8px color-mix(in srgb, var(--nib-brass) 55%, transparent);
+}
+body.nibify .acc-page .acc-card.nib-playing .acc-name {
+  color: var(--nib-brass);
+}
+/* ▶ at the bottom right of the cover, rising into place under the hand, as Spotify's own */
+body.nibify .acc-page .acc-cover .acc-play {
+  inset: auto 8px 8px auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify .acc-page .acc-card {
+    transition: none;
+  }
+}

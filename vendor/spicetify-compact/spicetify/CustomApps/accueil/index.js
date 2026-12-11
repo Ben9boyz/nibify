@@ -1023,7 +1023,11 @@ function withMenu(uri, el, extra = {}) {
 }
 
 function Card({ card }) {
-  return withMenu(card.uri, h("div", { className: "acc-card", onClick: () => openUri(card.uri), title: card.name },
+  // nibify: the card says which album it is (data-uri: Nibify tilts it and marks the playing one, #8), and can be
+  // reached and opened from the keyboard.
+  const open = () => openUri(card.uri);
+  return withMenu(card.uri, h("div", { className: "acc-card", onClick: open, title: card.name, "data-uri": card.uri, tabIndex: 0,
+      onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } } },
     h("div", { className: "acc-cover" + (card.round ? " is-round" : "") },
       card.img ? h("img", { src: card.img, loading: "lazy", alt: "", draggable: false }) : h("div", { className: "acc-ph" }),
       h("button", { className: "acc-play", "aria-label": tr("Lire ") + card.name, onClick: (e) => { e.stopPropagation(); play(card.uri); } }, h(PlayIcon))),

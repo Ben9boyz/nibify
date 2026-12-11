@@ -5,3 +5,4 @@ Each change is marked `nibify:` in the code.
 | Ticket | File | Change |
 | --- | --- | --- |
 | #2 | `spicetify/Extensions/accueil-core.js` | Removed the Home → `/accueil` redirect. Nibify's extension routes Home now (`src/home.ts`), so the 2D and 3D redirects no longer race. The `acc-app` body class and the sidebar setting are kept. |
+| #8 | `spicetify/CustomApps/accueil/index.js` | `Card` carries its album's uri (`data-uri`) so Nibify can tilt it and mark the playing one. It can now be reached with Tab and opened with Enter or Space. The look is Nibify's (`src/theme/nibify.css`). |
