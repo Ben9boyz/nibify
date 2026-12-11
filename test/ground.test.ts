@@ -1,4 +1,4 @@
-// Ported from nibify-old (test/ground.test.ts), unchanged.
+// Ported from nibify-old (test/ground.test.ts); a grey cover's accent changed (see below).
 import { describe, expect, it } from 'vitest'
 import { contrast, composite, groundFor, toneFromPixels, type CoverTone, type Ground } from '../src/lib/ground'
 
@@ -82,11 +82,16 @@ describe('the ground a cover gives the room', () => {
     expect(lightOf(g.ground)).toBeLessThan(0.22)
   })
 
-  it('a grey cover: a grey room, with brass as its accent', () => {
+  // (changed from nibify-old, which gave a grey cover brass: the owner wants the accent to follow the record)
+  it('a grey cover: a grey room, with a grey accent, near-white in a dark room and near-black in a light one', () => {
     const g = ground(GREY)
     expect(chroma(g.ground)).toBeLessThan(8)
-    const [r, , b] = rgb(g.accent)
-    expect(r).toBeGreaterThan(b! + 40)
+    expect(chroma(g.accent)).toBeLessThan(8)
+    expect(lightOf(ground(AM).accent)).toBeGreaterThan(0.8) // black and white cover, dark room
+    expect(chroma(ground(AM).accent)).toBeLessThan(8)
+    const light = ground(img([[235, 235, 235], 540], [[20, 20, 20], 36]))
+    expect(light.scheme).toBe('light')
+    expect(lightOf(light.accent)).toBeLessThan(0.25)
   })
 
   it('surfaces are tints of the ground, a step away from it', () => {

@@ -1,4 +1,4 @@
-// Ported from nibify-old (src/renderer/src/lib/ground.ts), unchanged. The tokens it names are nibify.css's, prefixed --nib-.
+// Ported from nibify-old (src/renderer/src/lib/ground.ts). One change: a grey cover's accent is grey, not brass. The tokens it names are nibify.css's, prefixed --nib-.
 // The room takes the playing record's colour (#35): the window's whole ground, its surfaces, its text and its accent,
 // picked from the cover. As plain values so it can be tested; lib/light.svelte.ts puts them on the window.
 //  - toneFromPixels reads a cover: the colour covering most of it, its liveliest colour, and how light it is overall
@@ -51,7 +51,6 @@ export interface Ground {
 
 /** a cover is a light one when it is this light overall */
 const LIGHT_COVER = 0.6
-const BRASS_HUE = 40
 /** the record's glow's strength over a record's room */
 const AMB = 0.06
 
@@ -164,9 +163,11 @@ export function groundFor(tone: CoverTone | null): Ground | null {
   const tc = Math.min(c, lightRoom ? 0.08 : 0.05)
   const ink = readable(h, tc, lightRoom ? 0.12 : 0.94, lightRoom ? -1 : 1, backs, 7)
   const muted = readable(h, Math.min(c, 0.06), lightRoom ? 0.4 : 0.66, lightRoom ? -1 : 1, backs, 5)
-  // the accent: the cover's liveliest colour, or brass for a grey cover
-  const [ah, ac] = acc.c >= 0.15 ? [acc.h, Math.max(0.45, Math.min(acc.c, 0.7))] : [BRASS_HUE, 0.45]
-  const accent = readable(ah, ac, lightRoom ? 0.42 : 0.6, lightRoom ? -1 : 1, backs, 5)
+  // the accent: the cover's liveliest colour; a grey cover (black and white, say) has none, so its accent is grey too,
+  // near-white in a dark room and near-black in a light one (nibify: nibify-old gave it brass)
+  const lively = acc.c >= 0.15
+  const [ah, ac] = lively ? [acc.h, Math.max(0.45, Math.min(acc.c, 0.7))] : [h, 0]
+  const accent = readable(ah, ac, lively ? (lightRoom ? 0.42 : 0.6) : lightRoom ? 0.18 : 0.86, lightRoom ? -1 : 1, backs, 5)
   // (whichever of near-black and near-white reads better on it)
   const onAccent = [fromHcl(ah, 0.05, 0.1), fromHcl(ah, 0.05, 0.97)].reduce((a, b) => (contrast(b, accent) > contrast(a, accent) ? b : a))
   const danger = readable(12, 0.55, lightRoom ? 0.42 : 0.66, lightRoom ? -1 : 1, backs, 5)
