@@ -84,6 +84,11 @@ export function flip(from: Box, to: Box, back = false): Keyframe[] {
   ].map(({ easing, ...f }) => (easing ? { ...f, easing } : f)) as Keyframe[];
 }
 
+/** Lets a turned card go: each face fades on its own. (Fading the card itself would flatten its 3D for the fade, and
+ *  its front, the cover, would flash through its back.) */
+const fadeOut = (flipper: HTMLElement, ms: number) =>
+  Promise.all([...flipper.children].map((face) => face.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' }).finished.catch(() => {})));
+
 /** where the sleeve floats: Spotify's main view, a little inside it */
 function sleeveBox(): Box {
   const main = document.querySelector(MAIN);
@@ -205,7 +210,7 @@ async function turnOver(spotify: SpotifyAdapter, uri: string, page: string, slot
   await flipper.animate(flip(from, sleeveBox()), { duration: FLIP_MS, fill: 'forwards' }).finished.catch(() => {});
   document.body.classList.remove('nib-flipping');
   slot.style.visibility = '';
-  await flipper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }).finished.catch(() => {});
+  await fadeOut(flipper, 260);
   flipper.remove();
 }
 
@@ -227,7 +232,7 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
       // the 2D view is still settling (its grid drawn again, its scroll put back): aim where the slot comes to rest
       const slot = found && (await settled(find));
       if (!slot) {
-        await flipper.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.catch(() => {});
+        await fadeOut(flipper, 200);
         return flipper.remove();
       }
       (flipper.firstElementChild as HTMLElement).style.backgroundImage = `url("${pictureOf(slot)}")`;
