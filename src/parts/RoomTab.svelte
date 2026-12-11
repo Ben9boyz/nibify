@@ -80,7 +80,8 @@
     <p class="hint">Held light or dark, the room still takes the record's colours.</p>
     <p class="sub" id="tune-cover-glow">The cover behind the room</p>
     <div class="chips" role="group" aria-labelledby="tune-cover-glow">
-      <button type="button" aria-pressed={settings.coverGlow} onclick={() => setCoverGlow(true)}>Blurred, as in full screen</button>
+      <button type="button" aria-pressed={settings.coverGlow && settings.coverStrength === 'full'} onclick={() => setCoverGlow(true, 'full')}>Blurred cover</button>
+      <button type="button" aria-pressed={settings.coverGlow && settings.coverStrength === 'faint'} onclick={() => setCoverGlow(true, 'faint')}>Faint glow</button>
       <button type="button" aria-pressed={!settings.coverGlow} onclick={() => setCoverGlow(false)}>None</button>
     </div>
   </section>

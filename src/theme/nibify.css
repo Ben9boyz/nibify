@@ -190,6 +190,11 @@
 body.nibify [data-nib-page] {
   color: var(--nib-sleeve-ink);
 }
+/* Tune the room → The cover behind the room → Faint glow: the cover shows at 30% over the room (as it first was) */
+:root[data-nib-cover='faint'] {
+  --nib-veil: 70%;
+  --nib-page-veil: 82%;
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     transition: none;

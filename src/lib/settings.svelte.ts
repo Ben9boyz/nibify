@@ -5,6 +5,7 @@
 // listening starts, Intentional or Free (#7).
 import type { View } from '../home';
 
+export type CoverStrength = 'full' | 'faint';
 export type RoomFollows = 'record' | 'clock';
 export type RoomScheme = 'auto' | 'light' | 'dark';
 export type PlayerPlace = 'sidebar' | 'bar';
@@ -40,6 +41,8 @@ export interface Settings {
   lockAsk: LockAsk;
   /** the playing cover, blurred, behind the room (as in full screen) */
   coverGlow: boolean;
+  /** how much of it shows: all of it, the background itself, or faint, a glow over the room (as it first was) */
+  coverStrength: CoverStrength;
   /** locking an album opens the full-screen player (#7) */
   lockFullScreen: boolean;
 }
@@ -71,6 +74,7 @@ export function loadSettings(): Settings {
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
     coverGlow: saved.coverGlow !== false,
+    coverStrength: saved.coverStrength === 'faint' ? 'faint' : 'full',
     lockFullScreen: saved.lockFullScreen !== false,
   };
 }
@@ -130,8 +134,9 @@ export function setLockAsk(lockAsk: LockAsk): void {
   settings.lockAsk = lockAsk;
   save();
 }
-export function setCoverGlow(coverGlow: boolean): void {
+export function setCoverGlow(coverGlow: boolean, coverStrength: CoverStrength = settings.coverStrength): void {
   settings.coverGlow = coverGlow;
+  settings.coverStrength = coverStrength;
   save();
 }
 export function setLockFullScreen(lockFullScreen: boolean): void {

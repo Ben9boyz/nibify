@@ -42,6 +42,18 @@ function blurOf(img: HTMLImageElement): string | null {
   }
 }
 
+/** how coloured (0–1, max − min of its channels) the record's colour must be to be the room's accent too */
+const RECORD_ACCENT = 0.2;
+
+/** The room's accent follows the record's own colour (the vinyl's, palette[1]: the cover's most common colours, the
+ *  saturated counting for more) when that is clearly a colour, so the progress bar, the buttons and the playing
+ *  album's outline match the record turning in the sidebar. A grey record leaves the cover's own accent. */
+export function accentOfRecord(tone: CoverTone | null, palette: Palette): CoverTone | null {
+  if (!tone) return null;
+  const v = [1, 3, 5].map((i) => parseInt(palette[1].slice(i, i + 2), 16));
+  return (Math.max(...v) - Math.min(...v)) / 255 >= RECORD_ACCENT ? { ...tone, accent: palette[1] } : tone;
+}
+
 const cache = new Map<string, Promise<Look | null>>();
 
 export const coverPalette = (url: string): Promise<Palette | null> => coverColours(url).then((l) => l?.palette ?? null);
@@ -74,7 +86,8 @@ function read(url: string): Promise<Look | null> {
         if (!ctx) return done(null);
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
         const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
-        done({ palette: paletteFromPixels(px), tone: toneFromPixels(px), blur: blurOf(img) });
+        const palette = paletteFromPixels(px);
+        done({ palette, tone: accentOfRecord(toneFromPixels(px), palette), blur: blurOf(img) });
       } catch {
         done(null); // a tainted canvas: the host didn't allow reading it
       }

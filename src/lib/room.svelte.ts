@@ -206,6 +206,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const blur = roomSettings.room === 'record' && roomSettings.coverGlow ? (look?.blur ?? null) : null;
       if (blur) set('--nib-cover', `url("${blur}")`);
       else root.style.removeProperty('--nib-cover');
+      // (faint: a glow over the room, as it first was; nibify.css veils it more)
+      root.dataset.nibCover = roomSettings.coverStrength;
     });
   });
 
@@ -219,5 +221,6 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     paint(null);
     for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover']) root.style.removeProperty(k);
     delete root.dataset.light;
+    delete root.dataset.nibCover;
   };
 }
