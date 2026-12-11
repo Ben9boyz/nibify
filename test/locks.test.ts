@@ -58,6 +58,37 @@ describe('Intentional / Free', () => {
   });
 });
 
+describe('the start question', () => {
+  it('asks to lock the album as Intentional is turned on, and when another album starts; Not now lets it be', async () => {
+    playing();
+    render(Sidebar, { spotify, tickMs: 10 });
+    expect(screen.queryByRole('group', { name: /^Lock / })).toBeNull();
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Listening' })).getByRole('button', { name: 'Intentional' }));
+    const q = await screen.findByRole('group', { name: 'Lock Fake Album?' });
+    await fireEvent.click(within(q).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('group', { name: /^Lock / })).toBeNull();
+    // the same album isn't asked about again; another one is
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByRole('group', { name: /^Lock / })).toBeNull();
+    spotify.play(stray, 'spotify:album:moon');
+    const again = await screen.findByRole('group', { name: 'Lock Fake Album?' });
+    await fireEvent.click(within(again).getByRole('button', { name: 'Whole album' }));
+    await waitFor(() => expect(isLocked()).toBe(true));
+    expect(locks.lock?.uri).toBe('spotify:album:moon');
+    expect(screen.queryByRole('group', { name: /^Lock / })).toBeNull();
+  });
+
+  it("isn't asked in Free, nor for a playlist", async () => {
+    playing();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(locks.ask).toBeNull();
+    setMode('intentional');
+    spotify.play(stray, 'spotify:playlist:mix');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(locks.ask).toBeNull();
+  });
+});
+
 describe('a locked album', () => {
   it('comes back when something else starts on this computer, at the song and place it left', async () => {
     playing(1);

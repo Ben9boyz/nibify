@@ -17,7 +17,11 @@ export const locks = $state({
   shake: 0,
   /** what the lock just did or refused, said for a moment */
   said: '',
+  /** the start question (nibify-old's StartSheet, its lock half): in Intentional, an album started with no lock on */
+  ask: null as { uri: string; name: string } | null,
 });
+/** the album last asked about (asked once per album started; switching to Intentional asks again) */
+let asked: string | null = null;
 
 let spotify: SpotifyAdapter | null = null;
 /** the locked record's songs, in order (asked of Spotify once per lock) */
@@ -62,8 +66,14 @@ export function setMode(mode: ListenMode): boolean {
     return false;
   }
   locks.mode = mode;
+  asked = null;
+  if (mode === 'free') locks.ask = null;
+  else check();
   return true;
 }
+
+/** "Not now": the question goes until another album starts. */
+export const notNow = (): void => void (locks.ask = null);
 
 async function songsOf(uri: string): Promise<{ uri: string; ms: number }[]> {
   const album = await spotify!.album(uri);
@@ -82,6 +92,7 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   const left = msFrom(list, t.uri) - Math.min(now.positionMs, t.durationMs);
   const seconds = lockSeconds({ lock: choice, mins }, 'album', left);
   songs = list;
+  locks.ask = null;
   last = { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs };
   set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, 'album')!, uri: t.album.uri });
   say(choice === 'time' ? `${t.album.name}. Locked for ${mins} min.` : `${t.album.name}. Locked to the end.`);
@@ -127,8 +138,20 @@ function check(): void {
     if (lock.kind === 'time') say('Time is up. The lock is off, the record keeps playing.');
     return;
   }
-  if (!lock?.uri || !songs.length || busy || locks.mode !== 'intentional') return;
+  if (locks.mode !== 'intentional') return;
   const now = s.nowPlaying();
+  if (!lock) {
+    // the start question: an album, started here, from the album itself
+    const t = now.track;
+    const album = t && now.contextUri === t.album.uri && t.album.uri.startsWith('spotify:album:') && s.playingHere() ? t.album : null;
+    if (locks.ask && locks.ask.uri !== album?.uri) locks.ask = null;
+    if (album && album.uri !== asked) {
+      asked = album.uri;
+      locks.ask = { uri: album.uri, name: album.name };
+    }
+    return;
+  }
+  if (!lock.uri || !songs.length || busy) return;
   const uris = songs.map((t) => t.uri);
   const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere() }, last);
   if (h.do === 'none') {
@@ -171,6 +194,8 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     locks.mode = settings.startMode;
     locks.shake = 0;
     locks.said = '';
+    locks.ask = null;
+    asked = null;
     songs = [];
     last = null;
     busy = false;

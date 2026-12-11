@@ -23,7 +23,7 @@
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
-  import { locks, lockNow, lockedStep, setMode } from '../lib/lock.svelte';
+  import { locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -211,6 +211,16 @@
             player.refresh();
           }} />
       </span>
+      {#if locks.ask && !locked}
+        <span class="ask" role="group" aria-label="Lock {locks.ask.name}?">
+          <span class="ask-q"><Icon name="lock" size={13} /> Lock <b>{locks.ask.name}</b>?</span>
+          <span class="ask-a">
+            <button type="button" class="pri" onclick={() => void lockNow('album')}>Whole album</button>
+            {#each MINUTES as m (m)}<button type="button" onclick={() => void lockNow('time', m)}>{m === 60 ? '1 hour' : `${m} min`}</button>{/each}
+            <button type="button" onclick={notNow}>Not now</button>
+          </span>
+        </span>
+      {/if}
       <span class="pk-mode">
         <span class="modes" role="group" aria-label="Listening">
           <button type="button" aria-pressed={locks.mode === 'intentional'} onclick={() => setMode('intentional')}>Intentional</button>
@@ -535,6 +545,41 @@
     border-radius: 50%;
     background: var(--nib-ink);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  }
+  /* the start question */
+  .ask {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--nib-brass);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--nib-brass) 10%, transparent);
+    font-size: 13px;
+  }
+  .ask-q {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--nib-ink);
+  }
+  .ask-a {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ask-a button {
+    border: 1px solid var(--nib-line);
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font: 600 12px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .ask-a .pri {
+    border-color: var(--nib-brass);
+    background: color-mix(in srgb, var(--nib-brass) 22%, transparent);
   }
   /* Intentional / Free, and the lock chip (#7) */
   .pk-mode {
