@@ -192,7 +192,9 @@ body.nibify .Root__top-bar {
 body.nibify .Root__globalNav,
 body.nibify .Root__globalNav *,
 body.nibify .Root__top-bar,
-body.nibify .Root__top-bar * {
+body.nibify .Root__top-bar *,
+body.nibify.nib-bar .Root__now-playing-bar,
+body.nibify.nib-bar .Root__now-playing-bar * {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -243,8 +245,8 @@ body.nibify .acc-page .acc-schip.is-on {
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own
    buttons, the Now Playing toggle among them, still work when Nibify clicks them.) */
-body.nibify .Root__now-playing-bar,
-body.nibify footer[data-testid="now-playing-bar"] {
+body.nibify:not(.nib-bar) .Root__now-playing-bar,
+body.nibify:not(.nib-bar) footer[data-testid="now-playing-bar"] {
   display: none !important;
 }
 
@@ -259,11 +261,11 @@ body.nibify .Root__top-container {
 
 /* The right panel: the Nibify sidebar lies over Spotify's Now Playing panel, which stays mounted
    underneath (invisible, untouchable) so its Canvas video keeps playing for the 3D TV corner. */
-body.nibify .Root__right-sidebar {
+body.nibify:not(.nib-bar) .Root__right-sidebar {
   position: relative !important;
   min-width: 300px;
 }
-body.nibify .Root__right-sidebar > :not(#nibify-sidebar) {
+body.nibify:not(.nib-bar) .Root__right-sidebar > :not(#nibify-sidebar) {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -333,4 +335,28 @@ body.nibify .acc-page .acc-cover .acc-play {
   body.nibify .acc-page .acc-card {
     transition: none;
   }
+}
+
+/* Tune the room → Player → Spotify's bottom bar (src/playerMode.svelte.ts): Spotify's own bar and right panel are
+   back, the bar in the room's colours, and nibify's record turns where the album art was. The art stays underneath,
+   see-through, so it's still Spotify's own button. */
+body.nibify.nib-bar .Root__now-playing-bar,
+body.nibify.nib-bar footer[data-testid='now-playing-bar'] {
+  background: transparent !important;
+  color: var(--nib-ink);
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
+  position: relative;
+  overflow: visible !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art) {
+  opacity: 0 !important;
+}
+body.nibify.nib-bar .nib-bar-record-host {
+  position: absolute;
+  inset: -2px;
+  pointer-events: none;
 }

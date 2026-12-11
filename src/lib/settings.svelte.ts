@@ -1,13 +1,16 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
-// and whether it's held light or dark (Tune the room, #6), and the view last used, 2D or 3D (#5).
+// and whether it's held light or dark (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
+// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it.
 import type { View } from '../home';
 
 export type RoomFollows = 'record' | 'clock';
 export type RoomScheme = 'auto' | 'light' | 'dark';
+export type PlayerPlace = 'sidebar' | 'bar';
 export interface Settings {
   room: RoomFollows;
   scheme: RoomScheme;
   view: View;
+  player: PlayerPlace;
 }
 
 const KEY = 'nibify:settings';
@@ -23,6 +26,7 @@ export function loadSettings(): Settings {
     room: saved.room === 'clock' ? 'clock' : 'record',
     scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
     view: saved.view === '3d' ? '3d' : '2d',
+    player: saved.player === 'bar' ? 'bar' : 'sidebar',
   };
 }
 
@@ -47,5 +51,9 @@ export function setRoomScheme(scheme: RoomScheme): void {
 export function setView(view: View): void {
   if (settings.view === view) return;
   settings.view = view;
+  save();
+}
+export function setPlayer(player: PlayerPlace): void {
+  settings.player = player;
   save();
 }

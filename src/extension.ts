@@ -7,7 +7,7 @@ import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
 import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
-import { keepInRightPanel } from './spotify/panel';
+import { startPlayerMode } from './playerMode.svelte';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
 
 function whenReady(start: () => void) {
@@ -43,5 +43,6 @@ whenReady(() => {
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });
-  keepInRightPanel(host, { open: () => spotify.showNowPlayingPanel() });
+  // the sidebar over Spotify's right panel, or Spotify's bottom bar with the record in it (Tune the room → Player)
+  startPlayerMode(spotify, { sidebar: host, openPanel: () => spotify.showNowPlayingPanel() });
 });
