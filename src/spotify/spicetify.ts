@@ -364,5 +364,20 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       }
       document.querySelector<HTMLButtonElement>('button[data-testid="control-button-npv"]')?.click();
     },
+
+    stored(key) {
+      try {
+        return Spicetify.LocalStorage?.get(key) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    store(key, value) {
+      try {
+        Spicetify.LocalStorage?.set(key, value);
+      } catch {
+        // (no storage: it just won't be remembered)
+      }
+    },
   };
 }

@@ -473,3 +473,21 @@ body.nibify.nib-bar .nib-bar-record-host {
 :root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-cover {
   margin-bottom: 0;
 }
+
+/* Settings: the one ⚙ (src/settingsButton.ts), in Spotify's top bar by the profile. The 2D view's ⚙ and the shelf's
+   settings chip are hidden, not removed: "Everything else" in Settings clicks them to open their own panels. */
+#nibify-settings {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+}
+#nibify-settings.floating {
+  position: fixed;
+  top: 12px;
+  right: 120px;
+  z-index: 1000;
+}
+body.nibify .acc-subnav-end > .acc-icon-btn:last-child,
+body.nibify .cds-head .cds-chip[aria-expanded]:not([aria-haspopup]) {
+  display: none !important;
+}

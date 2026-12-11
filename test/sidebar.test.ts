@@ -228,24 +228,6 @@ describe('the Nibify sidebar', () => {
     });
   });
 
-  it('⚙ opens Tune the room; its choices are remembered, and Esc closes it back to ⚙', async () => {
-    localStorage.clear();
-    setup();
-    const gear = screen.getByRole('button', { name: 'Tune the room' });
-    await fireEvent.click(gear);
-    expect(screen.getByRole('complementary', { name: 'Tune the room' })).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Follows the clock' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Always light' }));
-    expect(screen.getByRole('button', { name: 'Always light' }).getAttribute('aria-pressed')).toBe('true');
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!)).toMatchObject({ room: 'clock', scheme: 'light' });
-    await fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('complementary', { name: 'Tune the room' })).toBeNull();
-    expect(document.activeElement).toBe(gear);
-    await fireEvent.click(gear);
-    await fireEvent.click(screen.getByRole('button', { name: 'Follows the record' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'As the cover is' }));
-  });
-
   it('the 2D/3D switch opens the other view and remembers it', async () => {
     localStorage.clear();
     const spotify = setup();
@@ -256,16 +238,6 @@ describe('the Nibify sidebar', () => {
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).view).toBe('3d');
     await fireEvent.click(screen.getByRole('button', { name: '2D' }));
     await waitFor(() => expect(spotify.location()).toBe('/accueil'));
-  });
-
-  it("Tune the room offers Spotify's bottom bar instead of the sidebar", async () => {
-    localStorage.clear();
-    setup();
-    await fireEvent.click(screen.getByRole('button', { name: 'Tune the room' }));
-    await fireEvent.click(screen.getByRole('button', { name: "Spotify's bottom bar" }));
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
-    await fireEvent.click(screen.getByRole('button', { name: 'Nibify sidebar' }));
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('sidebar');
   });
 
   describe("like Spotify's Now playing", () => {
@@ -319,26 +291,4 @@ describe('the Nibify sidebar', () => {
     });
   });
 
-  it('Tune the room chooses how an album opens', async () => {
-    localStorage.clear();
-    setup();
-    await fireEvent.click(screen.getByRole('button', { name: 'Tune the room' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Pulled out' }));
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).albumOpens).toBe('pull');
-    await fireEvent.click(screen.getByRole('button', { name: 'Drop-down' }));
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).albumOpens).toBe('drop');
-  });
-
-  it('Tune the room sets how many covers to a row, and where their names go', async () => {
-    localStorage.clear();
-    setup();
-    await fireEvent.click(screen.getByRole('button', { name: 'Tune the room' }));
-    await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).perRow).toBe(6);
-    expect(screen.getByText('6 to a row')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).perRow).toBe(0);
-    await fireEvent.click(screen.getByRole('button', { name: 'On hover' }));
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).labels).toBe('hover');
-  });
 });

@@ -9,3 +9,4 @@ The 3D view stays as untouched as possible. Each change is marked `nibify:` in t
 | #5 | `src/extension.js` | Removed the player bar's spinning disc: the `cds-disc` and `cds-playing` body classes and their play/pause listeners, and the click on the disc that opened its jewel case on the shelf. Nibify hides the player bar, and its sidebar shows the record. |
 | #5 | `src/extension.css` | Removed the disc's styles (`body.cds-disc …`, `@keyframes cds-spin`). |
 | #5 | `src/app.jsx` | Removed the settings toggle for the disc, which no longer does anything. The `discCover` setting itself stays and is ignored. |
+| settings | (none) | The shelf's settings chip is hidden by Nibify's theme (`.cds-head .cds-chip[aria-expanded]:not([aria-haspopup])`). Its settings are in Nibify's one ⚙ (`src/lib/views.ts`), written to `cd-shelf:settings` with the `cd-shelf:settings` event as its own panel does; "Everything else" clicks the hidden chip. |

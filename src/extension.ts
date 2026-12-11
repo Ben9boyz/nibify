@@ -9,6 +9,7 @@ import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { startPlayerMode } from './playerMode.svelte';
+import { startSettingsButton } from './settingsButton';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
 
 function whenReady(start: () => void) {
@@ -48,4 +49,6 @@ whenReady(() => {
   mount(Sidebar, { target: host, props: { spotify } });
   // the sidebar over Spotify's right panel, or Spotify's bottom bar with the record in it (Tune the room → Player)
   startPlayerMode(spotify, { sidebar: host, openPanel: () => spotify.showNowPlayingPanel() });
+  // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
+  startSettingsButton(spotify);
 });

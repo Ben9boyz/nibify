@@ -17,3 +17,23 @@ export function keepInside(host: HTMLElement, find: () => Element | null, { firs
     host.remove();
   };
 }
+
+/** Keeps `host` just before the element `find` gives; while there is none, in `fallback` (and calls `placed`). */
+export function keepBefore(
+  host: HTMLElement,
+  find: () => Element | null,
+  { fallback = document.body, everyMs = 500, placed = (_found: boolean) => {} } = {},
+): Unsubscribe {
+  const check = () => {
+    const spot = find();
+    if (spot && host.nextElementSibling !== spot) spot.before(host);
+    else if (!spot && host.parentElement !== fallback) fallback.appendChild(host);
+    placed(!!spot);
+  };
+  check();
+  const timer = setInterval(check, everyMs);
+  return () => {
+    clearInterval(timer);
+    host.remove();
+  };
+}
