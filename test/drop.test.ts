@@ -120,6 +120,22 @@ describe('the drop-down', () => {
     expect(screen.getByRole('button', { name: 'Play playlist' })).toBeTruthy();
   });
 
+  it("opens from a playlist tile too (the My playlists tab's own covers)", async () => {
+    document.body.innerHTML = `<div class="acc-tiles" style="grid-template-columns: 100px 100px">
+      <div class="acc-tile" data-uri="spotify:playlist:p" tabindex="0" title="Road Trip — Ben · 3 plays"><div class="acc-tile-img"><img src="pic:p"><button class="acc-tile-play">▶</button></div><div class="acc-tile-name">Road Trip</div></div>
+      <div class="acc-tile" data-uri="spotify:playlist:q" tabindex="0"><div class="acc-tile-img"></div><div class="acc-tile-name">Other</div></div>
+    </div>`;
+    const spotify = createFakeSpotify({ playlists: [{ uri: 'spotify:playlist:p', name: '', songs: [fakeTrack('Highway')] }] });
+    stop = startDrops(spotify);
+    await fireEvent.click(document.querySelector<HTMLElement>('.acc-tile-play')!);
+    expect(drop()).toBeNull(); // (▶ still just plays)
+    await fireEvent.click(document.querySelector<HTMLElement>('[data-uri="spotify:playlist:p"]')!);
+    expect(spotify.location()).not.toContain('playlist');
+    expect(drop()!.style.gridRow).toBe('2');
+    await screen.findByText('Highway');
+    expect(screen.getByRole('heading', { name: 'Road Trip' })).toBeTruthy(); // the tile's own name, not its tooltip
+  });
+
   it('shows all of a 500-song playlist, row by row so it scrolls in order', async () => {
     page();
     const songs = Array.from({ length: 500 }, (_, i) => fakeTrack(`Song ${i + 1}`));

@@ -1,4 +1,4 @@
-// The 2D view's album cards, dressed as nibify's records on a table (#8). The cards are compact's (vendored
+// The 2D view's album cards (and the My playlists tab's tiles), dressed as nibify's records on a table (#8). The cards are compact's (vendored
 // accueil); it marks each with its album's uri (data-uri), and this, from outside React, gives each its tilt and
 // marks the playing one. The look is nibify.css's: each lies at its own small angle, overlapping its neighbours a
 // little; the hovered, focused or playing one straightens and lifts, and the playing one wears the room's accent.
@@ -24,7 +24,7 @@ export interface DressedCards {
 export function dressCards({ playing }: { playing: () => (string | null | undefined)[] }): DressedCards {
   const dress = (root: ParentNode) => {
     const now = new Set(playing().filter(Boolean));
-    for (const card of root.querySelectorAll<HTMLElement>('.acc-card[data-uri]')) {
+    for (const card of root.querySelectorAll<HTMLElement>('.acc-card[data-uri], .acc-tile[data-uri]')) {
       const uri = card.dataset.uri!;
       if (!card.style.getPropertyValue('--nib-tilt')) card.style.setProperty('--nib-tilt', `${tiltFor(uri)}deg`);
       card.classList.toggle('nib-playing', now.has(uri));

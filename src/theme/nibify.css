@@ -294,37 +294,37 @@ body.nibify.nib-fade .Root__main-view {
 body.nibify .acc-page .acc-grid {
   column-gap: 0;
 }
-body.nibify .acc-page .acc-card {
+body.nibify .acc-page :is(.acc-card, .acc-tile) {
   position: relative;
   margin-inline: -4px;
   background: none !important;
   transform: rotate(var(--nib-tilt, 0deg));
   transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
 }
-body.nibify .acc-page .acc-card:hover,
-body.nibify .acc-page .acc-card:focus-visible,
-body.nibify .acc-page .acc-card.nib-playing,
-body.nibify .acc-page .acc-card[aria-expanded='true'] {
+body.nibify .acc-page :is(.acc-card, .acc-tile):hover,
+body.nibify .acc-page :is(.acc-card, .acc-tile):focus-visible,
+body.nibify .acc-page :is(.acc-card, .acc-tile).nib-playing,
+body.nibify .acc-page :is(.acc-card, .acc-tile)[aria-expanded='true'] {
   z-index: 2;
   transform: rotate(0deg) translateY(-6px);
 }
-body.nibify .acc-page .acc-card:focus-visible {
+body.nibify .acc-page :is(.acc-card, .acc-tile):focus-visible {
   outline: 2px solid var(--nib-brass);
   outline-offset: 2px;
   border-radius: 8px;
 }
-body.nibify .acc-page .acc-cover {
+body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
   transition: box-shadow 260ms;
 }
-body.nibify .acc-page .acc-card:hover .acc-cover {
+body.nibify .acc-page :is(.acc-card, .acc-tile):hover :is(.acc-cover, .acc-tile-img) {
   box-shadow: 0 18px 30px -10px color-mix(in srgb, var(--nib-shade) 55%, transparent);
 }
-body.nibify .acc-page .acc-card.nib-playing .acc-cover {
+body.nibify .acc-page :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
   box-shadow:
     0 0 0 3px var(--nib-brass),
     0 16px 34px -8px color-mix(in srgb, var(--nib-brass) 55%, transparent);
 }
-body.nibify .acc-page .acc-card.nib-playing .acc-name {
+body.nibify .acc-page :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
   color: var(--nib-brass);
 }
 /* ▶ at the bottom right of the cover, rising into place under the hand, as Spotify's own */
@@ -332,7 +332,7 @@ body.nibify .acc-page .acc-cover .acc-play {
   inset: auto 8px 8px auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify .acc-page .acc-card {
+  body.nibify .acc-page :is(.acc-card, .acc-tile) {
     transition: none;
   }
 }
@@ -417,12 +417,12 @@ body.nibify.nib-bar .nib-bar-record-host {
 }
 
 /* Tune the room → 2D covers (src/twod/look.svelte.ts): so many covers to a row, however wide the window */
-:root[data-nib-per-row] body.nibify .acc-page .acc-grid {
+:root[data-nib-per-row] body.nibify .acc-page :is(.acc-grid, .acc-tiles) {
   grid-template-columns: repeat(var(--nib-per-row), minmax(0, 1fr)) !important;
 }
 /* … and their names only on hover (or keyboard focus): they rise in over the cover's foot on a soft shade, leaving
    room for ▶ at the right */
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-cover::after {
+:root[data-nib-labels='hover'] body.nibify .acc-page :is(.acc-card .acc-cover, .acc-tile .acc-tile-img)::after {
   content: '';
   position: absolute;
   inset: 45% 0 0;
@@ -431,7 +431,7 @@ body.nibify.nib-bar .nib-bar-record-host {
   transition: opacity 200ms;
   pointer-events: none;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card :is(.acc-name, .acc-sub) {
+:root[data-nib-labels='hover'] body.nibify .acc-page :is(.acc-card, .acc-tile) :is(.acc-name, .acc-sub, .acc-tile-name) {
   /* fixed colour: text over a cover, on its shade */
   position: absolute;
   left: 20px;
@@ -450,13 +450,23 @@ body.nibify.nib-bar .nib-bar-record-host {
 :root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-name {
   bottom: 38px;
 }
+/* (a tile has no padding and only its name, which may take two lines) */
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-tile {
+  position: relative;
+}
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-tile .acc-tile-name {
+  left: 8px;
+  right: 46px;
+  bottom: 8px;
+}
 :root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-sub {
   bottom: 20px;
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
 :root[data-nib-labels='hover'] body.nibify .acc-page .acc-card:is(:hover, :focus-visible) .acc-cover::after,
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card:is(:hover, :focus-visible) :is(.acc-name, .acc-sub) {
+:root[data-nib-labels='hover'] body.nibify .acc-page .acc-tile:is(:hover, :focus-visible) .acc-tile-img::after,
+:root[data-nib-labels='hover'] body.nibify .acc-page :is(.acc-card, .acc-tile):is(:hover, :focus-visible) :is(.acc-name, .acc-sub, .acc-tile-name) {
   opacity: 1;
   transform: none;
 }

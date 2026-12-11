@@ -38,7 +38,7 @@ function target(): Box {
 
 /** where it starts: the card's cover */
 function slot(card: HTMLElement): Box {
-  const r = (card.querySelector<HTMLElement>('.acc-cover') ?? card).getBoundingClientRect();
+  const r = (card.querySelector<HTMLElement>('.acc-cover, .acc-tile-img') ?? card).getBoundingClientRect();
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
@@ -59,7 +59,7 @@ function frames(from: Box, to: Box): Keyframe[] {
 
 export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: { name: string; coverUrl: string | null }; onclose: () => void }): Pulled {
   const { spotify, card, uri, shown, onclose } = opts;
-  const cover = card.querySelector<HTMLElement>('.acc-cover');
+  const cover = card.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
 
   const box = document.createElement('div');
   box.className = 'nib-pull';
