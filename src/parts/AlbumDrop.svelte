@@ -5,7 +5,7 @@
   one marked. Play album, play from a song, open the album's page, ×. A notch points up at the card it came from.
 -->
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
@@ -14,7 +14,7 @@
   import Icon from './Icon.svelte';
   import Sleeve from './Sleeve.svelte';
 
-  let { spotify, uri, onclose }: { spotify: SpotifyAdapter; uri: string; onclose: () => void } = $props();
+  let { spotify, uri, onclose, onready }: { spotify: SpotifyAdapter; uri: string; onclose: () => void; onready?: () => void } = $props();
 
   // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
   const player = createPlayer(spotify, 700);
@@ -25,7 +25,11 @@
   $effect(() => {
     let current = true;
     spotify.album(uri).then(
-      (a) => current && (album = a),
+      (a) => {
+        if (!current) return;
+        album = a;
+        void tick().then(() => onready?.());
+      },
       () => current && (failed = true),
     );
     return () => {
@@ -103,6 +107,9 @@
     font: 14px/1.45 'Manrope', system-ui, sans-serif;
     animation: unfold 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
     transform-origin: var(--nib-notch, 50%) top;
+    /* in a small window, no taller than the view (src/twod/drop.ts): the songs scroll inside */
+    max-height: calc(var(--nib-drop-max, 100000px) - 32px);
+    box-sizing: border-box;
   }
   /* the notch, pointing up at the card */
   .drop::before {
@@ -150,6 +157,9 @@
   }
   .body {
     min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
   header {
     margin-bottom: 14px;
@@ -193,6 +203,9 @@
   }
   /* the songs flow down in columns, iTunes-style; a disc never splits across a column where it can help it */
   .songs {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     columns: 2 260px;
     column-gap: 28px;
     column-rule: 1px solid var(--nib-line);

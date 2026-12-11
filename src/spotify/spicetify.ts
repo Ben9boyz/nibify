@@ -174,33 +174,79 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (typeof connect?.transferPlayback === 'function') return void (await connect.transferPlayback(id, {}));
       await web('put', '/me/player', { device_ids: [id] });
     },
-    // #9. Spotify's Web API through CosmosAsync: an album with its songs' disc and number, page by page (50 a page).
+    // #9. An album with its songs' disc and number. First Spotify's own GraphQL (getAlbum, as the 2D view reads
+    // everything), then the Web API through CosmosAsync, which Spotify may refuse; an empty answer is a failure.
     async album(uri): Promise<Album> {
-      const a = await web('get', `/albums/${uri.split(':').pop()}`);
-      let items: any[] = a?.tracks?.items ?? [];
-      for (let next = a?.tracks?.next; next; ) {
-        const page = await Spicetify.CosmosAsync.get(next);
-        items = items.concat(page?.items ?? []);
-        next = page?.next;
-      }
-      const coverUrl = coverHttps(a?.images?.[0]?.url);
-      const artists = (x: any): Artist[] => (x?.artists ?? []).map((r: any) => ({ name: r.name, uri: r.uri }));
-      return {
-        uri,
-        name: a?.name ?? '',
-        artists: artists(a),
-        coverUrl,
-        songs: items.map((t: any, i: number) => ({
-          uri: t.uri,
-          name: t.name ?? '',
-          artists: artists(t),
-          album: { name: a?.name ?? '', uri },
-          durationMs: t.duration_ms ?? 0,
+      const viaGraphQL = async (): Promise<Album | null> => {
+        const G = Spicetify.GraphQL;
+        if (!G?.Definitions?.getAlbum) return null;
+        const locale = safe(() => Spicetify.Locale?.getLocale?.(), 'en');
+        let a: any = null;
+        let items: any[] = [];
+        for (let offset = 0; ; offset += 50) {
+          const res = await G.Request(G.Definitions.getAlbum, { uri, locale, offset, limit: 50 });
+          a = res?.data?.albumUnion;
+          const page = a?.tracksV2 ?? a?.tracks;
+          items = items.concat(page?.items ?? []);
+          if (!page?.items?.length || items.length >= (page.totalCount ?? 0)) break;
+        }
+        if (!a || !items.length) return null;
+        // (a song that doesn't say its disc: from the album's discs, in order, by how many songs each holds)
+        const discOf: number[] = [];
+        for (const d of a.discs?.items ?? []) for (let i = 0; i < (d.tracks?.totalCount ?? 0); i++) discOf.push(d.number ?? 1);
+        const coverUrl = coverHttps([...(a.coverArt?.sources ?? [])].sort((x: any, y: any) => (y.width ?? 0) - (x.width ?? 0))[0]?.url);
+        const artists = (x: any): Artist[] => (x?.artists?.items ?? []).map((r: any) => ({ name: r.profile?.name ?? '', uri: r.uri }));
+        return {
+          uri,
+          name: a.name ?? '',
+          artists: artists(a),
           coverUrl,
-          disc: t.disc_number ?? 1,
-          n: t.track_number ?? i + 1,
-        })),
+          songs: items.map((it: any, i: number) => {
+            const t = it.track ?? it;
+            return {
+              uri: t.uri,
+              name: t.name ?? '',
+              artists: artists(t),
+              album: { name: a.name ?? '', uri },
+              durationMs: t.duration?.totalMilliseconds ?? 0,
+              coverUrl,
+              disc: t.discNumber ?? discOf[i] ?? 1,
+              n: t.trackNumber ?? i + 1,
+            };
+          }),
+        };
       };
+      const viaWebApi = async (): Promise<Album | null> => {
+        const a = await web('get', `/albums/${uri.split(':').pop()}`);
+        let items: any[] = a?.tracks?.items ?? [];
+        for (let next = a?.tracks?.next; next; ) {
+          const page = await Spicetify.CosmosAsync.get(next);
+          items = items.concat(page?.items ?? []);
+          next = page?.next;
+        }
+        if (!items.length) return null;
+        const coverUrl = coverHttps(a?.images?.[0]?.url);
+        const artists = (x: any): Artist[] => (x?.artists ?? []).map((r: any) => ({ name: r.name, uri: r.uri }));
+        return {
+          uri,
+          name: a?.name ?? '',
+          artists: artists(a),
+          coverUrl,
+          songs: items.map((t: any, i: number) => ({
+            uri: t.uri,
+            name: t.name ?? '',
+            artists: artists(t),
+            album: { name: a?.name ?? '', uri },
+            durationMs: t.duration_ms ?? 0,
+            coverUrl,
+            disc: t.disc_number ?? 1,
+            n: t.track_number ?? i + 1,
+          })),
+        };
+      };
+      const album = (await viaGraphQL().catch(() => null)) ?? (await viaWebApi().catch(() => null));
+      if (!album) throw new Error(`Spotify gave no songs for ${uri}`);
+      return album;
     },
     // (unverified on real Spotify: Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album
     // at a song)

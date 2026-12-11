@@ -1,8 +1,24 @@
 // #9: clicking an album card in the 2D view opens an iTunes-style drop-down under that card's row.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { columnsOf, dropRow, startDrops } from '../src/twod/drop';
+import { columnsOf, dropRow, fitDrop, startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 import type { Album } from '../src/spotify/adapter';
+
+describe('fitting the drop-down in a small window', () => {
+  const view = { top: 0, height: 600 };
+  it('leaves the page alone when it already fits', () => {
+    expect(fitDrop({ top: 100, height: 300 }, view).scroll).toBe(0);
+  });
+  it('scrolls just far enough to show all of it', () => {
+    expect(fitDrop({ top: 400, height: 300 }, view)).toEqual({ scroll: 116, maxHeight: 568 });
+  });
+  it('a tall one takes the whole view, its top just under the top, and scrolls inside', () => {
+    expect(fitDrop({ top: 500, height: 2000 }, view)).toEqual({ scroll: 484, maxHeight: 568 });
+  });
+  it('never gets too short to use, even in a tiny window', () => {
+    expect(fitDrop({ top: 50, height: 900 }, { top: 0, height: 200 }).maxHeight).toBe(240);
+  });
+});
 
 describe('where the drop-down goes', () => {
   it.each([
@@ -142,5 +158,28 @@ describe('the drop-down', () => {
     g.style.gridTemplateColumns = '100px 100px 100px 100px';
     window.dispatchEvent(new Event('resize'));
     expect(drop()!.style.gridRow).toBe('2');
+  });
+
+  it('scrolls the page to fit it, and back to where it was when it closes', async () => {
+    page();
+    const scroller = document.createElement('div');
+    scroller.style.overflowY = 'auto';
+    const grid = document.querySelector('.acc-grid')!;
+    document.body.appendChild(scroller);
+    scroller.appendChild(grid);
+    scroller.scrollTop = 120;
+    const rect = (top: number, height: number) => ({ top, height, bottom: top + height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON() {} }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return this === scroller ? rect(0, 600) : this.classList.contains('nib-drop') ? rect(620 - scroller.scrollTop, 400) : rect(0, 0);
+    });
+    begin();
+    await fireEvent.click(card('spotify:album:double'));
+    await screen.findByText('Disc 2');
+    await new Promise((r) => setTimeout(r, 40));
+    expect(scroller.scrollTop).toBe(120 + 316);
+    expect(drop()!.style.getPropertyValue('--nib-drop-max')).toBe('568px');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(scroller.scrollTop).toBe(120);
+    spy.mockRestore();
   });
 });

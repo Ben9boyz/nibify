@@ -70,7 +70,8 @@ describe('the Player setting', () => {
     expect(document.body.classList.contains('nib-bar')).toBe(true);
     expect(sidebar.isConnected).toBe(false); // Spotify's own right panel
     const record = document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record');
-    expect(record?.querySelector('.vinyl.on')).toBeTruthy();
+    expect(record?.querySelector('.vinyl.on')).toBeTruthy(); // turning
+    expect(record?.querySelector('.jacket')).toBeTruthy(); // in its sleeve, the album art in front
     expect(document.querySelector('.main-nowPlayingBar-extraControls .nib-bar-tools [aria-label="Tune the room"]')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
   });
