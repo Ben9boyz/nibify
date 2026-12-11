@@ -203,3 +203,21 @@ describe('a forced light or dark room stays readable on any cover', () => {
     expect(roomFor(null, 'auto')).toBeNull();
   });
 });
+
+describe("a page in its own cover's room", () => {
+  it('wears its own cover, blurred, as its background, unless Tune the room says none', async () => {
+    const { ownRoom, paintOwn, roomSettings } = await import('../src/lib/room.svelte');
+    const read = async () => ({ tone: { main: '#f0d0dc', accent: '#d04070', light: 0.8 }, palette: null, blur: 'data:image/webp;base64,AAA' });
+    const own = (await ownRoom('pic:drive', read))!;
+    expect(own.vars['--nib-page-cover']).toBe('url("data:image/webp;base64,AAA")');
+    const page = document.createElement('div');
+    paintOwn(page, own);
+    expect(page.style.getPropertyValue('--nib-page-cover')).toContain('data:image');
+    paintOwn(page, null);
+    expect(page.style.getPropertyValue('--nib-page-cover')).toBe('');
+    const was = roomSettings.coverGlow;
+    roomSettings.coverGlow = false;
+    expect((await ownRoom('pic:drive', read))!.vars['--nib-page-cover']).toBeUndefined();
+    roomSettings.coverGlow = was;
+  });
+});

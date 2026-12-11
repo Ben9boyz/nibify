@@ -163,4 +163,19 @@ describe('a cover drawn in thin strokes', () => {
     // pink-red, not grey
     expect(r! - Math.max(g!, b!)).toBeGreaterThan(60);
   });
+
+  it('takes the colour drawn all over it, not a small patch of a stronger one (Beatopia: its pink, not its red)', async () => {
+    const { toneFromPixels, groundFor } = await import('../src/lib/ground');
+    const parts: [number[], number][] = [[[245, 242, 238], 440], [[120, 110, 100], 20],
+      ...[[236, 160, 190], [220, 130, 175], [250, 175, 205], [215, 115, 165], [240, 150, 195], [228, 140, 185]].map((c) => [c, 8] as [number[], number]),
+      [[190, 20, 30], 20]];
+    const px: number[] = [];
+    for (const [c, k] of parts) for (let i = 0; i < k; i++) px.push(c[0]!, c[1]!, c[2]!, 255);
+    const tone = toneFromPixels(new Uint8ClampedArray(px))!;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(tone.accent.slice(i, i + 2), 16));
+    // pink: blue well above green (a red has neither)
+    expect(b! - g!).toBeGreaterThan(30);
+    expect(r! - g!).toBeGreaterThan(50);
+    expect(groundFor(tone)!.accent).toBeTruthy();
+  });
 });

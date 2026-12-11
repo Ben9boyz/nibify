@@ -52,8 +52,10 @@ export interface Ground {
 /** a cover is a light one when it is this light overall */
 const LIGHT_COVER = 0.6
 /** a shade this coloured (chroma) counts toward its hue's part of a cover; shades within SAME_HUE degrees are one colour */
-const COLOURED = 0.1
-const SAME_HUE = 25
+const COLOURED = 0.15
+const SAME_HUE = 15
+/** a colour covering less of a cover than this is a speck */
+const MIN_SHARE = 0.02
 /** the record's glow's strength over a record's room */
 const AMB = 0.06
 
@@ -121,17 +123,30 @@ export function toneFromPixels(data: Uint8ClampedArray): CoverTone | null {
   if (!n) return null
   const colours = [...buckets.values()].map((bk) => ({ c: bk.sum.map((v) => v / bk.n) as RGB, n: bk.n }))
   const main = colours.reduce((a, b) => (b.n > a.n ? b : a)).c
-  // the liveliest colour that covers a fair part of it (a speck doesn't count), neither near-black nor near-white. A
-  // coloured shade's part is all its hue's shades together (nibify): a cover drawn in thin strokes (Beatopia's pinks)
-  // has its colour in many close shades, none of them a fair part alone
-  const seen = colours.map(({ c: rgb, n: k }) => ({ rgb, k, ...hcl(rgb) })).filter((x) => x.l > 0.1 && x.l < 0.92)
+  // the cover's colour: of its colours, the one with the most of it and the most saturated together (a speck doesn't
+  // count, nor greys, near-black or near-white). A colour is all its close shades together (nibify): a cover drawn in
+  // thin strokes (Beatopia's pinks) has its colour in many shades, none a fair part alone; and a small patch of a
+  // stronger colour (its red) doesn't outweigh the colour drawn all over it
+  const coloured = colours
+    .map(({ c: rgb, n: k }) => ({ rgb, k, ...hcl(rgb) }))
+    .filter((x) => x.l > 0.1 && x.l < 0.92 && x.c >= COLOURED)
   const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
-  const partOf = (x: (typeof seen)[number]) =>
-    x.c < COLOURED ? x.k : seen.filter((y) => y.c >= COLOURED && hueGap(x.h, y.h) <= SAME_HUE).reduce((sum, y) => sum + y.k, 0)
-  const lively = seen
-    .map((x) => ({ score: x.c * Math.min(1, (partOf(x) / n) * 12), at: x }))
-    .reduce<{ score: number; at: (typeof seen)[number] | null }>((a, b) => (b.score > a.score ? b : a), { score: 0, at: null })
-  return { main: hex(main), accent: lively.score >= 0.12 && lively.at ? hex(lively.at.rgb) : hex(main), light: light / n }
+  let best: { score: number; rgb: RGB } | null = null
+  for (const x of coloured) {
+    const group = coloured.filter((y) => hueGap(x.h, y.h) <= SAME_HUE)
+    const part = group.reduce((sum, y) => sum + y.k, 0)
+    const share = part / n
+    const strength = group.reduce((sum, y) => sum + y.c * y.k, 0) / part
+    // (lively enough to be the room's colour at all, as before: strong, or a fair part of it)
+    if (share < MIN_SHARE || strength * Math.min(1, share * 12) < 0.12) continue
+    // (how much of the cover it is, times how saturated: a washed-out colour comes last, however much of it there is)
+    const score = share * strength
+    if (best && score <= best.score) continue
+    // (its shades mixed, the stronger ones counting more)
+    const rgb = [0, 1, 2].map((i) => group.reduce((sum, y) => sum + y.rgb[i]! * y.c * y.k, 0) / (strength * part)) as RGB
+    best = { score, rgb }
+  }
+  return { main: hex(main), accent: best ? hex(best.rgb) : hex(main), light: light / n }
 }
 
 /** the lightness, from `from` toward `dir` (+1 lighter, −1 darker), at which hue `h` and chroma `c` reads on every

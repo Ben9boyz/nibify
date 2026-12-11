@@ -71,7 +71,8 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
  *  cover, held light or dark as Tune the room says. Set on an element, they colour only what's in it. Null: no cover
  *  colours to be read. */
 export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverColours): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
-  const tone = (await read(image).catch(() => null))?.tone ?? null;
+  const look = await read(image).catch(() => null);
+  const tone = look?.tone ?? null;
   const g = tone && roomFor(tone, roomSettings.scheme);
   const dark = tone && roomFor(tone, 'dark');
   if (!g || !dark) return null;
@@ -82,6 +83,8 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   vars['--nib-sleeve-ground'] = g.scheme === 'light' ? g.ground : dark.ground;
   // fixed colour: white ink on the dark sleeve, as Spotify's pages are made for
   vars['--nib-sleeve-ink'] = g.scheme === 'light' ? g.ink : 'white';
+  // its own cover, blurred, as the page's background (nibify.css), as the playing one is the room's
+  if (look?.blur && roomSettings.coverGlow) vars['--nib-page-cover'] = `url("${look.blur}")`;
   return { scheme: g.scheme, vars };
 }
 
@@ -97,7 +100,7 @@ export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars:
   el.style.colorScheme = own.scheme;
   el.dataset.nibPage = own.scheme;
 }
-const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink'];
+const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover'];
 
 const CLOCK = ['--nib-bg', '--nib-glow', '--nib-gx', '--nib-gy'];
 const DARK = ['--nib-dark-room', '--nib-dark-panel'];

@@ -136,6 +136,8 @@
   /* how much of the room's own colour veils the blurred cover: enough that the room's text reads on it, little enough
      that the cover is the background */
   --nib-veil: 45%;
+  /* (on a page of Spotify's, all text: more) */
+  --nib-page-veil: 60%;
   /* the room, painted: the record's glow, the clock's light, and under them the playing cover itself, blurred, as the
      background (--nib-cover, a picture src/lib/room.svelte.ts makes; none when there isn't one), veiled in the record's
      own room, over the clock's ground (nibify-old's body background). Sidebar, top bar and 2D view all wear it. */
@@ -769,7 +771,12 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   height: calc(100% - 2 * var(--nib-sleeve-gap)) !important;
   border-radius: 16px;
   overflow: hidden;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px) !important;
+  /* its own cover, blurred, as its background (--nib-page-cover, src/lib/room.svelte.ts ownRoom), veiled in the page's
+     ground more than the room is, since it's all text; without one, the accent's glow at the top as before */
+  background:
+    linear-gradient(color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent), color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent)),
+    var(--nib-page-cover, none) center / cover no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px) !important;
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
     0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
