@@ -57,6 +57,24 @@ cd $HOME\nibify
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1
 ```
 
+## On a Mac
+
+The same, in Terminal (zsh), one line at a time. Spotify from spotify.com in /Applications, opened once,
+then quit (⌘Q). Homebrew first if you don't have it: https://brew.sh
+
+```sh
+brew install node gh
+gh auth login
+gh repo clone Ben9boyz/nibify ~/nibify
+cd ~/nibify
+bash scripts/install.sh
+```
+
+Update: `cd ~/nibify`, `git pull`, `bash scripts/install.sh`. After a Spotify update: `bash scripts/install.sh`.
+Uninstall: `bash scripts/uninstall.sh`. If Spicetify says it can't write to Spotify.app, run
+`sudo chmod a+wr /Applications/Spotify.app` and `sudo chmod a+wr -R /Applications/Spotify.app/Contents/Resources/Apps`
+(Spicetify's own advice), then the installer again.
+
 ## Develop
 
 ```powershell
