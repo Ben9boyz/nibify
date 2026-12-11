@@ -185,8 +185,31 @@ body.nibify .Root__globalNav,
 body.nibify .Root__top-bar {
   background: transparent !important;
   color: var(--nib-ink);
+}
+/* Spotify's own buttons up there (Home, the search box, the avatar…) take their colours from Spotify's theme
+   variables, which Spotify sets again on its own elements; so they're set on every one of them, from the room's.
+   Glass over the room rather than a solid colour, so they sit in any room, light or dark. */
+body.nibify .Root__globalNav,
+body.nibify .Root__globalNav *,
+body.nibify .Root__top-bar,
+body.nibify .Root__top-bar * {
+  --background-base: transparent;
+  --background-highlight: var(--nib-glass);
+  --background-press: var(--nib-glass2);
+  --background-elevated-base: var(--nib-glass2);
+  --background-elevated-highlight: color-mix(in srgb, var(--nib-ink) 18%, transparent);
+  --background-elevated-press: color-mix(in srgb, var(--nib-ink) 24%, transparent);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --background-tinted-press: color-mix(in srgb, var(--nib-ink) 18%, transparent);
   --text-base: var(--nib-ink);
   --text-subdued: var(--nib-muted);
+  --text-bright-accent: var(--nib-brass);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --essential-bright-accent: var(--nib-brass);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: var(--nib-line);
 }
 body.nibify .Root__main-view:has(.acc-page),
 body.nibify .Root__main-view:has(.acc-page) .main-view-container,
@@ -199,6 +222,23 @@ body.nibify .acc-page {
   --acc-sub: var(--nib-muted);
   --acc-chip: var(--nib-glass);
   --acc-chip-hover: var(--nib-glass2);
+}
+/* (the 2D view writes black on its green; on the room's accent and its strong button, the room's own text) */
+body.nibify .acc-page .acc-round:not(.is-ghost),
+body.nibify .acc-page .acc-play,
+body.nibify .acc-page .acc-tile-play,
+body.nibify .acc-page .acc-schip:hover .acc-schip-play,
+body.nibify .acc-page .acc-schip-play:focus-visible {
+  color: var(--nib-on-brass);
+}
+body.nibify .acc-page .acc-schip.is-on .acc-schip-play {
+  color: var(--nib-on-cream);
+}
+body.nibify .acc-page .acc-chip.is-on,
+body.nibify .acc-page .acc-more-chip.is-on,
+body.nibify .acc-page .acc-schip.is-on {
+  background: var(--nib-cream);
+  color: var(--nib-on-cream);
 }
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own
