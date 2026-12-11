@@ -58,6 +58,17 @@ describe('Intentional / Free', () => {
   });
 });
 
+describe('the lock report', () => {
+  it('Option-click on Intentional copies what the lock sees, without switching', async () => {
+    playing();
+    render(Sidebar, { spotify, tickMs: 10 });
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Listening' })).getByRole('button', { name: 'Intentional' }), { altKey: true });
+    await waitFor(() => expect(spotify.copied).toHaveLength(1));
+    expect(JSON.parse(spotify.copied[0]!)).toMatchObject({ nibify: 'lock report', started: true, mode: 'free', playingHere: true, fromAlbum: true });
+    expect(locks.mode).toBe('free');
+  });
+});
+
 describe('the start question', () => {
   it('asks to lock the album as Intentional is turned on, and when another album starts; Not now lets it be', async () => {
     playing();

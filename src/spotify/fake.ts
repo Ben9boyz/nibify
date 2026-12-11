@@ -222,6 +222,9 @@ export function createFakeSpotify(
       if (ctx && tracks[Number(ctx[1])]) go(Number(ctx[1]));
     },
 
+    playReport() {
+      return { fake: true, guards: guards.size };
+    },
     playingHere() {
       return devices.find((d) => d.active)?.id === 'pc';
     },

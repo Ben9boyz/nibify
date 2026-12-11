@@ -230,3 +230,29 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     busy = false;
   };
 }
+
+/** What the lock sees, for the owner to paste back when it seems to do nothing (Option-click on the chip). */
+export function lockReport(): string {
+  const s = spotify;
+  const now = s?.nowPlaying();
+  return JSON.stringify(
+    {
+      nibify: 'lock report',
+      started: !!s,
+      spotify: s?.version() ?? '?',
+      mode: locks.mode,
+      lock: locks.lock,
+      locked: isLocked(),
+      ask: locks.ask?.uri ?? null,
+      asked,
+      songs: songs.length,
+      playingHere: s ? s.playingHere() : null,
+      track: now?.track ? { uri: now.track.uri, album: now.track.album.uri } : null,
+      contextUri: now?.contextUri ?? null,
+      fromAlbum: !!now?.track && now.contextUri === now.track.album.uri,
+      spotifySays: s?.playReport() ?? null,
+    },
+    null,
+    1,
+  );
+}

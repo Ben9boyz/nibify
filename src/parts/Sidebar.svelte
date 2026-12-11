@@ -23,7 +23,7 @@
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
-  import { locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
+  import { lockReport, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -119,6 +119,8 @@
     chip.classList.add('shake');
   });
   function openLock(e: MouseEvent): void {
+    // Option-click: what the lock sees, copied to paste back
+    if (e.altKey) return void spotify.copy(lockReport()).then(() => say('Lock report copied. Paste it to Claude.'), () => say("Couldn't copy the report."));
     const anchor = e.currentTarget as HTMLElement;
     if (menu?.anchor === anchor) return void (menu = null);
     if (locked) return void say(heldText(locks.lock!, locks.now));
@@ -223,7 +225,7 @@
       {/if}
       <span class="pk-mode">
         <span class="modes" role="group" aria-label="Listening">
-          <button type="button" aria-pressed={locks.mode === 'intentional'} onclick={() => setMode('intentional')}>Intentional</button>
+          <button type="button" aria-pressed={locks.mode === 'intentional'} onclick={(e) => (e.altKey ? void spotify.copy(lockReport()).then(() => say('Lock report copied. Paste it to Claude.')) : setMode('intentional'))}>Intentional</button>
           <button type="button" aria-pressed={locks.mode === 'free'} onclick={() => setMode('free')}>Free</button>
         </span>
         {#if locks.mode === 'intentional'}
