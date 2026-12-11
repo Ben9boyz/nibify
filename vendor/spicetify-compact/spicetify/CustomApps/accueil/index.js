@@ -2923,8 +2923,10 @@ function render() {
 
 const CSS = `
 /* En-tête collant de Spotify (bande colorée qui apparaît au défilement, vide sur cette page) :
-   masqué tant que l'accueil est affiché — ce CSS disparaît avec la page. */
-header[data-testid="topbar"] { display: none !important; }
+   masqué tant que l'accueil est affiché — ce CSS disparaît avec la page.
+   nibify : sauf quand une page de Spotify flotte au-dessus (body.nib-sleeve) — la copie de l'accueil laissée
+   dessous garde ce CSS, et le bouton lecture et le nom de la page ne pouvaient plus apparaître dans la barre. */
+body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-page { --acc-green: #1ed760; --acc-text: #fff; --acc-sub: #b3b3b3; --acc-chip: rgba(255,255,255,.07); --acc-chip-hover: rgba(255,255,255,.12);
   padding: 24px clamp(16px, 2vw, 40px) 48px; color: var(--acc-text); }
 /* Onglets à gauche, cartes épinglées à droite sur la même ligne ; les cartes rétrécissent, puis
