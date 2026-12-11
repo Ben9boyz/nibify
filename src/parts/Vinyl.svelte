@@ -149,6 +149,12 @@
   .on .turn {
     animation-play-state: running;
   }
+  /* (nibify-old kept this one in app.css; Svelte scopes keyframes, so it lives with the record now) */
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
   .art,
   .lart {
     position: absolute;
