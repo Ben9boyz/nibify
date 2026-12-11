@@ -6,7 +6,7 @@
 <script lang="ts">
   import type { ArtistInfo, SpotifyAdapter } from '../spotify/adapter';
 
-  let { spotify, uri, onopen }: { spotify: SpotifyAdapter; uri: string; onopen: (uri: string) => void } = $props();
+  let { spotify, uri, onopen }: { spotify: SpotifyAdapter; uri: string; onopen: (uri: string, from?: Element) => void } = $props();
 
   const known = new Map<string, Promise<ArtistInfo | null>>();
   let info = $state.raw<ArtistInfo | null>(null);
@@ -34,7 +34,7 @@
       <h3>About the artist</h3>
     </div>
     <div class="txt">
-      <button class="name link" type="button" onclick={() => onopen(info!.uri)}>{info.name}</button>
+      <button class="name link" type="button" onclick={(e) => onopen(info!.uri, e.currentTarget)}>{info.name}</button>
       {#if info.monthlyListeners != null}<p class="ml">{info.monthlyListeners.toLocaleString('en-US')} monthly listeners</p>{/if}
       {#if bio}
         <p class="bio" class:more>{bio}</p>

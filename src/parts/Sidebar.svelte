@@ -17,6 +17,7 @@
   import { clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
+  import { flyTo } from '../lib/fly';
   import { pageOf } from '../lib/uri';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -50,9 +51,9 @@
     fn();
     player.refresh();
   };
-  const open = (uri: string | undefined) => {
-    const page = uri && pageOf(uri);
-    if (page) spotify.navigate(page);
+  // a name opens its page, flying to its place there (lib/fly.ts)
+  const open = (uri: string | undefined, from?: Element) => {
+    if (uri && pageOf(uri)) void flyTo(spotify, uri, from);
   };
   const valueOf = (e: Event) => Number((e.currentTarget as HTMLInputElement).value);
 
@@ -122,10 +123,10 @@
       </span>
       <span class="pk-i">
         <h2 class="pk-t">
-          <button class="name link" type="button" onclick={() => open(track.album.uri)} title="Open {track.album.name}">{track.name}</button>
+          <button class="name link" type="button" onclick={(e) => open(track.album.uri, e.currentTarget)} title="Open {track.album.name}">{track.name}</button>
         </h2>
         {#if artist}
-          <button class="by link" type="button" onclick={() => open(artist.uri)}>{artist.name}</button>
+          <button class="by link" type="button" onclick={(e) => open(artist.uri, e.currentTarget)}>{artist.name}</button>
         {/if}
       </span>
       <span class="pk-bar" style:--done="{progress * 100}%">

@@ -5,6 +5,7 @@ import { ownHome } from './home';
 import { startRoom } from './lib/room.svelte';
 import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
+import { startFlightsHome } from './lib/fly';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -43,6 +44,8 @@ whenReady(() => {
   setInterval(() => cards.refresh(), 1000);
   // a click on an album card opens its songs under its row (#9)
   startDrops(spotify);
+  // back to the 2D view from a page a cover flew to: it flies home into its slot
+  startFlightsHome(spotify);
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
   startGridLook();
   // the long grids load on as you scroll, no Show more to press

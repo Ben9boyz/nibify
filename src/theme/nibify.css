@@ -383,39 +383,6 @@ body.nibify.nib-bar .nib-bar-record-host {
   pointer-events: none;
 }
 
-/* Tune the room → Album opens → Pulled out (src/twod/pull.ts): the record out of its slot, turned over to its
-   back, the songs. Two faces: the cover, then the back; once it's out it lies flat. */
-.nib-pull {
-  position: fixed;
-  z-index: 60;
-  border-radius: 14px;
-  transform-style: preserve-3d;
-  transform: perspective(1800px) rotateY(180deg);
-}
-.nib-pull-front,
-.nib-pull-back {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  backface-visibility: hidden;
-}
-.nib-pull-front {
-  background: var(--nib-panel) center / cover no-repeat;
-}
-.nib-pull-back {
-  transform: rotateY(180deg);
-}
-.nib-pull.out {
-  transform: none;
-}
-.nib-pull.out .nib-pull-front {
-  display: none;
-}
-.nib-pull.out .nib-pull-back {
-  transform: none;
-}
-
 /* Tune the room → 2D covers (src/twod/look.svelte.ts): so many covers to a row, however wide the window */
 :root[data-nib-per-row] body.nibify .acc-page :is(.acc-grid, .acc-tiles) {
   grid-template-columns: repeat(var(--nib-per-row), minmax(0, 1fr)) !important;
@@ -497,4 +464,91 @@ body.nibify .cds-head .cds-chip[aria-expanded]:not([aria-haspopup]) {
 body.nibify .acc-more {
   visibility: hidden;
   height: 24px;
+}
+
+/* Tune the room → Album opens → Pulled out, and every name that opens a page (src/lib/fly.ts): what you clicked
+   flies to its place on Spotify's page, which stays empty until it lands. Scaled from its top left corner. */
+.nib-flight {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.nib-flight.cover {
+  border-radius: 8px;
+  background: var(--nib-panel) center / cover no-repeat;
+  box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.6);
+}
+.nib-flight.name {
+  white-space: nowrap;
+  overflow: visible;
+}
+body.nib-landing-cover .Root__main-view :is([data-testid='entity-image'], .main-entityHeader-image, .main-entityHeader-imagePlaceholder, [data-testid='playlist-image'], [data-testid='album-image']),
+body.nib-landing-name .Root__main-view :is([data-testid='entityTitle'], .main-entityHeader-title) {
+  opacity: 0 !important;
+}
+
+/* Spotify's own pages for an album, a playlist or an artist: Spotify's, so Back, right-click, sorting, adding and
+   the rest are as on Spotify; dressed in the room. Made for dark (white text over pictures), so the room held dark
+   (src/lib/room.svelte.ts), as Spotify's right panel; nibify's type, and the room's accent for Spotify's green. */
+body.nibify .Root__main-view:has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) {
+  /* fixed colour: white lifts Spotify's dark rows and hovers, as its own dark theme does */
+  --background-base: var(--nib-dark-room, var(--nib-bg));
+  --background-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 80%, white);
+  --background-elevated-base: var(--nib-dark-panel, var(--nib-panel));
+  --background-elevated-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 85%, white);
+  --background-tinted-base: color-mix(in srgb, white 7%, transparent);
+  --background-tinted-highlight: color-mix(in srgb, white 11%, transparent);
+  --text-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
+  --essential-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-dark-room, var(--nib-bg))) 0, var(--nib-dark-room, var(--nib-bg)) 480px) !important;
+  font-family: 'Manrope', system-ui, sans-serif;
+}
+/* Spotify's coloured wash behind the header and the buttons gives way to the room's */
+body.nibify .Root__main-view :is(.main-entityHeader-backgroundColor, .main-entityHeader-overlay, .main-actionBarBackground-background, [data-testid='background-image-color']) {
+  background: none !important;
+}
+body.nibify .Root__main-view .main-view-container,
+body.nibify .Root__main-view .main-view-container__scroll-node:has(.main-entityHeader-container, [data-testid='entityTitle']) {
+  background: transparent !important;
+}
+/* the title, set in Fraunces; the cover, a record sleeve lying a little crooked, its record peeking out */
+body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHeader-title h1) {
+  font-family: 'Fraunces', serif !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.02em !important;
+}
+body.nibify .Root__main-view :is(.main-entityHeader-imageContainer, [data-testid='entity-image']):not(:has(.main-entityHeader-imageContainer)) {
+  position: relative;
+  border-radius: 8px;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.7);
+}
+body.nibify .Root__main-view :is([data-testid='album-page'], [data-testid='playlist-page']) .main-entityHeader-imageContainer::before {
+  /* fixed colour: a record is black vinyl with a label */
+  content: '';
+  position: absolute;
+  inset: 4% -14% 4% 30%;
+  z-index: -1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--nib-brass) 0 15%, #111 16% 17%, transparent 18%),
+    repeating-radial-gradient(circle, #151515 0 2px, #222 3px 4px);
+  transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+body.nibify .Root__main-view .main-entityHeader-imageContainer:hover::before {
+  transform: translateX(10%) rotate(40deg);
+}
+/* Spotify's green ▶ in the room's accent */
+body.nibify .Root__main-view .encore-bright-accent-set {
+  /* fixed colour: lighter and darker steps of the accent for hover and press, as Spotify's own */
+  --background-base: var(--nib-brass);
+  --background-highlight: color-mix(in srgb, var(--nib-brass) 85%, white);
+  --background-press: color-mix(in srgb, var(--nib-brass) 85%, black);
+  --text-base: var(--nib-on-brass);
+}
+/* the song list: rounded rows, the playing one in the accent */
+body.nibify .Root__main-view [data-testid='tracklist-row'] {
+  border-radius: 8px;
 }

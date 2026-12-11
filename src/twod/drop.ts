@@ -7,7 +7,7 @@
 import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
 import { settings } from '../lib/settings.svelte';
-import { pullOut, type Pulled } from './pull';
+import { flyTo } from '../lib/fly';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
 /** The grid row (1-based) the drop-down takes: the one under the row card `index` (from 0) is on. */
@@ -110,16 +110,6 @@ const shownOf = (card: HTMLElement) => ({
 
 export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
-  /** an album pulled out instead (Tune the room → Album opens → Pulled out) */
-  let pulled: Pulled | null = null;
-
-  const putBack = () => {
-    const p = pulled;
-    if (!p) return;
-    pulled = null;
-    void p.close().then(() => p.card.isConnected && p.card.focus({ preventScroll: true }));
-  };
-
   const place = () => {
     if (!open) return;
     const { card, grid, host } = open;
@@ -161,11 +151,10 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
 
   function toggle(card: HTMLElement): void {
     const uri = card.dataset.uri!;
-    if (pulled) return; // (one out at a time: it goes back first)
     if (settings.albumOpens === 'pull') {
+      // pulled out: the cover flies to Spotify's own page for it (lib/fly.ts)
       close(false);
-      const shown = shownOf(card);
-      pulled = pullOut({ spotify, card, uri, shown, onclose: putBack });
+      void flyTo(spotify, uri, card.querySelector('.acc-cover, .acc-tile-img') ?? card);
       return;
     }
     const same = open?.uri === uri;
@@ -211,10 +200,6 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     toggle(card);
   };
   const onEsc = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && pulled && !e.defaultPrevented) {
-      e.preventDefault();
-      return putBack();
-    }
     if (e.key === 'Escape' && open && !e.defaultPrevented) {
       e.preventDefault();
       close();
@@ -235,8 +220,6 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   window.addEventListener('resize', place);
   return () => {
     close(false);
-    void pulled?.close();
-    pulled = null;
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keydown', onEsc);
