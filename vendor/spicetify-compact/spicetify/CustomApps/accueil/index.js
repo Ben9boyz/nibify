@@ -1326,7 +1326,11 @@ const COLUMNS = [
 function Tile({ card, showOwner }) {
   const tip = card.name + (showOwner && card.baseSub ? ` — ${card.baseSub}` : "") + playsLabel(card.n);
   const [over, drop] = useDrop((uris) => addToPlaylist(card, uris));
-  return withMenu(card.uri, h("div", { className: "acc-tile" + (over ? " is-drop" : ""), onClick: () => openUri(card.uri), title: tip, ...(card.group === "self" ? drop : {}) },
+  // nibify: as Card, the tile says which playlist it is (data-uri: Nibify opens its drop-down, tilts it, marks it
+  // playing) and can be reached and opened from the keyboard.
+  const open = () => openUri(card.uri);
+  return withMenu(card.uri, h("div", { className: "acc-tile" + (over ? " is-drop" : ""), onClick: open, title: tip, "data-uri": card.uri, tabIndex: 0,
+      onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }, ...(card.group === "self" ? drop : {}) },
     h("div", { className: "acc-tile-img" },
       card.img ? h("img", { src: card.img, loading: "lazy", alt: "", draggable: false }) : null,
       card.n > 0 && readSettings().showPlays && h("span", { className: "acc-tile-n" }, card.n),

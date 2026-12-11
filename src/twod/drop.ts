@@ -100,7 +100,13 @@ interface Open {
 }
 
 /** the cards that open a drop-down: albums and playlists (Liked Songs and the rest keep compact's own click) */
-const ALBUM_CARD = '.acc-card:is([data-uri^="spotify:album:"], [data-uri^="spotify:playlist:"])';
+const ALBUM_CARD = ':is(.acc-card, .acc-tile):is([data-uri^="spotify:album:"], [data-uri^="spotify:playlist:"])';
+
+/** a card's own name (a tile's title is its tooltip, owner and plays included) and picture */
+const shownOf = (card: HTMLElement) => ({
+  name: card.querySelector('.acc-name, .acc-tile-name')?.textContent?.trim() || card.title || '',
+  coverUrl: card.querySelector<HTMLImageElement>('img')?.src || null,
+});
 
 export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
@@ -158,7 +164,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (pulled) return; // (one out at a time: it goes back first)
     if (settings.albumOpens === 'pull') {
       close(false);
-      const shown = { name: card.title || '', coverUrl: card.querySelector<HTMLImageElement>('img')?.src || null };
+      const shown = shownOf(card);
       pulled = pullOut({ spotify, card, uri, shown, onclose: putBack });
       return;
     }
@@ -174,7 +180,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     grid.appendChild(host);
     const scroller = scrollerOf(grid);
     // (the card's own name and picture, for a playlist Spotify says little about)
-    const shown = { name: card.title || '', coverUrl: card.querySelector<HTMLImageElement>('img')?.src || null };
+    const shown = shownOf(card);
     const app = mount(AlbumDrop, { target: host, props: { spotify, uri, shown, onclose: () => close(), onready: () => requestAnimationFrame(fit) } });
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
     sized?.observe(grid);

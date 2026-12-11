@@ -56,4 +56,15 @@ describe('the cards', () => {
     expect(at('spotify:album:two').classList.contains('nib-playing')).toBe(true);
     dressed();
   });
+
+  it("tilts and marks the My playlists tab's tiles too", () => {
+    const g = document.createElement('div');
+    g.className = 'acc-tiles';
+    g.innerHTML = '<div class="acc-tile" data-uri="spotify:playlist:p"></div>';
+    document.body.appendChild(g);
+    const dressed = dressCards({ playing: () => ['spotify:playlist:p'] });
+    expect(at('spotify:playlist:p').style.getPropertyValue('--nib-tilt')).toBe(`${tiltFor('spotify:playlist:p')}deg`);
+    expect(at('spotify:playlist:p').classList.contains('nib-playing')).toBe(true);
+    dressed();
+  });
 });
