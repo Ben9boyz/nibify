@@ -382,3 +382,36 @@ body.nibify.nib-bar .nib-bar-record-host {
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+/* Tune the room → Album opens → Pulled out (src/twod/pull.ts): the record out of its slot, turned over to its
+   back, the songs. Two faces: the cover, then the back; once it's out it lies flat. */
+.nib-pull {
+  position: fixed;
+  z-index: 60;
+  border-radius: 14px;
+  transform-style: preserve-3d;
+  transform: perspective(1800px) rotateY(180deg);
+}
+.nib-pull-front,
+.nib-pull-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  backface-visibility: hidden;
+}
+.nib-pull-front {
+  background: var(--nib-panel) center / cover no-repeat;
+}
+.nib-pull-back {
+  transform: rotateY(180deg);
+}
+.nib-pull.out {
+  transform: none;
+}
+.nib-pull.out .nib-pull-front {
+  display: none;
+}
+.nib-pull.out .nib-pull-back {
+  transform: none;
+}
