@@ -2,6 +2,7 @@
 import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
 import { ownHome } from './home';
+import { startRoom } from './lib/room.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { keepInRightPanel } from './spotify/panel';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
@@ -24,6 +25,8 @@ whenReady(() => {
   document.head.appendChild(type);
 
   document.body.classList.add('nibify');
+  // the room takes the playing cover's colour, or the clock's (#6)
+  startRoom(spotify);
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });

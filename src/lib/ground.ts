@@ -1,0 +1,194 @@
+// Ported from nibify-old (src/renderer/src/lib/ground.ts), unchanged. The tokens it names are nibify.css's, prefixed --nib-.
+// The room takes the playing record's colour (#35): the window's whole ground, its surfaces, its text and its accent,
+// picked from the cover. As plain values so it can be tested; lib/light.svelte.ts puts them on the window.
+//  - toneFromPixels reads a cover: the colour covering most of it, its liveliest colour, and how light it is overall
+//  - groundFor turns that into the room: a light cover gives a light room with dark text, a dark cover a near-black
+//    room with light text, a colourful one a deep tint of its colour. Muted, so it never fights the cover, and every
+//    text colour is checked against every surface it sits on (WCAG AA, the main text AAA), with the record's glow
+//    over the ground as the window paints it
+
+type RGB = [number, number, number]
+
+/** what groundFor needs from a cover. `light`: how light the cover is overall, 0 (black) – 1 (white) */
+export interface CoverTone {
+  /** the colour covering most of the cover, #rrggbb */
+  main: string
+  /** its liveliest colour (the main one when it has none), #rrggbb */
+  accent: string
+  light: number
+}
+
+/** the room's colours: the app.css tokens of the same meaning */
+export interface Ground {
+  /** light: dark text on a light room; dark: light text on a dark room (the window's color-scheme) */
+  scheme: 'light' | 'dark'
+  /** the window's ground (--room) */
+  ground: string
+  /** drawers and the corner card (--panel); menus and sheets, a step further (--raised) */
+  surface: string
+  raised: string
+  /** text (--ink), quieter text (--muted), the accent (--brass), text on the accent (--on-brass) and problems (--danger) */
+  ink: string
+  muted: string
+  accent: string
+  onAccent: string
+  danger: string
+  /** the strong button (Play: --cream) and the text on it (--on-cream) */
+  strong: string
+  onStrong: string
+  /** the room's darker patches, the page and the library, are a little of this over the ground (--shade): black in a
+   *  dark room, white in a light one */
+  shade: '#000000' | '#ffffff'
+  /** hairlines and the glass of buttons and fields */
+  line: string
+  glass: string
+  glass2: string
+  /** how strongly the record's glow (--amb) and the clock's light (--glow) show on this ground (--amb-k, --glow-k):
+   *  hardly, and not at all, so the text read on the ground as the window paints it */
+  amb: string
+  glow: string
+}
+
+/** a cover is a light one when it is this light overall */
+const LIGHT_COVER = 0.6
+const BRASS_HUE = 40
+/** the record's glow's strength over a record's room */
+const AMB = 0.06
+
+const clamp = (v: number, lo = 0, hi = 1): number => Math.max(lo, Math.min(hi, v))
+const parse = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB
+const hex = (c: RGB): string => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('')
+
+/** hue (degrees), chroma (0–1) and HSL lightness (0–1) */
+function hcl([r, g, b]: RGB): { h: number; c: number; l: number } {
+  const [R, G, B] = [r / 255, g / 255, b / 255]
+  const max = Math.max(R, G, B)
+  const min = Math.min(R, G, B)
+  const c = max - min
+  const l = (max + min) / 2
+  let h = 0
+  if (c > 0) h = max === R ? ((G - B) / c) % 6 : max === G ? (B - R) / c + 2 : (R - G) / c + 4
+  return { h: (h * 60 + 360) % 360, c, l }
+}
+
+/** a colour from hue, chroma and lightness (the chroma is cut down where that lightness can't hold it) */
+function fromHcl(h: number, c: number, l: number): string {
+  const C = Math.min(c, 1 - Math.abs(2 * l - 1))
+  const X = C * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = l - C / 2
+  const [r, g, b] = h < 60 ? [C, X, 0] : h < 120 ? [X, C, 0] : h < 180 ? [0, C, X] : h < 240 ? [0, X, C] : h < 300 ? [X, 0, C] : [C, 0, X]
+  return hex([(r + m) * 255, (g + m) * 255, (b + m) * 255])
+}
+
+/** WCAG relative luminance */
+function luminance(h: string): number {
+  const [r, g, b] = parse(h).map((v) => {
+    const s = v / 255
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }) as RGB
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** WCAG contrast ratio of two #rrggbb colours, 1–21 */
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+/** The cover's tone, from its pixels (RGBA bytes, as a canvas gives them). Null when nothing on it can be seen. */
+export function toneFromPixels(data: Uint8ClampedArray): CoverTone | null {
+  // close colours share a bucket (3 bits a channel: a soft gradient is still one colour)
+  const buckets = new Map<number, { sum: RGB; n: number }>()
+  let n = 0
+  let light = 0
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    if (data[i + 3]! < 128) continue
+    const r = data[i]!
+    const g = data[i + 1]!
+    const b = data[i + 2]!
+    const key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
+    const bk = buckets.get(key) ?? { sum: [0, 0, 0], n: 0 }
+    bk.sum[0] += r
+    bk.sum[1] += g
+    bk.sum[2] += b
+    bk.n++
+    buckets.set(key, bk)
+    n++
+    light += (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+  }
+  if (!n) return null
+  const colours = [...buckets.values()].map((bk) => ({ c: bk.sum.map((v) => v / bk.n) as RGB, n: bk.n }))
+  const main = colours.reduce((a, b) => (b.n > a.n ? b : a)).c
+  // the liveliest colour that covers a fair part of it (a speck doesn't count), neither near-black nor near-white
+  const lively = colours
+    .map(({ c, n: k }) => ({ c, score: hcl(c).c * Math.min(1, (k / n) * 12) * (hcl(c).l > 0.1 && hcl(c).l < 0.92 ? 1 : 0) }))
+    .reduce((a, b) => (b.score > a.score ? b : a))
+  return { main: hex(main), accent: lively.score >= 0.12 ? hex(lively.c) : hex(main), light: light / n }
+}
+
+/** the lightness, from `from` toward `dir` (+1 lighter, −1 darker), at which hue `h` and chroma `c` reads on every
+ *  colour in `on` by at least `min` */
+function readable(h: number, c: number, from: number, dir: 1 | -1, on: string[], min: number): string {
+  for (let l = from; l >= 0 && l <= 1; l += dir * 0.01) {
+    const col = fromHcl(h, c, l)
+    if (on.every((b) => contrast(col, b) >= min)) return col
+  }
+  return dir > 0 ? '#ffffff' : '#000000'
+}
+
+/** colour `top` at opacity `a` over `under`, as the window paints it */
+export function composite(top: string, a: number, under: string): string {
+  const [t, u] = [parse(top), parse(under)]
+  return hex(u.map((v, i) => v + (t[i]! - v) * a) as RGB)
+}
+
+const rgba = (h: string, a: number): string => `rgba(${parse(h).join(', ')}, ${a})`
+
+/** The room for a cover's tone. Null (no cover): the clock lights the room. */
+export function groundFor(tone: CoverTone | null): Ground | null {
+  if (!tone) return null
+  const { h, c: mainC } = hcl(parse(tone.main))
+  const acc = hcl(parse(tone.accent))
+  const lightRoom = tone.light >= LIGHT_COVER
+  // the ground: the cover's main colour, muted; as light or as dark as the cover is
+  const c = Math.min(mainC * (lightRoom ? 0.7 : 0.6), lightRoom ? 0.14 : 0.16)
+  const L = lightRoom
+    ? 0.86 + 0.06 * clamp((tone.light - LIGHT_COVER) / 0.35)
+    : 0.06 + 0.07 * clamp(tone.light / LIGHT_COVER) + 0.05 * clamp(mainC / 0.5)
+  const ground = fromHcl(h, c, L)
+  const surface = fromHcl(h, c, lightRoom ? Math.min(0.97, L + 0.05) : L + 0.05)
+  const raised = fromHcl(h, c, lightRoom ? Math.min(0.985, L + 0.08) : L + 0.09)
+  // (and the ground under the record's glow at its worst: black darkening a light room, white lightening a dark one)
+  const backs = [ground, surface, raised, composite(lightRoom ? '#000000' : '#ffffff', AMB, ground)]
+  // text: near-white or near-black, just touched by the colour
+  const tc = Math.min(c, lightRoom ? 0.08 : 0.05)
+  const ink = readable(h, tc, lightRoom ? 0.12 : 0.94, lightRoom ? -1 : 1, backs, 7)
+  const muted = readable(h, Math.min(c, 0.06), lightRoom ? 0.4 : 0.66, lightRoom ? -1 : 1, backs, 5)
+  // the accent: the cover's liveliest colour, or brass for a grey cover
+  const [ah, ac] = acc.c >= 0.15 ? [acc.h, Math.max(0.45, Math.min(acc.c, 0.7))] : [BRASS_HUE, 0.45]
+  const accent = readable(ah, ac, lightRoom ? 0.42 : 0.6, lightRoom ? -1 : 1, backs, 5)
+  // (whichever of near-black and near-white reads better on it)
+  const onAccent = [fromHcl(ah, 0.05, 0.1), fromHcl(ah, 0.05, 0.97)].reduce((a, b) => (contrast(b, accent) > contrast(a, accent) ? b : a))
+  const danger = readable(12, 0.55, lightRoom ? 0.42 : 0.66, lightRoom ? -1 : 1, backs, 5)
+  const strong = fromHcl(h, tc, lightRoom ? 0.14 : 0.9)
+  const onStrong = fromHcl(h, tc, lightRoom ? 0.95 : 0.1)
+  return {
+    scheme: lightRoom ? 'light' : 'dark',
+    ground,
+    surface,
+    raised,
+    ink,
+    muted,
+    accent,
+    onAccent,
+    danger,
+    strong,
+    onStrong,
+    shade: lightRoom ? '#ffffff' : '#000000',
+    line: rgba(ink, lightRoom ? 0.14 : 0.1),
+    glass: rgba(ink, lightRoom ? 0.06 : 0.07),
+    glass2: rgba(ink, lightRoom ? 0.11 : 0.12),
+    amb: `${AMB * 100}%`,
+    glow: '0%',
+  }
+}

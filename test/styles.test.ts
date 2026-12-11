@@ -16,3 +16,30 @@ describe("the parts' styles", () => {
     expect(used.filter((n) => !defined.has(n))).toEqual([]);
   });
 });
+
+// #6: the room's colours come from the cover and the clock, so the parts and the theme use only the --nib-* tokens.
+// Records and covers keep their own fixed colours (Vinyl, Sleeve, Cover), and a rule may keep one when it says why
+// with a `fixed colour:` comment (the play knob). Shadows are darkness, not colour, and stay.
+describe('colours come from the room', () => {
+  const OWN = ['Vinyl.svelte', 'Sleeve.svelte', 'Cover.svelte'];
+  const theme = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8')
+    .replace(/@property[^{]*\{[^}]*\}/g, '') // the tokens' registrations
+    .replace(/^:root \{[^}]*\}/m, ''); // the tokens themselves
+  const sheets = [...parts.filter((p) => !OWN.includes(p.file)), { file: 'nibify.css', css: theme }];
+
+  const hardColours = (css: string): string[] =>
+    css
+      .replace(/[^{}]*\{[^{}]*fixed colour:[^{}]*\}/g, '') // rules that say why they keep a colour
+      .replace(/\/\*[^]*?\*\//g, '')
+      .replace(/box-shadow:[^;]*;/g, '')
+      .match(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|:\s*(?:white|black)\b/gi) ?? [];
+
+  it.each(sheets)('$file uses only the room tokens', ({ css }) => {
+    expect(hardColours(css)).toEqual([]);
+  });
+
+  it('catches a hard-coded colour', () => {
+    expect(hardColours('.x { color: #fff; } .y { background: rgba(1, 2, 3, 0.5); }')).toHaveLength(2);
+    expect(hardColours('.x { /* fixed colour: why */ color: #fff; }')).toEqual([]);
+  });
+});
