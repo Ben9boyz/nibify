@@ -12,8 +12,6 @@ import { LANDING } from './fly';
 import { VIEW_PATHS } from '../home';
 
 const PAGES = /^\/(album|playlist|artist)\//;
-/** Spotify's main view itself, not the copy of the 2D view lying under the sleeve (which keeps its classes) */
-export const REAL_VIEW = '.main-view-container:not(.nib-home-copy)';
 
 export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const x = document.createElement('button');
@@ -75,7 +73,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // cover turning over: dimmed sooner, it would do it unseen under the real one and then appear dimmed at once
     const dim = () => {
       if (host.classList.contains('dim')) return;
-      const real = document.querySelector(`.Root__main-view ${REAL_VIEW} .acc-page`);
+      // (the real 2D view wherever Spotify keeps it: any of its pages that isn't the copy)
+      const real = [...document.querySelectorAll('.acc-page')].some((p) => !p.closest('.nib-home-under'));
       if (real && !document.body.classList.contains('nib-flipping')) return;
       // (a frame first, undimmed, so the fade has somewhere to start from)
       requestAnimationFrame(() => requestAnimationFrame(() => host.classList.add('dim')));
@@ -142,7 +141,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
  *  the sleeve: seen but not used (inert, no ids, no album uris, so nothing takes it for the real one). A click on it
  *  calls `onclick`. Null when the 2D view isn't there. */
 export function homeUnder(onclick: () => void): { host: HTMLElement; align: () => void } | null {
-  const page = document.querySelector(`.Root__main-view ${REAL_VIEW} .acc-page`);
+  const page = [...document.querySelectorAll('.Root__main-view .acc-page')].find((p) => !p.closest('.nib-home-under'));
   if (!page) return null;
   const view = page.closest('.main-view-container') ?? page;
   // a card you can see, and where it is on screen: once the copy is in, it's checked against it
