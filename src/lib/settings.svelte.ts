@@ -58,6 +58,8 @@ export interface Settings {
   coverStrength: CoverStrength;
   /** locking an album opens the full-screen player (#7) */
   lockFullScreen: boolean;
+  /** playlists can be locked too, not only albums (#7) */
+  lockPlaylists: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -110,6 +112,7 @@ export function loadSettings(): Settings {
     coverGlow,
     coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
+    lockPlaylists: saved.lockPlaylists === true,
   };
 }
 
@@ -188,5 +191,9 @@ export function setCoverGlow(coverGlow: boolean, coverStrength: CoverStrength = 
 }
 export function setLockFullScreen(lockFullScreen: boolean): void {
   settings.lockFullScreen = lockFullScreen;
+  save();
+}
+export function setLockPlaylists(lockPlaylists: boolean): void {
+  settings.lockPlaylists = lockPlaylists;
   save();
 }

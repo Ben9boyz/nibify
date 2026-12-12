@@ -2,7 +2,7 @@
 // album locked, the music coming back to it, next and previous kept inside it, the record's end, a phone let be, and
 // Free never in the way.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { loadSettings, setLockAsk, setStartMode } from '../src/lib/settings.svelte';
+import { loadSettings, setLockAsk, setLockPlaylists, setStartMode } from '../src/lib/settings.svelte';
 import { startSheet } from '../src/lib/lock.svelte';
 import { isLocked, lockNow, locks, setMode, startLocks } from '../src/lib/lock.svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
@@ -334,5 +334,84 @@ describe('Free', () => {
     spotify.play(stray, 'spotify:album:moon');
     await new Promise((r) => setTimeout(r, 50));
     expect(song()).toBe('Elsewhere');
+  });
+});
+
+describe('a playlist, when Settings → Listening says playlists can be locked', () => {
+  const mix = [fakeTrack('Mix one', 'spotify:album:a', 100_000), fakeTrack('Mix two', 'spotify:album:b', 100_000), fakeTrack('Mix three', 'spotify:album:c', 100_000)];
+  let off = () => {};
+  function playingMix(from = 0) {
+    localStorage.clear();
+    sessionStorage.clear();
+    spotify = createFakeSpotify({ catalog: moon, playlists: [{ uri: 'spotify:playlist:mix', name: 'Night mix', songs: mix }] });
+    spotify.play(mix, 'spotify:playlist:mix', from);
+    stop = startLocks(spotify, { tickMs: 10 });
+  }
+  afterEach(() => {
+    off();
+    setLockPlaylists(false);
+    setLockAsk('popup');
+  });
+
+  it('is off at first: a playlist plays free, and the chip has nothing to lock', async () => {
+    expect(loadSettings().lockPlaylists).toBe(false);
+    playingMix(1);
+    setMode('intentional');
+    expect(await lockNow('album')).toBe(false);
+    expect(isLocked()).toBe(false);
+  });
+
+  it('is chosen in Settings → Listening, and remembered', async () => {
+    localStorage.clear();
+    setStartMode('intentional');
+    render(SettingsButton, { spotify: createFakeSpotify() });
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await fireEvent.click(screen.getByRole('tab', { name: /Listening/ }));
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'What can be locked' })).getByRole('radio', { name: 'Albums and playlists' }));
+    expect(loadSettings().lockPlaylists).toBe(true);
+    setStartMode('free');
+  });
+
+  it('locks to its end as a CD: something else started here comes back to it, at the same song', async () => {
+    playingMix(1);
+    setLockPlaylists(true);
+    skipsAllowed();
+    setMode('intentional');
+    expect(await lockNow('album')).toBe(true);
+    expect(locks.lock).toMatchObject({ uri: 'spotify:playlist:mix', kind: 'CD' });
+    expect(spotify.playFromSpotify(stray, 'spotify:artist:moon')).toBe(false);
+    spotify.play(stray, 'spotify:album:moon');
+    await waitFor(() => expect(song()).toBe('Mix two'));
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:playlist:mix');
+  });
+
+  it('the pop-up asks before a playlist plays, offering the whole playlist', async () => {
+    playing();
+    setLockPlaylists(true);
+    spotify = createFakeSpotify({ playlists: [{ uri: 'spotify:playlist:mix', name: 'Night mix', songs: mix }] });
+    stop();
+    spotify.play(record, 'spotify:album:sun');
+    stop = startLocks(spotify, { tickMs: 10 });
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    expect(spotify.playFromSpotify(mix, 'spotify:playlist:mix')).toBe(false);
+    const sheet = await screen.findByRole('dialog', { name: 'Start Night mix' });
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Whole playlist/ }));
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+    await waitFor(() => expect(isLocked()).toBe(true));
+    expect(locks.lock?.uri).toBe('spotify:playlist:mix');
+  });
+
+  it('in the sidebar (Lock is asked: after it starts), asks about the playlist by its name', async () => {
+    setLockAsk('after');
+    playingMix(0);
+    setLockPlaylists(true);
+    render(Sidebar, { spotify, tickMs: 10 });
+    setMode('intentional');
+    const q = await screen.findByRole('group', { name: 'Lock Night mix?' });
+    await fireEvent.click(within(q).getByRole('button', { name: 'Whole playlist' }));
+    await waitFor(() => expect(locks.lock?.uri).toBe('spotify:playlist:mix'));
   });
 });

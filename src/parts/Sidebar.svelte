@@ -23,7 +23,7 @@
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
-  import { lockReport, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
+  import { lockReport, lockableNow, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
   import type { Device, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -118,7 +118,7 @@
 
   // ── Intentional / Free, and the lock chip (#7) ──
   const locked = $derived(isOn(locks.lock, locks.now));
-  const fromAlbum = $derived(!!track && now.contextUri === track.album.uri);
+  const fromAlbum = $derived(!!lockableNow(now));
   // the chip shakes on each refusal (restarted by a new key)
   let chip = $state<HTMLElement>();
   let shook = locks.shake;
@@ -141,7 +141,7 @@
     menu = {
       title: 'Lock this record',
       anchor,
-      empty: 'Play an album, then lock it.',
+      empty: settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.',
       entries: fromAlbum ? [{ label: 'The whole record', icon: 'lock', run: lockIt('album') }, ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) }))] : [],
     };
   }
@@ -244,7 +244,7 @@
         <span class="ask" role="group" aria-label="Lock {locks.ask.name}?">
           <span class="ask-q"><Icon name="lock" size={13} /> Lock <b>{locks.ask.name}</b>?</span>
           <span class="ask-a">
-            <button type="button" class="pri" onclick={() => void lockNow('album')}>Whole album</button>
+            <button type="button" class="pri" onclick={() => void lockNow('album')}>Whole {locks.ask.source === 'playlist' ? 'playlist' : 'album'}</button>
             {#each MINUTES as m (m)}<button type="button" onclick={() => void lockNow('time', m)}>{m === 60 ? '1 hour' : `${m} min`}</button>{/each}
             <button type="button" onclick={notNow}>Not now</button>
           </span>
