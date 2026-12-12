@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 2;
+const REPORT_BUILD = 3;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -31,6 +31,8 @@ function lineOf(el: Element): string {
     /url\(/.test(s.backgroundImage) && `bg-image ${hostOf(s.backgroundImage.match(/url\(["']?([^"')]+)/)?.[1] ?? '')}`,
     el.tagName === 'IMG' && `img ${hostOf((el as HTMLImageElement).currentSrc || el.getAttribute('src') || '')}`,
     s.backdropFilter && s.backdropFilter !== 'none' && 'backdrop',
+    // (an icon's colour, which Spotify's accent may be in)
+    el.tagName.toLowerCase() === 'svg' && `fill ${s.fill} colour ${s.color}`,
   ].filter(Boolean);
   const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim()).join(' ').trim();
   return `${nameOf(el)} ${boxOf(el)}${flags.length ? ` · ${flags.join(' ')}` : ''}${own ? ` "${own.slice(0, 30)}"` : ''}`;
@@ -86,6 +88,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   at("Spotify's right panel (and the sidebar)", '.Root__right-sidebar', 20);
   at('the top bar', '.Root__top-bar, .main-globalNav-searchSection', 6);
   at('the page', '.Root__main-view', 14);
+  at('the bottom bar', ".Root__now-playing-bar, footer[data-testid='now-playing-bar']", 14);
   // (what Spotify lays at the end of <body>: pop-ups, menus, tooltips)
   const loose = [...document.body.children].filter((c) => !SKIP.has(c.tagName) && !c.matches('#main, .Root, #nibify-dev-report') && !c.querySelector('.Root'));
   parts.push(['laid over the window', loose.flatMap((c) => treeOf(c, { depth: 6 }))]);

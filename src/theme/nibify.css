@@ -493,6 +493,9 @@ body.nibify.nib-bar .Root__right-sidebar * {
   --background-elevated-base: var(--nib-dark-panel, var(--nib-panel));
   --background-elevated-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 85%, white);
   --background-tinted-base: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 90%, white);
+  /* its accent the room's, not Spotify's green (lifted a little, on the dark panel) */
+  --text-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
+  --essential-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
 }
 body.nibify.nib-bar .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
