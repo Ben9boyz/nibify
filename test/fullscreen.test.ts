@@ -239,9 +239,12 @@ describe('the record and the player, changed in full screen', () => {
     await fireEvent.click(sleeve);
     expect(sleeve.getAttribute('aria-pressed')).toBe('true');
     expect(sleeve.classList.contains('front')).toBe(true);
+    // (one record: it left the platter for the sleeve)
+    await waitFor(() => expect(document.querySelector('.full .plat')).toBeNull());
     expect(dialog()).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Put the sleeve back beside the turntable' }));
     expect(sleeve.classList.contains('front')).toBe(false);
+    expect(document.querySelector('.full .plat')).toBeTruthy();
   });
 });
 

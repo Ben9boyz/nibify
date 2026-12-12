@@ -4,8 +4,9 @@
   plays; the song, where it sits on its record, the controls and the volume in the middle; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
   The record is pressed as Tune the room says (#11); with a lock on, its chip shows by the kicker and next and
-  previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable, its record peeking out
-  as on Spotify's album and playlist pages; pressed again, it goes back. Look (beside ✕) changes the
+  previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable, and the record lifts off the
+  platter into it, peeking out as on Spotify's album and playlist pages (one record, not two); pressed again, the
+  sleeve goes back and the record drops onto the platter. Look (beside ✕) changes the
   record and the player here, as Settings → Look does.
 -->
 <script lang="ts">
@@ -173,6 +174,7 @@
               labelStyle={settings.labelStyle}
               arm={settings.arm}
               deck={settings.deck}
+              empty={front}
               {needle}
               record={onDeck}
               description={now.paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}

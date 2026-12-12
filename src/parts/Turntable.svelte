@@ -22,6 +22,7 @@
     needle = null,
     record = '',
     blank = false,
+    empty = false,
     size = 'lp',
     press,
     labelStyle,
@@ -42,6 +43,8 @@
     record?: string
     /** no record on: a black one, no cover */
     blank?: boolean
+    /** the record is off the platter (back in its sleeve): an empty platter, the arm at rest */
+    empty?: boolean
     /** a single is a 45 on the platter */
     size?: DiscSize
     /** the pressing and the label (the record's own defaults when not given) */
@@ -54,7 +57,7 @@
   } = $props()
 
   // the arm's swing: resting at 0°, down on the record's outer groove, working in to its inner one (lib/discs)
-  const angle = $derived(blank ? 0 : armAngle(needle, playing, size))
+  const angle = $derived(blank || empty ? 0 : armAngle(needle, playing, size))
   const id = $props.id()
 
   // a record changed for the next one: the old one lifts off the platter, the new one drops onto it
@@ -74,11 +77,13 @@
   {#if deck !== 'none'}
     <div class="body" data-deck={deck} aria-hidden="true"><span class="mat"></span></div>
   {/if}
-  {#key record}
-    <div class="plat" style:--scale={size === '45' ? SINGLE_SCALE : 1} in:drop out:lift>
-      <Vinyl {image} {title} {label} {palette} spinning={playing && !blank} {blank} {size} {press} {labelStyle} />
-    </div>
-  {/key}
+  {#if !empty}
+    {#key record}
+      <div class="plat" style:--scale={size === '45' ? SINGLE_SCALE : 1} in:drop out:lift>
+        <Vinyl {image} {title} {label} {palette} spinning={playing && !blank} {blank} {size} {press} {labelStyle} />
+      </div>
+    {/key}
+  {/if}
   <svg class="tarm" viewBox="0 0 240 220" aria-hidden="true">
     <defs>
       <linearGradient id="{id}b" x1="0" x2="1">
