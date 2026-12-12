@@ -1257,11 +1257,12 @@ function useNibSort(list, options, first) {
   const [sort, set] = useState(() => { const v = lsGet(key); return options.some((o) => o.id === v) ? v : first; });
   return [sort, (v) => { lsSet(key, v); set(v); }];
 }
-// (the search and the style or mood chip picked, kept while Spotify runs)
-function useNibKept(key, first) {
+// (the search, kept while Spotify runs; the style or mood chip picked, kept in Spotify's storage like the sort)
+function useNibKept(key, first, lasting = false) {
   key = "nibify:accueil-" + key;
-  const [v, set] = useState(() => { try { return sessionStorage.getItem(key) ?? first; } catch { return first; } });
-  return [v, (x) => { try { sessionStorage.setItem(key, x); } catch {} set(x); }];
+  const read = () => { if (lasting) return lsGet(key) ?? first; try { return sessionStorage.getItem(key) ?? first; } catch { return first; } };
+  const [v, set] = useState(read);
+  return [v, (x) => { if (lasting) lsSet(key, x); else try { sessionStorage.setItem(key, x); } catch {} set(x); }];
 }
 const useNibSearch = (list) => useNibKept("search:" + list, "");
 const nibFold = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -1794,8 +1795,8 @@ function MyPlaylists() {
   const state = useAsync(fetchPlaylists, []);
   const [sort, setSort] = useNibSort("playlists", PLAYLIST_SORTS, "top");
   const [search, setSearch] = useNibSearch("playlists");
-  const [style, setStyle] = useNibKept("style:playlists", "all");
-  const [sub, setSub] = useNibKept("sub:playlists", "all");
+  const [style, setStyle] = useNibKept("style:playlists", "all", true);
+  const [sub, setSub] = useNibKept("sub:playlists", "all", true);
   const [tidy, setTidy] = useState(false);
   const [settings] = useSettings();
   const columns = settings.splitPlaylists ? COLUMNS : [{ id: "all", label: tr("Toutes les playlists") }];
@@ -1843,7 +1844,7 @@ function MyAlbums() {
   const state = useAsync(fetchAlbums, []);
   const [sort, setSort] = useNibSort("albums", ALBUM_SORTS, "recent");
   const [search, setSearch] = useNibSearch("albums");
-  const [style, setStyle] = useNibKept("style:albums", "all");
+  const [style, setStyle] = useNibKept("style:albums", "all", true);
   const plays = usePlays();
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
   const { styles, also, progress, names } = useStyles(state.data);
@@ -1897,7 +1898,7 @@ function HomeSections({ facet, tab, tabs }) {
 function StyledSections({ sections, limit, list }) {
   const all = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   const { styles, also, progress, names } = useStyles(all);
-  const [style, setStyle] = useNibKept("style:" + list, "all");
+  const [style, setStyle] = useNibKept("style:" + list, "all", true);
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
   const mood = useMoods(all, axis === "moods");
   const keep = axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also);
