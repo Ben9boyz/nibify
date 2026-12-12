@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 1;
+const REPORT_BUILD = 2;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -82,7 +82,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   } catch (e) {
     parts.push(['page', [`(failed: ${String(e).slice(0, 120)})`]]);
   }
-  at("Spotify's right panel (and the sidebar)", '.Root__right-sidebar', 9);
+  // (Spotify's own Now playing panel lies deep: what's in it, even while the sidebar hides it)
+  at("Spotify's right panel (and the sidebar)", '.Root__right-sidebar', 20);
   at('the top bar', '.Root__top-bar, .main-globalNav-searchSection', 6);
   at('the page', '.Root__main-view', 14);
   // (what Spotify lays at the end of <body>: pop-ups, menus, tooltips)

@@ -496,6 +496,14 @@ body.nibify.nib-bar .Root__right-sidebar * {
 }
 body.nibify.nib-bar .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
+  /* a panel lying on the room, as the pages in the sleeve are: rounded, clear of the window's edge, a hairline round
+     it (drawn over Spotify's own dark parts inside) and a soft shadow under it, not a dark block cut square */
+  margin-right: 8px;
+  border-radius: 16px;
+  overflow: hidden;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
 }
 
 /* (room beside the art for the record peeking out) */
