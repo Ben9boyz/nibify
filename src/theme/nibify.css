@@ -1198,3 +1198,24 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
 #nibify-dev-report:hover {
   color: var(--nib-ink);
 }
+
+/* The playing song's bars in a song list: Spotify's own is a green GIF, which no colour reaches. Its picture is moved
+   out of its box, and three bars in the playing title's colour bounce in its place. */
+body.nibify img[src*="equaliser-animated"] {
+  object-position: -9999px 0;
+  --nib-eq: var(--text-bright-accent, var(--nib-brass));
+  background:
+    linear-gradient(var(--nib-eq), var(--nib-eq)) 15% 100% / 20% 60% no-repeat,
+    linear-gradient(var(--nib-eq), var(--nib-eq)) 50% 100% / 20% 100% no-repeat,
+    linear-gradient(var(--nib-eq), var(--nib-eq)) 85% 100% / 20% 40% no-repeat;
+  animation: nib-eq 0.9s ease-in-out infinite alternate;
+}
+@keyframes nib-eq {
+  0% { background-size: 20% 60%, 20% 100%, 20% 40%; }
+  33% { background-size: 20% 100%, 20% 45%, 20% 80%; }
+  66% { background-size: 20% 35%, 20% 80%, 20% 100%; }
+  100% { background-size: 20% 80%, 20% 55%, 20% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify img[src*="equaliser-animated"] { animation: none; }
+}
