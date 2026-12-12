@@ -1874,11 +1874,15 @@ function MyAlbums() {
         h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort })),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
       search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
-        : h(SectionlessGrid, { key: sort + style, items: shown })));
+        : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums" })));
 }
 
-function SectionlessGrid({ items }) {
-  const [n, setN] = useState(48);
+function SectionlessGrid({ items, list }) {
+  // nibify: how many are shown ("Show more" pressed), kept while Spotify runs, so the cover you opened is there again
+  // on the way back and the view can scroll back to it
+  const [kept, setKept] = useNibKept("more:" + (list || "other"), "48");
+  const [n, setLocal] = useState(() => (list ? Math.max(48, Number(kept) || 48) : 48));
+  const setN = (v) => { setLocal(v); if (list) setKept(String(v)); };
   return h(React.Fragment, null,
     h(Grid, { items: items.slice(0, n) }),
     items.length > n && h("div", { className: "acc-more" }, h("button", { className: "acc-chip", onClick: () => setN(n + 96) }, tr("Afficher plus ({n} restants)", { n: items.length - n }))));
