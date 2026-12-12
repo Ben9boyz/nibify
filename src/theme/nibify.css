@@ -270,6 +270,11 @@ body.nibify .acc-page .acc-schip.is-on {
   background: var(--nib-cream);
   color: var(--nib-on-cream);
 }
+/* (the count on a picked chip: compact's is near-black, for its white chip; here the chip's own text, softer) */
+body.nibify .acc-page .is-on .acc-chip-n {
+  color: inherit;
+  opacity: 0.6;
+}
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own
    buttons, the Now Playing toggle among them, still work when Nibify clicks them.) */
