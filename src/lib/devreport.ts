@@ -1,0 +1,119 @@
+// While nibify is being made: a Report button at the top of the window copies Spotify's whole window as it is now, to
+// paste to Claude, so a look that's off can be fixed from what's really there without knowing which Option-click
+// report covers it. The page report (pagereport.ts) first, then each part of the window as a tree: its names (classes,
+// test ids, labels), where it lies, what hides it, and the first words of its own text. Long lists show their first
+// two and how many more; icons' drawings are left out. Spotify's right panel is in it too, even while the sidebar
+// hides it. Pictures by their host only.
+import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { boxOf, nameOf, pageReport, toast } from './pagereport';
+
+const REPORT_BUILD = 1;
+const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
+/** after this many alike in a row, the rest are counted */
+const ALIKE = 2;
+
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host || url.split(':')[0];
+  } catch {
+    return url.split(':')[0];
+  }
+};
+
+function lineOf(el: Element): string {
+  const s = getComputedStyle(el);
+  const flags = [
+    s.display === 'none' && 'none',
+    s.visibility === 'hidden' && 'hidden',
+    parseFloat(s.opacity) < 1 && `op ${s.opacity}`,
+    s.position !== 'static' && s.position,
+    s.backgroundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.backgroundColor) && `bg ${s.backgroundColor}`,
+    /url\(/.test(s.backgroundImage) && `bg-image ${hostOf(s.backgroundImage.match(/url\(["']?([^"')]+)/)?.[1] ?? '')}`,
+    el.tagName === 'IMG' && `img ${hostOf((el as HTMLImageElement).currentSrc || el.getAttribute('src') || '')}`,
+    s.backdropFilter && s.backdropFilter !== 'none' && 'backdrop',
+  ].filter(Boolean);
+  const own = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent!.trim()).join(' ').trim();
+  return `${nameOf(el)} ${boxOf(el)}${flags.length ? ` · ${flags.join(' ')}` : ''}${own ? ` "${own.slice(0, 30)}"` : ''}`;
+}
+
+const kindOf = (el: Element) => `${el.tagName.toLowerCase()}${typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 3).map((c) => `.${c}`).join('') : ''}`;
+
+/** A part of the window and everything in it, `depth` levels down, as indented lines. */
+export function treeOf(root: Element, { depth }: { depth: number }): string[] {
+  const out: string[] = [];
+  const walk = (el: Element, d: number) => {
+    out.push(`${'  '.repeat(d)}${lineOf(el)}`);
+    if (d >= depth || el.tagName.toLowerCase() === 'svg') return;
+    const kids = [...el.children].filter((c) => !SKIP.has(c.tagName));
+    for (let i = 0; i < kids.length; ) {
+      const kind = kindOf(kids[i]!);
+      let j = i;
+      while (j < kids.length && kindOf(kids[j]!) === kind) j++;
+      for (const k of kids.slice(i, Math.min(j, i + ALIKE))) walk(k, d + 1);
+      if (j - i > ALIKE) out.push(`${'  '.repeat(d + 1)}+${j - i - ALIKE} more like ${kind}`);
+      i = j;
+    }
+  };
+  walk(root, 0);
+  return out;
+}
+
+const BUDGET = 60000;
+
+export function wholeReport(spotify: SpotifyAdapter): string {
+  const parts: [string, string[]][] = [];
+  const at = (title: string, sel: string, depth: number) => {
+    try {
+      const el = document.querySelector(sel);
+      parts.push([title, el ? treeOf(el, { depth }) : ['(not there)']]);
+    } catch (e) {
+      parts.push([title, [`(failed: ${String(e).slice(0, 120)})`]]);
+    }
+  };
+  const right = document.querySelector('.Root__right-sidebar');
+  const spotifys = right ? [...right.children].filter((c) => c.id !== 'nibify-sidebar') : [];
+  const head = [
+    `nibify whole report ${REPORT_BUILD} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
+    `body ${document.body.className}`,
+    `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
+  ];
+  try {
+    parts.push(['page', document.querySelector('.Root__main-view') ? pageReport(spotify).split('\n') : ['(no page)']]);
+  } catch (e) {
+    parts.push(['page', [`(failed: ${String(e).slice(0, 120)})`]]);
+  }
+  at("Spotify's right panel (and the sidebar)", '.Root__right-sidebar', 9);
+  at('the top bar', '.Root__top-bar, .main-globalNav-searchSection', 6);
+  at('the page', '.Root__main-view', 14);
+  // (what Spotify lays at the end of <body>: pop-ups, menus, tooltips)
+  const loose = [...document.body.children].filter((c) => !SKIP.has(c.tagName) && !c.matches('#main, .Root, #nibify-dev-report') && !c.querySelector('.Root'));
+  parts.push(['laid over the window', loose.flatMap((c) => treeOf(c, { depth: 6 }))]);
+  let text = head.join('\n');
+  for (const [title, lines] of parts) {
+    const chunk = `\n\n== ${title} ==\n${lines.join('\n')}`;
+    // (each part cut, rather than the last ones lost)
+    text += chunk.length > BUDGET / 3 ? `${chunk.slice(0, BUDGET / 3)}\n… (cut)` : chunk;
+  }
+  return text.slice(0, BUDGET);
+}
+
+/** The Report button, at the top of the window, while nibify is being made. */
+export function startWholeReport(spotify: SpotifyAdapter): Unsubscribe {
+  const b = document.createElement('button');
+  b.id = 'nibify-dev-report';
+  b.type = 'button';
+  b.textContent = 'Report';
+  b.title = 'Copy a report of the whole window, to paste to Claude';
+  b.addEventListener('click', () => {
+    const text = wholeReport(spotify);
+    spotify.copy(text).then(
+      () => toast(`nibify: whole report copied (${Math.round(text.length / 1000)}k) — paste it to Claude (⌘V).`),
+      () => {
+        console.warn(text);
+        toast("nibify: the report couldn't be copied. It's in the console (DevTools).");
+      },
+    );
+  });
+  document.body.appendChild(b);
+  return () => b.remove();
+}

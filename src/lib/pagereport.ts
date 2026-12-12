@@ -9,14 +9,14 @@ import { headerImage } from './sleeve';
 
 const REPORT_BUILD = 2;
 
-const nameOf = (el: Element): string => {
+export const nameOf = (el: Element): string => {
   const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 3) : [];
   const id = el.getAttribute('data-testid');
   const label = el.getAttribute('aria-label');
   return `${el.tagName.toLowerCase()}${cls.map((c) => `.${c}`).join('')}${id ? `[testid=${id}]` : ''}${label ? `[label=${label.slice(0, 30)}]` : ''}`;
 };
 
-const boxOf = (el: Element): string => {
+export const boxOf = (el: Element): string => {
   const r = el.getBoundingClientRect();
   return `${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}`;
 };

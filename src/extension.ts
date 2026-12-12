@@ -10,6 +10,7 @@ import { startSleeve } from './lib/sleeve';
 import { startLegible } from './lib/legible';
 import { startMenus } from './lib/menus';
 import { startPageReport } from './lib/pagereport';
+import { startWholeReport } from './lib/devreport';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
 import { letFriendsShow, panelReport } from './spotify/panel';
@@ -74,6 +75,8 @@ whenReady(() => {
     startLegible({ ownView: () => Object.values(OWN_VIEWS).some((p) => spotify.location().startsWith(p)) });
   });
   part('page report', () => startPageReport(spotify));
+  // while nibify is being made: a Report button at the top copies the whole window as it is now (devreport.ts)
+  part('whole report', () => startWholeReport(spotify));
   // Spotify's drop-downs in the room's colours, or the open page's own
   part('drop-downs', () => startMenus());
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
