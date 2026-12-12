@@ -158,3 +158,14 @@ startMenus();
 (window as any).__menu = () => {
   document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;left:300px;top:300px;z-index:99"><ul role="menu" style="list-style:none;margin:0;padding:4px;width:240px;background:#282828;border-radius:4px;font:14px sans-serif">${['Add to queue', 'Go to artist', 'Custom order', 'Title', 'Date added'].map((t, i) => `<li><button role="menuitem" class="k3" style="all:unset;display:block;padding:12px;width:216px;${i === 2 ? 'color:#1ed760' : ''}">${t}</button></li>`).join('')}</ul></div>`);
 };
+
+// The full-screen player over it all (src/parts/FullScreen.svelte): `__full()` opens it on a fake record.
+import { openFullScreen, startFullScreen } from '../../src/lib/fullscreen';
+import { fakeTrack } from '../../src/spotify/fake';
+(window as any).__full = () => {
+  const s = createFakeSpotify();
+  const songs = [1, 2, 3].map((n) => ({ ...fakeTrack(`Song ${n}`, 'spotify:album:a3', 200_000), coverUrl: cover(3) }));
+  s.play(songs, 'spotify:album:a3', 0);
+  startFullScreen(s, { tickMs: 100 });
+  openFullScreen();
+};

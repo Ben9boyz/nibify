@@ -1,13 +1,13 @@
 <!--
   Settings → Look. One choice first: Album (everything from the playing album), Spotify (its black and green), or
   Custom, which alone shows the parts one by one: background, brightness, the blur behind, the accent. Then the
-  record. Kept on this computer (lib/settings.svelte.ts); the room changes as you pick (lib/room.svelte.ts).
+  record and the player (parts/RecordLook). Kept on this computer (lib/settings.svelte.ts); the room changes as you pick (lib/room.svelte.ts).
 -->
 <script lang="ts">
   import { SPOTIFY_BLACK, SPOTIFY_GREEN, setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
-  import { setCoverGlow, setLabelStyle, setLook, setPress, settings, type LabelStyle, type Look, type Press } from '../lib/settings.svelte';
+  import { setCoverGlow, setLook, settings, type Look } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
-  import Vinyl from './Vinyl.svelte';
+  import RecordLook from './RecordLook.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
   let { cover = null }: { cover?: string | null } = $props();
@@ -39,17 +39,6 @@
     ['album', 'Album colour'],
     ['spotify', 'Spotify green'],
     ['custom', 'Pick…'],
-  ] as const;
-  const PRESSINGS = [
-    ['glass', 'Stained glass'],
-    ['clear', 'Tinted clear'],
-    ['solid', 'Solid'],
-    ['marble', 'Marbled'],
-    ['black', 'Black'],
-  ] as const;
-  const LABEL_STYLES = [
-    ['ring', 'Name round it'],
-    ['art', 'Artwork'],
   ] as const;
 
   const blur = $derived<Blur>(settings.coverGlow ? settings.coverStrength : 'none');
@@ -101,13 +90,8 @@
 </section>
 
 <section>
-  <h4>Record</h4>
-  <Chips label="Pressing" options={PRESSINGS} value={settings.press} onpick={(v: Press) => setPress(v)} hint="Each takes the album’s colours, except Black.">
-    {#snippet before(v: Press)}
-      <span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} /></span>
-    {/snippet}
-  </Chips>
-  <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
+  <h4>Record and player</h4>
+  <RecordLook {cover} />
 </section>
 
 <style>
@@ -172,11 +156,6 @@
     border-radius: 12px;
     background: var(--nib-glass);
     box-shadow: inset 0 0 0 1px var(--nib-line);
-  }
-  .disc {
-    display: block;
-    width: 24px;
-    flex: none;
   }
   /* a round colour well, the size of a chip */
   .well {

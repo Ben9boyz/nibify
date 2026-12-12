@@ -26,6 +26,10 @@ export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black';
 export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black'];
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
+/** the turntable's tonearm */
+export type Arm = 'brass' | 'silver' | 'black';
+/** the turntable's body under the platter: none (the record and arm alone, as it first was), or a plinth */
+export type Deck = 'none' | 'wood' | 'black' | 'white';
 /** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
 export type ListenMode = 'intentional' | 'free';
 /** in Intentional, when the lock is asked: a pop-up as you press play, before it plays (nibify-old's start question),
@@ -49,6 +53,8 @@ export interface Settings {
   labels: Labels;
   press: Press;
   labelStyle: LabelStyle;
+  arm: Arm;
+  deck: Deck;
   /** the mode Spotify opens in */
   startMode: ListenMode;
   lockAsk: LockAsk;
@@ -107,6 +113,8 @@ export function loadSettings(): Settings {
     labels: saved.labels === 'hover' ? 'hover' : 'under',
     press: PRESSES.includes(saved.press as Press) ? (saved.press as Press) : 'glass',
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
+    arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
+    deck: saved.deck === 'wood' || saved.deck === 'black' || saved.deck === 'white' ? saved.deck : 'none',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
     coverGlow,
@@ -174,6 +182,14 @@ export function setPress(press: Press): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setArm(arm: Arm): void {
+  settings.arm = arm;
+  save();
+}
+export function setDeck(deck: Deck): void {
+  settings.deck = deck;
   save();
 }
 export function setStartMode(startMode: ListenMode): void {

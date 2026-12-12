@@ -5,7 +5,8 @@
   // the outer groove and crosses to the centre as the record (one disc of the album) plays. When the next disc starts
   // (a new `record`), the old record lifts off and the new one drops onto the platter; with reduced motion it is
   // simply there.
-  // Pressing, label and arm are fixed for now (glass, ring, brass); Tune the room makes them choosable (#11).
+  // The pressing, the label, the arm and the body (`deck`: none, or a plinth of wood, black or white) are chosen in
+  // Settings → Look and in full screen (parts/RecordLook).
   import type { ComponentProps } from 'svelte'
   import type { TransitionConfig } from 'svelte/transition'
   import Vinyl from './Vinyl.svelte'
@@ -25,6 +26,7 @@
     press,
     labelStyle,
     arm = 'brass',
+    deck = 'none',
     description,
   }: {
     image?: string | null
@@ -46,6 +48,8 @@
     press?: ComponentProps<typeof Vinyl>['press']
     labelStyle?: ComponentProps<typeof Vinyl>['labelStyle']
     arm?: 'brass' | 'silver' | 'black'
+    /** the body under the platter: none (the record and arm alone), or a plinth */
+    deck?: 'none' | 'wood' | 'black' | 'white'
     description: string
   } = $props()
 
@@ -67,6 +71,9 @@
 </script>
 
 <div class="vy" data-arm={arm} role="img" aria-label={description}>
+  {#if deck !== 'none'}
+    <div class="body" data-deck={deck} aria-hidden="true"><span class="mat"></span></div>
+  {/if}
   {#key record}
     <div class="plat" style:--scale={size === '45' ? SINGLE_SCALE : 1} in:drop out:lift>
       <Vinyl {image} {title} {label} {palette} spinning={playing && !blank} {blank} {size} {press} {labelStyle} />
@@ -125,6 +132,41 @@
     --a0: #0e0d0c;
     --a1: #56504c;
     --a2: #1a1817;
+  }
+  /* the plinth: a box under the whole player, and a rubber mat on the platter under the record (fixed colours: a record
+     player keeps its own) */
+  .body {
+    position: absolute;
+    inset: -2% -3%;
+    border-radius: 14px;
+    transform: translateZ(-10px);
+    box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.55), 0 10px 18px -8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+  }
+  .body[data-deck='wood'] {
+    /* fixed colour: walnut */
+    background:
+      repeating-linear-gradient(100deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 9px, rgba(255, 255, 255, 0.035) 9px 11px, transparent 11px 17px),
+      linear-gradient(115deg, #5e3519, #8a5a32 38%, #6b3f1f 62%, #4d2a13);
+  }
+  .body[data-deck='black'] {
+    /* fixed colour: black lacquer */
+    background: linear-gradient(135deg, #2c2927, #161413 55%, #22201e);
+  }
+  .body[data-deck='white'] {
+    /* fixed colour: white lacquer */
+    background: linear-gradient(135deg, #f4f1ec, #dcd6cd 60%, #ebe6df);
+    box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.45), 0 10px 18px -8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+  }
+  .mat {
+    /* fixed colour: the platter's rubber mat, just wider than the record (the platter's box, as .plat, in the plinth's) */
+    position: absolute;
+    left: calc((4.17% + 3%) / 1.06);
+    top: calc((4.55% + 2%) / 1.04);
+    width: calc(83.33% / 1.06);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, #2a2826 0 30%, #1a1918 31% 100%);
+    box-shadow: 0 0 0 3px rgba(150, 150, 150, 0.35), 0 4px 10px rgba(0, 0, 0, 0.5);
   }
   .plat {
     display: grid;

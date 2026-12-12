@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { lineAt } from '../src/lib/lyrics';
 import { startSleeve } from '../src/lib/sleeve';
+import { loadSettings, setArm, setDeck } from '../src/lib/settings.svelte';
 import type { Lyrics } from '../src/spotify/adapter';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -205,6 +206,42 @@ describe('the full-screen player', () => {
       expect(await words().findByText('noon now')).toBeTruthy();
       expect(words().queryByText('Here comes the light')).toBeNull();
     });
+  });
+});
+
+describe('the record and the player, changed in full screen', () => {
+  afterEach(() => localStorage.clear());
+
+  it('Look opens the pressing, label, tonearm and turntable; a pick shows at once and is kept; Esc closes Look first', async () => {
+    const s = setup();
+    stop = s.stop;
+    openFullScreen();
+    await fireEvent.click(screen.getByRole('button', { name: 'Look' }));
+    const look = screen.getByRole('group', { name: 'The record and the player' });
+    await fireEvent.click(within(within(look).getByRole('radiogroup', { name: 'Tonearm' })).getByRole('radio', { name: 'Silver' }));
+    await fireEvent.click(within(within(look).getByRole('radiogroup', { name: 'Turntable' })).getByRole('radio', { name: 'Wood' }));
+    expect(document.querySelector('.full .vy')?.getAttribute('data-arm')).toBe('silver');
+    expect(document.querySelector('.full .body')?.getAttribute('data-deck')).toBe('wood');
+    expect(loadSettings()).toMatchObject({ arm: 'silver', deck: 'wood' });
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('group', { name: 'The record and the player' })).toBeNull();
+    expect(dialog()).toBeTruthy();
+    setArm('brass');
+    setDeck('none');
+  });
+
+  it('pressing the sleeve brings it in front of the turntable, its record peeking out; pressed again, it goes back', async () => {
+    const s = setup();
+    stop = s.stop;
+    openFullScreen();
+    const sleeve = await screen.findByRole('button', { name: 'Bring the sleeve in front of the turntable' });
+    expect(sleeve.querySelector('.vinyl, .slot')).toBeTruthy();
+    await fireEvent.click(sleeve);
+    expect(sleeve.getAttribute('aria-pressed')).toBe('true');
+    expect(sleeve.classList.contains('front')).toBe(true);
+    expect(dialog()).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Put the sleeve back beside the turntable' }));
+    expect(sleeve.classList.contains('front')).toBe(false);
   });
 });
 
