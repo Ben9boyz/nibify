@@ -1,0 +1,73 @@
+// Spotify's drop-downs (its right-click menus, the sort menu with "Custom order", and the like) in the room's colours,
+// or, while a page in its own cover's room is open, in that page's. They're portals at the end of <body>, so they
+// inherit neither: each is caught as it opens (in the same moment, before it's drawn, so it never shows in Spotify's
+// colours first), its box marked `nib-menu` with the tokens put on it, and Spotify's own colours inside it dealt with
+// as on its pages (legible.ts). Found by what they are (a menu or a list box, and the box round it), not by class names.
+import { currentPage, makeLegible, pageIsLight } from './legible';
+
+const MENUS = '[role="menu"], [role="listbox"]';
+/** the box round a menu is no more than this much bigger than the menu, on any side */
+const SNUG = 24;
+
+/** nibify's own menus and Spotify's lists in its pages, which aren't drop-downs */
+const isOurs = (el: Element) => !!el.closest('[id^="nibify-"], .acc-page, .Root__main-view, .Root__right-sidebar');
+
+/** The box a drop-down's menu sits in: its outermost ancestor that is still snug round it (the portal's own box, with
+ *  Spotify's background and shadow), never <body> or Spotify's app. */
+export function menuBox(menu: Element): HTMLElement {
+  const r = menu.getBoundingClientRect();
+  let box = menu as HTMLElement;
+  for (let up = menu.parentElement; up && up !== document.body && !up.matches('#main, .Root'); up = up.parentElement) {
+    const u = up.getBoundingClientRect();
+    if (Math.abs(u.left - r.left) > SNUG || Math.abs(u.top - r.top) > SNUG || Math.abs(u.right - r.right) > SNUG || Math.abs(u.bottom - r.bottom) > SNUG) break;
+    box = up;
+  }
+  return box;
+}
+
+/** The colours a drop-down takes now: the open page's own room (its tokens, as sleeve.ts put them on it), or the
+ *  room's (inherited from the window: nothing to copy) */
+function roomNow(): { vars: [string, string][]; light: boolean } {
+  const page = currentPage();
+  const light = page ? pageIsLight(page) : document.documentElement.dataset.ground === 'light';
+  const vars: [string, string][] = [];
+  if (page?.dataset.nibPage) for (const k of page.style) if (k.startsWith('--nib-')) vars.push([k, page.style.getPropertyValue(k)]);
+  return { vars, light };
+}
+
+/** Dresses one drop-down (again, as Spotify fills it in). */
+export function dressMenu(menu: Element): void {
+  const box = menuBox(menu);
+  const { vars, light } = roomNow();
+  if (!box.classList.contains('nib-menu')) {
+    for (const [k, v] of vars) box.style.setProperty(k, v);
+    box.dataset.nibMenu = light ? 'light' : 'dark';
+    box.classList.add('nib-menu');
+  }
+  makeLegible(box, { light: box.dataset.nibMenu === 'light' });
+}
+
+export function startMenus(): () => void {
+  const look = (changes: MutationRecord[]) => {
+    const found = new Set<Element>();
+    for (const c of changes) {
+      // (Spotify filling in, or changing, one that's open)
+      const open = (c.target as Element).closest?.('.nib-menu');
+      if (open) {
+        const menu = open.matches(MENUS) ? open : open.querySelector(MENUS);
+        if (menu) found.add(menu);
+        continue;
+      }
+      for (const n of c.addedNodes) {
+        if (!(n instanceof Element)) continue;
+        if (n.matches(MENUS)) found.add(n);
+        for (const m of n.querySelectorAll(MENUS)) found.add(m);
+      }
+    }
+    for (const m of found) if (!isOurs(m) || m.closest('.nib-menu')) dressMenu(m);
+  };
+  // (as it's put in, before the browser draws it)
+  const watch = new MutationObserver(look);
+  watch.observe(document.body, { childList: true, subtree: true });
+  return () => watch.disconnect();
+}

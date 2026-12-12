@@ -1,20 +1,21 @@
 <!--
   About the artist, as Spotify's Now playing panel has it: the artist's picture with the card's name over it, then
-  their name (opens their page), monthly listeners and their story, a few lines of it until Show more. Nothing at all
-  when Spotify says nothing.
+  their name (opens their page), monthly listeners and a few lines of their story. The picture, or Show more, opens
+  their whole About as Spotify's pop-up does (AboutArtist.svelte). Nothing at all when Spotify says nothing.
 -->
 <script lang="ts">
   import type { ArtistInfo, SpotifyAdapter } from '../spotify/adapter';
+  import AboutArtist from './AboutArtist.svelte';
 
   let { spotify, uri, onopen }: { spotify: SpotifyAdapter; uri: string; onopen: (uri: string, from?: Element) => void } = $props();
 
   const known = new Map<string, Promise<ArtistInfo | null>>();
   let info = $state.raw<ArtistInfo | null>(null);
-  let more = $state(false);
+  let popped = $state(false);
 
   $effect(() => {
     const u = uri;
-    more = false;
+    popped = false;
     let current = true;
     if (!known.has(u)) known.set(u, spotify.artist(u).catch(() => null));
     void known.get(u)!.then((a) => current && (info = a));
@@ -30,18 +31,19 @@
 
 {#if info && info.uri === uri}
   <section class="card about" aria-label="About the artist">
-    <div class="pic" style:background-image={info.imageUrl ? `url("${info.imageUrl}")` : undefined}>
+    <button class="pic" type="button" aria-label={`More about ${info.name}`} style:background-image={info.imageUrl ? `url("${info.imageUrl}")` : undefined} onclick={() => (popped = true)}>
       <h3>About the artist</h3>
-    </div>
+    </button>
     <div class="txt">
       <button class="name link" type="button" onclick={(e) => onopen(info!.uri, e.currentTarget)}>{info.name}</button>
       {#if info.monthlyListeners != null}<p class="ml">{info.monthlyListeners.toLocaleString('en-US')} monthly listeners</p>{/if}
       {#if bio}
-        <p class="bio" class:more>{bio}</p>
-        {#if bio.length > 160}<button class="qlink" type="button" onclick={() => (more = !more)}>{more ? 'Show less' : 'Show more'}</button>{/if}
+        <p class="bio">{bio}</p>
+        {#if bio.length > 160}<button class="qlink" type="button" onclick={() => (popped = true)}>Show more</button>{/if}
       {/if}
     </div>
   </section>
+  {#if popped}<AboutArtist {info} {bio} onclose={() => (popped = false)} onopen={(u) => ((popped = false), onopen(u))} />{/if}
 {/if}
 
 <style>
@@ -52,8 +54,14 @@
   }
   .pic {
     position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
     aspect-ratio: 4 / 3;
     background: var(--nib-glass) center / cover no-repeat;
+    cursor: pointer;
+    text-align: left;
   }
   /* the card's name over the picture, on a soft shade so it reads on any photo */
   .pic h3 {
@@ -94,10 +102,6 @@
     line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
-  }
-  .bio.more {
-    -webkit-line-clamp: unset;
-    line-clamp: unset;
   }
   .qlink {
     margin-top: 4px;

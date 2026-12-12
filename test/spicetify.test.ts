@@ -259,8 +259,11 @@ describe('the Spicetify adapter', () => {
           artistUnion: {
             uri: 'spotify:artist:b',
             profile: { name: 'beabadoobee', biography: { text: 'Bea <b>Kristi</b> Laus.' } },
-            stats: { monthlyListeners: 42 },
-            visuals: { avatarImage: { sources: [{ url: 'https://i.scdn.co/image/s', width: 160 }, { url: 'https://i.scdn.co/image/l', width: 640 }] } },
+            stats: { monthlyListeners: 42, followers: 7, worldRank: 394 },
+            visuals: {
+              avatarImage: { sources: [{ url: 'https://i.scdn.co/image/s', width: 160 }, { url: 'https://i.scdn.co/image/l', width: 640 }] },
+              gallery: { items: [{ sources: [{ url: 'https://i.scdn.co/image/g1', width: 960 }] }, { sources: [{ url: 'spotify:image:ab12', width: 960 }] }] },
+            },
           },
         },
       }),
@@ -271,6 +274,9 @@ describe('the Spicetify adapter', () => {
       imageUrl: 'https://i.scdn.co/image/l',
       monthlyListeners: 42,
       bio: 'Bea <b>Kristi</b> Laus.',
+      followers: 7,
+      worldRank: 394,
+      gallery: ['https://i.scdn.co/image/g1', 'https://i.scdn.co/image/ab12'],
     });
     s.GraphQL = undefined;
     s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };

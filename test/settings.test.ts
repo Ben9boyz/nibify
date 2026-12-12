@@ -18,11 +18,11 @@ const gear = () => screen.getByRole('button', { name: 'Settings' });
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
 describe('the one ⚙', () => {
-  it('opens one panel with three tabs, and Esc closes it back to ⚙', async () => {
+  it('opens one panel with four tabs, and Esc closes it back to ⚙', async () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Room', '2D', '3D']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Look', 'Listening', '2D', '3D']);
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -46,27 +46,71 @@ describe('the one ⚙', () => {
     expect(screen.getByRole('tab', { name: '3D' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  describe('Room: what Tune the room held', () => {
-    it('the room, light or dark, the player, the covers and how albums open, all remembered', async () => {
+  const pick = (group: string, name: string) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: group === 'Look' ? new RegExp(`^${name}`) : name }));
+
+  describe('Look: Album, Spotify, or Custom', () => {
+    it('Album and Spotify set the whole look; the parts show only under Custom', async () => {
       open();
       await fireEvent.click(gear());
-      await fireEvent.click(screen.getByRole('button', { name: 'Follows the clock' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Always light' }));
-      await fireEvent.click(screen.getByRole('button', { name: "Spotify's bottom bar" }));
-      await fireEvent.click(screen.getByRole('button', { name: "Spotify's page" }));
-      await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
-      expect(screen.getByText('6 to a row')).toBeTruthy();
-      await fireEvent.click(screen.getByRole('button', { name: 'On hover' }));
-      expect(saved()).toMatchObject({ room: 'clock', scheme: 'light', player: 'bar', albumOpens: 'pull', perRow: 6, labels: 'hover' });
-      await fireEvent.click(screen.getByRole('button', { name: "Nibify's sleeve" }));
-      expect(saved()).toMatchObject({ albumOpens: 'sleeve' });
-      expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
-      await fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Nibify sidebar' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Drop-down' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'Follows the record' }));
-      await fireEvent.click(screen.getByRole('button', { name: 'As the cover is' }));
-      expect(saved()).toMatchObject({ room: 'record', scheme: 'auto', player: 'sidebar', albumOpens: 'drop', perRow: 0 });
+      await pick('Look', 'Spotify');
+      expect(saved()).toMatchObject({ look: 'spotify', background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false });
+      expect(screen.queryByRole('radiogroup', { name: 'Background' })).toBeNull();
+      await pick('Look', 'Album');
+      expect(saved()).toMatchObject({ look: 'album', background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' });
+      await pick('Look', 'Custom');
+      // (Custom starts from the look you had)
+      expect(saved()).toMatchObject({ look: 'custom', background: 'album' });
+      await pick('Background', 'Spotify black');
+      await pick('Brightness', 'Always light');
+      await pick('Album blur behind', 'Soft');
+      await pick('Accent colour', 'Spotify green');
+      expect(saved()).toMatchObject({ background: 'spotify', scheme: 'light', coverGlow: true, coverStrength: 'faint', accent: 'spotify' });
+      await pick('Album blur behind', 'Off');
+      expect(saved().coverGlow).toBe(false);
+    });
+
+    it('"Pick…" shows a colour well, and what is picked there is kept', async () => {
+      open();
+      await fireEvent.click(gear());
+      await pick('Look', 'Custom');
+      expect(screen.queryByLabelText('Pick the background colour')).toBeNull();
+      await pick('Background', 'Pick…');
+      await fireEvent.input(screen.getByLabelText('Pick the background colour'), { target: { value: '#123456' } });
+      await pick('Accent colour', 'Pick…');
+      await fireEvent.input(screen.getByLabelText('Pick the accent colour'), { target: { value: '#ff8800' } });
+      expect(saved()).toMatchObject({ background: 'custom', backgroundColour: '#123456', accent: 'custom', accentColour: '#ff8800' });
+    });
+
+    it('← → move between the looks', async () => {
+      open();
+      await fireEvent.click(gear());
+      await pick('Look', 'Album');
+      await fireEvent.keyDown(within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /Album/ }), { key: 'ArrowRight' });
+      expect(saved().look).toBe('spotify');
+    });
+
+    it('settings saved before there was one choice open on the look they make', async () => {
+      const { loadSettings } = await import('../src/lib/settings.svelte');
+      localStorage.setItem('nibify:settings', JSON.stringify({ room: 'record' }));
+      expect(loadSettings().look).toBe('album');
+      localStorage.setItem('nibify:settings', JSON.stringify({ background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false }));
+      expect(loadSettings().look).toBe('spotify');
+      localStorage.setItem('nibify:settings', JSON.stringify({ room: 'clock' }));
+      expect(loadSettings().look).toBe('custom');
+    });
+  });
+
+  describe('Listening: Free or Intentional, and the player', () => {
+    it("asks about the lock only in Intentional", async () => {
+      open();
+      await fireEvent.click(gear());
+      await tab('Listening');
+      expect(screen.queryByRole('radiogroup', { name: 'The lock is asked' })).toBeNull();
+      await pick('Spotify opens in', 'Intentional');
+      await pick('The lock is asked', 'After it starts');
+      await pick('Locking an album', 'Stays where you are');
+      await pick('The player is in', 'Spotify’s bottom bar');
+      expect(saved()).toMatchObject({ startMode: 'intentional', lockAsk: 'after', lockFullScreen: false, player: 'bar' });
     });
   });
 
@@ -88,11 +132,26 @@ describe('the one ⚙', () => {
       window.removeEventListener('accueil:settings', told);
     });
 
-    it("leaves out the library sidebar, which Nibify always hides", async () => {
+    it('covers to a row, their names and how an album opens', async () => {
+      open();
+      await fireEvent.click(gear());
+      await tab('2D');
+      await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
+      expect(screen.getByText('6 to a row')).toBeTruthy();
+      await pick('Names', 'On hover');
+      await pick('An album opens', 'Nibify’s sleeve');
+      expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
+      expect(saved()).toMatchObject({ perRow: 6, labels: 'hover', albumOpens: 'sleeve' });
+      await fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+      expect(saved().perRow).toBe(0);
+    });
+
+    it("leaves out the library sidebar, which Nibify always hides, and the 2D view's own update check", async () => {
       open();
       await fireEvent.click(gear());
       await tab('2D');
       expect(screen.queryByRole('switch', { name: /sidebar|library|panel/i })).toBeNull();
+      expect(screen.queryByRole('switch', { name: /update/i })).toBeNull();
     });
   });
 

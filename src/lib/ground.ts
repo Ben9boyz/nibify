@@ -51,6 +51,11 @@ export interface Ground {
 
 /** a cover is a light one when it is this light overall */
 const LIGHT_COVER = 0.6
+/** a shade this coloured (chroma) counts toward its hue's part of a cover; shades within SAME_HUE degrees are one colour */
+const COLOURED = 0.15
+const SAME_HUE = 15
+/** a colour covering less of a cover than this is a speck */
+const MIN_SHARE = 0.02
 /** the record's glow's strength over a record's room */
 const AMB = 0.06
 
@@ -118,11 +123,30 @@ export function toneFromPixels(data: Uint8ClampedArray): CoverTone | null {
   if (!n) return null
   const colours = [...buckets.values()].map((bk) => ({ c: bk.sum.map((v) => v / bk.n) as RGB, n: bk.n }))
   const main = colours.reduce((a, b) => (b.n > a.n ? b : a)).c
-  // the liveliest colour that covers a fair part of it (a speck doesn't count), neither near-black nor near-white
-  const lively = colours
-    .map(({ c, n: k }) => ({ c, score: hcl(c).c * Math.min(1, (k / n) * 12) * (hcl(c).l > 0.1 && hcl(c).l < 0.92 ? 1 : 0) }))
-    .reduce((a, b) => (b.score > a.score ? b : a))
-  return { main: hex(main), accent: lively.score >= 0.12 ? hex(lively.c) : hex(main), light: light / n }
+  // the cover's colour: of its colours, the one with the most of it and the most saturated together (a speck doesn't
+  // count, nor greys, near-black or near-white). A colour is all its close shades together (nibify): a cover drawn in
+  // thin strokes (Beatopia's pinks) has its colour in many shades, none a fair part alone; and a small patch of a
+  // stronger colour (its red) doesn't outweigh the colour drawn all over it
+  const coloured = colours
+    .map(({ c: rgb, n: k }) => ({ rgb, k, ...hcl(rgb) }))
+    .filter((x) => x.l > 0.1 && x.l < 0.92 && x.c >= COLOURED)
+  const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+  let best: { score: number; rgb: RGB } | null = null
+  for (const x of coloured) {
+    const group = coloured.filter((y) => hueGap(x.h, y.h) <= SAME_HUE)
+    const part = group.reduce((sum, y) => sum + y.k, 0)
+    const share = part / n
+    const strength = group.reduce((sum, y) => sum + y.c * y.k, 0) / part
+    // (lively enough to be the room's colour at all, as before: strong, or a fair part of it)
+    if (share < MIN_SHARE || strength * Math.min(1, share * 12) < 0.12) continue
+    // (how much of the cover it is, times how saturated: a washed-out colour comes last, however much of it there is)
+    const score = share * strength
+    if (best && score <= best.score) continue
+    // (its shades mixed, the stronger ones counting more)
+    const rgb = [0, 1, 2].map((i) => group.reduce((sum, y) => sum + y.rgb[i]! * y.c * y.k, 0) / (strength * part)) as RGB
+    best = { score, rgb }
+  }
+  return { main: hex(main), accent: best ? hex(best.rgb) : hex(main), light: light / n }
 }
 
 /** the lightness, from `from` toward `dir` (+1 lighter, −1 darker), at which hue `h` and chroma `c` reads on every
@@ -167,9 +191,18 @@ export function groundFor(tone: CoverTone | null): Ground | null {
   // near-white in a dark room and near-black in a light one (nibify: nibify-old gave it brass)
   const lively = acc.c >= 0.15
   const [ah, ac] = lively ? [acc.h, Math.max(0.45, Math.min(acc.c, 0.7))] : [h, 0]
-  const accent = readable(ah, ac, lively ? (lightRoom ? 0.42 : 0.6) : lightRoom ? 0.18 : 0.86, lightRoom ? -1 : 1, backs, 5)
+  // (in a light room a lively accent starts from its own lightness and needs 3:1, as bars, outlines and buttons do: it
+  // stays the record's colour (Beatopia's pink) rather than darkening to raspberry; the owner's choice)
+  const from = lively ? (lightRoom ? clamp((acc.l - 0.42) / 0.33) * 0.33 + 0.42 : 0.6) : lightRoom ? 0.18 : 0.86
   // (whichever of near-black and near-white reads better on it)
-  const onAccent = [fromHcl(ah, 0.05, 0.1), fromHcl(ah, 0.05, 0.97)].reduce((a, b) => (contrast(b, accent) > contrast(a, accent) ? b : a))
+  const onOf = (a: string) => [fromHcl(ah, 0.05, 0.1), fromHcl(ah, 0.05, 0.97)].reduce((x, y) => (contrast(y, a) > contrast(x, a) ? y : x))
+  let accent = readable(ah, ac, from, lightRoom ? -1 : 1, backs, lively && lightRoom ? 3 : 5)
+  // (and darker still, only as far as text on it needs: the lock chip, a year sticker)
+  for (let l = from; lively && lightRoom && contrast(onOf(accent), accent) < 4.5 && l >= 0; l -= 0.01) {
+    const a = fromHcl(ah, ac, l)
+    if (backs.every((b) => contrast(a, b) >= 3)) accent = a
+  }
+  const onAccent = onOf(accent)
   const danger = readable(12, 0.55, lightRoom ? 0.42 : 0.66, lightRoom ? -1 : 1, backs, 5)
   const strong = fromHcl(h, tc, lightRoom ? 0.14 : 0.9)
   const onStrong = fromHcl(h, tc, lightRoom ? 0.95 : 0.1)

@@ -93,4 +93,97 @@ describe("Spotify's Friend Activity", () => {
     vi.useRealTimers();
     document.body.innerHTML = '';
   });
+
+  it('pressed to close, the sidebar is back at once, not after Spotify has shown its Now Playing for a moment', async () => {
+    const { letFriendsShow } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Listening activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv"><aside aria-label="Listening activity"><h1>Listening activity</h1></aside></div></div>';
+    const stop = letFriendsShow({ everyMs: 100 });
+    const on = () => document.body.classList.contains('nib-friends');
+    expect(on()).toBe(true);
+    document.getElementById('f')!.click();
+    expect(on()).toBe(false);
+    // (Spotify still shows it a moment longer, then its Now Playing)
+    await new Promise((r) => setTimeout(r, 150));
+    expect(on()).toBe(false);
+    document.querySelector('.npv')!.innerHTML = '<h2>Now playing</h2>';
+    await new Promise((r) => setTimeout(r, 150));
+    expect(on()).toBe(false);
+    // and pressed again, it shows once Spotify has it in
+    document.getElementById('f')!.click();
+    document.querySelector('.npv')!.innerHTML = '<aside aria-label="Listening activity"><h1>Listening activity</h1></aside>';
+    await new Promise((r) => setTimeout(r, 0));
+    expect(on()).toBe(true);
+    stop();
+    document.body.innerHTML = '';
+  });
+
+  it('knows it by its new name, Listening activity: the panel and its button', async () => {
+    const { letFriendsShow, isFriendsButton } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Listening activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv"><aside aria-label="Listening activity"><h1>Listening activity</h1></aside></div></div>';
+    expect(isFriendsButton(document.getElementById('f'))).toBe(true);
+    const stop = letFriendsShow({ everyMs: 100 });
+    expect(document.body.classList.contains('nib-friends')).toBe(true);
+    stop();
+    document.body.innerHTML = '';
+  });
+
+  it("steps aside once Spotify has swapped its panel after the press (not before), whatever it calls itself, and back on the next press", async () => {
+    const { letFriendsShow } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Friend Activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv">Now playing</div></div>';
+    vi.useFakeTimers();
+    const stop = letFriendsShow({ everyMs: 100 });
+    const on = () => document.body.classList.contains('nib-friends');
+    document.getElementById('f')!.click();
+    // (not yet: Spotify's own panel, still as it was, would show for a moment before its Friend Activity)
+    expect(on()).toBe(false);
+    // Spotify swaps in its own panel (named nothing nibify knows)
+    document.querySelector('.npv')!.replaceWith(Object.assign(document.createElement('div'), { className: 'buddy' }));
+    vi.advanceTimersByTime(150);
+    expect(on()).toBe(true);
+    document.getElementById('f')!.click();
+    expect(on()).toBe(false);
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('steps back when Spotify closes the panel or goes back to its Now Playing', async () => {
+    const { letFriendsShow } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button data-testid="friend-activity-button" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv"></div></div>';
+    vi.useFakeTimers();
+    const stop = letFriendsShow({ everyMs: 100 });
+    const on = () => document.body.classList.contains('nib-friends');
+    const panel = document.querySelector('.Root__right-sidebar')!;
+    const npv = document.querySelector('.npv')!;
+    document.getElementById('f')!.click();
+    npv.replaceWith(Object.assign(document.createElement('div'), { className: 'buddy' }));
+    vi.advanceTimersByTime(150);
+    panel.querySelector('.buddy')!.replaceWith(npv);
+    vi.advanceTimersByTime(150);
+    expect(on()).toBe(false);
+    document.getElementById('f')!.click();
+    expect(on()).toBe(false);
+    npv.remove();
+    vi.advanceTimersByTime(150);
+    expect(on()).toBe(false);
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('Option-click on its button copies the report instead, and leaves Spotify alone', async () => {
+    const { letFriendsShow, panelReport } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Friend Activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><aside data-testid="npv" aria-label="Now playing view"><h2>Now playing</h2></aside></div>';
+    const report = vi.fn();
+    const spotifyHeard = vi.fn();
+    document.getElementById('f')!.addEventListener('click', spotifyHeard);
+    const stop = letFriendsShow({ report });
+    document.getElementById('f')!.dispatchEvent(new MouseEvent('click', { bubbles: true, altKey: true }));
+    expect(report).toHaveBeenCalledOnce();
+    expect(spotifyHeard).not.toHaveBeenCalled();
+    expect(document.body.classList.contains('nib-friends')).toBe(false);
+    const r = panelReport() as any;
+    expect(r.panel.parts[0]).toMatchObject({ tag: 'aside', testid: 'npv', label: 'Now playing view', headings: ['Now playing'] });
+    expect(r.friendsButtons).toHaveLength(1);
+    stop();
+    document.body.innerHTML = '';
+  });
 });

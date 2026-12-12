@@ -1,5 +1,6 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
 import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
+import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
@@ -12,12 +13,8 @@ export function spicetifyReady(): boolean {
   return !!(s?.Player?.addEventListener && s.Platform?.History);
 }
 
-/** Spotify hands covers over as `spotify:image:<id>`; images and canvases need the https form. */
-export function coverHttps(uri: string | null | undefined): string | null {
-  if (!uri) return null;
-  const id = /^spotify:image:([0-9a-f]+)$/i.exec(uri)?.[1];
-  return id ? `https://i.scdn.co/image/${id}` : uri;
-}
+/** (Spotify hands covers over as spotify: addresses; src/lib/imageUrl.ts gives their https form) */
+export { coverHttps };
 
 function toTrack(item: any): Track | null {
   if (!item?.uri) return null;
@@ -252,12 +249,15 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           imageUrl: coverHttps(biggest(a.visuals?.avatarImage?.sources) ?? biggest(a.headerImage?.data?.sources)),
           monthlyListeners: a.stats?.monthlyListeners ?? null,
           bio: a.profile.biography?.text ?? '',
+          followers: a.stats?.followers ?? null,
+          worldRank: a.stats?.worldRank || null,
+          gallery: (a.visuals?.gallery?.items ?? []).map((i: any) => coverHttps(biggest(i?.sources))).filter(Boolean),
         };
       };
       const viaWebApi = async (): Promise<ArtistInfo | null> => {
         const a = await web('get', `/artists/${uri.split(':').pop()}`);
         if (!a?.name) return null;
-        return { uri, name: a.name, imageUrl: coverHttps(biggest(a.images)), monthlyListeners: null, bio: '' };
+        return { uri, name: a.name, imageUrl: coverHttps(biggest(a.images)), monthlyListeners: null, bio: '', followers: a.followers?.total ?? null, worldRank: null, gallery: [] };
       };
       return (await viaGraphQL().catch(() => null)) ?? (await viaWebApi().catch(() => null));
     },
@@ -386,6 +386,22 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         playGuarded: api?.play?.name === 'wrapped',
         play: api ? { type: typeof api.play, name: safe(() => api.play?.name, '?'), own: Object.prototype.hasOwnProperty.call(api, 'play'), frozen: Object.isFrozen(api), platformGetter: !!Object.getOwnPropertyDescriptor(Spicetify.Platform, 'PlayerAPI')?.get, sameObject: Spicetify.Platform?.PlayerAPI === api } : null,
         contexts: Object.fromEntries(CONTEXTS.map(([k, read]) => [k, safe(read, null) ?? null])),
+      };
+    },
+    panelReport() {
+      // every method an object offers, its prototypes' too (Spotify's APIs are classes)
+      const ways = (o: any): string[] => {
+        const names = new Set<string>();
+        for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) if (k !== 'constructor' && safe(() => typeof o[k] === 'function', false)) names.add(k);
+        return [...names].sort();
+      };
+      const api = Spicetify.Platform?.PanelAPI;
+      const panel = (Spicetify as any).Panel;
+      const state = (o: any) => safe(() => JSON.parse(JSON.stringify(o ?? null, (_k, v) => (typeof v === 'object' && v && Object.keys(v).length > 30 ? '[big]' : v))), '?');
+      return {
+        reservedIds: safe(() => Spicetify._reservedPanelIds ?? null, null),
+        panelAPI: api ? { ways: ways(api), state: state(safe(() => api.getState?.() ?? api.state ?? api._state, null)) } : null,
+        spicetifyPanel: panel ? { keys: Object.keys(panel).sort(), current: state(safe(() => panel.currentPanel, null)) } : null,
       };
     },
     // Spotify's own skips and seeks go through PlayerAPI.skipToNext, skipToPrevious and seekTo (Player.next and the
@@ -527,6 +543,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     location: () => History.location?.pathname ?? '/',
     navigate: (path) => History.push(path),
     back: () => History.goBack(),
+    // (Spotify's history is the browser's kind, which goes back several at once; else one at a time)
+    backBy: (steps) => {
+      if (steps < 1) return;
+      if (typeof History.go === 'function') History.go(-steps);
+      else for (let i = 0; i < steps; i++) History.goBack();
+    },
     replace: (path) => History.replace(path),
     onNavigate(cb) {
       // History.listen hands over a location (or, in some versions, { location }).

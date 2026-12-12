@@ -1,7 +1,8 @@
 <!--
-  Settings, the one ⚙'s panel: three sides, like a record's. Room is what Tune the room held; 2D and 3D are those
-  views' own settings, kept where they always were and applied live (lib/views.ts). It opens on the side of the view
-  you are in. "Everything else" opens that view's own panel, whose button is hidden now.
+  Settings, the one ⚙'s panel, the window's full height: four sides. Look is the room's colours and the record;
+  Listening is Free or Intentional and where the player is; 2D and 3D are those views' own settings, kept where they
+  always were and applied live (lib/views.ts). It opens on the side of the view you are in. "Everything else" opens
+  that view's own panel, whose button is hidden now.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -20,20 +21,38 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
+  import { PER_ROW, setAlbumOpens, setLabels, setPerRow, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import Chips from './Chips.svelte';
   import Icon from './Icon.svelte';
-  import RoomTab from './RoomTab.svelte';
+  import ListeningTab from './ListeningTab.svelte';
+  import LookTab from './LookTab.svelte';
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
-  type Side = 'room' | '2d' | '3d';
+  type Side = 'look' | 'listening' | '2d' | '3d';
   const SIDES: [Side, string, string][] = [
-    ['room', 'Room', 'A'],
-    ['2d', '2D', 'B'],
-    ['3d', '3D', 'C'],
+    ['look', 'Look', 'A'],
+    ['listening', 'Listening', 'B'],
+    ['2d', '2D', 'C'],
+    ['3d', '3D', 'D'],
   ];
+  const NAMES = [
+    ['under', 'Under the cover'],
+    ['hover', 'On hover'],
+  ] as const;
+  const OPENS = [
+    ['drop', 'Drop-down'],
+    ['pull', 'Spotify’s page'],
+    ['sleeve', 'Nibify’s sleeve'],
+  ] as const;
+  const OPENS_SAID: Record<AlbumOpens, string> = {
+    drop: 'Its songs open under its row, iTunes style.',
+    pull: 'The cover turns over into Spotify’s own page for it, floating over the 2D view. Back, or a click beside it, turns it home.',
+    sleeve: 'The record comes out, turns over to its songs and fills the view, and goes back when you close it.',
+  };
   // the side opened on, and the views' settings as they were when it opened (the panel is new each time)
   const here = untrack(() => spotify.location());
-  let side = $state<Side>(here.startsWith('/cd-shelf') ? '3d' : here.startsWith('/accueil') ? '2d' : 'room');
+  let side = $state<Side>(here.startsWith('/cd-shelf') ? '3d' : here.startsWith('/accueil') ? '2d' : 'look');
 
   let twoD = $state<TwoD>(untrack(() => read2D(spotify)));
   let threeD = $state<ThreeD>(read3D());
@@ -93,12 +112,36 @@
   <div class="body" role="tabpanel" id="nib-sidepanel" aria-labelledby="nib-side-{side}">
     {#key side}
       <div class="groove">
-        {#if side === 'room'}
-          <RoomTab cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
+        {#if side === 'look'}
+          <LookTab cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
+        {:else if side === 'listening'}
+          <ListeningTab />
         {:else if side === '2d'}
+          <section>
+            <h4>Covers</h4>
+            <div class="field">
+              <span class="lbl" id="nib-per-row">To a row</span>
+              <div class="range">
+                <button type="button" class="auto" aria-pressed={settings.perRow === 0} onclick={() => setPerRow(0)}>Auto</button>
+                <input
+                  type="range"
+                  aria-label="Covers per row"
+                  min={PER_ROW.min}
+                  max={PER_ROW.max}
+                  step="1"
+                  value={settings.perRow || 6}
+                  class:off={settings.perRow === 0}
+                  oninput={(e) => setPerRow(Number(e.currentTarget.value))}
+                />
+                <span class="val">{settings.perRow ? `${settings.perRow} to a row` : 'As many as fit'}</span>
+              </div>
+            </div>
+            <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
+            <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={OPENS_SAID[settings.albumOpens]} />
+          </section>
           {#each TWOD_SECTIONS as sec (sec.title)}
             <section>
-              <p class="ol">{sec.title}</p>
+              <h4>{sec.title}</h4>
               {#each sec.items as o (o.key)}
                 <div class="row">
                   <span class="txt"><span class="lbl">{o.label}</span>{#if o.hint}<small>{o.hint}</small>{/if}</span>
@@ -111,7 +154,7 @@
         {:else}
           {#each THREED_SECTIONS as sec (sec.title)}
             <section>
-              <p class="ol">{sec.title}</p>
+              <h4>{sec.title}</h4>
               {#each sec.items as o (o.key)}
                 {#if o.key === 'wall'}
                   <div class="row stacked">
@@ -189,7 +232,7 @@
     --at: 0;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     margin: 8px 20px 0;
     border-bottom: 1px solid var(--nib-line);
   }
@@ -198,7 +241,7 @@
     background: none;
     color: var(--nib-muted);
     padding: 10px 0 12px;
-    font: 600 15px 'Manrope', sans-serif;
+    font: 600 14px 'Manrope', sans-serif;
     cursor: pointer;
     display: flex;
     align-items: baseline;
@@ -216,7 +259,7 @@
     position: absolute;
     left: 0;
     bottom: -2px;
-    width: calc(100% / 3);
+    width: calc(100% / 4);
     height: 3px;
     border-radius: 3px;
     background: var(--nib-brass);
@@ -228,12 +271,12 @@
     flex: 1;
     min-height: 0;
     overflow: auto;
-    padding: 18px 20px 24px;
+    padding: 16px 20px 24px;
   }
   .groove {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 0;
     animation: drop 0.3s ease-out;
   }
   @keyframes drop {
@@ -242,14 +285,61 @@
       transform: translateY(6px);
     }
   }
-  section {
+  /* each section a band of its own, under a small heading, a hairline between */
+  .groove :global(section) {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
+    padding: 18px 0;
+    border-top: 1px solid var(--nib-line);
   }
-  .ol {
+  .groove :global(section:first-child) {
+    border-top: 0;
+    padding-top: 4px;
+  }
+  .groove :global(h4) {
     margin: 0;
-    font: 600 15px 'Manrope', sans-serif;
+    color: var(--nib-muted);
+    font: 700 11px 'Manrope', sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .range {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .range input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--nib-brass);
+  }
+  .range input.off {
+    opacity: 0.45;
+  }
+  .val {
+    min-width: 92px;
+    color: var(--nib-muted);
+    font-size: 12.5px;
+    text-align: right;
+  }
+  .auto {
+    border: 1px solid var(--nib-line);
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font: 600 13px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .auto[aria-pressed='true'] {
+    border-color: var(--nib-brass);
+    background: color-mix(in srgb, var(--nib-brass) 18%, transparent);
   }
   .row {
     display: flex;
@@ -353,6 +443,7 @@
 
   .more {
     align-self: flex-start;
+    margin-top: 4px;
     border: 1px dashed var(--nib-line);
     background: none;
     color: var(--nib-ink);

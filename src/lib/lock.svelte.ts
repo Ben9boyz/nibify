@@ -6,11 +6,25 @@
 // to Free: that is refused, as a skip is. Before that, every play started on this computer is asked first
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
-import { DEFAULTS, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type StartChoice } from './lock';
+import { roomReport } from './room.svelte';
+import { DEFAULTS, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
-import type { PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+
+// What can be locked: an album, and a playlist too when Settings → Listening says so (a playlist's lock is a "CD":
+// it holds for the playlist's length, at most MAX_LOCK_S, as nibify-old's did).
+const sourceOf = (uri: string): Source => (uri.startsWith('spotify:playlist:') ? 'playlist' : 'album');
+export const lockable = (uri: string | null | undefined): uri is string =>
+  !!uri && (uri.startsWith('spotify:album:') || (settings.lockPlaylists && uri.startsWith('spotify:playlist:')));
+/** the record playing now that can be locked: an album played from itself, or a playlist (null: none) */
+export function lockableNow(now: NowPlaying): string | null {
+  const ctx = now.contextUri;
+  if (!now.track || !lockable(ctx)) return null;
+  return sourceOf(ctx) === 'playlist' || ctx === now.track.album.uri ? ctx : null;
+}
+const recordOf = (s: SpotifyAdapter, uri: string): Promise<Album> => (sourceOf(uri) === 'playlist' ? s.playlist(uri) : s.album(uri));
 
 export const locks = $state({
   mode: settings.startMode as ListenMode,
@@ -22,7 +36,7 @@ export const locks = $state({
   /** what the lock just did or refused, said for a moment */
   said: '',
   /** the start question (nibify-old's StartSheet, its lock half): in Intentional, an album started with no lock on */
-  ask: null as { uri: string; name: string } | null,
+  ask: null as { uri: string; name: string; source: Source } | null,
   /** the pop-up start question (Tune the room → Lock is asked → As you press play): 'start' before the album plays,
    *  'lock' (its lock half alone) when it started without asking */
   sheet: null as Sheet | null,
@@ -31,6 +45,8 @@ export const locks = $state({
 export interface Sheet {
   mode: 'start' | 'lock';
   uri: string;
+  /** an album, or a playlist */
+  source: Source;
   /** the song it starts at (null: the first) */
   songUri: string | null;
   name: string;
@@ -79,7 +95,7 @@ function allow(play: PlayRequest): boolean {
   if (!s || own || locks.mode !== 'intentional') return true;
   // no lock on, and the pop-up asked for: a whole album (its play button, no song pressed) asks first, and plays once
   // answered; a song pressed just plays, unasked
-  if (!isLocked() && settings.lockAsk === 'popup' && play.contextUri?.startsWith('spotify:album:')) {
+  if (!isLocked() && settings.lockAsk === 'popup' && lockable(play.contextUri)) {
     if (play.songUri) {
       asked = play.contextUri;
       return true;
@@ -117,7 +133,8 @@ const say = (text: string) => {
 function set(lock: Lock | null): void {
   locks.lock = lock;
   locks.now = Date.now();
-  writeLock(localStorage, lock);
+  // (only while Spotify is open: a reload of its page keeps it, quitting the app lifts it, as the owner wants)
+  writeLock(sessionStorage, lock);
   if (!lock) {
     songs = [];
     last = null;
@@ -153,19 +170,20 @@ export function setMode(mode: ListenMode): boolean {
 /** "Not now": the question goes until another album starts. */
 export const notNow = (): void => void (locks.ask = null);
 
-async function songsOf(uri: string): Promise<{ uri: string; ms: number }[]> {
-  const album = await spotify!.album(uri);
-  return [...album.songs].sort((a, b) => a.disc - b.disc || a.n - b.n).map((t) => ({ uri: t.uri, ms: t.durationMs }));
-}
+const songsIn = (record: Album): { uri: string; ms: number }[] =>
+  [...record.songs].sort((a, b) => a.disc - b.disc || a.n - b.n).map((t) => ({ uri: t.uri, ms: t.durationMs }));
+const songsOf = async (uri: string): Promise<{ uri: string; ms: number }[]> => songsIn(await recordOf(spotify!, uri));
 
-/** Locks the album playing now: to its end ('album'), or for `mins` ('time'). Only in Intentional, only an album. */
+/** Locks the album (or playlist, when allowed) playing now: to its end ('album'), or for `mins` ('time'). Only in
+ *  Intentional. */
 export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes = 30): Promise<boolean> {
   const s = spotify;
   if (!s || locks.mode !== 'intentional' || isLocked()) return false;
   const now = s.nowPlaying();
   const t = now.track;
-  if (!t || now.contextUri !== t.album.uri) return false;
-  return lockAlbum(t.album.uri, t.album.name, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
+  const uri = lockableNow(now);
+  if (!t || !uri) return false;
+  return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
 }
 
 /** what the extension does once a lock is on (it opens the full-screen player, as Tune the room says) */
@@ -175,15 +193,20 @@ export const whenLocked = (cb: () => void): void => void (onLocked = cb);
 /** May you skip and seek now (no lock on, or one that allows it)? */
 export const maySkip = (): boolean => canSkip(locks.lock, Date.now());
 
-async function lockAlbum(uri: string, name: string, at: Seen | null, choice: Exclude<LockChoice, 'off'>, mins: Minutes, skip: boolean): Promise<boolean> {
-  const list = await songsOf(uri).catch(() => null);
-  if (!list?.length || isLocked()) return false;
-  const left = msFrom(list, at?.uri) - (at ? Math.min(at.positionMs, at.durationMs) : 0);
-  const seconds = lockSeconds({ lock: choice, mins }, 'album', left);
+async function lockAlbum(uri: string, at: Seen | null, choice: Exclude<LockChoice, 'off'>, mins: Minutes, skip: boolean): Promise<boolean> {
+  const s = spotify;
+  const record = s ? await recordOf(s, uri).catch(() => null) : null;
+  const list = record ? songsIn(record) : null;
+  if (!s || !record || !list?.length || isLocked()) return false;
+  const name = record.name;
+  const source = sourceOf(uri);
+  // (a shuffled playlist plays its songs in no order we know: the whole of it is what's left)
+  const left = source === 'playlist' && s.nowPlaying().shuffle ? msFrom(list) : msFrom(list, at?.uri) - (at ? Math.min(at.positionMs, at.durationMs) : 0);
+  const seconds = lockSeconds({ lock: choice, mins }, source, left);
   songs = list;
   locks.ask = null;
   last = at ?? { uri: list[0]!.uri, positionMs: 0, durationMs: list[0]!.ms };
-  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, 'album')!, uri, skip });
+  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, source)!, uri, skip });
   say(choice === 'time' ? `${name}. Locked for ${mins} min.` : `${name}. Locked to the end.`);
   onLocked();
   return true;
@@ -193,13 +216,14 @@ async function lockAlbum(uri: string, name: string, at: Seen | null, choice: Exc
 async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | null): Promise<void> {
   const s = spotify;
   if (!s) return;
-  const album = await s.album(uri).catch(() => null);
+  const album = await recordOf(s, uri).catch(() => null);
   if (!album || spotify !== s) return;
   const { choice, remembered } = lastChoice();
   locks.ask = null;
   locks.sheet = {
     mode,
     uri,
+    source: sourceOf(uri),
     songUri,
     name: album.name,
     byline: album.artists.map((a) => a.name).join(', '),
@@ -233,8 +257,8 @@ export async function goSheet(): Promise<void> {
   }
   if (lock === 'off') return;
   const now = s.nowPlaying();
-  const at = now.track && now.track.album.uri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
-  await lockAlbum(sh.uri, sh.name, at, lock, mins, sh.choice.skip);
+  const at = now.track && now.contextUri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
+  await lockAlbum(sh.uri, at, lock, mins, sh.choice.skip);
 }
 
 function over(): void {
@@ -254,6 +278,8 @@ export function lockedStep(dir: 'next' | 'previous'): boolean {
     return true;
   }
   const now = s.nowPlaying();
+  // (a shuffled playlist: Spotify's own next and previous, which stay inside it; the lock still holds to it)
+  if (lock.kind === 'CD' && now.shuffle) return false;
   const to = step(
     songs.map((t) => t.uri),
     now.track?.uri ?? null,
@@ -285,25 +311,33 @@ function check(): void {
   if (locks.mode !== 'intentional') return;
   const now = s.nowPlaying();
   if (!lock) {
-    // the start question: an album, started here, from the album itself
+    // the start question: an album, started here, from the album itself (or a playlist, when allowed)
     const t = now.track;
     // (wherever it sounds: this computer may be steering another one)
-    const album = t && now.contextUri === t.album.uri && t.album.uri.startsWith('spotify:album:') ? t.album : null;
-    if (locks.ask && locks.ask.uri !== album?.uri) locks.ask = null;
-    if (album && album.uri !== asked) {
-      asked = album.uri;
+    const uri = lockableNow(now);
+    if (locks.ask && locks.ask.uri !== uri) locks.ask = null;
+    if (t && uri && uri !== asked) {
+      asked = uri;
+      const source = sourceOf(uri);
       // (the pop-up missed it, or it was asked in the sidebar: the lock half alone, the record playing on; only for
-      // the whole album, which starts at its first song: a song pressed isn't asked about)
+      // the whole record, which starts at its first song (a shuffled playlist at any): a song pressed isn't asked about)
       if (settings.lockAsk === 'popup') {
-        void s.album(album.uri).then(
+        void recordOf(s, uri).then(
           (a) => {
             const first = [...a.songs].sort((x, y) => x.disc - y.disc || x.n - y.n)[0];
-            if (first?.uri === t!.uri && !locks.lock && locks.mode === 'intentional') void openSheet('lock', album.uri, t!.uri);
+            const whole = first?.uri === t.uri || (source === 'playlist' && s.nowPlaying().shuffle);
+            if (whole && !locks.lock && locks.mode === 'intentional') void openSheet('lock', uri, t.uri);
           },
           () => {},
         );
-      }
-      else locks.ask = { uri: album.uri, name: album.name };
+      } else if (source === 'album') locks.ask = { uri, name: t.album.name, source };
+      else
+        void s.playlist(uri).then(
+          (p) => {
+            if (asked === uri && !locks.lock && locks.mode === 'intentional' && lockableNow(s.nowPlaying()) === uri) locks.ask = { uri, name: p.name, source };
+          },
+          () => {},
+        );
     }
     return;
   }
@@ -337,7 +371,9 @@ function check(): void {
 export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscribe {
   spotify = s;
   locks.mode = settings.startMode;
-  const kept = readLock(localStorage);
+  // (a lock kept by an older nibify on this computer, which outlived quitting: gone)
+  writeLock(localStorage, null);
+  const kept = readLock(sessionStorage);
   if (isOn(kept, Date.now()) && kept.uri) {
     locks.lock = kept;
     locks.mode = 'intentional';
@@ -395,6 +431,7 @@ export function lockReport(): string {
       contextUri: now?.contextUri ?? null,
       fromAlbum: !!now?.track && now.contextUri === now.track.album.uri,
       spotifySays: s?.playReport() ?? null,
+      room: roomReport(),
     },
     null,
     1,

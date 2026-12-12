@@ -131,7 +131,8 @@ describe('contrast (WCAG AA) on every ground', () => {
     for (const back of [g.ground, g.surface, g.raised]) {
       expect(contrast(g.ink, back)).toBeGreaterThanOrEqual(7)
       expect(contrast(g.muted, back)).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(g.accent, back)).toBeGreaterThanOrEqual(4.5)
+      // (a lively accent in a light room: 3:1, as bars and outlines need, so it keeps the record's colour)
+      expect(contrast(g.accent, back)).toBeGreaterThanOrEqual(g.scheme === 'light' && chroma(g.accent) >= 8 ? 3 : 4.5)
     }
     // the ground as the window paints it: the record's glow (any colour, at its strength in this room) over it, and
     // no clock light
@@ -139,7 +140,8 @@ describe('contrast (WCAG AA) on every ground', () => {
     for (const amb of ['#000000', '#ffffff', '#ff0000', '#0000ff', '#a8521f', tone.main]) {
       const lit = composite(amb, parseFloat(g.amb) / 100, g.ground)
       expect(contrast(g.ink, lit)).toBeGreaterThanOrEqual(7)
-      for (const c of [g.muted, g.accent, g.danger]) expect(contrast(c, lit)).toBeGreaterThanOrEqual(4.5)
+      for (const c of [g.muted, g.danger]) expect(contrast(c, lit)).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(g.accent, lit)).toBeGreaterThanOrEqual(g.scheme === 'light' && chroma(g.accent) >= 8 ? 3 : 4.5)
     }
     expect(contrast(g.muted, g.ground)).toBeGreaterThanOrEqual(5)
     expect(contrast(g.onStrong, g.strong)).toBeGreaterThanOrEqual(7)
@@ -150,3 +152,32 @@ describe('contrast (WCAG AA) on every ground', () => {
     expect(contrast(g.strong, g.ground)).toBeGreaterThanOrEqual(3)
   })
 })
+
+describe('a cover drawn in thin strokes', () => {
+  it("finds its colour though it's spread over many close shades, none a fair part alone (Beatopia's pinks)", async () => {
+    const { toneFromPixels, groundFor } = await import('../src/lib/ground');
+    const parts: [number[], number][] = [[[245, 242, 238], 470], [[225, 222, 215], 40], [[120, 110, 100], 20], [[60, 55, 50], 10],
+      ...[[236, 160, 190], [220, 130, 170], [250, 180, 200], [210, 100, 150], [240, 140, 160], [200, 90, 120], [230, 170, 210], [245, 120, 140]].map((c) => [c, 4] as [number[], number])];
+    const px: number[] = [];
+    for (const [c, k] of parts) for (let i = 0; i < k; i++) px.push(c[0]!, c[1]!, c[2]!, 255);
+    const accent = groundFor(toneFromPixels(new Uint8ClampedArray(px))!)!.accent;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16));
+    // pink-red, not grey
+    expect(r! - Math.max(g!, b!)).toBeGreaterThan(60);
+  });
+
+  it('takes the colour drawn all over it, not a small patch of a stronger one (Beatopia: its pink, not its red)', async () => {
+    const { toneFromPixels, groundFor } = await import('../src/lib/ground');
+    const parts: [number[], number][] = [[[245, 242, 238], 440], [[120, 110, 100], 20],
+      ...[[236, 160, 190], [220, 130, 175], [250, 175, 205], [215, 115, 165], [240, 150, 195], [228, 140, 185]].map((c) => [c, 8] as [number[], number]),
+      [[190, 20, 30], 20]];
+    const px: number[] = [];
+    for (const [c, k] of parts) for (let i = 0; i < k; i++) px.push(c[0]!, c[1]!, c[2]!, 255);
+    const tone = toneFromPixels(new Uint8ClampedArray(px))!;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(tone.accent.slice(i, i + 2), 16));
+    // pink: blue well above green (a red has neither)
+    expect(b! - g!).toBeGreaterThan(30);
+    expect(r! - g!).toBeGreaterThan(50);
+    expect(groundFor(tone)!.accent).toBeTruthy();
+  });
+});

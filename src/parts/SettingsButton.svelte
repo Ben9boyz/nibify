@@ -70,14 +70,14 @@
     transform: rotate(90deg);
     color: var(--nib-brass);
   }
-  /* the panel, hanging from the top bar at the right */
+  /* the panel, hanging from the top bar at the right, down to the window's foot */
   .pop {
     position: fixed;
     top: 60px;
-    right: 16px;
+    right: 12px;
+    bottom: 12px;
     z-index: 1000;
-    width: min(400px, calc(100vw - 32px));
-    height: min(620px, calc(100vh - 140px));
+    width: min(420px, calc(100vw - 24px));
     border-radius: 16px;
     overflow: hidden;
     box-shadow:

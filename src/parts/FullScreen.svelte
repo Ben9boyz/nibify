@@ -4,7 +4,10 @@
   plays; the song, where it sits on its record, the controls and the volume in the middle; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
   The record is pressed as Tune the room says (#11); with a lock on, its chip shows by the kicker and next and
-  previous stay inside the record (#7).
+  previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable, and the record lifts off the
+  platter into it, peeking out as on Spotify's album and playlist pages (one record, not two); pressed again, the
+  sleeve goes back and the record drops onto the platter. Look (beside ✕) changes the
+  record and the player here, as Settings → Look does.
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
@@ -20,6 +23,7 @@
   import Icon from './Icon.svelte';
   import Sleeve from './Sleeve.svelte';
   import Turntable from './Turntable.svelte';
+  import RecordLook from './RecordLook.svelte';
 
   let { spotify, tickMs = 250, onclose }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void } = $props();
 
@@ -117,11 +121,17 @@
 
   // ── leaving: Esc (before anything else in Spotify takes it), ✕, or a click on the empty room ──
   let x = $state<HTMLButtonElement>();
+  /** the Look panel is open */
+  let looking = $state(false);
+  /** the sleeve is in front of the turntable */
+  let front = $state(false);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
     e.stopPropagation();
-    onclose();
+    // (Esc closes the Look panel first)
+    if (looking) looking = false;
+    else onclose();
   };
   onMount(() => {
     x?.focus();
@@ -129,7 +139,9 @@
     return () => window.removeEventListener('keydown', onKey, true);
   });
   const outside = (e: MouseEvent) => {
-    if (e.target === e.currentTarget || (e.target as Element).classList?.contains('stage')) onclose();
+    if (!(e.target === e.currentTarget || (e.target as Element).classList?.contains('stage'))) return;
+    if (looking) looking = false;
+    else onclose();
   };
 </script>
 
@@ -138,12 +150,20 @@
 <div class="full" role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} onpointerleave={() => (pointer = null)}>
   {#if track?.coverUrl}<div class="glow" style:background-image="url('{track.coverUrl}')" aria-hidden="true"></div>{/if}
   <button class="x" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
+  <button class="x look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
+  {#if looking}
+    <div class="lookpanel" role="group" aria-label="The record and the player">
+      <RecordLook cover={track?.coverUrl ?? null} />
+    </div>
+  {/if}
 
   <div class="stage">
     <div class="deck" bind:this={deck} style:--sh="{tilt.sheen}deg">
       <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
         {#if track}
-          <div class="slv"><Sleeve image={track.coverUrl} title={track.album.name} /></div>
+          <button class="slv" class:front type="button" onclick={() => (front = !front)} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+            <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" press={settings.press} labelStyle={settings.labelStyle} />
+          </button>
           <div class="tt">
             <Turntable
               image={track.coverUrl}
@@ -152,6 +172,9 @@
               playing={!now.paused}
               press={settings.press}
               labelStyle={settings.labelStyle}
+              arm={settings.arm}
+              deck={settings.deck}
+              empty={front}
               {needle}
               record={onDeck}
               description={now.paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
@@ -159,7 +182,7 @@
           </div>
         {:else}
           <div class="slv"><Sleeve image={null} title="" /></div>
-          <div class="tt"><Turntable blank label="nibify ★ pick a record ★" description="An empty turntable" /></div>
+          <div class="tt"><Turntable blank arm={settings.arm} deck={settings.deck} label="nibify ★ pick a record ★" description="An empty turntable" /></div>
         {/if}
       </div>
     </div>
@@ -316,6 +339,31 @@
     pointer-events: none;
     transition: background-image 1s;
   }
+  .x.look {
+    right: 72px;
+  }
+  .x.look.on {
+    background: var(--nib-cream);
+    color: var(--nib-on-cream);
+  }
+  .lookpanel {
+    position: absolute;
+    top: 72px;
+    right: 22px;
+    z-index: 5;
+    width: min(380px, calc(100% - 44px));
+    max-height: calc(100% - 100px);
+    overflow: auto;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--nib-line);
+    background: var(--nib-glass);
+    backdrop-filter: blur(24px) saturate(1.2);
+    color: var(--nib-ink);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+    display: grid;
+    gap: 12px;
+  }
   .x {
     position: absolute;
     top: 22px;
@@ -396,6 +444,31 @@
     top: 6%;
     width: 62%;
     z-index: 2;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    /* beside the turntable, its record is in it; in front, it peeks out as on Spotify's album and playlist pages */
+    --out: 0;
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .slv:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 4px;
+  }
+  /* pressed: the sleeve comes in front of the turntable, over its record, its own record peeking out */
+  .slv.front {
+    z-index: 4;
+    transform: translate3d(8%, -2%, 60px) scale(1.04);
+    --out: 0.32;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slv {
+      transition: none;
+    }
   }
   .tt {
     position: absolute;

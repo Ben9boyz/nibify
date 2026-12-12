@@ -1,5 +1,5 @@
 // Intentional listening's locks (#7): the rules. Ported from nibify-old (src/renderer/src/lib/lock.ts), where the
-// lock lived on niben. Here there is no niben: this computer keeps the lock (localStorage, nibify:lock) and holds to it
+// lock lived on niben. Here there is no niben: this computer keeps the lock (sessionStorage, nibify:lock: while Spotify is open; quitting it lifts the lock) and holds to it
 // itself (lib/lock.svelte.ts), with the rules at the end of this file: what to do when the music leaves the locked
 // album, and where next and previous go inside it. Changes made on another device (a phone) are let be, by design.
 // The ported parts keep their words; niben's own (reconcile, spotify_play's seconds) are left out.

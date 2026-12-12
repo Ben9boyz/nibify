@@ -1,6 +1,6 @@
 # Handoff
 
-Latest session notes: `docs/handoff/2026-12-11-locks-and-room.md` (locks, devices, the room; **open bugs listed there**), after `docs/handoff/2026-12-11-pressing.md` (#11, the record pressing), after `docs/handoff/2026-12-11-right-click-and-pages.md` (going home, the page on the record, playlists' right-click), after `docs/handoff/2026-12-11-sleeve-and-flip.md` (the sleeve, the flip, #10).
+Latest session notes: `docs/handoff/2026-12-12-look-pages-bottom-bar.md` (branch not merged yet; #7 closed), after `docs/handoff/2026-12-11-locks-and-room.md` (locks, devices, the room), after `docs/handoff/2026-12-11-pressing.md` (#11, the record pressing), after `docs/handoff/2026-12-11-right-click-and-pages.md` (going home, the page on the record, playlists' right-click), after `docs/handoff/2026-12-11-sleeve-and-flip.md` (the sleeve, the flip, #10).
 
 Start here. The spec is issue #1, and the tickets are #2–#11, all labelled `ready-for-agent`.
 

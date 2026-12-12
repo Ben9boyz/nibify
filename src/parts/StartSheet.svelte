@@ -38,9 +38,9 @@
     [60, '1 hour'],
   ];
   // (the lock half alone, about locking what plays, has no "No lock": "Lock it" would do nothing)
-  const locksFor = (lockOnly: boolean): [LockChoice, string, IconName][] => [
+  const locksFor = (lockOnly: boolean, what: string): [LockChoice, string, IconName][] => [
     ...(lockOnly ? [] : [['off', 'No lock', 'open'] as [LockChoice, string, IconName]]),
-    ['album', 'Whole album', 'lock'],
+    ['album', `Whole ${what}`, 'lock'],
     ['time', 'For a while', 'lock'],
   ];
 
@@ -73,6 +73,7 @@
 
 {#if open}
   {@const lockOnly = open.mode === 'lock'}
+  {@const what = open.source === 'playlist' ? 'playlist' : 'album'}
   <!-- (a click on the dimmed room around the sheet closes it; Esc does the same from the keyboard) -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="modal" onclick={(e) => e.target === e.currentTarget && closeSheet()}>
@@ -98,7 +99,7 @@
       <div>
         <p class="ol" id="sheet-lock">Lock</p>
         <div class="seg" role="group" aria-labelledby="sheet-lock">
-          {#each locksFor(lockOnly) as [v, label, icon] (v)}
+          {#each locksFor(lockOnly, what) as [v, label, icon] (v)}
             <button type="button" aria-pressed={open.choice.lock === v} onclick={() => (open.choice.lock = v)}><Icon name={icon} size={16} />{label}</button>
           {/each}
         </div>
@@ -113,11 +114,11 @@
           <p class="ol sk" id="sheet-skip">Skipping</p>
           <div class="seg mins" role="group" aria-labelledby="sheet-skip">
             <button type="button" aria-pressed={!open.choice.skip} onclick={() => (open.choice.skip = false)}>Not allowed</button>
-            <button type="button" aria-pressed={open.choice.skip} onclick={() => (open.choice.skip = true)}>Allowed, inside the album</button>
+            <button type="button" aria-pressed={open.choice.skip} onclick={() => (open.choice.skip = true)}>Allowed, inside the {what}</button>
           </div>
         {/if}
         <p class="hint">
-          {#if open.choice.lock === 'off'}Skip and switch freely.{:else if open.choice.skip}No switching to anything else. Skip and seek inside the album as you like; you can still queue what comes next.{:else}No skipping, no switching. You can still browse and queue what comes next.{/if}
+          {#if open.choice.lock === 'off'}Skip and switch freely.{:else if open.choice.skip}No switching to anything else. Skip and seek inside the {what} as you like; you can still queue what comes next.{:else}No skipping, no switching. You can still browse and queue what comes next.{/if}
         </p>
       </div>
       <div class="sh-foot">

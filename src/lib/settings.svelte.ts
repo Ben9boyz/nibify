@@ -1,12 +1,20 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
-// and whether it's held light or dark (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
+// and whether it's held light or dark, the accent (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
 // is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 import type { View } from '../home';
 
-export type RoomFollows = 'record' | 'clock';
+export type CoverStrength = 'full' | 'faint';
+/** the room's colour: the playing album's, nibify's own (lit by the clock), Spotify's, or one you pick */
+export type Background = 'album' | 'nibify' | 'spotify' | 'custom';
+/** the accent: the playing album's, Spotify's green, or one you pick */
+export type Accent = 'album' | 'spotify' | 'custom';
 export type RoomScheme = 'auto' | 'light' | 'dark';
+/** the look as one choice: everything from the album, Spotify's own, or each part set by hand ('custom') */
+export type Look = 'album' | 'spotify' | 'custom';
+const HEX = /^#[0-9a-f]{6}$/i;
+const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
 export type PlayerPlace = 'sidebar' | 'bar';
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
@@ -18,6 +26,10 @@ export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black';
 export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black'];
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
+/** the turntable's tonearm */
+export type Arm = 'brass' | 'silver' | 'black';
+/** the turntable's body under the platter: none (the record and arm alone, as it first was), or a plinth */
+export type Deck = 'none' | 'wood' | 'black' | 'white';
 /** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
 export type ListenMode = 'intentional' | 'free';
 /** in Intentional, when the lock is asked: a pop-up as you press play, before it plays (nibify-old's start question),
@@ -26,7 +38,13 @@ export type LockAsk = 'popup' | 'after';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 10 };
 export interface Settings {
-  room: RoomFollows;
+  look: Look;
+  background: Background;
+  /** the colour picked for the background ('custom') */
+  backgroundColour: string;
+  accent: Accent;
+  /** the colour picked for the accent ('custom') */
+  accentColour: string;
   scheme: RoomScheme;
   view: View;
   player: PlayerPlace;
@@ -35,13 +53,19 @@ export interface Settings {
   labels: Labels;
   press: Press;
   labelStyle: LabelStyle;
+  arm: Arm;
+  deck: Deck;
   /** the mode Spotify opens in */
   startMode: ListenMode;
   lockAsk: LockAsk;
   /** the playing cover, blurred, behind the room (as in full screen) */
   coverGlow: boolean;
+  /** how much of it shows: all of it, the background itself, or faint, a glow over the room (as it first was) */
+  coverStrength: CoverStrength;
   /** locking an album opens the full-screen player (#7) */
   lockFullScreen: boolean;
+  /** playlists can be locked too, not only albums (#7) */
+  lockPlaylists: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -51,6 +75,12 @@ const perRowOf = (n: unknown): number => {
   return !Number.isFinite(v) || v <= 0 ? 0 : Math.max(PER_ROW.min, Math.min(PER_ROW.max, v));
 };
 
+/** what each of the two ready-made looks sets */
+export const LOOKS = {
+  album: { background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' },
+  spotify: { background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false, coverStrength: 'full' },
+} as const;
+
 export function loadSettings(): Settings {
   let saved: Partial<Settings> = {};
   try {
@@ -58,9 +88,24 @@ export function loadSettings(): Settings {
   } catch {
     // (a broken setting: the defaults)
   }
+  // (before, the room followed the record or the clock: the clock's room is nibify's own)
+  const old = (saved as { room?: string }).room;
+  const background: Background = (['album', 'nibify', 'spotify', 'custom'] as const).find((b) => b === saved.background) ?? (old === 'clock' ? 'nibify' : 'album');
+  const accent = (['album', 'spotify', 'custom'] as const).find((a) => a === saved.accent) ?? 'album';
+  const scheme = saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto';
+  const coverGlow = saved.coverGlow !== false;
+  const coverStrength = saved.coverStrength === 'faint' ? 'faint' : 'full';
+  const now = { background, accent, scheme, coverGlow, coverStrength } as const;
+  // (saved before there was one choice: whichever look the parts make, else custom)
+  const look: Look =
+    (['album', 'spotify', 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
   return {
-    room: saved.room === 'clock' ? 'clock' : 'record',
-    scheme: saved.scheme === 'light' || saved.scheme === 'dark' ? saved.scheme : 'auto',
+    look,
+    background,
+    backgroundColour: hexOr(saved.backgroundColour, '#2a3550'),
+    accent,
+    accentColour: hexOr(saved.accentColour, '#d6a84e'),
+    scheme,
     view: saved.view === '3d' ? '3d' : '2d',
     player: saved.player === 'bar' ? 'bar' : 'sidebar',
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
@@ -68,10 +113,14 @@ export function loadSettings(): Settings {
     labels: saved.labels === 'hover' ? 'hover' : 'under',
     press: PRESSES.includes(saved.press as Press) ? (saved.press as Press) : 'glass',
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
+    arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
+    deck: saved.deck === 'wood' || saved.deck === 'black' || saved.deck === 'white' ? saved.deck : 'none',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
-    coverGlow: saved.coverGlow !== false,
+    coverGlow,
+    coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
+    lockPlaylists: saved.lockPlaylists === true,
   };
 }
 
@@ -85,8 +134,21 @@ function save(): void {
   }
 }
 
-export function setRoomFollows(room: RoomFollows): void {
-  settings.room = room;
+/** Album or Spotify set every part of the look; Custom keeps the parts as they are, to be set one by one. */
+export function setLook(look: Look): void {
+  settings.look = look;
+  if (look !== 'custom') Object.assign(settings, LOOKS[look]);
+  save();
+}
+
+export function setBackground(background: Background, colour?: string): void {
+  settings.background = background;
+  if (colour) settings.backgroundColour = hexOr(colour, settings.backgroundColour);
+  save();
+}
+export function setAccent(accent: Accent, colour?: string): void {
+  settings.accent = accent;
+  if (colour) settings.accentColour = hexOr(colour, settings.accentColour);
   save();
 }
 export function setRoomScheme(scheme: RoomScheme): void {
@@ -122,6 +184,14 @@ export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
   save();
 }
+export function setArm(arm: Arm): void {
+  settings.arm = arm;
+  save();
+}
+export function setDeck(deck: Deck): void {
+  settings.deck = deck;
+  save();
+}
 export function setStartMode(startMode: ListenMode): void {
   settings.startMode = startMode;
   save();
@@ -130,11 +200,16 @@ export function setLockAsk(lockAsk: LockAsk): void {
   settings.lockAsk = lockAsk;
   save();
 }
-export function setCoverGlow(coverGlow: boolean): void {
+export function setCoverGlow(coverGlow: boolean, coverStrength: CoverStrength = settings.coverStrength): void {
   settings.coverGlow = coverGlow;
+  settings.coverStrength = coverStrength;
   save();
 }
 export function setLockFullScreen(lockFullScreen: boolean): void {
   settings.lockFullScreen = lockFullScreen;
+  save();
+}
+export function setLockPlaylists(lockPlaylists: boolean): void {
+  settings.lockPlaylists = lockPlaylists;
   save();
 }

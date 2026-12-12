@@ -275,6 +275,30 @@ describe('the Nibify sidebar', () => {
       expect(spotify.location()).toBe('/artist/fakes');
     });
 
+    it("opens the artist's About as Spotify's does: their photos, rank, followers, listeners and the whole story; closed with ✕ or Esc", async () => {
+      const story = 'Four friends from Bergen who never met. '.repeat(8).trim();
+      const spotify = createFakeSpotify({
+        artists: [{ uri: 'spotify:artist:fakes', name: 'The Fakes', imageUrl: 'pic:fakes', monthlyListeners: 1234567, bio: story, followers: 89012, worldRank: 394, gallery: ['pic:g1', 'pic:g2'] }],
+      });
+      spotify.play(songs, 'spotify:album:sun', 0);
+      render(Sidebar, { spotify, tickMs: 10 });
+      const about = await screen.findByRole('region', { name: 'About the artist' });
+      await fireEvent.click(within(about).getByRole('button', { name: 'More about The Fakes' }));
+      const pop = screen.getByRole('dialog', { name: 'About The Fakes' });
+      expect(pop.textContent).toContain('#394');
+      expect(pop.textContent).toContain('89,012');
+      expect(pop.textContent).toContain('1,234,567');
+      expect(pop.textContent).toContain(story);
+      expect(pop.querySelector('img')?.getAttribute('src')).toBe('pic:g1');
+      await fireEvent.click(within(pop).getByRole('button', { name: 'Next photo' }));
+      expect(pop.querySelector('img')?.getAttribute('src')).toBe('pic:g2');
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      await fireEvent.click(within(about).getByRole('button', { name: 'More about The Fakes' }));
+      await fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
     it('leaves the artist out when Spotify says nothing about them', async () => {
       setup();
       await new Promise((r) => setTimeout(r, 20));

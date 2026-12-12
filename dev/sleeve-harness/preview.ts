@@ -127,3 +127,45 @@ const gridHtml = document.querySelector('.main-view-container')!.innerHTML;
 // the page report (Option-right-click in the sleeve), on whatever the stand-in shows
 import { pageReport } from '../../src/lib/pagereport';
 (window as any).__report = () => pageReport(spotify);
+
+// Spotify's pages as the owner's Spotify draws them (hashed class names; its colours in its own stylesheet, not its
+// variables), for src/lib/legible.ts. `__drive()`: the playlist "Drive" in its own light room, its header Spotify's
+// dark blue. `__whatsNew()`: one of Spotify's other pages, on a light room.
+import { startLegible } from '../../src/lib/legible';
+startLegible({ ownView: () => spotify.location().startsWith('/accueil') });
+const spotifyCss = document.createElement('style');
+spotifyCss.textContent = `.Root__main-view{background:#121212}.k1{color:#fff;font:700 48px sans-serif}.k2{color:#b3b3b3}.k3{color:#fff}.k4{color:#1ed760}.k5{background-color:rgb(32,48,120)}.k6{background-image:linear-gradient(rgba(0,0,0,.6),#121212)}.k7{height:56px;display:flex;align-items:center;gap:16px;padding:0 24px}.k8{background:#2a2a2a;color:#fff;border-radius:500px;padding:6px 14px}`;
+document.head.appendChild(spotifyCss);
+const songRows = (n: number) => Array.from({ length: n }, (_, i) => `<div role="row" class="k7"><span class="k2">${i + 1}</span><div><div class="k${i === 2 ? 4 : 3}">Song ${i + 1}</div><a class="k2">Some artist</a></div><span class="k2" style="margin-left:auto">3:2${i % 10}</span></div>`).join('');
+(window as any).__drive = () => {
+  spotify.navigate('/playlist/drive');
+  const page = document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy)')!;
+  page.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto"><section data-testid="playlist-page"><div class="k5" style="padding:40px;height:260px;display:flex;align-items:end"><h1 class="k1">Drive</h1></div><div class="k6" style="height:80px;padding:16px 40px"><span class="k8">▶</span></div><div role="grid">${songRows(30)}</div></section></div>`;
+  // a light room (the stand-in has no cover for sleeve.ts to give the page its own; pageIsLight reads either alike)
+  document.documentElement.dataset.ground = 'light';
+  for (const [k, v] of Object.entries({ '--nib-room': '#eadfc8', '--nib-ink': '#2a2118', '--nib-muted': '#6d5f4e', '--nib-panel': '#f3ead8', '--nib-glass2': 'rgba(0,0,0,.1)', '--nib-line': 'rgba(0,0,0,.1)' })) document.documentElement.style.setProperty(k, v);
+};
+(window as any).__whatsNew = () => {
+  spotify.navigate('/content-feed');
+  document.documentElement.dataset.ground = 'light';
+  for (const [k, v] of Object.entries({ '--nib-room': '#e9e1d3', '--nib-ink': '#221c16', '--nib-muted': '#6b6156', '--nib-glass': 'rgba(0,0,0,.06)' })) document.documentElement.style.setProperty(k, v);
+  const page = document.querySelector<HTMLElement>('.main-view-container:not(.nib-home-copy)')!;
+  page.innerHTML = `<div class="main-view-container__scroll-node" style="height:100%;overflow:auto;padding:40px 120px"><h1 class="k1">What's New</h1><p class="k3">The latest releases from artists, podcasts, and shows you follow.</p><span class="k8">Music</span> <span class="k8">Podcast &amp; Shows</span><h2 class="k1" style="font-size:28px">New</h2>${songRows(8)}</div>`;
+};
+// `__menu()`: one of Spotify's right-click menus, a portal at the end of <body>, as it draws it
+import { startMenus } from '../../src/lib/menus';
+startMenus();
+(window as any).__menu = () => {
+  document.body.insertAdjacentHTML('beforeend', `<div style="position:fixed;left:300px;top:300px;z-index:99"><ul role="menu" style="list-style:none;margin:0;padding:4px;width:240px;background:#282828;border-radius:4px;font:14px sans-serif">${['Add to queue', 'Go to artist', 'Custom order', 'Title', 'Date added'].map((t, i) => `<li><button role="menuitem" class="k3" style="all:unset;display:block;padding:12px;width:216px;${i === 2 ? 'color:#1ed760' : ''}">${t}</button></li>`).join('')}</ul></div>`);
+};
+
+// The full-screen player over it all (src/parts/FullScreen.svelte): `__full()` opens it on a fake record.
+import { openFullScreen, startFullScreen } from '../../src/lib/fullscreen';
+import { fakeTrack } from '../../src/spotify/fake';
+(window as any).__full = () => {
+  const s = createFakeSpotify();
+  const songs = [1, 2, 3].map((n) => ({ ...fakeTrack(`Song ${n}`, 'spotify:album:a3', 200_000), coverUrl: cover(3) }));
+  s.play(songs, 'spotify:album:a3', 0);
+  startFullScreen(s, { tickMs: 100 });
+  openFullScreen();
+};

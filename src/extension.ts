@@ -1,16 +1,20 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
-import { ownHome } from './home';
+import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
 import { dressCards } from './twod/cards';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
 import { startSleeve } from './lib/sleeve';
+import { startLegible } from './lib/legible';
+import { startMenus } from './lib/menus';
 import { startPageReport } from './lib/pagereport';
+import { startWholeReport } from './lib/devreport';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
-import { letFriendsShow } from './spotify/panel';
+import { letFriendsShow, panelReport } from './spotify/panel';
+import { toast } from './lib/pagereport';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings, setView } from './lib/settings.svelte';
@@ -22,6 +26,18 @@ import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
 function whenReady(start: () => void) {
   if (spicetifyReady()) start();
   else setTimeout(() => whenReady(start), 200);
+}
+
+/** Starts one part of nibify; should it fail on this Spotify, the rest still start (the sidebar and the locks never go
+ *  with it), and a note says which part failed. */
+const failed: string[] = [];
+function part(name: string, start: () => void): void {
+  try {
+    start();
+  } catch (e) {
+    failed.push(name);
+    console.error(`nibify: ${name} failed to start`, e);
+  }
 }
 
 whenReady(() => {
@@ -38,7 +54,7 @@ whenReady(() => {
 
   document.body.classList.add('nibify');
   // the room takes the playing cover's colour, or the clock's (#6)
-  startRoom(spotify);
+  part('room', () => startRoom(spotify));
   // the 2D view's album cards: tilted, the playing one marked (#8); looked at again as the song changes
   const playingUris = () => {
     const now = spotify.nowPlaying();
@@ -48,16 +64,25 @@ whenReady(() => {
   spotify.onSongChange(() => cards.refresh());
   setInterval(() => cards.refresh(), 1000);
   // a click on an album card opens its songs under its row (#9)
-  startDrops(spotify);
+  part('2D drop-down', () => startDrops(spotify));
   // back to the 2D view from a page a cover flew to: it flies home into its slot
-  startFlightsHome(spotify);
+  part('flights home', () => startFlightsHome(spotify));
   // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
-  startSleeve(spotify);
-  startPageReport(spotify);
+  part('sleeve', () => startSleeve(spotify));
+  // every Spotify page readable on the room (its white text inked on a light one), and Spotify's coloured header
+  // washes cleared: found by what they are, as the owner's Spotify lacks the class names themes know
+  part('readable pages', () => {
+    startLegible({ ownView: () => Object.values(OWN_VIEWS).some((p) => spotify.location().startsWith(p)) });
+  });
+  part('page report', () => startPageReport(spotify));
+  // while nibify is being made: a Report button at the top copies the whole window as it is now (devreport.ts)
+  part('whole report', () => startWholeReport(spotify));
+  // Spotify's drop-downs in the room's colours, or the open page's own
+  part('drop-downs', () => startMenus());
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
-  startGridLook();
+  part('2D covers', () => startGridLook());
   // the long grids load on as you scroll, no Show more to press
-  startAutoMore();
+  part('2D more', () => startAutoMore());
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });
@@ -65,13 +90,28 @@ whenReady(() => {
   startPlayerMode(spotify, { sidebar: host, openPanel: () => spotify.showNowPlayingPanel() });
   // nibify's full-screen turntable, with the words (#10): from the sidebar's record, ⤢ and lyrics, and Spotify's own
   // full-screen buttons
-  startFullScreen(spotify);
-  startLocks(spotify);
+  part('full screen', () => startFullScreen(spotify));
+  part('locks', () => startLocks(spotify));
   // locking an album opens the full-screen turntable, unless Tune the room says it stays
   whenLocked(() => settings.lockFullScreen && openFullScreen());
-  startSheet();
+  part('start question', () => startSheet());
   // Spotify's Friend Activity shows in the right panel when its button is pressed: the sidebar steps aside
-  letFriendsShow();
+  // (Option-click on its button copies a report of the right panel, for when it still does nothing)
+  part('Friend Activity', () => {
+    letFriendsShow({
+      report: () => {
+        const text = JSON.stringify({ friendsReport: 1, spotify: spotify.version(), dom: panelReport(), spotifySays: spotify.panelReport() }, null, 1);
+        spotify.copy(text).then(
+          () => toast('nibify: Friend Activity report copied — paste it to Claude (⌘V).'),
+          () => {
+            console.log(text);
+            toast("nibify: the report couldn't be copied. It's in the console (DevTools).");
+          },
+        );
+      },
+    });
+  });
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
-  startSettingsButton(spotify);
+  part('settings button', () => startSettingsButton(spotify));
+  if (failed.length) toast(`nibify: couldn't start ${failed.join(', ')}. The rest works. Tell Claude.`);
 });

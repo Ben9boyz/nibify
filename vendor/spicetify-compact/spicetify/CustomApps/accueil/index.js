@@ -295,7 +295,9 @@ const EN = {
   "Paramètres": "Settings",
   "Séparer les playlists par propriétaire": "Split playlists by owner",
   "Mes playlists en trois colonnes : les tiennes, celles des autres, celles de Spotify. Désactivé : une seule grille.": "My playlists in three columns: yours, other people's, Spotify's. Off: a single grid.",
-  "Toutes les playlists": "All playlists"
+  "Toutes les playlists": "All playlists",
+  "Chercher": "Search",
+  "Rien ne correspond à « {q} ».": "Nothing matches “{q}”."
 };
 function tr(fr, vars) {
   let text = LANG === "en" && EN[fr] !== undefined ? EN[fr] : fr;
@@ -1246,12 +1248,49 @@ function SortMenu({ options, value, onChange }) {
   return h(Dropdown, { className: "is-sort", options, value, onChange, label: cur.label, title: cur.title || tr("Trier") });
 }
 
+// nibify: a search on My playlists and My albums, beside the sort, and both kept. The sort is kept in Spotify's
+// storage (a choice, so it outlasts a restart); the search while Spotify runs, since Spotify draws the view afresh
+// on the way back from an album or a playlist. Search matches the name, the artist and the owner, whatever the
+// case or accents, every word somewhere.
+function useNibSort(list, options, first) {
+  const key = "nibify:accueil-sort:" + list;
+  const [sort, set] = useState(() => { const v = lsGet(key); return options.some((o) => o.id === v) ? v : first; });
+  return [sort, (v) => { lsSet(key, v); set(v); }];
+}
+// (the search, kept while Spotify runs; the style or mood chip picked, kept in Spotify's storage like the sort)
+function useNibKept(key, first, lasting = false) {
+  key = "nibify:accueil-" + key;
+  const read = () => { if (lasting) return lsGet(key) ?? first; try { return sessionStorage.getItem(key) ?? first; } catch { return first; } };
+  const [v, set] = useState(read);
+  return [v, (x) => { if (lasting) lsSet(key, x); else try { sessionStorage.setItem(key, x); } catch {} set(x); }];
+}
+const useNibSearch = (list) => useNibKept("search:" + list, "");
+const nibFold = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const bySearch = (q) => {
+  const words = nibFold(q).split(/\s+/).filter(Boolean);
+  if (!words.length) return () => true;
+  return (c) => { const hay = nibFold([c.name, c.artist, c.baseSub].filter(Boolean).join(" ")); return words.every((w) => hay.includes(w)); };
+};
+const SearchIcon = () => h("svg", { viewBox: "0 0 16 16", width: 14, height: 14, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" }, h("circle", { cx: 7, cy: 7, r: 4.5 }), h("path", { d: "M10.5 10.5L14 14" }));
+function SearchBox({ value, onChange }) {
+  return h("label", { className: "acc-search" + (value ? " is-on" : "") },
+    h(SearchIcon),
+    h("input", { type: "search", value, placeholder: tr("Chercher"), "aria-label": tr("Chercher"), spellCheck: false,
+      onChange: (e) => onChange(e.target.value),
+      onKeyDown: (e) => { if (e.key === "Escape" && value) { e.stopPropagation(); onChange(""); } } }));
+}
+function SearchAndSort({ search, setSearch, options, sort, setSort }) {
+  return h("div", { className: "acc-toolbar-end" }, h(SearchBox, { value: search, onChange: setSearch }), h(SortMenu, { options, value: sort, onChange: setSort }));
+}
+
 // [axe, setAxe] ; resetFilter remet le filtre de l'onglet à « Tous » à chaque changement d'axe,
 // y compris venu d'un autre onglet.
 function useChipAxis(resetFilter) {
   const [settings, set] = useSettings();
   const axis = settings.chipAxis === "moods" ? "moods" : "styles";
-  useEffect(() => { resetFilter(); }, [axis]);
+  // nibify: not as the view is drawn, only when the axis changes, so a chip kept from before stays picked
+  const seen = useRef(axis);
+  useEffect(() => { if (seen.current !== axis) { seen.current = axis; resetFilter(); } }, [axis]);
   return [axis, (a) => set({ chipAxis: a })];
 }
 function ChipBar({ axis, setAxis, styleBar, moodBar }) {
@@ -1754,9 +1793,10 @@ function TidyPanel({ onClose }) {
 
 function MyPlaylists() {
   const state = useAsync(fetchPlaylists, []);
-  const [sort, setSort] = useState("top");
-  const [style, setStyle] = useState("all");
-  const [sub, setSub] = useState("all");
+  const [sort, setSort] = useNibSort("playlists", PLAYLIST_SORTS, "top");
+  const [search, setSearch] = useNibSearch("playlists");
+  const [style, setStyle] = useNibKept("style:playlists", "all", true);
+  const [sub, setSub] = useNibKept("sub:playlists", "all", true);
   const [tidy, setTidy] = useState(false);
   const [settings] = useSettings();
   const columns = settings.splitPlaylists ? COLUMNS : [{ id: "all", label: tr("Toutes les playlists") }];
@@ -1771,7 +1811,7 @@ function MyPlaylists() {
     return list.sort((a, b) => b.n - a.n || byRecent(a, b));
   }, [state.data, sort, plays]);
   const inStyle = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also));
-  const shown = style === "all" || axis === "moods" ? inStyle : inStyle.filter(bySub(style, sub, styles, subs));
+  const shown = (style === "all" || axis === "moods" ? inStyle : inStyle.filter(bySub(style, sub, styles, subs))).filter(bySearch(search));
   const since = plays._since ? new Date(plays._since).toLocaleDateString(LOCALE) : null;
   const sorts = PLAYLIST_SORTS.map((o) => (o.id === "top" ? { ...o, title: since ? tr("Écoutes comptées depuis le {since}, tous appareils (une écoute = un lancement), puis par écoute récente", { since }) : tr("Par écoute récente, en attendant le nombre d'écoutes") } : o));
 
@@ -1781,9 +1821,10 @@ function MyPlaylists() {
         h(ChipBar, { axis, setAxis,
           styleBar: { items: sorted, styles, also, names, progress, value: style, onChange: (st) => { setStyle(st); setSub("all"); } },
           moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
-        h(SortMenu, { options: sorts, value: sort, onChange: setSort })),
+        h(SearchAndSort, { search, setSearch, options: sorts, sort, setSort })),
       style !== "all" && axis === "styles" && h(SubBar, { items: inStyle, style, styles, subs, value: sub, onChange: setSub }),
       tidy && h(TidyPanel, { onClose: () => setTidy(false) }),
+      search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })) :
       h("div", { className: "acc-cols" },
         columns.map((c) => h(Column, { key: c.id + sort + style + sub, id: c.id, label: c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
           action: (c.id === "self" || c.id === "all") && h("button", { className: "acc-col-action" + (tidy ? " is-on" : ""), title: tr("Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer"), onClick: () => setTidy(!tidy) }, h(WandIcon), tr("Ranger")) })))));
@@ -1801,8 +1842,9 @@ const ALBUM_SORTS = [
 
 function MyAlbums() {
   const state = useAsync(fetchAlbums, []);
-  const [sort, setSort] = useState("recent");
-  const [style, setStyle] = useState("all");
+  const [sort, setSort] = useNibSort("albums", ALBUM_SORTS, "recent");
+  const [search, setSearch] = useNibSearch("albums");
+  const [style, setStyle] = useNibKept("style:albums", "all", true);
   const plays = usePlays();
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
   const { styles, also, progress, names } = useStyles(state.data);
@@ -1822,20 +1864,25 @@ function MyAlbums() {
     if (sort === "artist") return list.sort((a, b) => a.artist.localeCompare(b.artist, "fr", { sensitivity: "base" }) || byName(a, b));
     return list.sort(byRecent);
   }, [state.data, sort, plays, datesProgress]);
-  const shown = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also));
+  const shown = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also)).filter(bySearch(search));
   return h(Status, { state }, () =>
     h("section", { className: "acc-section" },
       h(Toolbar, null,
         h(ChipBar, { axis, setAxis,
           styleBar: { items: sorted, styles, also, names, progress, value: style, onChange: setStyle },
           moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
-        h(SortMenu, { options: ALBUM_SORTS, value: sort, onChange: setSort })),
+        h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort })),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
-      h(SectionlessGrid, { key: sort + style, items: shown })));
+      search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
+        : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums" })));
 }
 
-function SectionlessGrid({ items }) {
-  const [n, setN] = useState(48);
+function SectionlessGrid({ items, list }) {
+  // nibify: how many are shown ("Show more" pressed), kept while Spotify runs, so the cover you opened is there again
+  // on the way back and the view can scroll back to it
+  const [kept, setKept] = useNibKept("more:" + (list || "other"), "48");
+  const [n, setLocal] = useState(() => (list ? Math.max(48, Number(kept) || 48) : 48));
+  const setN = (v) => { setLocal(v); if (list) setKept(String(v)); };
   return h(React.Fragment, null,
     h(Grid, { items: items.slice(0, n) }),
     items.length > n && h("div", { className: "acc-more" }, h("button", { className: "acc-chip", onClick: () => setN(n + 96) }, tr("Afficher plus ({n} restants)", { n: items.length - n }))));
@@ -1848,14 +1895,14 @@ function HomeSections({ facet, tab, tabs }) {
     !sections.length
       ? h("div", { className: "acc-empty" }, tr("Rien à afficher ici pour le moment."))
       : facet === "music-chip"
-        ? h(StyledSections, { sections, limit: tab.merge ? 24 : 12 })
+        ? h(StyledSections, { sections, limit: tab.merge ? 24 : 12, list: tab.id })
         : h(React.Fragment, null, sections.map((s) => h(Section, { key: s.title, title: s.title, items: s.items, limit: tab.merge ? 24 : 12 }))));
 }
 
-function StyledSections({ sections, limit }) {
+function StyledSections({ sections, limit, list }) {
   const all = useMemo(() => sections.flatMap((s) => s.items), [sections]);
   const { styles, also, progress, names } = useStyles(all);
-  const [style, setStyle] = useState("all");
+  const [style, setStyle] = useNibKept("style:" + list, "all", true);
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
   const mood = useMoods(all, axis === "moods");
   const keep = axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also);
@@ -3132,6 +3179,13 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-more-chip:hover { color: var(--acc-text); background: var(--acc-chip); }
 .acc-more-chip.is-on { background: var(--acc-text); color: #000; }
 .acc-dd { position: relative; flex: none; }
+.acc-toolbar-end { display: flex; align-items: center; gap: 8px; flex: none; }
+.acc-search { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--acc-chip); color: var(--acc-sub); cursor: text; }
+.acc-search:hover, .acc-search:focus-within, .acc-search.is-on { background: var(--acc-chip-hover); color: var(--acc-text); }
+.acc-search input { width: 120px; border: 0; outline: 0; padding: 0; background: none; color: var(--acc-text); font: inherit; font-size: .8125rem; transition: width .2s; }
+.acc-search:focus-within input, .acc-search.is-on input { width: 180px; }
+.acc-search input::placeholder { color: var(--acc-sub); }
+.acc-search input::-webkit-search-cancel-button { display: none; }
 .acc-dd-btn { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--acc-sub); font: inherit; font-size: .8125rem; white-space: nowrap; cursor: pointer; }
 .acc-dd-btn:hover, .acc-dd-btn[aria-expanded="true"] { color: var(--acc-text); }
 .acc-axis { display: inline-flex; flex: none; height: 28px; box-sizing: border-box; padding: 2px; border-radius: 999px; background: var(--acc-chip); }

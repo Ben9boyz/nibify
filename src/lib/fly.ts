@@ -3,6 +3,7 @@
 // showing on it as it lands: as nibify's pulled-out sleeve did, but the page is Spotify's, so Back, right-click and
 // everything on it are Spotify's. Back to the 2D view plays it backwards: the sleeve turns over to the cover, shrinks
 // and slides home into its slot. A name lifts out of its place and flies into the page's title.
+import { warmPage } from './room.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from './uri';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -174,6 +175,10 @@ let last: { uri: string; page: string } | null = null;
 export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element | null): Promise<void> {
   const page = pageOf(uri);
   if (!page) return;
+  // its own room (colours and blurred cover) read now, while it turns over, so its page shows in them at once
+  const pic = from && (from.matches('img') ? (from as HTMLImageElement) : from.querySelector('img'));
+  const image = pic?.currentSrc || pic?.getAttribute('src');
+  if (image && /^spotify:(album|playlist):/.test(uri)) void warmPage(uri, image);
   const kind: 'cover' | 'name' = from && (from.matches(`img, ${SLOT}`) || from.querySelector('img')) ? 'cover' : 'name';
   if (!from || reduced() || boxOf(from).width === 0) return spotify.navigate(page);
   if (kind === 'cover' && from.matches(SLOT) && PAGES_IN_SLEEVE.test(page)) return turnOver(spotify, uri, page, from as HTMLElement);
@@ -206,6 +211,8 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
 }
 
 const PAGES_IN_SLEEVE = /^\/(album|playlist)\//;
+/** pages that float in the sleeve (lib/sleeve.ts), from which ✕ flies the record home */
+const IN_SLEEVE = /^\/(album|playlist|artist|user|track|show|episode)\//;
 
 /** A cover off the shelf: it turns over into the sleeve, Spotify's page showing on its back as it lands. The page is
  *  held hidden while it turns (body.nib-flipping), then shown, and the copy lets go. */
@@ -345,8 +352,12 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const was = at;
     at = path;
     const f = last;
-    if (!f || was !== f.page || !path.startsWith(VIEW_PATHS['2d']) || reduced()) return;
+    if (!f) return;
+    // (on to another page in the sleeve, an artist from the playlist: the record still flies home from there, after)
+    const home = path.startsWith(VIEW_PATHS['2d']);
+    if (!home && IN_SLEEVE.test(path)) return;
     last = null;
+    if (!home || !IN_SLEEVE.test(was) || reduced()) return;
     // the sleeve turns back over to the cover, shrinks and slides into its slot as the 2D view comes back
     const to = sleeveBox();
     const flipper = flipperOf(to, '');

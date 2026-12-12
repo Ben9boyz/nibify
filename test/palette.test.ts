@@ -57,3 +57,13 @@ describe('tiltFor', () => {
     expect(tiltFor({ x: -999, y: 999 }, box, 10)).toEqual({ x: -3, y: -16, sheen: -75, live: true })
   })
 })
+
+describe("the room's accent and the record", () => {
+  it("follows the record's colour when it's clearly a colour (Beatopia's pink record), else the cover's own", async () => {
+    const { accentOfRecord } = await import('../src/lib/coverColours');
+    const tone = { main: '#f5f2ee', accent: '#c8a070', light: 0.88 };
+    expect(accentOfRecord(tone, ['#5a2030', '#e070a0', '#f6d8e4'])!.accent).toBe('#e070a0');
+    expect(accentOfRecord(tone, ['#202020', '#808080', '#e0e0e0'])!.accent).toBe('#c8a070');
+    expect(accentOfRecord(null, ['#5a2030', '#e070a0', '#f6d8e4'])).toBeNull();
+  });
+});

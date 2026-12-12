@@ -133,12 +133,18 @@
   --nib-gy: -10%;
   --nib-amb-k: 34%;
   --nib-glow-k: 100%;
-  /* the room, painted: the record's glow, the clock's light, the record's own room over the clock's ground
-     (nibify-old's body background), with the playing cover blurred and faint over the room (--nib-cover, a picture
-     src/lib/room.svelte.ts makes; none when there isn't one). Sidebar, top bar and 2D view all wear it. */
+  /* how much of the room's own colour veils the blurred cover: enough that the room's text reads on it, little enough
+     that the cover is the background */
+  --nib-veil: 45%;
+  /* (on a page of Spotify's, all text: more) */
+  --nib-page-veil: 60%;
+  /* the room, painted: the record's glow, the clock's light, and under them the playing cover itself, blurred, as the
+     background (--nib-cover, a picture src/lib/room.svelte.ts makes; none when there isn't one), veiled in the record's
+     own room, over the clock's ground (nibify-old's body background). Sidebar, top bar and 2D view all wear it. */
   --nib-paint:
     radial-gradient(60% 70% at 28% 45%, color-mix(in srgb, var(--nib-amb) var(--nib-amb-k), transparent), transparent 70%),
     radial-gradient(120% 90% at var(--nib-gx) var(--nib-gy), color-mix(in srgb, var(--nib-glow) var(--nib-glow-k), transparent), transparent 60%),
+    linear-gradient(color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent), color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent)),
     var(--nib-cover, none) center / cover no-repeat,
     linear-gradient(var(--nib-room), var(--nib-room)),
     var(--nib-bg);
@@ -183,6 +189,11 @@
 /* a page in its own cover's room (src/lib/sleeve.ts sets the tokens on it): the window's ink isn't its ink */
 body.nibify [data-nib-page] {
   color: var(--nib-sleeve-ink);
+}
+/* Tune the room → The cover behind the room → Faint glow: the cover shows at 30% over the room (as it first was) */
+:root[data-nib-cover='faint'] {
+  --nib-veil: 70%;
+  --nib-page-veil: 82%;
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -259,6 +270,11 @@ body.nibify .acc-page .acc-schip.is-on {
   background: var(--nib-cream);
   color: var(--nib-on-cream);
 }
+/* (the count on a picked chip: compact's is near-black, for its white chip; here the chip's own text, softer) */
+body.nibify .acc-page .is-on .acc-chip-n {
+  color: inherit;
+  opacity: 0.6;
+}
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own
    buttons, the Now Playing toggle among them, still work when Nibify clicks them.) */
@@ -309,6 +325,97 @@ body.nibify.nib-friends .Root__right-sidebar * {
 }
 body.nibify.nib-friends .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
+}
+
+/* Spotify's other pages (What's New, search, a show, a genre…): on the room itself, as the 2D view is, not on
+   Spotify's black; its surfaces glass over the room, its text the room's ink (as in the top bar). Album, playlist and
+   artist pages float in the sleeve instead (below). */
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) :is(.main-view-container, .main-view-container__scroll-node) {
+  background: transparent !important;
+}
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+  --background-base: transparent;
+  --background-highlight: var(--nib-glass);
+  --background-press: var(--nib-glass2);
+  --background-elevated-base: var(--nib-panel);
+  --background-elevated-highlight: var(--nib-raised);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --background-tinted-press: color-mix(in srgb, var(--nib-ink) 18%, transparent);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: var(--nib-line);
+}
+/* Spotify's text and icons the room's colour variables don't reach (src/lib/legible.ts marks them on a light page,
+   found by their colour): its white in the page's ink, its pale grey in the page's muted ink */
+body.nibify :is(.Root__main-view, .nib-menu) .nib-ink {
+  color: var(--nib-ink) !important;
+}
+body.nibify :is(.Root__main-view, .nib-menu) .nib-muted {
+  color: var(--nib-muted) !important;
+}
+/* Spotify's dark grey pills and chips on a light page (src/lib/legible.ts): the room's glass */
+body.nibify :is(.Root__main-view, .nib-menu) .nib-chip {
+  background-color: var(--nib-glass2) !important;
+}
+/* Spotify's coloured wash behind a page's header and play-button row (src/lib/legible.ts): gone, the page's own ground
+   shows */
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash,
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::before,
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::after {
+  background: none !important;
+}
+
+/* A pop-up Spotify opens over its page (an artist's About): frosted glass in the page's own ground, so the page
+   behind goes soft and its words read; Spotify's own panels inside it stay as they are */
+body.nibify .Root__main-view :is(dialog, [role='dialog'], [aria-modal='true']) {
+  background: color-mix(in srgb, var(--nib-sleeve-ground, var(--nib-panel)) 62%, transparent) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(1.2);
+  backdrop-filter: blur(40px) saturate(1.2);
+  border: 1px solid var(--nib-page-edge, var(--nib-line));
+}
+
+/* Spotify's drop-downs (right-click menus, the sort menu with "Custom order"…; src/lib/menus.ts): on the room's
+   surface, or the open page's own room's, its ink and glass for Spotify's colours inside */
+body.nibify .nib-menu {
+  background: var(--nib-panel) !important;
+  color: var(--nib-ink);
+  color-scheme: dark;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px var(--nib-line),
+    0 16px 40px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent) !important;
+}
+body.nibify .nib-menu[data-nib-menu='light'] {
+  color-scheme: light;
+}
+body.nibify .nib-menu,
+body.nibify .nib-menu :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+  --background-base: var(--nib-panel);
+  --background-highlight: var(--nib-glass2);
+  --background-press: var(--nib-glass2);
+  --background-elevated-base: var(--nib-panel);
+  --background-elevated-highlight: var(--nib-glass2);
+  --background-elevated-press: var(--nib-glass2);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --background-tinted-press: var(--nib-glass2);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --text-bright-accent: var(--nib-brass);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --essential-bright-accent: var(--nib-brass);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: var(--nib-line);
+}
+body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']):is(:hover, :focus-visible) {
+  background-color: var(--nib-glass2) !important;
 }
 
 /* The 2D/3D switch's crossfade (#5, src/lib/crossfade.ts): the main view fades out, the page changes, it fades in. */
@@ -391,16 +498,121 @@ body.nibify.nib-bar .Root__right-sidebar * {
   --background-elevated-base: var(--nib-dark-panel, var(--nib-panel));
   --background-elevated-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 85%, white);
   --background-tinted-base: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 90%, white);
+  /* its accent the room's, not Spotify's green (lifted a little, on the dark panel) */
+  --text-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
+  --essential-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
 }
-body.nibify.nib-bar .Root__right-sidebar {
+body.nibify:is(.nib-bar, .nib-friends) .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
+  /* (Friend Activity too, over the sidebar's place) a panel lying on the room, as the pages in the sleeve are: rounded, clear of the window's edge, a hairline round
+     it (drawn over Spotify's own dark parts inside) and a soft shadow under it, not a dark block cut square */
+  margin-right: 8px;
+  border-radius: 16px;
+  overflow: hidden;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+/* (with no bottom bar under it, clear of the window's foot too) */
+body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar {
+  margin-bottom: 8px;
+}
+
+/* Spotify's controls in the bottom bar, in the Nibify sidebar's style (src/parts/Sidebar.svelte): the play button a
+   dark round knob, the other buttons round, muted until hovered, brass when switched on; the progress and the volume
+   the sidebar's thin brass line, a knob under the hand. Spotify's own colours there are fixed (white, green on
+   hover), so each is set here. Found by Spotify's test ids and its lasting class names. */
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  margin: 0 6px;
+  padding: 0 !important;
+  border-radius: 50%;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] > span {
+  /* fixed colour: the play knob, dark in any room, as the sidebar's */
+  width: 42px !important;
+  height: 42px !important;
+  min-block-size: 42px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916) !important;
+  color: #f3ece1 !important;
+  box-shadow:
+    0 0 0 1px rgba(255, 240, 220, 0.1),
+    0 8px 22px -6px rgba(0, 0, 0, 0.8),
+    0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] svg {
+  /* fixed colour: the knob's light icon */
+  fill: #f3ece1 !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']:hover > span {
+  transform: scale(1.05);
+}
+/* the other round buttons: shuffle, back, forward, repeat, and lyrics, queue, devices, mute, mini player, full screen */
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']) {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--nib-muted) !important;
+  background: none !important;
+  transition: background 120ms, color 120ms;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']):hover {
+  color: var(--nib-ink) !important;
+  background: var(--nib-glass) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']) svg:not([fill='none']) {
+  fill: currentColor !important;
+}
+/* (switched on: shuffle, repeat, the lyrics or the queue open) */
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-pressed='true'], [data-active='true']) {
+  color: var(--nib-brass) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-pressed='true'], [data-active='true'])::after {
+  background-color: var(--nib-brass) !important;
+}
+/* the progress and the volume: a thin line in the room's ink, brass as far as it's got, a knob under the hand */
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg > div {
+  background: color-mix(in srgb, var(--nib-ink) 12%, transparent) !important;
+  border-radius: 2px;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor {
+  background: var(--nib-brass) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressFillColor {
+  background: color-mix(in srgb, var(--nib-brass) 45%, transparent) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .progress-bar__slider {
+  width: 12px !important;
+  height: 12px !important;
+  background: var(--nib-brass) !important;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shade) 60%, transparent) !important;
+}
+/* (the volume's knob in the ink, as the sidebar's) */
+body.nibify.nib-bar .Root__now-playing-bar .volume-bar .progress-bar__slider {
+  background: var(--nib-ink) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-'] {
+  color: var(--nib-muted) !important;
+  font-variant-numeric: tabular-nums;
 }
 
 /* (room beside the art for the record peeking out) */
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
   position: relative;
-  margin-right: 28px !important;
+  width: 76px !important;
+  height: 76px !important;
+  margin-right: 38px !important;
   overflow: visible !important;
   background: none !important;
   box-shadow: none !important;
@@ -408,12 +620,12 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
 body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
   opacity: 0 !important;
 }
-/* the size of Spotify's art (56 px), whatever box it sits in */
+/* bigger than Spotify's own art (56 px): the sleeve and its record, 76 px, whatever box it sits in */
 body.nibify.nib-bar .nib-bar-record-host {
   position: absolute;
   left: 0;
   top: 50%;
-  height: min(100%, 56px);
+  height: 76px;
   aspect-ratio: 1;
   transform: translateY(-50%);
   pointer-events: none;
@@ -638,11 +850,11 @@ body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([d
    its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in). A page with
    its own cover's room (data-nib-page, src/lib/sleeve.ts) follows that instead, light or dark */
 :root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)),
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *,
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
 :root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])),
-:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *,
+:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
 body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy),
-body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) * {
+body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
   /* fixed colour: black glass darkens the light ground for rows and hovers, as white lifts the dark one */
   --background-base: var(--nib-room);
   --background-highlight: color-mix(in srgb, var(--nib-panel) 86%, black);
@@ -683,12 +895,67 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   height: calc(100% - 2 * var(--nib-sleeve-gap)) !important;
   border-radius: 16px;
   overflow: hidden;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px) !important;
+  /* its own cover, blurred, as its background (--nib-page-cover, src/lib/room.svelte.ts ownRoom), veiled in the page's
+     ground more than the room is, since it's all text; without one, the accent's glow at the top as before */
+  background:
+    linear-gradient(color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent), color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent)),
+    var(--nib-page-cover, none) center / cover no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px) !important;
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
     0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
     0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent);
   animation: nib-sleeve-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* A page opened anywhere but the 2D view (search, the library) fills the main view as Spotify's does, not floating;
+   in its own picture's room as the sleeve is (src/lib/sleeve.ts), its picture blurred behind it, veiled. */
+body.nibify:not(.nib-sleeve) .Root__main-view .main-view-container[data-nib-page] {
+  background:
+    linear-gradient(color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent), color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent)),
+    var(--nib-page-cover, none) center / cover no-repeat,
+    var(--nib-sleeve-ground) !important;
+}
+/* An artist's photo: Spotify keeps it still under the page (.under-main-view) and covered it with its own wash as you
+   scrolled, a wash the room has taken away. Here it fades out at its foot, and away as the songs come up over it
+   (--nib-scrolled, src/lib/sleeve.ts), so the page's own blurred photo takes over: no hard edge, nothing left
+   standing behind the songs. */
+body.nibify .Root__main-view[data-nib-own='artist'] :is(.under-main-view, [data-testid='background-image'], .main-entityHeader-background, .main-entityHeader-backgroundImage) {
+  -webkit-mask-image: linear-gradient(var(--nib-ink) 45%, transparent);
+  mask-image: linear-gradient(var(--nib-ink) 45%, transparent);
+  opacity: calc(1 - var(--nib-scrolled, 0)) !important;
+  transition: opacity 0.12s linear;
+}
+/* (and Spotify's top bar, over the blur, is glass in the page's ground rather than a solid band) */
+body.nibify .nib-sleeve .Root__main-view:has(.main-view-container[style*='--nib-page-cover']) :is(.main-topBar-background, .main-topBar-overlay),
+body.nibify .nib-sleeve .Root__main-view:has(.main-view-container[style*='--nib-page-cover']) .nib-topbar [style*='background-color'] {
+  background: color-mix(in srgb, var(--nib-sleeve-ground) 72%, transparent) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid var(--nib-page-edge, var(--nib-line));
+}
+/* On a page over its own blurred picture, Spotify's cards, chips and outlined buttons have nothing to stand on: each
+   gets a hairline and a little glass in the page's own ink, so it reads against the blur. As strong as Tune the room's
+   "Cover behind" says: clear with the blur, softer with the faint glow, Spotify's own with none. */
+body.nibify .Root__main-view .main-view-container[data-nib-page] {
+  --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 18%, transparent);
+  --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 6%, transparent);
+}
+:root[data-nib-cover='faint'] body.nibify .Root__main-view .main-view-container[data-nib-page] {
+  --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
+  --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 4%, transparent);
+}
+body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
+  border: 1px solid var(--nib-page-edge) !important;
+  background-color: var(--nib-page-pane) !important;
+}
+body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {
+  border-color: var(--nib-page-edge) !important;
+}
+body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) {
+  box-shadow:
+    inset 0 0 0 1px var(--nib-page-edge),
+    0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent) !important;
 }
 /* Spotify's top bar on its pages (the play button and the name fade into it as you scroll down the songs): it lies
    across the main view, see-through as the room's everywhere else, so with the page floating it was over the room,
@@ -840,6 +1107,32 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   cursor: pointer;
   backdrop-filter: blur(8px);
 }
+/* one page back inside the sleeve, beside ✕, saying where to: "← Back to Bananas 4 Cats" */
+.nib-sleeve-back {
+  position: absolute;
+  top: calc(var(--nib-sleeve-gap, 12px) + 14px);
+  right: calc((100% - var(--nib-sleeve-w, 100%)) / 2 + 14px + 34px + 8px);
+  z-index: 10;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
+  color: var(--nib-sleeve-ink);
+  font: 600 13px 'Manrope', sans-serif;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.nib-sleeve-back[hidden] {
+  display: none;
+}
+.nib-sleeve-back:hover {
+  background: color-mix(in srgb, var(--nib-sleeve-ink) 22%, transparent);
+}
 .nib-sleeve-x:hover {
   /* as above, a little stronger */
   background: color-mix(in srgb, var(--nib-sleeve-ink) 22%, transparent);
@@ -882,4 +1175,47 @@ body.nibify .Root__main-view .encore-bright-accent-set {
 /* the song list: rounded rows, the playing one in the accent */
 body.nibify .Root__main-view [data-testid='tracklist-row'] {
   border-radius: 8px;
+}
+
+/* While nibify is being made: the Report button (src/lib/devreport.ts), small at the top middle of the window, over
+   Spotify's top bar; it copies the whole window as it is, to paste to Claude */
+#nibify-dev-report {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2147483600;
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--nib-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--nib-panel) 80%, transparent);
+  color: var(--nib-muted);
+  font: 600 11px 'Manrope', sans-serif;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+#nibify-dev-report:hover {
+  color: var(--nib-ink);
+}
+
+/* The playing song's bars in a song list: Spotify's own is a green GIF, which no colour reaches. Its picture is moved
+   out of its box, and three bars in the playing title's colour bounce in its place. */
+body.nibify img[src*="equaliser-animated"] {
+  object-position: -9999px 0;
+  --nib-eq: var(--text-bright-accent, var(--nib-brass));
+  background:
+    linear-gradient(var(--nib-eq), var(--nib-eq)) 15% 100% / 20% 60% no-repeat,
+    linear-gradient(var(--nib-eq), var(--nib-eq)) 50% 100% / 20% 100% no-repeat,
+    linear-gradient(var(--nib-eq), var(--nib-eq)) 85% 100% / 20% 40% no-repeat;
+  animation: nib-eq 0.9s ease-in-out infinite alternate;
+}
+@keyframes nib-eq {
+  0% { background-size: 20% 60%, 20% 100%, 20% 40%; }
+  33% { background-size: 20% 100%, 20% 45%, 20% 80%; }
+  66% { background-size: 20% 35%, 20% 80%, 20% 100%; }
+  100% { background-size: 20% 80%, 20% 55%, 20% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify img[src*="equaliser-animated"] { animation: none; }
 }

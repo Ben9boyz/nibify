@@ -63,13 +63,60 @@ describe('the sleeve', () => {
     expect(document.querySelector('.nib-page-sleeve')).toBeNull();
   });
 
-  it('opens already floating on such a page; with nothing to go back to, ✕ goes home', async () => {
+  it('floats only when pulled out of the 2D view: opened from search or on start, the page fills its whole space', () => {
     const spotify = createFakeSpotify({ start: '/album/a' });
     stop = startSleeve(spotify);
-    expect(sleeve()).toBe(true);
-    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(spotify.location()).toBe('/');
     expect(sleeve()).toBe(false);
+    spotify.navigate('/search');
+    spotify.navigate('/playlist/p');
+    expect(sleeve()).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  });
+
+  it('whatever you open from the page in the sleeve floats too: an artist, an album, a profile, a song, a podcast', () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/playlist/p');
+    for (const page of ['/artist/x', '/album/a', '/user/u', '/track/t', '/show/s', '/episode/e']) {
+      spotify.navigate(page);
+      expect(sleeve()).toBe(true);
+    }
+  });
+
+  it('✕ closes it all the way, from however deep you went, in one move', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/playlist/p');
+    spotify.navigate('/artist/x');
+    spotify.navigate('/album/a');
+    const seen: string[] = [];
+    const off = spotify.onNavigate((p) => seen.push(p));
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    off();
+    expect(seen).toEqual(['/accueil']);
+    expect(sleeve()).toBe(false);
+  });
+
+  it('an arrow goes one page back, just an arrow, saying where to only as its name; none on the page you pulled out', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify, { everyMs: 5 });
+    spotify.navigate('/playlist/p');
+    document.querySelector('.Root__main-view')!.innerHTML = '<span data-testid="entityTitle"><h1>Bananas 4 Cats</h1></span>';
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    spotify.navigate('/artist/x');
+    document.querySelector('.Root__main-view')!.innerHTML = '<span data-testid="entityTitle"><h1>beabadoobee</h1></span>';
+    await new Promise((r) => setTimeout(r, 20));
+    const back = screen.getByRole('button', { name: 'Back to Bananas 4 Cats' });
+    expect(back.textContent).toBe('');
+    expect(back.title).toBe('Back to Bananas 4 Cats');
+    await fireEvent.click(back);
+    expect(spotify.location()).toBe('/playlist/p');
+    expect(sleeve()).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
+    // (and ✕ from there still goes home)
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(spotify.location()).toBe('/accueil');
   });
 });
 
@@ -279,7 +326,7 @@ describe("Spotify's parts the sleeve dresses, found by what they are, whatever S
       if (this.matches('header')) return rect(60, 64);
       return rect(60, 800);
     });
-    const spotify = createFakeSpotify({ start: '/search' });
+    const spotify = createFakeSpotify({ start: '/accueil' });
     const stop = startSleeve(spotify);
     spotify.navigate('/playlist/p');
     expect(document.querySelector('header')!.classList.contains('nib-topbar')).toBe(true);
@@ -289,5 +336,44 @@ describe("Spotify's parts the sleeve dresses, found by what they are, whatever S
     spotify.navigate('/search');
     expect(document.querySelector('.nib-topbar, .nib-colheads')).toBeNull();
     stop();
+  });
+});
+
+describe("a record's page in its own colours", () => {
+  it('shows in them the moment Spotify draws it, when they were read as the record was taken out', async () => {
+    const room = await import('../src/lib/room.svelte');
+    const own = { scheme: 'light' as const, vars: { '--nib-room': '#f0e0e8', '--nib-page-cover': 'url("data:image/webp;base64,AAA")' } };
+    const warm = vi.spyOn(room, 'pageRoomNow').mockImplementation((uri) => (uri === 'spotify:album:beatopia' ? own : null));
+    document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"></div></div>';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    // (the tick far off: only the page being drawn may paint it)
+    const stop = startSleeve(spotify, { everyMs: 60_000 });
+    spotify.navigate('/album/beatopia');
+    document.querySelector('.main-view-container')!.innerHTML = '<section data-testid="album-page"></section>';
+    await Promise.resolve();
+    const page = document.querySelector<HTMLElement>('.main-view-container')!;
+    expect(page.dataset.nibPage).toBe('light');
+    expect(page.style.getPropertyValue('--nib-page-cover')).toContain('data:image');
+    stop();
+    warm.mockRestore();
+  });
+});
+
+describe("an artist's photo as the page scrolls", () => {
+  let stop = () => {};
+  afterEach(() => stop());
+  it("fades whether or not its picture could be read: the main view is marked as the artist's at once, and says how far it's scrolled", async () => {
+    document.body.innerHTML = '<div class="Root__main-view"><div class="under-main-view"></div><div class="scroller" style="overflow:auto"><div class="main-view-container"></div></div></div>';
+    const spotify = createFakeSpotify({ start: '/search' });
+    stop = startSleeve(spotify, { everyMs: 5 });
+    spotify.navigate('/artist/x');
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    await waitFor(() => expect(main.dataset.nibOwn).toBe('artist'));
+    const scroller = document.querySelector<HTMLElement>('.scroller')!;
+    scroller.scrollTop = 180;
+    scroller.dispatchEvent(new Event('scroll'));
+    await waitFor(() => expect(main.style.getPropertyValue('--nib-scrolled')).toBe('0.5'));
+    spotify.navigate('/search');
+    await waitFor(() => expect(main.dataset.nibOwn).toBeUndefined());
   });
 });
