@@ -38,8 +38,9 @@ export function keepInRightPanel(host: HTMLElement, { open, everyMs = 500, retry
   };
 }
 
-/** Spotify's Friend Activity, as its panel names itself (English and Norwegian Spotify) */
-const FRIENDS = /friend activity|venneaktivitet/i;
+/** Spotify's Friend Activity, as its panel names itself (English and Norwegian Spotify; since 1.3 "Listening
+ *  activity") */
+const FRIENDS = /friend activity|listening activity|venneaktivitet|lytteaktivitet/i;
 
 /** Is Spotify's Friend Activity what its right panel holds now (under the Nibify sidebar)? Found by what the panel
  *  calls itself, not by class name. */
@@ -55,7 +56,7 @@ export function friendsShown(): boolean {
 
 /** Spotify's Friend Activity button, in its top bar: found by what it says it is (label, test id), in any language
  *  nibify knows */
-const FRIENDS_BUTTON = /friend|buddy|venneaktivitet/i;
+const FRIENDS_BUTTON = /friend|buddy|listening activity|venneaktivitet|lytteaktivitet/i;
 export function isFriendsButton(el: Element | null): el is HTMLElement {
   const b = el?.closest?.('button, [role="button"]');
   if (!b || b.closest('#nibify-sidebar, .Root__main-view, .Root__right-sidebar')) return false;

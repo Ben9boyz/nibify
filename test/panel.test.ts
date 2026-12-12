@@ -94,6 +94,16 @@ describe("Spotify's Friend Activity", () => {
     document.body.innerHTML = '';
   });
 
+  it('knows it by its new name, Listening activity: the panel and its button', async () => {
+    const { letFriendsShow, isFriendsButton } = await import('../src/spotify/panel');
+    document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Listening activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv"><aside aria-label="Listening activity"><h1>Listening activity</h1></aside></div></div>';
+    expect(isFriendsButton(document.getElementById('f'))).toBe(true);
+    const stop = letFriendsShow({ everyMs: 100 });
+    expect(document.body.classList.contains('nib-friends')).toBe(true);
+    stop();
+    document.body.innerHTML = '';
+  });
+
   it("steps aside as its button is pressed, whatever Spotify's panel calls itself, and back on the next press", async () => {
     const { letFriendsShow } = await import('../src/spotify/panel');
     document.body.innerHTML = '<header class="Root__top-bar"><button aria-label="Friend Activity" id="f"></button></header><div class="Root__right-sidebar"><div id="nibify-sidebar"></div><div class="npv">Now playing</div></div>';
