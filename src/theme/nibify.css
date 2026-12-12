@@ -509,6 +509,94 @@ body.nibify.nib-bar .Root__right-sidebar {
   box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
 }
 
+/* Spotify's controls in the bottom bar, in the Nibify sidebar's style (src/parts/Sidebar.svelte): the play button a
+   dark round knob, the other buttons round, muted until hovered, brass when switched on; the progress and the volume
+   the sidebar's thin brass line, a knob under the hand. Spotify's own colours there are fixed (white, green on
+   hover), so each is set here. Found by Spotify's test ids and its lasting class names. */
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  margin: 0 6px;
+  padding: 0 !important;
+  border-radius: 50%;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] > span {
+  /* fixed colour: the play knob, dark in any room, as the sidebar's */
+  width: 42px !important;
+  height: 42px !important;
+  min-block-size: 42px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916) !important;
+  color: #f3ece1 !important;
+  box-shadow:
+    0 0 0 1px rgba(255, 240, 220, 0.1),
+    0 8px 22px -6px rgba(0, 0, 0, 0.8),
+    0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] svg {
+  /* fixed colour: the knob's light icon */
+  fill: #f3ece1 !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']:hover > span {
+  transform: scale(1.05);
+}
+/* the other round buttons: shuffle, back, forward, repeat, and lyrics, queue, devices, mute, mini player, full screen */
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']) {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--nib-muted) !important;
+  background: none !important;
+  transition: background 120ms, color 120ms;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']):hover {
+  color: var(--nib-ink) !important;
+  background: var(--nib-glass) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']) svg:not([fill='none']) {
+  fill: currentColor !important;
+}
+/* (switched on: shuffle, repeat, the lyrics or the queue open) */
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-pressed='true'], [data-active='true']) {
+  color: var(--nib-brass) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-pressed='true'], [data-active='true'])::after {
+  background-color: var(--nib-brass) !important;
+}
+/* the progress and the volume: a thin line in the room's ink, brass as far as it's got, a knob under the hand */
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg > div {
+  background: color-mix(in srgb, var(--nib-ink) 12%, transparent) !important;
+  border-radius: 2px;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor {
+  background: var(--nib-brass) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressFillColor {
+  background: color-mix(in srgb, var(--nib-brass) 45%, transparent) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .progress-bar__slider {
+  width: 12px !important;
+  height: 12px !important;
+  background: var(--nib-brass) !important;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shade) 60%, transparent) !important;
+}
+/* (the volume's knob in the ink, as the sidebar's) */
+body.nibify.nib-bar .Root__now-playing-bar .volume-bar .progress-bar__slider {
+  background: var(--nib-ink) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-'] {
+  color: var(--nib-muted) !important;
+  font-variant-numeric: tabular-nums;
+}
+
 /* (room beside the art for the record peeking out) */
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
