@@ -510,7 +510,9 @@ body.nibify.nib-bar .Root__right-sidebar {
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
   position: relative;
-  margin-right: 28px !important;
+  width: 76px !important;
+  height: 76px !important;
+  margin-right: 38px !important;
   overflow: visible !important;
   background: none !important;
   box-shadow: none !important;
@@ -518,12 +520,12 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
 body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
   opacity: 0 !important;
 }
-/* the size of Spotify's art (56 px), whatever box it sits in */
+/* bigger than Spotify's own art (56 px): the sleeve and its record, 76 px, whatever box it sits in */
 body.nibify.nib-bar .nib-bar-record-host {
   position: absolute;
   left: 0;
   top: 50%;
-  height: min(100%, 56px);
+  height: 76px;
   aspect-ratio: 1;
   transform: translateY(-50%);
   pointer-events: none;
