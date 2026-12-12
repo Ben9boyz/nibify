@@ -497,9 +497,9 @@ body.nibify.nib-bar .Root__right-sidebar * {
   --text-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
   --essential-bright-accent: color-mix(in srgb, var(--nib-brass) 75%, white);
 }
-body.nibify.nib-bar .Root__right-sidebar {
+body.nibify:is(.nib-bar, .nib-friends) .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
-  /* a panel lying on the room, as the pages in the sleeve are: rounded, clear of the window's edge, a hairline round
+  /* (Friend Activity too, over the sidebar's place) a panel lying on the room, as the pages in the sleeve are: rounded, clear of the window's edge, a hairline round
      it (drawn over Spotify's own dark parts inside) and a soft shadow under it, not a dark block cut square */
   margin-right: 8px;
   border-radius: 16px;
@@ -507,6 +507,10 @@ body.nibify.nib-bar .Root__right-sidebar {
   outline: 1px solid var(--nib-line);
   outline-offset: -1px;
   box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+/* (with no bottom bar under it, clear of the window's foot too) */
+body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar {
+  margin-bottom: 8px;
 }
 
 /* Spotify's controls in the bottom bar, in the Nibify sidebar's style (src/parts/Sidebar.svelte): the play button a
