@@ -7,7 +7,7 @@ Follows `2026-12-11-locks-and-room.md`. Read `HANDOFF.md` and `CLAUDE.md` first.
 - Branch `claude/quirky-feynman-k63spt`: 30 commits on top of `main` (`6f13827`), **not merged**, pushed.
   `npm run check` (502 tests) and `npm run build` pass.
 - No vendor files changed on this branch (spotify-reimagined and compact untouched).
-- **#7 is still open.** The owner has not done the full check yet (skip guard, start pop-up, full screen on lock).
+- **#7 is closed** (12 Dec): the owner says the locks work. 3d1a9d7 (#7) is on this branch, so it reaches `main` with it.
 - What the owner has seen and approved is **not known** from the log. Ask before merging.
 
 ## Done on the branch (`git log --oneline main..claude/quirky-feynman-k63spt`)
@@ -42,7 +42,6 @@ Follows `2026-12-11-locks-and-room.md`. Read `HANDOFF.md` and `CLAUDE.md` first.
 
 1. Ask the owner what still looks wrong, with a Report or a screenshot.
 2. Owner's check of this branch, then merge into `main`.
-3. Owner's full check of #7, then close it with a Windows check list.
 
 ## Owner notes
 
