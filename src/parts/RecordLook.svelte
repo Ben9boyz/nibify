@@ -4,7 +4,7 @@
   record and turntable changes as you pick.
 -->
 <script lang="ts">
-  import { setArm, setDeck, setLabelStyle, setPress, settings, type Arm, type Deck, type LabelStyle, type Press } from '../lib/settings.svelte';
+  import { setArm, setDeck, setLabelStyle, setPress, setTiltMode, setSleeveFront, settings, type Arm, type Deck, type LabelStyle, type Press, type TiltMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Vinyl from './Vinyl.svelte';
 
@@ -33,6 +33,14 @@
     ['black', 'Black'],
     ['white', 'White'],
   ] as const;
+  const TILT_MODES = [
+    ['mouse', 'Follow mouse'],
+    ['static', 'Static'],
+  ] as const;
+  const SLEEVE_POSITIONS = [
+    ['front', 'Front (over record)'],
+    ['back', 'Back (behind record)'],
+  ] as const;
 </script>
 
 <Chips label="Pressing" options={PRESSINGS} value={settings.press} onpick={(v: Press) => setPress(v)} hint="Each takes the album’s colours, except Black.">
@@ -43,6 +51,8 @@
 <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
 <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)} />
 <Chips label="Turntable" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)} hint={settings.deck === 'none' ? 'The record and the arm alone, floating.' : 'A plinth under the platter.'} />
+<Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
+<Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveFront ? 'front' as const : 'back' as const} onpick={(v) => setSleeveFront(v === 'front')} />
 
 <style>
   .disc {

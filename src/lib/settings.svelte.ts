@@ -32,6 +32,8 @@ export type Arm = 'brass' | 'silver' | 'black';
 export type Deck = 'none' | 'wood' | 'black' | 'white';
 /** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
 export type ListenMode = 'intentional' | 'free';
+/** whether the deck follows the mouse or stays static */
+export type TiltMode = 'mouse' | 'static';
 /** in Intentional, when the lock is asked: a pop-up as you press play, before it plays (nibify-old's start question),
  *  or in the sidebar once the record has started */
 export type LockAsk = 'popup' | 'after';
@@ -66,6 +68,10 @@ export interface Settings {
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
   lockPlaylists: boolean;
+  /** the deck's tilt mode: follow the mouse, or stay static */
+  tiltMode: TiltMode;
+  /** the sleeve sits in front of the turntable by default */
+  sleeveFront: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -121,6 +127,8 @@ export function loadSettings(): Settings {
     coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
+    tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
+    sleeveFront: saved.sleeveFront !== false,
   };
 }
 
@@ -211,5 +219,13 @@ export function setLockFullScreen(lockFullScreen: boolean): void {
 }
 export function setLockPlaylists(lockPlaylists: boolean): void {
   settings.lockPlaylists = lockPlaylists;
+  save();
+}
+export function setTiltMode(tiltMode: TiltMode): void {
+  settings.tiltMode = tiltMode;
+  save();
+}
+export function setSleeveFront(sleeveFront: boolean): void {
+  settings.sleeveFront = sleeveFront;
   save();
 }

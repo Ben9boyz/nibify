@@ -97,7 +97,13 @@
   let pointer = $state<{ x: number; y: number } | null>(null);
   let box = { left: 0, top: 0, width: 0, height: 0 };
   const measure = () => deck && (box = deck.getBoundingClientRect());
-  const tilt: Tilt = $derived(tiltFor(pointer, box, calm ? 0 : 10));
+  const tilt: Tilt = $derived(
+    calm
+      ? tiltFor(null, box, 0)
+      : settings.tiltMode === 'static'
+        ? { x: 0, y: 0, sheen: -30, live: false }
+        : tiltFor(pointer, box, 10),
+  );
 
   // ── the bar: while it's dragged it shows where it will land; Spotify seeks only when it's let go ──
   let dragging = $state<number | null>(null);
@@ -123,8 +129,12 @@
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
-  /** the sleeve is in front of the turntable */
-  let front = $state(false);
+  /** the sleeve is in front of the turntable; toggling saves the choice */
+  let front = $state(settings.sleeveFront);
+  const toggleFront = () => {
+    front = !front;
+    settings.sleeveFront = front;
+  };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
@@ -159,7 +169,7 @@
     <div class="deck" bind:this={deck} style:--sh="{tilt.sheen}deg">
       <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
         {#if track}
-          <button class="slv" class:front type="button" onclick={() => (front = !front)} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+          <button class="slv" class:front={settings.sleeveFront} type="button" onclick={toggleFront} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
             <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" press={settings.press} labelStyle={settings.labelStyle} />
           </button>
           <div class="tt">
