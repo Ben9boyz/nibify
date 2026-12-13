@@ -22,8 +22,8 @@ export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
 /** the record's pressing (nibify-old's Vinyl `press`): coloured by the playing record, except black */
-export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black';
-export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black'];
+export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black' | 'translucent' | 'splatter' | 'halo' | 'swirl' | 'glow' | 'ink';
+export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink'];
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
 /** the turntable's tonearm */

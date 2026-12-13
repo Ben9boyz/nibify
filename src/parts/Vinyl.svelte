@@ -11,6 +11,7 @@
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { coverPalette } from '../lib/coverColours'
   import type { DiscSize } from '../lib/discs'
+  import type { Press } from '../lib/settings.svelte'
 
   let {
     image = null,
@@ -39,7 +40,7 @@
     blank?: boolean
     /** nibify's own record: black, a brass label, no cover */
     own?: boolean
-    press?: 'glass' | 'clear' | 'solid' | 'marble' | 'black'
+    press?: Press
     labelStyle?: 'ring' | 'art'
   } = $props()
 
@@ -284,6 +285,34 @@
   }
   .vinyl[data-press='black'] .grv {
     background: repeating-radial-gradient(circle closest-side, transparent 0 3px, rgba(255, 255, 255, 0.05) 3px 3.7px);
+  }
+  .vinyl[data-press='translucent'] .tint {
+    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v1) 15%, transparent), color-mix(in srgb, var(--v1) 25%, transparent) 99%);
+  }
+  .vinyl[data-press='splatter'] .tint {
+    background:
+      radial-gradient(circle closest-side, transparent 40%, color-mix(in srgb, var(--v0) 30%, transparent) 42%, transparent 44%),
+      radial-gradient(circle closest-side, transparent 55%, color-mix(in srgb, var(--v0) 25%, transparent) 57%, transparent 59%),
+      radial-gradient(circle closest-side, transparent 65%, color-mix(in srgb, var(--v2) 20%, transparent) 67%, transparent 69%),
+      conic-gradient(from 40deg, var(--v0), var(--v1) 18%, var(--v0) 38%, var(--v1) 55%, var(--v0) 75%, var(--v1));
+  }
+  .vinyl[data-press='halo'] .tint {
+    /* white/opaque ring around center (like a 45 RPM single label) */
+    background: radial-gradient(circle closest-side, transparent 0 25%, color-mix(in srgb, var(--v2) 35%, transparent) 30%, color-mix(in srgb, var(--v1) 18%, transparent) 65%, transparent 99%);
+  }
+  .vinyl[data-press='swirl'] .tint {
+    /* spiral swirl pattern */
+    background: conic-gradient(from 0deg, var(--v0) 0deg, var(--v1) 30deg, var(--v2) 60deg, var(--v0) 90deg, var(--v1) 120deg, var(--v2) 150deg, var(--v0) 180deg, var(--v1) 210deg, var(--v2) 240deg, var(--v0) 270deg, var(--v1) 300deg, var(--v2) 330deg, var(--v0));
+  }
+  .vinyl[data-press='glow'] .tint {
+    /* inner glow effect */
+    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v2) 60%, transparent) 0 30%, color-mix(in srgb, var(--v1) 40%, transparent) 40%, color-mix(in srgb, var(--v0) 15%, transparent) 70%, transparent 99%);
+  }
+  .vinyl[data-press='ink'] .tint {
+    /* ink-like stamped design */
+    background:
+      radial-gradient(circle closest-side, var(--v0) 0 15%, transparent 16%, transparent 18%, var(--v0) 19%, transparent 21%, transparent 23%, var(--v0) 24%, transparent 26%, transparent 28%, var(--v0) 29%, transparent 31%, transparent 33%, var(--v0) 34%, transparent 36%, transparent 38%, var(--v0) 39%, transparent 41%, transparent 43%, var(--v0) 44%, transparent 46%, transparent 48%, var(--v0) 49%, transparent 51%, transparent 53%, var(--v0) 54%, transparent 56%, transparent 58%, var(--v0) 59%, transparent 61%, transparent 63%, var(--v0) 64%, transparent 66%, transparent 68%, var(--v0) 69%, transparent 71%, transparent 73%, var(--v0) 74%, transparent 76%, transparent 78%, var(--v0) 79%, transparent 81%, transparent 83%, var(--v0) 84%, transparent 86%, transparent 88%, var(--v0) 89%, transparent 91%, transparent 93%, var(--v0) 94%, transparent 96%, transparent 98%, var(--v0) 100%),
+      conic-gradient(from 45deg, transparent 0deg, var(--v1) 15deg, transparent 30deg, var(--v2) 45deg, transparent 60deg, var(--v1) 75deg, transparent 90deg, var(--v2) 105deg, transparent 120deg, var(--v1) 135deg, transparent 150deg, var(--v2) 165deg, transparent 180deg, var(--v1) 195deg, transparent 210deg, var(--v2) 225deg, transparent 240deg, var(--v1) 255deg, transparent 270deg, var(--v2) 285deg, transparent 300deg, var(--v1) 315deg, transparent 330deg, var(--v2) 345deg, transparent);
   }
   /* reduced motion: the record stands still */
   @media (prefers-reduced-motion: reduce) {

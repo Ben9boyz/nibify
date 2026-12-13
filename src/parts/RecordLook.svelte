@@ -17,6 +17,8 @@
     ['solid', 'Solid'],
     ['marble', 'Marbled'],
     ['black', 'Black'],
+    ['translucent', 'Translucent'],
+    ['splatter', 'Splatter'],
   ] as const;
   const LABEL_STYLES = [
     ['ring', 'Name round it'],
