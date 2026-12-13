@@ -478,11 +478,11 @@
     outline: 2px solid var(--nib-brass);
     outline-offset: 4px;
   }
-  /* pressed: the sleeve comes in front of the turntable, over its record, its own record peeking out */
+  /* pressed: the sleeve comes in front of the turntable, over its record, record stays in */
   .slv.front {
     z-index: 4;
     transform: translate3d(8%, -2%, 60px) scale(1.04);
-    --out: 0.32;
+    --out: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     .slv {
