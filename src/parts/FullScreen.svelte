@@ -172,7 +172,7 @@
               labelStyle={settings.labelStyle}
               arm={settings.arm}
               deck={settings.deck}
-              empty={front}
+              empty={false}
               {needle}
               record={onDeck}
               description={now.paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
