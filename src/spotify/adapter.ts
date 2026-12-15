@@ -89,6 +89,13 @@ export interface ArtistInfo {
   gallery?: string[];
 }
 
+/** The listener's library as Spotify's left panel has it (#20): folders, which hold playlists and folders, and
+ *  playlists, in Spotify's order. Only folders and playlists: no albums, artists, podcasts or books. */
+export type LibraryNode =
+  | { kind: 'folder'; uri: string; name: string; pinned: boolean; items: LibraryNode[] }
+  | { kind: 'playlist'; uri: string; name: string; pinned: boolean; imageUrl: string | null; owner: string };
+export type LibraryPlaylist = Extract<LibraryNode, { kind: 'playlist' }>;
+
 /** A song's lyrics, as Spotify's own Lyrics view has them (#10). Line-synced when Spotify knows when each line comes. */
 export interface Lyrics {
   synced: boolean;
@@ -143,6 +150,8 @@ export interface SpotifyAdapter {
   /** The listener's playlists that songs can be added to. */
   playlists(): Promise<PlaylistRef[]>;
   addToPlaylist(playlistUri: string, uris: string[]): Promise<void>;
+  /** The library's folders and playlists, as a tree (#20). */
+  libraryTree(): Promise<LibraryNode[]>;
   /** The song's lyrics; null when Spotify has none for it. Rejects when Spotify can't be asked. */
   lyrics(track: Track): Promise<Lyrics | null>;
   /** Spotify's own full-screen buttons (the bottom bar's, the Now Playing panel's Expand) are caught and call `cb`

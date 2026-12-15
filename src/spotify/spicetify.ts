@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -499,6 +499,28 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       return (mine?.items ?? [])
         .filter((p: any) => p.collaborative || p.owner?.id === me?.id)
         .map((p: any) => ({ uri: p.uri, name: p.name }));
+    },
+    async libraryTree(): Promise<LibraryNode[]> {
+      // the tree as Spotify's left panel has it (RootlistAPI, as compact's 2D view reads it); which are pinned, from the
+      // library itself (LibraryAPI), whose pinned ones come first
+      const P = Spicetify.Platform;
+      const [root, lib] = await Promise.all([P.RootlistAPI.getContents({}), P.LibraryAPI?.getContents?.({ limit: 50, flattenTree: true }).catch(() => null)]);
+      const pins = new Set<string>(((lib?.items ?? []) as any[]).filter((i) => i?.pinned).map((i) => i.uri));
+      const biggest = (sources: any[] = []): string | null => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
+      const nodeOf = (it: any): LibraryNode | null =>
+        it?.type === 'folder'
+          ? { kind: 'folder', uri: it.uri, name: it.name ?? '', pinned: pins.has(it.uri) || !!it.pinned, items: ((it.items ?? []) as any[]).map(nodeOf).filter((n): n is LibraryNode => !!n) }
+          : it?.type === 'playlist'
+            ? {
+                kind: 'playlist',
+                uri: it.uri,
+                name: it.name ?? '',
+                pinned: pins.has(it.uri) || !!it.pinned,
+                imageUrl: coverHttps(biggest(it.images)),
+                owner: it.owner?.displayName ?? it.owner?.name ?? '',
+              }
+            : null;
+      return ((root?.items ?? []) as any[]).map(nodeOf).filter((n): n is LibraryNode => !!n);
     },
     async addToPlaylist(playlistUri, uris) {
       try {
