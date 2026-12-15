@@ -233,7 +233,10 @@ describe("Spotify's library, made iTunes-style", () => {
           </div></div>
         </div>
         <div class="main-yourLibraryX-libraryItemContainer"><div class="main-yourLibraryX-libraryRootlist">
-          <div class="main-yourLibraryX-rootListHeader"><button aria-label="Recents, Compact grid view">Recents</button></div>
+          <div class="main-yourLibraryX-rootListHeader"><div class="main-yourLibraryX-libraryFilter">
+            <div class="x-filterBox-filterInputContainer"><input class="x-filterBox-filterInput"></div>
+            <button class="view" aria-label="Recents, Compact grid view">Recents</button>
+          </div></div>
           <ul aria-label="Your Library"><li>a playlist</li></ul>
         </div></div>
       </div></nav>
@@ -266,14 +269,17 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(shown('.Root__nav-bar')).toBe(false);
   });
 
-  it("on, Spotify's header, chips and sort row go, and its list shows playlists only (its own Playlists filter, chosen once)", () => {
+  it("on, Spotify's header, chips and own search go, and its list shows playlists only (its own Playlists filter, chosen once)", () => {
     setLibrary(true);
     stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
     flushSync();
     expect(shown('.Root__nav-bar')).toBe(true);
     expect(shown('.main-yourLibraryX-header')).toBe(false);
     expect(shown('.main-yourLibraryX-filterArea')).toBe(false);
-    expect(shown('.main-yourLibraryX-rootListHeader')).toBe(false);
+    expect(shown('.x-filterBox-filterInputContainer')).toBe(false);
+    // (Spotify's sort and view picker stays: the list shows as chosen there, grid or list)
+    expect(shown('.main-yourLibraryX-rootListHeader')).toBe(true);
+    expect(shown('.main-yourLibraryX-rootListHeader button.view')).toBe(true);
     expect(shown('.main-yourLibraryX-libraryItemContainer')).toBe(true);
     expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
     expect(chip('Podcasts').getAttribute('aria-checked')).toBe('false');
