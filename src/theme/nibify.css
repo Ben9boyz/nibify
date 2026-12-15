@@ -1229,3 +1229,15 @@ body.nibify.nib-lite *:not(#nibify-full *, [class*='cds-'] *)::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* Both Spotify modes (#17): Spotify's Lyrics button gives way to nibify's turntable and lock (src/parts/BarTools.svelte),
+   which open nibify's full screen with its own words; Spotify's full-screen button goes, so the turntable is the one
+   way in. Found by test id, not by their translated labels. */
+body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-bar']) [data-testid='lyrics-button'],
+body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-bar']) [data-testid='fullscreen-mode-button'] {
+  display: none !important;
+}
+.nib-bar-tools {
+  display: inline-flex;
+  align-items: center;
+}

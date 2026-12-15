@@ -6,14 +6,19 @@
 import { mount, unmount } from 'svelte';
 import { settings } from './lib/settings.svelte';
 import BarRecord from './parts/BarRecord.svelte';
+import BarTools from './parts/BarTools.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
-import { keepInside } from './spotify/keep';
+import { keepBeforeOrFirst, keepInside } from './spotify/keep';
 import { keepInRightPanel } from './spotify/panel';
 
 const BAR = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"]';
 /** the bar's album art: Spicetify's class first, else the cover button Spotify marks */
 const COVER = [`:is(${BAR}) .main-nowPlayingWidget-coverArt`, `:is(${BAR}) [data-testid="cover-art-button"]`];
 const coverSpot = () => document.querySelector(COVER[0]!) ?? document.querySelector(COVER[1]!);
+/** Spotify's Lyrics button (hidden by the theme, nibify.css): the turntable and the lock take its place (#17) */
+const lyricsButton = () => document.querySelector(`:is(${BAR}) [data-testid="lyrics-button"]`);
+/** the bar's right-hand controls, for a bar with no Lyrics button */
+const extraControls = () => document.querySelector(`:is(${BAR}) .main-nowPlayingBar-extraControls`) ?? document.querySelector(`:is(${BAR}) [data-testid="extra-controls"]`);
 
 export interface PlayerModeOptions {
   /** the sidebar's host */
@@ -36,6 +41,15 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
       stop();
       void unmount(app);
     };
+  });
+  // the turntable (into nibify's full screen) and the lock, where Spotify's Lyrics button was
+  const tools = document.createElement('span');
+  tools.className = 'nib-bar-tools';
+  const toolsApp = mount(BarTools, { target: tools, props: { spotify } });
+  const keepTools = keepBeforeOrFirst(tools, lyricsButton, extraControls, { everyMs });
+  parts.push(() => {
+    keepTools();
+    void unmount(toolsApp);
   });
   return () => {
     parts.forEach((stop) => stop());
