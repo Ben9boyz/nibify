@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 8;
+const REPORT_BUILD = 9;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
@@ -119,6 +119,14 @@ export function wholeReport(spotify: SpotifyAdapter): string {
         chain.push(`${nameOf(el)} ${boxOf(el)}${moves.length ? ` · ${moves.join(' ')}` : ''}`);
       }
       return chain.join(' < ');
+    })()}`,
+    // (Spotify's library search: whether its box draws the field while closed, for the bar it is made into)
+    `library search: ${(() => {
+      const box = document.querySelector('.main-yourLibraryX-rootListHeader .x-filterBox-filterInputContainer, .main-yourLibraryX-libraryFilter [class*="filterBox"]');
+      if (!box) return '(not there)';
+      const input = box.querySelector('input');
+      const s = input ? getComputedStyle(input) : null;
+      return `${nameOf(box)} ${boxOf(box)} · ${[...box.children].map((c) => `${nameOf(c)} ${boxOf(c)}`).join(' | ')}${s ? ` · input width ${s.width} op ${s.opacity} vis ${s.visibility} display ${s.display}` : ' · no input'}`;
     })()}`,
     // (what Spotify puts in a drag, an album's above all, for dropping on nibify's library)
     `last drag: ${lastDrag}`,

@@ -389,6 +389,7 @@ body.nibify.nib-library .main-yourLibraryX-headerIsCollapsed .main-yourLibraryX-
 /* collapsed, Open Your Library and Create wear the same chip as the head's Albums and Artists icons (the owner's ask:
    they looked different, Spotify's plain and round) */
 body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed :is(button[aria-label='Open Your Library'], button[aria-label='Create']):not(#nibify-none) {
+  position: relative !important;
   width: 28px !important;
   height: 28px !important;
   min-width: 0 !important;
@@ -409,14 +410,19 @@ body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsColl
 /* its library icon in the chip's middle (Report 8: it lay at the left), and its second icon, which Spotify shows on
    hover, gone (it came over the first) */
 body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed button[aria-label='Open Your Library'] > span:first-of-type:not(#nibify-none) {
-  position: static !important;
+  /* (pinned to the chip's middle: Spotify lays the button out in columns, so margin alone left it at the left, Report 8) */
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  translate: -50% -50% !important;
+  transform: none !important;
   display: grid !important;
   place-items: center;
   width: 16px !important;
   height: 16px !important;
-  margin: auto !important;
-  inset: auto !important;
-  transform: none !important;
+  margin: 0 !important;
 }
 body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed button[aria-label='Open Your Library'] > span ~ span:not(.e-101111-visually-hidden):not([class*='visually-hidden']):not(#nibify-none) {
   display: none !important;
@@ -480,6 +486,51 @@ body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filt
 }
 body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput::placeholder {
   color: var(--nib-muted) !important;
+}
+/* Spotify's search, a bar from the start (the owner's ask: not a button pressed first), its magnifier inside it on the
+   left, filling the row up to the sort and view picker */
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader :has(> .x-filterBox-filterInputContainer):not(#nibify-none) {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader .x-filterBox-filterInputContainer:not(#nibify-none) {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  width: auto !important;
+  max-width: none !important;
+}
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput:not(#nibify-none) {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 32px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+  padding: 0 10px 0 32px !important;
+  padding-left: 32px !important;
+  font: 500 13px 'Manrope', sans-serif;
+}
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader .x-filterBox-expandButton:not(#nibify-none) {
+  position: absolute !important;
+  left: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  color: var(--nib-muted) !important;
+  pointer-events: none;
 }
 /* Spotify's own colours in the library, the room's (Report 8: its text stayed Spotify's in a light room, its cards
    hovered black, their pictures sat in grey boxes with shadows). Covers keep their own. */

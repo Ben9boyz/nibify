@@ -411,8 +411,12 @@ describe("Spotify's library, made iTunes-style", () => {
     for (const want of [/width:\s*28px/, /height:\s*28px/, /border-radius:\s*6px/, /background:\s*var\(--nib-glass2\)/, /color:\s*var\(--nib-muted\)/, /border:\s*0/]) expect(chip.body).toMatch(want);
     // (Report 8: Spotify's icon lay at the chip's left, and its second, hover icon came over it)
     const icon = collapsed.find((r) => r.sel.includes('Open Your Library') && /> span:first-of-type/.test(r.sel))!;
-    expect(icon.body).toMatch(/margin:\s*auto/);
-    expect(icon.body).toMatch(/position:\s*static/);
+    // (Report 8 again: margin didn't do it, Spotify lays the button out in columns; pinned to the middle)
+    expect(icon.body).toMatch(/position:\s*absolute/);
+    expect(icon.body).toMatch(/left:\s*50%/);
+    expect(icon.body).toMatch(/top:\s*50%/);
+    expect(icon.body).toMatch(/translate:\s*-50% -50%/);
+    expect(chip.body).toMatch(/position:\s*relative/);
     const swap = collapsed.find((r) => r.sel.includes('Open Your Library') && /> span ~ span/.test(r.sel))!;
     expect(swap.body).toMatch(/display:\s*none/);
     await fireEvent.click(within(grid()!).getByRole('button', { name: 'Moods' }));
@@ -640,6 +644,18 @@ describe("Spotify's library, searched and flat", () => {
     await waitFor(() => expect(names()).toEqual(['banana']));
     await type('');
     await waitFor(() => expect(names()).toHaveLength(4));
+  });
+
+  it("Spotify's search is a bar from the start, its magnifier inside it, not a button pressed first (the owner's ask)", () => {
+    const own = rules.filter((r) => r.sel.includes('body.nibify.nib-library.nib-library-own'));
+    const box = own.find((r) => r.sel.endsWith('.x-filterBox-filterInputContainer:not(#nibify-none)'))!;
+    expect(box.body).toMatch(/position:\s*relative/);
+    const bar = own.find((r) => r.sel.includes('input.x-filterBox-filterInput') && /width:\s*100%/.test(r.body))!;
+    for (const want of [/opacity:\s*1/, /visibility:\s*visible/, /padding-left:\s*32px/]) expect(bar.body).toMatch(want);
+    const glass = own.find((r) => r.sel.includes('.x-filterBox-expandButton') && /pointer-events:\s*none/.test(r.body))!;
+    for (const want of [/position:\s*absolute/, /background:\s*none/, /border:\s*0/]) expect(glass.body).toMatch(want);
+    // (what holds the box grows too, so the bar fills the row up to the sort and view picker)
+    expect(own.some((r) => r.sel.includes(':has(> .x-filterBox-filterInputContainer)') && /flex:\s*1/.test(r.body))).toBe(true);
   });
 
   it("Spotify's search box, sort and view picker and Create wear the room's colours", () => {
