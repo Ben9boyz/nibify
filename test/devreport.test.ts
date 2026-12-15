@@ -1,6 +1,7 @@
 // The whole-page report (the Report button at the top, while nibify is being made): Spotify's page as it is now, as
 // a tree, short enough to paste.
-import { treeOf } from '../src/lib/devreport';
+import { treeOf, wholeReport } from '../src/lib/devreport';
+import { createFakeSpotify } from '../src/spotify/fake';
 
 describe('the whole-page report', () => {
   beforeAll(() => (document.elementFromPoint = () => null));
@@ -24,5 +25,21 @@ describe('the whole-page report', () => {
     expect(lines.some((l) => l.includes('path'))).toBe(false);
     expect(lines.some((l) => l.includes('div.c'))).toBe(true);
     expect(lines.some((l) => l.includes('div.d'))).toBe(false);
+  });
+  it("names the library's items by Spotify's own pictures and play buttons too, and says what moves Go back (Report 8)", () => {
+    document.body.innerHTML = `<nav class="Root__nav-bar"><div class="main-yourLibraryX-collapseButton"><div style="left: -30px; position: relative"><button aria-label="Go back" style="margin-left: -30px; transform: translateX(-30px)"></button></div></div>
+      <div class="main-yourLibraryX-libraryRootlist"><ul>
+        <li><img src="https://misc.scdn.co/liked-songs/liked-songs-300.jpg"><button aria-label="Play Liked Songs"></button></li>
+        <li><img src="https://i.scdn.co/image/ab67secret"></li>
+      </ul></div></nav>`;
+    const text = wholeReport(createFakeSpotify());
+    const items = text.split('\n').find((l) => l.startsWith('library items:'))!;
+    expect(items).toContain('misc.scdn.co/liked-songs/liked-songs-300.jpg');
+    expect(items).toContain('Play Liked Songs');
+    // (a cover's own address stays out: its host only, as everywhere)
+    expect(items).not.toContain('ab67secret');
+    const back = text.split('\n').find((l) => l.startsWith('library Go back:'))!;
+    expect(back).toMatch(/button\[label=Go back\].*margin-left -30px.*transform/);
+    expect(back).toMatch(/div .*left -30px/);
   });
 });

@@ -285,6 +285,48 @@ describe("Spotify's library, made iTunes-style", () => {
     const ground = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('.Root__nav-bar') && /background/.test(r.body));
     expect(ground?.body).toMatch(/var\(--nib-panel\)/);
   });
+
+  it("inside a folder, More options' wrapper goes too, so Create keeps its place; nothing pulls Go back over the search (Report 8)", () => {
+    document.querySelector('.main-yourLibraryX-collapseButton')!.insertAdjacentHTML('beforeend', `
+      <div class="wrap" style="margin-left: -30px; position: relative; left: -30px; transform: translateX(-30px)"><button class="back" aria-label="Go back" style="position: absolute; left: -30px; transform: translateX(-30px); margin-left: -30px"><svg></svg></button></div>`);
+    document.querySelector('.main-yourLibraryX-header button.create')!.insertAdjacentHTML('afterend', `
+      <span class="more-wrap"><button class="more" aria-label="More options for Mikser">…</button></span>`);
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('span.more-wrap')).toBe(false);
+    for (const sel of ['.wrap', 'button.back']) {
+      const s = getComputedStyle(document.querySelector(sel)!);
+      expect([sel, s.position, s.left, s.transform, s.marginLeft]).toEqual([sel, 'static', 'auto', 'none', '0px']);
+    }
+  });
+
+  it("Spotify's text in the library takes the room's ink and muted ink; its cards' grey boxes, shadows and black hover go (Report 8)", () => {
+    document.querySelector('.spotify-list ul')!.innerHTML = `
+      <li><div class="e-101111-legacy-box--tinted card"><div class="main-cardImage-imageWrapper" style="background-color: rgb(51, 51, 51); box-shadow: 0 8px 24px black"><img src="x"></div>
+        <p class="encore-internal-color-text-base t1">Rain</p><p class="encore-internal-color-text-subdued t2">Playlist</p></div></li>`;
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    const token = (name: string) => {
+      const probe = Object.assign(document.createElement('i'), { style: `color: var(${name})` });
+      document.body.appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    };
+    expect(token('--nib-ink')).not.toBe(token('--nib-muted'));
+    expect(getComputedStyle(document.querySelector('.t1')!).color).toBe(token('--nib-ink'));
+    expect(getComputedStyle(document.querySelector('.t2')!).color).toBe(token('--nib-muted'));
+    const wrap = getComputedStyle(document.querySelector('.main-cardImage-imageWrapper')!);
+    expect(wrap.backgroundColor).not.toBe('rgb(51, 51, 51)');
+    expect(wrap.boxShadow).toBe('none');
+    const hover = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('legacy-box--tinted') && r.sel.includes(':hover'));
+    expect(hover?.body).toMatch(/background[^;]*var\(--nib-glass/);
+    // (Spotify's own colour variables, which its hovers and text are made of, in the room's too)
+    const vars = rules.find((r) => r.sel.includes('body.nibify.nib-library') && /--background-tinted-highlight/.test(r.body));
+    expect(vars?.body).toMatch(/--text-base:\s*var\(--nib-ink\)/);
+  });
 });
 
 describe("Spotify's library, searched and flat", () => {
@@ -335,9 +377,10 @@ describe("Spotify's library, searched and flat", () => {
       <li class="liked-play"><button aria-label="Play Liked Songs"></button></li>
       <li class="episodes-grid"><div aria-labelledby="card-title-spotify:collection:your-episodes-0"></div></li>
       <li class="episodes-play"><button aria-label="Play Your Episodes"></button></li>
+      <li class="liked-pic"><div><img src="https://misc.scdn.co/liked-songs/liked-songs-300.jpg"></div></li>
       <li class="other"><div aria-labelledby="card-title-spotify:playlist:abc-1"></div></li>`;
     begin();
-    for (const c of ['.liked-play', '.episodes-grid', '.episodes-play']) expect(shown(c)).toBe(false);
+    for (const c of ['.liked-play', '.episodes-grid', '.episodes-play', '.liked-pic']) expect(shown(c)).toBe(false);
     expect(shown('.liked-grid')).toBe(false);
     expect(shown('.liked-list')).toBe(false);
     expect(shown('.other')).toBe(true);

@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 6;
+const REPORT_BUILD = 7;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -92,9 +92,32 @@ export function wholeReport(spotify: SpotifyAdapter): string {
         const said = [li, ...li.querySelectorAll('[id], [aria-labelledby], a[href]')]
           .flatMap((e) => [e.id, e.getAttribute('aria-labelledby'), e.getAttribute('href')])
           .filter((v): v is string => !!v && /spotify:|^\//.test(v));
-        return `${i + 1}: ${[...new Set(said)].slice(0, 3).join(' ') || '(no address)'}${getComputedStyle(li).display === 'none' ? ' (hidden)' : ''}`;
+        // (Spotify's own pictures, Liked Songs' and the like, in full; a cover's by its host only)
+        for (const img of li.querySelectorAll('img')) {
+          const src = img.currentSrc || img.getAttribute('src') || '';
+          said.push(/^https:\/\/misc\.scdn\.co\//.test(src) ? `img ${src.replace(/^https:\/\//, '')}` : `img ${hostOf(src)}`);
+        }
+        for (const b of li.querySelectorAll('button[aria-label]')) said.push(`"${b.getAttribute('aria-label')}"`);
+        return `${i + 1}: ${[...new Set(said)].slice(0, 5).join(' ') || '(no address)'}${getComputedStyle(li).display === 'none' ? ' (hidden)' : ''}`;
       })
       .join(' | ') || '(none)'}`,
+    // (inside a folder, Go back lay 30px left of where it should: what moves it, from it up to the header)
+    `library Go back: ${(() => {
+      const back = document.querySelector(".Root__nav-bar button[aria-label='Go back'], #Desktop_LeftSidebar_Id button[aria-label='Go back']");
+      if (!back) return '(not there)';
+      const chain: string[] = [];
+      for (let el: Element | null = back; el && !el.matches('.main-yourLibraryX-header, .Root__nav-bar'); el = el.parentElement) {
+        const c = getComputedStyle(el);
+        const moves = [
+          c.position !== 'static' && c.position,
+          ['left', 'right', 'margin-left', 'margin-right', 'padding-left'].map((k) => [k, c.getPropertyValue(k)] as const).filter(([, v]) => v && v !== 'auto' && v !== '0px').map(([k, v]) => `${k} ${v}`).join(' '),
+          c.transform && c.transform !== 'none' && `transform ${c.transform}`,
+          c.getPropertyValue('translate') && c.getPropertyValue('translate') !== 'none' && `translate ${c.getPropertyValue('translate')}`,
+        ].filter(Boolean);
+        chain.push(`${nameOf(el)} ${boxOf(el)}${moves.length ? ` · ${moves.join(' ')}` : ''}`);
+      }
+      return chain.join(' < ');
+    })()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {

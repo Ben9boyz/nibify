@@ -308,7 +308,8 @@ body.nibify.nib-library .Root__top-container {
 body.nibify.nib-library .main-yourLibraryX-filterArea:not(#nibify-none),
 body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Expand Your Library']:not(#nibify-none),
 body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Collapse Your Library']:not(#nibify-none),
-body.nibify.nib-library .main-yourLibraryX-header button[aria-label^='More options for']:not(#nibify-none) {
+body.nibify.nib-library .main-yourLibraryX-header button[aria-label^='More options for']:not(#nibify-none),
+body.nibify.nib-library .main-yourLibraryX-header span:has(> button[aria-label^='More options for']):not(#nibify-none) {
   display: none !important;
 }
 /* One row (Report 6: two looked bad): Spotify's header (inside a folder: Go back and the folder's name; Create) lies
@@ -348,6 +349,15 @@ body.nibify.nib-library .main-yourLibraryX-collapseButton:not(#nibify-none) {
   max-width: calc(100% - 170px);
 }
 body.nibify.nib-library .main-yourLibraryX-collapseButton > * {
+  margin: 0 !important;
+}
+/* Go back, and whatever holds it, in the row's flow: nothing of Spotify's pulls it left over the search (Report 8: it lay
+   30px left of the header's start, margin alone didn't do it) */
+body.nibify.nib-library .main-yourLibraryX-collapseButton :is(button[aria-label='Go back'], :has(button[aria-label='Go back'])):not(#nibify-none) {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  translate: none !important;
   margin: 0 !important;
 }
 body.nibify.nib-library .main-yourLibraryX-collapseButton :is(button, h2) {
@@ -412,12 +422,47 @@ body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filt
 body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput::placeholder {
   color: var(--nib-muted) !important;
 }
+/* Spotify's own colours in the library, the room's (Report 8: its text stayed Spotify's in a light room, its cards
+   hovered black, their pictures sat in grey boxes with shadows). Covers keep their own. */
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id),
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+  --background-base: var(--nib-panel);
+  --background-highlight: var(--nib-glass);
+  --background-press: var(--nib-glass2);
+  --background-elevated-base: var(--nib-panel);
+  --background-elevated-highlight: var(--nib-raised);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --background-tinted-press: var(--nib-glass2);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --decorative-base: var(--nib-ink);
+  --decorative-subdued: var(--nib-line);
+}
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .encore-internal-color-text-base:not(#nibify-none) {
+  color: var(--nib-ink) !important;
+}
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .encore-internal-color-text-subdued:not(#nibify-none) {
+  color: var(--nib-muted) !important;
+}
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .e-101111-legacy-box--tinted:not(#nibify-none) {
+  background-color: transparent !important;
+}
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :is(.e-101111-legacy-box--tinted, [role='row'], li > div):hover:not(#nibify-none) {
+  background-color: var(--nib-glass) !important;
+}
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .main-cardImage-imageWrapper:not(#nibify-none) {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
 /* Spotify's own Liked Songs and Your Episodes leave its list, in grid or list view (the owner's ask; nibify's head has
    Liked Songs). Found by their address, in the ids Spotify names a card's or a row's title by, or by the card's play
-   button (Report 5: "Play Liked Songs"). */
+   button (Report 5: "Play Liked Songs"), or by Spotify's own picture for it (Report 8: in the compact grid, neither). */
 body.nibify.nib-library .main-yourLibraryX-libraryRootlist li:has(
-  [aria-labelledby*='spotify:collection:tracks'], [id*='spotify:collection:tracks'], a[href='/collection/tracks'], button[aria-label='Play Liked Songs'],
-  [aria-labelledby*='spotify:collection:your-episodes'], [id*='spotify:collection:your-episodes'], a[href='/collection/your-episodes'], button[aria-label='Play Your Episodes']
+  [aria-labelledby*='spotify:collection:tracks'], [id*='spotify:collection:tracks'], a[href='/collection/tracks'], button[aria-label='Play Liked Songs'], img[src*='/liked-songs'],
+  [aria-labelledby*='spotify:collection:your-episodes'], [id*='spotify:collection:your-episodes'], a[href='/collection/your-episodes'], button[aria-label='Play Your Episodes'], img[src*='/your-episodes']
 ):not(#nibify-none) {
   display: none !important;
 }
