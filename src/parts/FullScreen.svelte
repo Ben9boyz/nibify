@@ -7,7 +7,7 @@
   previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable, and the record lifts off the
   platter into it, peeking out as on Spotify's album and playlist pages (one record, not two); pressed again, the
   sleeve goes back and the record drops onto the platter. Look (beside ✕) changes the
-  record and the player here, as Settings → Look does.
+  record and the player here, as Settings → Player does.
 -->
 <script lang="ts">
   import { onDestroy, onMount, untrack } from 'svelte';
