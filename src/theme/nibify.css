@@ -885,6 +885,11 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpaus
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']:hover > span {
   transform: scale(1.05);
 }
+/* the play knob and the buttons beside it on one line (the owner's screenshot: the knob, 42 px, hung 4 px below
+   the 34 px buttons, which Spotify puts at the top of the row) */
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .player-controls__left, .player-controls__right) {
+  align-items: center !important;
+}
 /* the other round buttons: shuffle, back, forward, repeat, and lyrics, queue, devices, mute, mini player, full screen */
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']) {
   width: 34px !important;

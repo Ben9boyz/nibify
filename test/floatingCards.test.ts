@@ -37,6 +37,11 @@ describe('the floating cards', () => {
     expect(art?.body).toMatch(/height:\s*56px/);
   });
 
+  it("the play knob and the buttons beside it share one middle line (the owner's screenshot)", () => {
+    const row = rules.find((r) => /\.player-controls__left/.test(r.sel) && /\.player-controls__right/.test(r.sel));
+    expect(row?.body).toMatch(/align-items:\s*center\s*!important/);
+  });
+
   it("nothing clips the cards: the library's resize handle lies just outside it", () => {
     for (const sel of [/\.main-nowPlayingBar-container/, /body\.nibify\.nib-library \.Root__nav-bar/]) {
       expect(card(sel)!.body).not.toMatch(/overflow:\s*(hidden|clip)/);
