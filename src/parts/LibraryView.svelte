@@ -190,7 +190,12 @@
           {#if names}
             <span class="text">
               <span class="name" class:acc-tile-name={tiled}>{n.name}</span>
-              <span class="sub" class:gone={tiled}>{n.kind === 'folder' ? folderSummary(n) : `Playlist · ${n.owner}`}</span>
+              {#if n.kind === 'folder'}
+                <span class="sub" class:gone={tiled}>{folderSummary(n)}</span>
+              {:else if !(view.compact && !grid)}
+                <!-- (a compact list leaves it out: the name gets the row, the owner's ask) -->
+                <span class="sub" class:gone={tiled}>Playlist · {n.owner}</span>
+              {/if}
             </span>
           {/if}
           {#if n.kind === 'folder' && !grid && !view.collapsed}<span class="chev" aria-hidden="true"><Icon name="forward" size={12} /></span>{/if}

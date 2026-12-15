@@ -412,9 +412,15 @@ describe("Spotify's library, made iTunes-style", () => {
       expect(tiles()).toHaveLength(3);
       expect(shown('.spotify-list')).toBe(false);
     }
-    // (a compact list: names, no covers)
+    // (a compact list: names, no covers, and no "Playlist · owner" crowding the name (the owner's ask); a folder keeps its count)
     expect(grid()!.querySelector('.cover')).toBeNull();
     expect(grid()!.querySelector('.name')?.textContent).toBe('Rain');
+    expect(grid()!.querySelector('li .sub')).not.toBeNull();
+    expect([...grid()!.querySelectorAll('.sub')].map((s) => s.textContent)).not.toContainEqual(expect.stringMatching(/^Playlist/));
+    pick('Recents, Default list view');
+    vi.advanceTimersByTime(60);
+    flushSync();
+    expect(grid()!.querySelector('.sub')?.textContent).toMatch(/^Playlist · /);
   });
 
   it('folders open in list view too, and Back goes up again', async () => {
