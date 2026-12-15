@@ -3,8 +3,9 @@
   and what it does. Layout: where the player is. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
+  import { setCanvasVideo, setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
+  import Switch from './Switch.svelte';
 
   const MODES = [
     ['free', 'Free'],
@@ -29,7 +30,7 @@
   ] as const;
   const PLACE_HINTS: Record<PlayerPlace, string> = {
     nibify: 'Nibify’s sidebar: the record, the queue and the lock.',
-    modified: 'As Original today: Spotify’s bottom bar with the record turning in it, the turntable and the lock beside it. Spotify’s Now Playing panel isn’t changed yet.',
+    modified: 'Spotify’s bottom bar as in Original, and Spotify’s Now Playing panel in the room: the turntable at its top, the words as full screen has them, then Next in queue, About the artist and Related music videos.',
     original: 'Spotify’s bottom bar with the record turning in it, the turntable and the lock beside it, and Spotify’s right panel as Spotify has it.',
   };
 </script>
@@ -53,4 +54,7 @@
 <section>
   <h4>Layout</h4>
   <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
+  {#if settings.player === 'modified'}
+    <Switch label="Canvas videos" hint={settings.canvasVideo ? 'A song’s Canvas video plays at the top of the Now Playing panel; a song with none has the turntable.' : 'The turntable is always at the top of the Now Playing panel, never Spotify’s video.'} on={settings.canvasVideo} onflip={setCanvasVideo} />
+  {/if}
 </section>
