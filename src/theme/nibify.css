@@ -855,18 +855,18 @@ body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar {
    the sidebar's thin brass line, a knob under the hand. Spotify's own colours there are fixed (white, green on
    hover), so each is set here. Found by Spotify's test ids and its lasting class names. */
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] {
-  width: 42px !important;
-  height: 42px !important;
-  min-width: 42px !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
   margin: 0 6px;
   padding: 0 !important;
   border-radius: 50%;
 }
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] > span {
   /* fixed colour: the play knob, dark in any room, as the sidebar's */
-  width: 42px !important;
-  height: 42px !important;
-  min-block-size: 42px !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-block-size: 34px !important;
   padding: 0 !important;
   display: grid !important;
   place-items: center;
@@ -885,8 +885,8 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpaus
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']:hover > span {
   transform: scale(1.05);
 }
-/* the play knob and the buttons beside it on one line (the owner's screenshot: the knob, 42 px, hung 4 px below
-   the 34 px buttons, which Spotify puts at the top of the row) */
+/* the play knob and the buttons beside it, all 34 px, on one middle line (the owner's ask: the knob, 42 px, stood out
+   and hung below the buttons, which Spotify puts at the top of the row) */
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .player-controls__left, .player-controls__right) {
   align-items: center !important;
 }

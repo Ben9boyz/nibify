@@ -42,6 +42,15 @@ describe('the floating cards', () => {
     expect(row?.body).toMatch(/align-items:\s*center\s*!important/);
   });
 
+  it("the play knob is the same size as the buttons beside it, 34 px (the owner's ask)", () => {
+    const knob = rules.filter((r) => /control-button-playpause'\](\s*>\s*span)?$/.test(r.sel) && /width:/.test(r.body));
+    expect(knob.length).toBe(2);
+    for (const r of knob) {
+      expect(r.body).toMatch(/width:\s*34px/);
+      expect(r.body).toMatch(/height:\s*34px/);
+    }
+  });
+
   it("nothing clips the cards: the library's resize handle lies just outside it", () => {
     for (const sel of [/\.main-nowPlayingBar-container/, /body\.nibify\.nib-library \.Root__nav-bar/]) {
       expect(card(sel)!.body).not.toMatch(/overflow:\s*(hidden|clip)/);
