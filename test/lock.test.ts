@@ -1,6 +1,6 @@
 // Ported from nibify-old (test/lock.test.ts) for #7, less niben's parts (reconcile, per-account keys), plus the
 // rules this computer holds the lock by (hold, step).
-import { DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
+import { DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
 
 const MIN = 60_000
 const store = () => {
@@ -82,6 +82,9 @@ describe('what the lock chip, the deny note and the start say (the draft\'s word
     expect(heldText(record, at)).toBe('Until the record ends.')
     expect(heldText(cd, at)).toBe('Until the CD ends.')
     expect(heldText(timed, at)).toBe('For another 12:03.')
+    // (the bottom bar's lock, pressed while it holds: how long, and what it allows)
+    expect(lockStatus(record, at)).toBe('Locked until the record ends. No skipping. You can still queue things.')
+    expect(lockStatus({ ...timed, skip: true }, at)).toBe('Locked for another 12:03. Nothing else plays. You can still skip inside it and queue things.')
   })
   it('the note when a locked record starts: from what niben says it locked, never more', () => {
     expect(startedText('Blue', 'record', 30 * MIN)).toBe('Blue. Locked to the end.')

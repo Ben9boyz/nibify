@@ -92,6 +92,12 @@ export function heldText(lock: Lock, now: number): string {
   return lock.kind === 'time' ? `For another ${mmss(lock.endsAt - now)}.` : `Until the ${lock.kind} ends.`;
 }
 
+/** What the lock is doing, said when the bottom bar's lock is pressed while it holds: how long, and what it allows. */
+export function lockStatus(lock: Lock, now: number): string {
+  const how = lock.kind === 'time' ? `Locked for another ${mmss(lock.endsAt - now)}.` : `Locked until the ${lock.kind} ends.`;
+  return lock.skip === true ? `${how} Nothing else plays. You can still skip inside it and queue things.` : `${how} No skipping. You can still queue things.`;
+}
+
 /** the note when a record is locked (none when it isn't) */
 export function startedText(title: string, kind: LockKind | null, leftMs: number): string | null {
   if (!kind || !(leftMs > 0)) return null;

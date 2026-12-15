@@ -1,11 +1,11 @@
 <!--
   In Spotify's bottom bar, in both Spotify modes (#17), beside the turntable (BarTools): the lock, as the sidebar's lock chip
-  does it. Its menu locks the record playing; held, it shows so and says for how long; with the lock asked after it
+  does it: open while nothing is locked, closed while a lock holds. Its menu locks the record playing; held, a press says what the lock is doing; with the lock asked after it
   starts, it asks. In Free too: a lock chosen there switches to Intentional, where locks hold. What the lock says (a
   refused skip) shows over it for a moment.
 -->
 <script lang="ts">
-  import { heldText, isOn } from '../lib/lock';
+  import { heldText, isOn, lockStatus } from '../lib/lock';
   import { lockableNow, lockMenu, locks } from '../lib/lock.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -29,7 +29,7 @@
 
   function openLock(): void {
     if (menu) return void (menu = null);
-    if (locked) return say(heldText(locks.lock!, locks.now));
+    if (locked) return say(lockStatus(locks.lock!, locks.now));
     menu = lockMenu(!!lockableNow(spotify.nowPlaying()), { asking, failed: say });
   }
   const lockLabel = $derived(locked ? `Locked. ${heldText(locks.lock!, locks.now)}` : asking ? `Lock ${locks.ask!.name}?` : 'Lock this record');
@@ -47,7 +47,7 @@
     aria-label={lockLabel}
     aria-haspopup={locked ? undefined : 'menu'}
     title={lockLabel}
-    onclick={openLock}><Icon name="lock" size={16} /></button
+    onclick={openLock}><Icon name={locked ? 'lock' : 'open'} size={16} /></button
   >
   {#if said}<span class="said" role="status">{said}</span>{/if}
   {#if menu}

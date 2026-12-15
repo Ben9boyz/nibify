@@ -252,15 +252,18 @@ describe("the bottom bar's turntable and lock", () => {
   it('in Intentional, the lock locks the record from its menu, and shows it held', async () => {
     begin('modified');
     expect(lock()!.getAttribute('aria-pressed')).toBe('false');
+    const drawn = () => lock()!.querySelector('svg')!.innerHTML;
+    const open = drawn();
     await fireEvent.click(lock()!);
     await fireEvent.click(within(screen.getByRole('menu')).getByText('The whole record'));
     await waitFor(() => expect(lock()!.getAttribute('aria-pressed')).toBe('true'));
     expect(lock()!.classList.contains('on')).toBe(true);
     expect(lock()!.getAttribute('aria-label')).toMatch(/Locked/);
-    // held: a click says for how long, and offers no menu
+    expect(drawn()).not.toBe(open); // the open padlock closes
+    // held: a click says what the lock is doing, and offers no menu
     await fireEvent.click(lock()!);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(tools()!.textContent).toMatch(/Until the record ends/);
+    expect(tools()!.textContent).toMatch(/Locked until the record ends\. No skipping/);
   });
 
   it('shows a lock put on elsewhere (the sidebar, the pop-up) as held too', async () => {
