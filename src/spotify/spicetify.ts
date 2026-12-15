@@ -1,9 +1,14 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Album, Artist, ArtistInfo, Device, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const Spicetify: any;
+/** where Spotify's own playlist menu is drawn, one at a time (libraryMenu) */
+let menuHost: HTMLElement | null = null;
+let menuRoot: { unmount(): void } | null = null;
+/** Spotify's own drag handler, kept once asked for (dragLibraryItem) */
+let dragHandler: ((e: DragEvent, uris?: string[], label?: string) => void) | null = null;
 
 const REPEATS: Repeat[] = ['off', 'context', 'track'];
 
@@ -499,6 +504,109 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       return (mine?.items ?? [])
         .filter((p: any) => p.collaborative || p.owner?.id === me?.id)
         .map((p: any) => ({ uri: p.uri, name: p.name }));
+    },
+    async libraryTree(): Promise<LibraryNode[]> {
+      // the tree as Spotify's left panel has it (RootlistAPI, as compact's 2D view reads it); which are pinned, from the
+      // library itself (LibraryAPI), whose pinned ones come first
+      const P = Spicetify.Platform;
+      const [root, lib] = await Promise.all([P.RootlistAPI.getContents({}), P.LibraryAPI?.getContents?.({ limit: 50, flattenTree: true }).catch(() => null)]);
+      const pins = new Set<string>(((lib?.items ?? []) as any[]).filter((i) => i?.pinned).map((i) => i.uri));
+      const biggest = (sources: any[] = []): string | null => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
+      const nodeOf = (it: any): LibraryNode | null =>
+        it?.type === 'folder'
+          ? { kind: 'folder', uri: it.uri, name: it.name ?? '', pinned: pins.has(it.uri) || !!it.pinned, items: ((it.items ?? []) as any[]).map(nodeOf).filter((n): n is LibraryNode => !!n) }
+          : it?.type === 'playlist'
+            ? {
+                kind: 'playlist',
+                uri: it.uri,
+                name: it.name ?? '',
+                pinned: pins.has(it.uri) || !!it.pinned,
+                imageUrl: coverHttps(biggest(it.images)),
+                owner: it.owner?.displayName ?? it.owner?.name ?? '',
+              }
+            : null;
+      return ((root?.items ?? []) as any[]).map(nodeOf).filter((n): n is LibraryNode => !!n);
+    },
+    libraryMenu(item, at) {
+      if (item.kind === 'folder') {
+        // (Spotify gives no folder menu of its own to extensions: its hidden list's row for the folder, when drawn, is
+        // right-clicked where the pointer is, so its menu opens there)
+        const row = [...document.querySelectorAll('.main-yourLibraryX-libraryRootlist .main-useDropTarget-base')].find(
+          (r) => r.querySelector('.e-101111-line-clamp, [class*="line-clamp"]')?.textContent?.trim() === item.name,
+        );
+        const target = row?.querySelector('[class*="list-row__row-button"], [role="button"], button') ?? row;
+        if (!target) return false;
+        target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 2 }));
+        return true;
+      }
+      // Spotify's own playlist menu (Spicetify.ReactComponent.PlaylistMenu), opened by its RightClickMenu at the pointer
+      const { React, ReactDOM, ReactComponent: C } = Spicetify;
+      if (!React || !ReactDOM || !C?.RightClickMenu || !C?.PlaylistMenu) return false;
+      menuRoot?.unmount();
+      menuRoot = null;
+      menuHost?.remove();
+      const host = (menuHost = document.createElement('div'));
+      Object.assign(host.style, { position: 'fixed', left: `${at.x}px`, top: `${at.y}px`, width: '0', height: '0' });
+      document.body.appendChild(host);
+      const open = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 2 });
+      // (the menu's trigger: a point at the pointer, given Spotify's own handler, then right-clicked once drawn)
+      const Point = ({ onContext, trigger }: { onContext: unknown; trigger: (el: Element | null) => void }) => {
+        const own = React.useRef(null);
+        React.useEffect(() => void own.current?.dispatchEvent(open), []);
+        return React.createElement('span', {
+          ref: (el: Element | null) => {
+            own.current = el;
+            trigger?.(el);
+          },
+          onContextMenu: onContext,
+          style: { display: 'block', width: 0, height: 0 },
+        });
+      };
+      const tree = React.createElement(C.RightClickMenu, { menu: React.createElement(C.PlaylistMenu, { uri: item.uri }) }, (_open: boolean, onContext: unknown, trigger: (el: Element | null) => void) =>
+        React.createElement(Point, { onContext, trigger }),
+      );
+      if (ReactDOM.createRoot) (menuRoot = ReactDOM.createRoot(host)).render(tree);
+      else ReactDOM.render(tree, host);
+      return true;
+    },
+    dragLibraryItem(e, uri, name) {
+      // Spotify's own drag (Spicetify.ReactHook.DragHandler), which its queue, pages and folders take; it is a React
+      // hook, so it is asked for once, inside a component, and kept
+      if (!dragHandler) {
+        const { React, ReactDOM, ReactHook } = Spicetify;
+        if (!React || !ReactDOM || !ReactHook?.DragHandler) return;
+        const host = document.createElement('div');
+        host.hidden = true;
+        document.body.appendChild(host);
+        const Keep = () => {
+          dragHandler = ReactHook.DragHandler();
+          return null;
+        };
+        if (ReactDOM.flushSync && ReactDOM.createRoot) {
+          const root = ReactDOM.createRoot(host);
+          ReactDOM.flushSync(() => root.render(React.createElement(Keep)));
+        } else ReactDOM.render(React.createElement(Keep), host);
+      }
+      try {
+        dragHandler?.(e, [uri], name);
+      } catch {
+        // (as a link, as Spotify's own links drag)
+        e.dataTransfer?.setData('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+      }
+    },
+    async moveToFolder(uri, folderUri) {
+      // RootlistAPI.move doesn't throw when it fails (it only sends an event): looked for afterwards, as compact's does
+      const R = Spicetify.Platform.RootlistAPI;
+      await R.move([{ uri }], { after: { uri: folderUri } });
+      const find = (items: any[] = []): any => {
+        for (const i of items) {
+          if (i?.uri === folderUri) return i;
+          const f = find(i?.items);
+          if (f) return f;
+        }
+      };
+      const inside = (items: any[] = []): boolean => items.some((i) => i?.uri === uri || inside(i?.items));
+      if (!inside(find((await R.getContents({}))?.items)?.items)) throw new Error('Spotify refused the move');
     },
     async addToPlaylist(playlistUri, uris) {
       try {

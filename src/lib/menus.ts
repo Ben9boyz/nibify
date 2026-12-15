@@ -25,10 +25,17 @@ export function menuBox(menu: Element): HTMLElement {
   return box;
 }
 
+/** Spotify's library on the left (#15), which lies on the room, not on the open page */
+const LIBRARY = '.Root__nav-bar, #Desktop_LeftSidebar_Id';
+/** what was last pressed (a click or a right-click), since a drop-down opens from it */
+let pressed: Element | null = null;
+const fromLibrary = () => !!(pressed ?? document.activeElement)?.closest?.(LIBRARY);
+
 /** The colours a drop-down takes now: the open page's own room (its tokens, as sleeve.ts put them on it), or the
- *  room's (inherited from the window: nothing to copy) */
+ *  room's (inherited from the window: nothing to copy), as for one opened from the library (Report 8: its sort menu
+ *  took a dark album's colours in a light room) */
 function roomNow(): { vars: [string, string][]; light: boolean } {
-  const page = currentPage();
+  const page = fromLibrary() ? null : currentPage();
   const light = page ? pageIsLight(page) : document.documentElement.dataset.ground === 'light';
   const vars: [string, string][] = [];
   if (page?.dataset.nibPage) for (const k of page.style) if (k.startsWith('--nib-')) vars.push([k, page.style.getPropertyValue(k)]);
@@ -69,5 +76,13 @@ export function startMenus(): () => void {
   // (as it's put in, before the browser draws it)
   const watch = new MutationObserver(look);
   watch.observe(document.body, { childList: true, subtree: true });
-  return () => watch.disconnect();
+  const press = (e: Event) => (pressed = e.target instanceof Element ? e.target : null);
+  document.addEventListener('pointerdown', press, true);
+  document.addEventListener('keydown', press, true);
+  return () => {
+    watch.disconnect();
+    document.removeEventListener('pointerdown', press, true);
+    document.removeEventListener('keydown', press, true);
+    pressed = null;
+  };
 }

@@ -153,3 +153,15 @@ export function openOwnPanel(selector: string): boolean {
   b?.click();
   return !!b;
 }
+
+/** Opens the 2D view on one of its Music tabs (the library's Albums row, #15): asked once, for the view about to be
+ *  drawn, and told to one already open (compact's `nibAsked`, NIBIFY-CHANGES.md). */
+export function openTwoDOn(spotify: SpotifyAdapter, tab: 'albums' | 'playlists'): void {
+  try {
+    sessionStorage.setItem('nibify:accueil-open', tab);
+  } catch {
+    // (no storage: the view opens where it was)
+  }
+  window.dispatchEvent(new Event('nibify:accueil-open'));
+  if (spotify.location() !== '/accueil') spotify.navigate('/accueil');
+}

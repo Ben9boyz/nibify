@@ -2915,11 +2915,28 @@ const nibTabs = (() => {
   } catch { return first; }
 })();
 
+// nibify: the library's Albums row opens the view on My albums (#15): asked once, in sessionStorage
+// (nibify:accueil-open) for a view about to be drawn, or by the window event nibify:accueil-open for one already open
+function nibAsked() {
+  let asked = null;
+  try { asked = sessionStorage.getItem("nibify:accueil-open"); sessionStorage.removeItem("nibify:accueil-open"); } catch {}
+  const music = MAIN_TABS.find((m) => m.id === "music");
+  if (!asked || !music.tabs.some((t) => t.id === asked)) return false;
+  Object.assign(nibTabs, { main: "music", sub: { ...nibTabs.sub, music: asked } });
+  return true;
+}
+
 function AccueilApp() {
+  nibAsked();
   const [main, setMain] = useState(nibTabs.main);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sub, setSub] = useState(nibTabs.sub);
   const [period, setPeriod] = useState(nibTabs.period);
+  useEffect(() => {
+    const ask = () => { if (nibAsked()) { setMain(nibTabs.main); setSub(nibTabs.sub); } };
+    window.addEventListener("nibify:accueil-open", ask);
+    return () => window.removeEventListener("nibify:accueil-open", ask);
+  }, []);
   useEffect(() => {
     Object.assign(nibTabs, { main, sub, period });
     try { sessionStorage.setItem("nibify:accueil-tabs", JSON.stringify(nibTabs)); } catch {}

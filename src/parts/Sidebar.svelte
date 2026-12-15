@@ -23,7 +23,7 @@
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
-  import { lockReport, lockableNow, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
+  import { lockMenu, lockReport, lockableNow, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
   import type { Device, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -135,15 +135,7 @@
     const anchor = e.currentTarget as HTMLElement;
     if (menu?.anchor === anchor) return void (menu = null);
     if (locked) return void say(heldText(locks.lock!, locks.now));
-    const lockIt = (choice: 'album' | 'time', mins?: (typeof MINUTES)[number]) => () =>
-      void lockNow(choice, mins).then((ok) => (ok ? player.refresh() : say("Spotify didn't give the album's songs. Try again.")));
-    // (no "No lock" here: the question is what to lock, nibify-old's fix)
-    menu = {
-      title: 'Lock this record',
-      anchor,
-      empty: settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.',
-      entries: fromAlbum ? [{ label: 'The whole record', icon: 'lock', run: lockIt('album') }, ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) }))] : [],
-    };
+    menu = { ...lockMenu(fromAlbum, { failed: say, locked: () => player.refresh() }), anchor };
   }
   const stepOr = (dir: 'next' | 'previous') => act(() => lockedStep(dir) || (dir === 'next' ? spotify.next() : spotify.previous()));
 
@@ -326,7 +318,7 @@
     gap: 6px;
     padding: 18px 16px 14px;
     border-radius: 14px;
-    background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
+    background: var(--nib-card);
     text-align: center;
     min-width: 0;
   }
@@ -469,13 +461,13 @@
     background: var(--nib-glass);
   }
   .cb.big {
-    /* fixed colour: the play knob, dark in any room */
+    /* the play knob: dark in a dark room, cream in a light one (nibify.css --nib-knob) */
     width: 46px;
     height: 46px;
-    background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916);
-    color: #f3ece1;
+    background: var(--nib-knob);
+    color: var(--nib-on-knob);
     box-shadow:
-      0 0 0 1px rgba(255, 240, 220, 0.1),
+      0 0 0 1px var(--nib-knob-rim),
       0 8px 22px -6px rgba(0, 0, 0, 0.8),
       0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
   }

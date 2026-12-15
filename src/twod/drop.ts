@@ -6,8 +6,9 @@
 // drop-down shows, as tall as the view at most (its songs then scroll inside it), and scrolls back when it closes.
 import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
-import { settings } from '../lib/settings.svelte';
+import { albumOpensNow } from '../lib/settings.svelte';
 import { flyTo } from '../lib/fly';
+import { pageOf } from '../lib/uri';
 import { pullOut, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
@@ -161,12 +162,20 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   function toggle(card: HTMLElement): void {
     const uri = card.dataset.uri!;
     if (pulled) return; // (one out at a time: it goes back first)
-    if (settings.albumOpens === 'sleeve') {
+    const opens = albumOpensNow();
+    if (opens === 'page') {
+      // Lite mode: Spotify's page, nothing flying
+      close(false);
+      const page = pageOf(uri);
+      if (page) spotify.navigate(page);
+      return;
+    }
+    if (opens === 'sleeve') {
       close(false);
       pulled = pullOut({ spotify, card, uri, shown: shownOf(card), onclose: putBack });
       return;
     }
-    if (settings.albumOpens === 'pull') {
+    if (opens === 'pull') {
       // turned over into Spotify's own page for it (lib/fly.ts)
       close(false);
       void flyTo(spotify, uri, card.querySelector('.acc-cover, .acc-tile-img') ?? card);

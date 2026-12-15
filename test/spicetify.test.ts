@@ -300,6 +300,25 @@ describe('the Spicetify adapter', () => {
     expect(list.songs.map((t) => [t.name, t.album.name, t.coverUrl, t.n, t.disc])).toEqual([['Highway', 'Roads', 'https://i.scdn.co/image/r', 1, 1]]);
   });
 
+  it("reads the library's folders and playlists as a tree, pins from the library itself, podcasts left out (#20)", async () => {
+    stubSpicetify();
+    const S = (globalThis as any).Spicetify;
+    S.Platform.RootlistAPI = {
+      getContents: async () => ({
+        items: [
+          { type: 'folder', uri: 'spotify:user:me:folder:f', name: '📁 03. Div 📦', items: [{ type: 'playlist', uri: 'spotify:playlist:a', name: 'A', images: [{ url: 'spotify:image:ab12', width: 60 }, { url: 'spotify:image:cd34', width: 640 }], owner: { displayName: 'Me' } }] },
+          { type: 'playlist', uri: 'spotify:playlist:b', name: 'B', images: [], owner: { name: 'Someone' } },
+          { type: 'show', uri: 'spotify:show:s', name: 'A podcast' },
+        ],
+      }),
+    };
+    S.Platform.LibraryAPI = { getContents: async () => ({ items: [{ uri: 'spotify:playlist:b', pinned: true }, { uri: 'spotify:playlist:a', pinned: false }] }) };
+    expect(await createSpicetifyAdapter().libraryTree()).toEqual([
+      { kind: 'folder', uri: 'spotify:user:me:folder:f', name: '📁 03. Div 📦', pinned: false, items: [{ kind: 'playlist', uri: 'spotify:playlist:a', name: 'A', pinned: false, imageUrl: 'https://i.scdn.co/image/cd34', owner: 'Me' }] },
+      { kind: 'playlist', uri: 'spotify:playlist:b', name: 'B', pinned: true, imageUrl: null, owner: 'Someone' },
+    ]);
+  });
+
   it("asks Spotify's lyrics source with the session's token, once per song; a 404 is no words", async () => {
     stubSpicetify();
     const S = (globalThis as any).Spicetify;

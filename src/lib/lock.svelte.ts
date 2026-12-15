@@ -7,10 +7,11 @@
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { roomReport } from './room.svelte';
-import { DEFAULTS, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
+import { DEFAULTS, MINUTES, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
+import type { MenuEntry } from '../parts/Menu.svelte';
 import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 // What can be locked: an album, and a playlist too when Settings → Listening says so (a playlist's lock is a "CD":
@@ -183,7 +184,26 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   const t = now.track;
   const uri = lockableNow(now);
   if (!t || !uri) return false;
-  return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
+  return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs, seenAt: Date.now(), playing: !now.paused }, choice, mins, lastChoice().choice.skip);
+}
+
+/** The lock's menu, as the sidebar's lock chip and the bottom bar's lock (#17) open it: the record playing, whole or for
+ *  a while (no "No lock": the question is what to lock, nibify-old's fix); while the lock is asked after it starts,
+ *  titled with the question and ending in Not now. `failed` hears what to say when Spotify gives no songs. */
+export function lockMenu(fromAlbum: boolean, { asking = false, failed, locked = () => {} }: { asking?: boolean; failed: (text: string) => void; locked?: () => void }): { title: string; empty: string; entries: MenuEntry[] } {
+  const lockIt = (choice: 'album' | 'time', mins?: Minutes) => () => void lockNow(choice, mins).then((ok) => (ok ? locked() : failed("Spotify didn't give the album's songs. Try again.")));
+  const ask = asking ? locks.ask : null;
+  return {
+    title: ask ? `Lock ${ask.name}?` : 'Lock this record',
+    empty: settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.',
+    entries: fromAlbum
+      ? [
+          { label: ask?.source === 'playlist' ? 'The whole playlist' : 'The whole record', icon: 'lock', run: lockIt('album') },
+          ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) })),
+          ...(ask ? [{ label: 'Not now', separated: true, run: notNow }] : []),
+        ]
+      : [],
+  };
 }
 
 /** what the extension does once a lock is on (it opens the full-screen player, as Tune the room says) */
@@ -235,6 +255,17 @@ async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | nul
   };
 }
 
+/** The lock dialog (the pop-up's lock half) for the record playing, as the bottom bar's lock opens it, in Free too.
+ *  False when nothing playing can be locked. */
+export function askToLock(): boolean {
+  const s = spotify;
+  const now = s?.nowPlaying();
+  const uri = now ? lockableNow(now) : null;
+  if (!uri || isLocked()) return false;
+  void openSheet('lock', uri, now!.track!.uri);
+  return true;
+}
+
 /** "Not now": the question goes; nothing plays (a 'lock' one: the record goes on, unlocked). */
 export const closeSheet = (): void => void (locks.sheet = null);
 
@@ -256,9 +287,17 @@ export async function goSheet(): Promise<void> {
     await playRecord(s, sh.uri, sh.songUri ?? undefined).catch(() => {});
   }
   if (lock === 'off') return;
+  // (asked in Free, from the bottom bar: a lock holds only in Intentional, so it switches there, without asking again
+  // about the record it locks; and back to Free when the lock doesn't take)
+  const free = locks.mode === 'free';
+  if (free) {
+    asked = sh.uri;
+    locks.mode = 'intentional';
+  }
   const now = s.nowPlaying();
-  const at = now.track && now.contextUri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
-  await lockAlbum(sh.uri, at, lock, mins, sh.choice.skip);
+  const at = now.track && now.contextUri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: Date.now(), playing: !now.paused } : null;
+  const ok = await lockAlbum(sh.uri, at, lock, mins, sh.choice.skip);
+  if (!ok && free) locks.mode = 'free';
 }
 
 function over(): void {
@@ -343,9 +382,9 @@ function check(): void {
   }
   if (!lock.uri || !songs.length || busy) return;
   const uris = songs.map((t) => t.uri);
-  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere() }, last, lock.skip !== false);
+  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now);
   if (h.do === 'none') {
-    if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs };
+    if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused };
     return;
   }
   if (h.do === 'end') return over();
@@ -426,6 +465,12 @@ export function lockReport(): string {
       ask: locks.ask?.uri ?? null,
       asked,
       songs: songs.length,
+      firstSong: songs[0]?.uri ?? null,
+      lastSong: songs.at(-1)?.uri ?? null,
+      lastSeen: last ? { ...last, agoMs: last.seenAt ? Date.now() - last.seenAt : null } : null,
+      positionMs: now?.positionMs ?? null,
+      durationMs: now?.track?.durationMs ?? null,
+      repeat: now?.repeat ?? null,
       playingHere: s ? s.playingHere() : null,
       track: now?.track ? { uri: now.track.uri, album: now.track.album.uri } : null,
       contextUri: now?.contextUri ?? null,

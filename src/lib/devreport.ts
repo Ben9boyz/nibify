@@ -7,7 +7,9 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 3;
+const REPORT_BUILD = 9;
+/** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
+let lastDrag = '(none yet)';
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -77,6 +79,57 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   const head = [
     `nibify whole report ${REPORT_BUILD} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
     `body ${document.body.className}`,
+    `columns ${(() => {
+      const top = document.querySelector('.Root__top-container');
+      return top ? getComputedStyle(top).gridTemplateColumns : '(no .Root__top-container)';
+    })()}`,
+    `library filter chips: ${[...document.querySelectorAll('.main-yourLibraryX-filterArea [aria-label]')]
+      .filter((c) => c.className.toString().includes('chip'))
+      .map((c) => `${c.getAttribute('aria-label')} role=${c.getAttribute('role')} ${['aria-checked', 'aria-pressed', 'aria-selected'].map((a) => `${a}=${c.getAttribute(a)}`).join(' ')}`)
+      .join(' | ') || '(none)'}`,
+    // (the library's first cards or rows: what Spotify calls each, by the addresses in its ids and links)
+    `library items: ${[...document.querySelectorAll('.main-yourLibraryX-libraryRootlist li')]
+      .slice(0, 8)
+      .map((li, i) => {
+        const said = [li, ...li.querySelectorAll('[id], [aria-labelledby], a[href]')]
+          .flatMap((e) => [e.id, e.getAttribute('aria-labelledby'), e.getAttribute('href')])
+          .filter((v): v is string => !!v && /spotify:|^\//.test(v));
+        // (Spotify's own pictures, Liked Songs' and the like, in full; a cover's by its host only)
+        for (const img of li.querySelectorAll('img')) {
+          const src = img.currentSrc || img.getAttribute('src') || '';
+          said.push(/^https:\/\/misc\.scdn\.co\//.test(src) ? `img ${src.replace(/^https:\/\//, '')}` : `img ${hostOf(src)}`);
+        }
+        for (const b of li.querySelectorAll('button[aria-label]')) said.push(`"${b.getAttribute('aria-label')}"`);
+        return `${i + 1}: ${[...new Set(said)].slice(0, 5).join(' ') || '(no address)'}${getComputedStyle(li).display === 'none' ? ' (hidden)' : ''}`;
+      })
+      .join(' | ') || '(none)'}`,
+    // (inside a folder, Go back lay 30px left of where it should: what moves it, from it up to the header)
+    `library Go back: ${(() => {
+      const back = document.querySelector(".Root__nav-bar button[aria-label='Go back'], #Desktop_LeftSidebar_Id button[aria-label='Go back']");
+      if (!back) return '(not there)';
+      const chain: string[] = [];
+      for (let el: Element | null = back; el && !el.matches('.main-yourLibraryX-header, .Root__nav-bar'); el = el.parentElement) {
+        const c = getComputedStyle(el);
+        const moves = [
+          c.position !== 'static' && c.position,
+          ['left', 'right', 'margin-left', 'margin-right', 'padding-left'].map((k) => [k, c.getPropertyValue(k)] as const).filter(([, v]) => v && v !== 'auto' && v !== '0px').map(([k, v]) => `${k} ${v}`).join(' '),
+          c.transform && c.transform !== 'none' && `transform ${c.transform}`,
+          c.getPropertyValue('translate') && c.getPropertyValue('translate') !== 'none' && `translate ${c.getPropertyValue('translate')}`,
+        ].filter(Boolean);
+        chain.push(`${nameOf(el)} ${boxOf(el)}${moves.length ? ` · ${moves.join(' ')}` : ''}`);
+      }
+      return chain.join(' < ');
+    })()}`,
+    // (Spotify's library search: whether its box draws the field while closed, for the bar it is made into)
+    `library search: ${(() => {
+      const box = document.querySelector('.main-yourLibraryX-rootListHeader .x-filterBox-filterInputContainer, .main-yourLibraryX-libraryFilter [class*="filterBox"]');
+      if (!box) return '(not there)';
+      const input = box.querySelector('input');
+      const s = input ? getComputedStyle(input) : null;
+      return `${nameOf(box)} ${boxOf(box)} · ${[...box.children].map((c) => `${nameOf(c)} ${boxOf(c)}`).join(' | ')}${s ? ` · input width ${s.width} op ${s.opacity} vis ${s.visibility} display ${s.display}` : ' · no input'}`;
+    })()}`,
+    // (what Spotify puts in a drag, an album's above all, for dropping on nibify's library)
+    `last drag: ${lastDrag}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {
@@ -86,6 +139,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   }
   // (Spotify's own Now playing panel lies deep: what's in it, even while the sidebar hides it)
   at("Spotify's right panel (and the sidebar)", '.Root__right-sidebar', 20);
+  // (Spotify's library on the left, #15: shown or not)
+  at('the library', '#Desktop_LeftSidebar_Id, .Root__nav-bar', 18);
   at('the top bar', '.Root__top-bar, .main-globalNav-searchSection', 6);
   at('the page', '.Root__main-view', 14);
   at('the bottom bar', ".Root__now-playing-bar, footer[data-testid='now-playing-bar']", 14);
@@ -119,5 +174,15 @@ export function startWholeReport(spotify: SpotifyAdapter): Unsubscribe {
     );
   });
   document.body.appendChild(b);
-  return () => b.remove();
+  // (heard on the window, after Spotify's own handlers have filled the drag; its data can be read only now)
+  const dragged = (e: DragEvent) => {
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    lastDrag = [...dt.types].map((t) => `${t}="${(t === 'Files' ? '' : dt.getData(t)).replace(/\s+/g, ' ').slice(0, 160)}"`).join(' ') || '(nothing in it)';
+  };
+  window.addEventListener('dragstart', dragged);
+  return () => {
+    b.remove();
+    window.removeEventListener('dragstart', dragged);
+  };
 }

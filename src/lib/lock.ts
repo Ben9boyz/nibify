@@ -92,6 +92,12 @@ export function heldText(lock: Lock, now: number): string {
   return lock.kind === 'time' ? `For another ${mmss(lock.endsAt - now)}.` : `Until the ${lock.kind} ends.`;
 }
 
+/** What the lock is doing, said when the bottom bar's lock is pressed while it holds: how long, and what it allows. */
+export function lockStatus(lock: Lock, now: number): string {
+  const how = lock.kind === 'time' ? `Locked for another ${mmss(lock.endsAt - now)}.` : `Locked until the ${lock.kind} ends.`;
+  return lock.skip === true ? `${how} Nothing else plays. You can still skip inside it and queue things.` : `${how} No skipping. You can still queue things.`;
+}
+
 /** the note when a record is locked (none when it isn't) */
 export function startedText(title: string, kind: LockKind | null, leftMs: number): string | null {
   if (!kind || !(leftMs > 0)) return null;
@@ -138,6 +144,17 @@ export interface Seen {
   uri: string;
   positionMs: number;
   durationMs: number;
+  /** Date.now() when it was seen (not given: no time has passed since) */
+  seenAt?: number;
+  /** it was playing then, not paused (not given: paused, so it stays where it was seen) */
+  playing?: boolean;
+}
+
+/** How far the song has got by `now`: where it was seen, plus the time since if it was playing. Spotify slows the
+ *  lock's tick when its window is hidden (to once a minute), so the last look can be long before the song ends. */
+export function reached(last: Seen, now: number): number {
+  const since = last.playing && last.seenAt !== undefined ? Math.max(0, now - last.seenAt) : 0;
+  return Math.min(last.durationMs, last.positionMs + since);
 }
 
 /** what playing now looks like to the lock */
@@ -146,6 +163,8 @@ export interface Playing {
   uri: string | null;
   /** it plays on this computer (not a phone or a speaker) */
   here: boolean;
+  /** how far into the song (not given: unknown) */
+  positionMs?: number;
 }
 
 /** what to do about it: nothing; go back into the record, at this song and place; or the record is over */
@@ -158,17 +177,26 @@ export const END_MS = 5000;
  *  playing. Anything that isn't the record, started on this computer, goes back to the record where it was; after
  *  the record's last song, heard to its end, the record is over; after another song heard to its end, the next one.
  *  With skipping not allowed (`skip` false), moving to another song of the record early goes back too. Another device is let be. */
-export function hold(songs: readonly string[], playing: Playing, last: Seen | null, skip = true): Hold {
-  if (!playing.here || !playing.uri || !songs.length) return { do: 'none' };
-  const heard = !!last && last.positionMs >= last.durationMs - END_MS;
+export function hold(songs: readonly string[], playing: Playing, last: Seen | null, skip = true, now = last?.seenAt ?? 0): Hold {
+  if (!songs.length) return { do: 'none' };
+  const heard = !!last && reached(last, now) >= last.durationMs - END_MS;
+  // the last song heard to its end, and the music has moved off it: the record is over, whatever comes next (repeat
+  // starting the record again, the last song starting over, Spotify stopping, another device)
+  const finale = heard && last.uri === songs[songs.length - 1];
+  const stillOnIt = playing.uri === last?.uri && (playing.positionMs ?? Infinity) >= last.positionMs;
+  if (finale && !stillOnIt) return { do: 'end' };
+  // a song heard to its end and Spotify back at the record's first song: only the record's end does that (repeat),
+  // even when Spotify's last playable song isn't the last one the album lists
+  if (heard && playing.here && playing.uri === songs[0] && songs.indexOf(last.uri) > 0) return { do: 'end' };
+  if (!playing.here || !playing.uri) return { do: 'none' };
   if (songs.includes(playing.uri)) {
     // with skipping not allowed, another song of the record before this one was heard out is a skip: back to it
     if (!skip && last && playing.uri !== last.uri && !heard) return { do: 'back', uri: last.uri, ms: last.positionMs };
     return { do: 'none' };
   }
-  if (heard && last.uri === songs[songs.length - 1]) return { do: 'end' };
   // (a song heard to its end goes on to the next, else a queued stray would bring it back for ever)
-  if (heard && songs.includes(last.uri)) return { do: 'back', uri: songs[songs.indexOf(last.uri) + 1]!, ms: 0 };
+  const next = heard ? songs[songs.indexOf(last.uri) + 1] : undefined;
+  if (heard && songs.includes(last.uri)) return next ? { do: 'back', uri: next, ms: 0 } : { do: 'end' };
   return { do: 'back', uri: last?.uri ?? songs[0]!, ms: last?.positionMs ?? 0 };
 }
 

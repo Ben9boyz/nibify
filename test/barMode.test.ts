@@ -1,6 +1,12 @@
 // Tune the room's Player setting: the Nibify sidebar (as before) or Spotify's own bottom bar, with nibify's turning
 // record in place of the bar's album art, and Spotify's own right panel.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
+import { startFullScreen } from '../src/lib/fullscreen';
+import { lockNow, locks, setMode, startLocks, startSheet } from '../src/lib/lock.svelte';
+import { setLockAsk } from '../src/lib/settings.svelte';
 import { settings, setPlayer, loadSettings } from '../src/lib/settings.svelte';
 import { startPlayerMode } from '../src/playerMode.svelte';
 import { keepInside } from '../src/spotify/keep';
@@ -10,8 +16,17 @@ function spotifyPage() {
   document.body.innerHTML = `
     <div class="Root__right-sidebar"><aside aria-label="Now playing view"></aside></div>
     <footer class="Root__now-playing-bar">
-      <div class="main-nowPlayingWidget-coverArt"><img alt=""></div>
-      <div class="main-nowPlayingBar-extraControls"><button>vol</button></div>
+      <div data-testid="now-playing-widget-v2">
+        <div data-testid="cover-art-container"><button data-testid="cover-art-button"><div class="main-nowPlayingWidget-coverArt"><img alt=""></div></button></div>
+        <div class="main-nowPlayingWidget-trackInfo">song</div>
+      </div>
+      <div class="main-nowPlayingBar-extraControls">
+        <button data-testid="control-button-npv">npv</button>
+        <button data-testid="lyrics-button">lyrics</button>
+        <button data-testid="control-button-queue">queue</button>
+        <button>vol</button>
+        <button data-testid="fullscreen-mode-button">full</button>
+      </div>
     </footer>`;
 }
 
@@ -37,12 +52,12 @@ describe('the Player setting', () => {
   let stop = () => {};
   beforeEach(() => {
     localStorage.clear();
-    setPlayer('sidebar');
+    setPlayer('nibify');
     spotifyPage();
   });
   afterEach(() => {
     stop();
-    setPlayer('sidebar');
+    setPlayer('nibify');
   });
 
   function begin() {
@@ -55,34 +70,265 @@ describe('the Player setting', () => {
     return { spotify, sidebar, open };
   }
 
-  it('is the sidebar by default: the bar stays hidden and the sidebar keeps its panel open', () => {
-    expect(loadSettings().player).toBe('sidebar');
+  it('is nibify by default: the bar stays hidden and the sidebar keeps its panel open', () => {
+    expect(loadSettings().player).toBe('nibify');
     const { sidebar } = begin();
     expect(document.body.classList.contains('nib-bar')).toBe(false);
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
     expect(document.querySelector('.nib-bar-record')).toBeNull();
   });
 
-  it("Spotify's bottom bar: the bar shows, the record turns in its album art's place, and nibify's tools sit in it", () => {
+  it("original Spotify: the bar shows, the record turns in its album art's place, and nibify's tools sit in it", () => {
     const { sidebar } = begin();
-    setPlayer('bar');
+    setPlayer('original');
     flushSync();
     expect(document.body.classList.contains('nib-bar')).toBe(true);
+    expect(document.body.classList.contains('nib-modified')).toBe(false);
     expect(sidebar.isConnected).toBe(false); // Spotify's own right panel
     const record = document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record');
     expect(record?.querySelector('.vinyl.on')).toBeTruthy(); // turning
     expect(record?.querySelector('.jacket')).toBeTruthy(); // in its sleeve, the album art in front
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('original');
+  });
+
+  it('modified Spotify: the bar and the record as in original, and the body marked for the modified panel', () => {
+    const { sidebar } = begin();
+    setPlayer('modified');
+    flushSync();
+    expect(document.body.classList.contains('nib-bar')).toBe(true);
+    expect(document.body.classList.contains('nib-modified')).toBe(true);
+    expect(sidebar.isConnected).toBe(false);
+    expect(document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record .vinyl.on')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('modified');
+  });
+
+  const MODES = ['nibify', 'modified', 'original'] as const;
+  for (const from of MODES)
+    for (const to of MODES)
+      if (from !== to)
+        it(`switching from ${from} to ${to} leaves nothing of ${from} behind`, () => {
+          setPlayer(from);
+          const { sidebar } = begin();
+          setPlayer(to);
+          flushSync();
+          expect(document.body.classList.contains('nib-bar')).toBe(to !== 'nibify');
+          expect(document.body.classList.contains('nib-modified')).toBe(to === 'modified');
+          expect(document.querySelectorAll('.nib-bar-record')).toHaveLength(to === 'nibify' ? 0 : 1);
+          expect(sidebar.isConnected).toBe(to === 'nibify');
+        });
+
+  it('stopping leaves nothing behind', () => {
+    setPlayer('modified');
+    begin();
+    stop();
+    stop = () => {};
+    expect(document.body.classList.contains('nib-bar')).toBe(false);
+    expect(document.body.classList.contains('nib-modified')).toBe(false);
+    expect(document.querySelector('.nib-bar-record')).toBeNull();
   });
 
   it('and back to the sidebar', () => {
     const { sidebar } = begin();
-    setPlayer('bar');
+    setPlayer('original');
     flushSync();
-    setPlayer('sidebar');
+    setPlayer('nibify');
     flushSync();
     expect(document.body.classList.contains('nib-bar')).toBe(false);
     expect(document.querySelector('.nib-bar-record')).toBeNull();
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
+  });
+});
+
+describe('the stored Player setting', () => {
+  const stored = (player: unknown) => {
+    localStorage.setItem('nibify:settings', JSON.stringify({ player }));
+    return loadSettings().player;
+  };
+  it('carries the old two values over: sidebar is nibify, bar is original Spotify', () => {
+    expect(stored('sidebar')).toBe('nibify');
+    expect(stored('bar')).toBe('original');
+  });
+  it('keeps the three choices, and anything else is nibify', () => {
+    expect(stored('nibify')).toBe('nibify');
+    expect(stored('modified')).toBe('modified');
+    expect(stored('original')).toBe('original');
+    expect(stored('elsewhere')).toBe('nibify');
+    expect(stored(undefined)).toBe('nibify');
+  });
+});
+
+// #17: in both Spotify modes, a turntable button where Spotify's Lyrics button was, opening nibify's full screen (with
+// its own lyrics), and the lock beside it (in Free too). Spotify's Lyrics and full-screen buttons are hidden.
+describe("the bottom bar's turntable and lock", () => {
+  const stops: (() => void)[] = [];
+  const record = [fakeTrack('One', 'spotify:album:sun', 100_000), fakeTrack('Two', 'spotify:album:sun', 100_000)];
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    setPlayer('nibify');
+    spotifyPage();
+  });
+  afterEach(() => {
+    stops.splice(0).reverse().forEach((s) => s());
+    setPlayer('nibify');
+    setLockAsk('popup');
+    document.body.innerHTML = '';
+  });
+
+  function begin(player: 'modified' | 'original' | 'nibify', mode: 'free' | 'intentional' = 'intentional') {
+    setPlayer(player);
+    const spotify = createFakeSpotify();
+    spotify.play(record, 'spotify:album:sun');
+    stops.push(startLocks(spotify, { tickMs: 10 }));
+    stops.push(startSheet());
+    setMode(mode);
+    stops.push(startFullScreen(spotify));
+    stops.push(startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {}, everyMs: 50 }));
+    flushSync();
+    return spotify;
+  }
+  const tools = () => document.querySelector<HTMLElement>('.nib-bar-tools');
+  const turntable = () => screen.queryByRole('button', { name: 'Full-screen turntable' });
+  const lock = () => tools()?.querySelector<HTMLElement>('.nib-bar-lock') ?? null;
+
+  it.each(['modified', 'original'] as const)('%s Spotify: the turntable sits where Lyrics was, and opens full screen', async (player) => {
+    begin(player);
+    const lyrics = document.querySelector('[data-testid="lyrics-button"]')!;
+    expect(tools()?.nextElementSibling).toBe(lyrics);
+    expect(tools()?.parentElement?.className).toBe('main-nowPlayingBar-extraControls');
+    expect(document.querySelector('#nibify-full')).toBeNull();
+    await fireEvent.click(turntable()!);
+    expect(document.querySelector('#nibify-full')).toBeTruthy();
+  });
+
+  it('nibify mode has neither, and switching to it takes them away', () => {
+    begin('nibify');
+    expect(tools()).toBeNull();
+    setPlayer('original');
+    flushSync();
+    expect(tools()).toBeTruthy();
+    setPlayer('nibify');
+    flushSync();
+    expect(tools()).toBeNull();
+    expect(turntable()).toBeNull();
+    expect(lock()).toBeNull();
+  });
+
+  it('they come back when React replaces the bar', async () => {
+    vi.useFakeTimers();
+    try {
+      begin('modified');
+      const bar = document.querySelector('.main-nowPlayingBar-extraControls')!;
+      bar.replaceWith(Object.assign(document.createElement('div'), { className: 'main-nowPlayingBar-extraControls', innerHTML: '<button data-testid="lyrics-button">lyrics</button><button>vol</button>' }));
+      expect(tools()).toBeNull();
+      vi.advanceTimersByTime(60);
+      expect(tools()?.nextElementSibling?.getAttribute('data-testid')).toBe('lyrics-button');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("first in Spotify's controls when a bar has no Lyrics button", () => {
+    document.querySelector('[data-testid="lyrics-button"]')!.remove();
+    begin('original');
+    expect(tools()?.parentElement?.firstElementChild).toBe(tools());
+  });
+
+  it('the lock sits just after the turntable', () => {
+    begin('original');
+    expect(lock()!.closest('.lock')!.previousElementSibling?.getAttribute('aria-label')).toBe('Full-screen turntable');
+  });
+
+  // (the lock dialog: the pop-up's lock half)
+  const lockIt = async () => {
+    const sheet = await screen.findByRole('dialog', { name: 'Lock Fake Album' });
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Lock it/ }));
+  };
+
+  it('in Free the lock shows too, opens the lock dialog, and a lock chosen there switches to Intentional', async () => {
+    begin('original', 'free');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await fireEvent.click(lock()!);
+    await lockIt();
+    await waitFor(() => expect(lock()!.getAttribute('aria-pressed')).toBe('true'));
+    expect(locks.mode).toBe('intentional');
+    expect(locks.ask).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull(); // not asked again
+  });
+
+  it('in Free, the dialog closed with Not now leaves Free as it was', async () => {
+    begin('original', 'free');
+    await fireEvent.click(lock()!);
+    await fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Not now' }));
+    expect(locks.mode).toBe('free');
+    expect(locks.lock).toBeNull();
+  });
+
+  it('with nothing to lock playing, it says so', async () => {
+    const spotify = begin('original', 'free');
+    spotify.play([fakeTrack('Loose', 'spotify:album:other')], 'spotify:playlist:mix');
+    flushSync();
+    await fireEvent.click(lock()!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tools()!.textContent).toMatch(/Play an album, then lock it/);
+  });
+
+  it('in Intentional, the open lock opens the lock dialog, closes once locked, and pressed then says what it does', async () => {
+    setLockAsk('after');
+    begin('modified');
+    expect(lock()!.getAttribute('aria-pressed')).toBe('false');
+    const drawn = () => lock()!.querySelector('svg')!.innerHTML;
+    const open = drawn();
+    await fireEvent.click(lock()!);
+    await lockIt();
+    await waitFor(() => expect(lock()!.getAttribute('aria-pressed')).toBe('true'));
+    expect(lock()!.classList.contains('on')).toBe(true);
+    expect(lock()!.getAttribute('aria-label')).toMatch(/Locked/);
+    expect(drawn()).not.toBe(open); // the open padlock closes
+    // held: a click says what the lock is doing, and opens nothing
+    await fireEvent.click(lock()!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tools()!.textContent).toMatch(/Locked until the record ends\. No skipping/);
+  });
+
+  it('shows a lock put on elsewhere (the sidebar, the pop-up) as held too', async () => {
+    begin('original');
+    await lockNow('album');
+    flushSync();
+    expect(locks.lock).toBeTruthy();
+    expect(lock()!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('with the lock asked after it starts, the lock glows, asking, and opens the lock dialog', async () => {
+    setLockAsk('after');
+    begin('original');
+    await waitFor(() => expect(locks.ask).toBeTruthy());
+    flushSync();
+    expect(lock()!.classList.contains('asking')).toBe(true);
+    await fireEvent.click(lock()!);
+    await fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Not now' }));
+    expect(locks.ask).toBeNull();
+    expect(lock()!.classList.contains('asking')).toBe(false);
+  });
+
+  // (the theme applied as Spotify would: the bar's own button styling, display: grid !important, once outranked it)
+  it("hides Spotify's Lyrics and full-screen buttons in both Spotify modes, found by test id", () => {
+    const style = document.createElement('style');
+    style.textContent = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
+    document.head.appendChild(style);
+    try {
+      document.body.innerHTML = `<div class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div class="main-nowPlayingBar-extraControls">
+        <button data-testid="lyrics-button">l</button><button data-testid="control-button-queue">q</button><button data-testid="fullscreen-mode-button">f</button></div></aside></div>`;
+      const shown = (id: string) => getComputedStyle(document.querySelector(`[data-testid="${id}"]`)!).display;
+      for (const modes of ['nibify nib-bar', 'nibify nib-bar nib-modified']) {
+        document.body.className = modes;
+        expect(shown('lyrics-button')).toBe('none');
+        expect(shown('fullscreen-mode-button')).toBe('none');
+        expect(shown('control-button-queue')).not.toBe('none');
+      }
+    } finally {
+      style.remove();
+      document.body.className = '';
+    }
   });
 });

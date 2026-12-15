@@ -43,6 +43,29 @@ describe("Spotify's drop-downs", () => {
     expect(box.dataset.nibMenu).toBe('light');
   });
 
+  it("opened from the library on the left, take the room's colours, not the open page's (Report 8: the sort menu)", async () => {
+    document.documentElement.dataset.ground = 'light';
+    paintOwn(document.querySelector<HTMLElement>('.main-view-container')!, { scheme: 'dark', vars: { '--nib-panel': '#3a2a1a' } });
+    document.body.insertAdjacentHTML('afterbegin', '<nav class="Root__nav-bar"><button class="sort" aria-label="Recents">⇅</button></nav>');
+    stop = startMenus();
+    const sort = document.querySelector<HTMLElement>('button.sort')!;
+    sort.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    sort.focus();
+    document.body.insertAdjacentHTML('beforeend', MENU);
+    await flush();
+    const box = document.getElementById('portal')!;
+    expect(box.dataset.nibMenu).toBe('light');
+    expect(box.style.getPropertyValue('--nib-panel')).toBe('');
+    // (one opened from the page after, though the sort button keeps the focus, is the page's again)
+    box.remove();
+    const row = document.querySelector('.main-view-container')!;
+    row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    document.body.insertAdjacentHTML('beforeend', MENU);
+    await flush();
+    expect(document.getElementById('portal')!.style.getPropertyValue('--nib-panel')).toBe('#3a2a1a');
+    delete document.documentElement.dataset.ground;
+  });
+
   it("are dressed again as Spotify fills them in; nibify's own menus and Spotify's page lists are left alone", async () => {
     stop = startMenus();
     document.documentElement.dataset.ground = 'light';

@@ -1,7 +1,7 @@
 // An in-memory Spotify for tests: a player with a context, a queue, a volume, likes, devices, playlists and a page
 // history. It follows Spotify's habits where tests can see them (previous restarts a song after 3 s, the end of a
 // context pauses unless repeat is on, next skips even on repeat-one, queued songs play before the context goes on).
-import type { Album, ArtistInfo, Lyrics, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
+import type { Album, ArtistInfo, LibraryNode, Lyrics, Device, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SpotifyAdapter, Track, Unsubscribe } from './adapter';
 
 export interface FakeSpotify extends SpotifyAdapter {
   /** what was put on the clipboard, in order */
@@ -36,7 +36,7 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 const RESTART_AFTER_MS = 3_000;
 
 export function createFakeSpotify(
-  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'> } = {},
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'>; library?: LibraryNode[] } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const copied: string[] = [];
@@ -62,6 +62,7 @@ export function createFakeSpotify(
   let panelRequests = 0;
   const storage = new Map<string, string>(Object.entries(opts.stored ?? {}));
   const fullScreenButton = new Set<() => void>();
+  let library = opts.library;
   const devices: Device[] = [
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
     { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
@@ -281,6 +282,25 @@ export function createFakeSpotify(
     },
     async addToPlaylist(uri, uris) {
       playlists.get(uri)?.uris.push(...uris);
+    },
+    async libraryTree() {
+      return library ?? [...playlists].map(([uri, p]): LibraryNode => ({ kind: 'playlist', uri, name: p.name, pinned: false, imageUrl: null, owner: 'you' }));
+    },
+    libraryMenu() {
+      return true;
+    },
+    dragLibraryItem(e, uri) {
+      e.dataTransfer?.setData?.('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+    },
+    async moveToFolder(uri, folderUri) {
+      if (!library) throw new Error('no library');
+      let taken: LibraryNode | undefined;
+      const without = (ns: LibraryNode[]): LibraryNode[] =>
+        ns.filter((n) => (n.uri === uri ? ((taken = n), false) : true)).map((n) => (n.kind === 'folder' ? { ...n, items: without(n.items) } : n));
+      const rest = without(library);
+      if (!taken) throw new Error(`no ${uri}`);
+      const into = (ns: LibraryNode[]): LibraryNode[] => ns.map((n) => (n.kind !== 'folder' ? n : n.uri === folderUri ? { ...n, items: [taken!, ...n.items] } : { ...n, items: into(n.items) }));
+      library = into(rest);
     },
     async lyrics(track) {
       // (songs not listed have none)

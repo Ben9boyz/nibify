@@ -3,7 +3,7 @@
 // which is Spotify's own Back, so it goes back to where it opened from, the 2D view or anywhere else. On an album
 // or a playlist, the header's cover becomes nibify's own sleeve with its record (parts/PageSleeve.svelte).
 // Opened from the 2D view, the 2D view stays underneath as you left it (Spotify swaps it out, so a still copy of it,
-// taken as you leave), a little dimmed; a click on it closes the sleeve, as nibify's own did.
+// taken as you leave), a little dimmed; a click on it closes the sleeve, as nibify's own did. Not in Lite mode.
 import { mount, unmount } from 'svelte';
 import PageSleeve from '../parts/PageSleeve.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -12,6 +12,7 @@ import { HOME_LANDED, LANDING, holdPage } from './fly';
 import { VIEW_PATHS } from '../home';
 import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 import { coverHttps } from './imageUrl';
+import { settings } from './settings.svelte';
 
 /** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
@@ -257,8 +258,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     if (left && left.path === was && !left.title) left.title = titleNow();
     undress();
     if (!PAGES.test(path)) trail = [];
-    // pulled out of the 2D view: a sleeve of its own
-    else if (was.startsWith(VIEW_PATHS['2d'])) trail = [{ path, title: '' }];
+    // pulled out of the 2D view: a sleeve of its own (in Lite mode, #16, none: Spotify's page fills its space)
+    else if (was.startsWith(VIEW_PATHS['2d'])) trail = settings.lite ? [] : [{ path, title: '' }];
     // inside the sleeve: back a page (Spotify's Back, or the arrow), or on to one opened from it
     else if (trail.length) {
       if (trail.length >= 2 && trail[trail.length - 2]!.path === path) trail.pop();

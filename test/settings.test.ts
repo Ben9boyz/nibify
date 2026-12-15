@@ -109,8 +109,8 @@ describe('the one ⚙', () => {
       await pick('Spotify opens in', 'Intentional');
       await pick('The lock is asked', 'After it starts');
       await pick('Locking an album', 'Stays where you are');
-      await pick('The player is in', 'Spotify’s bottom bar');
-      expect(saved()).toMatchObject({ startMode: 'intentional', lockAsk: 'after', lockFullScreen: false, player: 'bar' });
+      await pick('The player is in', 'Original Spotify');
+      expect(saved()).toMatchObject({ startMode: 'intentional', lockAsk: 'after', lockFullScreen: false, player: 'original' });
     });
   });
 

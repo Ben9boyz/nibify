@@ -1,6 +1,6 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
 // and whether it's held light or dark, the accent (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
-// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
+// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it and Spotify's panel, modified or not; how an album opens in 2D, how many
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 import type { View } from '../home';
@@ -15,7 +15,12 @@ export type RoomScheme = 'auto' | 'light' | 'dark';
 export type Look = 'album' | 'spotify' | 'custom';
 const HEX = /^#[0-9a-f]{6}$/i;
 const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
-export type PlayerPlace = 'sidebar' | 'bar';
+/** the player (#13): nibify's sidebar; Spotify's own Now Playing panel made nibify's ('modified'); or Spotify's own,
+ *  as it is ('original'). Both Spotify ones use Spotify's bottom bar, with nibify's record in it. */
+export type PlayerPlace = 'nibify' | 'modified' | 'original';
+export const PLAYER_PLACES: readonly PlayerPlace[] = ['nibify', 'modified', 'original'];
+/** the stored Player, the two it had before (#14) carried over: the sidebar is nibify, the bar original Spotify */
+const playerOf = (v: unknown): PlayerPlace => (v === 'bar' ? 'original' : (PLAYER_PLACES.find((p) => p === v) ?? 'nibify'));
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
@@ -68,6 +73,16 @@ export interface Settings {
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
   lockPlaylists: boolean;
+  /** Lite mode (#16), for slow computers: no blur outside full screen, and albums open straight to Spotify's page */
+  lite: boolean;
+  /** Spotify's library on the left, iTunes-style (#15) */
+  library: boolean;
+  /** the library's Liked Songs row (#15) */
+  likedSongs: boolean;
+  /** the library's folders, as Spotify has them; off, one flat list by name (#20) */
+  folders: boolean;
+  /** opening Albums or Artists from the library's head collapses Spotify's library; off, it stays open (the owner's ask) */
+  autoCollapse: boolean;
   /** the deck's tilt mode: follow the mouse, or stay static */
   tiltMode: TiltMode;
   /** the sleeve sits in front of the turntable by default */
@@ -113,7 +128,7 @@ export function loadSettings(): Settings {
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
     scheme,
     view: saved.view === '3d' ? '3d' : '2d',
-    player: saved.player === 'bar' ? 'bar' : 'sidebar',
+    player: playerOf(saved.player),
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
     labels: saved.labels === 'hover' ? 'hover' : 'under',
@@ -127,6 +142,11 @@ export function loadSettings(): Settings {
     coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
+    lite: saved.lite === true,
+    library: saved.library === true,
+    likedSongs: saved.likedSongs !== false,
+    folders: saved.folders !== false,
+    autoCollapse: saved.autoCollapse === true,
     tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
     sleeveFront: saved.sleeveFront !== false,
   };
@@ -219,6 +239,32 @@ export function setLockFullScreen(lockFullScreen: boolean): void {
 }
 export function setLockPlaylists(lockPlaylists: boolean): void {
   settings.lockPlaylists = lockPlaylists;
+  save();
+}
+export function setLite(lite: boolean): void {
+  settings.lite = lite;
+  save();
+}
+/** how an album opens now: as "An album opens" says, or Spotify's page straight away in Lite mode (#16), which leaves
+ *  the setting as it is for when Lite mode is off */
+/** whether the playing cover, blurred, is behind the room now: as Tune the room says, never in Lite mode (#16),
+ *  which leaves the setting as it is */
+export const coverGlowNow = (): boolean => settings.coverGlow && !settings.lite;
+export const albumOpensNow = (): AlbumOpens | 'page' => (settings.lite ? 'page' : settings.albumOpens);
+export function setLibrary(library: boolean): void {
+  settings.library = library;
+  save();
+}
+export function setLikedSongs(likedSongs: boolean): void {
+  settings.likedSongs = likedSongs;
+  save();
+}
+export function setFolders(folders: boolean): void {
+  settings.folders = folders;
+  save();
+}
+export function setAutoCollapse(autoCollapse: boolean): void {
+  settings.autoCollapse = autoCollapse;
   save();
 }
 export function setTiltMode(tiltMode: TiltMode): void {
