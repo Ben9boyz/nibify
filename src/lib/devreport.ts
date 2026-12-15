@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 5;
+const REPORT_BUILD = 6;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -84,6 +84,16 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `library filter chips: ${[...document.querySelectorAll('.main-yourLibraryX-filterArea [aria-label]')]
       .filter((c) => c.className.toString().includes('chip'))
       .map((c) => `${c.getAttribute('aria-label')} role=${c.getAttribute('role')} ${['aria-checked', 'aria-pressed', 'aria-selected'].map((a) => `${a}=${c.getAttribute(a)}`).join(' ')}`)
+      .join(' | ') || '(none)'}`,
+    // (the library's first cards or rows: what Spotify calls each, by the addresses in its ids and links)
+    `library items: ${[...document.querySelectorAll('.main-yourLibraryX-libraryRootlist li')]
+      .slice(0, 8)
+      .map((li, i) => {
+        const said = [li, ...li.querySelectorAll('[id], [aria-labelledby], a[href]')]
+          .flatMap((e) => [e.id, e.getAttribute('aria-labelledby'), e.getAttribute('href')])
+          .filter((v): v is string => !!v && /spotify:|^\//.test(v));
+        return `${i + 1}: ${[...new Set(said)].slice(0, 3).join(' ') || '(no address)'}${getComputedStyle(li).display === 'none' ? ' (hidden)' : ''}`;
+      })
       .join(' | ') || '(none)'}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];

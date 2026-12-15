@@ -347,6 +347,11 @@ body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filt
 body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput::placeholder {
   color: var(--nib-muted) !important;
 }
+/* Spotify's own Liked Songs leaves its list, in grid or list view: nibify's head has it (the owner's ask). Found by
+   its address, in the ids Spotify names a card's or a row's title by. */
+body.nibify.nib-library .main-yourLibraryX-libraryRootlist li:has([aria-labelledby*='spotify:collection:tracks'], [id*='spotify:collection:tracks'], a[href='/collection/tracks']):not(#nibify-none) {
+  display: none !important;
+}
 /* Folders off (#20): nibify's flat list (src/parts/LibraryFlat.svelte) under Spotify's search, in place of its list */
 body.nibify.nib-library.nib-library-flat .main-yourLibraryX-rootListHeader ~ :not(.nib-library-flat-host):not(#nibify-none) {
   display: none !important;

@@ -294,6 +294,17 @@ describe("Spotify's library, searched and flat", () => {
     expect(shown('.spotify-list')).toBe(true);
   });
 
+  it("Spotify's own Liked Songs leaves its list (nibify's head has it), in grid or list view, found by its address", () => {
+    document.querySelector('.spotify-list ul')!.innerHTML = `
+      <li class="liked-grid"><div aria-labelledby="card-title-spotify:collection:tracks-0"></div></li>
+      <li class="liked-list"><div role="row"><p id="listrow-title-spotify:collection:tracks">Liked Songs</p></div></li>
+      <li class="other"><div aria-labelledby="card-title-spotify:playlist:abc-1"></div></li>`;
+    begin();
+    expect(shown('.liked-grid')).toBe(false);
+    expect(shown('.liked-list')).toBe(false);
+    expect(shown('.other')).toBe(true);
+  });
+
   it("with Folders off, nibify's flat list sits under Spotify's search, in place of its list: by name, pinned first", async () => {
     const spotify = begin();
     setFolders(false);
