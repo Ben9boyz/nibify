@@ -152,6 +152,8 @@ export interface SpotifyAdapter {
   addToPlaylist(playlistUri: string, uris: string[]): Promise<void>;
   /** The library's folders and playlists, as a tree (#20). */
   libraryTree(): Promise<LibraryNode[]>;
+  /** Makes a playlist or a folder at the top of the library, as Spotify's Create does; its uri, or null (#15). */
+  createInLibrary(kind: 'playlist' | 'folder', name: string): Promise<string | null>;
   /** The song's lyrics; null when Spotify has none for it. Rejects when Spotify can't be asked. */
   lyrics(track: Track): Promise<Lyrics | null>;
   /** Spotify's own full-screen buttons (the bottom bar's, the Now Playing panel's Expand) are caught and call `cb`

@@ -522,6 +522,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             : null;
       return ((root?.items ?? []) as any[]).map(nodeOf).filter((n): n is LibraryNode => !!n);
     },
+    async createInLibrary(kind, name) {
+      // (as compact's 2D view makes them: createFolder answers { uri }; createPlaylist the uri, or { uri })
+      const R = Spicetify.Platform.RootlistAPI;
+      const made = await (kind === 'playlist' ? R.createPlaylist(name, { before: 'start' }) : R.createFolder(name, { before: 'start' }));
+      return (typeof made === 'string' ? made : made?.uri) ?? null;
+    },
     async addToPlaylist(playlistUri, uris) {
       try {
         await Spicetify.Platform.PlaylistAPI.add(playlistUri, uris, { after: 'end' });

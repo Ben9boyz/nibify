@@ -1,10 +1,13 @@
 // #15: Spotify's library on the left again, behind a switch, iTunes-style. Off, it looks exactly like today.
+import { loadSettings, setLibrary, setLikedSongs } from '../src/lib/settings.svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync } from 'svelte';
-import { loadSettings, setLibrary } from '../src/lib/settings.svelte';
 import { startLibrary } from '../src/library.svelte';
 import { createFakeSpotify } from '../src/spotify/fake';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import LibraryHead from '../src/parts/LibraryHead.svelte';
+import type { LibraryNode } from '../src/spotify/adapter';
 
 const saved = () => JSON.parse(localStorage.getItem('nibify:settings')!);
 const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
@@ -51,5 +54,117 @@ describe('the library switch', () => {
     expect(show?.sel).not.toMatch(/cds-/);
     const columns = rules.find((r) => /body\.nibify\.nib-library[^,{]*\.Root__top-container/.test(r.sel) && /grid-template-columns/.test(r.body));
     expect(columns?.body).not.toMatch(/0px/);
+  });
+});
+
+// nibify's head above Spotify's list: Liked Songs, Albums, Artists, then a Playlists header with search and Create.
+
+const pl = (name: string, pinned = false): LibraryNode => ({ kind: 'playlist', uri: `spotify:playlist:${name.toLowerCase()}`, name, pinned, imageUrl: null, owner: 'me' });
+const LIBRARY: LibraryNode[] = [pl('Rain'), { kind: 'folder', uri: 'spotify:user:me:folder:1', name: '📁 Moods', pinned: false, items: [pl('Sunny'), pl('Rainforest')] }, pl('Dust')];
+
+describe("the library's head", () => {
+  afterEach(() => {
+    setLikedSongs(true);
+    sessionStorage.clear();
+  });
+  const head = (start = '/accueil') => {
+    const spotify = createFakeSpotify({ start, library: LIBRARY });
+    render(LibraryHead, { spotify });
+    return spotify;
+  };
+  const rows = () => within(screen.getByRole('navigation', { name: 'Library' })).getAllByRole('button').map((b) => b.textContent?.trim());
+
+  it('has Liked Songs first, above Albums and Artists', () => {
+    head();
+    expect(rows()).toEqual(['Liked Songs', 'Albums', 'Artists']);
+  });
+
+  it("Liked Songs' own switch hides it, kept between restarts", () => {
+    setLikedSongs(false);
+    expect(saved().likedSongs).toBe(false);
+    expect(loadSettings().likedSongs).toBe(false);
+    head();
+    expect(rows()).toEqual(['Albums', 'Artists']);
+  });
+
+  it("Liked Songs and Artists open Spotify's pages", async () => {
+    const spotify = head('/cd-shelf');
+    await fireEvent.click(screen.getByRole('button', { name: 'Liked Songs' }));
+    expect(spotify.location()).toBe('/collection/tracks');
+    await fireEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    expect(spotify.location()).toBe('/collection/artists');
+  });
+
+  it("Albums opens the 2D view on My albums, telling a 2D view already open, too", async () => {
+    const spotify = head('/cd-shelf');
+    const told = vi.fn();
+    window.addEventListener('nibify:accueil-open', told);
+    await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    expect(spotify.location()).toBe('/accueil');
+    expect(sessionStorage.getItem('nibify:accueil-open')).toBe('albums');
+    expect(told).toHaveBeenCalledOnce();
+    window.removeEventListener('nibify:accueil-open', told);
+  });
+
+  it('has a Playlists header with search and Create', () => {
+    head();
+    expect(screen.getByRole('heading', { name: 'Playlists' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search playlists' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
+  });
+
+  it("search finds playlists by name, in folders too, and a click opens Spotify's playlist page", async () => {
+    const spotify = head();
+    await fireEvent.input(screen.getByRole('searchbox', { name: 'Search playlists' }), { target: { value: 'rain' } });
+    const found = await screen.findByRole('list', { name: 'Playlists found' });
+    await waitFor(() => expect(within(found).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Rain', 'Rainforest']));
+    expect(document.body.classList.contains('nib-library-searching')).toBe(true);
+    await fireEvent.click(within(found).getByRole('button', { name: 'Rainforest' }));
+    expect(spotify.location()).toBe('/playlist/rainforest');
+    await fireEvent.input(screen.getByRole('searchbox', { name: 'Search playlists' }), { target: { value: '' } });
+    expect(screen.queryByRole('list', { name: 'Playlists found' })).toBeNull();
+    expect(document.body.classList.contains('nib-library-searching')).toBe(false);
+  });
+
+  it('Create makes a playlist and opens it, or a folder', async () => {
+    const spotify = head();
+    await fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await fireEvent.click(within(screen.getByRole('menu')).getByText('Playlist'));
+    await waitFor(() => expect(spotify.location()).toMatch(/^\/playlist\//));
+    expect((await spotify.libraryTree())[0]).toMatchObject({ kind: 'playlist', name: 'New playlist' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    await fireEvent.click(within(screen.getByRole('menu')).getByText('Folder'));
+    await waitFor(async () => expect((await spotify.libraryTree())[0]).toMatchObject({ kind: 'folder', name: 'New folder' }));
+  });
+});
+
+describe("the head in Spotify's library", () => {
+  let stop = () => {};
+  beforeEach(() => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `<nav class="Root__nav-bar"><div id="Desktop_LeftSidebar_Id"><div class="spotify-head">Your Library</div><div role="grid"></div></div></nav>`;
+  });
+  afterEach(() => {
+    stop();
+    stop = () => {};
+    setLibrary(false);
+    vi.useRealTimers();
+  });
+  const head = () => document.querySelector('.nib-library-head-host');
+
+  it('sits at the top of the library while it shows, comes back after React replaces it, and leaves when it is off', () => {
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(head()).toBeNull();
+    setLibrary(true);
+    flushSync();
+    expect(document.querySelector('#Desktop_LeftSidebar_Id')!.firstElementChild).toBe(head());
+    expect(screen.getByRole('navigation', { name: 'Library' })).toBeTruthy();
+    document.querySelector('#Desktop_LeftSidebar_Id')!.replaceWith(Object.assign(document.createElement('div'), { id: 'Desktop_LeftSidebar_Id', innerHTML: '<div role="grid"></div>' }));
+    vi.advanceTimersByTime(60);
+    expect(document.querySelector('#Desktop_LeftSidebar_Id')!.firstElementChild).toBe(head());
+    setLibrary(false);
+    flushSync();
+    expect(head()).toBeNull();
   });
 });

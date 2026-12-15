@@ -301,6 +301,11 @@ body.nibify.nib-library #Desktop_LeftSidebar_Id {
 body.nibify.nib-library .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
+/* searching the library's playlists (src/parts/LibraryHead.svelte): what's found shows in nibify's head, in place of
+   Spotify's own list */
+body.nibify.nib-library.nib-library-searching #Desktop_LeftSidebar_Id [role='grid'] {
+  display: none !important;
+}
 
 /* The right panel: the Nibify sidebar lies over Spotify's Now Playing panel, which stays mounted
    underneath (invisible, untouchable) so its Canvas video keeps playing for the 3D TV corner. */

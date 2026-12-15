@@ -3,7 +3,7 @@
   it does; where the player is; and the library on the left (#15).
 -->
 <script lang="ts">
-  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace, setLibrary } from '../lib/settings.svelte';
+  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace, setLibrary, setLikedSongs } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
@@ -59,4 +59,7 @@
 <section>
   <h4>Library</h4>
   <Switch label="Library on the left" hint="Spotify’s library beside the 2D and 3D views: your playlists one click away." on={settings.library} onflip={setLibrary} />
+  {#if settings.library}
+    <Switch label="Liked Songs" hint="Its row at the top of the library." on={settings.likedSongs} onflip={setLikedSongs} />
+  {/if}
 </section>

@@ -75,6 +75,8 @@ export interface Settings {
   lite: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
   library: boolean;
+  /** the library's Liked Songs row (#15) */
+  likedSongs: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -132,6 +134,7 @@ export function loadSettings(): Settings {
     lockPlaylists: saved.lockPlaylists === true,
     lite: saved.lite === true,
     library: saved.library === true,
+    likedSongs: saved.likedSongs !== false,
   };
 }
 
@@ -233,5 +236,9 @@ export function setLite(lite: boolean): void {
 export const albumOpensNow = (): AlbumOpens | 'page' => (settings.lite ? 'page' : settings.albumOpens);
 export function setLibrary(library: boolean): void {
   settings.library = library;
+  save();
+}
+export function setLikedSongs(likedSongs: boolean): void {
+  settings.likedSongs = likedSongs;
   save();
 }
