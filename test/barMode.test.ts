@@ -271,11 +271,24 @@ describe("the bottom bar's turntable and lock", () => {
     expect(lock()!.classList.contains('asking')).toBe(false);
   });
 
+  // (the theme applied as Spotify would: the bar's own button styling, display: grid !important, once outranked it)
   it("hides Spotify's Lyrics and full-screen buttons in both Spotify modes, found by test id", () => {
-    const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-    const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel, body]) => /lyrics-button/.test(sel!) && /display:\s*none/.test(body!));
-    const selectors = rule![1]!.split(/,\s*(?=body)/);
-    expect(selectors.some((s) => /^\s*body\.nibify\.nib-bar\b.*\[data-testid=['"]lyrics-button['"]\]/.test(s))).toBe(true);
-    expect(selectors.some((s) => /^\s*body\.nibify\.nib-bar\b.*\[data-testid=['"]fullscreen-mode-button['"]\]/.test(s))).toBe(true);
+    const style = document.createElement('style');
+    style.textContent = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
+    document.head.appendChild(style);
+    try {
+      document.body.innerHTML = `<div class="Root__now-playing-bar"><aside data-testid="now-playing-bar"><div class="main-nowPlayingBar-extraControls">
+        <button data-testid="lyrics-button">l</button><button data-testid="control-button-queue">q</button><button data-testid="fullscreen-mode-button">f</button></div></aside></div>`;
+      const shown = (id: string) => getComputedStyle(document.querySelector(`[data-testid="${id}"]`)!).display;
+      for (const modes of ['nibify nib-bar', 'nibify nib-bar nib-modified']) {
+        document.body.className = modes;
+        expect(shown('lyrics-button')).toBe('none');
+        expect(shown('fullscreen-mode-button')).toBe('none');
+        expect(shown('control-button-queue')).not.toBe('none');
+      }
+    } finally {
+      style.remove();
+      document.body.className = '';
+    }
   });
 });

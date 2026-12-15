@@ -215,7 +215,101 @@ describe('the Folders switch', () => {
     expect(screen.queryByRole('list', { name: 'All playlists' })).toBeNull();
   });
 
-  it("the theme hides Spotify's list while the flat one shows", () => {
-    expect(rules.some((r) => /body\.nibify\.nib-library\.nib-library-flat #Desktop_LeftSidebar_Id \[role='grid'\]/.test(r.sel) && /display:\s*none/.test(r.body))).toBe(true);
+});
+
+// Spotify 1.3.13's library, as the owner's Report shows it (#15): its header (Your Library, Create, Expand), its
+// filter chips, its sort and search row, then the list. The theme applied as Spotify would.
+describe("Spotify's library, made iTunes-style", () => {
+  let stop = () => {};
+  let style: HTMLStyleElement;
+  const LIB = `
+    <div class="Root__nav-bar" id="Desktop_LeftSidebar_Id">
+      <nav class="main-navBar-mainNav" aria-label="Main"><div class="main-yourLibraryX-libraryContainer">
+        <div>
+          <header class="main-yourLibraryX-header"><button aria-label="Create">Create</button></header>
+          <div class="main-yourLibraryX-filterArea"><div aria-label="Filter options">
+            <div class="e-101111-legacy-chip" role="checkbox" aria-checked="false" aria-label="Playlists"><span>Playlists</span></div>
+            <div class="e-101111-legacy-chip" role="checkbox" aria-checked="false" aria-label="Podcasts"><span>Podcasts</span></div>
+          </div></div>
+        </div>
+        <div class="main-yourLibraryX-libraryItemContainer"><div class="main-yourLibraryX-libraryRootlist">
+          <div class="main-yourLibraryX-rootListHeader"><button aria-label="Recents, Compact grid view">Recents</button></div>
+          <ul aria-label="Your Library"><li>a playlist</li></ul>
+        </div></div>
+      </div></nav>
+    </div>`;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    style = document.createElement('style');
+    style.textContent = css;
+    document.head.appendChild(style);
+    document.body.className = 'nibify';
+    document.body.innerHTML = LIB;
+    // (Spotify's chip: pressed, it says so)
+    document.querySelectorAll<HTMLElement>('[role="checkbox"]').forEach((c) => c.addEventListener('click', () => c.setAttribute('aria-checked', String(c.getAttribute('aria-checked') !== 'true'))));
+  });
+  afterEach(() => {
+    stop();
+    stop = () => {};
+    setLibrary(false);
+    setFolders(true);
+    style.remove();
+    document.body.className = '';
+    vi.useRealTimers();
+  });
+  const shown = (sel: string) => getComputedStyle(document.querySelector(sel)!).display !== 'none';
+  const chip = (name: string) => document.querySelector(`[aria-label="${name}"][role="checkbox"]`)!;
+
+  it('off, the library is hidden, as today', () => {
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('.Root__nav-bar')).toBe(false);
+  });
+
+  it("on, Spotify's header, chips and sort row go, and its list shows playlists only (its own Playlists filter, chosen once)", () => {
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('.Root__nav-bar')).toBe(true);
+    expect(shown('.main-yourLibraryX-header')).toBe(false);
+    expect(shown('.main-yourLibraryX-filterArea')).toBe(false);
+    expect(shown('.main-yourLibraryX-rootListHeader')).toBe(false);
+    expect(shown('.main-yourLibraryX-libraryItemContainer')).toBe(true);
+    expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
+    expect(chip('Podcasts').getAttribute('aria-checked')).toBe('false');
+    // (chosen once: not pressed again, which would undo it)
+    vi.advanceTimersByTime(200);
+    expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('chooses the Playlists filter again when React draws the library afresh without it', () => {
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    document.body.innerHTML = LIB;
+    const fresh = chip('Playlists') as HTMLElement;
+    fresh.addEventListener('click', () => fresh.setAttribute('aria-checked', 'true'));
+    vi.advanceTimersByTime(60);
+    expect(fresh.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it("leaves a chip alone that doesn't say whether it's chosen (pressing it blind could undo the filter)", () => {
+    chip('Playlists').removeAttribute('aria-checked');
+    const pressed = vi.fn();
+    chip('Playlists').addEventListener('click', pressed);
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    vi.advanceTimersByTime(200);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+
+  it("with Folders off, Spotify's list gives way to nibify's flat one", () => {
+    setLibrary(true);
+    setFolders(false);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('.main-navBar-mainNav')).toBe(false);
+    expect(shown('.nib-library-head-host')).toBe(true);
   });
 });

@@ -301,11 +301,20 @@ body.nibify.nib-library #Desktop_LeftSidebar_Id {
 body.nibify.nib-library .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
-/* searching the library's playlists (src/parts/LibraryHead.svelte): what's found shows in nibify's head, in place of
-   Spotify's own list */
-body.nibify.nib-library.nib-library-searching #Desktop_LeftSidebar_Id [role='grid'],
-body.nibify.nib-library.nib-library-flat #Desktop_LeftSidebar_Id [role='grid'] {
+/* iTunes-style: nibify's head (src/parts/LibraryHead.svelte) in place of Spotify's own header (Your Library, Create,
+   Expand), its filter chips (its list is held to Playlists, src/library.svelte.ts) and its sort and search row.
+   Spotify 1.3.13's lasting class names, from the owner's Report. */
+body.nibify.nib-library :is(.main-yourLibraryX-header, .main-yourLibraryX-filterArea, .main-yourLibraryX-rootListHeader):not(#nibify-none) {
   display: none !important;
+}
+/* searching, or with Folders off (#20): what nibify's head lists takes the place of Spotify's own list, and scrolls */
+body.nibify.nib-library:is(.nib-library-searching, .nib-library-flat) .main-navBar-mainNav:not(#nibify-none) {
+  display: none !important;
+}
+body.nibify.nib-library:is(.nib-library-searching, .nib-library-flat) .nib-library-head-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 /* The right panel: the Nibify sidebar lies over Spotify's Now Playing panel, which stays mounted
@@ -1248,9 +1257,10 @@ body.nibify.nib-lite *:not(#nibify-full *, [class*='cds-'] *)::after {
 
 /* Both Spotify modes (#17): Spotify's Lyrics button gives way to nibify's turntable and lock (src/parts/BarTools.svelte),
    which open nibify's full screen with its own words; Spotify's full-screen button goes, so the turntable is the one
-   way in. Found by test id, not by their translated labels. */
-body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-bar']) [data-testid='lyrics-button'],
-body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-bar']) [data-testid='fullscreen-mode-button'] {
+   way in. Found by test id, not by their translated labels. (The :not(#…) outranks the bar's own button styling
+   above, display: grid !important, which won before: seen in the owner's Report.) */
+body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-bar']) [data-testid='lyrics-button']:not(#nibify-none),
+body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-bar']) [data-testid='fullscreen-mode-button']:not(#nibify-none) {
   display: none !important;
 }
 .nib-bar-tools {

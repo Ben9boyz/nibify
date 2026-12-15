@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 4;
+const REPORT_BUILD = 5;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -81,6 +81,10 @@ export function wholeReport(spotify: SpotifyAdapter): string {
       const top = document.querySelector('.Root__top-container');
       return top ? getComputedStyle(top).gridTemplateColumns : '(no .Root__top-container)';
     })()}`,
+    `library filter chips: ${[...document.querySelectorAll('.main-yourLibraryX-filterArea [aria-label]')]
+      .filter((c) => c.className.toString().includes('chip'))
+      .map((c) => `${c.getAttribute('aria-label')} role=${c.getAttribute('role')} ${['aria-checked', 'aria-pressed', 'aria-selected'].map((a) => `${a}=${c.getAttribute(a)}`).join(' ')}`)
+      .join(' | ') || '(none)'}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {
