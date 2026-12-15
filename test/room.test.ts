@@ -44,15 +44,22 @@ describe('the room', () => {
     stop = startRoom(spotify, { colours: async () => ({ tone: CREAM, palette: null, blur: 'data:image/webp;base64,AAAA' }), hour: () => 13 });
     spotify.play([withCover('Rumours', 'cover:cream')], null);
     await settle();
-    expect(token('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
+    // effects run after microtasks; advance to let the overlay be created
+    vi.advanceTimersByTime(0);
+    await settle();
+    expect(root.style.getPropertyValue('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
     setCoverGlow(false);
     flushSync();
-    expect(token('--nib-cover')).toBe('');
+    vi.advanceTimersByTime(0);
+    await settle();
+    expect(root.style.getPropertyValue('--nib-cover')).toBe('none');
     // (the blur is its own setting: on Spotify's colours, the cover is still behind)
     setCoverGlow(true);
     setBackground('spotify');
     flushSync();
-    expect(token('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
+    vi.advanceTimersByTime(0);
+    await settle();
+    expect(root.style.getPropertyValue('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
   });
 
   it("takes a light cover's colour: a light room, dark text", async () => {

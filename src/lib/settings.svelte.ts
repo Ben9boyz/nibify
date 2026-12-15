@@ -27,8 +27,8 @@ export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
 /** the record's pressing (nibify-old's Vinyl `press`): coloured by the playing record, except black */
-export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black';
-export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black'];
+export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black' | 'translucent' | 'splatter' | 'halo' | 'swirl' | 'glow' | 'ink';
+export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink'];
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
 /** the turntable's tonearm */
@@ -37,6 +37,8 @@ export type Arm = 'brass' | 'silver' | 'black';
 export type Deck = 'none' | 'wood' | 'black' | 'white';
 /** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
 export type ListenMode = 'intentional' | 'free';
+/** whether the deck follows the mouse or stays static */
+export type TiltMode = 'mouse' | 'static';
 /** in Intentional, when the lock is asked: a pop-up as you press play, before it plays (nibify-old's start question),
  *  or in the sidebar once the record has started */
 export type LockAsk = 'popup' | 'after';
@@ -79,6 +81,10 @@ export interface Settings {
   likedSongs: boolean;
   /** the library's folders, as Spotify has them; off, one flat list by name (#20) */
   folders: boolean;
+  /** the deck's tilt mode: follow the mouse, or stay static */
+  tiltMode: TiltMode;
+  /** the sleeve sits in front of the turntable by default */
+  sleeveFront: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -138,6 +144,8 @@ export function loadSettings(): Settings {
     library: saved.library === true,
     likedSongs: saved.likedSongs !== false,
     folders: saved.folders !== false,
+    tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
+    sleeveFront: saved.sleeveFront !== false,
   };
 }
 
@@ -247,5 +255,13 @@ export function setLikedSongs(likedSongs: boolean): void {
 }
 export function setFolders(folders: boolean): void {
   settings.folders = folders;
+  save();
+}
+export function setTiltMode(tiltMode: TiltMode): void {
+  settings.tiltMode = tiltMode;
+  save();
+}
+export function setSleeveFront(sleeveFront: boolean): void {
+  settings.sleeveFront = sleeveFront;
   save();
 }

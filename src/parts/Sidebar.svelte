@@ -219,8 +219,7 @@
         </button>
         <button class="ib" class:open={menu?.title.startsWith('Add')} type="button" onclick={openAdd} aria-label="Add {track.name} to…" aria-haspopup="menu" title="Add to queue or a playlist"><Icon name="plus" size={16} /></button>
         <button class="ib" class:open={menu?.title === 'Play on'} class:sel={!!away} type="button" onclick={openDevices} aria-label="Devices" aria-haspopup="menu" title="Play on another device"><Icon name="devices" size={16} /></button>
-        <button class="ib" type="button" onclick={openFullScreen} aria-label="Lyrics" title="Lyrics, full screen"><Icon name="lyrics" size={16} /></button>
-        <button class="ib" type="button" onclick={openFullScreen} aria-label="Full screen" title="Full screen"><Icon name="expand" size={16} /></button>
+        <button class="ib" type="button" onclick={openFullScreen} aria-label="Full screen" title="Full screen, lyrics"><Icon name="expand" size={16} /></button>
       </span>
       <span class="pk-vol" style:--done="{volume}%">
         <button class="ib bare" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted} title={now.muted ? 'Unmute' : 'Mute'}>

@@ -97,7 +97,13 @@
   let pointer = $state<{ x: number; y: number } | null>(null);
   let box = { left: 0, top: 0, width: 0, height: 0 };
   const measure = () => deck && (box = deck.getBoundingClientRect());
-  const tilt: Tilt = $derived(tiltFor(pointer, box, calm ? 0 : 10));
+  const tilt: Tilt = $derived(
+    calm
+      ? tiltFor(null, box, 0)
+      : settings.tiltMode === 'static'
+        ? { x: 0, y: 0, sheen: -30, live: false }
+        : tiltFor(pointer, box, 10),
+  );
 
   // ── the bar: while it's dragged it shows where it will land; Spotify seeks only when it's let go ──
   let dragging = $state<number | null>(null);
@@ -123,8 +129,12 @@
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
-  /** the sleeve is in front of the turntable */
-  let front = $state(false);
+  /** the sleeve is in front of the turntable; toggling saves the choice */
+  let front = $state(settings.sleeveFront);
+  const toggleFront = () => {
+    front = !front;
+    settings.sleeveFront = front;
+  };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
@@ -149,8 +159,6 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="full" role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} onpointerleave={() => (pointer = null)}>
   {#if track?.coverUrl}<div class="glow" style:background-image="url('{track.coverUrl}')" aria-hidden="true"></div>{/if}
-  <button class="x" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
-  <button class="x look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -161,7 +169,7 @@
     <div class="deck" bind:this={deck} style:--sh="{tilt.sheen}deg">
       <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
         {#if track}
-          <button class="slv" class:front type="button" onclick={() => (front = !front)} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+          <button class="slv" class:front={settings.sleeveFront} type="button" onclick={toggleFront} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
             <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" press={settings.press} labelStyle={settings.labelStyle} />
           </button>
           <div class="tt">
@@ -174,7 +182,7 @@
               labelStyle={settings.labelStyle}
               arm={settings.arm}
               deck={settings.deck}
-              empty={front}
+              empty={false}
               {needle}
               record={onDeck}
               description={now.paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
@@ -188,7 +196,7 @@
     </div>
 
     <div class="np">
-      <div class="k">{kicker}{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}</div>
+      <div class="k"><span class="lbl">{kicker}</span>{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}<span class="spacer"></span><button class="x small look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button><button class="x small" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button></div>
       {#if track}
         <h1>{track.name}</h1>
         <p class="by">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
@@ -339,17 +347,19 @@
     pointer-events: none;
     transition: background-image 1s;
   }
-  .x.look {
-    right: 72px;
+  .x.small.look {
+    margin-left: 8px;
   }
-  .x.look.on {
+  .x.small.look.on {
     background: var(--nib-cream);
     color: var(--nib-on-cream);
+    border-color: var(--nib-cream);
   }
   .lookpanel {
     position: absolute;
-    top: 72px;
-    right: 22px;
+    top: 48px;
+    left: 50%;
+    transform: translateX(-50%);
     z-index: 5;
     width: min(380px, calc(100% - 44px));
     max-height: calc(100% - 100px);
@@ -381,6 +391,25 @@
   }
   .x:hover {
     background: color-mix(in srgb, var(--nib-ink) 16%, transparent);
+  }
+  .x.small {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: 12px;
+    padding: 3px 9px;
+    border: 1px solid var(--nib-brass);
+    border-radius: 999px;
+    background: none;
+    backdrop-filter: none;
+    color: var(--nib-brass);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .x.small:hover {
+    background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   }
 
   /* three parts side by side on a wide screen; the words go under the song on a narrower one */
@@ -459,11 +488,11 @@
     outline: 2px solid var(--nib-brass);
     outline-offset: 4px;
   }
-  /* pressed: the sleeve comes in front of the turntable, over its record, its own record peeking out */
+  /* pressed: the sleeve comes in front of the turntable, over its record, record stays in */
   .slv.front {
     z-index: 4;
     transform: translate3d(8%, -2%, 60px) scale(1.04);
-    --out: 0.32;
+    --out: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     .slv {
@@ -496,6 +525,13 @@
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--nib-brass);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .spacer {
+    flex: 1;
   }
   .lk {
     margin-left: 12px;
