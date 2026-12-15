@@ -708,6 +708,12 @@ function App() {
     shelf.current.setQuality(quality);
     setTier(shelf.current.quality.tier);
   }, [quality, cornerKey]);
+  // nibify: Nibify's ⚙ sets the quality too (#25), and says so with this event: followed live
+  useEffect(() => {
+    const told = (e) => typeof e.detail === 'string' && setQuality(e.detail);
+    window.addEventListener('cd-shelf:quality', told);
+    return () => window.removeEventListener('cd-shelf:quality', told);
+  }, []);
   useEffect(() => {
     shelf.current?.setLive(now.context);
   }, [now.context, shown, host, cornerKey]);

@@ -14,7 +14,7 @@ import StartSheet from '../parts/StartSheet.svelte';
 import type { MenuEntry } from '../parts/Menu.svelte';
 import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
-// What can be locked: an album, and a playlist too when Settings → Listening says so (a playlist's lock is a "CD":
+// What can be locked: an album, and a playlist too when Settings → Player says so (a playlist's lock is a "CD":
 // it holds for the playlist's length, at most MAX_LOCK_S, as nibify-old's did).
 const sourceOf = (uri: string): Source => (uri.startsWith('spotify:playlist:') ? 'playlist' : 'album');
 export const lockable = (uri: string | null | undefined): uri is string =>

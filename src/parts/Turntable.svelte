@@ -6,7 +6,7 @@
   // (a new `record`), the old record lifts off and the new one drops onto the platter; with reduced motion it is
   // simply there.
   // The pressing, the label, the arm and the body (`deck`: none, or a plinth of wood, black or white) are chosen in
-  // Settings → Look and in full screen (parts/RecordLook).
+  // Settings → Record and in full screen (parts/RecordLook).
   import type { ComponentProps } from 'svelte'
   import type { TransitionConfig } from 'svelte/transition'
   import Vinyl from './Vinyl.svelte'

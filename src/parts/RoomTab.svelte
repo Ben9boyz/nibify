@@ -1,17 +1,12 @@
 <!--
-  Settings → Look. One choice first: Album (everything from the playing album), Spotify (its black and green), or
-  Custom, which alone shows the parts one by one: background, brightness, the blur behind, the accent. Then the
-  record and the player (parts/RecordLook). Kept on this computer (lib/settings.svelte.ts); the room changes as you pick (lib/room.svelte.ts).
+  Settings → Room, its Look: the room's colours. One choice first: Album (everything from the playing album), Spotify
+  (its black and green), or Custom, which alone shows the parts one by one: background, brightness, the blur behind,
+  the accent. Kept on this computer (lib/settings.svelte.ts); the room changes as you pick (lib/room.svelte.ts).
 -->
 <script lang="ts">
   import { SPOTIFY_BLACK, SPOTIFY_GREEN, setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
-  import { setCoverGlow, setLite, setLook, settings, type Look } from '../lib/settings.svelte';
+  import { setCoverGlow, setLook, settings, type Look } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
-  import RecordLook from './RecordLook.svelte';
-  import Switch from './Switch.svelte';
-
-  /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
-  let { cover = null }: { cover?: string | null } = $props();
 
   const LOOK_CARDS: [Look, string, string][] = [
     ['album', 'Album', 'Colours and blur from the album playing'],
@@ -57,7 +52,7 @@
 </script>
 
 <section>
-  <h4>Colours</h4>
+  <h4>Look</h4>
   <div class="cards" role="radiogroup" aria-label="Look" bind:this={cards} style="--nib-spotify-green: {SPOTIFY_GREEN}; --nib-spotify-dark: {SPOTIFY_BLACK}">
     {#each LOOK_CARDS as [l, name, said] (l)}
       <button type="button" role="radio" class="card {l}" aria-checked={settings.look === l} tabindex={settings.look === l ? 0 : -1} onclick={() => setLook(l)} {onkeydown}>
@@ -88,16 +83,6 @@
       </Chips>
     </div>
   {/if}
-</section>
-
-<section>
-  <h4>Record and player</h4>
-  <RecordLook {cover} />
-</section>
-
-<section>
-  <h4>Speed</h4>
-  <Switch label="Lite mode" hint="For a slow computer: no blur except in full screen, and albums open straight to Spotify’s own page, filling the view. 3D has its own switch." on={settings.lite} onflip={setLite} />
 </section>
 
 <style>
