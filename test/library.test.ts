@@ -422,6 +422,64 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(grid()!.querySelector('.name')?.textContent).toBe('Rain');
   });
 
+  // drag and drop onto nibify's rows and tiles (the owner's ask): songs and albums from Spotify's pages or nibify's own
+  const drag = (data: Record<string, string>) => ({ types: Object.keys(data), getData: (t: string) => data[t] ?? '', dropEffect: 'none' });
+  const song = (id: string) => ({ uri: `spotify:track:${id}`, name: id, artists: [], album: { uri: 'spotify:album:al', name: 'Al' }, durationMs: 1000, coverUrl: null });
+  const dropping = (extra: Parameters<typeof createFakeSpotify>[0] = {}) => {
+    pick('Recents, Default list view');
+    setLibrary(true);
+    const spotify = createFakeSpotify({ library: GRID_TREE, playlists: [{ uri: 'spotify:playlist:rain', name: 'Rain', songs: [song('old')] }], ...extra });
+    stop = startLibrary(spotify, { everyMs: 50 });
+    flushSync();
+    return spotify;
+  };
+  const row = (name: string) => within(grid()!).getByRole('button', { name }).closest('li')!;
+  const inRain = async (spotify: ReturnType<typeof createFakeSpotify>) => (await spotify.playlist('spotify:playlist:rain')).songs.map((t) => t.uri);
+
+  it("songs dragged from Spotify's pages onto a playlist's row are added to it, each once, and it says so", async () => {
+    const spotify = dropping();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const over = new Event('dragover', { bubbles: true, cancelable: true });
+    Object.assign(over, { dataTransfer: drag({ 'text/x-spotify-tracks': '' }) });
+    row('Rain').dispatchEvent(over);
+    flushSync();
+    expect(over.defaultPrevented).toBe(true);
+    expect(row('Rain').classList.contains('drop')).toBe(true);
+    await fireEvent.drop(row('Rain'), { dataTransfer: drag({ 'text/x-spotify-tracks': 'spotify:track:a,spotify:track:old,spotify:track:b' }) });
+    await vi.waitFor(async () => expect(await inRain(spotify)).toEqual(['spotify:track:old', 'spotify:track:a', 'spotify:track:b']));
+    expect(row('Rain').classList.contains('drop')).toBe(false);
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('Added 2 songs to Rain'));
+  });
+
+  it("an album dropped on a playlist adds its songs, disc by disc, in order", async () => {
+    const album = { uri: 'spotify:album:two', name: 'Two', artists: [], coverUrl: null, songs: [{ ...song('b1'), disc: 2, n: 1 }, { ...song('a2'), disc: 1, n: 2 }, { ...song('a1'), disc: 1, n: 1 }] };
+    const spotify = dropping({ albums: [album] });
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    await fireEvent.drop(row('Rain'), { dataTransfer: drag({ 'text/uri-list': 'https://open.spotify.com/album/two' }) });
+    await vi.waitFor(async () => expect(await inRain(spotify)).toEqual(['spotify:track:old', 'spotify:track:a1', 'spotify:track:a2', 'spotify:track:b1']));
+  });
+
+  it('says so when every song is there already, or when Spotify refuses', async () => {
+    const spotify = dropping();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    await fireEvent.drop(row('Rain'), { dataTransfer: drag({ 'text/plain': 'spotify:track:old' }) });
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('Already in Rain'));
+    vi.spyOn(spotify, 'addToPlaylist').mockRejectedValue(new Error('not yours'));
+    await fireEvent.drop(row('Rain'), { dataTransfer: drag({ 'text/plain': 'spotify:track:new' }) });
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe("Couldn't add to Rain"));
+  });
+
+  it('a folder, files and plain words take no drop', async () => {
+    dropping();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    for (const [where, data] of [['Moods', { 'text/x-spotify-tracks': '' }], ['Rain', { Files: '' }]] as const) {
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.assign(over, { dataTransfer: drag(data) });
+      row(where).dispatchEvent(over);
+      expect(over.defaultPrevented).toBe(false);
+    }
+  });
+
   it("follows Spotify's sort where it can (Alphabetical), and its search looks through every folder", async () => {
     beginGrid('Alphabetical, Grid view');
     await vi.waitFor(() => expect(tiles()).toEqual(['Dust', 'Moods', 'Rain']));

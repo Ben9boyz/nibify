@@ -3,9 +3,10 @@
   offers: list or grid, compact or default. Folders (when on) open here, with Back, in every view; with Folders off
   (#20), every playlist, by name. Spotify's sort is followed where nibify can (libraryView), its search box looks
   through every folder. A playlist opens Spotify's page; its play button plays it. While Spotify's library is collapsed,
-  covers only.
+  covers only. Songs and albums dragged from Spotify's pages (or nibify's queue) onto a playlist are added to it.
 -->
 <script lang="ts">
+  import { canTake, dropped } from '../lib/drop';
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
   import { settings } from '../lib/settings.svelte';
   import { pageOf } from '../lib/uri';
@@ -62,6 +63,45 @@
     const page = pageOf(n.uri);
     if (page) spotify.navigate(page);
   };
+  /** the playlist a drag is over, and what the last drop came to */
+  let over = $state<string | null>(null);
+  let said = $state('');
+  let quiet: ReturnType<typeof setTimeout> | undefined;
+  const say = (text: string) => {
+    said = text;
+    clearTimeout(quiet);
+    quiet = setTimeout(() => (said = ''), 4000);
+  };
+  $effect(() => () => clearTimeout(quiet));
+
+  const dragOver = (e: DragEvent, n: LibraryNode) => {
+    if (n.kind !== 'playlist' || !canTake(e.dataTransfer?.types ?? [])) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    over = n.uri;
+  };
+  const dragLeave = (e: DragEvent, n: LibraryNode) => {
+    if (over === n.uri && !(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) over = null;
+  };
+  const drop = async (e: DragEvent, n: LibraryNode) => {
+    over = null;
+    if (n.kind !== 'playlist' || !e.dataTransfer) return;
+    e.preventDefault();
+    const { songs, albums } = dropped(e.dataTransfer);
+    if (!songs.length && !albums.length) return;
+    try {
+      // (an album's songs, disc by disc, in order)
+      const fromAlbums = (await Promise.all(albums.map((a) => spotify.album(a)))).flatMap((a) => [...a.songs].sort((x, y) => x.disc - y.disc || x.n - y.n).map((t) => t.uri));
+      const have = new Set((await spotify.playlist(n.uri).catch(() => null))?.songs.map((t) => t.uri) ?? []);
+      const fresh = [...new Set([...songs, ...fromAlbums])].filter((u) => !have.has(u));
+      if (!fresh.length) return say(`Already in ${n.name}`);
+      await spotify.addToPlaylist(n.uri, fresh);
+      say(`Added ${fresh.length === 1 ? '1 song' : `${fresh.length} songs`} to ${n.name}`);
+    } catch {
+      say(`Couldn't add to ${n.name}`);
+    }
+  };
+
   const play = (e: MouseEvent, uri: string) => {
     e.stopPropagation();
     void spotify.playAlbum(uri);
@@ -77,7 +117,7 @@
   {/if}
   <ul aria-label="Playlists">
     {#each shown as n (n.uri)}
-      <li class="item">
+      <li class="item" class:drop={over === n.uri} ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
         <button type="button" class="open" aria-label={n.name} title={n.name} onclick={() => open(n)}>
           {#if covers}
             {#if n.kind === 'folder'}
@@ -110,6 +150,7 @@
       </li>
     {/each}
   </ul>
+  {#if said}<p class="said" role="status">{said}</p>{/if}
 </div>
 
 <style>
@@ -265,6 +306,26 @@
   .chev {
     margin-left: auto;
     color: var(--nib-muted);
+  }
+  /* a playlist a drag is over */
+  .drop .open {
+    background: var(--nib-glass2);
+    outline: 2px solid var(--nib-brass);
+    outline-offset: -2px;
+  }
+  .said {
+    position: sticky;
+    bottom: 8px;
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--nib-line);
+    border-radius: 8px;
+    background: var(--nib-panel);
+    color: var(--nib-ink);
+    font: 600 12px 'Manrope', sans-serif;
+  }
+  .collapsed .said {
+    display: none;
   }
   .play {
     position: absolute;

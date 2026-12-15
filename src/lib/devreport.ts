@@ -7,7 +7,9 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 7;
+const REPORT_BUILD = 8;
+/** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
+let lastDrag = '(none yet)';
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -118,6 +120,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
       }
       return chain.join(' < ');
     })()}`,
+    // (what Spotify puts in a drag, an album's above all, for dropping on nibify's library)
+    `last drag: ${lastDrag}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {
@@ -162,5 +166,15 @@ export function startWholeReport(spotify: SpotifyAdapter): Unsubscribe {
     );
   });
   document.body.appendChild(b);
-  return () => b.remove();
+  // (heard on the window, after Spotify's own handlers have filled the drag; its data can be read only now)
+  const dragged = (e: DragEvent) => {
+    const dt = e.dataTransfer;
+    if (!dt) return;
+    lastDrag = [...dt.types].map((t) => `${t}="${(t === 'Files' ? '' : dt.getData(t)).replace(/\s+/g, ' ').slice(0, 160)}"`).join(' ') || '(nothing in it)';
+  };
+  window.addEventListener('dragstart', dragged);
+  return () => {
+    b.remove();
+    window.removeEventListener('dragstart', dragged);
+  };
 }

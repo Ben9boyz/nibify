@@ -1,6 +1,6 @@
 // The whole-page report (the Report button at the top, while nibify is being made): Spotify's page as it is now, as
 // a tree, short enough to paste.
-import { treeOf, wholeReport } from '../src/lib/devreport';
+import { startWholeReport, treeOf, wholeReport } from '../src/lib/devreport';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 describe('the whole-page report', () => {
@@ -41,5 +41,19 @@ describe('the whole-page report', () => {
     const back = text.split('\n').find((l) => l.startsWith('library Go back:'))!;
     expect(back).toMatch(/button\[label=Go back\].*margin-left -30px.*transform/);
     expect(back).toMatch(/div .*left -30px/);
+  });
+
+  it("says what the last drag carried, by its kinds and first words, so Spotify's album drags can be read (report build 8)", () => {
+    document.body.innerHTML = '';
+    const spotify = createFakeSpotify();
+    expect(wholeReport(spotify).split('\n').find((l) => l.startsWith('last drag:'))).toBe('last drag: (none yet)');
+    const stop = startWholeReport(spotify);
+    const data: Record<string, string> = { 'text/x-spotify-tracks': 'spotify:album:al1', 'text/uri-list': 'https://open.spotify.com/album/al1' };
+    const e = Object.assign(new Event('dragstart', { bubbles: true }), { dataTransfer: { types: Object.keys(data), getData: (t: string) => data[t] ?? '' } });
+    document.body.dispatchEvent(e);
+    const line = wholeReport(spotify).split('\n').find((l) => l.startsWith('last drag:'))!;
+    stop();
+    expect(line).toContain('text/x-spotify-tracks="spotify:album:al1"');
+    expect(line).toContain('text/uri-list="https://open.spotify.com/album/al1"');
   });
 });
