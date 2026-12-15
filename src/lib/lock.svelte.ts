@@ -184,7 +184,7 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   const t = now.track;
   const uri = lockableNow(now);
   if (!t || !uri) return false;
-  return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
+  return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs, seenAt: Date.now(), playing: !now.paused }, choice, mins, lastChoice().choice.skip);
 }
 
 /** The lock's menu, as the sidebar's lock chip and the bottom bar's lock (#17) open it: the record playing, whole or for
@@ -295,7 +295,7 @@ export async function goSheet(): Promise<void> {
     locks.mode = 'intentional';
   }
   const now = s.nowPlaying();
-  const at = now.track && now.contextUri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
+  const at = now.track && now.contextUri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: Date.now(), playing: !now.paused } : null;
   const ok = await lockAlbum(sh.uri, at, lock, mins, sh.choice.skip);
   if (!ok && free) locks.mode = 'free';
 }
@@ -382,9 +382,9 @@ function check(): void {
   }
   if (!lock.uri || !songs.length || busy) return;
   const uris = songs.map((t) => t.uri);
-  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false);
+  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now);
   if (h.do === 'none') {
-    if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs };
+    if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused };
     return;
   }
   if (h.do === 'end') return over();
@@ -465,6 +465,12 @@ export function lockReport(): string {
       ask: locks.ask?.uri ?? null,
       asked,
       songs: songs.length,
+      firstSong: songs[0]?.uri ?? null,
+      lastSong: songs.at(-1)?.uri ?? null,
+      lastSeen: last ? { ...last, agoMs: last.seenAt ? Date.now() - last.seenAt : null } : null,
+      positionMs: now?.positionMs ?? null,
+      durationMs: now?.track?.durationMs ?? null,
+      repeat: now?.repeat ?? null,
       playingHere: s ? s.playingHere() : null,
       track: now?.track ? { uri: now.track.uri, album: now.track.album.uri } : null,
       contextUri: now?.contextUri ?? null,

@@ -163,6 +163,26 @@ describe('hold: the music moved, does the lock let it', () => {
       expect(hold(songs, { uri: 'c', here: true, positionMs: 8500 }, heardLast)).toEqual({ do: 'none' })
     })
   })
+  describe('the last look was long before the end (Spotify slows the tick while its window is hidden)', () => {
+    const seenEarly = { uri: 'c', positionMs: 1000, durationMs: 90000, seenAt: 0, playing: true }
+    it('playing since: heard out by the time the record starts again, so it is over', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, seenEarly, true, 90_000)).toEqual({ do: 'end' })
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, seenEarly, false, 90_000)).toEqual({ do: 'end' })
+      expect(hold(songs, here('zz'), seenEarly, true, 90_000)).toEqual({ do: 'end' })
+    })
+    it('paused when seen: it stayed there, so no end', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, { ...seenEarly, playing: false }, false, 90_000)).toEqual({ do: 'back', uri: 'c', ms: 1000 })
+    })
+    it('too soon for the song to be over: a skip, back to where it was seen', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, seenEarly, false, 30_000)).toEqual({ do: 'back', uri: 'c', ms: 1000 })
+    })
+  })
+  it('a song heard out, then Spotify back at the first song (its last playable song isn\'t the album\'s last): over', () => {
+    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, { uri: 'b', positionMs: 8500, durationMs: 9000 }, false)).toEqual({ do: 'end' })
+  })
+  it('after the last song heard out, a stray with no song after it: over, not the record again from its start', () => {
+    expect(hold(['a', 'b'], here('zz'), { uri: 'b', positionMs: 1000, durationMs: 9000, seenAt: 0, playing: true }, true, 8500)).toEqual({ do: 'end' })
+  })
   it('the last song not heard out, and the record starts again: no end (a skip)', () => {
     expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, { uri: 'c', positionMs: 1000, durationMs: 9000 }, false)).toEqual({ do: 'back', uri: 'c', ms: 1000 })
   })
