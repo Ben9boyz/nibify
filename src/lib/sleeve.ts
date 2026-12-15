@@ -12,7 +12,7 @@ import { HOME_LANDED, LANDING, holdPage } from './fly';
 import { VIEW_PATHS } from '../home';
 import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 import { coverHttps } from './imageUrl';
-import { settings } from './settings.svelte';
+import { fillsView } from './settings.svelte';
 
 /** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
@@ -258,8 +258,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     if (left && left.path === was && !left.title) left.title = titleNow();
     undress();
     if (!PAGES.test(path)) trail = [];
-    // pulled out of the 2D view: a sleeve of its own (in Lite mode, #16, none: Spotify's page fills its space)
-    else if (was.startsWith(VIEW_PATHS['2d'])) trail = settings.lite ? [] : [{ path, title: '' }];
+    // pulled out of the 2D view: a sleeve of its own (none when pages fill the view, #16, #24: Spotify's page fills its space)
+    else if (was.startsWith(VIEW_PATHS['2d'])) trail = fillsView() ? [] : [{ path, title: '' }];
     // inside the sleeve: back a page (Spotify's Back, or the arrow), or on to one opened from it
     else if (trail.length) {
       if (trail.length >= 2 && trail[trail.length - 2]!.path === path) trail.pop();

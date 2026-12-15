@@ -75,6 +75,9 @@ export interface Settings {
   lockPlaylists: boolean;
   /** Lite mode (#16), for slow computers: no blur outside full screen, and albums open straight to Spotify's page */
   lite: boolean;
+  /** with an album opening as Spotify's page: that page fills the view, as a plain Spotify page, not floating over
+   *  the 2D view (#24) */
+  fillView: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
   library: boolean;
   /** the library's Liked Songs row (#15) */
@@ -143,6 +146,7 @@ export function loadSettings(): Settings {
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
     lite: saved.lite === true,
+    fillView: saved.fillView === true,
     library: saved.library === true,
     likedSongs: saved.likedSongs !== false,
     folders: saved.folders !== false,
@@ -190,6 +194,10 @@ export function setView(view: View): void {
 }
 export function setPlayer(player: PlayerPlace): void {
   settings.player = player;
+  save();
+}
+export function setFillView(fillView: boolean): void {
+  settings.fillView = fillView;
   save();
 }
 export function setAlbumOpens(albumOpens: AlbumOpens): void {
@@ -250,7 +258,10 @@ export function setLite(lite: boolean): void {
 /** whether the playing cover, blurred, is behind the room now: as Tune the room says, never in Lite mode (#16),
  *  which leaves the setting as it is */
 export const coverGlowNow = (): boolean => settings.coverGlow && !settings.lite;
-export const albumOpensNow = (): AlbumOpens | 'page' => (settings.lite ? 'page' : settings.albumOpens);
+/** Pages opened from the 2D view fill it, as Spotify's plain page: "An album opens" is Spotify's page with Fill the
+ *  view (#24), or Lite mode is on */
+export const fillsView = (): boolean => settings.lite || (settings.albumOpens === 'pull' && settings.fillView);
+export const albumOpensNow = (): AlbumOpens | 'page' => (fillsView() ? 'page' : settings.albumOpens);
 export function setLibrary(library: boolean): void {
   settings.library = library;
   save();
