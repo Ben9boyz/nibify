@@ -406,6 +406,21 @@ body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsColl
   color: var(--nib-muted) !important;
   fill: currentColor !important;
 }
+/* its library icon in the chip's middle (Report 8: it lay at the left), and its second icon, which Spotify shows on
+   hover, gone (it came over the first) */
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed button[aria-label='Open Your Library'] > span:first-of-type:not(#nibify-none) {
+  position: static !important;
+  display: grid !important;
+  place-items: center;
+  width: 16px !important;
+  height: 16px !important;
+  margin: auto !important;
+  inset: auto !important;
+  transform: none !important;
+}
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed button[aria-label='Open Your Library'] > span ~ span:not(.e-101111-visually-hidden):not([class*='visually-hidden']):not(#nibify-none) {
+  display: none !important;
+}
 body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed :is(button[aria-label='Open Your Library'], button[aria-label='Create']):hover {
   background: var(--nib-glass) !important;
 }

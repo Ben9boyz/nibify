@@ -409,6 +409,12 @@ describe("Spotify's library, made iTunes-style", () => {
     // (the same chip as Albums' and Artists' icons: 28px, a 6px corner, glass2, muted ink)
     const chip = collapsed.find((r) => r.sel.includes("Open Your Library") && r.sel.includes("'Create'"))!;
     for (const want of [/width:\s*28px/, /height:\s*28px/, /border-radius:\s*6px/, /background:\s*var\(--nib-glass2\)/, /color:\s*var\(--nib-muted\)/, /border:\s*0/]) expect(chip.body).toMatch(want);
+    // (Report 8: Spotify's icon lay at the chip's left, and its second, hover icon came over it)
+    const icon = collapsed.find((r) => r.sel.includes('Open Your Library') && /> span:first-of-type/.test(r.sel))!;
+    expect(icon.body).toMatch(/margin:\s*auto/);
+    expect(icon.body).toMatch(/position:\s*static/);
+    const swap = collapsed.find((r) => r.sel.includes('Open Your Library') && /> span ~ span/.test(r.sel))!;
+    expect(swap.body).toMatch(/display:\s*none/);
     await fireEvent.click(within(grid()!).getByRole('button', { name: 'Moods' }));
     document.querySelector('.main-yourLibraryX-header')!.classList.add('main-yourLibraryX-headerIsCollapsed');
     document.querySelector('button.view')!.remove();
@@ -497,6 +503,50 @@ describe("Spotify's library, made iTunes-style", () => {
       row(where).dispatchEvent(over);
       expect(over.defaultPrevented).toBe(false);
     }
+  });
+
+  // Spotify's own right-click menu and drag on nibify's rows (the owner's ask: "use Spotify's built-in")
+  it("right-click on a row opens Spotify's own menu for it, where the pointer is", async () => {
+    const spotify = dropping();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const menu = vi.spyOn(spotify, 'libraryMenu');
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 300 });
+    within(grid()!).getByRole('button', { name: 'Moods' }).dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(menu).toHaveBeenCalledWith({ uri: 'spotify:user:me:folder:1', kind: 'folder', name: 'Moods' }, { x: 40, y: 300 });
+  });
+
+  it("a row dragged out is filled as Spotify's own are, so its queue, pages and folders take it", async () => {
+    const spotify = dropping();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const filled = vi.spyOn(spotify, 'dragLibraryItem');
+    expect(row('Rain').getAttribute('draggable')).toBe('true');
+    await fireEvent.dragStart(row('Rain'), { dataTransfer: drag({}) });
+    expect(filled).toHaveBeenCalledWith(expect.anything(), 'spotify:playlist:rain', 'Rain');
+  });
+
+  it('a playlist dragged onto a folder moves into it; not onto a playlist, nor a folder into itself', async () => {
+    const spotify = dropping();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const moved = vi.spyOn(spotify, 'moveToFolder');
+    const overOn = (name: string) => {
+      const over = new Event('dragover', { bubbles: true, cancelable: true });
+      Object.assign(over, { dataTransfer: drag({ 'text/uri-list': '' }) });
+      row(name).dispatchEvent(over);
+      flushSync();
+      return over.defaultPrevented;
+    };
+    await fireEvent.dragStart(row('Moods'), { dataTransfer: drag({}) });
+    expect(overOn('Moods')).toBe(false);
+    await fireEvent.dragEnd(row('Moods'));
+    await fireEvent.dragStart(row('Rain'), { dataTransfer: drag({}) });
+    expect(overOn('Dust')).toBe(false);
+    expect(overOn('Moods')).toBe(true);
+    expect(row('Moods').classList.contains('drop')).toBe(true);
+    await fireEvent.drop(row('Moods'), { dataTransfer: drag({ 'text/uri-list': '' }) });
+    expect(moved).toHaveBeenCalledWith('spotify:playlist:rain', 'spotify:user:me:folder:1');
+    await vi.waitFor(() => expect(tiles()).toEqual(['Moods', 'Dust']));
+    expect(screen.getByRole('status').textContent).toBe('Moved Rain to Moods');
   });
 
   it("follows Spotify's sort where it can (Alphabetical), and its search looks through every folder", async () => {

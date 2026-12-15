@@ -62,7 +62,7 @@ export function createFakeSpotify(
   let panelRequests = 0;
   const storage = new Map<string, string>(Object.entries(opts.stored ?? {}));
   const fullScreenButton = new Set<() => void>();
-  const library = opts.library;
+  let library = opts.library;
   const devices: Device[] = [
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
     { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
@@ -285,6 +285,22 @@ export function createFakeSpotify(
     },
     async libraryTree() {
       return library ?? [...playlists].map(([uri, p]): LibraryNode => ({ kind: 'playlist', uri, name: p.name, pinned: false, imageUrl: null, owner: 'you' }));
+    },
+    libraryMenu() {
+      return true;
+    },
+    dragLibraryItem(e, uri) {
+      e.dataTransfer?.setData?.('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+    },
+    async moveToFolder(uri, folderUri) {
+      if (!library) throw new Error('no library');
+      let taken: LibraryNode | undefined;
+      const without = (ns: LibraryNode[]): LibraryNode[] =>
+        ns.filter((n) => (n.uri === uri ? ((taken = n), false) : true)).map((n) => (n.kind === 'folder' ? { ...n, items: without(n.items) } : n));
+      const rest = without(library);
+      if (!taken) throw new Error(`no ${uri}`);
+      const into = (ns: LibraryNode[]): LibraryNode[] => ns.map((n) => (n.kind !== 'folder' ? n : n.uri === folderUri ? { ...n, items: [taken!, ...n.items] } : { ...n, items: into(n.items) }));
+      library = into(rest);
     },
     async lyrics(track) {
       // (songs not listed have none)

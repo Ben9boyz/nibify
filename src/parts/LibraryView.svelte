@@ -3,7 +3,8 @@
   offers: list or grid, compact or default. Folders (when on) open here, with Back, in every view; with Folders off
   (#20), every playlist, by name. Spotify's sort is followed where nibify can (libraryView), its search box looks
   through every folder. A playlist opens Spotify's page; its play button plays it. While Spotify's library is collapsed,
-  covers only. Songs and albums dragged from Spotify's pages (or nibify's queue) onto a playlist are added to it.
+  covers only. Songs and albums dragged from Spotify's pages (or nibify's queue) onto a playlist are added to it; a row
+  dragged onto a folder moves into it. Right-click opens Spotify's own menu, and a row dragged out is Spotify's own drag.
 -->
 <script lang="ts">
   import { canTake, dropped } from '../lib/drop';
@@ -74,7 +75,28 @@
   };
   $effect(() => () => clearTimeout(quiet));
 
+  /** the row of nibify's own being dragged, while it is */
+  let lifted = $state<LibraryNode | null>(null);
+  /** whether `inside` is `n` or lies in it */
+  const within = (n: LibraryNode, inside: string): boolean => n.uri === inside || (n.kind === 'folder' && n.items.some((c) => within(c, inside)));
+
+  const dragStart = (e: DragEvent, n: LibraryNode) => {
+    lifted = n;
+    spotify.dragLibraryItem(e, n.uri, n.name);
+  };
+  const menu = (e: MouseEvent, n: LibraryNode) => {
+    if (spotify.libraryMenu({ uri: n.uri, kind: n.kind, name: n.name }, { x: e.clientX, y: e.clientY })) e.preventDefault();
+  };
+
   const dragOver = (e: DragEvent, n: LibraryNode) => {
+    if (lifted) {
+      // (a row of the library: into a folder, not into itself or a folder of its own)
+      if (n.kind !== 'folder' || within(lifted, n.uri)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      over = n.uri;
+      return;
+    }
     if (n.kind !== 'playlist' || !canTake(e.dataTransfer?.types ?? [])) return;
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
@@ -85,6 +107,20 @@
   };
   const drop = async (e: DragEvent, n: LibraryNode) => {
     over = null;
+    if (lifted) {
+      const moving = lifted;
+      lifted = null;
+      if (n.kind !== 'folder' || within(moving, n.uri)) return;
+      e.preventDefault();
+      try {
+        await spotify.moveToFolder(moving.uri, n.uri);
+        say(`Moved ${moving.name} to ${n.name}`);
+        reloads++;
+      } catch {
+        say(`Couldn't move ${moving.name}`);
+      }
+      return;
+    }
     if (n.kind !== 'playlist' || !e.dataTransfer) return;
     e.preventDefault();
     const { songs, albums } = dropped(e.dataTransfer);
@@ -117,7 +153,14 @@
   {/if}
   <ul aria-label="Playlists">
     {#each shown as n (n.uri)}
-      <li class="item" class:drop={over === n.uri} ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
+      <li
+        class="item"
+        class:drop={over === n.uri}
+        draggable="true"
+        ondragstart={(e) => dragStart(e, n)}
+        ondragend={() => ((lifted = null), (over = null))}
+        oncontextmenu={(e) => menu(e, n)}
+        ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
         <button type="button" class="open" aria-label={n.name} title={n.name} onclick={() => open(n)}>
           {#if covers}
             {#if n.kind === 'folder'}
