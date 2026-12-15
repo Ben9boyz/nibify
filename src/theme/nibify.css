@@ -314,7 +314,7 @@ body.nibify.nib-library .main-yourLibraryX-header button[aria-label^='More optio
 /* One row (Report 6: two looked bad): Spotify's header (inside a folder: Go back and the folder's name; Create) lies
    over the search, sort and view row, which stays at the top as the list scrolls. The header leaves room for the
    search button on its left, the row leaves room for Create on its right. */
-body.nibify.nib-library :is(.main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
+body.nibify.nib-library :is(.Root__nav-bar, .main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
   background: var(--nib-panel) !important;
 }
 body.nibify.nib-library .main-yourLibraryX-header:not(#nibify-none) {
@@ -347,6 +347,9 @@ body.nibify.nib-library .main-yourLibraryX-collapseButton:not(#nibify-none) {
   min-width: 0;
   max-width: calc(100% - 170px);
 }
+body.nibify.nib-library .main-yourLibraryX-collapseButton > * {
+  margin: 0 !important;
+}
 body.nibify.nib-library .main-yourLibraryX-collapseButton :is(button, h2) {
   min-width: 0;
   max-width: 100%;
@@ -368,6 +371,16 @@ body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create']:no
 }
 body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create'] > span {
   display: none !important;
+}
+/* the sort and view picker: its icon only (Report 7), round like Create */
+body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button > .e-101111-text:not(#nibify-none) {
+  display: none !important;
+}
+body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton):not(#nibify-none) {
+  width: 32px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  justify-content: center;
 }
 body.nibify.nib-library .main-yourLibraryX-rootListHeader:not(#nibify-none) {
   position: sticky !important;

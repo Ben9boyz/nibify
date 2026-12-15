@@ -175,7 +175,7 @@ describe("Spotify's library, made iTunes-style", () => {
         <div class="main-yourLibraryX-libraryItemContainer"><div class="main-yourLibraryX-libraryRootlist">
           <div class="main-yourLibraryX-rootListHeader"><div class="main-yourLibraryX-libraryFilter">
             <div class="x-filterBox-filterInputContainer"><input class="x-filterBox-filterInput"></div>
-            <button class="view" aria-label="Recents, Compact grid view">Recents</button>
+            <button class="view" aria-label="Recents, Compact grid view"><span class="e-101111-text">Recents</span><span class="e-101111-button__icon-wrapper"><svg></svg></span></button>
           </div></div>
           <div class="spotify-list"><ul aria-label="Your Library"><li>a playlist</li></ul></div>
         </div></div>
@@ -274,6 +274,16 @@ describe("Spotify's library, made iTunes-style", () => {
     flushSync();
     expect(getComputedStyle(document.querySelector('.main-yourLibraryX-header')!).position).toBe('absolute');
     expect(getComputedStyle(document.querySelector('.main-yourLibraryX-rootListHeader')!).position).toBe('sticky');
+  });
+
+  it("the sort and view picker shows its icon only; the head and the list share one ground (Report 7)", () => {
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('button.view .e-101111-text')).toBe(false);
+    expect(shown('button.view .e-101111-button__icon-wrapper')).toBe(true);
+    const ground = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('.Root__nav-bar') && /background/.test(r.body));
+    expect(ground?.body).toMatch(/var\(--nib-panel\)/);
   });
 });
 
