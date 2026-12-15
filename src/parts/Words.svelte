@@ -1,0 +1,198 @@
+<!--
+  The words, lit line by line as they're sung: a column that fades out at its ends, the sung line large and bright
+  and kept in the middle (unless you've just scrolled them yourself), the ones gone by dimmer; a synced line pressed
+  seeks to it. The full-screen player's words, and, smaller, the Lyrics preview of Spotify's Now Playing panel in
+  modified Spotify.
+-->
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { lineAt } from '../lib/lyrics';
+  import type { Lyrics, SpotifyAdapter, Track } from '../spotify/adapter';
+
+  let {
+    spotify,
+    track,
+    positionMs,
+    onseek,
+    small = false,
+  }: {
+    spotify: SpotifyAdapter;
+    track: Track | null;
+    positionMs: number;
+    /** a synced line was pressed: seek to it */
+    onseek: (ms: number) => void;
+    /** the Now Playing panel's size */
+    small?: boolean;
+  } = $props();
+
+  // (asked again only when the song changes)
+  type Found = { uri: string; state: 'finding' | 'none' | 'failed' } | { uri: string; state: 'here'; lyrics: Lyrics };
+  let words = $state.raw<Found | null>(null);
+  const songUri = $derived(track?.uri ?? null);
+  $effect(() => {
+    if (!songUri) return;
+    const t = untrack(() => track)!;
+    if (untrack(() => words?.uri) === t.uri) return;
+    words = { uri: t.uri, state: 'finding' };
+    let current = true;
+    spotify.lyrics(t).then(
+      (lyrics) => current && (words = lyrics ? { uri: t.uri, state: 'here', lyrics } : { uri: t.uri, state: 'none' }),
+      () => current && (words = { uri: t.uri, state: 'failed' }),
+    );
+    return () => {
+      current = false;
+    };
+  });
+  const lyrics = $derived(words?.state === 'here' && words.uri === track?.uri ? words.lyrics : null);
+  const sung = $derived(lineAt(lyrics, positionMs));
+
+  const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  let list = $state<HTMLElement>();
+  let readingUntil = 0;
+  $effect(() => {
+    const i = sung;
+    const el = list;
+    if (!el || i < 0 || Date.now() < readingUntil) return;
+    const line = el.children[i] as HTMLElement | undefined;
+    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' });
+  });
+  const reading = () => (readingUntil = Date.now() + 4000);
+  const seek = (ms: number) => {
+    readingUntil = 0;
+    onseek(ms);
+  };
+</script>
+
+<div class="words" class:small class:synced={lyrics?.synced}>
+  {#if !track}
+    <p class="quiet">Words will come with the music.</p>
+  {:else if lyrics}
+    <ol bind:this={list} onwheel={reading} ontouchmove={reading}>
+      {#each lyrics.lines as line, i (i)}
+        <li class:sung={i === sung} class:past={sung >= 0 && i < sung} class:pause={!line.text}>
+          {#if lyrics.synced}
+            <button type="button" onclick={() => seek(line.ms)} aria-current={i === sung ? 'true' : undefined}>{line.text || '♪'}</button>
+          {:else}
+            {line.text || ' '}
+          {/if}
+        </li>
+      {/each}
+    </ol>
+    {#if lyrics.provider}<p class="credit">Lyrics by {lyrics.provider}</p>{/if}
+  {:else if words?.state === 'finding'}
+    <p class="quiet" aria-live="polite">Finding the words…</p>
+  {:else}
+    <div class="quiet" aria-live="polite">
+      <svg class="groove" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" /><circle cx="32" cy="32" r="22" /><circle cx="32" cy="32" r="14" /><circle cx="32" cy="32" r="3" /></svg>
+      {#if words?.state === 'failed'}
+        <b>The words didn't come through.</b>
+        <span>Spotify couldn't be asked for them just now. The music is still here.</span>
+      {:else}
+        <b>No words on this one.</b>
+        <span>Just the groove. Lean back and listen.</span>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .words {
+    display: contents;
+  }
+  ol {
+    /* (the lines' offsetTop counts from here, so the sung one is centred in the panel as in full screen) */
+    position: relative;
+    list-style: none;
+    margin: 0;
+    padding: 40% 0;
+    max-height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(transparent, currentColor 22%, currentColor 78%, transparent);
+    font: 500 clamp(18px, 1.6vw, 24px) / 1.35 'Fraunces', serif;
+  }
+  ol::-webkit-scrollbar {
+    display: none;
+  }
+  /* in the Now Playing panel: a window of a few lines, the sung one in the middle */
+  .small ol {
+    height: 240px;
+    padding: 100px 0;
+    font-size: 19px;
+  }
+  li {
+    margin: 0 0 0.55em;
+    color: var(--nib-ink);
+    white-space: pre-wrap;
+  }
+  .synced li {
+    color: color-mix(in srgb, var(--nib-ink) 42%, transparent);
+    transition:
+      color 0.4s,
+      transform 0.4s;
+    transform-origin: left center;
+  }
+  .synced li.past {
+    color: color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  }
+  .synced li.sung {
+    color: var(--nib-ink);
+    transform: scale(1.06);
+    text-shadow: 0 0 24px color-mix(in srgb, var(--nib-amb) 50%, transparent);
+  }
+  li button {
+    all: unset;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  li button:hover {
+    color: var(--nib-ink);
+  }
+  li button:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 3px;
+  }
+  .credit {
+    margin: 8px 0 0;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--nib-muted);
+  }
+  .quiet {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    margin: 0;
+    color: var(--nib-muted);
+    font-size: 15px;
+  }
+  .quiet b {
+    font: italic 500 24px/1.2 'Fraunces', serif;
+    color: var(--nib-ink);
+  }
+  .small .quiet b {
+    font-size: 19px;
+  }
+  .groove {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 6px;
+    fill: none;
+    stroke: color-mix(in srgb, var(--nib-ink) 22%, transparent);
+    stroke-width: 1.2;
+    animation: turn 6s linear infinite;
+  }
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .groove {
+      animation: none;
+    }
+    .synced li {
+      transition: none;
+    }
+  }
+</style>

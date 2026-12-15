@@ -250,13 +250,29 @@ describe('the one ⚙', () => {
       expect(loadSettings().deck).toBe('black');
     });
 
-    it('Modified Spotify says what it does today', async () => {
+    it('Modified Spotify says what it does, and has the Canvas videos switch (kept), which the others lack', async () => {
       open();
       await fireEvent.click(gear());
       await tab('Player');
+      expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
       await pick('The player is in', 'Modified Spotify');
-      expect(screen.getByText(/As Original today/)).toBeTruthy();
-      expect(screen.queryByText(/comes next/)).toBeNull();
+      expect(screen.getByText(/the turntable at its top/)).toBeTruthy();
+      const canvas = screen.getByRole('switch', { name: 'Canvas videos' });
+      expect(canvas.getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(canvas);
+      expect(saved().canvasVideo).toBe(false);
+      expect(screen.getByText(/never Spotify’s video/)).toBeTruthy();
+      await fireEvent.click(canvas);
+      expect(saved().canvasVideo).toBe(true);
+      const turntable = screen.getByRole('switch', { name: 'Turntable' });
+      expect(turntable.getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(turntable);
+      expect(saved().panelTurntable).toBe(false);
+      expect(screen.getByText(/as in the bottom bar/)).toBeTruthy();
+      await fireEvent.click(turntable);
+      await pick('The player is in', 'Original Spotify');
+      expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
+      expect(screen.queryByRole('switch', { name: 'Turntable' })).toBeNull();
       await pick('The player is in', 'nibify');
     });
   });

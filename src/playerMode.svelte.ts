@@ -2,11 +2,17 @@
 //  - the Nibify sidebar (as before): Spotify's bottom bar hidden, the sidebar over Spotify's right panel (panel.ts)
 //  - original Spotify: the bar shows (body.nib-bar), nibify's record turns in place of its album art, the 2D/3D
 //    switch and ⚙ sit in the top bar, and the right panel is Spotify's own
-//  - modified Spotify (#13): as original, with Spotify's Now Playing panel made nibify's (body.nib-modified)
-import { mount, unmount } from 'svelte';
+//  - modified Spotify (#13): as original, with Spotify's Now Playing panel made nibify's (body.nib-modified): the
+//    room's colours and nibify's order of its sections (nibify.css), the full-screen turntable at its top, and its
+//    Lyrics preview's words drawn as full screen draws them. Spotify's Canvas video stays mounted under the turntable
+//    (the 3D TV corner reads it); while one plays and the setting lets it, it shows instead (body.nib-np-video).
+import { mount, unmount, untrack } from 'svelte';
+import { createPlayer } from './lib/player.svelte';
 import { settings } from './lib/settings.svelte';
 import BarRecord from './parts/BarRecord.svelte';
 import BarTools from './parts/BarTools.svelte';
+import NowPlayingDeck from './parts/NowPlayingDeck.svelte';
+import NowPlayingWords from './parts/NowPlayingWords.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepBeforeOrFirst, keepInside } from './spotify/keep';
 import { keepInRightPanel } from './spotify/panel';
@@ -19,6 +25,51 @@ const coverSpot = () => document.querySelector(COVER[0]!) ?? document.querySelec
 const lyricsButton = () => document.querySelector(`:is(${BAR}) [data-testid="lyrics-button"]`);
 /** the bar's right-hand controls, for a bar with no Lyrics button */
 const extraControls = () => document.querySelector(`:is(${BAR}) .main-nowPlayingBar-extraControls`) ?? document.querySelector(`:is(${BAR}) [data-testid="extra-controls"]`);
+
+/** Spotify's Now Playing panel: its cover-or-Canvas area at the top, its Lyrics preview, and the Canvas video */
+const NOW_PLAYING = '.Root__right-sidebar';
+const WIDGET = `${NOW_PLAYING} .main-nowPlayingView-nowPlayingWidget`;
+const LYRICS = `${NOW_PLAYING} [data-testid="lyrics-npv-section"]`;
+
+/** Is a Canvas video playing in Spotify's Now Playing panel (a song with none has no video, or one with nothing in
+ *  it; one that failed to load counts as none)? Read from its src, not currentSrc, which outlives a removed src. */
+export function canvasPlaying(): boolean {
+  const video = document.querySelector<HTMLVideoElement>(`${WIDGET} video`);
+  return !!video && !video.error && !!(video.getAttribute('src') || video.querySelector('source[src]'));
+}
+
+/** modified Spotify's own parts in Spotify's Now Playing panel, kept there as React redraws it */
+function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
+  const player = createPlayer(spotify, 250);
+  const stops = [
+    { Part: NowPlayingDeck, cls: 'nib-np-deck-host', spot: WIDGET, first: true },
+    { Part: NowPlayingWords, cls: 'nib-np-words-host', spot: LYRICS, first: false },
+  ].map(({ Part, cls, spot, first }) => {
+    const host = document.createElement('div');
+    host.className = cls;
+    // (inside React's own cover area and lyrics card: a press on the sleeve or a line is nibify's, not theirs too.
+    // The part is mounted a level in, so Svelte's own handlers, on its root, act before the press is stopped here.)
+    for (const type of ['click', 'pointerdown', 'mousedown'] as const) host.addEventListener(type, (e) => e.stopPropagation());
+    const root = host.appendChild(document.createElement('div'));
+    const app = mount(Part, { target: root, props: { spotify, player } });
+    const stop = keepInside(host, () => document.querySelector(spot), { first, everyMs });
+    return () => {
+      stop();
+      void unmount(app);
+    };
+  });
+  // the Canvas or the turntable: read on a light timer (Spotify swaps its video as songs change), never as a
+  // dependency of the mode itself
+  const video = () => untrack(() => document.body.classList.toggle('nib-np-video', settings.canvasVideo && canvasPlaying()));
+  video();
+  const timer = setInterval(video, everyMs);
+  return () => {
+    clearInterval(timer);
+    stops.forEach((stop) => stop());
+    player.stop();
+    document.body.classList.remove('nib-np-video');
+  };
+}
 
 export interface PlayerModeOptions {
   /** the sidebar's host */
@@ -51,6 +102,7 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
     keepTools();
     void unmount(toolsApp);
   });
+  if (modified) parts.push(startModified(spotify, everyMs));
   return () => {
     parts.forEach((stop) => stop());
     document.body.classList.remove('nib-bar', 'nib-modified');

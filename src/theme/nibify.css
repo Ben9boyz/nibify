@@ -913,6 +913,115 @@ body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar {
   margin-bottom: 8px;
 }
 
+/* Tune the room → Player → Modified Spotify (#18, #19; src/playerMode.svelte.ts): Spotify's Now Playing panel made
+   nibify's. It lies on the room as the bottom bar and the library do (the card over the room's paint, not Spotify's
+   per-song colour), its text in the room's ink; its sections are cards in that room, and they run Lyrics preview,
+   Next in queue, About the artist, Related music videos, then the rest as Spotify has them. Found by Spotify's lasting
+   class names and test ids (Report 9); its hashed wrappers only by what they hold. */
+body.nibify.nib-modified .Root__right-sidebar {
+  background: var(--nib-card) !important;
+}
+body.nibify.nib-modified .Root__right-sidebar,
+body.nibify.nib-modified .Root__right-sidebar * {
+  --background-base: transparent;
+  --background-highlight: color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --background-elevated-base: var(--nib-card);
+  --background-elevated-highlight: color-mix(in srgb, var(--nib-ink) 10%, transparent);
+  --background-tinted-base: color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --background-tinted-highlight: color-mix(in srgb, var(--nib-ink) 12%, transparent);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --text-bright-accent: var(--nib-brass);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --essential-bright-accent: var(--nib-brass);
+  --decorative-subdued: var(--nib-line);
+}
+/* Spotify paints the panel and each section in the song's colour, on the elements themselves: the room instead */
+body.nibify.nib-modified .Root__right-sidebar :is(.Root__right-sidebar-peek, aside[aria-label='Now playing view'], aside[aria-label='Now playing view'] > div, .main-nowPlayingView-mainContainerV2, .main-nowPlayingView-panel),
+body.nibify.nib-modified .main-nowPlayingView-panel :not(.main-nowPlayingView-nowPlayingWidget, .main-nowPlayingView-nowPlayingWidget *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
+  background-color: transparent !important;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel :is(.main-nowPlayingView-section, section):not(.nib-np-words-host *) {
+  background-color: var(--nib-card) !important;
+  border-radius: 14px;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  color: var(--nib-ink);
+}
+/* (About the artist's picture keeps its own colours, under the room's ink) */
+body.nibify.nib-modified .main-nowPlayingView-aboutArtist {
+  overflow: hidden;
+}
+
+/* nibify's order, without moving React's nodes: the song's own column (its title, the sections' wrapper and the
+   queue's) becomes one flex column, the sections' wrapper melting into it, and each part takes its place by order */
+body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 16px;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) > :has(> [data-testid='lyrics-npv-section']) {
+  display: contents !important;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel :is(:has(> [data-testid='lyrics-npv-section']) > *, :has(> .main-nowPlayingView-contextItemInfo) > *) {
+  order: 5;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-contextItemInfo {
+  order: 0;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel [data-testid='lyrics-npv-section'] {
+  order: 1;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel :has(> .main-nowPlayingView-contextItemInfo) > :has(.main-nowPlayingView-queue):not(:has([data-testid='lyrics-npv-section'])),
+body.nibify.nib-modified .main-nowPlayingView-panel :has(> [data-testid='lyrics-npv-section']) > :has(.main-nowPlayingView-queue) {
+  order: 2;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-aboutArtist {
+  order: 3;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-musicVideo {
+  order: 4;
+}
+
+/* the Lyrics preview: nibify's words (src/parts/NowPlayingWords.svelte, as full screen draws them) in place of
+   Spotify's own lines and its Show more; the section's heading stays */
+body.nibify.nib-modified [data-testid='lyrics-npv-section'] {
+  height: auto !important;
+  max-height: none !important;
+}
+body.nibify.nib-modified [data-testid='lyrics-npv-section'] > :not(.main-nowPlayingView-sectionHeader, .nib-np-words-host) {
+  display: none !important;
+}
+body.nibify.nib-modified .nib-np-words-host {
+  padding: 0 16px 12px;
+}
+
+/* the top of the panel: the full-screen turntable (src/parts/NowPlayingDeck.svelte) on the room, where Spotify's
+   cover or Canvas was. Spotify's own stays mounted underneath, invisible and untouchable, so its Canvas keeps playing
+   for the 3D TV corner. While a Canvas plays and Settings → Player lets it (body.nib-np-video), the video shows as
+   Spotify has it, and the turntable steps aside. */
+body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget {
+  position: relative !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+}
+body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget > :not(.nib-np-deck-host) {
+  position: absolute !important;
+  inset: 0;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.nibify.nib-modified .nib-np-deck-host {
+  position: relative;
+  z-index: 1;
+}
+body.nibify.nib-modified.nib-np-video .nib-np-deck-host {
+  display: none;
+}
+
 /* Spotify's controls in the bottom bar, in the Nibify sidebar's style (src/parts/Sidebar.svelte): the play button a
    dark round knob, the other buttons round, muted until hovered, brass when switched on; the progress and the volume
    the sidebar's thin brass line, a knob under the hand. Spotify's own colours there are fixed (white, green on

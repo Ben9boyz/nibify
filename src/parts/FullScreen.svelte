@@ -10,19 +10,18 @@
   record and the player here, as Settings → Record does.
 -->
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from 'svelte';
-  import { byDisc, needleAt, whereOnRecord } from '../lib/byDisc';
+  import { onDestroy, onMount } from 'svelte';
   import { clock } from '../lib/format';
-  import { lineAt } from '../lib/lyrics';
+  import { onRecord } from '../lib/onRecord.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
   import { settings } from '../lib/settings.svelte';
   import { chipText, isOn } from '../lib/lock';
   import { locks, lockedStep } from '../lib/lock.svelte';
-  import type { Album, Lyrics, Repeat, SpotifyAdapter } from '../spotify/adapter';
+  import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
-  import Sleeve from './Sleeve.svelte';
-  import Turntable from './Turntable.svelte';
+  import Deck from './Deck.svelte';
+  import Words from './Words.svelte';
   import RecordLook from './RecordLook.svelte';
 
   let { spotify, tickMs = 250, onclose }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void } = $props();
@@ -33,64 +32,13 @@
 
   const now = $derived(player.now);
   const track = $derived(now.track);
-  const artist = $derived(track?.artists[0] ?? null);
 
   // ── the record: the playing song's album, to place the song on its disc (the needle, the bar of songs) ──
-  // (asked again only when the song or the album changes: Spotify is read every tick, a new song object each time, and
-  // an effect on the object would drop the answer still on its way)
-  const songUri = $derived(track?.uri ?? null);
-  const albumUri = $derived(track?.album.uri ?? null);
-  let album = $state.raw<Album | null>(null);
-  $effect(() => {
-    const uri = albumUri;
-    if (!uri || untrack(() => album?.uri) === uri) return;
-    let current = true;
-    spotify.album(uri).then(
-      (a) => current && (album = a),
-      () => current && (album = null),
-    );
-    return () => {
-      current = false;
-    };
-  });
-  const discs = $derived(album && album.uri === track?.album.uri ? byDisc(album.songs) : null);
-  const place = $derived(track && discs ? whereOnRecord(discs, track.uri, now.positionMs) : null);
-  const needle = $derived(place ? needleAt(place) : null);
-  /** one per album and disc: another one drops onto the platter */
-  const onDeck = $derived(track ? `${track.album.uri} ${place?.disc.number ?? 1}` : '');
-
-  // ── the words ──
-  type Words = { uri: string; state: 'finding' | 'none' | 'failed' } | { uri: string; state: 'here'; lyrics: Lyrics };
-  let words = $state.raw<Words | null>(null);
-  $effect(() => {
-    if (!songUri) return;
-    const t = untrack(() => track)!;
-    if (untrack(() => words?.uri) === t.uri) return;
-    words = { uri: t.uri, state: 'finding' };
-    let current = true;
-    spotify.lyrics(t).then(
-      (lyrics) => current && (words = lyrics ? { uri: t.uri, state: 'here', lyrics } : { uri: t.uri, state: 'none' }),
-      () => current && (words = { uri: t.uri, state: 'failed' }),
-    );
-    return () => {
-      current = false;
-    };
-  });
-  const lyrics = $derived(words?.state === 'here' && words.uri === track?.uri ? words.lyrics : null);
-  const sung = $derived(lineAt(lyrics, now.positionMs));
+  // svelte-ignore state_referenced_locally (fixed while it's open)
+  const record = onRecord(spotify, () => player.now);
+  const place = $derived(record.place);
 
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  // the sung line stays in the middle of the words, unless you've just scrolled them yourself
-  let list = $state<HTMLElement>();
-  let readingUntil = 0;
-  $effect(() => {
-    const i = sung;
-    const el = list;
-    if (!el || i < 0 || Date.now() < readingUntil) return;
-    const line = el.children[i] as HTMLElement | undefined;
-    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' });
-  });
-  const reading = () => (readingUntil = Date.now() + 4000);
 
   // ── the deck leans after the mouse, 10° at most; not at all when the system asks for less motion ──
   let deck = $state<HTMLElement>();
@@ -115,7 +63,6 @@
   };
   const seekTo = (ms: number) => {
     spotify.seek(ms);
-    readingUntil = 0;
     player.refresh();
   };
   const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
@@ -129,12 +76,6 @@
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
-  /** the sleeve is in front of the turntable; toggling saves the choice */
-  let front = $state(settings.sleeveFront);
-  const toggleFront = () => {
-    front = !front;
-    settings.sleeveFront = front;
-  };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     e.preventDefault();
@@ -166,34 +107,7 @@
   {/if}
 
   <div class="stage">
-    <div class="deck" bind:this={deck} style:--sh="{tilt.sheen}deg">
-      <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
-        {#if track}
-          <button class="slv" class:front={settings.sleeveFront} type="button" onclick={toggleFront} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
-            <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!now.paused} label="{artist?.name ?? ''} ★ {track.album.name} ★" press={settings.press} labelStyle={settings.labelStyle} />
-          </button>
-          <div class="tt">
-            <Turntable
-              image={track.coverUrl}
-              title={track.album.name}
-              label="{artist?.name ?? ''} ★ {track.album.name} ★"
-              playing={!now.paused}
-              press={settings.press}
-              labelStyle={settings.labelStyle}
-              arm={settings.arm}
-              deck={settings.deck}
-              empty={false}
-              {needle}
-              record={onDeck}
-              description={now.paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
-            />
-          </div>
-        {:else}
-          <div class="slv"><Sleeve image={null} title="" /></div>
-          <div class="tt"><Turntable blank arm={settings.arm} deck={settings.deck} label="nibify ★ pick a record ★" description="An empty turntable" /></div>
-        {/if}
-      </div>
-    </div>
+    <div class="deckcell"><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} {tilt} /></div>
 
     <div class="np">
       <div class="k"><span class="lbl">{kicker}</span>{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}<span class="spacer"></span><button class="x small look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button><button class="x small" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button></div>
@@ -251,36 +165,8 @@
       {/if}
     </div>
 
-    <section class="words" aria-label="Lyrics" class:synced={lyrics?.synced}>
-      {#if !track}
-        <p class="quiet">Words will come with the music.</p>
-      {:else if lyrics}
-        <ol bind:this={list} onwheel={reading} ontouchmove={reading}>
-          {#each lyrics.lines as line, i (i)}
-            <li class:sung={i === sung} class:past={sung >= 0 && i < sung} class:pause={!line.text}>
-              {#if lyrics.synced}
-                <button type="button" onclick={() => seekTo(line.ms)} aria-current={i === sung ? 'true' : undefined}>{line.text || '♪'}</button>
-              {:else}
-                {line.text || ' '}
-              {/if}
-            </li>
-          {/each}
-        </ol>
-        {#if lyrics.provider}<p class="credit">Lyrics by {lyrics.provider}</p>{/if}
-      {:else if words?.state === 'finding'}
-        <p class="quiet" aria-live="polite">Finding the words…</p>
-      {:else}
-        <div class="quiet" aria-live="polite">
-          <svg class="groove" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" /><circle cx="32" cy="32" r="22" /><circle cx="32" cy="32" r="14" /><circle cx="32" cy="32" r="3" /></svg>
-          {#if words?.state === 'failed'}
-            <b>The words didn't come through.</b>
-            <span>Spotify couldn't be asked for them just now. The music is still here.</span>
-          {:else}
-            <b>No words on this one.</b>
-            <span>Just the groove. Lean back and listen.</span>
-          {/if}
-        </div>
-      {/if}
+    <section class="words" aria-label="Lyrics">
+      <Words {spotify} {track} positionMs={now.positionMs} onseek={seekTo} />
     </section>
   </div>
 </div>
@@ -430,7 +316,7 @@
       grid-template-areas: 'deck np' 'deck words';
       align-items: start;
     }
-    .deck {
+    .deckcell {
       align-self: center;
     }
   }
@@ -441,75 +327,18 @@
       grid-template-areas: 'deck' 'np' 'words';
       overflow: auto;
     }
-    .deck {
+    .deckcell {
       max-width: 420px;
       margin: 0 auto;
     }
   }
 
-  /* nibify-old's deck: the sleeve leaning on the turntable, the whole rig tilting after the mouse */
-  .deck {
+  /* nibify-old's deck (parts/Deck.svelte), the whole rig tilting after the mouse */
+  .deckcell {
     grid-area: deck;
-    position: relative;
     width: 100%;
     max-width: 700px;
-    aspect-ratio: 1.42;
-    perspective: 1400px;
     justify-self: center;
-    --sh: -30deg;
-  }
-  .rig {
-    position: absolute;
-    inset: 0;
-    transform-style: preserve-3d;
-    transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .rig.live {
-    transition: transform 0.15s ease-out;
-  }
-  .slv {
-    position: absolute;
-    left: 0;
-    top: 6%;
-    width: 62%;
-    z-index: 2;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-    /* beside the turntable, its record is in it; in front, it peeks out as on Spotify's album and playlist pages */
-    --out: 0;
-    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .slv:focus-visible {
-    outline: 2px solid var(--nib-brass);
-    outline-offset: 4px;
-  }
-  /* pressed: the sleeve comes in front of the turntable, over its record, record stays in */
-  .slv.front {
-    z-index: 4;
-    transform: translate3d(8%, -2%, 60px) scale(1.04);
-    --out: 0;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .slv {
-      transition: none;
-    }
-  }
-  .tt {
-    position: absolute;
-    left: 31%;
-    top: -2%;
-    width: 72%;
-    height: 104%;
-    z-index: 3;
-    overflow: visible;
-    transform-style: preserve-3d;
-    display: flex;
-    align-items: center;
   }
 
   /* the song */
@@ -726,92 +555,11 @@
     flex-direction: column;
     justify-content: center;
   }
-  ol {
-    list-style: none;
-    margin: 0;
-    padding: 40% 0;
-    max-height: 100%;
-    overflow-y: auto;
-    scrollbar-width: none;
-    mask-image: linear-gradient(transparent, currentColor 22%, currentColor 78%, transparent);
-    font: 500 clamp(18px, 1.6vw, 24px) / 1.35 'Fraunces', serif;
-  }
-  ol::-webkit-scrollbar {
-    display: none;
-  }
-  li {
-    margin: 0 0 0.55em;
-    color: var(--nib-ink);
-    white-space: pre-wrap;
-  }
-  .synced li {
-    color: color-mix(in srgb, var(--nib-ink) 42%, transparent);
-    transition:
-      color 0.4s,
-      transform 0.4s;
-    transform-origin: left center;
-  }
-  .synced li.past {
-    color: color-mix(in srgb, var(--nib-ink) 26%, transparent);
-  }
-  .synced li.sung {
-    color: var(--nib-ink);
-    transform: scale(1.06);
-    text-shadow: 0 0 24px color-mix(in srgb, var(--nib-amb) 50%, transparent);
-  }
-  li button {
-    all: unset;
-    cursor: pointer;
-    border-radius: 6px;
-  }
-  li button:hover {
-    color: var(--nib-ink);
-  }
-  li button:focus-visible {
-    outline: 2px solid var(--nib-brass);
-    outline-offset: 3px;
-  }
-  .credit {
-    margin: 8px 0 0;
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    color: var(--nib-muted);
-  }
-  .quiet {
-    display: grid;
-    justify-items: start;
-    gap: 6px;
-    margin: 0;
-    color: var(--nib-muted);
-    font-size: 15px;
-  }
-  .quiet b {
-    font: italic 500 24px/1.2 'Fraunces', serif;
-    color: var(--nib-ink);
-  }
-  .groove {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 6px;
-    fill: none;
-    stroke: color-mix(in srgb, var(--nib-ink) 22%, transparent);
-    stroke-width: 1.2;
-    animation: turn 6s linear infinite;
-  }
-  @keyframes turn {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .full,
-    .groove,
     :global(.nib-leaving) > .full,
     :global(.nib-leaving) > .full .stage {
       animation: none;
-    }
-    .synced li {
-      transition: none;
     }
   }
 </style>
