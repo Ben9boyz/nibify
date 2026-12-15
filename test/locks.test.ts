@@ -166,6 +166,27 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     expect(isLocked()).toBe(false);
   });
 
+  it('asks once: no lock question after the record is locked from the pop-up, even when Spotify was slow to change over', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    spotify.playFromSpotify(moon, 'spotify:album:moon');
+    const sheet = await screen.findByRole('dialog', { name: 'Start Fake Album' });
+    // (Spotify slow to give the album: the lock half is asked while the start is still on its way)
+    const album = spotify.album.bind(spotify);
+    spotify.album = (uri) => new Promise((res) => setTimeout(() => res(album(uri)), 60));
+    try {
+      await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+      await waitFor(() => expect(isLocked()).toBe(true));
+    } finally {
+      spotify.album = album;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('when an album started without asking, asks the lock half alone, with no "No lock"', async () => {
     playing();
     off = startSheet();
