@@ -16,7 +16,10 @@ function spotifyPage() {
   document.body.innerHTML = `
     <div class="Root__right-sidebar"><aside aria-label="Now playing view"></aside></div>
     <footer class="Root__now-playing-bar">
-      <div class="main-nowPlayingWidget-coverArt"><img alt=""></div>
+      <div data-testid="now-playing-widget-v2">
+        <div data-testid="cover-art-container"><button data-testid="cover-art-button"><div class="main-nowPlayingWidget-coverArt"><img alt=""></div></button></div>
+        <div class="main-nowPlayingWidget-trackInfo">song</div>
+      </div>
       <div class="main-nowPlayingBar-extraControls">
         <button data-testid="control-button-npv">npv</button>
         <button data-testid="lyrics-button">lyrics</button>
@@ -155,7 +158,7 @@ describe('the stored Player setting', () => {
 });
 
 // #17: in both Spotify modes, a turntable button where Spotify's Lyrics button was, opening nibify's full screen (with
-// its own lyrics), and the lock beside it. Spotify's Lyrics and full-screen buttons are hidden.
+// its own lyrics), and the lock beside the record (in Free too). Spotify's Lyrics and full-screen buttons are hidden.
 describe("the bottom bar's turntable and lock", () => {
   const stops: (() => void)[] = [];
   const record = [fakeTrack('One', 'spotify:album:sun', 100_000), fakeTrack('Two', 'spotify:album:sun', 100_000)];
@@ -185,7 +188,7 @@ describe("the bottom bar's turntable and lock", () => {
   }
   const tools = () => document.querySelector<HTMLElement>('.nib-bar-tools');
   const turntable = () => screen.queryByRole('button', { name: 'Full-screen turntable' });
-  const lock = () => tools()?.querySelector<HTMLElement>('.nib-bar-lock') ?? null;
+  const lock = () => document.querySelector<HTMLElement>('.nib-bar-lock-host .nib-bar-lock');
 
   it.each(['modified', 'original'] as const)('%s Spotify: the turntable sits where Lyrics was, and opens full screen', async (player) => {
     begin(player);
@@ -207,6 +210,7 @@ describe("the bottom bar's turntable and lock", () => {
     flushSync();
     expect(tools()).toBeNull();
     expect(turntable()).toBeNull();
+    expect(lock()).toBeNull();
   });
 
   it('they come back when React replaces the bar', async () => {
@@ -229,15 +233,27 @@ describe("the bottom bar's turntable and lock", () => {
     expect(tools()?.parentElement?.firstElementChild).toBe(tools());
   });
 
-  it('the lock is hidden in Free', () => {
-    begin('original', 'free');
-    expect(turntable()).toBeTruthy();
-    expect(lock()).toBeNull();
+  it('the lock sits beside the record, before the song', () => {
+    begin('original');
+    const host = document.querySelector('.nib-bar-lock-host')!;
+    expect(host.previousElementSibling?.getAttribute('data-testid')).toBe('cover-art-container');
+    expect(host.nextElementSibling?.className).toBe('main-nowPlayingWidget-trackInfo');
+    expect(tools()?.querySelector('.nib-bar-lock')).toBeNull();
   });
 
-  it('in Intentional, the lock beside the turntable locks the record from its menu, and shows it held', async () => {
+  it('in Free the lock shows too, and a lock chosen there switches to Intentional, unasked', async () => {
+    begin('original', 'free');
+    expect(lock()).toBeTruthy();
+    await fireEvent.click(lock()!);
+    await fireEvent.click(within(screen.getByRole('menu')).getByText('The whole record'));
+    await waitFor(() => expect(lock()!.getAttribute('aria-pressed')).toBe('true'));
+    expect(locks.mode).toBe('intentional');
+    expect(locks.ask).toBeNull();
+    expect(locks.sheet).toBeNull();
+  });
+
+  it('in Intentional, the lock locks the record from its menu, and shows it held', async () => {
     begin('modified');
-    expect(lock()!.previousElementSibling?.getAttribute('aria-label')).toBe('Full-screen turntable');
     expect(lock()!.getAttribute('aria-pressed')).toBe('false');
     await fireEvent.click(lock()!);
     await fireEvent.click(within(screen.getByRole('menu')).getByText('The whole record'));
@@ -247,7 +263,7 @@ describe("the bottom bar's turntable and lock", () => {
     // held: a click says for how long, and offers no menu
     await fireEvent.click(lock()!);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(tools()!.textContent).toMatch(/Until the record ends/);
+    expect(document.querySelector('.nib-bar-lock-host')!.textContent).toMatch(/Until the record ends/);
   });
 
   it('shows a lock put on elsewhere (the sidebar, the pop-up) as held too', async () => {
