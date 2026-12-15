@@ -1,7 +1,8 @@
 // Where the player is (Tune the room → Player), kept as the setting says:
 //  - the Nibify sidebar (as before): Spotify's bottom bar hidden, the sidebar over Spotify's right panel (panel.ts)
-//  - Spotify's bottom bar: the bar shows (body.nib-bar), nibify's record turns in place of its album art, the 2D/3D
+//  - original Spotify: the bar shows (body.nib-bar), nibify's record turns in place of its album art, the 2D/3D
 //    switch and ⚙ sit in the top bar, and the right panel is Spotify's own
+//  - modified Spotify (#13): as original, with Spotify's Now Playing panel made nibify's (body.nib-modified)
 import { mount, unmount } from 'svelte';
 import { settings } from './lib/settings.svelte';
 import BarRecord from './parts/BarRecord.svelte';
@@ -21,8 +22,9 @@ export interface PlayerModeOptions {
   everyMs?: number;
 }
 
-function startBar(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
+function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): Unsubscribe {
   document.body.classList.add('nib-bar');
+  document.body.classList.toggle('nib-modified', modified);
   const parts = [
     { Part: BarRecord, cls: 'nib-bar-record-host', find: coverSpot, first: false },
   ].map(({ Part, cls, find, first }) => {
@@ -37,14 +39,14 @@ function startBar(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   });
   return () => {
     parts.forEach((stop) => stop());
-    document.body.classList.remove('nib-bar');
+    document.body.classList.remove('nib-bar', 'nib-modified');
   };
 }
 
 export function startPlayerMode(spotify: SpotifyAdapter, { sidebar, openPanel, everyMs = 500 }: PlayerModeOptions): Unsubscribe {
   return $effect.root(() => {
     $effect(() =>
-      settings.player === 'bar' ? startBar(spotify, everyMs) : keepInRightPanel(sidebar, { open: openPanel, everyMs }),
+      settings.player === 'nibify' ? keepInRightPanel(sidebar, { open: openPanel, everyMs }) : startBar(spotify, everyMs, settings.player === 'modified'),
     );
   });
 }

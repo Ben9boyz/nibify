@@ -37,12 +37,12 @@ describe('the Player setting', () => {
   let stop = () => {};
   beforeEach(() => {
     localStorage.clear();
-    setPlayer('sidebar');
+    setPlayer('nibify');
     spotifyPage();
   });
   afterEach(() => {
     stop();
-    setPlayer('sidebar');
+    setPlayer('nibify');
   });
 
   function begin() {
@@ -55,34 +55,89 @@ describe('the Player setting', () => {
     return { spotify, sidebar, open };
   }
 
-  it('is the sidebar by default: the bar stays hidden and the sidebar keeps its panel open', () => {
-    expect(loadSettings().player).toBe('sidebar');
+  it('is nibify by default: the bar stays hidden and the sidebar keeps its panel open', () => {
+    expect(loadSettings().player).toBe('nibify');
     const { sidebar } = begin();
     expect(document.body.classList.contains('nib-bar')).toBe(false);
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
     expect(document.querySelector('.nib-bar-record')).toBeNull();
   });
 
-  it("Spotify's bottom bar: the bar shows, the record turns in its album art's place, and nibify's tools sit in it", () => {
+  it("original Spotify: the bar shows, the record turns in its album art's place, and nibify's tools sit in it", () => {
     const { sidebar } = begin();
-    setPlayer('bar');
+    setPlayer('original');
     flushSync();
     expect(document.body.classList.contains('nib-bar')).toBe(true);
+    expect(document.body.classList.contains('nib-modified')).toBe(false);
     expect(sidebar.isConnected).toBe(false); // Spotify's own right panel
     const record = document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record');
     expect(record?.querySelector('.vinyl.on')).toBeTruthy(); // turning
     expect(record?.querySelector('.jacket')).toBeTruthy(); // in its sleeve, the album art in front
-    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('bar');
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('original');
+  });
+
+  it('modified Spotify: the bar and the record as in original, and the body marked for the modified panel', () => {
+    const { sidebar } = begin();
+    setPlayer('modified');
+    flushSync();
+    expect(document.body.classList.contains('nib-bar')).toBe(true);
+    expect(document.body.classList.contains('nib-modified')).toBe(true);
+    expect(sidebar.isConnected).toBe(false);
+    expect(document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record .vinyl.on')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('modified');
+  });
+
+  const MODES = ['nibify', 'modified', 'original'] as const;
+  for (const from of MODES)
+    for (const to of MODES)
+      if (from !== to)
+        it(`switching from ${from} to ${to} leaves nothing of ${from} behind`, () => {
+          setPlayer(from);
+          const { sidebar } = begin();
+          setPlayer(to);
+          flushSync();
+          expect(document.body.classList.contains('nib-bar')).toBe(to !== 'nibify');
+          expect(document.body.classList.contains('nib-modified')).toBe(to === 'modified');
+          expect(document.querySelectorAll('.nib-bar-record')).toHaveLength(to === 'nibify' ? 0 : 1);
+          expect(sidebar.isConnected).toBe(to === 'nibify');
+        });
+
+  it('stopping leaves nothing behind', () => {
+    setPlayer('modified');
+    begin();
+    stop();
+    stop = () => {};
+    expect(document.body.classList.contains('nib-bar')).toBe(false);
+    expect(document.body.classList.contains('nib-modified')).toBe(false);
+    expect(document.querySelector('.nib-bar-record')).toBeNull();
   });
 
   it('and back to the sidebar', () => {
     const { sidebar } = begin();
-    setPlayer('bar');
+    setPlayer('original');
     flushSync();
-    setPlayer('sidebar');
+    setPlayer('nibify');
     flushSync();
     expect(document.body.classList.contains('nib-bar')).toBe(false);
     expect(document.querySelector('.nib-bar-record')).toBeNull();
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
+  });
+});
+
+describe('the stored Player setting', () => {
+  const stored = (player: unknown) => {
+    localStorage.setItem('nibify:settings', JSON.stringify({ player }));
+    return loadSettings().player;
+  };
+  it('carries the old two values over: sidebar is nibify, bar is original Spotify', () => {
+    expect(stored('sidebar')).toBe('nibify');
+    expect(stored('bar')).toBe('original');
+  });
+  it('keeps the three choices, and anything else is nibify', () => {
+    expect(stored('nibify')).toBe('nibify');
+    expect(stored('modified')).toBe('modified');
+    expect(stored('original')).toBe('original');
+    expect(stored('elsewhere')).toBe('nibify');
+    expect(stored(undefined)).toBe('nibify');
   });
 });

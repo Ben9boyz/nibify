@@ -1,6 +1,6 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
 // and whether it's held light or dark, the accent (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
-// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it; how an album opens in 2D, how many
+// is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it and Spotify's panel, modified or not; how an album opens in 2D, how many
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 import type { View } from '../home';
@@ -15,7 +15,12 @@ export type RoomScheme = 'auto' | 'light' | 'dark';
 export type Look = 'album' | 'spotify' | 'custom';
 const HEX = /^#[0-9a-f]{6}$/i;
 const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
-export type PlayerPlace = 'sidebar' | 'bar';
+/** the player (#13): nibify's sidebar; Spotify's own Now Playing panel made nibify's ('modified'); or Spotify's own,
+ *  as it is ('original'). Both Spotify ones use Spotify's bottom bar, with nibify's record in it. */
+export type PlayerPlace = 'nibify' | 'modified' | 'original';
+export const PLAYER_PLACES: readonly PlayerPlace[] = ['nibify', 'modified', 'original'];
+/** the stored Player, the two it had before (#14) carried over: the sidebar is nibify, the bar original Spotify */
+const playerOf = (v: unknown): PlayerPlace => (v === 'bar' ? 'original' : (PLAYER_PLACES.find((p) => p === v) ?? 'nibify'));
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
@@ -107,7 +112,7 @@ export function loadSettings(): Settings {
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
     scheme,
     view: saved.view === '3d' ? '3d' : '2d',
-    player: saved.player === 'bar' ? 'bar' : 'sidebar',
+    player: playerOf(saved.player),
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
     labels: saved.labels === 'hover' ? 'hover' : 'under',

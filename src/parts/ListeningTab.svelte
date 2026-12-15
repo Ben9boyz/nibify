@@ -23,9 +23,15 @@
     ['both', 'Albums and playlists'],
   ] as const;
   const PLACES = [
-    ['sidebar', 'Nibify sidebar'],
-    ['bar', 'Spotify’s bottom bar'],
+    ['nibify', 'nibify'],
+    ['modified', 'Modified Spotify'],
+    ['original', 'Original Spotify'],
   ] as const;
+  const PLACE_HINTS: Record<PlayerPlace, string> = {
+    nibify: 'Nibify’s sidebar: the record, the queue and the lock.',
+    modified: 'Spotify’s bottom bar, with the record turning in it, and Spotify’s Now Playing panel in the room’s colours.',
+    original: 'Spotify’s bottom bar, with the record turning in it, and Spotify’s right panel as Spotify has it.',
+  };
 </script>
 
 <section>
@@ -46,5 +52,5 @@
 
 <section>
   <h4>Player</h4>
-  <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={settings.player === 'bar' ? 'Spotify’s own bottom bar, with the record turning in it, and Spotify’s right panel beside.' : 'Nibify’s sidebar: the record, the queue and the lock.'} />
+  <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
 </section>
