@@ -1,10 +1,11 @@
 <!--
   Settings → Listening: how Spotify opens, Free or Intentional (#7), and, in Intentional, how a lock is asked and what
-  it does; and where the player is.
+  it does; where the player is; and the library on the left (#15).
 -->
 <script lang="ts">
-  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
+  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace, setLibrary } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
+  import Switch from './Switch.svelte';
 
   const MODES = [
     ['free', 'Free'],
@@ -53,4 +54,9 @@
 <section>
   <h4>Player</h4>
   <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
+</section>
+
+<section>
+  <h4>Library</h4>
+  <Switch label="Library on the left" hint="Spotify’s library beside the 2D and 3D views: your playlists one click away." on={settings.library} onflip={setLibrary} />
 </section>

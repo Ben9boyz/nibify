@@ -21,6 +21,7 @@ import { settings, setView } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { startPlayerMode } from './playerMode.svelte';
 import { startLite } from './lib/lite.svelte';
+import { startLibrary } from './library.svelte';
 import { startSettingsButton } from './settingsButton';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
 
@@ -58,6 +59,8 @@ whenReady(() => {
   part('room', () => startRoom(spotify));
   // Lite mode, for slow computers (#16): no blur outside full screen
   part('Lite mode', () => startLite());
+  // Spotify's library on the left, iTunes-style, when Settings says so (#15)
+  part('library', () => startLibrary(spotify));
   // the 2D view's album cards: tilted, the playing one marked (#8); looked at again as the song changes
   const playingUris = () => {
     const now = spotify.nowPlaying();

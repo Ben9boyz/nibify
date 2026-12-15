@@ -73,6 +73,8 @@ export interface Settings {
   lockPlaylists: boolean;
   /** Lite mode (#16), for slow computers: no blur outside full screen, and albums open straight to Spotify's page */
   lite: boolean;
+  /** Spotify's library on the left, iTunes-style (#15) */
+  library: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -129,6 +131,7 @@ export function loadSettings(): Settings {
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
     lite: saved.lite === true,
+    library: saved.library === true,
   };
 }
 
@@ -228,3 +231,7 @@ export function setLite(lite: boolean): void {
 /** how an album opens now: as "An album opens" says, or Spotify's page straight away in Lite mode (#16), which leaves
  *  the setting as it is for when Lite mode is off */
 export const albumOpensNow = (): AlbumOpens | 'page' => (settings.lite ? 'page' : settings.albumOpens);
+export function setLibrary(library: boolean): void {
+  settings.library = library;
+  save();
+}

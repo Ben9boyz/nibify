@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 3;
+const REPORT_BUILD = 4;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -77,6 +77,10 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   const head = [
     `nibify whole report ${REPORT_BUILD} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
     `body ${document.body.className}`,
+    `columns ${(() => {
+      const top = document.querySelector('.Root__top-container');
+      return top ? getComputedStyle(top).gridTemplateColumns : '(no .Root__top-container)';
+    })()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {
@@ -86,6 +90,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   }
   // (Spotify's own Now playing panel lies deep: what's in it, even while the sidebar hides it)
   at("Spotify's right panel (and the sidebar)", '.Root__right-sidebar', 20);
+  // (Spotify's library on the left, #15: shown or not)
+  at('the library', '#Desktop_LeftSidebar_Id, .Root__nav-bar', 18);
   at('the top bar', '.Root__top-bar, .main-globalNav-searchSection', 6);
   at('the page', '.Root__main-view', 14);
   at('the bottom bar', ".Root__now-playing-bar, footer[data-testid='now-playing-bar']", 14);

@@ -283,13 +283,23 @@ body.nibify:not(.nib-bar) footer[data-testid="now-playing-bar"] {
   display: none !important;
 }
 
-/* Spotify's left library: gone. Browsing happens in the 2D and 3D views. */
-body.nibify #Desktop_LeftSidebar_Id,
-body.nibify .Root__nav-bar {
+/* Spotify's left library: gone, unless Settings → Library on the left (#15, src/library.svelte.ts). Browsing happens in the
+   2D and 3D views. */
+body.nibify:not(.nib-library) #Desktop_LeftSidebar_Id,
+body.nibify:not(.nib-library) .Root__nav-bar {
   display: none !important;
 }
-body.nibify .Root__top-container {
+body.nibify:not(.nib-library) .Root__top-container {
   grid-template-columns: 0px minmax(0, 1fr) auto !important;
+}
+/* shown, in 2D and 3D alike: over spotify-reimagined's own hiding (body.cds-hide-sidebar, its setting left alone) by
+   being more particular; its column as wide as Spotify makes the library */
+body.nibify.nib-library .Root__nav-bar,
+body.nibify.nib-library #Desktop_LeftSidebar_Id {
+  display: flex !important;
+}
+body.nibify.nib-library .Root__top-container {
+  grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
 
 /* The right panel: the Nibify sidebar lies over Spotify's Now Playing panel, which stays mounted
