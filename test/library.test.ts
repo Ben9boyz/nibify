@@ -294,12 +294,16 @@ describe("Spotify's library, searched and flat", () => {
     expect(shown('.spotify-list')).toBe(true);
   });
 
-  it("Spotify's own Liked Songs leaves its list (nibify's head has it), in grid or list view, found by its address", () => {
+  it("Spotify's own Liked Songs and Your Episodes leave its list, in grid or list view, found by address or play button", () => {
     document.querySelector('.spotify-list ul')!.innerHTML = `
       <li class="liked-grid"><div aria-labelledby="card-title-spotify:collection:tracks-0"></div></li>
       <li class="liked-list"><div role="row"><p id="listrow-title-spotify:collection:tracks">Liked Songs</p></div></li>
+      <li class="liked-play"><button aria-label="Play Liked Songs"></button></li>
+      <li class="episodes-grid"><div aria-labelledby="card-title-spotify:collection:your-episodes-0"></div></li>
+      <li class="episodes-play"><button aria-label="Play Your Episodes"></button></li>
       <li class="other"><div aria-labelledby="card-title-spotify:playlist:abc-1"></div></li>`;
     begin();
+    for (const c of ['.liked-play', '.episodes-grid', '.episodes-play']) expect(shown(c)).toBe(false);
     expect(shown('.liked-grid')).toBe(false);
     expect(shown('.liked-list')).toBe(false);
     expect(shown('.other')).toBe(true);
