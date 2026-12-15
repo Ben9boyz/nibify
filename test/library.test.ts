@@ -1,5 +1,5 @@
 // #15: Spotify's library on the left again, behind a switch, iTunes-style. Off, it looks exactly like today.
-import { loadSettings, setFolders, setLibrary, setLikedSongs } from '../src/lib/settings.svelte';
+import { loadSettings, setAutoCollapse, setFolders, setLibrary, setLikedSongs } from '../src/lib/settings.svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync } from 'svelte';
@@ -66,6 +66,7 @@ const LIBRARY: LibraryNode[] = [pl('Rain'), { kind: 'folder', uri: 'spotify:user
 describe("the library's head", () => {
   afterEach(() => {
     setLikedSongs(true);
+    setAutoCollapse(false);
     sessionStorage.clear();
   });
   const head = (start = '/accueil') => {
@@ -107,15 +108,33 @@ describe("the library's head", () => {
     window.removeEventListener('nibify:accueil-open', told);
   });
 
-  it("Albums also collapses Spotify's library (the 2D view shows them); Artists leaves it open", async () => {
+  const collapseButton = () => {
     document.body.insertAdjacentHTML('beforeend', `<header class="main-yourLibraryX-header"><button aria-label="Collapse Your Library"></button></header>`);
     const collapse = vi.fn();
     document.querySelector('[aria-label="Collapse Your Library"]')!.addEventListener('click', collapse);
+    return collapse;
+  };
+
+  it("with the collapse switch off (at first), Albums and Artists leave Spotify's library open", async () => {
+    const collapse = collapseButton();
     head('/cd-shelf');
+    await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    expect(collapse).not.toHaveBeenCalled();
+    document.querySelector('.main-yourLibraryX-header')!.remove();
+  });
+
+  it("with the collapse switch on, Albums and Artists each collapse Spotify's library; Liked Songs leaves it open", async () => {
+    setAutoCollapse(true);
+    const collapse = collapseButton();
+    const spotify = head('/cd-shelf');
+    await fireEvent.click(screen.getByRole('button', { name: 'Liked Songs' }));
     expect(collapse).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
     expect(collapse).toHaveBeenCalledOnce();
+    await fireEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    expect(collapse).toHaveBeenCalledTimes(2);
+    expect(spotify.location()).toBe('/collection/artists');
     document.querySelector('.main-yourLibraryX-header')!.remove();
   });
 
@@ -175,6 +194,17 @@ describe('the Folders switch', () => {
     setFolders(false);
     expect(saved().folders).toBe(false);
     expect(loadSettings().folders).toBe(false);
+  });
+});
+
+describe('the collapse switch', () => {
+  afterEach(() => setAutoCollapse(false));
+  it('is off at first, and kept between restarts', () => {
+    localStorage.clear();
+    expect(loadSettings().autoCollapse).toBe(false);
+    setAutoCollapse(true);
+    expect(saved().autoCollapse).toBe(true);
+    expect(loadSettings().autoCollapse).toBe(true);
   });
 });
 

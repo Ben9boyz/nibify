@@ -81,6 +81,8 @@ export interface Settings {
   likedSongs: boolean;
   /** the library's folders, as Spotify has them; off, one flat list by name (#20) */
   folders: boolean;
+  /** opening Albums or Artists from the library's head collapses Spotify's library; off, it stays open (the owner's ask) */
+  autoCollapse: boolean;
   /** the deck's tilt mode: follow the mouse, or stay static */
   tiltMode: TiltMode;
   /** the sleeve sits in front of the turntable by default */
@@ -144,6 +146,7 @@ export function loadSettings(): Settings {
     library: saved.library === true,
     likedSongs: saved.likedSongs !== false,
     folders: saved.folders !== false,
+    autoCollapse: saved.autoCollapse === true,
     tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
     sleeveFront: saved.sleeveFront !== false,
   };
@@ -258,6 +261,10 @@ export function setLikedSongs(likedSongs: boolean): void {
 }
 export function setFolders(folders: boolean): void {
   settings.folders = folders;
+  save();
+}
+export function setAutoCollapse(autoCollapse: boolean): void {
+  settings.autoCollapse = autoCollapse;
   save();
 }
 export function setTiltMode(tiltMode: TiltMode): void {

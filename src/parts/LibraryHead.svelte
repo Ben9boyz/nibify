@@ -11,11 +11,19 @@
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
-  /** Albums opens the 2D view, which shows them, so the library steps aside: Spotify's own (hidden) Collapse button is
-   *  pressed (the owner's ask); its Open Your Library brings it back */
+  /** with the collapse switch on, the library steps aside for Albums and Artists: Spotify's own (hidden) Collapse button
+   *  is pressed (the owner's ask); its Open Your Library brings it back */
+  const collapse = () => {
+    if (!settings.autoCollapse) return;
+    document.querySelector<HTMLButtonElement>(".main-yourLibraryX-header button[aria-label='Collapse Your Library']")?.click();
+  };
   const albums = () => {
     openTwoDOn(spotify, 'albums');
-    document.querySelector<HTMLButtonElement>(".main-yourLibraryX-header button[aria-label='Collapse Your Library']")?.click();
+    collapse();
+  };
+  const artists = () => {
+    spotify.navigate('/collection/artists');
+    collapse();
   };
 </script>
 
@@ -24,7 +32,7 @@
     <button type="button" class="row" title="Liked Songs" onclick={() => spotify.navigate('/collection/tracks')}><span class="ic liked" aria-hidden="true"><Icon name="hearted" size={16} /></span><span class="label">Liked Songs</span></button>
   {/if}
   <button type="button" class="row" title="Albums" onclick={albums}><span class="ic" aria-hidden="true"><Icon name="cdic" size={16} /></span><span class="label">Albums</span></button>
-  <button type="button" class="row" title="Artists" onclick={() => spotify.navigate('/collection/artists')}><span class="ic" aria-hidden="true"><Icon name="person" size={16} /></span><span class="label">Artists</span></button>
+  <button type="button" class="row" title="Artists" onclick={artists}><span class="ic" aria-hidden="true"><Icon name="person" size={16} /></span><span class="label">Artists</span></button>
 </nav>
 <h2 class="nib-playlists-head">Playlists</h2>
 

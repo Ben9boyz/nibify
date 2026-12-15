@@ -3,7 +3,7 @@
   it does; where the player is; and the library on the left (#15).
 -->
 <script lang="ts">
-  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace, setLibrary, setLikedSongs, setFolders } from '../lib/settings.svelte';
+  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace, setLibrary, setLikedSongs, setFolders, setAutoCollapse } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
@@ -62,5 +62,6 @@
   {#if settings.library}
     <Switch label="Liked Songs" hint="Its row at the top of the library." on={settings.likedSongs} onflip={setLikedSongs} />
     <Switch label="Folders" hint={settings.folders ? 'Folders open and close, as in Spotify.' : 'Every playlist in one list, by its own name.'} on={settings.folders} onflip={setFolders} />
+    <Switch label="Collapse for Albums and Artists" hint={settings.autoCollapse ? 'Opening Albums or Artists folds the library away. Spotify’s Open Your Library brings it back.' : 'The library stays open when you open Albums or Artists.'} on={settings.autoCollapse} onflip={setAutoCollapse} />
   {/if}
 </section>
