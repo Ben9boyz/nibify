@@ -5,9 +5,10 @@
 -->
 <script lang="ts">
   import { SPOTIFY_BLACK, SPOTIFY_GREEN, setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
-  import { setCoverGlow, setLook, settings, type Look } from '../lib/settings.svelte';
+  import { setCoverGlow, setLite, setLook, settings, type Look } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import RecordLook from './RecordLook.svelte';
+  import Switch from './Switch.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
   let { cover = null }: { cover?: string | null } = $props();
@@ -92,6 +93,11 @@
 <section>
   <h4>Record and player</h4>
   <RecordLook {cover} />
+</section>
+
+<section>
+  <h4>Speed</h4>
+  <Switch label="Lite mode" hint="For a slow computer: no blur except in full screen, and albums open straight to Spotify’s page. 3D has its own switch." on={settings.lite} onflip={setLite} />
 </section>
 
 <style>

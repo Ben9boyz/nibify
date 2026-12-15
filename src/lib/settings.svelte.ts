@@ -71,6 +71,8 @@ export interface Settings {
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
   lockPlaylists: boolean;
+  /** Lite mode (#16), for slow computers: no blur outside full screen, and albums open straight to Spotify's page */
+  lite: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -126,6 +128,7 @@ export function loadSettings(): Settings {
     coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
+    lite: saved.lite === true,
   };
 }
 
@@ -218,3 +221,10 @@ export function setLockPlaylists(lockPlaylists: boolean): void {
   settings.lockPlaylists = lockPlaylists;
   save();
 }
+export function setLite(lite: boolean): void {
+  settings.lite = lite;
+  save();
+}
+/** how an album opens now: as "An album opens" says, or Spotify's page straight away in Lite mode (#16), which leaves
+ *  the setting as it is for when Lite mode is off */
+export const albumOpensNow = (): AlbumOpens | 'page' => (settings.lite ? 'page' : settings.albumOpens);

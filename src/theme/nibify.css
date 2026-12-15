@@ -1219,3 +1219,13 @@ body.nibify img[src*="equaliser-animated"] {
 @media (prefers-reduced-motion: reduce) {
   body.nibify img[src*="equaliser-animated"] { animation: none; }
 }
+
+/* Lite mode (#16, src/lib/lite.svelte.ts), for slow computers: no backdrop-filter anywhere, Spotify's own included,
+   except nibify's full screen (#nibify-full) and the 3D shelf (spotify-reimagined's cds-*, which has its own switch).
+   nibify's parts keep filter blur only in full screen (test/lite.test.ts). */
+body.nibify.nib-lite *:not(#nibify-full, #nibify-full *, [class*='cds-'], [class*='cds-'] *),
+body.nibify.nib-lite *:not(#nibify-full *, [class*='cds-'] *)::before,
+body.nibify.nib-lite *:not(#nibify-full *, [class*='cds-'] *)::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
