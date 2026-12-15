@@ -23,7 +23,7 @@
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
-  import { lockReport, lockableNow, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
+  import { lockMenu, lockReport, lockableNow, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
   import type { Device, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -135,15 +135,7 @@
     const anchor = e.currentTarget as HTMLElement;
     if (menu?.anchor === anchor) return void (menu = null);
     if (locked) return void say(heldText(locks.lock!, locks.now));
-    const lockIt = (choice: 'album' | 'time', mins?: (typeof MINUTES)[number]) => () =>
-      void lockNow(choice, mins).then((ok) => (ok ? player.refresh() : say("Spotify didn't give the album's songs. Try again.")));
-    // (no "No lock" here: the question is what to lock, nibify-old's fix)
-    menu = {
-      title: 'Lock this record',
-      anchor,
-      empty: settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.',
-      entries: fromAlbum ? [{ label: 'The whole record', icon: 'lock', run: lockIt('album') }, ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) }))] : [],
-    };
+    menu = { ...lockMenu(fromAlbum, { failed: say, locked: () => player.refresh() }), anchor };
   }
   const stepOr = (dir: 'next' | 'previous') => act(() => lockedStep(dir) || (dir === 'next' ? spotify.next() : spotify.previous()));
 

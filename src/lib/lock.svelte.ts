@@ -7,10 +7,11 @@
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { roomReport } from './room.svelte';
-import { DEFAULTS, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
+import { DEFAULTS, MINUTES, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
+import type { MenuEntry } from '../parts/Menu.svelte';
 import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 // What can be locked: an album, and a playlist too when Settings → Listening says so (a playlist's lock is a "CD":
@@ -184,6 +185,25 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   const uri = lockableNow(now);
   if (!t || !uri) return false;
   return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
+}
+
+/** The lock's menu, as the sidebar's lock chip and the bottom bar's lock (#17) open it: the record playing, whole or for
+ *  a while (no "No lock": the question is what to lock, nibify-old's fix); while the lock is asked after it starts,
+ *  titled with the question and ending in Not now. `failed` hears what to say when Spotify gives no songs. */
+export function lockMenu(fromAlbum: boolean, { asking = false, failed, locked = () => {} }: { asking?: boolean; failed: (text: string) => void; locked?: () => void }): { title: string; empty: string; entries: MenuEntry[] } {
+  const lockIt = (choice: 'album' | 'time', mins?: Minutes) => () => void lockNow(choice, mins).then((ok) => (ok ? locked() : failed("Spotify didn't give the album's songs. Try again.")));
+  const ask = asking ? locks.ask : null;
+  return {
+    title: ask ? `Lock ${ask.name}?` : 'Lock this record',
+    empty: settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.',
+    entries: fromAlbum
+      ? [
+          { label: ask?.source === 'playlist' ? 'The whole playlist' : 'The whole record', icon: 'lock', run: lockIt('album') },
+          ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) })),
+          ...(ask ? [{ label: 'Not now', separated: true, run: notNow }] : []),
+        ]
+      : [],
+  };
 }
 
 /** what the extension does once a lock is on (it opens the full-screen player, as Tune the room says) */

@@ -6,9 +6,8 @@
 -->
 <script lang="ts">
   import { openFullScreen } from '../lib/fullscreen';
-  import { heldText, isOn, MINUTES } from '../lib/lock';
-  import { lockableNow, locks, lockNow, notNow } from '../lib/lock.svelte';
-  import { settings } from '../lib/settings.svelte';
+  import { heldText, isOn } from '../lib/lock';
+  import { lockableNow, lockMenu, locks } from '../lib/lock.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -32,21 +31,7 @@
   function openLock(): void {
     if (menu) return void (menu = null);
     if (locked) return say(heldText(locks.lock!, locks.now));
-    const lockIt = (choice: 'album' | 'time', mins?: (typeof MINUTES)[number]) => () =>
-      void lockNow(choice, mins).then((ok) => !ok && say("Spotify didn't give the album's songs. Try again."));
-    const fromAlbum = !!lockableNow(spotify.nowPlaying());
-    const whole = locks.ask?.source === 'playlist' ? 'The whole playlist' : 'The whole record';
-    menu = {
-      title: asking ? `Lock ${locks.ask!.name}?` : 'Lock this record',
-      empty: settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.',
-      entries: fromAlbum
-        ? [
-            { label: whole, icon: 'lock', run: lockIt('album') },
-            ...MINUTES.map((m, i) => ({ label: `For ${m} min`, separated: i === 0, run: lockIt('time', m) })),
-            ...(asking ? [{ label: 'Not now', separated: true, run: notNow }] : []),
-          ]
-        : [],
-    };
+    menu = lockMenu(!!lockableNow(spotify.nowPlaying()), { asking, failed: say });
   }
   const lockLabel = $derived(locked ? `Locked. ${heldText(locks.lock!, locks.now)}` : asking ? `Lock ${locks.ask!.name}?` : 'Lock this record');
 </script>
