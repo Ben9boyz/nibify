@@ -1,6 +1,6 @@
 <!--
   The top of Spotify's library on the left, iTunes-style (#15): Liked Songs (with its own switch), Albums (the 2D view's
-  My albums) and Artists (Spotify's own artists). Spotify's own header follows, read as Playlists, with its Create,
+  My albums) and Artists (Spotify's own artists), then a Playlists header (the owner's ask). Spotify's own header follows, with its Create,
   then its search and its sort and view picker (nibify.css), then nibify's own list (LibraryView.svelte).
 -->
 <script lang="ts">
@@ -26,6 +26,7 @@
   <button type="button" class="row" title="Albums" onclick={albums}><span class="ic" aria-hidden="true"><Icon name="cdic" size={16} /></span><span class="label">Albums</span></button>
   <button type="button" class="row" title="Artists" onclick={() => spotify.navigate('/collection/artists')}><span class="ic" aria-hidden="true"><Icon name="person" size={16} /></span><span class="label">Artists</span></button>
 </nav>
+<h2 class="nib-playlists-head">Playlists</h2>
 
 <style>
   .nib-library-head {
@@ -67,7 +68,42 @@
   .ic.liked {
     color: var(--nib-brass);
   }
+  /* the Playlists header: a quiet section title, a hairline running out after it, where the head's own line was */
+  .nib-library-head {
+    border-bottom-color: transparent;
+  }
+  .nib-playlists-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    padding: 6px 16px 8px;
+    color: var(--nib-muted);
+    font: 800 11px/1 'Manrope', sans-serif;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .nib-playlists-head::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--nib-brass);
+  }
+  .nib-playlists-head::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--nib-line);
+  }
   /* Spotify's library collapsed: icons only */
+  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .nib-playlists-head {
+    display: none;
+  }
+  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .nib-library-head {
+    border-bottom-color: var(--nib-line);
+  }
   :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .nib-library-head {
     margin: 8px 4px 0;
   }

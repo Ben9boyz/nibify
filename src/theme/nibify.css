@@ -510,12 +510,17 @@ body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader input.
   min-width: 0 !important;
   max-width: none !important;
   height: 32px !important;
+  box-sizing: border-box !important;
   opacity: 1 !important;
   visibility: visible !important;
   transform: none !important;
   padding: 0 10px 0 32px !important;
   padding-left: 32px !important;
   font: 500 13px 'Manrope', sans-serif;
+}
+/* (the window resized: the bar gives way, the sort and view picker keeps its size) */
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton):not(#nibify-none) {
+  flex: none;
 }
 body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader .x-filterBox-expandButton:not(#nibify-none) {
   position: absolute !important;

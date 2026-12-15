@@ -118,6 +118,15 @@ describe("the library's head", () => {
     document.querySelector('.main-yourLibraryX-header')!.remove();
   });
 
+  it('ends in a Playlists header over Spotify\'s search and the list, gone while the library is collapsed (the owner\'s ask)', () => {
+    head();
+    const h = screen.getByRole('heading', { name: 'Playlists' });
+    // (under the Albums and Artists rows, not among them)
+    expect(h.closest('nav')).toBeNull();
+    expect(h.previousElementSibling?.matches('nav.nib-library-head')).toBe(true);
+    expect(h.classList.contains('nib-playlists-head')).toBe(true);
+  });
+
   it("has no search or Create of its own: Spotify's are used", () => {
     head();
     expect(screen.queryByRole('searchbox')).toBeNull();
@@ -654,6 +663,11 @@ describe("Spotify's library, searched and flat", () => {
     for (const want of [/opacity:\s*1/, /visibility:\s*visible/, /padding-left:\s*32px/]) expect(bar.body).toMatch(want);
     const glass = own.find((r) => r.sel.includes('.x-filterBox-expandButton') && /pointer-events:\s*none/.test(r.body))!;
     for (const want of [/position:\s*absolute/, /background:\s*none/, /border:\s*0/]) expect(glass.body).toMatch(want);
+    // (the window resized: the bar gives way, never pushes the picker out; the owner's ask)
+    expect(box.body).toMatch(/min-width:\s*0/);
+    expect(bar.body).toMatch(/box-sizing:\s*border-box/);
+    expect(bar.body).toMatch(/min-width:\s*0/);
+    expect(own.some((r) => r.sel.includes('.main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton)') && /flex:\s*none/.test(r.body))).toBe(true);
     // (what holds the box grows too, so the bar fills the row up to the sort and view picker)
     expect(own.some((r) => r.sel.includes(':has(> .x-filterBox-filterInputContainer)') && /flex:\s*1/.test(r.body))).toBe(true);
   });
