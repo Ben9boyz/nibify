@@ -368,6 +368,22 @@ body.nibify.nib-library .main-yourLibraryX-collapseButton :is(button, h2) {
   white-space: nowrap;
   color: var(--nib-ink) !important;
 }
+/* collapsed (pressing Albums does it, src/parts/LibraryHead.svelte; Spotify's Open Your Library undoes it): Spotify's
+   own collapsed header, Open Your Library over Create, in the narrow column (Report 7: ours put it over Create) */
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed:not(#nibify-none) {
+  position: static !important;
+  height: auto;
+  pointer-events: auto;
+}
+body.nibify.nib-library .main-yourLibraryX-headerIsCollapsed .main-yourLibraryX-headerContent:not(#nibify-none) {
+  height: auto;
+  padding: 8px 0 !important;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+body.nibify.nib-library .main-yourLibraryX-headerIsCollapsed .main-yourLibraryX-collapseButton:not(#nibify-none) {
+  max-width: none;
+}
 /* the folder's name gives way to the search while it is open */
 body.nibify.nib-library .main-yourLibraryX-entryPoints:has(.x-filterBox-filterInput:focus, .x-filterBox-filterInput:not(:placeholder-shown)) .main-yourLibraryX-collapseButton {
   visibility: hidden;
@@ -466,8 +482,10 @@ body.nibify.nib-library .main-yourLibraryX-libraryRootlist li:has(
 ):not(#nibify-none) {
   display: none !important;
 }
-/* Folders off (#20): nibify's flat list (src/parts/LibraryFlat.svelte) under Spotify's search, in place of its list */
-body.nibify.nib-library.nib-library-flat .main-yourLibraryX-rootListHeader ~ :not(.nib-library-flat-host):not(#nibify-none) {
+/* nibify's own list (src/parts/LibraryView.svelte) under Spotify's search, in place of Spotify's, in every view; its
+   folders open there with its own Back, so Spotify's Go back and folder name (after its Collapse) go too */
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader ~ :not(.nib-library-view-host):not(#nibify-none),
+body.nibify.nib-library.nib-library-own .main-yourLibraryX-header:not(.main-yourLibraryX-headerIsCollapsed) .main-yourLibraryX-collapseButton > :not(:first-child):not(#nibify-none) {
   display: none !important;
 }
 

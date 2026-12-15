@@ -3,11 +3,13 @@
 // of it (Liked Songs, Albums, Artists, the Playlists header with search and Create: parts/LibraryHead.svelte), kept
 // there as React redraws the library; Spotify's filter chips hidden (nibify.css) and its list held to playlists; its
 // header (read as Playlists, with its Create), search and sort and view picker kept, in the room's colours. With
-// Folders off (#20), nibify's flat list in place of Spotify's. Off, it's as before.
+// nibify's own list in place of Spotify's (parts/LibraryView.svelte), in whichever view Spotify's picker is set to, its
+// folders opening in it, or flat with Folders off (#20). Off, it's as before.
 import { mount, unmount } from 'svelte';
 import { settings } from './lib/settings.svelte';
-import LibraryFlat from './parts/LibraryFlat.svelte';
+import { libraryView, type LibraryView as View } from './lib/libraryTree';
 import LibraryHead from './parts/LibraryHead.svelte';
+import LibraryView from './parts/LibraryView.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepAfter, keepInside } from './spotify/keep';
 
@@ -47,28 +49,56 @@ function startHead(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   };
 }
 
-/** Folders off (#20): nibify's flat list under Spotify's search, in place of its list (body.nib-library-flat). */
-function startFlat(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
-  document.body.classList.add('nib-library-flat');
+type Shown = View & { collapsed: boolean };
+
+/** nibify's own list under Spotify's search, in place of Spotify's (body.nib-library-own) */
+function startView(spotify: SpotifyAdapter, view: Shown, everyMs: number): Unsubscribe {
+  document.body.classList.add('nib-library-own');
   const host = document.createElement('div');
-  host.className = 'nib-library-flat-host';
-  const app = mount(LibraryFlat, { target: host, props: { spotify } });
+  host.className = 'nib-library-view-host';
+  const app = mount(LibraryView, { target: host, props: { spotify, view } });
   const stop = keepAfter(host, () => document.querySelector('.main-yourLibraryX-rootListHeader'), { everyMs });
   return () => {
     stop();
     void unmount(app);
-    document.body.classList.remove('nib-library-flat');
+    document.body.classList.remove('nib-library-own');
   };
 }
 
+/** Spotify's sort and view picker: the button by the search whose label ends in "view" ("Creator, Compact grid view") */
+const pickerLabel = () =>
+  [...document.querySelectorAll('.main-yourLibraryX-rootListHeader button[aria-label]')].map((b) => b.getAttribute('aria-label')!).find((l) => /,.*\bview$/i.test(l)) ?? null;
+
+/** Spotify's picker and whether its library is collapsed, read again as they change. Collapsed, Spotify draws no
+ *  picker: the view chosen stays. */
+function watchView(view: Shown, everyMs: number): Unsubscribe {
+  const read = () => {
+    const collapsed = !!document.querySelector('.main-yourLibraryX-headerIsCollapsed');
+    if (collapsed !== view.collapsed) view.collapsed = collapsed;
+    const label = pickerLabel();
+    if (!label) return;
+    const now = libraryView(label);
+    if (now.layout !== view.layout) view.layout = now.layout;
+    if (now.compact !== view.compact) view.compact = now.compact;
+    if (now.sort !== view.sort) view.sort = now.sort;
+  };
+  read();
+  const timer = setInterval(read, everyMs);
+  return () => clearInterval(timer);
+}
+
 export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
+  const view = $state<Shown>({ ...libraryView(null), collapsed: false });
   const stop = $effect.root(() => {
     $effect(() => {
       document.body.classList.toggle('nib-library', settings.library);
       if (settings.library) return startHead(spotify, everyMs);
     });
     $effect(() => {
-      if (settings.library && !settings.folders) return startFlat(spotify, everyMs);
+      if (settings.library) return watchView(view, everyMs);
+    });
+    $effect(() => {
+      if (settings.library) return startView(spotify, view, everyMs);
     });
   });
   return () => {

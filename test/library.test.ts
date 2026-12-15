@@ -106,6 +106,18 @@ describe("the library's head", () => {
     window.removeEventListener('nibify:accueil-open', told);
   });
 
+  it("Albums also collapses Spotify's library (the 2D view shows them); Artists leaves it open", async () => {
+    document.body.insertAdjacentHTML('beforeend', `<header class="main-yourLibraryX-header"><button aria-label="Collapse Your Library"></button></header>`);
+    const collapse = vi.fn();
+    document.querySelector('[aria-label="Collapse Your Library"]')!.addEventListener('click', collapse);
+    head('/cd-shelf');
+    await fireEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    expect(collapse).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    expect(collapse).toHaveBeenCalledOnce();
+    document.querySelector('.main-yourLibraryX-header')!.remove();
+  });
+
   it("has no search or Create of its own: Spotify's are used", () => {
     head();
     expect(screen.queryByRole('searchbox')).toBeNull();
@@ -175,7 +187,7 @@ describe("Spotify's library, made iTunes-style", () => {
         <div class="main-yourLibraryX-libraryItemContainer"><div class="main-yourLibraryX-libraryRootlist">
           <div class="main-yourLibraryX-rootListHeader"><div class="main-yourLibraryX-libraryFilter">
             <div class="x-filterBox-filterInputContainer"><input class="x-filterBox-filterInput"></div>
-            <button class="view" aria-label="Recents, Compact grid view"><span class="e-101111-text">Recents</span><span class="e-101111-button__icon-wrapper"><svg></svg></span></button>
+            <button class="view" aria-label="Recents, List view"><span class="e-101111-text">Recents</span><span class="e-101111-button__icon-wrapper"><svg></svg></span></button>
           </div></div>
           <div class="spotify-list"><ul aria-label="Your Library"><li>a playlist</li></ul></div>
         </div></div>
@@ -209,7 +221,7 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(shown('.Root__nav-bar')).toBe(false);
   });
 
-  it("on, Spotify's chips go; its search, sort and view picker, and Create stay; its list shows playlists only (its own Playlists filter, chosen once)", () => {
+  it("on, Spotify's chips go; its search, sort and view picker, and Create stay; nibify's list takes its list's place (its own Playlists filter still chosen once)", () => {
     setLibrary(true);
     stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
     flushSync();
@@ -221,7 +233,8 @@ describe("Spotify's library, made iTunes-style", () => {
     // (Your Library's own collapse and expand: gone, nibify.css)
     expect(shown('[aria-label="Expand Your Library"]')).toBe(false);
     expect(shown('[aria-label="Collapse Your Library"]')).toBe(false);
-    expect(shown('.spotify-list')).toBe(true);
+    expect(shown('.spotify-list')).toBe(false);
+    expect(shown('.nib-library-view-host')).toBe(true);
     expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
     expect(chip('Podcasts').getAttribute('aria-checked')).toBe('false');
     // (chosen once: not pressed again, which would undo it)
@@ -252,7 +265,7 @@ describe("Spotify's library, made iTunes-style", () => {
   });
 
 
-  it("inside a folder, Spotify's Go back and the folder's name show; its More options goes (Create does the same)", () => {
+  it("inside one of Spotify's folders, its Go back and the folder's name go (nibify's list has its own Back); its More options goes", () => {
     document.querySelector('.main-yourLibraryX-collapseButton')!.insertAdjacentHTML('beforeend', `
       <button class="back" aria-label="Go back"><span class="ic"><svg></svg></span></button>
       <div><button class="folder" aria-label="Mikser"><h2>Mikser</h2></button></div>`);
@@ -261,10 +274,9 @@ describe("Spotify's library, made iTunes-style", () => {
     setLibrary(true);
     stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
     flushSync();
-    expect(shown('button.back')).toBe(true);
-    expect(shown('button.back .ic')).toBe(true);
-    expect(shown('button.folder h2')).toBe(true);
-    expect(getComputedStyle(document.querySelector('button.back')!).pointerEvents).not.toBe('none');
+    expect(shown('button.back')).toBe(false);
+    // (the folder's name: its wrapper goes)
+    expect(getComputedStyle(document.querySelector('button.folder')!.parentElement!).display).toBe('none');
     expect(shown('button.more')).toBe(false);
   });
 
@@ -327,6 +339,101 @@ describe("Spotify's library, made iTunes-style", () => {
     const vars = rules.find((r) => r.sel.includes('body.nibify.nib-library') && /--background-tinted-highlight/.test(r.body));
     expect(vars?.body).toMatch(/--text-base:\s*var\(--nib-ink\)/);
   });
+
+  // nibify's own grid (the owner's ask, Report 8), while Spotify's sort and view picker says grid
+  const GRID_TREE: LibraryNode[] = [
+    { ...pl('Rain'), imageUrl: 'https://i.scdn.co/image/rain' } as LibraryNode,
+    { kind: 'folder', uri: 'spotify:user:me:folder:1', name: 'Moods', pinned: false, items: [{ ...pl('Sunny'), imageUrl: 'https://i.scdn.co/image/sunny' } as LibraryNode, pl('Breeze')] },
+    pl('Dust'),
+  ];
+  const pick = (label: string) => document.querySelector('button.view')!.setAttribute('aria-label', label);
+  const grid = () => screen.queryByRole('list', { name: 'Playlists' });
+  const tiles = () => [...grid()!.querySelectorAll('button.open')].map((b) => b.getAttribute('aria-label'));
+  const beginGrid = (label = 'Recents, Grid view') => {
+    pick(label);
+    setLibrary(true);
+    const spotify = createFakeSpotify({ library: GRID_TREE });
+    stop = startLibrary(spotify, { everyMs: 50 });
+    flushSync();
+    return spotify;
+  };
+
+  it("in every view Spotify's picker offers, nibify's list takes Spotify's list's place under its search, laid out as chosen (Report 7)", async () => {
+    beginGrid('Recents, Default grid view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    expect(document.querySelector('.main-yourLibraryX-rootListHeader')!.nextElementSibling?.classList.contains('nib-library-view-host')).toBe(true);
+    expect(shown('.spotify-list')).toBe(false);
+    expect(document.querySelector('.lib')!.classList.contains('grid')).toBe(true);
+    for (const label of ['Recents, Default list view', 'Recents, Compact list view']) {
+      pick(label);
+      vi.advanceTimersByTime(60);
+      flushSync();
+      expect(document.querySelector('.lib')!.classList.contains('list')).toBe(true);
+      expect(tiles()).toHaveLength(3);
+      expect(shown('.spotify-list')).toBe(false);
+    }
+    // (a compact list: names, no covers)
+    expect(grid()!.querySelector('.cover')).toBeNull();
+    expect(grid()!.querySelector('.name')?.textContent).toBe('Rain');
+  });
+
+  it('folders open in list view too, and Back goes up again', async () => {
+    beginGrid('Recents, Default list view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    await fireEvent.click(within(grid()!).getByRole('button', { name: 'Moods' }));
+    expect(tiles()).toEqual(['Sunny', 'Breeze']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(tiles()).toEqual(['Rain', 'Moods', 'Dust']);
+  });
+
+  it("collapsed (Spotify's own state), covers only, in whichever view", async () => {
+    beginGrid('Recents, Compact list view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    document.querySelector('.main-yourLibraryX-header')!.classList.add('main-yourLibraryX-headerIsCollapsed');
+    // (collapsed, Spotify draws no picker: the view chosen stays)
+    document.querySelector('button.view')!.remove();
+    vi.advanceTimersByTime(60);
+    flushSync();
+    expect(grid()!.querySelectorAll('.cover')).toHaveLength(3);
+    expect(grid()!.querySelector('.name')).toBeNull();
+  });
+
+  it('a playlist opens its page; a folder opens in the grid, and Back goes up again', async () => {
+    const spotify = beginGrid();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    await fireEvent.click(within(grid()!).getByRole('button', { name: 'Rain' }));
+    expect(spotify.location()).toBe('/playlist/rain');
+    await fireEvent.click(within(grid()!).getByRole('button', { name: 'Moods' }));
+    expect(tiles()).toEqual(['Sunny', 'Breeze']);
+    expect(screen.getByRole('heading', { name: 'Moods' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(tiles()).toEqual(['Rain', 'Moods', 'Dust']);
+  });
+
+  it("a folder's tile shows the covers inside it; compact, the tiles show covers only", async () => {
+    beginGrid('Recents, Compact grid view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const moods = within(grid()!).getByRole('button', { name: 'Moods' });
+    expect([...moods.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual(['https://i.scdn.co/image/sunny']);
+    expect(grid()!.querySelector('.name')).toBeNull();
+    pick('Recents, Grid view');
+    vi.advanceTimersByTime(60);
+    flushSync();
+    expect(grid()!.querySelector('.name')?.textContent).toBe('Rain');
+  });
+
+  it("follows Spotify's sort where it can (Alphabetical), and its search looks through every folder", async () => {
+    beginGrid('Alphabetical, Grid view');
+    await vi.waitFor(() => expect(tiles()).toEqual(['Dust', 'Moods', 'Rain']));
+    await fireEvent.input(Object.assign(document.querySelector<HTMLInputElement>('.x-filterBox-filterInput')!, { value: 'sun' }));
+    expect(tiles()).toEqual(['Sunny']);
+  });
+
+  it('with Folders off, every playlist, by name, in grid view as in list view', async () => {
+    setFolders(false);
+    beginGrid();
+    await vi.waitFor(() => expect(tiles()).toEqual(['Breeze', 'Dust', 'Rain', 'Sunny']));
+  });
 });
 
 describe("Spotify's library, searched and flat", () => {
@@ -360,14 +467,14 @@ describe("Spotify's library, searched and flat", () => {
   };
   const shown = (sel: string) => getComputedStyle(document.querySelector(sel)!).display !== 'none';
   const type = (text: string) => fireEvent.input(Object.assign(document.querySelector<HTMLInputElement>('.x-filterBox-filterInput')!, { value: text }));
-  const flat = () => screen.queryByRole('list', { name: 'All playlists' });
-  const names = () => within(flat()!).getAllByRole('button').map((b) => b.textContent?.trim());
+  const flat = () => screen.queryByRole('list', { name: 'Playlists' });
+  const names = () => [...flat()!.querySelectorAll('button.open')].map((b) => b.getAttribute('aria-label'));
 
-  it("searching with Folders on is Spotify's own: nothing of nibify's takes the list's place", async () => {
+  it("searching with Folders on looks through every folder, in nibify's list", async () => {
     begin();
-    await type('rain');
-    expect(flat()).toBeNull();
-    expect(shown('.spotify-list')).toBe(true);
+    await type('apple');
+    await waitFor(() => expect(names()).toEqual(['Apple']));
+    expect(shown('.spotify-list')).toBe(false);
   });
 
   it("Spotify's own Liked Songs and Your Episodes leave its list, in grid or list view, found by address or play button", () => {
@@ -391,7 +498,7 @@ describe("Spotify's library, searched and flat", () => {
     setFolders(false);
     flushSync();
     await waitFor(() => expect(names()).toEqual(['Mid', 'Apple', 'banana', 'Zed']));
-    expect(document.querySelector('.main-yourLibraryX-rootListHeader')!.nextElementSibling?.classList.contains('nib-library-flat-host')).toBe(true);
+    expect(document.querySelector('.main-yourLibraryX-rootListHeader')!.nextElementSibling?.classList.contains('nib-library-view-host')).toBe(true);
     expect(shown('.spotify-list')).toBe(false);
     await fireEvent.click(within(flat()!).getByRole('button', { name: 'Apple' }));
     expect(spotify.location()).toBe('/playlist/apple');
