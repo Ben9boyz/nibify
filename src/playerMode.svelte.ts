@@ -31,10 +31,11 @@ const NOW_PLAYING = '.Root__right-sidebar';
 const WIDGET = `${NOW_PLAYING} .main-nowPlayingView-nowPlayingWidget`;
 const LYRICS = `${NOW_PLAYING} [data-testid="lyrics-npv-section"]`;
 
-/** Is a Canvas video playing in Spotify's Now Playing panel (a song with none has no video, or one with nothing in it)? */
+/** Is a Canvas video playing in Spotify's Now Playing panel (a song with none has no video, or one with nothing in
+ *  it; one that failed to load counts as none)? Read from its src, not currentSrc, which outlives a removed src. */
 export function canvasPlaying(): boolean {
   const video = document.querySelector<HTMLVideoElement>(`${WIDGET} video`);
-  return !!video && !!(video.currentSrc || video.getAttribute('src') || video.querySelector('source[src]'));
+  return !!video && !video.error && !!(video.getAttribute('src') || video.querySelector('source[src]'));
 }
 
 /** modified Spotify's own parts in Spotify's Now Playing panel, kept there as React redraws it */
@@ -46,6 +47,8 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   ].map(({ Part, cls, spot, first }) => {
     const host = document.createElement('div');
     host.className = cls;
+    // (inside React's own cover area and lyrics card: a press on the sleeve or a line is nibify's, not theirs too)
+    for (const type of ['click', 'pointerdown', 'mousedown'] as const) host.addEventListener(type, (e) => e.stopPropagation());
     const app = mount(Part, { target: host, props: { spotify, player } });
     const stop = keepInside(host, () => document.querySelector(spot), { first, everyMs });
     return () => {

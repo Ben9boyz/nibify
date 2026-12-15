@@ -25,7 +25,10 @@
   const tilt: Tilt = $derived(calm || settings.tiltMode === 'static' ? { x: 0, y: 0, sheen: -30, live: false } : tiltFor(pointer, box, 6));
 </script>
 
-<div class="nib-np-deck" role="presentation" onpointerenter={measure} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} onpointerleave={() => (pointer = null)}>
+<div class="nib-np-deck" role="presentation" onpointerenter={measure} onpointermove={(e) => {
+    measure();
+    pointer = { x: e.clientX, y: e.clientY };
+  }} onpointerleave={() => (pointer = null)}>
   <Deck bind:el={deck} track={player.now.track} paused={player.now.paused} needle={record.needle} record={record.onDeck} {tilt} />
 </div>
 

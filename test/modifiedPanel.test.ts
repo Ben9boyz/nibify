@@ -156,7 +156,34 @@ describe("modified Spotify's Now Playing panel", () => {
       expect(showsVideo()).toBe(false);
     });
 
-  it('the Canvas videos switch is in Settings → Player only for modified Spotify (its default: on)', () => {
+  it('a song with no Canvas after one: the turntable is back, and back off again with the switch on', () => {
+    setPlayer('modified');
+    begin({ canvas: true });
+    document.querySelector('.main-nowPlayingView-nowPlayingWidget video')!.removeAttribute('src');
+    vi.advanceTimersByTime(60);
+    expect(showsVideo()).toBe(false);
+    document.querySelector('.main-nowPlayingView-nowPlayingWidget video')!.setAttribute('src', 'blob:next');
+    setCanvasVideo(false);
+    vi.advanceTimersByTime(60);
+    expect(showsVideo()).toBe(false);
+    setCanvasVideo(true);
+    vi.advanceTimersByTime(60);
+    expect(showsVideo()).toBe(true);
+  });
+
+  it("a press on the turntable or a line stays nibify's: Spotify's cover area and lyrics card don't get it", async () => {
+    setPlayer('modified');
+    begin({ lyrics: { [songs[0]!.uri]: SYNCED } });
+    const spotifys = vi.fn();
+    document.querySelector('.main-nowPlayingView-nowPlayingWidget')!.addEventListener('click', spotifys);
+    document.querySelector('[data-testid="lyrics-npv-section"]')!.addEventListener('click', spotifys);
+    await fireEvent.click(deck()!.querySelector('.slv')!);
+    await waitFor(() => expect(panelWords()?.querySelector('li button')).toBeTruthy());
+    await fireEvent.click(panelWords()!.querySelector('li button')!);
+    expect(spotifys).not.toHaveBeenCalled();
+  });
+
+  it('Canvas videos is on by default', () => {
     expect(loadSettings().canvasVideo).toBe(true);
     expect(settings.canvasVideo).toBe(true);
   });
@@ -172,6 +199,9 @@ describe("the modified panel's look (the theme, read as text)", () => {
     expect(order('body.nibify.nib-modified .main-nowPlayingView-panel :has(> .main-nowPlayingView-contextItemInfo) > :has(.main-nowPlayingView-queue)')).toBe(2);
     expect(order('body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-aboutArtist {')).toBe(3);
     expect(order('body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-musicVideo')).toBe(4);
+    expect(order("body.nibify.nib-modified .main-nowPlayingView-panel :is(:has(> [data-testid='lyrics-npv-section']) > *")).toBe(5);
+    // (the sections' own wrapper melts into the song's column, so they all order in one flex column)
+    expect(rule("body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) > :has(> [data-testid='lyrics-npv-section'])")).toMatch(/display:\s*contents/);
   });
 
   it("hides Spotify's Canvas only visually under the turntable, never unmounting it", () => {

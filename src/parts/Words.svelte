@@ -100,6 +100,8 @@
     display: contents;
   }
   ol {
+    /* (the lines' offsetTop counts from here, so the sung one is centred in the panel as in full screen) */
+    position: relative;
     list-style: none;
     margin: 0;
     padding: 40% 0;
