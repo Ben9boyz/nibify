@@ -238,6 +238,23 @@ describe('a locked album', () => {
     expect(song()).toBe('Elsewhere');
   });
 
+  it('ends when its last song is heard to the end and repeat starts the record again (skipping allowed or not)', async () => {
+    for (const skip of [false, true]) {
+      playing(2);
+      if (skip) skipsAllowed();
+      setMode('intentional');
+      // (near the end of the last song before locking: with skipping not allowed, the lock refuses the seek)
+      spotify.seek(98_000);
+      await lockNow('album');
+      await new Promise((r) => setTimeout(r, 30));
+      // (Spotify's repeat: the record again, from its first song)
+      spotify.play(record, 'spotify:album:sun', 0);
+      await waitFor(() => expect(isLocked()).toBe(false));
+      expect(locks.said).toMatch(/The record is over/);
+      stop();
+    }
+  });
+
   it('still stops a play started here while this computer steers another one', async () => {
     playing(1);
     setMode('intentional');
