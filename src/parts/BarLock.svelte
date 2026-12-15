@@ -1,5 +1,5 @@
 <!--
-  In Spotify's bottom bar, in both Spotify modes (#17), beside the turning record: the lock, as the sidebar's lock chip
+  In Spotify's bottom bar, in both Spotify modes (#17), beside the turntable (BarTools): the lock, as the sidebar's lock chip
   does it. Its menu locks the record playing; held, it shows so and says for how long; with the lock asked after it
   starts, it asks. In Free too: a lock chosen there switches to Intentional, where locks hold. What the lock says (a
   refused skip) shows over it for a moment.
@@ -60,8 +60,6 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    flex: none;
-    margin-right: 8px;
   }
   /* (round and muted until hovered, as the theme makes Spotify's own buttons here: nibify.css) */
   button {
@@ -98,7 +96,7 @@
   .said {
     position: absolute;
     bottom: calc(100% + 10px);
-    left: 0;
+    right: 0;
     width: max-content;
     max-width: 280px;
     padding: 6px 10px;
