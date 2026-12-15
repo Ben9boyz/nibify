@@ -30,7 +30,7 @@
   ] as const;
   const PLACE_HINTS: Record<PlayerPlace, string> = {
     nibify: 'Nibify’s sidebar: the record, the queue and the lock.',
-    modified: 'Spotify’s bottom bar, with the record turning in it, and Spotify’s Now Playing panel in the room’s colours.',
+    modified: 'Spotify’s bottom bar, with the record turning in it. For now the same as Original; Spotify’s Now Playing panel in the room’s colours comes next.',
     original: 'Spotify’s bottom bar, with the record turning in it, and Spotify’s right panel as Spotify has it.',
   };
 </script>
