@@ -77,6 +77,8 @@ export interface Settings {
   library: boolean;
   /** the library's Liked Songs row (#15) */
   likedSongs: boolean;
+  /** the library's folders, as Spotify has them; off, one flat list by name (#20) */
+  folders: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -135,6 +137,7 @@ export function loadSettings(): Settings {
     lite: saved.lite === true,
     library: saved.library === true,
     likedSongs: saved.likedSongs !== false,
+    folders: saved.folders !== false,
   };
 }
 
@@ -240,5 +243,9 @@ export function setLibrary(library: boolean): void {
 }
 export function setLikedSongs(likedSongs: boolean): void {
   settings.likedSongs = likedSongs;
+  save();
+}
+export function setFolders(folders: boolean): void {
+  settings.folders = folders;
   save();
 }

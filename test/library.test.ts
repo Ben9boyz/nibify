@@ -1,5 +1,5 @@
 // #15: Spotify's library on the left again, behind a switch, iTunes-style. Off, it looks exactly like today.
-import { loadSettings, setLibrary, setLikedSongs } from '../src/lib/settings.svelte';
+import { loadSettings, setFolders, setLibrary, setLikedSongs } from '../src/lib/settings.svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync } from 'svelte';
@@ -166,5 +166,56 @@ describe("the head in Spotify's library", () => {
     setLibrary(false);
     flushSync();
     expect(head()).toBeNull();
+  });
+});
+
+// #20: the Folders switch. On, Spotify's own list with its folders; off, nibify's one flat list in its place.
+describe('the Folders switch', () => {
+  afterEach(() => {
+    setFolders(true);
+    document.body.className = '';
+  });
+  const TREE: LibraryNode[] = [pl('Zed'), { kind: 'folder', uri: 'spotify:user:me:folder:2', name: '📁 03. Div 📦', pinned: false, items: [pl('Apple'), pl('Mid', true)] }, pl('banana')];
+  const head = () => {
+    const spotify = createFakeSpotify({ library: TREE });
+    render(LibraryHead, { spotify });
+    return spotify;
+  };
+
+  it('is on at first, and kept between restarts', () => {
+    localStorage.clear();
+    expect(loadSettings().folders).toBe(true);
+    setFolders(false);
+    expect(saved().folders).toBe(false);
+    expect(loadSettings().folders).toBe(false);
+  });
+
+  it("on, Spotify's own list shows, with its folders", () => {
+    head();
+    expect(screen.queryByRole('list', { name: 'All playlists' })).toBeNull();
+    expect(document.body.classList.contains('nib-library-flat')).toBe(false);
+  });
+
+  it("off, every playlist in one list by its own name, pinned first, in place of Spotify's", async () => {
+    setFolders(false);
+    const spotify = head();
+    const list = await screen.findByRole('list', { name: 'All playlists' });
+    await waitFor(() => expect(within(list).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Mid', 'Apple', 'banana', 'Zed']));
+    expect(document.body.classList.contains('nib-library-flat')).toBe(true);
+    await fireEvent.click(within(list).getByRole('button', { name: 'Apple' }));
+    expect(spotify.location()).toBe('/playlist/apple');
+  });
+
+  it('off, search looks through the flat list', async () => {
+    setFolders(false);
+    head();
+    await screen.findByRole('list', { name: 'All playlists' });
+    await fireEvent.input(screen.getByRole('searchbox', { name: 'Search playlists' }), { target: { value: 'an' } });
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Playlists found' })).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['banana']));
+    expect(screen.queryByRole('list', { name: 'All playlists' })).toBeNull();
+  });
+
+  it("the theme hides Spotify's list while the flat one shows", () => {
+    expect(rules.some((r) => /body\.nibify\.nib-library\.nib-library-flat #Desktop_LeftSidebar_Id \[role='grid'\]/.test(r.sel) && /display:\s*none/.test(r.body))).toBe(true);
   });
 });

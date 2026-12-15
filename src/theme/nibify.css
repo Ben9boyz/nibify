@@ -303,7 +303,8 @@ body.nibify.nib-library .Root__top-container {
 }
 /* searching the library's playlists (src/parts/LibraryHead.svelte): what's found shows in nibify's head, in place of
    Spotify's own list */
-body.nibify.nib-library.nib-library-searching #Desktop_LeftSidebar_Id [role='grid'] {
+body.nibify.nib-library.nib-library-searching #Desktop_LeftSidebar_Id [role='grid'],
+body.nibify.nib-library.nib-library-flat #Desktop_LeftSidebar_Id [role='grid'] {
   display: none !important;
 }
 

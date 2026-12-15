@@ -2,7 +2,8 @@
   The top of Spotify's library on the left, iTunes-style (#15): Liked Songs (with its own switch), Albums (the 2D view's
   My albums) and Artists (Spotify's own artists), then a Playlists header with search and Create. Spotify's own
   list of playlists follows, under it. Searching, the playlists found show here instead (body.nib-library-searching
-  hides Spotify's list), wherever their folder.
+  hides Spotify's list), wherever their folder. With Folders off (#20), every playlist shows here in one list by its
+  own name, pinned ones first (body.nib-library-flat hides Spotify's list).
 -->
 <script lang="ts">
   import { flatPlaylists } from '../lib/libraryTree';
@@ -24,21 +25,31 @@
     return all.filter((p) => words.every((w) => fold(p.name).includes(w)));
   });
   const searching = $derived(query.trim() !== '');
+  const flat = $derived(!settings.folders);
+  /** read the library again (it changes: Create, or Spotify) */
+  let fresh = $state(0);
 
-  // the library, read afresh as a search starts (it may have changed since)
+  // the library, read as a search starts or the flat list shows, and again as it changes
   $effect(() => {
-    if (!searching) return void (all = null);
-    if (all) return;
+    void fresh;
+    if (!searching && !flat) return void (all = null);
     let gone = false;
     spotify.libraryTree().then(
       (tree) => !gone && (all = flatPlaylists(tree)),
-      () => !gone && (all = []),
+      () => !gone && (all = all ?? []),
     );
     return () => void (gone = true);
   });
+  // (the flat list kept up with Spotify's library now and then)
+  $effect(() => {
+    if (!flat) return;
+    const timer = setInterval(() => fresh++, 30_000);
+    return () => clearInterval(timer);
+  });
   $effect(() => {
     document.body.classList.toggle('nib-library-searching', searching);
-    return () => document.body.classList.remove('nib-library-searching');
+    document.body.classList.toggle('nib-library-flat', flat);
+    return () => document.body.classList.remove('nib-library-searching', 'nib-library-flat');
   });
 
   const open = (uri: string) => {
@@ -50,6 +61,7 @@
   let menu = $state<MenuEntry[] | null>(null);
   const make = (kind: 'playlist' | 'folder') => async () => {
     const uri = await spotify.createInLibrary(kind, kind === 'playlist' ? 'New playlist' : 'New folder').catch(() => null);
+    fresh++;
     if (uri && kind === 'playlist') open(uri);
   };
   const openCreate = () =>
@@ -91,6 +103,18 @@
       {/each}
     </ul>
     {#if all && !found.length}<p class="none">No playlist called that.</p>{/if}
+  {:else if flat && all}
+    <ul class="found" aria-label="All playlists">
+      {#each all as p (p.uri)}
+        <li>
+          <button type="button" class="row" aria-label={p.name} onclick={() => open(p.uri)}>
+            {#if p.imageUrl}<img src={p.imageUrl} alt="" />{:else}<span class="ic" aria-hidden="true"><Icon name="queue" size={14} /></span>{/if}
+            {p.name}
+            {#if p.pinned}<span class="pin" title="Pinned"><Icon name="pin" size={12} /></span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
   {/if}
 
   {#if menu}
@@ -204,6 +228,10 @@
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+  .pin {
+    margin-left: auto;
+    color: var(--nib-brass);
   }
   .none {
     margin: 4px 8px;
