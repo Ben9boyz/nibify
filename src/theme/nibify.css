@@ -377,9 +377,37 @@ body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsColl
 }
 body.nibify.nib-library .main-yourLibraryX-headerIsCollapsed .main-yourLibraryX-headerContent:not(#nibify-none) {
   height: auto;
-  padding: 8px 0 !important;
+  padding: 4px 0 !important;
   flex-direction: column;
+  align-items: center;
   justify-content: flex-start;
+  gap: 4px;
+}
+body.nibify.nib-library .main-yourLibraryX-headerIsCollapsed .main-yourLibraryX-headerContent > *:not(#nibify-none) {
+  margin: 0 !important;
+}
+/* collapsed, Open Your Library and Create wear the same chip as the head's Albums and Artists icons (the owner's ask:
+   they looked different, Spotify's plain and round) */
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed :is(button[aria-label='Open Your Library'], button[aria-label='Create']):not(#nibify-none) {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  place-items: center;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: var(--nib-glass2) !important;
+  color: var(--nib-muted) !important;
+}
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed :is(button[aria-label='Open Your Library'], button[aria-label='Create']) svg:not(#nibify-none) {
+  width: 16px !important;
+  height: 16px !important;
+  color: var(--nib-muted) !important;
+  fill: currentColor !important;
+}
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed :is(button[aria-label='Open Your Library'], button[aria-label='Create']):hover {
+  background: var(--nib-glass) !important;
 }
 body.nibify.nib-library .main-yourLibraryX-headerIsCollapsed .main-yourLibraryX-collapseButton:not(#nibify-none) {
   max-width: none;

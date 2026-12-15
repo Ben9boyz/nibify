@@ -398,6 +398,25 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(grid()!.querySelector('.name')).toBeNull();
   });
 
+  it("collapsed, Your Library, Create and Back sit close, centred, and wear the head's icon chips (the owner's ask)", async () => {
+    beginGrid('Recents, Compact list view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const collapsed = rules.filter((r) => r.sel.includes('main-yourLibraryX-headerIsCollapsed'));
+    const content = collapsed.find((r) => /headerContent/.test(r.sel) && /flex-direction:\s*column/.test(r.body))!;
+    expect(content.body).toMatch(/align-items:\s*center/);
+    expect(content.body).toMatch(/gap:\s*4px/);
+    expect(content.body).toMatch(/padding:\s*4px 0/);
+    // (the same chip as Albums' and Artists' icons: 28px, a 6px corner, glass2, muted ink)
+    const chip = collapsed.find((r) => r.sel.includes("Open Your Library") && r.sel.includes("'Create'"))!;
+    for (const want of [/width:\s*28px/, /height:\s*28px/, /border-radius:\s*6px/, /background:\s*var\(--nib-glass2\)/, /color:\s*var\(--nib-muted\)/, /border:\s*0/]) expect(chip.body).toMatch(want);
+    await fireEvent.click(within(grid()!).getByRole('button', { name: 'Moods' }));
+    document.querySelector('.main-yourLibraryX-header')!.classList.add('main-yourLibraryX-headerIsCollapsed');
+    document.querySelector('button.view')!.remove();
+    vi.advanceTimersByTime(60);
+    flushSync();
+    expect(document.querySelector('.lib.collapsed .back')).toBeTruthy();
+  });
+
   it('a playlist opens its page; a folder opens in the grid, and Back goes up again', async () => {
     const spotify = beginGrid();
     await vi.waitFor(() => expect(tiles()).toHaveLength(3));

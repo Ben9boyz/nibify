@@ -400,4 +400,15 @@
   .collapsed .folder-head h3 {
     display: none;
   }
+  /* Back, as the head's icons are (the owner's ask): a 28px chip, centred, close under Create */
+  .collapsed .folder-head {
+    justify-content: center;
+    padding: 0 0 4px;
+  }
+  .collapsed .back {
+    border: 0;
+    border-radius: 6px;
+    background: var(--nib-glass2);
+    color: var(--nib-muted);
+  }
 </style>
