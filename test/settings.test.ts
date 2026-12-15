@@ -124,6 +124,31 @@ describe('the one ⚙', () => {
     await fireEvent.click(toggle('Library on the left'));
   });
 
+  it('the library: a Dynamic pill, shown with the library on, kept, and marking the page while on', async () => {
+    open();
+    const { setLibrary, loadSettings } = await import('../src/lib/settings.svelte');
+    const { startLibrary } = await import('../src/library.svelte');
+    const stopLibrary = startLibrary(createFakeSpotify());
+    await fireEvent.click(gear());
+    await tab('Library');
+    expect(screen.queryByRole('button', { name: 'Dynamic' })).toBeNull();
+    setLibrary(true);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Dynamic' })).toBeTruthy());
+    const dynamic = screen.getByRole('button', { name: 'Dynamic' });
+    expect(dynamic.getAttribute('aria-pressed')).toBe('false');
+    expect(under(dynamic)).toBe('Layout');
+    await fireEvent.click(dynamic);
+    expect(dynamic.getAttribute('aria-pressed')).toBe('true');
+    expect(loadSettings().libraryDynamic).toBe(true);
+    await waitFor(() => expect(document.body.classList.contains('nib-library-dynamic')).toBe(true));
+    setLibrary(false);
+    await waitFor(() => expect(document.body.classList.contains('nib-library-dynamic')).toBe(false));
+    await fireEvent.click(gear());
+    stopLibrary();
+    const { setLibraryDynamic } = await import('../src/lib/settings.svelte');
+    setLibraryDynamic(false);
+  });
+
   it('Lite mode sits under the tabs, on every tab, and is the same switch as before', async () => {
     open();
     await fireEvent.click(gear());

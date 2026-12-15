@@ -322,6 +322,54 @@ body.nibify.nib-library #Desktop_LeftSidebar_Id {
 body.nibify.nib-library .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
+/* Dynamic (Settings → Library, the owner's ask, after Spicetify's "Dynamic Left Sidebar" snippet): the library is
+   folded to nothing at the window's left edge and slides out, pushing the page over, while the pointer is over it.
+   An invisible strip a little wider than the edge brings it out, so the pointer needn't hit the last pixel. Every
+   part of it is clipped while folded, nibify's head included (the snippet left it spilling over the page). */
+html:has(body.nibify.nib-library-dynamic) {
+  margin-left: -8px;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
+  position: relative;
+  width: 0 !important;
+  min-width: 0 !important;
+  z-index: 12;
+  outline-color: transparent;
+  box-shadow: none;
+  transition:
+    width 0.35s ease,
+    padding-left 0.35s ease,
+    outline-color 0.35s ease;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover {
+  width: 280px !important;
+  padding-left: 8px;
+  outline-color: var(--nib-line);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30px;
+  z-index: 1;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover::before {
+  display: none;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) > :not(.LayoutResizer__resize-bar) {
+  overflow: hidden;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) span {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
+    transition: none;
+  }
+}
 /* iTunes-style: nibify's head (src/parts/LibraryHead.svelte: Liked Songs, Albums, Artists) over Spotify's own
    library. Its filter chips go (its list is held to Playlists, src/library.svelte.ts); its library neither collapses
    nor expands; its search and its sort and view picker stay, and the list shows as chosen there, grid or list (the

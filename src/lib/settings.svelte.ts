@@ -86,6 +86,8 @@ export interface Settings {
   folders: boolean;
   /** opening Albums or Artists from the library's head collapses Spotify's library; off, it stays open (the owner's ask) */
   autoCollapse: boolean;
+  /** the library hides at the window's left edge and slides out when the pointer comes near it (the owner's ask) */
+  libraryDynamic: boolean;
   /** the deck's tilt mode: follow the mouse, or stay static */
   tiltMode: TiltMode;
   /** the sleeve sits in front of the turntable by default */
@@ -151,6 +153,7 @@ export function loadSettings(): Settings {
     likedSongs: saved.likedSongs !== false,
     folders: saved.folders !== false,
     autoCollapse: saved.autoCollapse === true,
+    libraryDynamic: saved.libraryDynamic === true,
     tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
     sleeveFront: saved.sleeveFront !== false,
   };
@@ -272,6 +275,10 @@ export function setLikedSongs(likedSongs: boolean): void {
 }
 export function setFolders(folders: boolean): void {
   settings.folders = folders;
+  save();
+}
+export function setLibraryDynamic(libraryDynamic: boolean): void {
+  settings.libraryDynamic = libraryDynamic;
   save();
 }
 export function setAutoCollapse(autoCollapse: boolean): void {
