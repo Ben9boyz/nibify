@@ -144,16 +144,47 @@ describe('hold: the music moved, does the lock let it', () => {
     expect(hold(songs, here('zz'), { uri: 'c', positionMs: 8000, durationMs: 9000 })).toEqual({ do: 'end' })
     expect(hold(songs, here('zz'), { uri: 'c', positionMs: 1000, durationMs: 9000 })).toEqual({ do: 'back', uri: 'c', ms: 1000 })
   })
-  // (the owner: the lock stayed on after the album played out. Spotify, at an album's end, goes back to its first song
-  // or stays on the last one: songs of the record, which were let be)
-  it('after the last song, heard to its end, any move is the end: back to the first song, or the last one again', () => {
-    const heardOut = { uri: 'c', positionMs: 8500, durationMs: 9000 }
-    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, heardOut)).toEqual({ do: 'end' })
-    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, heardOut, false)).toEqual({ do: 'end' })
-    expect(hold(songs, { uri: 'c', here: true, positionMs: 0 }, heardOut)).toEqual({ do: 'end' })
+  describe('the last song heard to its end: the record is over, whatever Spotify does next', () => {
+    const heardLast = { uri: 'c', positionMs: 8000, durationMs: 9000 }
+    it('repeat on: the record starts again from its first song', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, heardLast)).toEqual({ do: 'end' })
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, heardLast, false)).toEqual({ do: 'end' })
+    })
+    it('the last song starts over (repeat one), or Spotify stops on it, back at its start', () => {
+      expect(hold(songs, { uri: 'c', here: true, positionMs: 0 }, heardLast)).toEqual({ do: 'end' })
+    })
+    it('Spotify stops: nothing plays', () => {
+      expect(hold(songs, here(null), heardLast)).toEqual({ do: 'end' })
+    })
+    it('the music goes on elsewhere after it (a phone): over too', () => {
+      expect(hold(songs, { uri: 'zz', here: false }, heardLast)).toEqual({ do: 'end' })
+    })
+    it('the last song still playing, near its end: not yet', () => {
+      expect(hold(songs, { uri: 'c', here: true, positionMs: 8500 }, heardLast)).toEqual({ do: 'none' })
+    })
   })
-  it('the last song still in its last seconds: on it goes', () => {
-    expect(hold(songs, { uri: 'c', here: true, positionMs: 8800 }, { uri: 'c', positionMs: 8500, durationMs: 9000 })).toEqual({ do: 'none' })
+  describe('the last look was long before the end (Spotify slows the tick while its window is hidden)', () => {
+    const seenEarly = { uri: 'c', positionMs: 1000, durationMs: 90000, seenAt: 0, playing: true }
+    it('playing since: heard out by the time the record starts again, so it is over', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, seenEarly, true, 90_000)).toEqual({ do: 'end' })
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, seenEarly, false, 90_000)).toEqual({ do: 'end' })
+      expect(hold(songs, here('zz'), seenEarly, true, 90_000)).toEqual({ do: 'end' })
+    })
+    it('paused when seen: it stayed there, so no end', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, { ...seenEarly, playing: false }, false, 90_000)).toEqual({ do: 'back', uri: 'c', ms: 1000 })
+    })
+    it('too soon for the song to be over: a skip, back to where it was seen', () => {
+      expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, seenEarly, false, 30_000)).toEqual({ do: 'back', uri: 'c', ms: 1000 })
+    })
+  })
+  it('a song heard out, then Spotify back at the first song (its last playable song isn\'t the album\'s last): over', () => {
+    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, { uri: 'b', positionMs: 8500, durationMs: 9000 }, false)).toEqual({ do: 'end' })
+  })
+  it('after the last song heard out, a stray with no song after it: over, not the record again from its start', () => {
+    expect(hold(['a', 'b'], here('zz'), { uri: 'b', positionMs: 1000, durationMs: 9000, seenAt: 0, playing: true }, true, 8500)).toEqual({ do: 'end' })
+  })
+  it('the last song not heard out, and the record starts again: no end (a skip)', () => {
+    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, { uri: 'c', positionMs: 1000, durationMs: 9000 }, false)).toEqual({ do: 'back', uri: 'c', ms: 1000 })
   })
   it('another device (a phone), or nothing playing: let be', () => {
     expect(hold(songs, { uri: 'zz', here: false }, { uri: 'b', positionMs: 0, durationMs: 9000 })).toEqual({ do: 'none' })
