@@ -335,7 +335,7 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(shown('button.view .e-101111-text')).toBe(false);
     expect(shown('button.view .e-101111-button__icon-wrapper')).toBe(true);
     const ground = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('.Root__nav-bar') && /background/.test(r.body));
-    expect(ground?.body).toMatch(/var\(--nib-panel\)/);
+    expect(ground?.body).toMatch(/var\(--nib-card\)/);
   });
 
   it("inside a folder, More options' wrapper goes too, so Create keeps its place; nothing pulls Go back over the search (Report 8)", () => {

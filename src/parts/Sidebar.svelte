@@ -318,7 +318,7 @@
     gap: 6px;
     padding: 18px 16px 14px;
     border-radius: 14px;
-    background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
+    background: var(--nib-card);
     text-align: center;
     min-width: 0;
   }

@@ -1,0 +1,44 @@
+// The owner's ask: the bottom bar and the library on the left wear the Nibify sidebar's card (a see-through shade
+// over the room, still readable), in the right panel's floating shape: rounded, a hairline, a soft shadow.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const strip = (s: string) => s.replace(/\/\*[^]*?\*\//g, '');
+const css = strip(readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8'));
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim(), body: m[2]! }));
+const sidebar = strip(readFileSync(join(__dirname, '../src/parts/Sidebar.svelte'), 'utf8'));
+
+const card = (sel: RegExp) => rules.find((r) => sel.test(r.sel) && /background:\s*var\(--nib-card\)/.test(r.body));
+
+describe('the floating cards', () => {
+  it("the card's fill is one token, the one the Nibify sidebar's cards wear", () => {
+    expect(css).toMatch(/--nib-card:\s*color-mix\(in srgb, var\(--nib-shade\) 15%, transparent\)/);
+    expect(sidebar).toMatch(/\.player \{[^}]*background: var\(--nib-card\)/);
+  });
+
+  for (const [what, sel] of [
+    ['the bottom bar', /body\.nibify\.nib-bar \.main-nowPlayingBar-container/],
+    ['the library', /body\.nibify\.nib-library \.Root__nav-bar/],
+  ] as const) {
+    it(`${what} is a floating card: the shade, rounded, a hairline, a soft shadow`, () => {
+      const r = card(sel);
+      expect(r, what).toBeTruthy();
+      expect(r!.body).toMatch(/border-radius:\s*16px/);
+      expect(r!.body).toMatch(/outline:\s*1px solid var\(--nib-line\)/);
+      expect(r!.body).toMatch(/box-shadow:/);
+    });
+  }
+
+  it("nothing clips the cards: the bar's record rises out of it, the library's resize handle lies just outside", () => {
+    for (const sel of [/\.main-nowPlayingBar-container/, /body\.nibify\.nib-library \.Root__nav-bar/]) {
+      expect(card(sel)!.body).not.toMatch(/overflow:\s*(hidden|clip)/);
+    }
+  });
+
+  it('nothing inside the library paints it solid again', () => {
+    const solid = rules.filter((r) => /body\.nibify\.nib-library/.test(r.sel) && /background:\s*var\(--nib-panel\)/.test(r.body));
+    expect(solid.map((r) => r.sel)).toEqual([]);
+    const ground = rules.find((r) => /body\.nibify\.nib-library :is\(\.Root__nav-bar, #Desktop_LeftSidebar_Id\)/.test(r.sel) && /--background-base:/.test(r.body));
+    expect(ground?.body).toMatch(/--background-base:\s*transparent/);
+  });
+});

@@ -195,6 +195,13 @@ body.nibify [data-nib-page] {
   --nib-veil: 70%;
   --nib-page-veil: 82%;
 }
+/* the card that lies on the room: the Nibify sidebar's cards, the bottom bar, the library on the left. A see-through
+   shade, so the room shows through and its text still reads. (Again where a record's own room is put on an element,
+   src/lib/room.svelte.ts paintOwn, so it takes that room's shade.) */
+:root,
+[data-nib-page] {
+  --nib-card: color-mix(in srgb, var(--nib-shade) 15%, transparent);
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     transition: none;
@@ -316,8 +323,23 @@ body.nibify.nib-library .main-yourLibraryX-header span:has(> button[aria-label^=
 /* One row (Report 6: two looked bad): Spotify's header (inside a folder: Go back and the folder's name; Create) lies
    over the search, sort and view row, which stays at the top as the list scrolls. The header leaves room for the
    search button on its left, the row leaves room for Create on its right. */
-body.nibify.nib-library :is(.Root__nav-bar, .main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
-  background: var(--nib-panel) !important;
+body.nibify.nib-library .Root__nav-bar {
+  /* the owner's ask: the Nibify sidebar's card, in the right panel's floating shape (rounded, a hairline, a soft
+     shadow); the room shows through. Spotify keeps it 8px in from the window's edge (Report 9). */
+  background: var(--nib-card) !important;
+  border-radius: 16px;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+body.nibify.nib-library :is(.main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
+  background: transparent !important;
+}
+/* (not the card clipped: Spotify's resize handle lies just outside it, Report 9; the list, rounded at the foot, so
+   what scrolls under the corners stays inside) */
+body.nibify.nib-library .main-yourLibraryX-libraryContainer {
+  border-radius: 0 0 16px 16px;
+  overflow: hidden;
 }
 body.nibify.nib-library .main-yourLibraryX-header:not(#nibify-none) {
   position: absolute !important;
@@ -462,7 +484,9 @@ body.nibify.nib-library .main-yourLibraryX-rootListHeader:not(#nibify-none) {
   position: sticky !important;
   top: 0;
   z-index: 2;
-  background: var(--nib-panel) !important;
+  /* clear, as the card is (Report 9: solid, a band across it); the list blurs under it as it scrolls */
+  background: transparent !important;
+  backdrop-filter: blur(14px);
   padding-right: 44px !important;
 }
 /* Spotify's Create, its search box and its sort and view picker, in the room's colours, as nibify's own parts are */
@@ -542,7 +566,7 @@ body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader .x-fil
    hovered black, their pictures sat in grey boxes with shadows). Covers keep their own. */
 body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id),
 body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
-  --background-base: var(--nib-panel);
+  --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
   --background-elevated-base: var(--nib-panel);
@@ -785,6 +809,16 @@ body.nibify.nib-bar .Root__now-playing-bar,
 body.nibify.nib-bar footer[data-testid='now-playing-bar'] {
   background: transparent !important;
   color: var(--nib-ink);
+}
+/* the bar itself (Spotify's aside, 8px in from the window's edges, Report 9): the Nibify sidebar's card in the right
+   panel's floating shape, as the library is. Not clipped: the record rises a little out of it. */
+body.nibify.nib-bar .main-nowPlayingBar-container,
+body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
+  background: var(--nib-card) !important;
+  border-radius: 16px;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
 }
 /* Spotify's own right panel, in the room too: held dark (src/lib/room.svelte.ts), since it's made for dark, with
    its white text and its pictures; its text is left as Spotify has it */
