@@ -14,7 +14,7 @@ import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
-import { settings as roomSettings, type Settings, type RoomScheme } from './settings.svelte';
+import { coverGlowNow, settings as roomSettings, type Settings, type RoomScheme } from './settings.svelte';
 
 export { loadSettings, settings as roomSettings, setBackground, setAccent, setRoomScheme } from './settings.svelte';
 export type { Background, Accent, RoomScheme } from './settings.svelte';
@@ -120,7 +120,7 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   // fixed colour: white ink on the dark sleeve, as Spotify's pages are made for
   vars['--nib-sleeve-ink'] = g.scheme === 'light' ? g.ink : 'white';
   // its own cover, blurred, as the page's background (nibify.css), as the playing one is the room's
-  if (look?.blur && roomSettings.coverGlow) vars['--nib-page-cover'] = `url("${look.blur}")`;
+  if (look?.blur && coverGlowNow()) vars['--nib-page-cover'] = `url("${look.blur}")`;
   return { scheme: g.scheme, vars };
 }
 
@@ -130,7 +130,7 @@ type Read = 'reading' | 'unreadable' | 'no blur' | 'blur';
 const pageRooms = new Map<string, { room: Own | null; image: string; read: Read; ready: Promise<Own | null> }>();
 const pageKey = (uri: string) => {
   const s = roomSettings;
-  return [uri, s.scheme, s.coverGlow, s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
+  return [uri, s.scheme, coverGlowNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
 };
 
 /** Starts reading a record's own room from its cover (once; again if Tune the room changes), and returns when it's
@@ -292,7 +292,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
     // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
     $effect(() => {
-      const blur = roomSettings.coverGlow ? (look?.blur ?? null) : null;
+      const blur = coverGlowNow() ? (look?.blur ?? null) : null;
       if (blur) set('--nib-cover', `url("${blur}")`);
       else root.style.removeProperty('--nib-cover');
       // (faint: a glow over the room, as it first was; nibify.css veils it more)

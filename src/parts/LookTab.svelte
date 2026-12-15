@@ -97,7 +97,7 @@
 
 <section>
   <h4>Speed</h4>
-  <Switch label="Lite mode" hint="For a slow computer: no frosted-glass blur except in full screen, and albums open straight to Spotify’s page. The album picture behind the room stays (set it under Custom). 3D has its own switch." on={settings.lite} onflip={setLite} />
+  <Switch label="Lite mode" hint="For a slow computer: no blur except in full screen, and albums open straight to Spotify’s own page, filling the view. 3D has its own switch." on={settings.lite} onflip={setLite} />
 </section>
 
 <style>

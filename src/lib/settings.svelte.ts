@@ -244,6 +244,9 @@ export function setLite(lite: boolean): void {
 }
 /** how an album opens now: as "An album opens" says, or Spotify's page straight away in Lite mode (#16), which leaves
  *  the setting as it is for when Lite mode is off */
+/** whether the playing cover, blurred, is behind the room now: as Tune the room says, never in Lite mode (#16),
+ *  which leaves the setting as it is */
+export const coverGlowNow = (): boolean => settings.coverGlow && !settings.lite;
 export const albumOpensNow = (): AlbumOpens | 'page' => (settings.lite ? 'page' : settings.albumOpens);
 export function setLibrary(library: boolean): void {
   settings.library = library;

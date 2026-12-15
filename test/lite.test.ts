@@ -7,7 +7,10 @@ import { flushSync } from 'svelte';
 import { loadSettings, setAlbumOpens, setLite, settings } from '../src/lib/settings.svelte';
 import { startLite } from '../src/lib/lite.svelte';
 import { startDrops } from '../src/twod/drop';
-import { createFakeSpotify } from '../src/spotify/fake';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+import { startSleeve } from '../src/lib/sleeve';
+import { startRoom } from '../src/lib/room.svelte';
+import { setCoverGlow } from '../src/lib/settings.svelte';
 
 const saved = () => JSON.parse(localStorage.getItem('nibify:settings')!);
 
@@ -108,5 +111,59 @@ describe('the styles under Lite mode', () => {
 
   it('full screen keeps its blur', () => {
     expect(sheets.find((s) => s.file === FULL)!.css).toMatch(/backdrop-filter:\s*blur/);
+  });
+});
+
+// What the owner saw: in Lite mode, an album or playlist still floated in nibify's sleeve over a still copy of the 2D
+// view, and the album's blurred picture stayed behind the room. Lite mode is Spotify's plain page and no cover blur.
+describe('pages and the room, in Lite mode', () => {
+  let stop = () => {};
+  afterEach(() => {
+    stop();
+    stop = () => {};
+    setLite(false);
+    setCoverGlow(true);
+  });
+
+  it('opens a page from the 2D view filling its space, as Spotify does: no sleeve, no 2D view under it', () => {
+    document.body.innerHTML = '<div class="Root__main-view"></div>';
+    setLite(true);
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(document.body.classList.contains('nib-sleeve')).toBe(false);
+    expect(document.querySelector('.nib-sleeve-x, .nib-home-under')).toBeNull();
+    // (and the sleeve again once Lite mode is off)
+    setLite(false);
+    spotify.navigate('/accueil');
+    spotify.navigate('/album/a');
+    expect(document.body.classList.contains('nib-sleeve')).toBe(true);
+  });
+
+  it("takes the album's blurred picture away from behind the room, and gives it back when off; the setting stays", async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      const root = document.documentElement;
+      const settle = async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+        flushSync();
+      };
+      setCoverGlow(true);
+      const spotify = createFakeSpotify();
+      stop = startRoom(spotify, { colours: async () => ({ tone: { main: '#efe6d6', accent: '#c0392b', light: 0.85 }, palette: null, blur: 'data:image/webp;base64,AAAA' }), hour: () => 13 });
+      spotify.play([{ ...fakeTrack('Rumours'), coverUrl: 'cover:x' }], null);
+      await settle();
+      expect(root.style.getPropertyValue('--nib-cover')).toContain('data:image/webp');
+      setLite(true);
+      await settle();
+      expect(root.style.getPropertyValue('--nib-cover')).toBe('');
+      expect(settings.coverGlow).toBe(true);
+      setLite(false);
+      await settle();
+      expect(root.style.getPropertyValue('--nib-cover')).toContain('data:image/webp');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
