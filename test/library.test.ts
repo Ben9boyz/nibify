@@ -218,9 +218,9 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(shown('.x-filterBox-filterInputContainer')).toBe(true);
     expect(shown('.main-yourLibraryX-rootListHeader button.view')).toBe(true);
     expect(shown('.main-yourLibraryX-header button.create')).toBe(true);
-    // (Your Library's own collapse and expand: gone, its header reads Playlists, nibify.css)
+    // (Your Library's own collapse and expand: gone, nibify.css)
     expect(shown('[aria-label="Expand Your Library"]')).toBe(false);
-    expect(getComputedStyle(document.querySelector('.main-yourLibraryX-collapseButton')!).pointerEvents).toBe('none');
+    expect(shown('[aria-label="Collapse Your Library"]')).toBe(false);
     expect(shown('.spotify-list')).toBe(true);
     expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
     expect(chip('Podcasts').getAttribute('aria-checked')).toBe('false');
@@ -251,6 +251,30 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(pressed).not.toHaveBeenCalled();
   });
 
+
+  it("inside a folder, Spotify's Go back and the folder's name show; its More options goes (Create does the same)", () => {
+    document.querySelector('.main-yourLibraryX-collapseButton')!.insertAdjacentHTML('beforeend', `
+      <button class="back" aria-label="Go back"><span class="ic"><svg></svg></span></button>
+      <div><button class="folder" aria-label="Mikser"><h2>Mikser</h2></button></div>`);
+    document.querySelector('.main-yourLibraryX-header button.create')!.insertAdjacentHTML('afterend', `
+      <span><button class="more" aria-label="More options for Mikser">…</button></span>`);
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('button.back')).toBe(true);
+    expect(shown('button.back .ic')).toBe(true);
+    expect(shown('button.folder h2')).toBe(true);
+    expect(getComputedStyle(document.querySelector('button.back')!).pointerEvents).not.toBe('none');
+    expect(shown('button.more')).toBe(false);
+  });
+
+  it("Spotify's header and its search, sort and view row make one row: the header lies over the row, which stays at the top", () => {
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(getComputedStyle(document.querySelector('.main-yourLibraryX-header')!).position).toBe('absolute');
+    expect(getComputedStyle(document.querySelector('.main-yourLibraryX-rootListHeader')!).position).toBe('sticky');
+  });
 });
 
 describe("Spotify's library, searched and flat", () => {
@@ -332,7 +356,7 @@ describe("Spotify's library, searched and flat", () => {
   });
 
   it("Spotify's search box, sort and view picker and Create wear the room's colours", () => {
-    const rule = rules.find((r) => r.sel.includes('x-filterBox-filterInput') && r.sel.includes('body.nibify.nib-library'));
+    const rule = rules.find((r) => r.sel.includes('input.x-filterBox-filterInput') && r.sel.includes('body.nibify.nib-library'));
     expect(rule?.body).toMatch(/var\(--nib-/);
     const create = rules.find((r) => r.sel.includes('main-yourLibraryX-header') && r.sel.includes('button') && /background/.test(r.body));
     expect(create?.body).toMatch(/var\(--nib-/);
