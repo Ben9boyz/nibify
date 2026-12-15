@@ -359,8 +359,10 @@ body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSid
 body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover::before {
   display: none;
 }
+/* (clipped sideways only: overflow hidden would make each part its own block, and nibify's head, whose Playlists
+   heading tucks under the search row, came out shorter, the search row over the heading) */
 body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) > :not(.LayoutResizer__resize-bar) {
-  overflow: hidden;
+  overflow-x: clip;
 }
 body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) span {
   white-space: nowrap;
