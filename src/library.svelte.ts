@@ -1,13 +1,15 @@
 // Spotify's library on the left again, iTunes-style (#15), behind Settings → Library on the left: body.nib-library
 // while it's on, which the theme shows the library for (nibify.css), in 2D and 3D alike; and nibify's head on top
 // of it (Liked Songs, Albums, Artists, the Playlists header with search and Create: parts/LibraryHead.svelte), kept
-// there as React redraws the library; Spotify's own header, chips and sort hidden (nibify.css), its list held to
-// playlists. Off, it's as before.
+// there as React redraws the library; Spotify's filter chips hidden (nibify.css) and its list held to playlists; its
+// header (read as Playlists, with its Create), search and sort and view picker kept, in the room's colours. With
+// Folders off (#20), nibify's flat list in place of Spotify's. Off, it's as before.
 import { mount, unmount } from 'svelte';
 import { settings } from './lib/settings.svelte';
+import LibraryFlat from './parts/LibraryFlat.svelte';
 import LibraryHead from './parts/LibraryHead.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
-import { keepInside } from './spotify/keep';
+import { keepAfter, keepInside } from './spotify/keep';
 
 const LIBRARY = '#Desktop_LeftSidebar_Id';
 /** Spotify's own Playlists filter chip: its list held to playlists (no podcasts, books, albums or artists), since its
@@ -45,11 +47,28 @@ function startHead(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   };
 }
 
+/** Folders off (#20): nibify's flat list under Spotify's search, in place of its list (body.nib-library-flat). */
+function startFlat(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
+  document.body.classList.add('nib-library-flat');
+  const host = document.createElement('div');
+  host.className = 'nib-library-flat-host';
+  const app = mount(LibraryFlat, { target: host, props: { spotify } });
+  const stop = keepAfter(host, () => document.querySelector('.main-yourLibraryX-rootListHeader'), { everyMs });
+  return () => {
+    stop();
+    void unmount(app);
+    document.body.classList.remove('nib-library-flat');
+  };
+}
+
 export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const stop = $effect.root(() => {
     $effect(() => {
       document.body.classList.toggle('nib-library', settings.library);
       if (settings.library) return startHead(spotify, everyMs);
+    });
+    $effect(() => {
+      if (settings.library && !settings.folders) return startFlat(spotify, everyMs);
     });
   });
   return () => {

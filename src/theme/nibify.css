@@ -301,21 +301,55 @@ body.nibify.nib-library #Desktop_LeftSidebar_Id {
 body.nibify.nib-library .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
-/* iTunes-style: nibify's head (src/parts/LibraryHead.svelte) in place of Spotify's own header (Your Library, Create,
-   Expand), its filter chips (its list is held to Playlists, src/library.svelte.ts) and its own search (nibify's head
-   has one). Its sort and view picker stays, and the list shows as chosen there, grid or list (the owner's ask).
-   Spotify 1.3.13's lasting class names, from the owner's Report. */
-body.nibify.nib-library :is(.main-yourLibraryX-header, .main-yourLibraryX-filterArea, .main-yourLibraryX-rootListHeader .x-filterBox-filterInputContainer):not(#nibify-none) {
+/* iTunes-style: nibify's head (src/parts/LibraryHead.svelte: Liked Songs, Albums, Artists) over Spotify's own
+   library. Its filter chips go (its list is held to Playlists, src/library.svelte.ts); its header reads Playlists,
+   with its Create, and neither collapses nor expands the library; its search and its sort and view picker stay, and
+   the list shows as chosen there, grid or list (the owner's ask). Spotify 1.3.13's lasting class names, from the
+   owner's Report. */
+body.nibify.nib-library .main-yourLibraryX-filterArea:not(#nibify-none),
+body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Expand Your Library']:not(#nibify-none),
+body.nibify.nib-library .main-yourLibraryX-collapseButton button > :not(h1):not(#nibify-none) {
   display: none !important;
 }
-/* searching, or with Folders off (#20): what nibify's head lists takes the place of Spotify's own list, and scrolls */
-body.nibify.nib-library:is(.nib-library-searching, .nib-library-flat) .main-navBar-mainNav:not(#nibify-none) {
-  display: none !important;
+body.nibify.nib-library .main-yourLibraryX-collapseButton {
+  pointer-events: none;
 }
-body.nibify.nib-library:is(.nib-library-searching, .nib-library-flat) .nib-library-head-host {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
+body.nibify.nib-library .main-yourLibraryX-collapseButton h1 {
+  font-size: 0 !important;
+}
+body.nibify.nib-library .main-yourLibraryX-collapseButton h1::after {
+  content: 'Playlists';
+  color: var(--nib-muted);
+  font: 700 11px 'Manrope', sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+/* Spotify's Create, its search box and its sort and view picker, in the room's colours, as nibify's own parts are */
+body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create'],
+body.nibify.nib-library .main-yourLibraryX-rootListHeader .x-filterBox-expandButton,
+body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button {
+  background: var(--nib-glass) !important;
+  color: var(--nib-ink) !important;
+  border: 1px solid var(--nib-line) !important;
+  border-radius: 999px !important;
+}
+body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create'] :is(svg, span),
+body.nibify.nib-library .main-yourLibraryX-rootListHeader :is(svg, span) {
+  color: var(--nib-ink) !important;
+  fill: currentColor !important;
+}
+body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput {
+  background: var(--nib-glass) !important;
+  color: var(--nib-ink) !important;
+  border: 1px solid var(--nib-line) !important;
+  border-radius: 999px !important;
+}
+body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput::placeholder {
+  color: var(--nib-muted) !important;
+}
+/* Folders off (#20): nibify's flat list (src/parts/LibraryFlat.svelte) under Spotify's search, in place of its list */
+body.nibify.nib-library.nib-library-flat .main-yourLibraryX-rootListHeader ~ :not(.nib-library-flat-host):not(#nibify-none) {
+  display: none !important;
 }
 
 /* The right panel: the Nibify sidebar lies over Spotify's Now Playing panel, which stays mounted

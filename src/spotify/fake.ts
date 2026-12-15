@@ -62,8 +62,7 @@ export function createFakeSpotify(
   let panelRequests = 0;
   const storage = new Map<string, string>(Object.entries(opts.stored ?? {}));
   const fullScreenButton = new Set<() => void>();
-  let created = 0;
-  let library = opts.library;
+  const library = opts.library;
   const devices: Device[] = [
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
     { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
@@ -286,13 +285,6 @@ export function createFakeSpotify(
     },
     async libraryTree() {
       return library ?? [...playlists].map(([uri, p]): LibraryNode => ({ kind: 'playlist', uri, name: p.name, pinned: false, imageUrl: null, owner: 'you' }));
-    },
-    async createInLibrary(kind, name) {
-      const uri = kind === 'playlist' ? `spotify:playlist:new${++created}` : `spotify:user:you:folder:new${++created}`;
-      const node: LibraryNode = kind === 'playlist' ? { kind, uri, name, pinned: false, imageUrl: null, owner: 'you' } : { kind, uri, name, pinned: false, items: [] };
-      library = [node, ...(library ?? (await this.libraryTree()))];
-      if (kind === 'playlist') playlists.set(uri, { name, uris: [] });
-      return uri;
     },
     async lyrics(track) {
       // (songs not listed have none)

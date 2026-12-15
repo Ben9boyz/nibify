@@ -58,3 +58,18 @@ export function keepBeforeOrFirst(host: HTMLElement, before: () => Element | nul
     host.remove();
   };
 }
+
+/** Keeps `host` just after the element `find` gives; out of the page while there's none. */
+export function keepAfter(host: HTMLElement, find: () => Element | null, { everyMs = 500 } = {}): Unsubscribe {
+  const check = () => {
+    const spot = find();
+    if (!spot) return host.remove();
+    if (spot.nextElementSibling !== host) spot.after(host);
+  };
+  check();
+  const timer = setInterval(check, everyMs);
+  return () => {
+    clearInterval(timer);
+    host.remove();
+  };
+}

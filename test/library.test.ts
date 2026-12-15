@@ -106,35 +106,10 @@ describe("the library's head", () => {
     window.removeEventListener('nibify:accueil-open', told);
   });
 
-  it('has a Playlists header with search and Create', () => {
+  it("has no search or Create of its own: Spotify's are used", () => {
     head();
-    expect(screen.getByRole('heading', { name: 'Playlists' })).toBeTruthy();
-    expect(screen.getByRole('searchbox', { name: 'Search playlists' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
-  });
-
-  it("search finds playlists by name, in folders too, and a click opens Spotify's playlist page", async () => {
-    const spotify = head();
-    await fireEvent.input(screen.getByRole('searchbox', { name: 'Search playlists' }), { target: { value: 'rain' } });
-    const found = await screen.findByRole('list', { name: 'Playlists found' });
-    await waitFor(() => expect(within(found).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Rain', 'Rainforest']));
-    expect(document.body.classList.contains('nib-library-searching')).toBe(true);
-    await fireEvent.click(within(found).getByRole('button', { name: 'Rainforest' }));
-    expect(spotify.location()).toBe('/playlist/rainforest');
-    await fireEvent.input(screen.getByRole('searchbox', { name: 'Search playlists' }), { target: { value: '' } });
-    expect(screen.queryByRole('list', { name: 'Playlists found' })).toBeNull();
-    expect(document.body.classList.contains('nib-library-searching')).toBe(false);
-  });
-
-  it('Create makes a playlist and opens it, or a folder', async () => {
-    const spotify = head();
-    await fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    await fireEvent.click(within(screen.getByRole('menu')).getByText('Playlist'));
-    await waitFor(() => expect(spotify.location()).toMatch(/^\/playlist\//));
-    expect((await spotify.libraryTree())[0]).toMatchObject({ kind: 'playlist', name: 'New playlist' });
-    await fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    await fireEvent.click(within(screen.getByRole('menu')).getByText('Folder'));
-    await waitFor(async () => expect((await spotify.libraryTree())[0]).toMatchObject({ kind: 'folder', name: 'New folder' }));
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
   });
 });
 
@@ -169,19 +144,9 @@ describe("the head in Spotify's library", () => {
   });
 });
 
-// #20: the Folders switch. On, Spotify's own list with its folders; off, nibify's one flat list in its place.
+// #20: the Folders switch, kept between restarts (what it does: below, on Spotify's library)
 describe('the Folders switch', () => {
-  afterEach(() => {
-    setFolders(true);
-    document.body.className = '';
-  });
-  const TREE: LibraryNode[] = [pl('Zed'), { kind: 'folder', uri: 'spotify:user:me:folder:2', name: '📁 03. Div 📦', pinned: false, items: [pl('Apple'), pl('Mid', true)] }, pl('banana')];
-  const head = () => {
-    const spotify = createFakeSpotify({ library: TREE });
-    render(LibraryHead, { spotify });
-    return spotify;
-  };
-
+  afterEach(() => setFolders(true));
   it('is on at first, and kept between restarts', () => {
     localStorage.clear();
     expect(loadSettings().folders).toBe(true);
@@ -189,36 +154,8 @@ describe('the Folders switch', () => {
     expect(saved().folders).toBe(false);
     expect(loadSettings().folders).toBe(false);
   });
-
-  it("on, Spotify's own list shows, with its folders", () => {
-    head();
-    expect(screen.queryByRole('list', { name: 'All playlists' })).toBeNull();
-    expect(document.body.classList.contains('nib-library-flat')).toBe(false);
-  });
-
-  it("off, every playlist in one list by its own name, pinned first, in place of Spotify's", async () => {
-    setFolders(false);
-    const spotify = head();
-    const list = await screen.findByRole('list', { name: 'All playlists' });
-    await waitFor(() => expect(within(list).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Mid', 'Apple', 'banana', 'Zed']));
-    expect(document.body.classList.contains('nib-library-flat')).toBe(true);
-    await fireEvent.click(within(list).getByRole('button', { name: 'Apple' }));
-    expect(spotify.location()).toBe('/playlist/apple');
-  });
-
-  it('off, search looks through the flat list', async () => {
-    setFolders(false);
-    head();
-    await screen.findByRole('list', { name: 'All playlists' });
-    await fireEvent.input(screen.getByRole('searchbox', { name: 'Search playlists' }), { target: { value: 'an' } });
-    await waitFor(() => expect(within(screen.getByRole('list', { name: 'Playlists found' })).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['banana']));
-    expect(screen.queryByRole('list', { name: 'All playlists' })).toBeNull();
-  });
-
 });
 
-// Spotify 1.3.13's library, as the owner's Report shows it (#15): its header (Your Library, Create, Expand), its
-// filter chips, its sort and search row, then the list. The theme applied as Spotify would.
 describe("Spotify's library, made iTunes-style", () => {
   let stop = () => {};
   let style: HTMLStyleElement;
@@ -226,7 +163,10 @@ describe("Spotify's library, made iTunes-style", () => {
     <div class="Root__nav-bar" id="Desktop_LeftSidebar_Id">
       <nav class="main-navBar-mainNav" aria-label="Main"><div class="main-yourLibraryX-libraryContainer">
         <div>
-          <header class="main-yourLibraryX-header"><button aria-label="Create">Create</button></header>
+          <header class="main-yourLibraryX-header"><div class="main-yourLibraryX-headerContent">
+            <div class="main-yourLibraryX-collapseButton"><button aria-label="Collapse Your Library"><h1>Your Library</h1></button></div>
+            <div><button class="create" aria-label="Create">Create</button><button aria-label="Expand Your Library">⤢</button></div>
+          </div></header>
           <div class="main-yourLibraryX-filterArea"><div aria-label="Filter options">
             <div class="e-101111-legacy-chip" role="checkbox" aria-checked="false" aria-label="Playlists"><span>Playlists</span></div>
             <div class="e-101111-legacy-chip" role="checkbox" aria-checked="false" aria-label="Podcasts"><span>Podcasts</span></div>
@@ -237,7 +177,7 @@ describe("Spotify's library, made iTunes-style", () => {
             <div class="x-filterBox-filterInputContainer"><input class="x-filterBox-filterInput"></div>
             <button class="view" aria-label="Recents, Compact grid view">Recents</button>
           </div></div>
-          <ul aria-label="Your Library"><li>a playlist</li></ul>
+          <div class="spotify-list"><ul aria-label="Your Library"><li>a playlist</li></ul></div>
         </div></div>
       </div></nav>
     </div>`;
@@ -269,18 +209,19 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(shown('.Root__nav-bar')).toBe(false);
   });
 
-  it("on, Spotify's header, chips and own search go, and its list shows playlists only (its own Playlists filter, chosen once)", () => {
+  it("on, Spotify's chips go; its search, sort and view picker, and Create stay; its list shows playlists only (its own Playlists filter, chosen once)", () => {
     setLibrary(true);
     stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
     flushSync();
     expect(shown('.Root__nav-bar')).toBe(true);
-    expect(shown('.main-yourLibraryX-header')).toBe(false);
     expect(shown('.main-yourLibraryX-filterArea')).toBe(false);
-    expect(shown('.x-filterBox-filterInputContainer')).toBe(false);
-    // (Spotify's sort and view picker stays: the list shows as chosen there, grid or list)
-    expect(shown('.main-yourLibraryX-rootListHeader')).toBe(true);
+    expect(shown('.x-filterBox-filterInputContainer')).toBe(true);
     expect(shown('.main-yourLibraryX-rootListHeader button.view')).toBe(true);
-    expect(shown('.main-yourLibraryX-libraryItemContainer')).toBe(true);
+    expect(shown('.main-yourLibraryX-header button.create')).toBe(true);
+    // (Your Library's own collapse and expand: gone, its header reads Playlists, nibify.css)
+    expect(shown('[aria-label="Expand Your Library"]')).toBe(false);
+    expect(getComputedStyle(document.querySelector('.main-yourLibraryX-collapseButton')!).pointerEvents).toBe('none');
+    expect(shown('.spotify-list')).toBe(true);
     expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
     expect(chip('Podcasts').getAttribute('aria-checked')).toBe('false');
     // (chosen once: not pressed again, which would undo it)
@@ -310,12 +251,75 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(pressed).not.toHaveBeenCalled();
   });
 
-  it("with Folders off, Spotify's list gives way to nibify's flat one", () => {
+});
+
+describe("Spotify's library, searched and flat", () => {
+  let stop = () => {};
+  let style: HTMLStyleElement;
+  const TREE: LibraryNode[] = [pl('Zed'), { kind: 'folder', uri: 'spotify:user:me:folder:2', name: '📁 03. Div 📦', pinned: false, items: [pl('Apple'), pl('Mid', true)] }, pl('banana')];
+  beforeEach(() => {
+    style = document.createElement('style');
+    style.textContent = css;
+    document.head.appendChild(style);
+    document.body.className = 'nibify';
+    document.body.innerHTML = `<div class="Root__nav-bar" id="Desktop_LeftSidebar_Id"><div class="main-yourLibraryX-libraryItemContainer"><div class="main-yourLibraryX-libraryRootlist">
+      <div class="main-yourLibraryX-rootListHeader"><div class="x-filterBox-filterInputContainer"><input class="x-filterBox-filterInput"></div></div>
+      <div class="spotify-list"><ul aria-label="Your Library"><li>a playlist</li></ul></div>
+    </div></div></div>`;
+  });
+  afterEach(() => {
+    stop();
+    stop = () => {};
+    setLibrary(false);
+    setFolders(true);
+    style.remove();
+    document.body.className = '';
+  });
+  const begin = () => {
     setLibrary(true);
-    setFolders(false);
-    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    const spotify = createFakeSpotify({ library: TREE });
+    stop = startLibrary(spotify, { everyMs: 50 });
     flushSync();
-    expect(shown('.main-navBar-mainNav')).toBe(false);
-    expect(shown('.nib-library-head-host')).toBe(true);
+    return spotify;
+  };
+  const shown = (sel: string) => getComputedStyle(document.querySelector(sel)!).display !== 'none';
+  const type = (text: string) => fireEvent.input(Object.assign(document.querySelector<HTMLInputElement>('.x-filterBox-filterInput')!, { value: text }));
+  const flat = () => screen.queryByRole('list', { name: 'All playlists' });
+  const names = () => within(flat()!).getAllByRole('button').map((b) => b.textContent?.trim());
+
+  it("searching with Folders on is Spotify's own: nothing of nibify's takes the list's place", async () => {
+    begin();
+    await type('rain');
+    expect(flat()).toBeNull();
+    expect(shown('.spotify-list')).toBe(true);
+  });
+
+  it("with Folders off, nibify's flat list sits under Spotify's search, in place of its list: by name, pinned first", async () => {
+    const spotify = begin();
+    setFolders(false);
+    flushSync();
+    await waitFor(() => expect(names()).toEqual(['Mid', 'Apple', 'banana', 'Zed']));
+    expect(document.querySelector('.main-yourLibraryX-rootListHeader')!.nextElementSibling?.classList.contains('nib-library-flat-host')).toBe(true);
+    expect(shown('.spotify-list')).toBe(false);
+    await fireEvent.click(within(flat()!).getByRole('button', { name: 'Apple' }));
+    expect(spotify.location()).toBe('/playlist/apple');
+  });
+
+  it("with Folders off, Spotify's own search looks through the flat list", async () => {
+    begin();
+    setFolders(false);
+    flushSync();
+    await waitFor(() => expect(names()).toHaveLength(4));
+    await type('an');
+    await waitFor(() => expect(names()).toEqual(['banana']));
+    await type('');
+    await waitFor(() => expect(names()).toHaveLength(4));
+  });
+
+  it("Spotify's search box, sort and view picker and Create wear the room's colours", () => {
+    const rule = rules.find((r) => r.sel.includes('x-filterBox-filterInput') && r.sel.includes('body.nibify.nib-library'));
+    expect(rule?.body).toMatch(/var\(--nib-/);
+    const create = rules.find((r) => r.sel.includes('main-yourLibraryX-header') && r.sel.includes('button') && /background/.test(r.body));
+    expect(create?.body).toMatch(/var\(--nib-/);
   });
 });
