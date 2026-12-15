@@ -7,6 +7,7 @@ import { startLibrary } from '../src/library.svelte';
 import { createFakeSpotify } from '../src/spotify/fake';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import LibraryHead from '../src/parts/LibraryHead.svelte';
+import { dressCards, tiltFor } from '../src/twod/cards';
 import type { LibraryNode } from '../src/spotify/adapter';
 
 const saved = () => JSON.parse(localStorage.getItem('nibify:settings')!);
@@ -434,6 +435,28 @@ describe("Spotify's library, made iTunes-style", () => {
     vi.advanceTimersByTime(60);
     flushSync();
     expect(document.querySelector('.lib.collapsed .back')).toBeTruthy();
+  });
+
+  it("the grid's tiles are the 2D view's own: its markup, its tilt and playing mark (cards.ts), its look (nibify.css) (the owner's ask)", async () => {
+    beginGrid('Recents, Default grid view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    expect(grid()!.classList.contains('acc-tiles')).toBe(true);
+    const rain = grid()!.querySelector<HTMLElement>('li.acc-tile[data-uri="spotify:playlist:rain"]')!;
+    expect(rain.querySelector('.acc-tile-img img')?.getAttribute('src')).toBe('https://i.scdn.co/image/rain');
+    expect(rain.querySelector('.acc-tile-name')?.textContent).toBe('Rain');
+    expect(rain.querySelector('.acc-tile-play')).toBeTruthy();
+    // (the 2D view's dressing reaches it: tilted as its own are, the playing one marked)
+    const stopCards = dressCards({ playing: () => ['spotify:playlist:rain'] });
+    expect(rain.style.getPropertyValue('--nib-tilt')).toBe(`${tiltFor('spotify:playlist:rain')}deg`);
+    expect(rain.classList.contains('nib-playing')).toBe(true);
+    stopCards();
+    // (one set of rules for both: the 2D view's tilt, lift, playing ring and names on hover reach the library's grid)
+    const both = (r: { sel: string }) => r.sel.includes('.acc-page') && r.sel.includes('.nib-library-view-host');
+    expect(rules.some((r) => both(r) && /rotate\(var\(--nib-tilt/.test(r.body))).toBe(true);
+    expect(rules.some((r) => both(r) && r.sel.includes('.nib-playing') && /box-shadow/.test(r.body))).toBe(true);
+    expect(rules.some((r) => both(r) && r.sel.includes("data-nib-labels='hover'") && r.sel.includes('.acc-tile-name'))).toBe(true);
+    // (but not the 2D view's covers to a row: the library is narrow)
+    expect(rules.some((r) => r.sel.includes('data-nib-per-row') && r.sel.includes('.nib-library-view-host'))).toBe(false);
   });
 
   it('a playlist opens its page; a folder opens in the grid, and Back goes up again', async () => {

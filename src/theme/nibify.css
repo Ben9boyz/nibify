@@ -257,6 +257,7 @@ body.nibify .acc-page {
 body.nibify .acc-page .acc-round:not(.is-ghost),
 body.nibify .acc-page .acc-play,
 body.nibify .acc-page .acc-tile-play,
+body.nibify .nib-library-view-host .acc-tile-play,
 body.nibify .acc-page .acc-schip:hover .acc-schip-play,
 body.nibify .acc-page .acc-schip-play:focus-visible {
   color: var(--nib-on-brass);
@@ -729,41 +730,42 @@ body.nibify.nib-fade .Root__main-view {
 
 /* The 2D view's album cards (#8, src/twod/cards.ts): records on a table. Each lies at its own small angle
    (--nib-tilt, from its album), overlapping its neighbours a little; the hovered, focused or playing one straightens
-   and lifts, and the playing one wears the room's accent round its cover. compact's columns stay. */
+   and lifts, and the playing one wears the room's accent round its cover. compact's columns stay. The library's grid
+   on the left wears the same (the owner's ask: its tiles are the 2D view's own, src/parts/LibraryView.svelte). */
 body.nibify .acc-page .acc-grid {
   column-gap: 0;
 }
-body.nibify .acc-page :is(.acc-card, .acc-tile) {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
   position: relative;
   margin-inline: -4px;
   background: none !important;
   transform: rotate(var(--nib-tilt, 0deg));
   transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
 }
-body.nibify .acc-page :is(.acc-card, .acc-tile):hover,
-body.nibify .acc-page :is(.acc-card, .acc-tile):focus-visible,
-body.nibify .acc-page :is(.acc-card, .acc-tile).nib-playing,
-body.nibify .acc-page :is(.acc-card, .acc-tile)[aria-expanded='true'] {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hover,
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):focus-visible,
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing,
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[aria-expanded='true'] {
   z-index: 2;
   transform: rotate(0deg) translateY(-6px);
 }
-body.nibify .acc-page :is(.acc-card, .acc-tile):focus-visible {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):focus-visible {
   outline: 2px solid var(--nib-brass);
   outline-offset: 2px;
   border-radius: 8px;
 }
-body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) {
   transition: box-shadow 260ms;
 }
-body.nibify .acc-page :is(.acc-card, .acc-tile):hover :is(.acc-cover, .acc-tile-img) {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hover :is(.acc-cover, .acc-tile-img) {
   box-shadow: 0 18px 30px -10px color-mix(in srgb, var(--nib-shade) 55%, transparent);
 }
-body.nibify .acc-page :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
   box-shadow:
     0 0 0 3px var(--nib-brass),
     0 16px 34px -8px color-mix(in srgb, var(--nib-brass) 55%, transparent);
 }
-body.nibify .acc-page :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
   color: var(--nib-brass);
 }
 /* ▶ at the bottom right of the cover, rising into place under the hand, as Spotify's own */
@@ -771,7 +773,7 @@ body.nibify .acc-page .acc-cover .acc-play {
   inset: auto 8px 8px auto !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify .acc-page :is(.acc-card, .acc-tile) {
+  body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
     transition: none;
   }
 }
@@ -927,13 +929,40 @@ body.nibify.nib-bar .nib-bar-record-host {
   pointer-events: none;
 }
 
+/* The library's tiles, as compact draws the 2D view's (its rules come with its 2D view, which may not have opened):
+   a square cover with soft corners and a shadow, dimmed under the hand, the name below in two lines at most */
+body.nibify .nib-library-view-host .acc-tile-img {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--nib-glass2);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--nib-shade) 30%, transparent);
+}
+body.nibify .nib-library-view-host .acc-tile:hover .acc-tile-img img {
+  filter: brightness(0.7);
+}
+body.nibify .nib-library-view-host .acc-tile-name {
+  margin-top: 7px;
+  font: 600 13px/1.3 'Manrope', sans-serif;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 /* Tune the room → 2D covers (src/twod/look.svelte.ts): so many covers to a row, however wide the window */
 :root[data-nib-per-row] body.nibify .acc-page :is(.acc-grid, .acc-tiles) {
   grid-template-columns: repeat(var(--nib-per-row), minmax(0, 1fr)) !important;
 }
 /* … and their names only on hover (or keyboard focus): they rise in over the cover's foot on a soft shade, leaving
    room for ▶ at the right */
-:root[data-nib-labels='hover'] body.nibify .acc-page :is(.acc-card .acc-cover, .acc-tile .acc-tile-img)::after {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card .acc-cover, .acc-tile .acc-tile-img)::after {
   content: '';
   position: absolute;
   inset: 45% 0 0;
@@ -942,7 +971,7 @@ body.nibify.nib-bar .nib-bar-record-host {
   transition: opacity 200ms;
   pointer-events: none;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page :is(.acc-card, .acc-tile) :is(.acc-name, .acc-sub, .acc-tile-name) {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) :is(.acc-name, .acc-sub, .acc-tile-name) {
   /* fixed colour: text over a cover, on its shade */
   position: absolute;
   left: 20px;
@@ -958,26 +987,26 @@ body.nibify.nib-bar .nib-bar-record-host {
     transform 200ms;
   pointer-events: none;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-name {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-name {
   bottom: 38px;
 }
 /* (a tile has no padding and only its name, which may take two lines) */
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-tile {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile {
   position: relative;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-tile .acc-tile-name {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile .acc-tile-name {
   left: 8px;
   right: 46px;
   bottom: 8px;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-sub {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-sub {
   bottom: 20px;
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card:is(:hover, :focus-visible) .acc-cover::after,
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-tile:is(:hover, :focus-visible) .acc-tile-img::after,
-:root[data-nib-labels='hover'] body.nibify .acc-page :is(.acc-card, .acc-tile):is(:hover, :focus-visible) :is(.acc-name, .acc-sub, .acc-tile-name) {
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card:is(:hover, :focus-visible) .acc-cover::after,
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile:is(:hover, :focus-visible) .acc-tile-img::after,
+:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible) :is(.acc-name, .acc-sub, .acc-tile-name) {
   opacity: 1;
   transform: none;
 }

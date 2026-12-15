@@ -55,6 +55,9 @@
   /** a compact list has no covers, a compact grid no names (as Spotify's); collapsed, covers only */
   const covers = $derived(!!view.collapsed || grid || !view.compact);
   const names = $derived(!view.collapsed && !(grid && view.compact));
+  /** the grid's tiles are the 2D view's own (the owner's ask): its markup, so cards.ts tilts and marks them as its own
+   *  and nibify.css's one set of rules dresses both; a tile shows its name only, as the 2D view's do */
+  const tiled = $derived(grid && !view.collapsed);
 
   const open = (n: LibraryNode) => {
     if (n.kind === 'folder') {
@@ -144,6 +147,23 @@
   };
 </script>
 
+{#snippet coverOf(n: LibraryNode)}
+  {#if n.kind === 'folder'}
+    {@const pics = coversIn(n)}
+    {#if pics.length}
+      <span class="cover mosaic" class:one={pics.length === 1}>
+        {#each pics as c, i (i)}<img src={c} alt="" />{/each}
+      </span>
+    {:else}
+      <span class="cover empty" aria-hidden="true"><Icon name="crate" size={grid && !view.compact ? 28 : 16} /></span>
+    {/if}
+  {:else if n.imageUrl}
+    <img class="cover" src={n.imageUrl} alt="" />
+  {:else}
+    <span class="cover empty" aria-hidden="true"><Icon name="queue" size={grid && !view.compact ? 28 : 16} /></span>
+  {/if}
+{/snippet}
+
 <div class="lib" class:grid class:list={!grid} class:compact={view.compact} class:collapsed={view.collapsed}>
   {#if inFolder}
     <div class="folder-head">
@@ -151,10 +171,12 @@
       <h3>{path[path.length - 1]!.name}</h3>
     </div>
   {/if}
-  <ul aria-label="Playlists">
+  <ul aria-label="Playlists" class:acc-tiles={tiled}>
     {#each shown as n (n.uri)}
       <li
         class="item"
+        class:acc-tile={tiled}
+        data-uri={n.uri}
         class:drop={over === n.uri}
         draggable="true"
         ondragstart={(e) => dragStart(e, n)}
@@ -163,31 +185,18 @@
         ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
         <button type="button" class="open" aria-label={n.name} title={n.name} onclick={() => open(n)}>
           {#if covers}
-            {#if n.kind === 'folder'}
-              {@const pics = coversIn(n)}
-              {#if pics.length}
-                <span class="cover mosaic" class:one={pics.length === 1}>
-                  {#each pics as c, i (i)}<img src={c} alt="" />{/each}
-                </span>
-              {:else}
-                <span class="cover empty" aria-hidden="true"><Icon name="crate" size={grid && !view.compact ? 28 : 16} /></span>
-              {/if}
-            {:else if n.imageUrl}
-              <img class="cover" src={n.imageUrl} alt="" />
-            {:else}
-              <span class="cover empty" aria-hidden="true"><Icon name="queue" size={grid && !view.compact ? 28 : 16} /></span>
-            {/if}
+            {#if tiled}<span class="acc-tile-img">{@render coverOf(n)}</span>{:else}{@render coverOf(n)}{/if}
           {/if}
           {#if names}
             <span class="text">
-              <span class="name">{n.name}</span>
-              <span class="sub">{n.kind === 'folder' ? folderSummary(n) : `Playlist · ${n.owner}`}</span>
+              <span class="name" class:acc-tile-name={tiled}>{n.name}</span>
+              <span class="sub" class:gone={tiled}>{n.kind === 'folder' ? folderSummary(n) : `Playlist · ${n.owner}`}</span>
             </span>
           {/if}
           {#if n.kind === 'folder' && !grid && !view.collapsed}<span class="chev" aria-hidden="true"><Icon name="forward" size={12} /></span>{/if}
         </button>
         {#if n.kind === 'playlist' && covers && !view.compact && !view.collapsed}
-          <button type="button" class="play" aria-label={`Play ${n.name}`} title="Play" onclick={(e) => play(e, n.uri)}><Icon name="play" size={grid ? 14 : 12} /></button>
+          <button type="button" class="play" class:acc-tile-play={tiled} aria-label={`Play ${n.name}`} title="Play" onclick={(e) => play(e, n.uri)}><Icon name="play" size={grid ? 14 : 12} /></button>
         {/if}
         {#if n.pinned}<span class="pin" title="Pinned"><Icon name="pin" size={10} /></span>{/if}
       </li>
@@ -275,6 +284,11 @@
   .open:focus-visible {
     background: var(--nib-glass);
   }
+  /* (a tile, as the 2D view's: no box under the hand, it straightens and lifts instead) */
+  .acc-tile .open:hover,
+  .acc-tile .open:focus-visible {
+    background: none;
+  }
   .cover {
     display: block;
     flex: none;
@@ -285,12 +299,12 @@
   }
   .grid .cover {
     width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-    margin-bottom: 4px;
+    height: 100%;
+    margin: 0;
+    border-radius: 0;
   }
-  .grid.compact .cover {
-    margin-bottom: 0;
+  .gone {
+    display: none;
   }
   .mosaic {
     display: grid;
@@ -383,10 +397,14 @@
     transition: opacity 120ms ease;
     cursor: pointer;
   }
-  /* on the cover: its lower right in the grid, its middle in the list */
+  /* on the cover: its lower right in the grid (the tile's width less its padding is the cover's height), its middle
+     in the list */
+  .grid .item {
+    container-type: inline-size;
+  }
   .grid .play {
     right: 12px;
-    top: calc(100% - 48px - 36px);
+    top: calc(100cqw - 44px);
     width: 32px;
     height: 32px;
   }
