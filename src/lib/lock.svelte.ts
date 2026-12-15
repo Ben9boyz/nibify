@@ -236,8 +236,12 @@ async function lockAlbum(uri: string, at: Seen | null, choice: Exclude<LockChoic
 async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | null): Promise<void> {
   const s = spotify;
   if (!s) return;
+  // (none once the record is locked, and the lock half never over another question: a look at what plays, taken
+  // while Spotify was still changing over to the record just started and locked, asked about it again afterwards)
+  const late = () => isLocked() || (mode === 'lock' && (!!locks.sheet || lockableNow(s.nowPlaying()) !== uri));
+  if (late()) return;
   const album = await recordOf(s, uri).catch(() => null);
-  if (!album || spotify !== s) return;
+  if (!album || spotify !== s || late()) return;
   const { choice, remembered } = lastChoice();
   locks.ask = null;
   locks.sheet = {
