@@ -187,24 +187,11 @@ export async function lockNow(choice: Exclude<LockChoice, 'off'>, mins: Minutes 
   return lockAlbum(uri, { uri: t.uri, positionMs: now.positionMs, durationMs: t.durationMs }, choice, mins, lastChoice().choice.skip);
 }
 
-/** The lock's menu, as the sidebar's lock chip and the bottom bar's lock (#17; in Free too) open it: the record playing, whole or for
+/** The lock's menu, as the sidebar's lock chip and the bottom bar's lock (#17) open it: the record playing, whole or for
  *  a while (no "No lock": the question is what to lock, nibify-old's fix); while the lock is asked after it starts,
  *  titled with the question and ending in Not now. `failed` hears what to say when Spotify gives no songs. */
 export function lockMenu(fromAlbum: boolean, { asking = false, failed, locked = () => {} }: { asking?: boolean; failed: (text: string) => void; locked?: () => void }): { title: string; empty: string; entries: MenuEntry[] } {
-  const lockIt = (choice: 'album' | 'time', mins?: Minutes) => () => {
-    // (chosen in Free, from the bottom bar: a lock holds only in Intentional, so it switches there, without asking
-    // about the record it is about to lock; and back to Free when the lock doesn't take)
-    const free = locks.mode === 'free';
-    if (free && spotify) {
-      asked = lockableNow(spotify.nowPlaying());
-      locks.mode = 'intentional';
-    }
-    void lockNow(choice, mins).then((ok) => {
-      if (ok) return locked();
-      if (free) locks.mode = 'free';
-      failed("Spotify didn't give the album's songs. Try again.");
-    });
-  };
+  const lockIt = (choice: 'album' | 'time', mins?: Minutes) => () => void lockNow(choice, mins).then((ok) => (ok ? locked() : failed("Spotify didn't give the album's songs. Try again.")));
   const ask = asking ? locks.ask : null;
   return {
     title: ask ? `Lock ${ask.name}?` : 'Lock this record',
@@ -268,6 +255,17 @@ async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | nul
   };
 }
 
+/** The lock dialog (the pop-up's lock half) for the record playing, as the bottom bar's lock opens it, in Free too.
+ *  False when nothing playing can be locked. */
+export function askToLock(): boolean {
+  const s = spotify;
+  const now = s?.nowPlaying();
+  const uri = now ? lockableNow(now) : null;
+  if (!uri || isLocked()) return false;
+  void openSheet('lock', uri, now!.track!.uri);
+  return true;
+}
+
 /** "Not now": the question goes; nothing plays (a 'lock' one: the record goes on, unlocked). */
 export const closeSheet = (): void => void (locks.sheet = null);
 
@@ -289,9 +287,17 @@ export async function goSheet(): Promise<void> {
     await playRecord(s, sh.uri, sh.songUri ?? undefined).catch(() => {});
   }
   if (lock === 'off') return;
+  // (asked in Free, from the bottom bar: a lock holds only in Intentional, so it switches there, without asking again
+  // about the record it locks; and back to Free when the lock doesn't take)
+  const free = locks.mode === 'free';
+  if (free) {
+    asked = sh.uri;
+    locks.mode = 'intentional';
+  }
   const now = s.nowPlaying();
   const at = now.track && now.contextUri === sh.uri ? { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs } : null;
-  await lockAlbum(sh.uri, at, lock, mins, sh.choice.skip);
+  const ok = await lockAlbum(sh.uri, at, lock, mins, sh.choice.skip);
+  if (!ok && free) locks.mode = 'free';
 }
 
 function over(): void {

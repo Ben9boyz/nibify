@@ -45,7 +45,7 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
   // the turntable (into nibify's full screen) and the lock beside it, where Spotify's Lyrics button was
   const tools = document.createElement('span');
   tools.className = 'nib-bar-tools';
-  const toolsApp = mount(BarTools, { target: tools, props: { spotify } });
+  const toolsApp = mount(BarTools, { target: tools });
   const keepTools = keepBeforeOrFirst(tools, lyricsButton, extraControls, { everyMs });
   parts.push(() => {
     keepTools();

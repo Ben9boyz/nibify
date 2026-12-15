@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { startFullScreen } from '../src/lib/fullscreen';
-import { lockNow, locks, setMode, startLocks } from '../src/lib/lock.svelte';
+import { lockNow, locks, setMode, startLocks, startSheet } from '../src/lib/lock.svelte';
 import { setLockAsk } from '../src/lib/settings.svelte';
 import { settings, setPlayer, loadSettings } from '../src/lib/settings.svelte';
 import { startPlayerMode } from '../src/playerMode.svelte';
@@ -180,6 +180,7 @@ describe("the bottom bar's turntable and lock", () => {
     const spotify = createFakeSpotify();
     spotify.play(record, 'spotify:album:sun');
     stops.push(startLocks(spotify, { tickMs: 10 }));
+    stops.push(startSheet());
     setMode(mode);
     stops.push(startFullScreen(spotify));
     stops.push(startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {}, everyMs: 50 }));
@@ -238,31 +239,55 @@ describe("the bottom bar's turntable and lock", () => {
     expect(lock()!.closest('.lock')!.previousElementSibling?.getAttribute('aria-label')).toBe('Full-screen turntable');
   });
 
-  it('in Free the lock shows too, and a lock chosen there switches to Intentional, unasked', async () => {
+  // (the lock dialog: the pop-up's lock half)
+  const lockIt = async () => {
+    const sheet = await screen.findByRole('dialog', { name: 'Lock Fake Album' });
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Lock it/ }));
+  };
+
+  it('in Free the lock shows too, opens the lock dialog, and a lock chosen there switches to Intentional', async () => {
     begin('original', 'free');
-    expect(lock()).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     await fireEvent.click(lock()!);
-    await fireEvent.click(within(screen.getByRole('menu')).getByText('The whole record'));
+    await lockIt();
     await waitFor(() => expect(lock()!.getAttribute('aria-pressed')).toBe('true'));
     expect(locks.mode).toBe('intentional');
     expect(locks.ask).toBeNull();
-    expect(locks.sheet).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull(); // not asked again
   });
 
-  it('in Intentional, the lock locks the record from its menu, and shows it held', async () => {
+  it('in Free, the dialog closed with Not now leaves Free as it was', async () => {
+    begin('original', 'free');
+    await fireEvent.click(lock()!);
+    await fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Not now' }));
+    expect(locks.mode).toBe('free');
+    expect(locks.lock).toBeNull();
+  });
+
+  it('with nothing to lock playing, it says so', async () => {
+    const spotify = begin('original', 'free');
+    spotify.play([fakeTrack('Loose', 'spotify:album:other')], 'spotify:playlist:mix');
+    flushSync();
+    await fireEvent.click(lock()!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(tools()!.textContent).toMatch(/Play an album, then lock it/);
+  });
+
+  it('in Intentional, the open lock opens the lock dialog, closes once locked, and pressed then says what it does', async () => {
+    setLockAsk('after');
     begin('modified');
     expect(lock()!.getAttribute('aria-pressed')).toBe('false');
     const drawn = () => lock()!.querySelector('svg')!.innerHTML;
     const open = drawn();
     await fireEvent.click(lock()!);
-    await fireEvent.click(within(screen.getByRole('menu')).getByText('The whole record'));
+    await lockIt();
     await waitFor(() => expect(lock()!.getAttribute('aria-pressed')).toBe('true'));
     expect(lock()!.classList.contains('on')).toBe(true);
     expect(lock()!.getAttribute('aria-label')).toMatch(/Locked/);
     expect(drawn()).not.toBe(open); // the open padlock closes
-    // held: a click says what the lock is doing, and offers no menu
+    // held: a click says what the lock is doing, and opens nothing
     await fireEvent.click(lock()!);
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(tools()!.textContent).toMatch(/Locked until the record ends\. No skipping/);
   });
 
@@ -274,15 +299,14 @@ describe("the bottom bar's turntable and lock", () => {
     expect(lock()!.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('with the lock asked after it starts, the lock asks, and its menu offers Not now', async () => {
+  it('with the lock asked after it starts, the lock glows, asking, and opens the lock dialog', async () => {
     setLockAsk('after');
     begin('original');
     await waitFor(() => expect(locks.ask).toBeTruthy());
     flushSync();
     expect(lock()!.classList.contains('asking')).toBe(true);
     await fireEvent.click(lock()!);
-    const menu = screen.getByRole('menu');
-    await fireEvent.click(within(menu).getByText('Not now'));
+    await fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Not now' }));
     expect(locks.ask).toBeNull();
     expect(lock()!.classList.contains('asking')).toBe(false);
   });

@@ -1,17 +1,15 @@
 <!--
-  In Spotify's bottom bar, in both Spotify modes (#17), beside the turntable (BarTools): the lock, as the sidebar's lock chip
-  does it: open while nothing is locked, closed while a lock holds. Its menu locks the record playing; held, a press says what the lock is doing; with the lock asked after it
-  starts, it asks. In Free too: a lock chosen there switches to Intentional, where locks hold. What the lock says (a
-  refused skip) shows over it for a moment.
+  In Spotify's bottom bar, in both Spotify modes (#17), beside the turntable (BarTools): the lock. An open padlock while
+  nothing is locked: pressed, it opens the lock dialog (the pop-up's lock half, StartSheet) for the record playing. A
+  closed one while a lock holds: pressed, it says what the lock is doing. With the lock asked after it starts, it glows,
+  asking. In Free too: a lock chosen there switches to Intentional, where locks hold. What the lock says (a refused
+  skip) shows over it for a moment.
 -->
 <script lang="ts">
   import { heldText, isOn, lockStatus } from '../lib/lock';
-  import { lockableNow, lockMenu, locks } from '../lib/lock.svelte';
-  import type { SpotifyAdapter } from '../spotify/adapter';
+  import { askToLock, locks } from '../lib/lock.svelte';
+  import { settings } from '../lib/settings.svelte';
   import Icon from './Icon.svelte';
-  import Menu, { type MenuEntry } from './Menu.svelte';
-
-  let { spotify }: { spotify: SpotifyAdapter } = $props();
 
   const locked = $derived(isOn(locks.lock, locks.now));
   const asking = $derived(!locked && !!locks.ask);
@@ -24,13 +22,9 @@
   };
   const said = $derived(held || locks.said);
 
-  let lockButton = $state<HTMLElement>();
-  let menu = $state<{ title: string; entries: MenuEntry[]; empty: string } | null>(null);
-
   function openLock(): void {
-    if (menu) return void (menu = null);
     if (locked) return say(lockStatus(locks.lock!, locks.now));
-    menu = lockMenu(!!lockableNow(spotify.nowPlaying()), { asking, failed: say });
+    if (!askToLock()) say(settings.lockPlaylists ? 'Play an album or a playlist, then lock it.' : 'Play an album, then lock it.');
   }
   const lockLabel = $derived(locked ? `Locked. ${heldText(locks.lock!, locks.now)}` : asking ? `Lock ${locks.ask!.name}?` : 'Lock this record');
 </script>
@@ -41,18 +35,14 @@
     class="nib-bar-lock"
     class:on={locked}
     class:asking
-    class:open={!!menu}
-    bind:this={lockButton}
+    class:open={!!locks.sheet}
     aria-pressed={locked}
     aria-label={lockLabel}
-    aria-haspopup={locked ? undefined : 'menu'}
+    aria-haspopup={locked ? undefined : 'dialog'}
     title={lockLabel}
     onclick={openLock}><Icon name={locked ? 'lock' : 'open'} size={16} /></button
   >
   {#if said}<span class="said" role="status">{said}</span>{/if}
-  {#if menu}
-    <Menu title={menu.title} entries={menu.entries} empty={menu.empty} anchor={lockButton ?? null} onclose={() => (menu = null)} />
-  {/if}
 </span>
 
 <style>
