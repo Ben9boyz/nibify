@@ -175,6 +175,19 @@
 :root[data-ground='light'] {
   color-scheme: light;
 }
+/* the play knob (the Nibify sidebar, full screen, Spotify's bottom bar): dark in a dark room, cream in a light one, as
+   the owner asked */
+:root {
+  /* fixed colour: the dark knob and its light icon */
+  --nib-knob: radial-gradient(circle at 50% 35%, #3a332e, #1d1916);
+  --nib-on-knob: #f3ece1;
+  --nib-knob-rim: rgba(255, 240, 220, 0.1);
+}
+:root[data-ground='light'] {
+  --nib-knob: radial-gradient(circle at 50% 35%, var(--nib-cream), color-mix(in srgb, var(--nib-cream) 88%, var(--nib-on-cream)));
+  --nib-on-knob: var(--nib-on-cream);
+  --nib-knob-rim: color-mix(in srgb, var(--nib-on-cream) 12%, transparent);
+}
 /* the sleeve Spotify's pages float in (and the record's back as it turns into it): the room held dark, with white
    ink, as Spotify's pages are made; in a light room, the room's own light ground and its ink */
 :root {
@@ -863,7 +876,7 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpaus
   border-radius: 50%;
 }
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] > span {
-  /* fixed colour: the play knob, dark in any room, as the sidebar's */
+  /* the play knob: dark in a dark room, cream in a light one (--nib-knob) */
   width: 34px !important;
   height: 34px !important;
   min-block-size: 34px !important;
@@ -871,16 +884,15 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpaus
   display: grid !important;
   place-items: center;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916) !important;
-  color: #f3ece1 !important;
+  background: var(--nib-knob) !important;
+  color: var(--nib-on-knob) !important;
   box-shadow:
-    0 0 0 1px rgba(255, 240, 220, 0.1),
+    0 0 0 1px var(--nib-knob-rim),
     0 8px 22px -6px rgba(0, 0, 0, 0.8),
     0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
 }
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] svg {
-  /* fixed colour: the knob's light icon */
-  fill: #f3ece1 !important;
+  fill: var(--nib-on-knob) !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']:hover > span {
   transform: scale(1.05);

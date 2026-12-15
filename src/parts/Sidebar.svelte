@@ -461,13 +461,13 @@
     background: var(--nib-glass);
   }
   .cb.big {
-    /* fixed colour: the play knob, dark in any room */
+    /* the play knob: dark in a dark room, cream in a light one (nibify.css --nib-knob) */
     width: 46px;
     height: 46px;
-    background: radial-gradient(circle at 50% 35%, #3a332e, #1d1916);
-    color: #f3ece1;
+    background: var(--nib-knob);
+    color: var(--nib-on-knob);
     box-shadow:
-      0 0 0 1px rgba(255, 240, 220, 0.1),
+      0 0 0 1px var(--nib-knob-rim),
       0 8px 22px -6px rgba(0, 0, 0, 0.8),
       0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
   }
