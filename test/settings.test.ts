@@ -264,8 +264,15 @@ describe('the one ⚙', () => {
       expect(screen.getByText(/never Spotify’s video/)).toBeTruthy();
       await fireEvent.click(canvas);
       expect(saved().canvasVideo).toBe(true);
+      const turntable = screen.getByRole('switch', { name: 'Turntable' });
+      expect(turntable.getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(turntable);
+      expect(saved().panelTurntable).toBe(false);
+      expect(screen.getByText(/as in the bottom bar/)).toBeTruthy();
+      await fireEvent.click(turntable);
       await pick('The player is in', 'Original Spotify');
       expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
+      expect(screen.queryByRole('switch', { name: 'Turntable' })).toBeNull();
       await pick('The player is in', 'nibify');
     });
   });

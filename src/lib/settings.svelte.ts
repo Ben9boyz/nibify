@@ -95,6 +95,9 @@ export interface Settings {
   /** modified Spotify: a song's Canvas video plays at the top of Spotify's Now Playing panel in place of the
    *  turntable; off, the turntable is always there (#19, the owner's ask) */
   canvasVideo: boolean;
+  /** modified Spotify: the top of the Now Playing panel is the turntable with its arm; off, just the album and its
+   *  record turning beside it, as in the bottom bar (the owner's ask) */
+  panelTurntable: boolean;
 }
 
 const KEY = 'nibify:settings';
@@ -160,6 +163,7 @@ export function loadSettings(): Settings {
     tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
     sleeveFront: saved.sleeveFront !== false,
     canvasVideo: saved.canvasVideo !== false,
+    panelTurntable: saved.panelTurntable !== false,
   };
 }
 
@@ -295,6 +299,10 @@ export function setTiltMode(tiltMode: TiltMode): void {
 }
 export function setSleeveFront(sleeveFront: boolean): void {
   settings.sleeveFront = sleeveFront;
+  save();
+}
+export function setPanelTurntable(panelTurntable: boolean): void {
+  settings.panelTurntable = panelTurntable;
   save();
 }
 export function setCanvasVideo(canvasVideo: boolean): void {

@@ -47,9 +47,11 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   ].map(({ Part, cls, spot, first }) => {
     const host = document.createElement('div');
     host.className = cls;
-    // (inside React's own cover area and lyrics card: a press on the sleeve or a line is nibify's, not theirs too)
+    // (inside React's own cover area and lyrics card: a press on the sleeve or a line is nibify's, not theirs too.
+    // The part is mounted a level in, so Svelte's own handlers, on its root, act before the press is stopped here.)
     for (const type of ['click', 'pointerdown', 'mousedown'] as const) host.addEventListener(type, (e) => e.stopPropagation());
-    const app = mount(Part, { target: host, props: { spotify, player } });
+    const root = host.appendChild(document.createElement('div'));
+    const app = mount(Part, { target: root, props: { spotify, player } });
     const stop = keepInside(host, () => document.querySelector(spot), { first, everyMs });
     return () => {
       stop();

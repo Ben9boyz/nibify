@@ -5,8 +5,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fireEvent, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import { loadSettings, setCanvasVideo, setPlayer, settings } from '../src/lib/settings.svelte';
+import { loadSettings, setCanvasVideo, setPanelTurntable, setPlayer, settings } from '../src/lib/settings.svelte';
+import { startFullScreen } from '../src/lib/fullscreen';
 import { startPlayerMode } from '../src/playerMode.svelte';
+
+const closeFull = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 import type { Lyrics } from '../src/spotify/adapter';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -70,6 +73,7 @@ describe("modified Spotify's Now Playing panel", () => {
     stop = () => {};
     setPlayer('nibify');
     setCanvasVideo(true);
+    setPanelTurntable(true);
     vi.useRealTimers();
   });
 
@@ -90,6 +94,39 @@ describe("modified Spotify's Now Playing panel", () => {
     expect(deck()?.querySelector('.slv')).toBeTruthy(); // the sleeve
     expect(deck()?.querySelector('.tt .vinyl.on')).toBeTruthy(); // the record turning on the platter
     expect(showsVideo()).toBe(false); // no Canvas: the turntable shows
+  });
+
+  it('with Turntable off, just the album and its record turning beside it, as in the bottom bar (kept)', () => {
+    setPlayer('modified');
+    begin();
+    setPanelTurntable(false);
+    flushSync();
+    expect(deck()?.querySelector('.tt')).toBeNull(); // no turntable, no arm
+    expect(deck()?.querySelector('.album .jacket')).toBeTruthy(); // the sleeve
+    expect(deck()?.querySelector('.album .vinyl.on')).toBeTruthy(); // its record, turning
+    expect(loadSettings().panelTurntable).toBe(false);
+    setPanelTurntable(true);
+    flushSync();
+    expect(deck()?.querySelector('.tt .vinyl.on')).toBeTruthy();
+  });
+
+  it('a click on the turntable, or on the album with Turntable off, opens full screen; the sleeve keeps its own press', async () => {
+    setPlayer('modified');
+    const spotify = begin();
+    const offFull = startFullScreen(spotify, { tickMs: 10 });
+    try {
+      await fireEvent.click(deck()!.querySelector('.slv')!);
+      expect(document.querySelector('#nibify-full')).toBeNull();
+      await fireEvent.click(deck()!.querySelector('.tt')!);
+      await waitFor(() => expect(document.querySelector('#nibify-full')).toBeTruthy());
+      closeFull();
+      setPanelTurntable(false);
+      flushSync();
+      await fireEvent.click(deck()!.querySelector('button.album')!);
+      await waitFor(() => expect(document.querySelectorAll('#nibify-full')).toHaveLength(1));
+    } finally {
+      offFull();
+    }
   });
 
   it('a song with a Canvas plays its video instead; the turntable steps aside', () => {
@@ -173,14 +210,18 @@ describe("modified Spotify's Now Playing panel", () => {
 
   it("a press on the turntable or a line stays nibify's: Spotify's cover area and lyrics card don't get it", async () => {
     setPlayer('modified');
-    begin({ lyrics: { [songs[0]!.uri]: SYNCED } });
+    const spotify = begin({ lyrics: { [songs[0]!.uri]: SYNCED } });
     const spotifys = vi.fn();
     document.querySelector('.main-nowPlayingView-nowPlayingWidget')!.addEventListener('click', spotifys);
     document.querySelector('[data-testid="lyrics-npv-section"]')!.addEventListener('click', spotifys);
+    const front = settings.sleeveFront;
     await fireEvent.click(deck()!.querySelector('.slv')!);
     await waitFor(() => expect(panelWords()?.querySelector('li button')).toBeTruthy());
-    await fireEvent.click(panelWords()!.querySelector('li button')!);
+    await fireEvent.click(panelWords()!.querySelector('li:nth-child(2) button')!);
     expect(spotifys).not.toHaveBeenCalled();
+    // (and nibify's own handlers still act: the line seeks, the sleeve moved)
+    expect(spotify.nowPlaying().positionMs).toBe(10_000);
+    expect(loadSettings().sleeveFront).toBe(!front);
   });
 
   it('Canvas videos is on by default', () => {

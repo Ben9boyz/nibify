@@ -3,7 +3,7 @@
   and what it does. Layout: where the player is. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { setCanvasVideo, setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
+  import { setCanvasVideo, setPanelTurntable, setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
@@ -56,5 +56,6 @@
   <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
   {#if settings.player === 'modified'}
     <Switch label="Canvas videos" hint={settings.canvasVideo ? 'A song’s Canvas video plays at the top of the Now Playing panel; a song with none has the turntable.' : 'The turntable is always at the top of the Now Playing panel, never Spotify’s video.'} on={settings.canvasVideo} onflip={setCanvasVideo} />
+    <Switch label="Turntable" hint={settings.panelTurntable ? 'The turntable with its arm, as in full screen.' : 'Just the album and its record turning beside it, as in the bottom bar.'} on={settings.panelTurntable} onflip={setPanelTurntable} />
   {/if}
 </section>
