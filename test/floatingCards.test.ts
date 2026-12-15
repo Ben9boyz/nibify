@@ -29,7 +29,15 @@ describe('the floating cards', () => {
     });
   }
 
-  it("nothing clips the cards: the bar's record rises out of it, the library's resize handle lies just outside", () => {
+  it("the bar's sleeve and record are Spotify's own art's size, 56 px, so they sit inside the bar (the owner's ask)", () => {
+    const host = rules.find((r) => r.sel === 'body.nibify.nib-bar .nib-bar-record-host');
+    expect(host?.body).toMatch(/height:\s*56px/);
+    const art = rules.find((r) => /\.main-nowPlayingWidget-coverArt/.test(r.sel) && /width:/.test(r.body));
+    expect(art?.body).toMatch(/width:\s*56px/);
+    expect(art?.body).toMatch(/height:\s*56px/);
+  });
+
+  it("nothing clips the cards: the library's resize handle lies just outside it", () => {
     for (const sel of [/\.main-nowPlayingBar-container/, /body\.nibify\.nib-library \.Root__nav-bar/]) {
       expect(card(sel)!.body).not.toMatch(/overflow:\s*(hidden|clip)/);
     }
