@@ -144,6 +144,17 @@ describe('hold: the music moved, does the lock let it', () => {
     expect(hold(songs, here('zz'), { uri: 'c', positionMs: 8000, durationMs: 9000 })).toEqual({ do: 'end' })
     expect(hold(songs, here('zz'), { uri: 'c', positionMs: 1000, durationMs: 9000 })).toEqual({ do: 'back', uri: 'c', ms: 1000 })
   })
+  // (the owner: the lock stayed on after the album played out. Spotify, at an album's end, goes back to its first song
+  // or stays on the last one: songs of the record, which were let be)
+  it('after the last song, heard to its end, any move is the end: back to the first song, or the last one again', () => {
+    const heardOut = { uri: 'c', positionMs: 8500, durationMs: 9000 }
+    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, heardOut)).toEqual({ do: 'end' })
+    expect(hold(songs, { uri: 'a', here: true, positionMs: 0 }, heardOut, false)).toEqual({ do: 'end' })
+    expect(hold(songs, { uri: 'c', here: true, positionMs: 0 }, heardOut)).toEqual({ do: 'end' })
+  })
+  it('the last song still in its last seconds: on it goes', () => {
+    expect(hold(songs, { uri: 'c', here: true, positionMs: 8800 }, { uri: 'c', positionMs: 8500, durationMs: 9000 })).toEqual({ do: 'none' })
+  })
   it('another device (a phone), or nothing playing: let be', () => {
     expect(hold(songs, { uri: 'zz', here: false }, { uri: 'b', positionMs: 0, durationMs: 9000 })).toEqual({ do: 'none' })
     expect(hold(songs, here(null), null)).toEqual({ do: 'none' })

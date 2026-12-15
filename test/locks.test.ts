@@ -238,6 +238,33 @@ describe('a locked album', () => {
     expect(song()).toBe('Elsewhere');
   });
 
+  // (the owner: the lock stayed on after the album played out. Spotify, at its end, stays on the last song, paused
+  // and back at its start; with repeat on, it starts the album again)
+  it('ends when the album plays out and Spotify stops on its last song', async () => {
+    playing(2);
+    setMode('intentional');
+    await lockNow('album');
+    spotify.playTo(98_000);
+    await new Promise((r) => setTimeout(r, 30));
+    spotify.songEnds();
+    await waitFor(() => expect(isLocked()).toBe(false));
+    expect(song()).toBe('Three');
+    expect(spotify.nowPlaying().paused).toBe(true);
+  });
+
+  it('ends when the album plays out and Spotify, on repeat, starts it again: the album stops there', async () => {
+    playing(2);
+    setMode('intentional');
+    await lockNow('album');
+    spotify.setRepeat('context');
+    spotify.playTo(98_000);
+    await new Promise((r) => setTimeout(r, 30));
+    spotify.songEnds();
+    await waitFor(() => expect(isLocked()).toBe(false));
+    expect(song()).toBe('One');
+    expect(spotify.nowPlaying().paused).toBe(true);
+  });
+
   it('still stops a play started here while this computer steers another one', async () => {
     playing(1);
     setMode('intentional');

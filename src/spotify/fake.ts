@@ -19,6 +19,10 @@ export interface FakeSpotify extends SpotifyAdapter {
   playlistUris(uri: string): string[];
   /** Presses Spotify's own full-screen button (the hidden bottom bar's). */
   pressFullScreen(): void;
+  /** The song playing plays on to `ms` into it (time passing, not a seek: nothing guards it). */
+  playTo(ms: number): void;
+  /** The song playing plays out to its end, and Spotify goes on as it does (no skip: nothing guards it). */
+  songEnds(): void;
 }
 
 export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 180_000): Track {
@@ -175,6 +179,19 @@ export function createFakeSpotify(
     togglePlay: () => setPaused(!state.paused),
     next: () => {
       if (skipAllowed('next')) next();
+    },
+    playTo(ms) {
+      state.positionMs = Math.min(Math.max(0, ms), current()?.durationMs ?? 0);
+    },
+    songEnds() {
+      const t = current();
+      if (!t) return;
+      state.positionMs = t.durationMs;
+      if (state.repeat === 'track') {
+        state.positionMs = 0;
+        return emit(listeners.song);
+      }
+      next();
     },
     previous() {
       if (!current() || !skipAllowed('previous')) return;

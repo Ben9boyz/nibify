@@ -382,7 +382,7 @@ function check(): void {
   }
   if (!lock.uri || !songs.length || busy) return;
   const uris = songs.map((t) => t.uri);
-  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere() }, last, lock.skip !== false);
+  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false);
   if (h.do === 'none') {
     if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs };
     return;
