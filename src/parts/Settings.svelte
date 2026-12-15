@@ -1,6 +1,6 @@
 <!--
   Settings, the one ⚙'s panel, the window's full height (#21). One rule: a side is a place on screen (Room, Player,
-  Library, 2D, 3D), and inside it the headings are always Look, Behaviour, Layout, in that order, an empty one left
+  Record, Library, 2D, 3D: the record and the turntable a place of their own, the owner's ask), and inside it the headings are always Look, Behaviour, Layout, in that order, an empty one left
   out. 2D and 3D are those views' own settings, kept where they always were and applied live (lib/views.ts). Lite
   mode touches every place, so it sits under the sides, on each. It opens on the side of the view you are in, else
   Room. "Everything else" opens that view's own panel, whose button is hidden now.
@@ -33,18 +33,20 @@
   import Icon from './Icon.svelte';
   import LibraryTab from './LibraryTab.svelte';
   import PlayerTab from './PlayerTab.svelte';
+  import RecordLook from './RecordLook.svelte';
   import RoomTab from './RoomTab.svelte';
   import Switch from './Switch.svelte';
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
-  type Side = 'room' | 'player' | 'library' | '2d' | '3d';
+  type Side = 'room' | 'player' | 'record' | 'library' | '2d' | '3d';
   const SIDES: [Side, string, string][] = [
     ['room', 'Room', 'A'],
     ['player', 'Player', 'B'],
-    ['library', 'Library', 'C'],
-    ['2d', '2D', 'D'],
-    ['3d', '3D', 'E'],
+    ['record', 'Record', 'C'],
+    ['library', 'Library', 'D'],
+    ['2d', '2D', 'E'],
+    ['3d', '3D', 'F'],
   ];
   const NAMES = [
     ['under', 'Under the cover'],
@@ -134,7 +136,12 @@
         {#if side === 'room'}
           <RoomTab />
         {:else if side === 'player'}
-          <PlayerTab cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
+          <PlayerTab />
+        {:else if side === 'record'}
+          <section>
+            <h4>Look</h4>
+            <RecordLook cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
+          </section>
         {:else if side === 'library'}
           <LibraryTab />
         {:else if side === '2d'}
@@ -272,7 +279,7 @@
     --at: 0;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     margin: 8px 20px 0;
     border-bottom: 1px solid var(--nib-line);
   }
@@ -299,7 +306,7 @@
     position: absolute;
     left: 0;
     bottom: -2px;
-    width: calc(100% / 5);
+    width: calc(100% / 6);
     height: 3px;
     border-radius: 3px;
     background: var(--nib-brass);

@@ -38,7 +38,7 @@ describe('the record pressing', () => {
   it('is chosen in Tune the room, each pressing shown as a small record, and remembered', async () => {
     render(SettingsButton, { spotify: playing() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('tab', { name: 'Player' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
     const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
     const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter'];
     expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);

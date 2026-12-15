@@ -1,14 +1,10 @@
 <!--
-  Settings → Player. Look: the record and the turntable (parts/RecordLook). Behaviour: how Spotify opens, Free or
-  Intentional (#7), and, in Intentional, how a lock is asked and what it does. Layout: where the player is.
+  Settings → Player. Behaviour: how Spotify opens, Free or Intentional (#7), and, in Intentional, how a lock is asked
+  and what it does. Layout: where the player is. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
   import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
-  import RecordLook from './RecordLook.svelte';
-
-  /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
-  let { cover = null }: { cover?: string | null } = $props();
 
   const MODES = [
     ['free', 'Free'],
@@ -37,11 +33,6 @@
     original: 'Spotify’s bottom bar with the record turning in it, the turntable and the lock beside it, and Spotify’s right panel as Spotify has it.',
   };
 </script>
-
-<section>
-  <h4>Look</h4>
-  <RecordLook {cover} />
-</section>
 
 <section>
   <h4>Behaviour</h4>

@@ -22,7 +22,7 @@ describe('the one ⚙', () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Room', 'Player', 'Library', '2D', '3D']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Room', 'Player', 'Record', 'Library', '2D', '3D']);
     expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -66,7 +66,9 @@ describe('the one ⚙', () => {
     await fireEvent.click(gear());
     expect(headings()).toEqual(['Look']);
     await tab('Player');
-    expect(headings()).toEqual(['Look', 'Behaviour', 'Layout']);
+    expect(headings()).toEqual(['Behaviour', 'Layout']);
+    await tab('Record');
+    expect(headings()).toEqual(['Look']);
     await tab('Library');
     expect(headings()).toEqual(['Layout']);
     await tab('2D');
@@ -85,8 +87,9 @@ describe('the one ⚙', () => {
     setLibrary(true);
     await fireEvent.click(gear());
     expect(under(group('Look'))).toBe('Look');
-    await tab('Player');
+    await tab('Record');
     for (const g of ['Pressing', 'Label', 'Tonearm', 'Turntable', 'Tilt', 'Sleeve']) expect(under(group(g))).toBe('Look');
+    await tab('Player');
     expect(under(group('Spotify opens in'))).toBe('Behaviour');
     expect(under(group('The player is in'))).toBe('Layout');
     await tab('Library');
@@ -152,7 +155,7 @@ describe('the one ⚙', () => {
   it('Lite mode sits under the tabs, on every tab, and is the same switch as before', async () => {
     open();
     await fireEvent.click(gear());
-    for (const name of ['Room', 'Player', 'Library', '2D', '3D']) {
+    for (const name of ['Room', 'Player', 'Record', 'Library', '2D', '3D']) {
       await tab(name);
       const lite = toggle('Lite mode');
       expect(screen.getByRole('tabpanel').contains(lite)).toBe(false);
@@ -231,14 +234,14 @@ describe('the one ⚙', () => {
     });
   });
 
-  describe('Player → Look: the turntable base; Player → Layout: what each place says', () => {
+  describe('Record → Look: the turntable base; Player → Layout: what each place says', () => {
     it('shows the base kept, and a choice is kept', async () => {
       open();
       localStorage.setItem('nibify:settings', JSON.stringify({ deck: 'white' }));
       const { loadSettings, setDeck } = await import('../src/lib/settings.svelte');
       setDeck(loadSettings().deck);
       await fireEvent.click(gear());
-      await tab('Player');
+      await tab('Record');
       const base = screen.getByRole('radiogroup', { name: 'Turntable' });
       expect(within(base).getAllByRole('radio').map((r) => r.textContent)).toEqual(['None', 'Wood', 'Black', 'White']);
       expect(within(base).getByRole('radio', { name: 'White' }).getAttribute('aria-checked')).toBe('true');
