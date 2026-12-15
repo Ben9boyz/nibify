@@ -91,7 +91,13 @@ export const WALLS = ['#141414', '#2a2f3a', '#23332b', '#3a2a2a', '#3b3346', '#5
 type ThreeDSwitch = 'tvCorner' | 'dividers' | 'daylight' | 'sway' | 'cursorLight' | 'glints' | 'dust';
 type ThreeDChoice = 'size' | 'theme' | 'glass' | 'speed' | 'lyrics';
 
-export type ThreeDItem = Toggle<ThreeDSwitch> | Choice<ThreeDChoice> | { key: 'wall'; label: string };
+/** the shelf's Quality, kept apart from its other settings (cd-shelf:quality), told by the event cd-shelf:quality (#25) */
+export interface QualityItem {
+  key: 'quality';
+  label: string;
+  hint: string;
+}
+export type ThreeDItem = Toggle<ThreeDSwitch> | Choice<ThreeDChoice> | { key: 'wall'; label: string } | QualityItem;
 /** the shelf's settings, under the headings the 3D tab gives them */
 export const THREED_GROUPS: Record<Heading, ThreeDItem[]> = {
   look: [
@@ -104,6 +110,7 @@ export const THREED_GROUPS: Record<Heading, ThreeDItem[]> = {
     { key: 'glints', label: 'Star glints on the case' },
     { key: 'dust', label: 'Dust in the light' },
     { key: 'lyrics', label: 'Lyrics on the whiteboard', options: [['write', 'Written out'], ['line', 'Whole lines'], ['karaoke', 'Karaoke']] },
+    { key: 'quality', label: 'Quality', hint: 'Auto picks a level for your graphics card. Low is lightest.' },
   ],
   behaviour: [
     { key: 'speed', label: 'Speed', options: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] },
@@ -132,6 +139,37 @@ export function set3D(patch: Partial<ThreeD>): ThreeD {
   }
   window.dispatchEvent(new CustomEvent(THREED_KEY, { detail: next }));
   return next;
+}
+
+// ---- 3D's Quality: localStorage, cd-shelf:quality, then the CustomEvent cd-shelf:quality (the shelf's listener, #25)
+
+const QUALITY_KEY = 'cd-shelf:quality';
+export type Quality = 'auto' | 'high' | 'medium' | 'low';
+/** the shelf's own choices, in its order */
+export const QUALITIES: [Quality, string][] = [
+  ['auto', 'Auto'],
+  ['high', 'High'],
+  ['medium', 'Medium'],
+  ['low', 'Low'],
+];
+
+export function readQuality(): Quality {
+  try {
+    const v = localStorage.getItem(QUALITY_KEY);
+    return QUALITIES.some(([q]) => q === v) ? (v as Quality) : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function setQuality(quality: Quality): Quality {
+  try {
+    localStorage.setItem(QUALITY_KEY, quality);
+  } catch {
+    // (no storage: the shelf still hears it, for now)
+  }
+  window.dispatchEvent(new CustomEvent(QUALITY_KEY, { detail: quality }));
+  return quality;
 }
 
 // ---- the views' own panels, behind their hidden buttons (stats import, the shelf's quality and diagnostics…)

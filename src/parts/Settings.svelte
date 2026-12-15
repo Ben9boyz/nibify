@@ -15,12 +15,16 @@
     set2D,
     set3D,
     HEADINGS,
+    QUALITIES,
+    readQuality,
+    setQuality,
     THREED_GROUPS,
     THREED_OWN_BUTTON,
     TWOD_GROUPS,
     TWOD_OWN_BUTTON,
     WALLS,
     type Heading,
+    type Quality,
     type ThreeD,
     type TwoD,
   } from '../lib/views';
@@ -66,6 +70,7 @@
   let threeD = $state<ThreeD>(read3D());
   const flip2D = (key: string) => (twoD = set2D(spotify, { [key]: !twoD[key] }));
   const pick3D = (key: string, value: unknown) => (threeD = set3D({ [key]: value }));
+  let quality = $state<Quality>(readQuality());
   /** the 2D side's own settings (Nibify's, not compact's) come first under their heading */
   const has2D = (h: Heading) => h !== 'layout' || TWOD_GROUPS[h].length > 0;
 
@@ -181,7 +186,16 @@
               <section>
                 <h4>{title}</h4>
                 {#each THREED_GROUPS[h] as o (o.key)}
-                  {#if o.key === 'wall'}
+                  {#if o.key === 'quality'}
+                    <div class="row stacked">
+                      <span class="txt"><span class="lbl">{o.label}</span><small>{o.hint}</small></span>
+                      <div class="chips" role="radiogroup" aria-label={o.label}>
+                        {#each QUALITIES as [v, name] (v)}
+                          <button type="button" role="radio" aria-checked={quality === v} onclick={() => (quality = setQuality(v))}>{name}</button>
+                        {/each}
+                      </div>
+                    </div>
+                  {:else if o.key === 'wall'}
                     <div class="row stacked">
                       <span class="lbl">{o.label}</span>
                       <div class="walls" role="radiogroup" aria-label="Wall">
@@ -210,7 +224,7 @@
               </section>
             {/if}
           {/each}
-          <button type="button" class="more" onclick={everythingElse}>Everything else on the shelf <small>quality, language, diagnostics…</small></button>
+          <button type="button" class="more" onclick={everythingElse}>Everything else on the shelf <small>language, diagnostics…</small></button>
         {/if}
       </div>
     {/key}

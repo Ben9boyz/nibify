@@ -294,6 +294,25 @@ describe('the one ⚙', () => {
       window.removeEventListener('cd-shelf:settings', listen);
     });
 
+    it('Quality: the shelf\'s own value and choices, under Look, written where the shelf keeps it and told to it live (#25)', async () => {
+      open();
+      localStorage.setItem('cd-shelf:quality', 'medium');
+      const told: unknown[] = [];
+      const listen = (e: Event) => told.push((e as CustomEvent).detail);
+      window.addEventListener('cd-shelf:quality', listen);
+      await fireEvent.click(gear());
+      await tab('3D');
+      const quality = screen.getByRole('radiogroup', { name: 'Quality' });
+      expect(quality.closest('section')?.querySelector('h4')?.textContent).toBe('Look');
+      expect(within(quality).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Auto', 'High', 'Medium', 'Low']);
+      expect(within(quality).getByRole('radio', { name: 'Medium' }).getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(within(quality).getByRole('radio', { name: 'Low' }));
+      expect(localStorage.getItem('cd-shelf:quality')).toBe('low');
+      expect(told).toEqual(['low']);
+      expect(within(quality).getByRole('radio', { name: 'Low' }).getAttribute('aria-checked')).toBe('true');
+      window.removeEventListener('cd-shelf:quality', listen);
+    });
+
     it('paints the wall: the look’s own, or one of the shelf’s colours', async () => {
       open();
       await fireEvent.click(gear());
