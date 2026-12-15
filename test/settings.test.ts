@@ -206,6 +206,33 @@ describe('the one ⚙', () => {
     });
   });
 
+  describe('Player → Look: the turntable base; Player → Layout: what each place says', () => {
+    it('shows the base kept, and a choice is kept', async () => {
+      open();
+      localStorage.setItem('nibify:settings', JSON.stringify({ deck: 'white' }));
+      const { loadSettings, setDeck } = await import('../src/lib/settings.svelte');
+      setDeck(loadSettings().deck);
+      await fireEvent.click(gear());
+      await tab('Player');
+      const base = screen.getByRole('radiogroup', { name: 'Turntable' });
+      expect(within(base).getAllByRole('radio').map((r) => r.textContent)).toEqual(['None', 'Wood', 'Black', 'White']);
+      expect(within(base).getByRole('radio', { name: 'White' }).getAttribute('aria-checked')).toBe('true');
+      await pick('Turntable', 'Black');
+      expect(saved().deck).toBe('black');
+      expect(loadSettings().deck).toBe('black');
+    });
+
+    it('Modified Spotify says what it does today', async () => {
+      open();
+      await fireEvent.click(gear());
+      await tab('Player');
+      await pick('The player is in', 'Modified Spotify');
+      expect(screen.getByText(/As Original today/)).toBeTruthy();
+      expect(screen.queryByText(/comes next/)).toBeNull();
+      await pick('The player is in', 'nibify');
+    });
+  });
+
   describe("2D: compact's settings, in Spotify's storage", () => {
     it('shows them as they are, and a switch writes them back and tells the 2D view', async () => {
       const spotify = open();
