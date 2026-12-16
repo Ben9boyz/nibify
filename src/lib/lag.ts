@@ -61,8 +61,48 @@ export function pageOpens(opens: number[], slowFrames: number[], end: number, qu
   });
 }
 
+/** a turn of the wheel that moved nothing within this long counts as one the page didn't answer */
+const DEAD_WHEEL_MS = 150;
+
+/** The wheel's turns (down, over the main view) that no scroll followed within `afterMs` */
+export function deadWheels(wheels: number[], scrolls: number[], afterMs = DEAD_WHEEL_MS): number[] {
+  return wheels.filter((w) => !scrolls.some((s) => s >= w && s - w <= afterMs));
+}
+
+/** a page opened: how long the window was busy (pageOpens), when its songs showed, and until when the wheel didn't
+ *  move it (null: no songs seen, or no turn of the wheel lost) */
+export type PageOpen = { ms: number; cut: boolean; songsMs: number | null; deadMs: number | null; deadOn?: string };
+
+/** an element, briefly: its tag and first two classes (or id, or test id) */
+const brief = (el: Element | null): string => {
+  if (!el) return 'nothing';
+  const name = el.id ? `#${el.id}` : el.getAttribute('data-testid') ? `[${el.getAttribute('data-testid')}]` : [...el.classList].slice(0, 2).map((c) => `.${c}`).join('');
+  return `${el.tagName.toLowerCase()}${name}`;
+};
+/** where a turn of the wheel landed: the element and its two parents, and the first part above it that can scroll
+ *  (or none: nothing there could be scrolled yet) */
+export function wheelSpot(target: Element | null): string {
+  const chain = [target, target?.parentElement ?? null, target?.parentElement?.parentElement ?? null].filter(Boolean).map((e) => brief(e!)).reverse().join(' > ');
+  let el = target;
+  while (el && !(el.scrollHeight > el.clientHeight + 1 && /auto|scroll|overlay/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+  return `${chain || 'nothing'} (scrolls: ${el ? brief(el) : 'none'})`;
+}
+
+/** the last of `dead` in each page's time (from its opening to the next one, or the end), after its opening */
+export function lastDead(opens: number[], dead: number[], end: number): (number | null)[] {
+  return opens.map((o, i) => {
+    const mine = dead.filter((d) => d >= o && d < (opens[i + 1] ?? end));
+    return mine.length ? Math.max(...mine) - o : null;
+  });
+}
+
+/** the song rows of Spotify's pages (each page's own: a row from the page before doesn't count) */
+const ROW = ".Root__main-view [data-testid='tracklist-row']";
+/** how long after a page opens its songs are looked for */
+const SONGS_WAIT_MS = 6000;
+
 /** one recording's report, and the numbers that sum it up */
-export type LagResult = { text: string; frozenMs: number | null; stutter: number; frames: number; seconds: number; opens: { ms: number; cut: boolean }[] };
+export type LagResult = { text: string; frozenMs: number | null; stutter: number; frames: number; seconds: number; opens: PageOpen[] };
 export type LagRecording = { stop: (o?: { brief?: boolean }) => LagResult };
 
 /** Records until stopped, then gives the report. */
@@ -80,11 +120,25 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
   // (the ends of the slow frames, and the moments a page was asked for: how long each page took to open)
   const slowFrames: number[] = [];
   const opened: number[] = [];
+  // (each page's songs: when they first showed, looked for once a frame while it's new)
+  const songsAt: (number | null)[] = [];
+  let looking: { i: number; before: Set<Element> } | null = null;
+  const lookForSongs = (t: number) => {
+    if (!looking) return;
+    const at = opened[looking.i]!;
+    if (t - at > SONGS_WAIT_MS) return void (looking = null);
+    const before = looking.before;
+    if ([...document.querySelectorAll(ROW)].some((r) => !before.has(r))) {
+      songsAt[looking.i] = t - at;
+      looking = null;
+    }
+  };
   let last = 0;
   let raf = 0;
   const frame = (t: number) => {
     if (last) frames[momentAt(t)].push(t - last);
     if (last && t - last > SLOW_FRAME_MS) slowFrames.push(t);
+    lookForSongs(t);
     last = t;
     raf = requestAnimationFrame(frame);
   };
@@ -101,16 +155,34 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
     po = null;
   }
 
-  const onScroll = () => {
+  // (the wheel turned down over the main view, and the main view's scrolls: a turn nothing followed is a lost one)
+  const wheels: number[] = [];
+  const wheelOn = new Map<number, string>();
+  const mainScrolls: number[] = [];
+  const inMain = (e: Event) => e.target instanceof Element && !!e.target.closest('.Root__main-view');
+  const onScroll = (e: Event) => {
     scrolledAt = performance.now();
     scrolls++;
+    if (inMain(e)) mainScrolls.push(scrolledAt);
+  };
+  const onWheel = (e: WheelEvent) => {
+    if (!(e.deltaY > 0 && inMain(e))) return;
+    const t = performance.now();
+    wheels.push(t);
+    // (only in a page's first seconds, where a lost turn tells something: what it landed on)
+    if (opened.length && t - opened.at(-1)! < SONGS_WAIT_MS) wheelOn.set(t, wheelSpot(e.target as Element));
   };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  document.addEventListener('wheel', onWheel, { capture: true, passive: true });
   const offSong = spotify.onSongChange(() => {
     songAt = performance.now();
     songs++;
   });
-  const offNav = spotify.onNavigate(() => opened.push(performance.now()));
+  const offNav = spotify.onNavigate(() => {
+    opened.push(performance.now());
+    songsAt.push(null);
+    looking = { i: opened.length - 1, before: new Set(document.querySelectorAll(ROW)) };
+  });
   const churn = new MutationObserver((r) => (changes += r.length));
   churn.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
 
@@ -122,11 +194,17 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
       if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
       po?.disconnect();
       document.removeEventListener('scroll', onScroll, { capture: true });
+      document.removeEventListener('wheel', onWheel, { capture: true });
       offSong();
       offNav();
       churn.disconnect();
       const all = MOMENTS.flatMap((m) => frames[m]);
-      const opens = pageOpens(opened, slowFrames, performance.now());
+      const end = performance.now();
+      const dead = lastDead(opened, deadWheels(wheels, mainScrolls), end);
+      const opens: PageOpen[] = pageOpens(opened, slowFrames, end).map((o, i) => {
+        const d = dead[i] ?? null;
+        return { ...o, songsMs: songsAt[i] ?? null, deadMs: d, deadOn: d === null ? undefined : wheelOn.get(opened[i]! + d) };
+      });
       return {
         text: lagReport({ seconds, frames, longs: po ? longs : null, own, scrolls, songs, changes, opens, spotify, brief }),
         frozenMs: po ? [...longs.values()].reduce((n, s) => n + s.total, 0) : null,
@@ -141,6 +219,10 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
 
 const ms = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)}ms`;
 const openText = (o: { ms: number; cut: boolean }) => `${(o.ms / 1000).toFixed(1)} s${o.cut ? '+' : ''}`;
+const middleOf = (xs: (number | null)[]) => {
+  const seen = xs.filter((x): x is number => x !== null);
+  return seen.length ? `${(middle(seen)! / 1000).toFixed(1)} s` : '–';
+};
 const middle = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)];
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
 
@@ -152,7 +234,7 @@ export function lagReport(r: {
   scrolls: number;
   songs: number;
   changes: number;
-  opens?: { ms: number; cut: boolean }[];
+  opens?: PageOpen[];
   spotify: SpotifyAdapter;
   brief?: boolean;
 }): string {
@@ -174,7 +256,9 @@ export function lagReport(r: {
     lines.push(`  ${m}: ${f.length} frames · middle ${ms(pct(f, 0.5))} · 95% under ${ms(pct(f, 0.95))} · worst ${ms(f[f.length - 1]!)} · ${Math.round((slow / f.length) * 100)}% stutter`);
   }
   const opens = r.opens ?? [];
-  lines.push('', `pages opened: ${opens.length ? `${opens.length} · until the window answered again: ${opens.map(openText).join(', ')} (+: the next page or the end came first)` : 'none'}`);
+  lines.push('', `pages opened: ${opens.length || 'none'}${opens.length ? ' (busy: until the window answered again, +: the next page or the end came first · songs: when its songs showed · wheel lost: the last turn of the wheel that moved nothing)' : ''}`);
+  const sec = (n: number | null) => (n === null ? '–' : `${(n / 1000).toFixed(1)} s`);
+  for (const [i, o] of opens.entries()) lines.push(`  ${i + 1}. busy ${openText(o)} · songs ${sec(o.songsMs)} · wheel lost ${sec(o.deadMs)}${o.deadOn ? ` on ${o.deadOn}` : ''}`);
   lines.push('', 'long tasks (the window frozen over 50ms, by anyone: Spotify, nibify, the browser):');
   if (!r.longs) lines.push('  (this Spotify cannot count them)');
   else if (!r.longs.size) lines.push('  none');
@@ -347,7 +431,7 @@ export async function compareLag(spotify: SpotifyAdapter, { seconds, say, stoppe
   const pctOf = (x: number) => `${Math.round(x * 100)}%`;
   const lines = [
     `nibify lag comparison · ${done.length} rounds of ${seconds} s · keep opening playlists and scrolling in each · the sheet: ${sheet.href?.split('/').pop() ?? 'inline'}, ${sheet.cssRules.length} rules`,
-    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${count !== undefined ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter · pages: ${result.opens.length ? `${result.opens.length} opened, middle ${openText({ ms: middle(result.opens.map((o) => o.ms))!, cut: false })}` : 'none opened'}`),
+    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${count !== undefined ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter · pages: ${result.opens.length ? `${result.opens.length} opened, busy middle ${openText({ ms: middle(result.opens.map((o) => o.ms))!, cut: false })}, songs middle ${middleOf(result.opens.map((o) => o.songsMs))}, wheel lost in ${result.opens.filter((o) => o.deadMs !== null).length}` : 'none opened'}`),
   ];
   for (const [i, { round, result }] of done.entries()) lines.push('', `=== round ${i + 1}: ${round.name} ===`, result.text);
   return lines.join('\n');

@@ -1,6 +1,6 @@
 // The Lag button (lag.ts): 30 seconds of how smoothly the window draws, and what nibify's own parts cost, copied as a
 // report for a slow computer nothing automated can look at.
-import { ROUNDS, compareLag, costly, pageOpens, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
+import { ROUNDS, compareLag, costly, deadWheels, wheelSpot, lastDead, pageOpens, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 describe('the lag report', () => {
@@ -47,15 +47,42 @@ describe('the lag report', () => {
     ]);
   });
 
-  it('says how many pages were opened while it recorded', () => {
+  it("finds the wheel's lost turns: those no scroll followed within 150 ms, and each page's last one after it opened", () => {
+    expect(deadWheels([0, 100, 500, 900], [120, 1000])).toEqual([500]);
+    // (the turn at 0 scrolled at 120; at 100 too; 500 nothing; 900 scrolled at 1000)
+    expect(lastDead([0, 1000], [200, 800, 1500], 3000)).toEqual([800, 500]);
+    expect(lastDead([0], [], 3000)).toEqual([null]);
+  });
+
+  it("says each page opened: how long the window was busy, when its songs showed, and the wheel's lost turns", () => {
+    vi.useFakeTimers();
     const spotify = createFakeSpotify();
+    document.body.innerHTML = '<div class="Root__main-view"><div class="s"><div data-testid="tracklist-row"></div></div></div>';
     const rec = recordLag(spotify);
     spotify.navigate('/playlist/a');
+    // (the old page's row doesn't count; the new page's does, once a frame sees it)
+    vi.advanceTimersByTime(100);
+    document.querySelector('.s')!.innerHTML = '<div data-testid="tracklist-row"></div>';
+    vi.advanceTimersByTime(100);
+    document.querySelector('.s')!.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }));
+    vi.advanceTimersByTime(400);
     spotify.navigate('/album/b');
     const r = rec.stop();
     expect(r.opens).toHaveLength(2);
-    expect(r.text).toMatch(/pages opened: 2 · until the window answered again: \d\.\d s\+?, \d\.\d s\+?/);
+    expect(r.opens[0]!.songsMs).toBeGreaterThan(50);
+    expect(r.opens[0]!.deadMs).toBeGreaterThanOrEqual(0);
+    expect(r.opens[0]!.deadOn).toBe('body > div.Root__main-view > div.s (scrolls: none)');
+    expect(r.opens[1]!.songsMs).toBeNull();
+    expect(r.text).toMatch(/pages opened: 2 /);
+    expect(r.text).toMatch(/  1\. busy \d\.\d s\+? · songs 0\.\d s · wheel lost 0\.\d s/);
+    expect(r.text).toMatch(/  2\. busy \d\.\d s\+? · songs – · wheel lost –/);
     expect(recordLag(spotify).stop().text).toContain('pages opened: none');
+  });
+
+  it('says where a turn of the wheel landed: the element, its parents, and the part above it that scrolls', () => {
+    document.body.innerHTML = '<main id="m"><div class="a b c" data-x><span data-testid="row">x</span></div></main>';
+    expect(wheelSpot(document.querySelector('span'))).toBe('main#m > div.a.b > span[row] (scrolls: none)');
+    expect(wheelSpot(null)).toBe('nothing (scrolls: none)');
   });
 
   it('the button counts down, then copies the report; pressed again, it stops early', async () => {
