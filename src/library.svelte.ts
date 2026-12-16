@@ -96,7 +96,12 @@ export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): U
       document.body.classList.toggle('nib-library', settings.library);
       if (settings.library) return startHead(spotify, everyMs);
     });
-    $effect(() => void document.body.classList.toggle('nib-library-dynamic', settings.library && settings.libraryDynamic));
+    $effect(() => {
+      const on = settings.library && settings.libraryDynamic;
+      document.body.classList.toggle('nib-library-dynamic', on);
+      // (and on the page itself, for nibify.css: once html:has(body…), asked again on every change in the window)
+      document.documentElement.classList.toggle('nib-library-dynamic', on);
+    });
     $effect(() => {
       if (settings.library) return watchView(view, everyMs);
     });
@@ -107,5 +112,6 @@ export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): U
   return () => {
     stop();
     document.body.classList.remove('nib-library', 'nib-library-dynamic');
+    document.documentElement.classList.remove('nib-library-dynamic');
   };
 }

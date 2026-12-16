@@ -12,6 +12,7 @@ import { startMenus } from './lib/menus';
 import { startPageReport } from './lib/pagereport';
 import { startWholeReport } from './lib/devreport';
 import { startLagReport } from './lib/lag';
+import { startMarks } from './lib/marks';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
 import { letFriendsShow, panelReport } from './spotify/panel';
@@ -58,6 +59,8 @@ whenReady(() => {
   document.body.classList.add('nibify');
   // the room takes the playing cover's colour, or the clock's (#6)
   part('room', () => startRoom(spotify));
+  // what nibify.css once asked with :has(…), marked on the elements instead (marks.ts)
+  part('marks', () => startMarks());
   // Lite mode, for slow computers (#16): no blur outside full screen
   part('Lite mode', () => startLite());
   // Spotify's library on the left, iTunes-style, when Settings says so (#15)

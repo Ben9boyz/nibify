@@ -266,9 +266,9 @@ body.nibify.nib-bar .Root__now-playing-bar * {
   --decorative-base: var(--nib-ink);
   --decorative-subdued: var(--nib-line);
 }
-body.nibify .Root__main-view:has(.acc-page),
-body.nibify .Root__main-view:has(.acc-page) .main-view-container,
-body.nibify .Root__main-view:has(.acc-page) .main-view-container__scroll-node {
+body.nibify .Root__main-view.nib-acc,
+body.nibify .Root__main-view.nib-acc .main-view-container,
+body.nibify .Root__main-view.nib-acc .main-view-container__scroll-node {
   background: transparent !important;
 }
 body.nibify .acc-page {
@@ -331,7 +331,7 @@ body.nibify.nib-library .Root__top-container {
    folded to nothing at the window's left edge and slides out, pushing the page over, while the pointer is over it.
    An invisible strip a little wider than the edge brings it out, so the pointer needn't hit the last pixel. Every
    part of it is clipped while folded, nibify's head included (the snippet left it spilling over the page). */
-html:has(body.nibify.nib-library-dynamic) {
+html.nib-library-dynamic {
   margin-left: -8px;
 }
 body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
@@ -721,12 +721,12 @@ body.nibify.nib-friends .Root__right-sidebar {
 /* Spotify's other pages (What's New, search, a show, a genre…): on the room itself, as the 2D view is, not on
    Spotify's black; its surfaces glass over the room, its text the room's ink (as in the top bar). Album, playlist and
    artist pages float in the sleeve instead (below). */
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) :is(.main-view-container, .main-view-container__scroll-node) {
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc),
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :is(.main-view-container, .main-view-container__scroll-node) {
   background: transparent !important;
 }
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)),
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, :has(.acc-page)) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc),
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -1378,7 +1378,7 @@ body.nib-landing-name .Root__main-view :is([data-testid='entityTitle'], .main-en
    ink (below); nibify's type, and the room's accent for Spotify's green. */
 /* (on Spotify's page itself, not the whole main view: the still copy of the 2D view under the sleeve inherits from
    the main view, and must keep the look it had, to the pixel) */
-body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) {
+body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy) {
   /* fixed colour: white lifts Spotify's dark rows and hovers, as its own dark theme does */
   --background-base: var(--nib-dark-room, var(--nib-bg));
   --background-highlight: color-mix(in srgb, var(--nib-dark-panel, var(--nib-panel)) 80%, white);
@@ -1393,8 +1393,8 @@ body.nibify .Root__main-view .main-view-container:not(.nib-home-copy):has(:is([d
 /* in a light room the page follows it: the room's light ground, its ink for Spotify's text and icons, dark glass for
    its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in). A page with
    its own cover's room (data-nib-page, src/lib/sleeve.ts) follows that instead, light or dark */
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)),
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container:not(.nib-home-copy, [data-nib-page]):has(:is([data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container)) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy, [data-nib-page]),
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy, [data-nib-page]) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
 :root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])),
 :root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
 body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy),
@@ -1433,7 +1433,7 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) {
   --nib-sleeve-gap: 32px;
   --nib-sleeve-w: min(100% - 2 * var(--nib-sleeve-gap), 1180px);
 }
-body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, .nib-acc) {
   margin: var(--nib-sleeve-gap) auto;
   width: var(--nib-sleeve-w) !important;
   height: calc(100% - 2 * var(--nib-sleeve-gap)) !important;
@@ -1470,8 +1470,8 @@ body.nibify .Root__main-view:is([data-nib-own='artist'], [data-nib-own='playlist
   transition: opacity 0.12s linear;
 }
 /* (and Spotify's top bar, over the blur, is glass in the page's ground rather than a solid band) */
-body.nibify .nib-sleeve .Root__main-view:has(.main-view-container[style*='--nib-page-cover']) :is(.main-topBar-background, .main-topBar-overlay),
-body.nibify .nib-sleeve .Root__main-view:has(.main-view-container[style*='--nib-page-cover']) .nib-topbar [style*='background-color'] {
+body.nibify .nib-sleeve .Root__main-view.nib-cover-page :is(.main-topBar-background, .main-topBar-overlay),
+body.nibify .nib-sleeve .Root__main-view.nib-cover-page .nib-topbar [style*='background-color'] {
   background: color-mix(in srgb, var(--nib-sleeve-ground) 72%, transparent) !important;
   -webkit-backdrop-filter: blur(18px) saturate(1.2);
   backdrop-filter: blur(18px) saturate(1.2);
@@ -1555,7 +1555,7 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   border-bottom-color: transparent !important;
 }
 /* the 2D view underneath (src/lib/sleeve.ts): a still copy of it as you left it, a little dimmed; a click on it is Back */
-body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
+body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, .nib-acc) {
   position: relative;
   z-index: 1;
 }
@@ -1589,7 +1589,7 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   opacity: 1;
 }
 /* going home: over the real 2D view while Spotify draws it again, then gone */
-body.nibify .Root__main-view:has(> .nib-home-under) {
+body.nibify .Root__main-view.nib-home-under-on {
   position: relative;
 }
 .nib-home-under.leaving {
@@ -1682,7 +1682,7 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   background: color-mix(in srgb, var(--nib-sleeve-ink) 22%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, :has(.acc-page)) {
+  body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .main-view-container:not(.nib-home-copy, .nib-acc) {
     animation: none;
   }
 }
@@ -1774,9 +1774,12 @@ body.nibify img[src*="equaliser-animated"] {
 /* Lite mode (#16, src/lib/lite.svelte.ts), for slow computers: no backdrop-filter anywhere, Spotify's own included,
    except nibify's full screen (#nibify-full) and the 3D shelf (spotify-reimagined's cds-*, which has its own switch).
    nibify's parts keep filter blur only in full screen (test/lite.test.ts). */
-body.nibify.nib-lite *:not(#nibify-full, #nibify-full *, [class*='cds-'], [class*='cds-'] *),
-body.nibify.nib-lite *:not(#nibify-full *, [class*='cds-'] *)::before,
-body.nibify.nib-lite *:not(#nibify-full *, [class*='cds-'] *)::after {
+/* (asked of each element alone, and of the part of the window it's in, body's child: the full screen is one, the 3D
+   shelf's parts all carry cds- names; not of every ancestor over again, which a slow window felt on every change) */
+body.nibify.nib-lite > :not(#nibify-full),
+body.nibify.nib-lite > :not(#nibify-full) :not([class*='cds-']),
+body.nibify.nib-lite > :not(#nibify-full) :not([class*='cds-'])::before,
+body.nibify.nib-lite > :not(#nibify-full) :not([class*='cds-'])::after {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

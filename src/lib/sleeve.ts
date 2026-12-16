@@ -14,6 +14,7 @@ import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 import { coverHttps } from './imageUrl';
 import { fillsView } from './settings.svelte';
 import { timed } from './lag';
+import { refreshMarks } from './marks';
 
 /** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
@@ -131,6 +132,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     const targets = room && page ? [page, ...main!.querySelectorAll<HTMLElement>('.nib-topbar')] : [];
     for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still')) paintOwn(el, null);
     if (room) for (const el of targets) if (el.dataset.nibPage !== room.scheme || el.style.getPropertyValue('--nib-room') !== room.vars['--nib-room']) paintOwn(el, room);
+     // (its blurred cover marked on the main view at once, for the top bar over it: marks.ts)
+    refreshMarks();
   });
   // how far the page is scrolled, 0 at the top to 1 a header's height down (--nib-scrolled, on the main view): an
   // artist's photo, which Spotify keeps still under the page, fades away as the songs come up over it (nibify.css)
