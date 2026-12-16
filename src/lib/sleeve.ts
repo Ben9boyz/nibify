@@ -140,12 +140,26 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     if (!main || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      (main as HTMLElement).style.setProperty('--nib-scrolled', String(Math.min(1, t.scrollTop / 360)));
+      // (in twentieths, and only when it changes: each change has the browser look at the whole page's style again,
+      // which a slow computer feels on every frame of a scroll; past the header it no longer changes at all)
+      const v = String(Math.round(Math.min(1, t.scrollTop / 360) * 20) / 20);
+      if ((main as HTMLElement).style.getPropertyValue('--nib-scrolled') !== v) (main as HTMLElement).style.setProperty('--nib-scrolled', v);
     });
   };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   // painted the moment Spotify draws the page (before the browser shows it), not on the next tick
-  const drawn = new MutationObserver(() => OWN_ROOM.test(spotify.location()) && paintPage());
+  // (only for changes in the page: the lyrics and the time ticking on elsewhere don't count; and once it wears its
+  // colours, once a frame at most, as songs scrolling in redraw it many times a frame)
+  let drawnFrame = 0;
+  const drawn = new MutationObserver((changes) => {
+    if (drawnFrame || !OWN_ROOM.test(spotify.location())) return;
+    if (!changes.some((c) => (c.target as Element).closest?.('.Root__main-view'))) return;
+    if (!document.querySelector('.Root__main-view [data-nib-page]')) return paintPage();
+    drawnFrame = requestAnimationFrame(() => {
+      drawnFrame = 0;
+      paintPage();
+    });
+  });
   drawn.observe(document.body, { childList: true, subtree: true });
   const dressTimer = setInterval(() => {
     // (the open page's name, for the arrow on the page after it)

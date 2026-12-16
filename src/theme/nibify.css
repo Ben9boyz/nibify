@@ -171,6 +171,11 @@
     --nib-amb-k 0.8s,
     --nib-glow-k 0.8s;
 }
+/* Lite mode (src/lib/lite.svelte.ts): the new song's colours at once, not faded across: the fade draws the whole window
+   again on every frame of it, which a slow computer feels as a stutter at every song change */
+:root.nib-lite {
+  transition: none;
+}
 /* a light room (a light cover, or Tune the room's Always light): Spotify's own scrollbars and controls go light too */
 :root[data-ground='light'] {
   color-scheme: light;

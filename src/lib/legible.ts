@@ -144,7 +144,7 @@ export const pageIsLight = (page: HTMLElement): boolean =>
  * own, nor the 3D shelf, which draws its own scene. Looked at as Spotify changes the page (new songs scrolling in), at
  * most every `quietMs`, and every `everyMs` in case the room changed under it.
  */
-export function startLegible({ ownView, everyMs = 500, quietMs = 80 }: { ownView: () => boolean; everyMs?: number; quietMs?: number }): () => void {
+export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuietMs = 200 }: { ownView: () => boolean; everyMs?: number; quietMs?: number; scrollQuietMs?: number }): () => void {
   let page: HTMLElement | null = null;
   const pass = () => {
     const now = ownView() ? null : currentPage();
@@ -154,13 +154,24 @@ export function startLegible({ ownView, everyMs = 500, quietMs = 80 }: { ownView
     if (page) makeLegible(page, { light: pageIsLight(page) });
   };
   let later: ReturnType<typeof setTimeout> | null = null;
+  // (while the page scrolls, the songs Spotify draws as they come up are looked at once it stops: a pass looks at the
+  // whole page, which a slow computer feels on every new row)
+  let scrolledAt = 0;
   const soon = () => {
     if (later) return;
+    const wait = Math.max(quietMs, scrolledAt + scrollQuietMs - Date.now());
     later = setTimeout(() => {
       later = null;
+      if (Date.now() - scrolledAt < scrollQuietMs) return soon();
       pass();
-    }, quietMs);
+    }, wait);
   };
+  const onScroll = (e: Event) => {
+    if (!(e.target instanceof Element) || !e.target.closest('.Root__main-view')) return;
+    scrolledAt = Date.now();
+    soon();
+  };
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const watch = new MutationObserver((changes) => {
     if (changes.some((c) => (c.target as Element).closest?.('.Root__main-view'))) soon();
   });
@@ -169,6 +180,7 @@ export function startLegible({ ownView, everyMs = 500, quietMs = 80 }: { ownView
   pass();
   return () => {
     watch.disconnect();
+    document.removeEventListener('scroll', onScroll, { capture: true });
     clearInterval(timer);
     if (later) clearTimeout(later);
     unmarkLegible();
