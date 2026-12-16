@@ -7,7 +7,7 @@
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { roomReport } from './room.svelte';
-import { DEFAULTS, MINUTES, canSkip, isOn, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
+import { DEFAULTS, MINUTES, canSkip, isOn, reached, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
@@ -80,6 +80,9 @@ let songs: { uri: string; ms: number }[] = [];
 let last: Seen | null = null;
 /** a correction on its way: the moves it makes aren't judged */
 let busy = false;
+/** the lock's last moves of the music, and what it saw then (for the lock report) */
+let moves: unknown[] = [];
+const noteMove = (m: Record<string, unknown>) => (moves = [...moves, { at: new Date().toISOString().slice(11, 19), ...m }].slice(-4));
 /** the lock's own plays on their way: let through its guard */
 let own = 0;
 /** plays the record itself, past the guard */
@@ -391,6 +394,7 @@ function check(): void {
     if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused };
     return;
   }
+  noteMove({ did: h, last, reachedMs: last ? reached(last, locks.now) : null, playing: { uri: now.track?.uri ?? null, positionMs: now.positionMs, durationMs: now.track?.durationMs ?? null, paused: now.paused } });
   if (h.do === 'end') return over();
   busy = true;
   locks.shake++;
@@ -430,6 +434,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
   // with skipping not allowed, Spotify's own skips and seeks are refused too
   const offSkips = s.guardSkips((_kind: SkipKind) => {
     if (own || locks.mode !== 'intentional' || maySkip()) return true;
+    noteMove({ refused: _kind, positionMs: s.nowPlaying().positionMs });
     deny();
     return false;
   });
@@ -451,6 +456,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     songs = [];
     last = null;
     busy = false;
+    moves = [];
   };
 }
 
@@ -471,6 +477,7 @@ export function lockReport(): string {
       songs: songs.length,
       firstSong: songs[0]?.uri ?? null,
       lastSong: songs.at(-1)?.uri ?? null,
+      moves,
       lastSeen: last ? { ...last, agoMs: last.seenAt ? Date.now() - last.seenAt : null } : null,
       positionMs: now?.positionMs ?? null,
       durationMs: now?.track?.durationMs ?? null,
