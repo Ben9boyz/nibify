@@ -203,6 +203,12 @@ describe('hold, with skipping not allowed', () => {
   it('skipping allowed: any song of the record', () => {
     expect(hold(songs, { uri: 'c', here: true }, { uri: 'a', positionMs: 2000, durationMs: 90000 }, true)).toEqual({ do: 'none' })
   })
+  it("Spotify's crossfade (up to 12 s) starts the next song early: on it goes, not back for ever", () => {
+    expect(hold(songs, { uri: 'b', here: true, positionMs: 0 }, { uri: 'a', positionMs: 78000, durationMs: 90000 }, false)).toEqual({ do: 'none' })
+  })
+  it('the song after next, a crossfade early: still a skip', () => {
+    expect(hold(songs, { uri: 'c', here: true, positionMs: 0 }, { uri: 'a', positionMs: 78000, durationMs: 90000 }, false)).toEqual({ do: 'back', uri: 'a', ms: 78000 })
+  })
 })
 
 describe('step: next and previous stay inside the record', () => {

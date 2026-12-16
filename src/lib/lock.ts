@@ -172,6 +172,8 @@ export type Hold = { do: 'none' } | { do: 'back'; uri: string; ms: number } | { 
 
 /** the last song counts as heard to its end within this much of it */
 export const END_MS = 5000;
+/** the next song may start this much before the end of the one before: Spotify's crossfade (up to 12 s) */
+export const CROSSFADE_MS = 15000;
 
 /** The music moved: does the lock let it? `songs`: the locked record's songs, in order; `last`: the last of them seen
  *  playing. Anything that isn't the record, started on this computer, goes back to the record where it was; after
@@ -191,7 +193,9 @@ export function hold(songs: readonly string[], playing: Playing, last: Seen | nu
   if (!playing.here || !playing.uri) return { do: 'none' };
   if (songs.includes(playing.uri)) {
     // with skipping not allowed, another song of the record before this one was heard out is a skip: back to it
-    if (!skip && last && playing.uri !== last.uri && !heard) return { do: 'back', uri: last.uri, ms: last.positionMs };
+    // (the very next song, a crossfade early, is the record playing on: refused, it would loop back for ever)
+    const fadedOn = !!last && playing.uri === songs[songs.indexOf(last.uri) + 1] && reached(last, now) >= last.durationMs - CROSSFADE_MS;
+    if (!skip && last && playing.uri !== last.uri && !heard && !fadedOn) return { do: 'back', uri: last.uri, ms: last.positionMs };
     return { do: 'none' };
   }
   // (a song heard to its end goes on to the next, else a queued stray would bring it back for ever)
