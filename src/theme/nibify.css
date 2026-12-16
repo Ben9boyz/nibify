@@ -375,8 +375,10 @@ body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSid
 /* iTunes-style: nibify's head (src/parts/LibraryHead.svelte: Liked Songs, Albums, Artists) over Spotify's own
    library. Its filter chips go (its list is held to Playlists, src/library.svelte.ts); its library neither collapses
    nor expands; its search and its sort and view picker stay, and the list shows as chosen there, grid or list (the
-   owner's ask). Spotify 1.3.13's lasting class names, from the owner's Reports. */
+   owner's ask). Spotify 1.3.13's lasting class names, from the owner's Reports. (The chips' row by its place too,
+   after Spotify's header: on the Mac it has no such name, the owner's Mac Report.) */
 body.nibify.nib-library .main-yourLibraryX-filterArea:not(#nibify-none),
+body.nibify.nib-library .main-yourLibraryX-libraryContainer > div:first-child > :not(header):not(#nibify-none),
 body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Expand Your Library']:not(#nibify-none),
 body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Collapse Your Library']:not(#nibify-none),
 body.nibify.nib-library .main-yourLibraryX-header button[aria-label^='More options for']:not(#nibify-none),
@@ -938,11 +940,11 @@ body.nibify.nib-modified .Root__right-sidebar * {
   --decorative-subdued: var(--nib-line);
 }
 /* Spotify paints the panel and each section in the song's colour, on the elements themselves: the room instead */
-body.nibify.nib-modified .Root__right-sidebar :is(.Root__right-sidebar-peek, aside[aria-label='Now playing view'], aside[aria-label='Now playing view'] > div, .main-nowPlayingView-mainContainerV2, .main-nowPlayingView-panel),
-body.nibify.nib-modified .main-nowPlayingView-panel :not(.main-nowPlayingView-nowPlayingWidget, .main-nowPlayingView-nowPlayingWidget *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
+body.nibify.nib-modified .Root__right-sidebar :is(.Root__right-sidebar-peek, aside[aria-label='Now playing view'], aside[aria-label='Now playing view'] > div, .main-nowPlayingView-mainContainerV2, .nib-np-panel),
+body.nibify.nib-modified .nib-np-panel :not(.nib-np-widget, .nib-np-widget *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
   background-color: transparent !important;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel :is(.main-nowPlayingView-section, section):not(.nib-np-words-host *) {
+body.nibify.nib-modified .nib-np-panel :is(.nib-np-sections > *, .nib-np-queue section, .main-nowPlayingView-section, section):not(.nib-np-words-host *) {
   background-color: var(--nib-card) !important;
   border-radius: 14px;
   outline: 1px solid var(--nib-line);
@@ -956,33 +958,33 @@ body.nibify.nib-modified .main-nowPlayingView-aboutArtist {
 
 /* nibify's order, without moving React's nodes: the song's own column (its title, the sections' wrapper and the
    queue's) becomes one flex column, the sections' wrapper melting into it, and each part takes its place by order */
-body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) {
+body.nibify.nib-modified .nib-np-column {
   display: flex !important;
   flex-direction: column;
   gap: 16px;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) > :has(> [data-testid='lyrics-npv-section']) {
+body.nibify.nib-modified .nib-np-sections {
   display: contents !important;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel :is(:has(> [data-testid='lyrics-npv-section']) > *, :has(> .main-nowPlayingView-contextItemInfo) > *) {
+body.nibify.nib-modified :is(.nib-np-sections, .nib-np-column) > * {
   order: 5;
   margin-top: 0 !important;
   margin-bottom: 0 !important;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-contextItemInfo {
+body.nibify.nib-modified .nib-np-info {
   order: 0;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel [data-testid='lyrics-npv-section'] {
+body.nibify.nib-modified .nib-np-sections > [data-testid='lyrics-npv-section'] {
   order: 1;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel :has(> .main-nowPlayingView-contextItemInfo) > :has(.main-nowPlayingView-queue):not(:has([data-testid='lyrics-npv-section'])),
-body.nibify.nib-modified .main-nowPlayingView-panel :has(> [data-testid='lyrics-npv-section']) > :has(.main-nowPlayingView-queue) {
+body.nibify.nib-modified .nib-np-queue,
+body.nibify.nib-modified .nib-np-sections > :has(.main-nowPlayingView-queue) {
   order: 2;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-aboutArtist {
+body.nibify.nib-modified .nib-np-sections > .main-nowPlayingView-aboutArtist {
   order: 3;
 }
-body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-musicVideo {
+body.nibify.nib-modified .nib-np-sections > :is(.main-nowPlayingView-musicVideo, :has(.search-searchCategory-contentArea)) {
   order: 4;
 }
 
@@ -992,7 +994,7 @@ body.nibify.nib-modified [data-testid='lyrics-npv-section'] {
   height: auto !important;
   max-height: none !important;
 }
-body.nibify.nib-modified [data-testid='lyrics-npv-section'] > :not(.main-nowPlayingView-sectionHeader, .nib-np-words-host) {
+body.nibify.nib-modified [data-testid='lyrics-npv-section'] > :not(.main-nowPlayingView-sectionHeader, .nib-np-head, .nib-np-words-host) {
   display: none !important;
 }
 body.nibify.nib-modified .nib-np-words-host {
@@ -1003,12 +1005,12 @@ body.nibify.nib-modified .nib-np-words-host {
    cover or Canvas was. Spotify's own stays mounted underneath, invisible and untouchable, so its Canvas keeps playing
    for the 3D TV corner. While a Canvas plays and Settings → Player lets it (body.nib-np-video), the video shows as
    Spotify has it, and the turntable steps aside. */
-body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget {
+body.nibify.nib-modified:not(.nib-np-video) .nib-np-widget {
   position: relative !important;
   height: auto !important;
   aspect-ratio: auto !important;
 }
-body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget > :not(.nib-np-deck-host) {
+body.nibify.nib-modified:not(.nib-np-video) .nib-np-widget > :not(.nib-np-deck-host) {
   position: absolute !important;
   inset: 0;
   opacity: 0 !important;

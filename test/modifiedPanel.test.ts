@@ -230,23 +230,83 @@ describe("modified Spotify's Now Playing panel", () => {
   });
 });
 
+// the owner's Mac (Report, Spotify 1.3.13 on macOS): the same panel with only Spotify's hashed class names, none of
+// Spicetify's readable ones; found by the cover slot's and the Lyrics preview's test ids instead
+describe("modified Spotify's Now Playing panel on the Mac", () => {
+  let stop = () => {};
+  afterEach(() => {
+    stop();
+    stop = () => {};
+    setPlayer('nibify');
+  });
+  function macPage() {
+    document.body.innerHTML = `
+      <div class="Root__right-sidebar"><div class="Root__right-sidebar-peek"><div class="main-nowPlayingView-container">
+        <aside aria-label="Now playing view"><div class="hMmF">
+          <div class="PsO1 main-actionBar-ActionBarContainer"><div><div class="hBu1">
+            <div class="gGu8"><div data-testid="cover-art-slot"><div class="wsjL"><img alt=""></div></div></div>
+            <div class="W3Ai">
+              <div class="gDhO" style="display: none"></div>
+              <div class="D7OE"><div class="main-trackInfo-overlay"><a>Morning</a></div></div>
+              <div class="YobB">
+                <div class="nL2a" data-testid="lyrics-npv-section">
+                  <div class="vDXW"><h2>Lyrics preview</h2></div>
+                  <div class="FOuU"><div>spotify's line</div></div>
+                </div>
+                <div class="nL2a wZK0"><h2>Related music videos</h2><div class="search-searchCategory-contentArea"></div></div>
+                <div class="nL2a Gymd"><h2>About the artist</h2></div>
+                <section class="vMBn"><h2>Credits</h2></section>
+              </div>
+              <div class="owI4"><section class="vMBn"><h2>Next in queue</h2></section></div>
+            </div>
+          </div></div></div>
+        </div></aside>
+      </div></div></div>
+      <footer class="Root__now-playing-bar">
+        <div data-testid="cover-art-container"><button data-testid="cover-art-button"><div class="main-nowPlayingWidget-coverArt"><img alt=""></div></button></div>
+        <div class="main-nowPlayingBar-extraControls"><button data-testid="lyrics-button">lyrics</button></div>
+      </footer>`;
+  }
+
+  it('puts the turntable in the cover slot\'s area and the words in the Lyrics preview, its heading kept', () => {
+    setPlayer('modified');
+    macPage();
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    stop = startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {}, everyMs: 50 });
+    flushSync();
+    const deck = document.querySelector('.gGu8 > .nib-np-deck-host');
+    expect(deck).toBeTruthy();
+    expect(deck?.parentElement?.firstElementChild).toBe(deck);
+    expect(document.querySelector('[data-testid="lyrics-npv-section"] > .nib-np-words-host')).toBeTruthy();
+    const marked = (sel: string) => [...document.querySelector(sel)!.classList].filter((c) => c.startsWith('nib-np-'));
+    expect(marked('.gGu8')).toEqual(['nib-np-widget']);
+    expect(marked('.hBu1')).toEqual(['nib-np-panel']);
+    expect(marked('.W3Ai')).toEqual(['nib-np-column']);
+    expect(marked('.D7OE')).toEqual(['nib-np-info']);
+    expect(marked('.YobB')).toEqual(['nib-np-sections']);
+    expect(marked('.owI4')).toEqual(['nib-np-queue']);
+    expect(marked('.vDXW')).toEqual(['nib-np-head']);
+  });
+});
+
 describe("the modified panel's look (the theme, read as text)", () => {
   const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
   const rule = (sel: string) => new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^{]*\\{[^}]*`).exec(css)?.[0] ?? '';
 
   it('orders the sections Lyrics preview, Next in queue, About the artist, Related music videos, then the rest', () => {
     const order = (sel: string) => Number(/order:\s*(\d+)/.exec(rule(sel))?.[1]);
-    expect(order("body.nibify.nib-modified .main-nowPlayingView-panel [data-testid='lyrics-npv-section']")).toBe(1);
-    expect(order('body.nibify.nib-modified .main-nowPlayingView-panel :has(> .main-nowPlayingView-contextItemInfo) > :has(.main-nowPlayingView-queue)')).toBe(2);
-    expect(order('body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-aboutArtist {')).toBe(3);
-    expect(order('body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-musicVideo')).toBe(4);
-    expect(order("body.nibify.nib-modified .main-nowPlayingView-panel :is(:has(> [data-testid='lyrics-npv-section']) > *")).toBe(5);
+    expect(order("body.nibify.nib-modified .nib-np-sections > [data-testid='lyrics-npv-section']")).toBe(1);
+    expect(order('body.nibify.nib-modified .nib-np-queue,')).toBe(2);
+    expect(order('body.nibify.nib-modified .nib-np-sections > .main-nowPlayingView-aboutArtist {')).toBe(3);
+    expect(order('body.nibify.nib-modified .nib-np-sections > :is(.main-nowPlayingView-musicVideo')).toBe(4);
+    expect(order('body.nibify.nib-modified :is(.nib-np-sections, .nib-np-column) > *')).toBe(5);
     // (the sections' own wrapper melts into the song's column, so they all order in one flex column)
-    expect(rule("body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) > :has(> [data-testid='lyrics-npv-section'])")).toMatch(/display:\s*contents/);
+    expect(rule('body.nibify.nib-modified .nib-np-sections {')).toMatch(/display:\s*contents/);
   });
 
   it("hides Spotify's Canvas only visually under the turntable, never unmounting it", () => {
-    const under = rule('body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget > :not(.nib-np-deck-host)');
+    const under = rule('body.nibify.nib-modified:not(.nib-np-video) .nib-np-widget > :not(.nib-np-deck-host)');
     expect(under).toMatch(/opacity:\s*0/);
     expect(under).not.toMatch(/display:\s*none/);
   });

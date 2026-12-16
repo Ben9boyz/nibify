@@ -15,8 +15,9 @@ import { keepAfter, keepInside } from './spotify/keep';
 
 const LIBRARY = '#Desktop_LeftSidebar_Id';
 /** Spotify's own Playlists filter chip: its list held to playlists (no podcasts, books, albums or artists), since its
- *  rows carry nothing that tells a podcast from a playlist */
-const PLAYLISTS_CHIP = '.main-yourLibraryX-filterArea [aria-label="Playlists"]';
+ *  rows carry nothing that tells a podcast from a playlist. Its row found by its place too, after Spotify's header: on the
+ *  Mac it has no main-yourLibraryX-filterArea (the owner's Mac Report). */
+const PLAYLISTS_CHIP = ':is(.main-yourLibraryX-filterArea, .main-yourLibraryX-libraryContainer > div:first-child > :not(header)) [aria-label="Playlists"]';
 const STATES = ['aria-checked', 'aria-pressed', 'aria-selected'];
 const chosen = (chip: Element) => STATES.some((a) => chip.getAttribute(a) === 'true');
 /** (a chip that doesn't say whether it's chosen is let be: pressing it blind could undo the filter) */

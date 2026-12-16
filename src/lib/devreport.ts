@@ -83,7 +83,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
       const top = document.querySelector('.Root__top-container');
       return top ? getComputedStyle(top).gridTemplateColumns : '(no .Root__top-container)';
     })()}`,
-    `library filter chips: ${[...document.querySelectorAll('.main-yourLibraryX-filterArea [aria-label]')]
+    `library filter chips: ${[...document.querySelectorAll(':is(.main-yourLibraryX-filterArea, .main-yourLibraryX-libraryContainer > div:first-child > :not(header)) [aria-label]')]
       .filter((c) => c.className.toString().includes('chip'))
       .map((c) => `${c.getAttribute('aria-label')} role=${c.getAttribute('role')} ${['aria-checked', 'aria-pressed', 'aria-selected'].map((a) => `${a}=${c.getAttribute(a)}`).join(' ')}`)
       .join(' | ') || '(none)'}`,

@@ -28,13 +28,42 @@ const extraControls = () => document.querySelector(`:is(${BAR}) .main-nowPlaying
 
 /** Spotify's Now Playing panel: its cover-or-Canvas area at the top, its Lyrics preview, and the Canvas video */
 const NOW_PLAYING = '.Root__right-sidebar';
-const WIDGET = `${NOW_PLAYING} .main-nowPlayingView-nowPlayingWidget`;
+const WIDGET = `${NOW_PLAYING} .nib-np-widget`;
 const LYRICS = `${NOW_PLAYING} [data-testid="lyrics-npv-section"]`;
+
+/** Marks the panel's parts with nibify's own classes, for the theme and the parts to find. Spicetify's readable class
+ *  names (main-nowPlayingView-…) are there on Windows but not on the Mac (the owner's Mac Report: the same Spotify
+ *  1.3.13, its hashed names only), so each part is found by its place, from what both have: the cover slot's test id
+ *  and the Lyrics preview's. The cover-or-Canvas area (nib-np-widget) and the panel holding it (nib-np-panel); the
+ *  song's column (nib-np-column) with its title row (nib-np-info), the sections' wrapper (nib-np-sections) and what
+ *  follows it, the queue (nib-np-queue); the Lyrics preview's heading (nib-np-head). */
+export function markNowPlaying(): Element | null {
+  const side = document.querySelector(NOW_PLAYING);
+  if (!side) return null;
+  const mark = (el: Element | null | undefined, cls: string) => el && !el.classList.contains(cls) && el.classList.add(cls);
+  const widget = side.querySelector('.main-nowPlayingView-nowPlayingWidget') ?? side.querySelector('[data-testid="cover-art-slot"]')?.parentElement;
+  mark(widget, 'nib-np-widget');
+  mark(widget?.parentElement, 'nib-np-panel');
+  const lyrics = side.querySelector('[data-testid="lyrics-npv-section"]');
+  mark(lyrics?.firstElementChild?.querySelector('h2') ? lyrics.firstElementChild : null, 'nib-np-head');
+  const sections = lyrics?.parentElement;
+  const column = sections?.parentElement;
+  if (sections && column && column !== widget?.parentElement) {
+    mark(sections, 'nib-np-sections');
+    mark(column, 'nib-np-column');
+    const kids = [...column.children];
+    const at = kids.indexOf(sections);
+    // the title row: the song's name, just before the sections (Spotify's Switch to video row may come first)
+    mark(column.querySelector(':scope > .main-nowPlayingView-contextItemInfo') ?? kids.slice(0, at).reverse().find((k) => k.querySelector('a, .main-trackInfo-overlay')), 'nib-np-info');
+    for (const k of kids.slice(at + 1)) mark(k, 'nib-np-queue');
+  }
+  return widget ?? null;
+}
 
 /** Is a Canvas video playing in Spotify's Now Playing panel (a song with none has no video, or one with nothing in
  *  it; one that failed to load counts as none)? Read from its src, not currentSrc, which outlives a removed src. */
 export function canvasPlaying(): boolean {
-  const video = document.querySelector<HTMLVideoElement>(`${WIDGET} video`);
+  const video = markNowPlaying()?.querySelector<HTMLVideoElement>('video');
   return !!video && !video.error && !!(video.getAttribute('src') || video.querySelector('source[src]'));
 }
 
@@ -52,7 +81,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
     for (const type of ['click', 'pointerdown', 'mousedown'] as const) host.addEventListener(type, (e) => e.stopPropagation());
     const root = host.appendChild(document.createElement('div'));
     const app = mount(Part, { target: root, props: { spotify, player } });
-    const stop = keepInside(host, () => document.querySelector(spot), { first, everyMs });
+    const stop = keepInside(host, () => (markNowPlaying(), document.querySelector(spot)), { first, everyMs });
     return () => {
       stop();
       void unmount(app);

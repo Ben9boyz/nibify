@@ -255,6 +255,18 @@ describe("Spotify's library, made iTunes-style", () => {
   const shown = (sel: string) => getComputedStyle(document.querySelector(sel)!).display !== 'none';
   const chip = (name: string) => document.querySelector(`[aria-label="${name}"][role="checkbox"]`)!;
 
+  // (the owner's Mac Report: the chips' row has only a hashed class there, no main-yourLibraryX-filterArea)
+  it("on the Mac too: Spotify's chips go, found by their place after its header, and its Playlists filter is chosen", () => {
+    document.body.innerHTML = LIB.replace('class="main-yourLibraryX-filterArea"', 'class="ziR6"');
+    document.querySelectorAll<HTMLElement>('[role="checkbox"]').forEach((c) => c.addEventListener('click', () => c.setAttribute('aria-checked', String(c.getAttribute('aria-checked') !== 'true'))));
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
+    flushSync();
+    expect(shown('.ziR6')).toBe(false);
+    expect(shown('.main-yourLibraryX-header')).toBe(true);
+    expect(chip('Playlists').getAttribute('aria-checked')).toBe('true');
+  });
+
   it('off, the library is hidden, as today', () => {
     stop = startLibrary(createFakeSpotify(), { everyMs: 50 });
     flushSync();
