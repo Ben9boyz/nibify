@@ -1,6 +1,6 @@
 // The Lag button (lag.ts): 30 seconds of how smoothly the window draws, and what nibify's own parts cost, copied as a
 // report for a slow computer nothing automated can look at.
-import { ROUNDS, compareLag, costly, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
+import { ROUNDS, compareLag, costly, pageOpens, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 describe('the lag report', () => {
@@ -32,6 +32,30 @@ describe('the lag report', () => {
     expect(text).toContain('frames (16.7ms is smooth');
     expect(text).toContain("nibify's parts:");
     expect(text).toMatch(/Lite mode (on|off)/);
+  });
+
+  it("times each page opened: until the last slow frame before 300 ms of quiet, cut short by the next page or the end", () => {
+    // (opened at 0: slow frames at 100, 350 and 600, then quiet; the one at 1000 is too late to count)
+    expect(pageOpens([0], [100, 350, 600, 1000], 5000)).toEqual([{ ms: 600, cut: false }]);
+    // (nothing slow: open at once)
+    expect(pageOpens([0], [], 5000)).toEqual([{ ms: 0, cut: false }]);
+    // (the next page came before the first went quiet; slow frames before a page don't count to it)
+    expect(pageOpens([0, 500, 2000], [-50, 200, 450, 700], 2100)).toEqual([
+      { ms: 450, cut: true },
+      { ms: 200, cut: false },
+      { ms: 0, cut: true },
+    ]);
+  });
+
+  it('says how many pages were opened while it recorded', () => {
+    const spotify = createFakeSpotify();
+    const rec = recordLag(spotify);
+    spotify.navigate('/playlist/a');
+    spotify.navigate('/album/b');
+    const r = rec.stop();
+    expect(r.opens).toHaveLength(2);
+    expect(r.text).toMatch(/pages opened: 2 · until the window answered again: \d\.\d s\+?, \d\.\d s\+?/);
+    expect(recordLag(spotify).stop().text).toContain('pages opened: none');
   });
 
   it('the button counts down, then copies the report; pressed again, it stops early', async () => {
@@ -87,6 +111,7 @@ describe('the lag report', () => {
     expect(text).toMatch(/^nibify lag comparison · 7 rounds of 2 s .* 3 rules/);
     expect(text).toMatch(/2\. without the every-element rules \(1 rules\): frozen/);
     expect(text).toMatch(/3\. Now Playing video off: frozen/);
+    expect(text).toMatch(/1\. as it is: .* · pages: none opened/);
     expect(text).toContain("=== round 7: without nibify's style sheet at all ===");
     expect(said).toContain('2/7 2');
     expect(sheet.cssRules).toHaveLength(3);

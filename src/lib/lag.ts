@@ -42,8 +42,27 @@ export function timed<A extends unknown[], R>(name: string, fn: (...a: A) => R):
 const SCROLL_MS = 300;
 const SONG_MS = 1500;
 
-/** one recording's report, and the two numbers that sum it up */
-export type LagResult = { text: string; frozenMs: number | null; stutter: number; frames: number; seconds: number };
+/** a page counts as open (the window answering again) once this long passes without a frame over SLOW_FRAME_MS */
+const QUIET_MS = 300;
+const SLOW_FRAME_MS = 50;
+
+/** How long each page took to open: from the moment it was asked for to the end of the last slow frame before the
+ *  window went quiet. `cut` when the next page, or the end of the recording, came before it went quiet. */
+export function pageOpens(opens: number[], slowFrames: number[], end: number, quietMs = QUIET_MS): { ms: number; cut: boolean }[] {
+  return opens.map((o, i) => {
+    const until = opens[i + 1] ?? end;
+    let settled = o;
+    for (const s of slowFrames) {
+      if (s < o) continue;
+      if (s >= until || s - settled >= quietMs) break;
+      settled = s;
+    }
+    return { ms: settled - o, cut: until - settled < quietMs };
+  });
+}
+
+/** one recording's report, and the numbers that sum it up */
+export type LagResult = { text: string; frozenMs: number | null; stutter: number; frames: number; seconds: number; opens: { ms: number; cut: boolean }[] };
 export type LagRecording = { stop: (o?: { brief?: boolean }) => LagResult };
 
 /** Records until stopped, then gives the report. */
@@ -58,10 +77,14 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
   const momentAt = (t: number): Moment => (t - songAt < SONG_MS ? 'song change' : t - scrolledAt < SCROLL_MS ? 'scrolling' : 'still');
 
   const frames: Record<Moment, number[]> = { scrolling: [], 'song change': [], still: [] };
+  // (the ends of the slow frames, and the moments a page was asked for: how long each page took to open)
+  const slowFrames: number[] = [];
+  const opened: number[] = [];
   let last = 0;
   let raf = 0;
   const frame = (t: number) => {
     if (last) frames[momentAt(t)].push(t - last);
+    if (last && t - last > SLOW_FRAME_MS) slowFrames.push(t);
     last = t;
     raf = requestAnimationFrame(frame);
   };
@@ -87,6 +110,7 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
     songAt = performance.now();
     songs++;
   });
+  const offNav = spotify.onNavigate(() => opened.push(performance.now()));
   const churn = new MutationObserver((r) => (changes += r.length));
   churn.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
 
@@ -99,20 +123,25 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
       po?.disconnect();
       document.removeEventListener('scroll', onScroll, { capture: true });
       offSong();
+      offNav();
       churn.disconnect();
       const all = MOMENTS.flatMap((m) => frames[m]);
+      const opens = pageOpens(opened, slowFrames, performance.now());
       return {
-        text: lagReport({ seconds, frames, longs: po ? longs : null, own, scrolls, songs, changes, spotify, brief }),
+        text: lagReport({ seconds, frames, longs: po ? longs : null, own, scrolls, songs, changes, opens, spotify, brief }),
         frozenMs: po ? [...longs.values()].reduce((n, s) => n + s.total, 0) : null,
         stutter: all.length ? all.filter((x) => x > 33).length / all.length : 0,
         frames: all.length,
         seconds,
+        opens,
       };
     },
   };
 }
 
 const ms = (n: number) => `${n < 10 ? n.toFixed(1) : Math.round(n)}ms`;
+const openText = (o: { ms: number; cut: boolean }) => `${(o.ms / 1000).toFixed(1)} s${o.cut ? '+' : ''}`;
+const middle = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)];
 const pct = (sorted: number[], p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
 
 export function lagReport(r: {
@@ -123,6 +152,7 @@ export function lagReport(r: {
   scrolls: number;
   songs: number;
   changes: number;
+  opens?: { ms: number; cut: boolean }[];
   spotify: SpotifyAdapter;
   brief?: boolean;
 }): string {
@@ -143,6 +173,8 @@ export function lagReport(r: {
     const slow = f.filter((x) => x > 33).length;
     lines.push(`  ${m}: ${f.length} frames · middle ${ms(pct(f, 0.5))} · 95% under ${ms(pct(f, 0.95))} · worst ${ms(f[f.length - 1]!)} · ${Math.round((slow / f.length) * 100)}% stutter`);
   }
+  const opens = r.opens ?? [];
+  lines.push('', `pages opened: ${opens.length ? `${opens.length} · until the window answered again: ${opens.map(openText).join(', ')} (+: the next page or the end came first)` : 'none'}`);
   lines.push('', 'long tasks (the window frozen over 50ms, by anyone: Spotify, nibify, the browser):');
   if (!r.longs) lines.push('  (this Spotify cannot count them)');
   else if (!r.longs.size) lines.push('  none');
@@ -314,8 +346,8 @@ export async function compareLag(spotify: SpotifyAdapter, { seconds, say, stoppe
   }
   const pctOf = (x: number) => `${Math.round(x * 100)}%`;
   const lines = [
-    `nibify lag comparison · ${done.length} rounds of ${seconds} s · keep scrolling and skipping songs in each · the sheet: ${sheet.href?.split('/').pop() ?? 'inline'}, ${sheet.cssRules.length} rules`,
-    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${count !== undefined ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter`),
+    `nibify lag comparison · ${done.length} rounds of ${seconds} s · keep opening playlists and scrolling in each · the sheet: ${sheet.href?.split('/').pop() ?? 'inline'}, ${sheet.cssRules.length} rules`,
+    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${count !== undefined ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter · pages: ${result.opens.length ? `${result.opens.length} opened, middle ${openText({ ms: middle(result.opens.map((o) => o.ms))!, cut: false })}` : 'none opened'}`),
   ];
   for (const [i, { round, result }] of done.entries()) lines.push('', `=== round ${i + 1}: ${round.name} ===`, result.text);
   return lines.join('\n');
@@ -353,7 +385,7 @@ export function startLagReport(spotify: SpotifyAdapter, { seconds = 30, roundSec
     if (running) return finish();
     if (e.shiftKey) {
       const c = (comparing = { stop: false });
-      toast(`nibify: comparing lag, ${ROUNDS.length} rounds of ${roundSeconds} s — keep scrolling a long playlist and skipping songs the whole time.`);
+      toast(`nibify: comparing lag, ${ROUNDS.length} rounds of ${roundSeconds} s — in each, open a playlist, scroll it a little, open another, the whole time.`);
       void compareLag(spotify, { seconds: roundSeconds, say: (s) => (b.textContent = `Lag ${s}`), stopped: () => c.stop }).then((text) => {
         comparing = null;
         copy(text);
