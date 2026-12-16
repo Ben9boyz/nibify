@@ -1,6 +1,6 @@
 // The Lag button (lag.ts): 30 seconds of how smoothly the window draws, and what nibify's own parts cost, copied as a
 // report for a slow computer nothing automated can look at.
-import { recordLag, startLagReport, timed } from '../src/lib/lag';
+import { compareLag, costly, recordLag, startLagReport, takeOut, timed } from '../src/lib/lag';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 describe('the lag report', () => {
@@ -13,11 +13,11 @@ describe('the lag report', () => {
     const rec = recordLag(spotify);
     part(1);
     part(1);
-    const text = rec.stop();
+    const { text } = rec.stop();
     expect(text).toMatch(/a part: .* · 2× · /);
     // (after it stops, nothing more is counted)
     part(1);
-    expect(recordLag(spotify).stop()).not.toContain('a part');
+    expect(recordLag(spotify).stop().text).not.toContain('a part');
   });
 
   it('says what went on while it recorded: song changes and scrolling', () => {
@@ -27,7 +27,7 @@ describe('the lag report', () => {
     spotify.play([fakeTrack('Rumours'), fakeTrack('AM')], null);
     spotify.next();
     document.querySelector('.s')!.dispatchEvent(new Event('scroll'));
-    const text = rec.stop();
+    const { text } = rec.stop();
     expect(text).toMatch(/1 scroll steps · [12] song changes/);
     expect(text).toContain('frames (16.7ms is smooth');
     expect(text).toContain("nibify's parts:");
@@ -53,5 +53,42 @@ describe('the lag report', () => {
     expect(spotify.copied).toHaveLength(2);
     stop();
     expect(document.getElementById('nibify-lag-report')).toBeNull();
+  });
+
+  it('knows the style rules the browser looks at again on every change: "contains" (:has) and every-element ones', () => {
+    expect(costly('.a:has(.b) .c')).toEqual({ contains: true, every: false });
+    expect(costly('body.nibify.nib-lite *:not(#full, #full *)')).toEqual({ contains: false, every: true });
+    expect(costly('.main-view :not(:where(.x))')).toEqual({ contains: false, every: true });
+    expect(costly('.a > .b, .c *')).toEqual({ contains: false, every: true });
+    // (a * inside :not(…) is not the rule's last part)
+    expect(costly('.a:not(.b *) .c')).toEqual({ contains: false, every: false });
+  });
+
+  it('takes those rules out of the sheet, inside @media too, and puts them back where they were', () => {
+    document.head.innerHTML = '<style class="userCSS">.a { color: red; } .b:has(.c) { color: blue; } @media (min-width: 1px) { .d:has(.e) { color: green; } .f { color: pink; } } .g { color: gold; }</style>';
+    const sheet = document.styleSheets[0] as CSSStyleSheet;
+    const before = [...sheet.cssRules].map((r) => r.cssText).join('\n');
+    const taken = takeOut(sheet, (sel) => costly(sel).contains);
+    expect(taken.count).toBe(2);
+    expect([...sheet.cssRules].map((r) => r.cssText).join('\n')).not.toContain(':has');
+    taken.putBack();
+    expect([...sheet.cssRules].map((r) => r.cssText).join('\n')).toBe(before);
+  });
+
+  it('compares four rounds, sums them up at the top, and leaves the sheet as it was', async () => {
+    vi.useFakeTimers();
+    document.head.innerHTML = '<style class="userCSS">.a { color: red; } .b:has(.c) { color: blue; } .d * { color: green; }</style>';
+    const sheet = document.styleSheets[0] as CSSStyleSheet;
+    const said: string[] = [];
+    const done = compareLag(createFakeSpotify(), { seconds: 2, say: (s) => said.push(s), stopped: () => false });
+    await vi.advanceTimersByTimeAsync(4 * 3000 + 100);
+    const text = await done;
+    expect(text).toMatch(/^nibify lag comparison · 4 rounds of 2 s/);
+    expect(text).toMatch(/2\. without the "contains" rules \(:has\) \(1 rules\): frozen/);
+    expect(text).toMatch(/3\. without the every-element rules \(1 rules\)/);
+    expect(text).toContain("=== round 4: without nibify's style sheet at all ===");
+    expect(said).toContain('2/4 2');
+    expect(sheet.cssRules).toHaveLength(3);
+    expect(sheet.disabled).toBe(false);
   });
 });
