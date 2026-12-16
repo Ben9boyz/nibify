@@ -42,7 +42,7 @@ const SCROLL_MS = 300;
 const SONG_MS = 1500;
 
 /** one recording's report, and the two numbers that sum it up */
-export type LagResult = { text: string; frozenMs: number | null; stutter: number; frames: number };
+export type LagResult = { text: string; frozenMs: number | null; stutter: number; frames: number; seconds: number };
 export type LagRecording = { stop: (o?: { brief?: boolean }) => LagResult };
 
 /** Records until stopped, then gives the report. */
@@ -105,6 +105,7 @@ export function recordLag(spotify: SpotifyAdapter): LagRecording {
         frozenMs: po ? [...longs.values()].reduce((n, s) => n + s.total, 0) : null,
         stutter: all.length ? all.filter((x) => x > 33).length / all.length : 0,
         frames: all.length,
+        seconds,
       };
     },
   };
@@ -155,13 +156,20 @@ export function lagReport(r: {
 
 // ---- the comparison (Shift-click) ----
 
-/** nibify's style sheet: the theme's user.css, as Spicetify puts it in the page */
+/** nibify's style sheet: the theme's user.css, as Spicetify puts it in the page. (Spicetify marks its colors.css, a
+ *  single rule of colours, as userCSS too, and puts it first: the sheet is found by its name, else the largest so marked.) */
 export function themeSheet(): CSSStyleSheet | null {
-  for (const s of [...document.styleSheets]) {
-    const node = s.ownerNode as Element | null;
-    if (node?.matches?.('link.userCSS, link[href*="user.css"], style.userCSS')) return s;
-  }
-  return null;
+  const sheets = [...document.styleSheets].filter((s) => (s.ownerNode as Element | null)?.matches?.('.userCSS, link[href*="user.css"]'));
+  const named = sheets.find((s) => /(^|\/)user\.css(\?|#|$)/.test(s.href ?? ''));
+  if (named) return named;
+  const size = (s: CSSStyleSheet) => {
+    try {
+      return s.cssRules.length;
+    } catch {
+      return 0;
+    }
+  };
+  return sheets.sort((a, b) => size(b) - size(a))[0] ?? null;
 }
 
 /** a selector list split at its own commas (not those inside :is(…) and the like) */
@@ -267,8 +275,8 @@ export async function compareLag(spotify: SpotifyAdapter, { seconds, say, stoppe
   }
   const pctOf = (x: number) => `${Math.round(x * 100)}%`;
   const lines = [
-    `nibify lag comparison · ${done.length} rounds of ${seconds} s · keep scrolling and skipping songs in each`,
-    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${i ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : ms(result.frozenMs)} · ${pctOf(result.stutter)} of ${result.frames} frames stutter`),
+    `nibify lag comparison · ${done.length} rounds of ${seconds} s · keep scrolling and skipping songs in each · the sheet: ${sheet.href?.split('/').pop() ?? 'inline'}, ${sheet.cssRules.length} rules`,
+    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${i ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter`),
   ];
   for (const [i, { round, result }] of done.entries()) lines.push('', `=== round ${i + 1}: ${round.name} ===`, result.text);
   return lines.join('\n');

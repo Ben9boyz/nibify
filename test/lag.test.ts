@@ -1,6 +1,6 @@
 // The Lag button (lag.ts): 30 seconds of how smoothly the window draws, and what nibify's own parts cost, copied as a
 // report for a slow computer nothing automated can look at.
-import { compareLag, costly, recordLag, startLagReport, takeOut, timed } from '../src/lib/lag';
+import { compareLag, costly, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 describe('the lag report', () => {
@@ -83,12 +83,17 @@ describe('the lag report', () => {
     const done = compareLag(createFakeSpotify(), { seconds: 2, say: (s) => said.push(s), stopped: () => false });
     await vi.advanceTimersByTimeAsync(4 * 3000 + 100);
     const text = await done;
-    expect(text).toMatch(/^nibify lag comparison · 4 rounds of 2 s/);
+    expect(text).toMatch(/^nibify lag comparison · 4 rounds of 2 s .* 3 rules/);
     expect(text).toMatch(/2\. without the "contains" rules \(:has\) \(1 rules\): frozen/);
     expect(text).toMatch(/3\. without the every-element rules \(1 rules\)/);
     expect(text).toContain("=== round 4: without nibify's style sheet at all ===");
     expect(said).toContain('2/4 2');
     expect(sheet.cssRules).toHaveLength(3);
     expect(sheet.disabled).toBe(false);
+  });
+
+  it("finds nibify's own user.css, not Spicetify's colors.css marked the same way before it", () => {
+    document.head.innerHTML = '<style class="userCSS">:root { --spice-text: #fff; }</style><style class="userCSS">.a { color: red; } .b { color: blue; }</style>';
+    expect(themeSheet()?.cssRules.length).toBe(2);
   });
 });
