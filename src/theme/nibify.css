@@ -229,10 +229,27 @@ body.nibify [data-nib-page] {
 /* The room across Spotify's whole window: behind its panels, its top bar, and the 2D view. Spotify's own pages
    keep their own ground (their text is Spotify's, white); the 2D view takes the room's text too. The 3D shelf
    draws its own scene over it. */
-body.nibify,
+/* (on a layer of its own, fixed behind the window, rather than as a background fixed to the window: a fixed
+   background has the browser paint it again on every step of a scroll, on the same thread as everything else, so
+   scrolling stuttered whenever that thread was busy. The owner's slow computer, with the paint plain, scrolled
+   completely smoothly: the Lag comparison's round 5) */
+/* (the layer is the window's container's own, first under everything in it whatever Spotify's wrappers paint, the
+   container made a stacking context of its own for it) */
+body.nibify {
+  background: var(--nib-room);
+}
 body.nibify .Root__top-container {
+  background: transparent;
+  isolation: isolate;
+}
+body.nibify .Root__top-container::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: var(--nib-paint);
-  background-attachment: fixed;
+  will-change: transform;
 }
 body.nibify .Root__globalNav,
 body.nibify .Root__top-bar {

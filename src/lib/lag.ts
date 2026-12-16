@@ -273,7 +273,7 @@ export const ROUNDS: Round[] = [
   { name: 'right panel hidden', apply: () => withStyle('.Root__right-sidebar { display: none !important; }') },
   {
     name: "the room's background plain (no blurred cover, no glows, not fixed)",
-    apply: () => withStyle('body.nibify, body.nibify .Root__top-container, .nib-home-under.leaving { background: var(--nib-room, #121212) !important; background-attachment: scroll !important; }'),
+    apply: () => withStyle('body.nibify, body.nibify .Root__top-container, body.nibify .Root__top-container::before, .nib-home-under.leaving { background: var(--nib-room, #121212) !important; background-attachment: scroll !important; }'),
   },
   { name: 'nothing moving (animations and transitions paused)', apply: () => withStyle('*, *::before, *::after { animation-play-state: paused !important; transition: none !important; }') },
   {
