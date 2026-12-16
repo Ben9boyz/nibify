@@ -35,6 +35,8 @@ function toTrack(item: any): Track | null {
     album: { name: item.album?.name ?? meta.album_title ?? '', uri: item.album?.uri ?? meta.album_uri ?? '' },
     durationMs: item.duration?.milliseconds ?? (Number(meta.duration) || 0),
     coverUrl: coverHttps(meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url),
+    ...(String(item.mediaType ?? meta['media.type'] ?? '').toLowerCase().includes('video') ? { isVideo: true } : {}),
+    ...(meta.associated_video_id || meta.video_association ? { videoLink: `${meta.associated_video_id ?? ''} ${meta.video_association ?? ''}`.trim() } : {}),
   };
 }
 
@@ -391,6 +393,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         playGuarded: api?.play?.name === 'wrapped',
         play: api ? { type: typeof api.play, name: safe(() => api.play?.name, '?'), own: Object.prototype.hasOwnProperty.call(api, 'play'), frozen: Object.isFrozen(api), platformGetter: !!Object.getOwnPropertyDescriptor(Spicetify.Platform, 'PlayerAPI')?.get, sameObject: Spicetify.Platform?.PlayerAPI === api } : null,
         contexts: Object.fromEntries(CONTEXTS.map(([k, read]) => [k, safe(read, null) ?? null])),
+        // (what Spotify tells of music videos on the song playing: to see "Switch to video" is understood)
+        video: safe(() => {
+          const item = playing();
+          const meta = item?.metadata ?? {};
+          return { mediaType: item?.mediaType ?? null, meta: Object.fromEntries(Object.keys(meta).filter((k) => /video|media/i.test(k)).map((k) => [k, String(meta[k]).slice(0, 80)])) };
+        }, null),
       };
     },
     panelReport() {

@@ -7,7 +7,7 @@
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { roomReport } from './room.svelte';
-import { DEFAULTS, MINUTES, canSkip, isOn, reached, seen, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
+import { DEFAULTS, MINUTES, canSkip, isOn, reached, seen, videoOf, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
@@ -76,7 +76,9 @@ let asked: string | null = null;
 
 let spotify: SpotifyAdapter | null = null;
 /** the locked record's songs, in order (asked of Spotify once per lock) */
-let songs: { uri: string; ms: number }[] = [];
+let songs: { uri: string; ms: number; name: string }[] = [];
+/** what Spotify told of the record's songs' music videos (song uri → its video's id or uri) */
+let videoLinks = new Map<string, string>();
 let last: Seen | null = null;
 /** a correction on its way: the moves it makes aren't judged */
 let busy = false;
@@ -141,6 +143,7 @@ function set(lock: Lock | null): void {
   writeLock(sessionStorage, lock);
   if (!lock) {
     songs = [];
+    videoLinks = new Map();
     last = null;
   }
 }
@@ -174,9 +177,9 @@ export function setMode(mode: ListenMode): boolean {
 /** "Not now": the question goes until another album starts. */
 export const notNow = (): void => void (locks.ask = null);
 
-const songsIn = (record: Album): { uri: string; ms: number }[] =>
-  [...record.songs].sort((a, b) => a.disc - b.disc || a.n - b.n).map((t) => ({ uri: t.uri, ms: t.durationMs }));
-const songsOf = async (uri: string): Promise<{ uri: string; ms: number }[]> => songsIn(await recordOf(spotify!, uri));
+const songsIn = (record: Album): { uri: string; ms: number; name: string }[] =>
+  [...record.songs].sort((a, b) => a.disc - b.disc || a.n - b.n).map((t) => ({ uri: t.uri, ms: t.durationMs, name: t.name }));
+const songsOf = async (uri: string): Promise<{ uri: string; ms: number; name: string }[]> => songsIn(await recordOf(spotify!, uri));
 
 /** Locks the album (or playlist, when allowed) playing now: to its end ('album'), or for `mins` ('time'). Only in
  *  Intentional. */
@@ -389,9 +392,13 @@ function check(): void {
   }
   if (!lock.uri || !songs.length || busy) return;
   const uris = songs.map((t) => t.uri);
-  const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now);
+  if (now.track?.videoLink && uris.includes(now.track.uri)) videoLinks.set(now.track.uri, now.track.videoLink);
+  // (a song's music video, Spotify's "Switch to video", is that song: the lock holds to it as the song)
+  const video = now.track ? videoOf(songs, now.track, videoLinks) : null;
+  const song = video ?? now.track?.uri ?? null;
+  const h = hold(uris, { uri: song, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now);
   if (h.do === 'none') {
-    if (now.track && uris.includes(now.track.uri)) last = seen(last, { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused });
+    if (now.track && song && uris.includes(song)) last = seen(last, { uri: song, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused });
     return;
   }
   noteMove({ did: h, last, reachedMs: last ? reached(last, locks.now) : null, playing: { uri: now.track?.uri ?? null, positionMs: now.positionMs, durationMs: now.track?.durationMs ?? null, paused: now.paused } });
@@ -454,6 +461,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     locks.sheet = null;
     asked = null;
     songs = [];
+    videoLinks = new Map();
     last = null;
     busy = false;
     moves = [];
@@ -483,7 +491,9 @@ export function lockReport(): string {
       durationMs: now?.track?.durationMs ?? null,
       repeat: now?.repeat ?? null,
       playingHere: s ? s.playingHere() : null,
-      track: now?.track ? { uri: now.track.uri, album: now.track.album.uri } : null,
+      track: now?.track ? { uri: now.track.uri, album: now.track.album.uri, name: now.track.name, isVideo: !!now.track.isVideo, videoLink: now.track.videoLink ?? null } : null,
+      videoOf: now?.track ? videoOf(songs, now.track, videoLinks) : null,
+      videoLinks: Object.fromEntries(videoLinks),
       contextUri: now?.contextUri ?? null,
       fromAlbum: !!now?.track && now.contextUri === now.track.album.uri,
       spotifySays: s?.playReport() ?? null,

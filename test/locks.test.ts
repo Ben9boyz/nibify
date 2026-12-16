@@ -231,6 +231,23 @@ describe('a locked album', () => {
     expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
   });
 
+  it("lets the song's music video play (Spotify's Switch to video), and holds to it as that song", async () => {
+    playing(1);
+    setMode('intentional');
+    expect(await lockNow('album')).toBe(true);
+    spotify.seek(20_000);
+    await new Promise((r) => setTimeout(r, 30));
+    const video = { ...fakeTrack('Two (Official Video)', 'spotify:album:videos', 106_000), uri: 'spotify:track:two-video', isVideo: true };
+    spotify.play([video], 'spotify:album:sun');
+    spotify.seek(20_500);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(spotify.nowPlaying().track?.uri).toBe('spotify:track:two-video');
+    expect(isLocked()).toBe(true);
+    // (something else is still refused)
+    spotify.play(stray, 'spotify:album:moon');
+    await waitFor(() => expect(song()).toBe('Two'));
+  });
+
   it('keeps next and previous inside it, and next on the last song ends the record and the lock', async () => {
     playing(2);
     skipsAllowed();

@@ -1,6 +1,6 @@
 // Ported from nibify-old (test/lock.test.ts) for #7, less niben's parts (reconcile, per-account keys), plus the
 // rules this computer holds the lock by (hold, step).
-import { seen, DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
+import { seen, videoOf, DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
 
 const MIN = 60_000
 const store = () => {
@@ -230,6 +230,26 @@ describe('seen: the song the lock last saw playing', () => {
   })
   it('back at the start from early in the song: believed', () => {
     expect(seen({ ...nearEnd, positionMs: 20000 }, { uri: 'a', positionMs: 39, durationMs: 160000, seenAt: 1000, playing: true }).positionMs).toBe(39)
+  })
+})
+
+describe('videoOf: the music video of a song of the record counts as that song', () => {
+  const record = [
+    { uri: 'spotify:track:a', name: 'Opening' },
+    { uri: 'spotify:track:b', name: 'Second Song' },
+  ]
+  it("Spotify's link from the song to its video", () => {
+    const links = new Map([['spotify:track:b', 'spotify:track:vid1']])
+    expect(videoOf(record, { uri: 'spotify:track:vid1', name: 'whatever' }, links)).toBe('spotify:track:b')
+  })
+  it('a video by the same name as a song of the record', () => {
+    expect(videoOf(record, { uri: 'spotify:track:v', name: 'Second Song (Official Video)', isVideo: true }, new Map())).toBe('spotify:track:b')
+    expect(videoOf(record, { uri: 'spotify:track:v', name: 'second song', isVideo: true }, new Map())).toBe('spotify:track:b')
+  })
+  it('a song of the record itself, or anything else: no', () => {
+    expect(videoOf(record, { uri: 'spotify:track:a', name: 'Opening', isVideo: true }, new Map())).toBeNull()
+    expect(videoOf(record, { uri: 'spotify:track:x', name: 'Second Song' }, new Map())).toBeNull()
+    expect(videoOf(record, { uri: 'spotify:track:x', name: 'Something Else', isVideo: true }, new Map())).toBeNull()
   })
 })
 

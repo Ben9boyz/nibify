@@ -170,6 +170,33 @@ export function seen(last: Seen | null, look: Seen): Seen {
   return glitch ? last : look;
 }
 
+/** A song as the music-video check sees it. */
+export interface Named {
+  uri: string;
+  name: string;
+  /** Spotify says it's a video */
+  isVideo?: boolean;
+}
+
+const bare = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[([][^)\]]*[)\]]/g, '')
+    .replace(/\s+-\s+.*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** The song of the record a music video stands for (Spotify's "Switch to video"), or null: by Spotify's own link from
+ *  a song to its video (`links`: song uri → what Spotify told of its video), else a video named as one song of it. */
+export function videoOf(record: readonly Named[], playing: Named, links: ReadonlyMap<string, string>): string | null {
+  if (record.some((t) => t.uri === playing.uri)) return null;
+  const id = playing.uri.split(':').pop() ?? '';
+  if (id) for (const [song, link] of links) if (link.includes(id) && record.some((t) => t.uri === song)) return song;
+  if (!playing.isVideo) return null;
+  const same = record.filter((t) => bare(t.name) === bare(playing.name));
+  return same.length === 1 ? same[0]!.uri : null;
+}
+
 /** what playing now looks like to the lock */
 export interface Playing {
   /** the song playing, null for none */

@@ -15,6 +15,10 @@ export interface Track {
   album: { name: string; uri: string };
   durationMs: number;
   coverUrl: string | null;
+  /** Spotify says this is a music video ("Switch to video") */
+  isVideo?: boolean;
+  /** what Spotify tells of this song's music video (its id or uri), when it has one */
+  videoLink?: string;
 }
 
 export interface NowPlaying {
