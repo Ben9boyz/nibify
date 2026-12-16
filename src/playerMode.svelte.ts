@@ -41,13 +41,19 @@ export function markNowPlaying(): Element | null {
   const side = document.querySelector(NOW_PLAYING);
   if (!side) return null;
   const mark = (el: Element | null | undefined, cls: string) => el && !el.classList.contains(cls) && el.classList.add(cls);
-  const widget = side.querySelector('.main-nowPlayingView-nowPlayingWidget') ?? side.querySelector('[data-testid="cover-art-slot"]')?.parentElement;
-  mark(widget, 'nib-np-widget');
-  mark(widget?.parentElement, 'nib-np-panel');
   const lyrics = side.querySelector('[data-testid="lyrics-npv-section"]');
-  mark(lyrics?.firstElementChild?.querySelector('h2') ? lyrics.firstElementChild : null, 'nib-np-head');
   const sections = lyrics?.parentElement;
   const column = sections?.parentElement;
+  // the cover-or-Canvas area: Spicetify's class; else the cover slot's parent; else (a Canvas playing, the Mac Report:
+  // the slot gives way to the video) the panel's other child, beside the song's column
+  let widget = side.querySelector('.main-nowPlayingView-nowPlayingWidget') ?? side.querySelector('[data-testid="cover-art-slot"]')?.parentElement ?? null;
+  if (!widget) {
+    const panel = column?.parentElement ?? side.querySelector('.nib-np-panel');
+    widget = panel ? ([...panel.children].find((k) => k !== column && !k.classList.contains('nib-np-column') && k.querySelector('video, img')) ?? null) : null;
+  }
+  mark(widget, 'nib-np-widget');
+  mark(widget?.parentElement, 'nib-np-panel');
+  mark(lyrics?.firstElementChild?.querySelector('h2') ? lyrics.firstElementChild : null, 'nib-np-head');
   if (sections && column && column !== widget?.parentElement) {
     mark(sections, 'nib-np-sections');
     mark(column, 'nib-np-column');

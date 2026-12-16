@@ -239,12 +239,15 @@ describe("modified Spotify's Now Playing panel on the Mac", () => {
     stop = () => {};
     setPlayer('nibify');
   });
-  function macPage() {
+  function macPage(canvas = false) {
+    const top = canvas
+      ? '<div class="gGu8"><div class="b29_"><div class="Tp2A"><div><div class="AfOu"><video src="blob:canvas"></video></div></div></div></div></div>'
+      : '<div class="gGu8"><div data-testid="cover-art-slot"><div class="wsjL"><img alt=""></div></div></div>';
     document.body.innerHTML = `
       <div class="Root__right-sidebar"><div class="Root__right-sidebar-peek"><div class="main-nowPlayingView-container">
         <aside aria-label="Now playing view"><div class="hMmF">
           <div class="PsO1 main-actionBar-ActionBarContainer"><div><div class="hBu1">
-            <div class="gGu8"><div data-testid="cover-art-slot"><div class="wsjL"><img alt=""></div></div></div>
+            ${top}
             <div class="W3Ai">
               <div class="gDhO" style="display: none"></div>
               <div class="D7OE"><div class="main-trackInfo-overlay"><a>Morning</a></div></div>
@@ -287,6 +290,30 @@ describe("modified Spotify's Now Playing panel on the Mac", () => {
     expect(marked('.YobB')).toEqual(['nib-np-sections']);
     expect(marked('.owI4')).toEqual(['nib-np-queue']);
     expect(marked('.vDXW')).toEqual(['nib-np-head']);
+  });
+  // (the owner's Mac Report, a song with a Canvas: the cover slot gives way to the video, so its test id is gone)
+  function macBegin(canvasVideo: boolean) {
+    setPlayer('modified');
+    setCanvasVideo(canvasVideo);
+    macPage(true);
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    stop = startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {}, everyMs: 50 });
+    flushSync();
+  }
+
+  it('a song with a Canvas, Canvas videos off: the turntable still takes the top, the video kept under it', () => {
+    macBegin(false);
+    expect(document.querySelector('.gGu8')?.classList.contains('nib-np-widget')).toBe(true);
+    expect(document.querySelector('.gGu8 > .nib-np-deck-host')).toBeTruthy();
+    expect(document.querySelector('.gGu8 video')).toBeTruthy(); // still mounted, for the 3D TV
+    expect(document.body.classList.contains('nib-np-video')).toBe(false);
+    setCanvasVideo(true);
+  });
+
+  it('a song with a Canvas, Canvas videos on: the video shows, the turntable steps aside', async () => {
+    macBegin(true);
+    await waitFor(() => expect(document.body.classList.contains('nib-np-video')).toBe(true));
   });
 });
 
