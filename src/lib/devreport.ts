@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 9;
+const REPORT_BUILD = 10;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
