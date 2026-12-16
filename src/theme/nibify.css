@@ -941,7 +941,7 @@ body.nibify.nib-modified .Root__right-sidebar * {
 }
 /* Spotify paints the panel and each section in the song's colour, on the elements themselves: the room instead */
 body.nibify.nib-modified .Root__right-sidebar :is(.Root__right-sidebar-peek, aside[aria-label='Now playing view'], aside[aria-label='Now playing view'] > div, .main-nowPlayingView-mainContainerV2, .nib-np-panel),
-body.nibify.nib-modified .nib-np-panel :not(.nib-np-widget, .nib-np-widget *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
+body.nibify.nib-modified .nib-np-panel :not(.nib-np-widget, .nib-np-widget *, :has(> .nib-np-deck-host), :has(> .nib-np-deck-host) *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
   background-color: transparent !important;
 }
 body.nibify.nib-modified .nib-np-panel :is(.nib-np-sections > *, .nib-np-queue section, .main-nowPlayingView-section, section):not(.nib-np-words-host *) {
@@ -1004,13 +1004,14 @@ body.nibify.nib-modified .nib-np-words-host {
 /* the top of the panel: the full-screen turntable (src/parts/NowPlayingDeck.svelte) on the room, where Spotify's
    cover or Canvas was. Spotify's own stays mounted underneath, invisible and untouchable, so its Canvas keeps playing
    for the 3D TV corner. While a Canvas plays and Settings → Player lets it (body.nib-np-video), the video shows as
-   Spotify has it, and the turntable steps aside. */
-body.nibify.nib-modified:not(.nib-np-video) .nib-np-widget {
+   Spotify has it, and the turntable steps aside. The area is also found as the one holding the turntable: React
+   rewrites its class as the panel scrolls, wiping the mark until the next tick (the owner's Report 9). */
+body.nibify.nib-modified:not(.nib-np-video) :is(.nib-np-widget, :has(> .nib-np-deck-host)) {
   position: relative !important;
   height: auto !important;
   aspect-ratio: auto !important;
 }
-body.nibify.nib-modified:not(.nib-np-video) .nib-np-widget > :not(.nib-np-deck-host) {
+body.nibify.nib-modified:not(.nib-np-video) :is(.nib-np-widget, :has(> .nib-np-deck-host)) > :not(.nib-np-deck-host) {
   position: absolute !important;
   inset: 0;
   opacity: 0 !important;

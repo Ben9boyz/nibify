@@ -333,8 +333,12 @@ describe("the modified panel's look (the theme, read as text)", () => {
   });
 
   it("hides Spotify's Canvas only visually under the turntable, never unmounting it", () => {
-    const under = rule('body.nibify.nib-modified:not(.nib-np-video) .nib-np-widget > :not(.nib-np-deck-host)');
+    const under = rule('body.nibify.nib-modified:not(.nib-np-video) :is(.nib-np-widget, :has(> .nib-np-deck-host)) > :not(.nib-np-deck-host)');
     expect(under).toMatch(/opacity:\s*0/);
     expect(under).not.toMatch(/display:\s*none/);
+  });
+
+  it('finds the cover-or-Canvas area by the turntable inside it too, as React wipes its mark on a scroll (Report 9)', () => {
+    expect(css).toContain('body.nibify.nib-modified:not(.nib-np-video) :is(.nib-np-widget, :has(> .nib-np-deck-host)) {');
   });
 });
