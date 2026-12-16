@@ -117,7 +117,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     const uri = kind ? `spotify:${kind}:${id}` : null;
     const main = document.querySelector<HTMLElement>('.Root__main-view');
     // (which of them it is, on the main view at once, whether or not its picture can be read: an artist's photo fades
-    // as you scroll on this alone, nibify.css)
+    // as you scroll on this alone, nibify.css, as a playlist's banner does)
     if (main && main.dataset.nibOwn !== kind) {
       if (kind) main.dataset.nibOwn = kind;
       else delete main.dataset.nibOwn;
