@@ -7,7 +7,7 @@
 // (adapter.guardPlays): one that would leave the locked record doesn't start at all, even when this computer only
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { roomReport } from './room.svelte';
-import { DEFAULTS, MINUTES, canSkip, isOn, reached, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
+import { DEFAULTS, MINUTES, canSkip, isOn, reached, seen, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
@@ -391,7 +391,7 @@ function check(): void {
   const uris = songs.map((t) => t.uri);
   const h = hold(uris, { uri: now.track?.uri ?? null, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now);
   if (h.do === 'none') {
-    if (now.track && uris.includes(now.track.uri)) last = { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused };
+    if (now.track && uris.includes(now.track.uri)) last = seen(last, { uri: now.track.uri, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused });
     return;
   }
   noteMove({ did: h, last, reachedMs: last ? reached(last, locks.now) : null, playing: { uri: now.track?.uri ?? null, positionMs: now.positionMs, durationMs: now.track?.durationMs ?? null, paused: now.paused } });

@@ -1,6 +1,6 @@
 // Ported from nibify-old (test/lock.test.ts) for #7, less niben's parts (reconcile, per-account keys), plus the
 // rules this computer holds the lock by (hold, step).
-import { DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
+import { seen, DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
 
 const MIN = 60_000
 const store = () => {
@@ -208,6 +208,28 @@ describe('hold, with skipping not allowed', () => {
   })
   it('the song after next, a crossfade early: still a skip', () => {
     expect(hold(songs, { uri: 'c', here: true, positionMs: 0 }, { uri: 'a', positionMs: 78000, durationMs: 90000 }, false)).toEqual({ do: 'back', uri: 'a', ms: 78000 })
+  })
+})
+
+describe('seen: the song the lock last saw playing', () => {
+  const songs = ['a', 'b', 'c']
+  const nearEnd = { uri: 'a', positionMs: 150000, durationMs: 160000, seenAt: 0, playing: true }
+  it('a new look replaces the last', () => {
+    expect(seen(nearEnd, { uri: 'a', positionMs: 151000, durationMs: 160000, seenAt: 1000, playing: true })).toEqual({ uri: 'a', positionMs: 151000, durationMs: 160000, seenAt: 1000, playing: true })
+    expect(seen(null, nearEnd)).toEqual(nearEnd)
+  })
+  it("at a crossfade Spotify tells of the old song back at its start for a moment: kept as it was (the owner's loop)", () => {
+    const glitch = { uri: 'a', positionMs: 39, durationMs: 160000, seenAt: 1000, playing: true }
+    const kept = seen(nearEnd, glitch)
+    expect(kept).toEqual(nearEnd)
+    // a second later the next song: on it goes, not back to the old one's start
+    expect(hold(songs, { uri: 'b', here: true, positionMs: 1015 }, kept, false, 2000)).toEqual({ do: 'none' })
+  })
+  it('the song really started again (it stays at its start): believed after a few seconds', () => {
+    expect(seen(nearEnd, { uri: 'a', positionMs: 5000, durationMs: 160000, seenAt: 6000, playing: true }).positionMs).toBe(5000)
+  })
+  it('back at the start from early in the song: believed', () => {
+    expect(seen({ ...nearEnd, positionMs: 20000 }, { uri: 'a', positionMs: 39, durationMs: 160000, seenAt: 1000, playing: true }).positionMs).toBe(39)
   })
 })
 

@@ -157,6 +157,19 @@ export function reached(last: Seen, now: number): number {
   return Math.min(last.durationMs, last.positionMs + since);
 }
 
+/** a song seen back at its start this soon after it was near its end is believed only after this long */
+export const GLITCH_MS = 4000;
+
+/** The song the lock last saw playing, after a new look (`look`: a song of the record, playing now). At a crossfade
+ *  Spotify tells of the old song back at its start for a moment, before the next song: that look is let go, else
+ *  the next song would seem a skip from the old one's start (the owner's loop: back to that song for ever). */
+export function seen(last: Seen | null, look: Seen): Seen {
+  if (!last || last.uri !== look.uri || !last.playing || look.seenAt === undefined || last.seenAt === undefined) return look;
+  const was = reached(last, look.seenAt);
+  const glitch = was >= last.durationMs - CROSSFADE_MS && look.positionMs < was - CROSSFADE_MS && look.seenAt - last.seenAt < GLITCH_MS;
+  return glitch ? last : look;
+}
+
 /** what playing now looks like to the lock */
 export interface Playing {
   /** the song playing, null for none */
