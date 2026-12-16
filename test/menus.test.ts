@@ -25,6 +25,19 @@ describe("Spotify's drop-downs", () => {
     expect(box.querySelector('.nib-ink')).toBeNull();
   });
 
+  it("a sub-menu opened to the side keeps its background (only its text showed: the owner's ask)", async () => {
+    stop = startMenus();
+    document.body.insertAdjacentHTML('beforeend', MENU);
+    await flush();
+    const box = document.getElementById('portal')!;
+    const rect = (left: number, width: number) => ({ left, right: left + width, top: 100, bottom: 300, width, height: 200, x: left, y: 100, toJSON() {} }) as DOMRect;
+    box.getBoundingClientRect = () => rect(100, 240);
+    box.querySelector('ul')!.insertAdjacentHTML('beforeend', '<li><ul role="menu" class="sub" style="background-color: rgb(40, 40, 40)"><li><button role="menuitem">My playlist</button></li></ul></li>');
+    box.querySelector<HTMLElement>('.sub')!.getBoundingClientRect = () => rect(340, 240);
+    await flush();
+    expect(box.querySelector('.sub')!.classList.contains('nib-wash')).toBe(false);
+  });
+
   it('in a light room, their white text takes the ink', async () => {
     document.documentElement.dataset.ground = 'light';
     stop = startMenus();

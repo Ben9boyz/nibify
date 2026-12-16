@@ -99,7 +99,9 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
   const marks: [Element, string][] = [];
   for (const el of fresh) {
     const r = el.getBoundingClientRect();
-    const wide = r.width >= box.width * WIDE && r.top - contentTop < HEADER_DEPTH && !el.closest('[role="grid"], [role="row"], .nib-colheads, button, a');
+    // (over the box, not beside it: a drop-down's sub-menu opens to its side, and keeps its own background)
+    const over = r.left + r.width / 2 >= box.left && r.left + r.width / 2 <= box.right;
+    const wide = over && r.width >= box.width * WIDE && r.top - contentTop < HEADER_DEPTH && !el.closest('[role="grid"], [role="row"], .nib-colheads, button, a');
     const text = light && (el.tagName === 'svg' || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()));
     const chip = light && r.width > 0 && r.width < box.width * WIDE && r.height < 80 && !el.closest('[role="row"]');
     if (!wide && !text && !chip) continue;
