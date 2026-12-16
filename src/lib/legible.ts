@@ -9,6 +9,8 @@
 //  - on a light page, Spotify's small dark grey surfaces (pills, chips) are marked `nib-chip` and turned to glass.
 
 /** a colour as Chromium reports it (`rgb(…)`, `rgba(…)`, `color(srgb …)`), 0–255 and alpha 0–1; null for others */
+import { timed } from './lag';
+
 export function parseColour(s: string): { r: number; g: number; b: number; a: number } | null {
   const rgb = s.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/);
   if (rgb) return { r: +rgb[1]!, g: +rgb[2]!, b: +rgb[3]!, a: alpha(rgb[4]) };
@@ -146,13 +148,13 @@ export const pageIsLight = (page: HTMLElement): boolean =>
  */
 export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuietMs = 200 }: { ownView: () => boolean; everyMs?: number; quietMs?: number; scrollQuietMs?: number }): () => void {
   let page: HTMLElement | null = null;
-  const pass = () => {
+  const pass = timed('readable pages', () => {
     const now = ownView() ? null : currentPage();
     if (now && now.querySelector('.acc-page')) return;
     if (page && page !== now) unmarkLegible(page);
     page = now;
     if (page) makeLegible(page, { light: pageIsLight(page) });
-  };
+  });
   let later: ReturnType<typeof setTimeout> | null = null;
   // (while the page scrolls, the songs Spotify draws as they come up are looked at once it stops: a pass looks at the
   // whole page, which a slow computer feels on every new row)

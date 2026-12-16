@@ -9,6 +9,7 @@
 //    moment, so it never flashes
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
 import { coverColours, type Look } from './coverColours';
+import { timed } from './lag';
 import { groundFor, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
@@ -241,7 +242,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   const offSong = spotify.onSongChange(look);
   const ticker = setInterval(look, TICK_MS);
 
-  const paint = (g: Ground | null) => {
+  const paint = timed('room colours', (g: Ground | null) => {
     if (!g) {
       for (const [, k] of TOKENS) root.style.removeProperty(k);
       delete root.dataset.ground;
@@ -249,7 +250,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     }
     for (const [name, k] of TOKENS) set(k, g[name]);
     root.dataset.ground = g.scheme;
-  };
+  });
 
   const stopEffects = $effect.root(() => {
     let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null } | null>(null);

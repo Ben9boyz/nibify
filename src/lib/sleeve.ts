@@ -13,6 +13,7 @@ import { VIEW_PATHS } from '../home';
 import { pageRoomNow, paintOwn, warmPage } from './room.svelte';
 import { coverHttps } from './imageUrl';
 import { fillsView } from './settings.svelte';
+import { timed } from './lag';
 
 /** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
@@ -111,7 +112,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   // the album, playlist or artist turned over into its page has its own picture's colours, not the playing record's: its room
   // tokens are put on the page and its top bar (dark ink on a light one), and taken off again when it goes
   // (read ahead as the record was taken out, warmPage, so it's there the moment the page shows; else read now)
-  const paintPage = () => {
+  const paintPage = timed('page colours', () => {
     // (floating in the sleeve or filling the whole space, opened from search or the library)
     const [, kind, id] = spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? [];
     const uri = kind ? `spotify:${kind}:${id}` : null;
@@ -130,7 +131,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     const targets = room && page ? [page, ...main!.querySelectorAll<HTMLElement>('.nib-topbar')] : [];
     for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still')) paintOwn(el, null);
     if (room) for (const el of targets) if (el.dataset.nibPage !== room.scheme || el.style.getPropertyValue('--nib-room') !== room.vars['--nib-room']) paintOwn(el, room);
-  };
+  });
   // how far the page is scrolled, 0 at the top to 1 a header's height down (--nib-scrolled, on the main view): an
   // artist's photo, which Spotify keeps still under the page, fades away as the songs come up over it (nibify.css)
   let frame = 0;
@@ -225,7 +226,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
       check();
     };
     addEventListener(HOME_LANDED, landed);
-    const watch = new MutationObserver(check);
+    const watch = new MutationObserver(timed('sleeve: watching', check));
     watch.observe(document.body, { childList: true, subtree: true });
     const cap = setTimeout(go, 4000);
     check();

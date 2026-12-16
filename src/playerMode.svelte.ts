@@ -16,6 +16,7 @@ import NowPlayingWords from './parts/NowPlayingWords.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepBeforeOrFirst, keepInside } from './spotify/keep';
 import { keepInRightPanel } from './spotify/panel';
+import { timed } from './lib/lag';
 
 const BAR = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"]';
 /** the bar's album art: Spicetify's class first, else the cover button Spotify marks */
@@ -97,7 +98,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   // dependency of the mode itself
   const video = () => untrack(() => document.body.classList.toggle('nib-np-video', settings.canvasVideo && canvasPlaying()));
   video();
-  const timer = setInterval(video, everyMs);
+  const timer = setInterval(timed('player: video', video), everyMs);
   return () => {
     clearInterval(timer);
     stops.forEach((stop) => stop());

@@ -3,6 +3,8 @@
 // marks the playing one. The look is nibify.css's: each lies at its own small angle, overlapping its neighbours a
 // little; the hovered, focused or playing one straightens and lifts, and the playing one wears the room's accent.
 
+import { timed } from '../lib/lag';
+
 const MAX_TILT = 2.5;
 
 /** An album's tilt in degrees, from its uri: the same every time it's drawn, between −2.5 and 2.5. */
@@ -43,6 +45,6 @@ export function dressCards({ playing }: { playing: () => (string | null | undefi
   seen.observe(document.body, { childList: true, subtree: true });
   dress(document);
   const stop = (() => seen.disconnect()) as DressedCards;
-  stop.refresh = () => dress(document);
+  stop.refresh = timed('2D: covers', () => dress(document));
   return stop;
 }

@@ -4,6 +4,7 @@
 // colours first), its box marked `nib-menu` with the tokens put on it, and Spotify's own colours inside it dealt with
 // as on its pages (legible.ts). Found by what they are (a menu or a list box, and the box round it), not by class names.
 import { currentPage, makeLegible, pageIsLight } from './legible';
+import { timed } from './lag';
 
 const MENUS = '[role="menu"], [role="listbox"]';
 /** the box round a menu is no more than this much bigger than the menu, on any side */
@@ -74,7 +75,7 @@ export function startMenus(): () => void {
     for (const m of found) if (!isOurs(m) || m.closest('.nib-menu')) dressMenu(m);
   };
   // (as it's put in, before the browser draws it)
-  const watch = new MutationObserver(look);
+  const watch = new MutationObserver(timed('drop-downs', look));
   watch.observe(document.body, { childList: true, subtree: true });
   const press = (e: Event) => (pressed = e.target instanceof Element ? e.target : null);
   document.addEventListener('pointerdown', press, true);

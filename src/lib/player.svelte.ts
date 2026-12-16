@@ -1,6 +1,7 @@
 // What's playing, kept live for the sidebar: refreshed on Spotify's song and play/pause events, and on a
 // light tick so the elapsed time moves.
 import type { NowPlaying, SpotifyAdapter } from '../spotify/adapter';
+import { timed } from './lag';
 
 export interface Player {
   readonly now: NowPlaying;
@@ -16,7 +17,7 @@ export function createPlayer(spotify: SpotifyAdapter, tickMs = 500): Player {
   };
   const offSong = spotify.onSongChange(refresh);
   const offPause = spotify.onPlayPause(refresh);
-  const timer = setInterval(refresh, tickMs);
+  const timer = setInterval(timed('player: reading', refresh), tickMs);
   return {
     get now() {
       return now;

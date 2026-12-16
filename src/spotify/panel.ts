@@ -3,6 +3,7 @@
 // <video> stays mounted underneath (the 3D TV corner mirrors its frames). The theme hides what's beneath.
 // React closes, re-renders and replaces that panel at will, so a light timer puts the sidebar back.
 import type { Unsubscribe } from './adapter';
+import { timed } from '../lib/lag';
 
 export const RIGHT_PANEL = '.Root__right-sidebar';
 
@@ -31,7 +32,7 @@ export function keepInRightPanel(host: HTMLElement, { open, everyMs = 500, retry
     open();
   };
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('right panel: sidebar in place', check), everyMs);
   return () => {
     clearInterval(timer);
     host.remove();
@@ -109,7 +110,7 @@ export function letFriendsShow({ everyMs = 400, report }: { everyMs?: number; re
   let closing = false;
   // (Spotify's panel watched as it changes, so the sidebar steps aside the moment it has its Friend Activity in)
   let watched: Element | null = null;
-  const watch = new MutationObserver(() => check());
+  const watch = new MutationObserver(timed('right panel: Friend Activity', () => check()));
   const parts = () => [...(document.querySelector(RIGHT_PANEL)?.children ?? [])].filter((c) => c.id !== 'nibify-sidebar');
   const check = () => {
     const panel = document.querySelector(RIGHT_PANEL);
@@ -149,7 +150,7 @@ export function letFriendsShow({ everyMs = 400, report }: { everyMs?: number; re
   };
   document.addEventListener('click', click, true);
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('right panel: Friend Activity', check), everyMs);
   return () => {
     clearInterval(timer);
     watch.disconnect();

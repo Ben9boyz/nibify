@@ -13,6 +13,7 @@ import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
 import type { MenuEntry } from '../parts/Menu.svelte';
 import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { timed } from './lag';
 
 // What can be locked: an album, and a playlist too when Settings → Player says so (a playlist's lock is a "CD":
 // it holds for the playlist's length, at most MAX_LOCK_S, as nibify-old's did).
@@ -445,7 +446,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     deny();
     return false;
   });
-  const tick = setInterval(check, tickMs);
+  const tick = setInterval(timed('locks', check), tickMs);
   return () => {
     offSong();
     offGuard();

@@ -1,6 +1,7 @@
 // Keeps one of Nibify's parts inside one of Spotify's elements, which React may re-render or replace at will: a
 // light timer puts it back (as panel.ts does for the sidebar). The DOM side of the Spotify seam.
 import type { Unsubscribe } from './adapter';
+import { timed } from '../lib/lag';
 
 export function keepInside(host: HTMLElement, find: () => Element | null, { first = false, everyMs = 500 } = {}): Unsubscribe {
   const check = () => {
@@ -11,7 +12,7 @@ export function keepInside(host: HTMLElement, find: () => Element | null, { firs
     else spot.appendChild(host);
   };
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('keeping parts in place', check), everyMs);
   return () => {
     clearInterval(timer);
     host.remove();
@@ -31,7 +32,7 @@ export function keepBefore(
     placed(!!spot);
   };
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('keeping parts in place', check), everyMs);
   return () => {
     clearInterval(timer);
     host.remove();
@@ -52,7 +53,7 @@ export function keepBeforeOrFirst(host: HTMLElement, before: () => Element | nul
     if (parent.firstElementChild !== host) parent.prepend(host);
   };
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('keeping parts in place', check), everyMs);
   return () => {
     clearInterval(timer);
     host.remove();
@@ -67,7 +68,7 @@ export function keepAfter(host: HTMLElement, find: () => Element | null, { every
     if (spot.nextElementSibling !== host) spot.after(host);
   };
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('keeping parts in place', check), everyMs);
   return () => {
     clearInterval(timer);
     host.remove();

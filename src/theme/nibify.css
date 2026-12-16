@@ -1723,6 +1723,7 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
 
 /* While nibify is being made: the Report button (src/lib/devreport.ts), small at the top middle of the window, over
    Spotify's top bar; it copies the whole window as it is, to paste to Claude */
+#nibify-lag-report,
 #nibify-dev-report {
   position: fixed;
   top: 6px;
@@ -1739,8 +1740,14 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
   cursor: pointer;
   -webkit-app-region: no-drag;
 }
+#nibify-lag-report:hover,
 #nibify-dev-report:hover {
   color: var(--nib-ink);
+}
+/* (Lag, just right of Report) */
+#nibify-lag-report {
+  left: calc(50% + 38px);
+  translate: none;
 }
 
 /* The playing song's bars in a song list: Spotify's own is a green GIF, which no colour reaches. Its picture is moved

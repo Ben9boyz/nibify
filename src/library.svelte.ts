@@ -12,6 +12,7 @@ import LibraryHead from './parts/LibraryHead.svelte';
 import LibraryView from './parts/LibraryView.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepAfter, keepInside } from './spotify/keep';
+import { timed } from './lib/lag';
 
 const LIBRARY = '#Desktop_LeftSidebar_Id';
 /** Spotify's own Playlists filter chip: its list held to playlists (no podcasts, books, albums or artists), since its
@@ -33,7 +34,7 @@ function holdToPlaylists(everyMs: number): Unsubscribe {
     chip.click();
   };
   check();
-  const timer = setInterval(check, everyMs);
+  const timer = setInterval(timed('library: placing', check), everyMs);
   return () => clearInterval(timer);
 }
 
@@ -84,7 +85,7 @@ function watchView(view: Shown, everyMs: number): Unsubscribe {
     if (now.sort !== view.sort) view.sort = now.sort;
   };
   read();
-  const timer = setInterval(read, everyMs);
+  const timer = setInterval(timed('library: reading', read), everyMs);
   return () => clearInterval(timer);
 }
 

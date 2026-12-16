@@ -2,6 +2,7 @@
 // here, and on a light tick (in case an event never comes). Every change goes by the entry's uid, never its place,
 // so a list that moved on since it was drawn can't make it act on the wrong song.
 import type { Queue, SpotifyAdapter } from '../spotify/adapter';
+import { timed } from './lag';
 
 export interface LiveQueue {
   readonly now: Queue;
@@ -15,7 +16,7 @@ export function createQueue(spotify: SpotifyAdapter, tickMs = 1000): LiveQueue {
     now = spotify.queue();
   };
   const off = spotify.onQueueChange((q) => (now = q));
-  const timer = setInterval(refresh, tickMs);
+  const timer = setInterval(timed('queue: reading', refresh), tickMs);
   return {
     get now() {
       return now;
