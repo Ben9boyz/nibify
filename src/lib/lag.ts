@@ -2,9 +2,10 @@
 // smoothly the window draws (each frame's time, and the stalls the browser itself counts as long tasks), split by what
 // was going on (scrolling, a song just changed, neither), and how long each of nibify's own parts took (timed). Then it
 // copies the report, to paste to Claude. For a slow computer, where nothing automated can look.
-// Shift-click compares: four rounds, nibify as it is, then without its rules the browser looks at again on every
-// change (the "contains" ones, :has, and those for every element), then without its style sheet at all. The style work
-// those rules cost the browser shows in no part's time, only in the frames.
+// Shift-click compares: rounds one after another, nibify as it is, then with one costly thing taken away in each (its
+// rules for every element, the Now Playing video, the right panel, the room's painted background, everything moving,
+// its whole style sheet). What the browser does for those (style, drawing, video) shows in no part's time, only in
+// the frames and the freezes.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { settings } from './settings.svelte';
 import { toast } from './pagereport';
@@ -232,11 +233,49 @@ export function takeOut(sheet: CSSStyleSheet, test: (selector: string) => boolea
   };
 }
 
-export type Round = { name: string; apply: (sheet: CSSStyleSheet) => { count: number; putBack: () => void } };
+export type Round = { name: string; apply: (sheet: CSSStyleSheet) => { count?: number; putBack: () => void } };
+
+/** a style of the round's own, in the window while it lasts */
+const withStyle = (css: string, also?: () => () => void) => {
+  const el = document.createElement('style');
+  el.id = 'nibify-lag-round';
+  el.textContent = css;
+  document.head.appendChild(el);
+  const undo = also?.();
+  return { putBack: () => (el.remove(), undo?.()) };
+};
+
+/** Spotify's Now Playing video, paused while the round lasts (Spotify starts the next song's again: so again and
+ *  again), and played again after */
+const videosPaused = () => {
+  const paused = new Set<HTMLVideoElement>();
+  const pause = () => {
+    for (const v of document.querySelectorAll<HTMLVideoElement>('.Root__right-sidebar video')) {
+      if (!v.paused) {
+        v.pause();
+        paused.add(v);
+      }
+    }
+  };
+  pause();
+  const t = setInterval(pause, 300);
+  return () => {
+    clearInterval(t);
+    for (const v of paused) if (v.isConnected) void v.play?.()?.catch?.(() => {});
+  };
+};
+
+/** Shift-click's rounds: what in the window costs the most, each taken away in turn (style rules, or a part) */
 export const ROUNDS: Round[] = [
-  { name: 'as it is', apply: () => ({ count: 0, putBack: () => {} }) },
-  { name: 'without the "contains" rules (:has)', apply: (s) => takeOut(s, (sel) => costly(sel).contains) },
+  { name: 'as it is', apply: () => ({ putBack: () => {} }) },
   { name: 'without the every-element rules', apply: (s) => takeOut(s, (sel) => costly(sel).every) },
+  { name: 'Now Playing video off', apply: () => withStyle('.Root__right-sidebar video { visibility: hidden !important; }', videosPaused) },
+  { name: 'right panel hidden', apply: () => withStyle('.Root__right-sidebar { display: none !important; }') },
+  {
+    name: "the room's background plain (no blurred cover, no glows, not fixed)",
+    apply: () => withStyle('body.nibify, body.nibify .Root__top-container, .nib-home-under.leaving { background: var(--nib-room, #121212) !important; background-attachment: scroll !important; }'),
+  },
+  { name: 'nothing moving (animations and transitions paused)', apply: () => withStyle('*, *::before, *::after { animation-play-state: paused !important; transition: none !important; }') },
   {
     name: "without nibify's style sheet at all",
     apply: (s) => {
@@ -255,10 +294,10 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export async function compareLag(spotify: SpotifyAdapter, { seconds, say, stopped }: { seconds: number; say: (s: string) => void; stopped: () => boolean }): Promise<string> {
   const sheet = themeSheet();
   if (!sheet) return "nibify lag comparison: nibify's style sheet (user.css) wasn't found in the window, so there's nothing to compare.";
-  const done: { round: Round; count: number; result: LagResult }[] = [];
+  const done: { round: Round; count: number | undefined; result: LagResult }[] = [];
   for (const [n, round] of ROUNDS.entries()) {
     if (stopped()) break;
-    let taken: { count: number; putBack: () => void } = { count: 0, putBack: () => {} };
+    let taken: { count?: number; putBack: () => void } = { putBack: () => {} };
     try {
       taken = round.apply(sheet);
       say(`${n + 1}/${ROUNDS.length} …`);
@@ -276,19 +315,19 @@ export async function compareLag(spotify: SpotifyAdapter, { seconds, say, stoppe
   const pctOf = (x: number) => `${Math.round(x * 100)}%`;
   const lines = [
     `nibify lag comparison · ${done.length} rounds of ${seconds} s · keep scrolling and skipping songs in each · the sheet: ${sheet.href?.split('/').pop() ?? 'inline'}, ${sheet.cssRules.length} rules`,
-    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${i ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter`),
+    ...done.map(({ round, count, result }, i) => `  ${i + 1}. ${round.name}${count !== undefined ? ` (${count} rules)` : ''}: frozen ${result.frozenMs === null ? '?' : `${pctOf(result.frozenMs / 1000 / result.seconds)} of the time (${ms(result.frozenMs)} in ${Math.round(result.seconds)} s)`} · ${pctOf(result.stutter)} of ${result.frames} frames stutter`),
   ];
   for (const [i, { round, result }] of done.entries()) lines.push('', `=== round ${i + 1}: ${round.name} ===`, result.text);
   return lines.join('\n');
 }
 
 /** The Lag button, at the top of the window beside Report, while nibify is being made. Shift-click: the comparison. */
-export function startLagReport(spotify: SpotifyAdapter, { seconds = 30, roundSeconds = 10 } = {}): Unsubscribe {
+export function startLagReport(spotify: SpotifyAdapter, { seconds = 30, roundSeconds = 8 } = {}): Unsubscribe {
   const b = document.createElement('button');
   b.id = 'nibify-lag-report';
   b.type = 'button';
   b.textContent = 'Lag';
-  b.title = `Record ${seconds} seconds of how smoothly the window draws, then copy a report, to paste to Claude. Shift-click: compare with nibify's costly style rules taken out (${ROUNDS.length} × ${roundSeconds} s)`;
+  b.title = `Record ${seconds} seconds of how smoothly the window draws, then copy a report, to paste to Claude. Shift-click: compare, with each costly part of the window taken away in turn (${ROUNDS.length} × ${roundSeconds} s)`;
   const copy = (text: string) => {
     b.textContent = 'Lag';
     spotify.copy(text).then(

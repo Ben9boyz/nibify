@@ -1,6 +1,6 @@
 // The Lag button (lag.ts): 30 seconds of how smoothly the window draws, and what nibify's own parts cost, copied as a
 // report for a slow computer nothing automated can look at.
-import { compareLag, costly, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
+import { ROUNDS, compareLag, costly, recordLag, startLagReport, takeOut, themeSheet, timed } from '../src/lib/lag';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 describe('the lag report', () => {
@@ -75,21 +75,34 @@ describe('the lag report', () => {
     expect([...sheet.cssRules].map((r) => r.cssText).join('\n')).toBe(before);
   });
 
-  it('compares four rounds, sums them up at the top, and leaves the sheet as it was', async () => {
+  it('compares the rounds, each taking one costly thing away, sums them up at the top, and leaves the window as it was', async () => {
     vi.useFakeTimers();
     document.head.innerHTML = '<style class="userCSS">.a { color: red; } .b:has(.c) { color: blue; } .d * { color: green; }</style>';
+    document.body.innerHTML = '<div class="Root__right-sidebar"></div>';
     const sheet = document.styleSheets[0] as CSSStyleSheet;
     const said: string[] = [];
     const done = compareLag(createFakeSpotify(), { seconds: 2, say: (s) => said.push(s), stopped: () => false });
-    await vi.advanceTimersByTimeAsync(4 * 3000 + 100);
+    await vi.advanceTimersByTimeAsync(ROUNDS.length * 3000 + 100);
     const text = await done;
-    expect(text).toMatch(/^nibify lag comparison · 4 rounds of 2 s .* 3 rules/);
-    expect(text).toMatch(/2\. without the "contains" rules \(:has\) \(1 rules\): frozen/);
-    expect(text).toMatch(/3\. without the every-element rules \(1 rules\)/);
-    expect(text).toContain("=== round 4: without nibify's style sheet at all ===");
-    expect(said).toContain('2/4 2');
+    expect(text).toMatch(/^nibify lag comparison · 7 rounds of 2 s .* 3 rules/);
+    expect(text).toMatch(/2\. without the every-element rules \(1 rules\): frozen/);
+    expect(text).toMatch(/3\. Now Playing video off: frozen/);
+    expect(text).toContain("=== round 7: without nibify's style sheet at all ===");
+    expect(said).toContain('2/7 2');
     expect(sheet.cssRules).toHaveLength(3);
     expect(sheet.disabled).toBe(false);
+    expect(document.getElementById('nibify-lag-round')).toBeNull();
+  });
+
+  it("takes each part away while its round lasts: the right panel hidden, the room's background plain", () => {
+    document.head.innerHTML = '';
+    const panel = ROUNDS.find((r) => r.name === 'right panel hidden')!.apply({} as CSSStyleSheet);
+    expect(document.getElementById('nibify-lag-round')?.textContent).toContain('.Root__right-sidebar { display: none !important; }');
+    panel.putBack();
+    expect(document.getElementById('nibify-lag-round')).toBeNull();
+    const plain = ROUNDS.find((r) => r.name.startsWith("the room's background plain"))!.apply({} as CSSStyleSheet);
+    expect(document.getElementById('nibify-lag-round')?.textContent).toContain('background-attachment: scroll !important');
+    plain.putBack();
   });
 
   it("finds nibify's own user.css, not Spicetify's colors.css marked the same way before it", () => {
