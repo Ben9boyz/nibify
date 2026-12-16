@@ -18,11 +18,12 @@ const gear = () => screen.getByRole('button', { name: 'Settings' });
 const tab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 
 describe('the one ⚙', () => {
-  it('opens one panel with four tabs, and Esc closes it back to ⚙', async () => {
+  it('opens one panel with a tab for each place, and Esc closes it back to ⚙', async () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Look', 'Listening', '2D', '3D']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Room', 'Player', 'Record', 'Library', '2D', '3D']);
+    expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -44,6 +45,125 @@ describe('the one ⚙', () => {
     open('/cd-shelf');
     await fireEvent.click(gear());
     expect(screen.getByRole('tab', { name: '3D' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('opens on 2D in the 2D view, and ← → go round the tabs', async () => {
+    open('/accueil');
+    await fireEvent.click(gear());
+    const twoD = screen.getByRole('tab', { name: '2D' });
+    expect(twoD.getAttribute('aria-selected')).toBe('true');
+    await fireEvent.keyDown(twoD, { key: 'ArrowRight' });
+    await fireEvent.keyDown(screen.getByRole('tab', { name: '3D' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
+    await fireEvent.keyDown(screen.getByRole('tab', { name: 'Room' }), { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: '3D' }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  // the one rule: every tab's headings are Look, Behaviour, Layout, in that order, an empty one left out
+  const headings = () => within(screen.getByRole('tabpanel')).getAllByRole('heading').map((h) => h.textContent);
+  it('every tab: Look, Behaviour, Layout, in that order, an empty heading left out', async () => {
+    open();
+    await fireEvent.click(gear());
+    expect(headings()).toEqual(['Look']);
+    await tab('Player');
+    expect(headings()).toEqual(['Behaviour', 'Layout']);
+    await tab('Record');
+    expect(headings()).toEqual(['Look']);
+    await tab('Library');
+    expect(headings()).toEqual(['Layout']);
+    await tab('2D');
+    expect(headings()).toEqual(['Look', 'Behaviour', 'Layout']);
+    await tab('3D');
+    expect(headings()).toEqual(['Look', 'Behaviour', 'Layout']);
+  });
+
+  /** the heading a setting (found by its name) sits under, on the tab open */
+  const under = (el: HTMLElement) => el.closest('section')?.querySelector('h4')?.textContent;
+  const group = (name: string) => screen.getByRole('radiogroup', { name });
+  const toggle = (name: string) => screen.getByRole('switch', { name });
+  it('every setting is in its place (#21\'s map)', async () => {
+    open();
+    const { setLibrary } = await import('../src/lib/settings.svelte');
+    setLibrary(true);
+    await fireEvent.click(gear());
+    expect(under(group('Look'))).toBe('Look');
+    await tab('Record');
+    for (const g of ['Pressing', 'Label', 'Tonearm', 'Turntable', 'Tilt', 'Sleeve']) expect(under(group(g))).toBe('Look');
+    await tab('Player');
+    expect(under(group('Spotify opens in'))).toBe('Behaviour');
+    expect(under(group('The player is in'))).toBe('Layout');
+    await tab('Library');
+    expect(under(toggle('Library on the left'))).toBe('Layout');
+    expect(under(toggle('Liked Songs'))).toBe('Layout');
+    expect(under(toggle('Folders'))).toBe('Layout');
+    expect(under(toggle('Collapse for Albums and Artists'))).toBe('Behaviour');
+    await tab('2D');
+    expect(under(screen.getByRole('slider', { name: 'Covers per row' }))).toBe('Look');
+    expect(under(group('Names'))).toBe('Look');
+    expect(under(toggle('Play counts on the covers'))).toBe('Look');
+    expect(under(group('An album opens'))).toBe('Behaviour');
+    expect(under(toggle('Keep a note of my plays'))).toBe('Behaviour');
+    expect(under(toggle('Seasons by themselves'))).toBe('Behaviour');
+    expect(under(toggle('Playlists by owner'))).toBe('Layout');
+    await tab('3D');
+    for (const g of ['Case size', 'Wood', 'Wall', 'Case plastic', 'Lyrics on the whiteboard']) expect(under(group(g))).toBe('Look');
+    for (const s of ['Light follows the time of day', 'A lamp follows the pointer', 'Star glints on the case', 'Dust in the light']) expect(under(toggle(s))).toBe('Look');
+    expect(under(group('Speed'))).toBe('Behaviour');
+    expect(under(toggle('Sway'))).toBe('Behaviour');
+    expect(under(toggle('Dividers'))).toBe('Layout');
+    expect(under(toggle('The TV corner'))).toBe('Layout');
+    setLibrary(false);
+  });
+
+  it('the library: only "Library on the left" until it is on', async () => {
+    open();
+    await fireEvent.click(gear());
+    await tab('Library');
+    expect(screen.queryByRole('switch', { name: 'Liked Songs' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Collapse for Albums and Artists' })).toBeNull();
+    await fireEvent.click(toggle('Library on the left'));
+    expect(saved().library).toBe(true);
+    expect(headings()).toEqual(['Behaviour', 'Layout']);
+    await fireEvent.click(toggle('Library on the left'));
+  });
+
+  it('the library: a Dynamic pill, shown with the library on, kept, and marking the page while on', async () => {
+    open();
+    const { setLibrary, loadSettings } = await import('../src/lib/settings.svelte');
+    const { startLibrary } = await import('../src/library.svelte');
+    const stopLibrary = startLibrary(createFakeSpotify());
+    await fireEvent.click(gear());
+    await tab('Library');
+    expect(screen.queryByRole('button', { name: 'Dynamic' })).toBeNull();
+    setLibrary(true);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Dynamic' })).toBeTruthy());
+    const dynamic = screen.getByRole('button', { name: 'Dynamic' });
+    expect(dynamic.getAttribute('aria-pressed')).toBe('false');
+    expect(under(dynamic)).toBe('Layout');
+    await fireEvent.click(dynamic);
+    expect(dynamic.getAttribute('aria-pressed')).toBe('true');
+    expect(loadSettings().libraryDynamic).toBe(true);
+    await waitFor(() => expect(document.body.classList.contains('nib-library-dynamic')).toBe(true));
+    setLibrary(false);
+    await waitFor(() => expect(document.body.classList.contains('nib-library-dynamic')).toBe(false));
+    await fireEvent.click(gear());
+    stopLibrary();
+    const { setLibraryDynamic } = await import('../src/lib/settings.svelte');
+    setLibraryDynamic(false);
+  });
+
+  it('Lite mode sits under the tabs, on every tab, and is the same switch as before', async () => {
+    open();
+    await fireEvent.click(gear());
+    for (const name of ['Room', 'Player', 'Record', 'Library', '2D', '3D']) {
+      await tab(name);
+      const lite = toggle('Lite mode');
+      expect(screen.getByRole('tabpanel').contains(lite)).toBe(false);
+    }
+    await fireEvent.click(toggle('Lite mode'));
+    expect(saved().lite).toBe(true);
+    await fireEvent.click(toggle('Lite mode'));
+    expect(saved().lite).toBe(false);
   });
 
   const pick = (group: string, name: string) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: group === 'Look' ? new RegExp(`^${name}`) : name }));
@@ -100,17 +220,60 @@ describe('the one ⚙', () => {
     });
   });
 
-  describe('Listening: Free or Intentional, and the player', () => {
+  describe('Player: Free or Intentional, and where the player is', () => {
     it("asks about the lock only in Intentional", async () => {
       open();
       await fireEvent.click(gear());
-      await tab('Listening');
+      await tab('Player');
       expect(screen.queryByRole('radiogroup', { name: 'The lock is asked' })).toBeNull();
       await pick('Spotify opens in', 'Intentional');
       await pick('The lock is asked', 'After it starts');
       await pick('Locking an album', 'Stays where you are');
       await pick('The player is in', 'Original Spotify');
       expect(saved()).toMatchObject({ startMode: 'intentional', lockAsk: 'after', lockFullScreen: false, player: 'original' });
+    });
+  });
+
+  describe('Record → Look: the turntable base; Player → Layout: what each place says', () => {
+    it('shows the base kept, and a choice is kept', async () => {
+      open();
+      localStorage.setItem('nibify:settings', JSON.stringify({ deck: 'white' }));
+      const { loadSettings, setDeck } = await import('../src/lib/settings.svelte');
+      setDeck(loadSettings().deck);
+      await fireEvent.click(gear());
+      await tab('Record');
+      const base = screen.getByRole('radiogroup', { name: 'Turntable' });
+      expect(within(base).getAllByRole('radio').map((r) => r.textContent)).toEqual(['None', 'Wood', 'Black', 'White']);
+      expect(within(base).getByRole('radio', { name: 'White' }).getAttribute('aria-checked')).toBe('true');
+      await pick('Turntable', 'Black');
+      expect(saved().deck).toBe('black');
+      expect(loadSettings().deck).toBe('black');
+    });
+
+    it('Modified Spotify says what it does, and has the Canvas videos switch (kept), which the others lack', async () => {
+      open();
+      await fireEvent.click(gear());
+      await tab('Player');
+      expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
+      await pick('The player is in', 'Modified Spotify');
+      expect(screen.getByText(/the turntable at its top/)).toBeTruthy();
+      const canvas = screen.getByRole('switch', { name: 'Canvas videos' });
+      expect(canvas.getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(canvas);
+      expect(saved().canvasVideo).toBe(false);
+      expect(screen.getByText(/never Spotify’s video/)).toBeTruthy();
+      await fireEvent.click(canvas);
+      expect(saved().canvasVideo).toBe(true);
+      const turntable = screen.getByRole('switch', { name: 'Turntable' });
+      expect(turntable.getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(turntable);
+      expect(saved().panelTurntable).toBe(false);
+      expect(screen.getByText(/as in the bottom bar/)).toBeTruthy();
+      await fireEvent.click(turntable);
+      await pick('The player is in', 'Original Spotify');
+      expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
+      expect(screen.queryByRole('switch', { name: 'Turntable' })).toBeNull();
+      await pick('The player is in', 'nibify');
     });
   });
 
@@ -173,6 +336,25 @@ describe('the one ⚙', () => {
       expect(told.at(-1)).toMatchObject({ glass: 'smoky', dust: true });
       expect(screen.getByRole('radio', { name: 'Smoky' }).getAttribute('aria-checked')).toBe('true');
       window.removeEventListener('cd-shelf:settings', listen);
+    });
+
+    it('Quality: the shelf\'s own value and choices, under Look, written where the shelf keeps it and told to it live (#25)', async () => {
+      open();
+      localStorage.setItem('cd-shelf:quality', 'medium');
+      const told: unknown[] = [];
+      const listen = (e: Event) => told.push((e as CustomEvent).detail);
+      window.addEventListener('cd-shelf:quality', listen);
+      await fireEvent.click(gear());
+      await tab('3D');
+      const quality = screen.getByRole('radiogroup', { name: 'Quality' });
+      expect(quality.closest('section')?.querySelector('h4')?.textContent).toBe('Look');
+      expect(within(quality).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Auto', 'High', 'Medium', 'Low']);
+      expect(within(quality).getByRole('radio', { name: 'Medium' }).getAttribute('aria-checked')).toBe('true');
+      await fireEvent.click(within(quality).getByRole('radio', { name: 'Low' }));
+      expect(localStorage.getItem('cd-shelf:quality')).toBe('low');
+      expect(told).toEqual(['low']);
+      expect(within(quality).getByRole('radio', { name: 'Low' }).getAttribute('aria-checked')).toBe('true');
+      window.removeEventListener('cd-shelf:quality', listen);
     });
 
     it('paints the wall: the look’s own, or one of the shelf’s colours', async () => {

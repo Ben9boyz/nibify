@@ -14,7 +14,7 @@ import StartSheet from '../parts/StartSheet.svelte';
 import type { MenuEntry } from '../parts/Menu.svelte';
 import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
-// What can be locked: an album, and a playlist too when Settings → Listening says so (a playlist's lock is a "CD":
+// What can be locked: an album, and a playlist too when Settings → Player says so (a playlist's lock is a "CD":
 // it holds for the playlist's length, at most MAX_LOCK_S, as nibify-old's did).
 const sourceOf = (uri: string): Source => (uri.startsWith('spotify:playlist:') ? 'playlist' : 'album');
 export const lockable = (uri: string | null | undefined): uri is string =>
@@ -236,8 +236,12 @@ async function lockAlbum(uri: string, at: Seen | null, choice: Exclude<LockChoic
 async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | null): Promise<void> {
   const s = spotify;
   if (!s) return;
+  // (none once the record is locked, and the lock half never over another question: a look at what plays, taken
+  // while Spotify was still changing over to the record just started and locked, asked about it again afterwards)
+  const late = () => isLocked() || (mode === 'lock' && (!!locks.sheet || lockableNow(s.nowPlaying()) !== uri));
+  if (late()) return;
   const album = await recordOf(s, uri).catch(() => null);
-  if (!album || spotify !== s) return;
+  if (!album || spotify !== s || late()) return;
   const { choice, remembered } = lastChoice();
   locks.ask = null;
   locks.sheet = {

@@ -322,6 +322,56 @@ body.nibify.nib-library #Desktop_LeftSidebar_Id {
 body.nibify.nib-library .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
+/* Dynamic (Settings → Library, the owner's ask, after Spicetify's "Dynamic Left Sidebar" snippet): the library is
+   folded to nothing at the window's left edge and slides out, pushing the page over, while the pointer is over it.
+   An invisible strip a little wider than the edge brings it out, so the pointer needn't hit the last pixel. Every
+   part of it is clipped while folded, nibify's head included (the snippet left it spilling over the page). */
+html:has(body.nibify.nib-library-dynamic) {
+  margin-left: -8px;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
+  position: relative;
+  width: 0 !important;
+  min-width: 0 !important;
+  z-index: 12;
+  outline-color: transparent;
+  box-shadow: none;
+  transition:
+    width 0.35s ease,
+    padding-left 0.35s ease,
+    outline-color 0.35s ease;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover {
+  width: 280px !important;
+  padding-left: 8px;
+  outline-color: var(--nib-line);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30px;
+  z-index: 1;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover::before {
+  display: none;
+}
+/* (clipped sideways only: overflow hidden would make each part its own block, and nibify's head, whose Playlists
+   heading tucks under the search row, came out shorter, the search row over the heading) */
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) > :not(.LayoutResizer__resize-bar) {
+  overflow-x: clip;
+}
+body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) span {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
+    transition: none;
+  }
+}
 /* iTunes-style: nibify's head (src/parts/LibraryHead.svelte: Liked Songs, Albums, Artists) over Spotify's own
    library. Its filter chips go (its list is held to Playlists, src/library.svelte.ts); its library neither collapses
    nor expands; its search and its sort and view picker stay, and the list shows as chosen there, grid or list (the
@@ -861,6 +911,115 @@ body.nibify:is(.nib-bar, .nib-friends) .Root__right-sidebar {
 /* (with no bottom bar under it, clear of the window's foot too) */
 body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar {
   margin-bottom: 8px;
+}
+
+/* Tune the room → Player → Modified Spotify (#18, #19; src/playerMode.svelte.ts): Spotify's Now Playing panel made
+   nibify's. It lies on the room as the bottom bar and the library do (the card over the room's paint, not Spotify's
+   per-song colour), its text in the room's ink; its sections are cards in that room, and they run Lyrics preview,
+   Next in queue, About the artist, Related music videos, then the rest as Spotify has them. Found by Spotify's lasting
+   class names and test ids (Report 9); its hashed wrappers only by what they hold. */
+body.nibify.nib-modified .Root__right-sidebar {
+  background: var(--nib-card) !important;
+}
+body.nibify.nib-modified .Root__right-sidebar,
+body.nibify.nib-modified .Root__right-sidebar * {
+  --background-base: transparent;
+  --background-highlight: color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --background-elevated-base: var(--nib-card);
+  --background-elevated-highlight: color-mix(in srgb, var(--nib-ink) 10%, transparent);
+  --background-tinted-base: color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --background-tinted-highlight: color-mix(in srgb, var(--nib-ink) 12%, transparent);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --text-bright-accent: var(--nib-brass);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+  --essential-bright-accent: var(--nib-brass);
+  --decorative-subdued: var(--nib-line);
+}
+/* Spotify paints the panel and each section in the song's colour, on the elements themselves: the room instead */
+body.nibify.nib-modified .Root__right-sidebar :is(.Root__right-sidebar-peek, aside[aria-label='Now playing view'], aside[aria-label='Now playing view'] > div, .main-nowPlayingView-mainContainerV2, .main-nowPlayingView-panel),
+body.nibify.nib-modified .main-nowPlayingView-panel :not(.main-nowPlayingView-nowPlayingWidget, .main-nowPlayingView-nowPlayingWidget *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
+  background-color: transparent !important;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel :is(.main-nowPlayingView-section, section):not(.nib-np-words-host *) {
+  background-color: var(--nib-card) !important;
+  border-radius: 14px;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  color: var(--nib-ink);
+}
+/* (About the artist's picture keeps its own colours, under the room's ink) */
+body.nibify.nib-modified .main-nowPlayingView-aboutArtist {
+  overflow: hidden;
+}
+
+/* nibify's order, without moving React's nodes: the song's own column (its title, the sections' wrapper and the
+   queue's) becomes one flex column, the sections' wrapper melting into it, and each part takes its place by order */
+body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) {
+  display: flex !important;
+  flex-direction: column;
+  gap: 16px;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel > :has(> .main-nowPlayingView-contextItemInfo) > :has(> [data-testid='lyrics-npv-section']) {
+  display: contents !important;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel :is(:has(> [data-testid='lyrics-npv-section']) > *, :has(> .main-nowPlayingView-contextItemInfo) > *) {
+  order: 5;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-contextItemInfo {
+  order: 0;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel [data-testid='lyrics-npv-section'] {
+  order: 1;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel :has(> .main-nowPlayingView-contextItemInfo) > :has(.main-nowPlayingView-queue):not(:has([data-testid='lyrics-npv-section'])),
+body.nibify.nib-modified .main-nowPlayingView-panel :has(> [data-testid='lyrics-npv-section']) > :has(.main-nowPlayingView-queue) {
+  order: 2;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-aboutArtist {
+  order: 3;
+}
+body.nibify.nib-modified .main-nowPlayingView-panel .main-nowPlayingView-musicVideo {
+  order: 4;
+}
+
+/* the Lyrics preview: nibify's words (src/parts/NowPlayingWords.svelte, as full screen draws them) in place of
+   Spotify's own lines and its Show more; the section's heading stays */
+body.nibify.nib-modified [data-testid='lyrics-npv-section'] {
+  height: auto !important;
+  max-height: none !important;
+}
+body.nibify.nib-modified [data-testid='lyrics-npv-section'] > :not(.main-nowPlayingView-sectionHeader, .nib-np-words-host) {
+  display: none !important;
+}
+body.nibify.nib-modified .nib-np-words-host {
+  padding: 0 16px 12px;
+}
+
+/* the top of the panel: the full-screen turntable (src/parts/NowPlayingDeck.svelte) on the room, where Spotify's
+   cover or Canvas was. Spotify's own stays mounted underneath, invisible and untouchable, so its Canvas keeps playing
+   for the 3D TV corner. While a Canvas plays and Settings → Player lets it (body.nib-np-video), the video shows as
+   Spotify has it, and the turntable steps aside. */
+body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget {
+  position: relative !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+}
+body.nibify.nib-modified:not(.nib-np-video) .main-nowPlayingView-nowPlayingWidget > :not(.nib-np-deck-host) {
+  position: absolute !important;
+  inset: 0;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.nibify.nib-modified .nib-np-deck-host {
+  position: relative;
+  z-index: 1;
+}
+body.nibify.nib-modified.nib-np-video .nib-np-deck-host {
+  display: none;
 }
 
 /* Spotify's controls in the bottom bar, in the Nibify sidebar's style (src/parts/Sidebar.svelte): the play button a

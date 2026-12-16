@@ -1,9 +1,9 @@
 <!--
-  Settings → Listening: how Spotify opens, Free or Intentional (#7), and, in Intentional, how a lock is asked and what
-  it does; where the player is; and the library on the left (#15).
+  Settings → Player. Behaviour: how Spotify opens, Free or Intentional (#7), and, in Intentional, how a lock is asked
+  and what it does. Layout: where the player is. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace, setLibrary, setLikedSongs, setFolders, setAutoCollapse } from '../lib/settings.svelte';
+  import { setCanvasVideo, setPanelTurntable, setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
@@ -30,13 +30,13 @@
   ] as const;
   const PLACE_HINTS: Record<PlayerPlace, string> = {
     nibify: 'Nibify’s sidebar: the record, the queue and the lock.',
-    modified: 'Spotify’s bottom bar, with the record turning in it. For now the same as Original; Spotify’s Now Playing panel in the room’s colours comes next.',
-    original: 'Spotify’s bottom bar, with the record turning in it, and Spotify’s right panel as Spotify has it.',
+    modified: 'Spotify’s bottom bar as in Original, and Spotify’s Now Playing panel in the room: the turntable at its top, the words as full screen has them, then Next in queue, About the artist and Related music videos.',
+    original: 'Spotify’s bottom bar with the record turning in it, the turntable and the lock beside it, and Spotify’s right panel as Spotify has it.',
   };
 </script>
 
 <section>
-  <h4>Listening</h4>
+  <h4>Behaviour</h4>
   <Chips label="Spotify opens in" options={MODES} value={settings.startMode} onpick={(v: ListenMode) => setStartMode(v)} hint={settings.startMode === 'free' ? 'Nothing is ever held.' : 'An album can be locked: played through, start to end.'} />
   {#if settings.startMode === 'intentional'}
     <Chips
@@ -52,16 +52,10 @@
 </section>
 
 <section>
-  <h4>Player</h4>
+  <h4>Layout</h4>
   <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
-</section>
-
-<section>
-  <h4>Library</h4>
-  <Switch label="Library on the left" hint="Spotify’s library beside the 2D and 3D views: your playlists one click away." on={settings.library} onflip={setLibrary} />
-  {#if settings.library}
-    <Switch label="Liked Songs" hint="Its row at the top of the library." on={settings.likedSongs} onflip={setLikedSongs} />
-    <Switch label="Folders" hint={settings.folders ? 'Folders open and close, as in Spotify.' : 'Every playlist in one list, by its own name.'} on={settings.folders} onflip={setFolders} />
-    <Switch label="Collapse for Albums and Artists" hint={settings.autoCollapse ? 'Opening Albums or Artists folds the library away. Spotify’s Open Your Library brings it back.' : 'The library stays open when you open Albums or Artists.'} on={settings.autoCollapse} onflip={setAutoCollapse} />
+  {#if settings.player === 'modified'}
+    <Switch label="Canvas videos" hint={settings.canvasVideo ? 'A song’s Canvas video plays at the top of the Now Playing panel; a song with none has the turntable.' : 'The turntable is always at the top of the Now Playing panel, never Spotify’s video.'} on={settings.canvasVideo} onflip={setCanvasVideo} />
+    <Switch label="Turntable" hint={settings.panelTurntable ? 'The turntable with its arm, as in full screen.' : 'Just the album and its record turning beside it, as in the bottom bar.'} on={settings.panelTurntable} onflip={setPanelTurntable} />
   {/if}
 </section>

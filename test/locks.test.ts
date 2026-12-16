@@ -39,7 +39,7 @@ describe('Intentional / Free', () => {
     expect(loadSettings().startMode).toBe('free');
     render(SettingsButton, { spotify: createFakeSpotify() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('tab', { name: /Listening/ }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Player' }));
     await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Spotify opens in' })).getByRole('radio', { name: 'Intentional' }));
     expect(loadSettings().startMode).toBe('intentional');
     stop = startLocks(createFakeSpotify());
@@ -164,6 +164,27 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
     await waitFor(() => expect(song()).toBe('Moon one'));
     expect(isLocked()).toBe(false);
+  });
+
+  it('asks once: no lock question after the record is locked from the pop-up, even when Spotify was slow to change over', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    spotify.playFromSpotify(moon, 'spotify:album:moon');
+    const sheet = await screen.findByRole('dialog', { name: 'Start Fake Album' });
+    // (Spotify slow to give the album: the lock half is asked while the start is still on its way)
+    const album = spotify.album.bind(spotify);
+    spotify.album = (uri) => new Promise((res) => setTimeout(() => res(album(uri)), 60));
+    try {
+      await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+      await waitFor(() => expect(isLocked()).toBe(true));
+    } finally {
+      spotify.album = album;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('when an album started without asking, asks the lock half alone, with no "No lock"', async () => {
@@ -402,7 +423,7 @@ describe('Free', () => {
   });
 });
 
-describe('a playlist, when Settings → Listening says playlists can be locked', () => {
+describe('a playlist, when Settings → Player says playlists can be locked', () => {
   const mix = [fakeTrack('Mix one', 'spotify:album:a', 100_000), fakeTrack('Mix two', 'spotify:album:b', 100_000), fakeTrack('Mix three', 'spotify:album:c', 100_000)];
   let off = () => {};
   function playingMix(from = 0) {
@@ -426,12 +447,12 @@ describe('a playlist, when Settings → Listening says playlists can be locked',
     expect(isLocked()).toBe(false);
   });
 
-  it('is chosen in Settings → Listening, and remembered', async () => {
+  it('is chosen in Settings → Player, and remembered', async () => {
     localStorage.clear();
     setStartMode('intentional');
     render(SettingsButton, { spotify: createFakeSpotify() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('tab', { name: /Listening/ }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Player' }));
     await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'What can be locked' })).getByRole('radio', { name: 'Albums and playlists' }));
     expect(loadSettings().lockPlaylists).toBe(true);
     setStartMode('free');

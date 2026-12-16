@@ -1,5 +1,5 @@
 <!--
-  The record and the player, as Settings → Look and the full-screen player's Look button both show them: the record's
+  The record and the player, as Settings → Record and the full-screen player's Look button both show them: the record's
   pressing and label (#11), the turntable's tonearm and its body. Kept on this computer (lib/settings.svelte.ts); every
   record and turntable changes as you pick.
 -->

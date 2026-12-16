@@ -1,8 +1,9 @@
 <!--
-  Settings, the one ⚙'s panel, the window's full height: four sides. Look is the room's colours and the record;
-  Listening is Free or Intentional and where the player is; 2D and 3D are those views' own settings, kept where they
-  always were and applied live (lib/views.ts). It opens on the side of the view you are in. "Everything else" opens
-  that view's own panel, whose button is hidden now.
+  Settings, the one ⚙'s panel, the window's full height (#21). One rule: a side is a place on screen (Room, Player,
+  Record, Library, 2D, 3D: the record and the turntable a place of their own, the owner's ask), and inside it the headings are always Look, Behaviour, Layout, in that order, an empty one left
+  out. 2D and 3D are those views' own settings, kept where they always were and applied live (lib/views.ts). Lite
+  mode touches every place, so it sits under the sides, on each. It opens on the side of the view you are in, else
+  Room. "Everything else" opens that view's own panel, whose button is hidden now.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -13,28 +14,39 @@
     read3D,
     set2D,
     set3D,
+    HEADINGS,
+    QUALITIES,
+    readQuality,
+    setQuality,
+    THREED_GROUPS,
     THREED_OWN_BUTTON,
-    THREED_SECTIONS,
+    TWOD_GROUPS,
     TWOD_OWN_BUTTON,
-    TWOD_SECTIONS,
     WALLS,
+    type Heading,
+    type Quality,
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { PER_ROW, setAlbumOpens, setLabels, setPerRow, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setFillView, setLabels, setLite, setPerRow, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon from './Icon.svelte';
-  import ListeningTab from './ListeningTab.svelte';
-  import LookTab from './LookTab.svelte';
+  import LibraryTab from './LibraryTab.svelte';
+  import PlayerTab from './PlayerTab.svelte';
+  import RecordLook from './RecordLook.svelte';
+  import RoomTab from './RoomTab.svelte';
+  import Switch from './Switch.svelte';
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
-  type Side = 'look' | 'listening' | '2d' | '3d';
+  type Side = 'room' | 'player' | 'record' | 'library' | '2d' | '3d';
   const SIDES: [Side, string, string][] = [
-    ['look', 'Look', 'A'],
-    ['listening', 'Listening', 'B'],
-    ['2d', '2D', 'C'],
-    ['3d', '3D', 'D'],
+    ['room', 'Room', 'A'],
+    ['player', 'Player', 'B'],
+    ['record', 'Record', 'C'],
+    ['library', 'Library', 'D'],
+    ['2d', '2D', 'E'],
+    ['3d', '3D', 'F'],
   ];
   const NAMES = [
     ['under', 'Under the cover'],
@@ -50,14 +62,19 @@
     pull: 'The cover turns over into Spotify’s own page for it, floating over the 2D view. Back, or a click beside it, turns it home.',
     sleeve: 'The record comes out, turns over to its songs and fills the view, and goes back when you close it.',
   };
+  /** what Spotify's page does with Fill the view on (#24) */
+  const OPENS_FILLED = 'Spotify’s own page for it fills the view, as any Spotify page. Back goes home.';
   // the side opened on, and the views' settings as they were when it opened (the panel is new each time)
   const here = untrack(() => spotify.location());
-  let side = $state<Side>(here.startsWith('/cd-shelf') ? '3d' : here.startsWith('/accueil') ? '2d' : 'look');
+  let side = $state<Side>(here.startsWith('/cd-shelf') ? '3d' : here.startsWith('/accueil') ? '2d' : 'room');
 
   let twoD = $state<TwoD>(untrack(() => read2D(spotify)));
   let threeD = $state<ThreeD>(read3D());
   const flip2D = (key: string) => (twoD = set2D(spotify, { [key]: !twoD[key] }));
   const pick3D = (key: string, value: unknown) => (threeD = set3D({ [key]: value }));
+  let quality = $state<Quality>(readQuality());
+  /** the 2D side's own settings (Nibify's, not compact's) come first under their heading */
+  const has2D = (h: Heading) => h !== 'layout' || TWOD_GROUPS[h].length > 0;
 
   let box = $state<HTMLElement>();
   $effect(() => {
@@ -109,82 +126,112 @@
     <span class="needle" aria-hidden="true"></span>
   </div>
 
+  <div class="lite">
+    <Switch label="Lite mode" hint="For a slow computer: no blur except in full screen, and albums open straight to Spotify’s own page, filling the view. 3D has its own switch." on={settings.lite} onflip={setLite} />
+  </div>
+
   <div class="body" role="tabpanel" id="nib-sidepanel" aria-labelledby="nib-side-{side}">
     {#key side}
       <div class="groove">
-        {#if side === 'look'}
-          <LookTab cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
-        {:else if side === 'listening'}
-          <ListeningTab />
-        {:else if side === '2d'}
+        {#if side === 'room'}
+          <RoomTab />
+        {:else if side === 'player'}
+          <PlayerTab />
+        {:else if side === 'record'}
           <section>
-            <h4>Covers</h4>
-            <div class="field">
-              <span class="lbl" id="nib-per-row">To a row</span>
-              <div class="range">
-                <button type="button" class="auto" aria-pressed={settings.perRow === 0} onclick={() => setPerRow(0)}>Auto</button>
-                <input
-                  type="range"
-                  aria-label="Covers per row"
-                  min={PER_ROW.min}
-                  max={PER_ROW.max}
-                  step="1"
-                  value={settings.perRow || 6}
-                  class:off={settings.perRow === 0}
-                  oninput={(e) => setPerRow(Number(e.currentTarget.value))}
-                />
-                <span class="val">{settings.perRow ? `${settings.perRow} to a row` : 'As many as fit'}</span>
-              </div>
-            </div>
-            <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
-            <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={OPENS_SAID[settings.albumOpens]} />
+            <h4>Look</h4>
+            <RecordLook cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
           </section>
-          {#each TWOD_SECTIONS as sec (sec.title)}
-            <section>
-              <h4>{sec.title}</h4>
-              {#each sec.items as o (o.key)}
-                <div class="row">
-                  <span class="txt"><span class="lbl">{o.label}</span>{#if o.hint}<small>{o.hint}</small>{/if}</span>
-                  <button type="button" role="switch" class="sw" aria-checked={!!twoD[o.key]} aria-label={o.label} onclick={() => flip2D(o.key)}><span></span></button>
-                </div>
-              {/each}
-            </section>
+        {:else if side === 'library'}
+          <LibraryTab />
+        {:else if side === '2d'}
+          {#each HEADINGS as [h, title] (h)}
+            {#if has2D(h)}
+              <section>
+                <h4>{title}</h4>
+                {#if h === 'look'}
+                  <div class="field">
+                    <span class="lbl" id="nib-per-row">To a row</span>
+                    <div class="range">
+                      <button type="button" class="auto" aria-pressed={settings.perRow === 0} onclick={() => setPerRow(0)}>Auto</button>
+                      <input
+                        type="range"
+                        aria-label="Covers per row"
+                        min={PER_ROW.min}
+                        max={PER_ROW.max}
+                        step="1"
+                        value={settings.perRow || 6}
+                        class:off={settings.perRow === 0}
+                        oninput={(e) => setPerRow(Number(e.currentTarget.value))}
+                      />
+                      <span class="val">{settings.perRow ? `${settings.perRow} to a row` : 'As many as fit'}</span>
+                    </div>
+                  </div>
+                  <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
+                {:else if h === 'behaviour'}
+                  <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={settings.albumOpens === 'pull' && settings.fillView ? OPENS_FILLED : OPENS_SAID[settings.albumOpens]}>
+                    {#snippet extra()}
+                      {#if settings.albumOpens === 'pull'}
+                        <button type="button" class="auto fill" aria-pressed={settings.fillView} onclick={() => setFillView(!settings.fillView)}>Fill the view</button>
+                      {/if}
+                    {/snippet}
+                  </Chips>
+                {/if}
+                {#each TWOD_GROUPS[h] as o (o.key)}
+                  <div class="row">
+                    <span class="txt"><span class="lbl">{o.label}</span>{#if o.hint}<small>{o.hint}</small>{/if}</span>
+                    <button type="button" role="switch" class="sw" aria-checked={!!twoD[o.key]} aria-label={o.label} onclick={() => flip2D(o.key)}><span></span></button>
+                  </div>
+                {/each}
+              </section>
+            {/if}
           {/each}
           <button type="button" class="more" onclick={everythingElse}>Everything else in the 2D view <small>stats import, language…</small></button>
         {:else}
-          {#each THREED_SECTIONS as sec (sec.title)}
-            <section>
-              <h4>{sec.title}</h4>
-              {#each sec.items as o (o.key)}
-                {#if o.key === 'wall'}
-                  <div class="row stacked">
-                    <span class="lbl">{o.label}</span>
-                    <div class="walls" role="radiogroup" aria-label="Wall">
-                      <button type="button" role="radio" class="wall own" aria-checked={!threeD.wall} aria-label="The look's own wall" title="The look's own" onclick={() => pick3D('wall', '')}></button>
-                      {#each WALLS as c (c)}
-                        <button type="button" role="radio" class="wall" aria-checked={threeD.wall === c} aria-label="Wall {c}" title={c} style="--c: {c}" onclick={() => pick3D('wall', c)}></button>
-                      {/each}
+          {#each HEADINGS as [h, title] (h)}
+            {#if THREED_GROUPS[h].length}
+              <section>
+                <h4>{title}</h4>
+                {#each THREED_GROUPS[h] as o (o.key)}
+                  {#if o.key === 'quality'}
+                    <div class="row stacked">
+                      <span class="txt"><span class="lbl">{o.label}</span><small>{o.hint}</small></span>
+                      <div class="chips" role="radiogroup" aria-label={o.label}>
+                        {#each QUALITIES as [v, name] (v)}
+                          <button type="button" role="radio" aria-checked={quality === v} onclick={() => (quality = setQuality(v))}>{name}</button>
+                        {/each}
+                      </div>
                     </div>
-                  </div>
-                {:else if 'options' in o}
-                  <div class="row stacked">
-                    <span class="txt"><span class="lbl">{o.label}</span>{#if o.hint}<small>{o.hint}</small>{/if}</span>
-                    <div class="chips" role="radiogroup" aria-label={o.label}>
-                      {#each o.options as [v, name] (v)}
-                        <button type="button" role="radio" aria-checked={threeD[o.key] === v} onclick={() => pick3D(o.key, v)}>{name}</button>
-                      {/each}
+                  {:else if o.key === 'wall'}
+                    <div class="row stacked">
+                      <span class="lbl">{o.label}</span>
+                      <div class="walls" role="radiogroup" aria-label="Wall">
+                        <button type="button" role="radio" class="wall own" aria-checked={!threeD.wall} aria-label="The look's own wall" title="The look's own" onclick={() => pick3D('wall', '')}></button>
+                        {#each WALLS as c (c)}
+                          <button type="button" role="radio" class="wall" aria-checked={threeD.wall === c} aria-label="Wall {c}" title={c} style="--c: {c}" onclick={() => pick3D('wall', c)}></button>
+                        {/each}
+                      </div>
                     </div>
-                  </div>
-                {:else}
-                  <div class="row">
-                    <span class="txt"><span class="lbl">{o.label}</span>{#if 'hint' in o && o.hint}<small>{o.hint}</small>{/if}</span>
-                    <button type="button" role="switch" class="sw" aria-checked={!!threeD[o.key]} aria-label={o.label} onclick={() => pick3D(o.key, !threeD[o.key])}><span></span></button>
-                  </div>
-                {/if}
-              {/each}
-            </section>
+                  {:else if 'options' in o}
+                    <div class="row stacked">
+                      <span class="txt"><span class="lbl">{o.label}</span>{#if o.hint}<small>{o.hint}</small>{/if}</span>
+                      <div class="chips" role="radiogroup" aria-label={o.label}>
+                        {#each o.options as [v, name] (v)}
+                          <button type="button" role="radio" aria-checked={threeD[o.key] === v} onclick={() => pick3D(o.key, v)}>{name}</button>
+                        {/each}
+                      </div>
+                    </div>
+                  {:else}
+                    <div class="row">
+                      <span class="txt"><span class="lbl">{o.label}</span>{#if 'hint' in o && o.hint}<small>{o.hint}</small>{/if}</span>
+                      <button type="button" role="switch" class="sw" aria-checked={!!threeD[o.key]} aria-label={o.label} onclick={() => pick3D(o.key, !threeD[o.key])}><span></span></button>
+                    </div>
+                  {/if}
+                {/each}
+              </section>
+            {/if}
           {/each}
-          <button type="button" class="more" onclick={everythingElse}>Everything else on the shelf <small>quality, language, diagnostics…</small></button>
+          <button type="button" class="more" onclick={everythingElse}>Everything else on the shelf <small>language, diagnostics…</small></button>
         {/if}
       </div>
     {/key}
@@ -232,7 +279,7 @@
     --at: 0;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     margin: 8px 20px 0;
     border-bottom: 1px solid var(--nib-line);
   }
@@ -259,12 +306,19 @@
     position: absolute;
     left: 0;
     bottom: -2px;
-    width: calc(100% / 4);
+    width: calc(100% / 6);
     height: 3px;
     border-radius: 3px;
     background: var(--nib-brass);
     transform: translateX(calc(var(--at) * 100%));
     transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  /* Lite mode, under the sides on every one: a band of its own */
+  .lite {
+    margin: 0 20px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--nib-line);
   }
 
   .body {
