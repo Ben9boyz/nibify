@@ -1,5 +1,5 @@
 <!--
-  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a floating YouTube player (the Takanaka video, looping) and
+  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a YouTube player over the whole window (the Takanaka video, looping) and
   pauses Spotify while it plays. youtube-nocookie's embed, which shows fewer ads than youtube.com; uBlock can't run
   inside Spotify. ✕ or Esc closes it (and stops the video).
 -->
@@ -63,19 +63,12 @@
     background: var(--nib-brass);
     color: var(--nib-on-brass);
   }
+  /* the whole window, over everything, until ✕ or Esc */
   .player {
     position: fixed;
-    top: 60px;
-    right: 12px;
-    z-index: 1000;
-    width: min(560px, calc(100vw - 24px));
-    aspect-ratio: 16 / 9;
-    border-radius: 16px;
-    overflow: hidden;
+    inset: 0;
+    z-index: 10000;
     background: var(--nib-shade);
-    box-shadow:
-      inset 0 0 0 1px var(--nib-line),
-      0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
   }
   iframe {
     width: 100%;
@@ -84,10 +77,12 @@
   }
   .close {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 28px;
-    height: 28px;
+    top: 16px;
+    right: 16px;
+    z-index: 1;
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
     border: 0;
     border-radius: 50%;
     background: var(--nib-glass2);
