@@ -6,6 +6,7 @@
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Settings from './Settings.svelte';
+  import Takanaka from './Takanaka.svelte';
   import ViewSwitch from './ViewSwitch.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
@@ -27,6 +28,7 @@
 
 <span class="tools">
 <ViewSwitch {spotify} />
+<Takanaka {spotify} />
 <button
   class="gear"
   type="button"
