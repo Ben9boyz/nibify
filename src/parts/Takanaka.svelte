@@ -1,13 +1,13 @@
 <!--
-  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a floating YouTube player (the Takanaka mix) and
+  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a floating YouTube player (the Takanaka video, looping) and
   pauses Spotify while it plays. youtube-nocookie's embed, which shows fewer ads than youtube.com; uBlock can't run
   inside Spotify. ✕ or Esc closes it (and stops the video).
 -->
 <script lang="ts" module>
   export const TAKANAKA_VIDEO = 'qqgmrDE4p40';
-  /** the embed: the video, then YouTube's mix after it; autoplay; no related videos from other channels */
+  /** the embed: the video on a loop (YouTube loops one video only when it is also its own playlist); autoplay */
   export function takanakaEmbed(origin: string): string {
-    const q = new URLSearchParams({ list: `RD${TAKANAKA_VIDEO}`, autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', origin });
+    const q = new URLSearchParams({ loop: '1', playlist: TAKANAKA_VIDEO, autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', origin });
     return `https://www.youtube-nocookie.com/embed/${TAKANAKA_VIDEO}?${q}`;
   }
 </script>
@@ -29,7 +29,7 @@
 
 <svelte:window {onkeydown} />
 
-<button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play the Takanaka mix from YouTube">TAKANAKA</button>
+<button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka from YouTube, on a loop">TAKANAKA</button>
 {#if open}
   <div class="player" role="dialog" aria-label="Takanaka">
     <button type="button" class="close" aria-label="Close Takanaka" onclick={() => (open = false)}>✕</button>

@@ -4,11 +4,12 @@ import Takanaka, { takanakaEmbed } from '../src/parts/Takanaka.svelte';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 describe('TAKANAKA', () => {
-  it('embeds the mix from youtube-nocookie, autoplaying', () => {
+  it('embeds the video from youtube-nocookie, autoplaying on a loop', () => {
     const url = new URL(takanakaEmbed('https://xpui.app.spotify.com'));
     expect(url.host).toBe('www.youtube-nocookie.com');
     expect(url.pathname).toBe('/embed/qqgmrDE4p40');
-    expect(url.searchParams.get('list')).toBe('RDqqgmrDE4p40');
+    expect(url.searchParams.get('loop')).toBe('1');
+    expect(url.searchParams.get('playlist')).toBe('qqgmrDE4p40');
     expect(url.searchParams.get('autoplay')).toBe('1');
   });
 
