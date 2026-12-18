@@ -1,36 +1,34 @@
 <!--
-  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a player over Spotify's main view (the top bar
-  stays, this button with it), the Takanaka video on
-  a loop, and pauses Spotify while it plays. Through Invidious, a YouTube front end with no ads (uBlock can't run
-  inside Spotify); its servers are run by volunteers, so "Not loading? YouTube" falls back to YouTube's own no-cookie
-  player. ✕ or Esc closes it (and stops the video).
+  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a player over Spotify's main view (the top bar stays,
+  this button with it), the Takanaka video on a loop, and pauses Spotify while it plays. Without ads through Invidious
+  (uBlock can't run inside Spotify): it finds a server that serves the video, else falls back to YouTube's own player
+  on its own (lib/takanaka.ts). "Next server" tries another by hand; the one that played is remembered. ✕ or Esc
+  closes it (and stops the video).
 -->
-<script lang="ts" module>
-  export const TAKANAKA_VIDEO = 'qqgmrDE4p40';
-  export const INVIDIOUS = 'https://inv.nadeko.net';
-  /** Invidious's embed: no ads, autoplay, on a loop */
-  export function takanakaEmbed(): string {
-    const q = new URLSearchParams({ autoplay: '1', loop: '1' });
-    return `${INVIDIOUS}/embed/${TAKANAKA_VIDEO}?${q}`;
-  }
-  /** YouTube's no-cookie embed, the fallback (YouTube loops one video only when it is also its own playlist) */
-  export function youtubeEmbed(origin: string): string {
-    const q = new URLSearchParams({ loop: '1', playlist: TAKANAKA_VIDEO, autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', origin });
-    return `https://www.youtube-nocookie.com/embed/${TAKANAKA_VIDEO}?${q}`;
-  }
-</script>
-
 <script lang="ts">
+  import { findServer, SERVER_KEY, SERVERS, serverName, takanakaEmbed } from '../lib/takanaka';
   import type { SpotifyAdapter } from '../spotify/adapter';
 
-  let { spotify }: { spotify: SpotifyAdapter } = $props();
+  let { spotify, fetcher = fetch }: { spotify: SpotifyAdapter; fetcher?: typeof fetch } = $props();
 
   let open = $state(false);
-  let youtube = $state(false);
+  /** the server playing; null while one is being found */
+  let server = $state<string | null>(null);
+  const use = (s: string) => {
+    server = s;
+    spotify.store(SERVER_KEY, s);
+  };
+  const nextServer = () => {
+    const at = SERVERS.indexOf(server ?? '');
+    use(SERVERS[(at + 1) % SERVERS.length]!);
+  };
   const start = () => {
     open = true;
-    youtube = false;
+    server = null;
     if (!spotify.nowPlaying().paused) spotify.togglePlay();
+    void findServer(spotify.stored(SERVER_KEY), fetcher).then((s) => {
+      if (open && server === null) use(s);
+    });
   };
   /** the player goes into Spotify's main view, filling it; without one, over the whole window */
   function inMainView(node: HTMLElement) {
@@ -53,14 +51,18 @@
   <!-- (the wrapper stays here while the player moves into the main view, so Svelte has its own node to remove) -->
   <span class="anchor"><div class="player" role="dialog" aria-label="Takanaka" use:inMainView>
     <button type="button" class="close" aria-label="Close Takanaka" onclick={() => (open = false)}>✕</button>
-    <button type="button" class="fallback" onclick={() => (youtube = !youtube)}>{youtube ? 'Back to Invidious (no ads)' : 'Not loading? YouTube'}</button>
+    {#if server === null}
+      <p class="finding">Finding a server without ads…</p>
+    {:else}
+    <button type="button" class="fallback" onclick={nextServer} title="Not loading? Try the next server">{serverName(server)} · Next server</button>
     <iframe
       title="Takanaka"
-      src={youtube ? youtubeEmbed(location.origin) : takanakaEmbed()}
+      src={takanakaEmbed(server, location.origin)}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       referrerpolicy="strict-origin-when-cross-origin"
       allowfullscreen
     ></iframe>
+    {/if}
   </div></span>
 {/if}
 
@@ -104,6 +106,14 @@
     width: 100%;
     height: 100%;
     border: 0;
+  }
+  .finding {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    margin: 0;
+    color: var(--nib-muted);
+    font: 600 15px/1.4 'Manrope', sans-serif;
   }
   .fallback {
     position: absolute;

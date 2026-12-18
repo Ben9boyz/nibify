@@ -1,41 +1,71 @@
-// TAKANAKA, beside the 2D/3D switch: a player over the whole window (Invidious, no ads; YouTube as fallback) that
-// pauses Spotify.
-import { fireEvent, render, screen } from '@testing-library/svelte';
-import Takanaka, { takanakaEmbed, youtubeEmbed } from '../src/parts/Takanaka.svelte';
+// TAKANAKA, beside the 2D/3D switch: a player over Spotify's main view that pauses Spotify, without ads through an
+// Invidious server that serves the video, else YouTube's own player on its own.
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import Takanaka from '../src/parts/Takanaka.svelte';
+import { findServer, INVIDIOUS, SERVER_KEY, serves, takanakaEmbed, YOUTUBE } from '../src/lib/takanaka';
 import { createFakeSpotify } from '../src/spotify/fake';
 
+/** a fake network where only `good` servers serve the video (the rest answer with a bot check) */
+const net = (...good: string[]) =>
+  (async (url: string | URL | Request) => {
+    const ok = good.some((g) => String(url).startsWith(g));
+    return ok ? new Response(JSON.stringify({ videoId: 'qqgmrDE4p40' })) : new Response('<html>Checking you are not a bot</html>', { status: 403 });
+  }) as typeof fetch;
+
+const src = () => screen.getByTitle('Takanaka').getAttribute('src')!;
+const open = () => fireEvent.click(screen.getByRole('button', { name: 'TAKANAKA' }));
+
+describe('TAKANAKA’s server', () => {
+  it('embeds from Invidious, autoplaying on a loop; YouTube’s no-cookie embed loops the one video', () => {
+    const inv = new URL(takanakaEmbed(INVIDIOUS[0]!, 'https://xpui.app.spotify.com'));
+    expect(inv.pathname).toBe('/embed/qqgmrDE4p40');
+    expect(inv.searchParams.get('loop')).toBe('1');
+    const yt = new URL(takanakaEmbed(YOUTUBE, 'https://xpui.app.spotify.com'));
+    expect(yt.host).toBe('www.youtube-nocookie.com');
+    expect(yt.searchParams.get('playlist')).toBe('qqgmrDE4p40');
+  });
+
+  it('counts a server as serving only when its API gives the video; a bot check, an error or silence is no', async () => {
+    expect(await serves(INVIDIOUS[0]!, net(INVIDIOUS[0]!))).toBe(true);
+    expect(await serves(INVIDIOUS[0]!, net())).toBe(false);
+    expect(await serves(INVIDIOUS[0]!, (async () => { throw new TypeError('blocked'); }) as typeof fetch)).toBe(false);
+    const silent = ((_: unknown, init?: RequestInit) => new Promise((_, no) => init?.signal?.addEventListener('abort', () => no(new Error('aborted'))))) as typeof fetch;
+    expect(await serves(INVIDIOUS[0]!, silent, 10)).toBe(false);
+  });
+
+  it('picks the first that serves, starting from the one remembered; YouTube when none does', async () => {
+    expect(await findServer(null, net(INVIDIOUS[2]!, INVIDIOUS[4]!))).toBe(INVIDIOUS[2]);
+    expect(await findServer(INVIDIOUS[3]!, net(INVIDIOUS[2]!, INVIDIOUS[4]!))).toBe(INVIDIOUS[4]);
+    expect(await findServer(null, net())).toBe(YOUTUBE);
+  });
+});
+
 describe('TAKANAKA', () => {
-  it('embeds the video from Invidious, autoplaying on a loop', () => {
-    const url = new URL(takanakaEmbed());
-    expect(url.pathname).toBe('/embed/qqgmrDE4p40');
-    expect(url.searchParams.get('autoplay')).toBe('1');
-    expect(url.searchParams.get('loop')).toBe('1');
-  });
-
-  it('falls back to YouTube’s no-cookie embed, looping the one video', () => {
-    const url = new URL(youtubeEmbed('https://xpui.app.spotify.com'));
-    expect(url.host).toBe('www.youtube-nocookie.com');
-    expect(url.searchParams.get('loop')).toBe('1');
-    expect(url.searchParams.get('playlist')).toBe('qqgmrDE4p40');
-  });
-
-  it('opens the player and pauses Spotify; the fallback swaps to YouTube; Esc closes it', async () => {
+  it('pauses Spotify, finds a server, and remembers it; Next server tries another; Esc closes it', async () => {
     const spotify = createFakeSpotify();
     spotify.togglePlay();
-    render(Takanaka, { spotify });
-    await fireEvent.click(screen.getByRole('button', { name: 'TAKANAKA' }));
+    render(Takanaka, { spotify, fetcher: net(INVIDIOUS[1]!) });
+    await open();
     expect(spotify.nowPlaying().paused).toBe(true);
-    expect(screen.getByTitle('Takanaka').getAttribute('src')).toBe(takanakaEmbed());
-    await fireEvent.click(screen.getByRole('button', { name: 'Not loading? YouTube' }));
-    expect(screen.getByTitle('Takanaka').getAttribute('src')).toContain('youtube-nocookie.com');
+    expect(screen.getByText(/Finding a server/)).toBeTruthy();
+    await waitFor(() => expect(src()).toContain(INVIDIOUS[1]));
+    expect(spotify.stored(SERVER_KEY)).toBe(INVIDIOUS[1]);
+    await fireEvent.click(screen.getByRole('button', { name: /Next server/ }));
+    expect(src()).toContain(INVIDIOUS[2]);
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('falls back to YouTube on its own when no Invidious server serves the video', async () => {
+    render(Takanaka, { spotify: createFakeSpotify(), fetcher: net() });
+    await open();
+    await waitFor(() => expect(src()).toContain('youtube-nocookie.com'));
+  });
+
   it('fills Spotify’s main view, not the top bar, and leaves it when closed', async () => {
     const main = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'Root__main-view' }));
-    render(Takanaka, { spotify: createFakeSpotify() });
-    await fireEvent.click(screen.getByRole('button', { name: 'TAKANAKA' }));
+    render(Takanaka, { spotify: createFakeSpotify(), fetcher: net() });
+    await open();
     expect(main.querySelector('[role="dialog"]')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Close Takanaka' }));
     expect(main.querySelector('[role="dialog"]')).toBeNull();
@@ -44,8 +74,8 @@ describe('TAKANAKA', () => {
 
   it('leaves a paused Spotify paused', async () => {
     const spotify = createFakeSpotify();
-    render(Takanaka, { spotify });
-    await fireEvent.click(screen.getByRole('button', { name: 'TAKANAKA' }));
+    render(Takanaka, { spotify, fetcher: net() });
+    await open();
     expect(spotify.nowPlaying().paused).toBe(true);
   });
 });
