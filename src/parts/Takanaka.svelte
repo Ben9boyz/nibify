@@ -1,12 +1,19 @@
 <!--
-  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a YouTube player over the whole window (the Takanaka video, looping) and
-  pauses Spotify while it plays. youtube-nocookie's embed, which shows fewer ads than youtube.com; uBlock can't run
-  inside Spotify. ✕ or Esc closes it (and stops the video).
+  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a player over the whole window, the Takanaka video on
+  a loop, and pauses Spotify while it plays. Through Invidious, a YouTube front end with no ads (uBlock can't run
+  inside Spotify); its servers are run by volunteers, so "Not loading? YouTube" falls back to YouTube's own no-cookie
+  player. ✕ or Esc closes it (and stops the video).
 -->
 <script lang="ts" module>
   export const TAKANAKA_VIDEO = 'qqgmrDE4p40';
-  /** the embed: the video on a loop (YouTube loops one video only when it is also its own playlist); autoplay */
-  export function takanakaEmbed(origin: string): string {
+  export const INVIDIOUS = 'https://inv.nadeko.net';
+  /** Invidious's embed: no ads, autoplay, on a loop */
+  export function takanakaEmbed(): string {
+    const q = new URLSearchParams({ autoplay: '1', loop: '1' });
+    return `${INVIDIOUS}/embed/${TAKANAKA_VIDEO}?${q}`;
+  }
+  /** YouTube's no-cookie embed, the fallback (YouTube loops one video only when it is also its own playlist) */
+  export function youtubeEmbed(origin: string): string {
     const q = new URLSearchParams({ loop: '1', playlist: TAKANAKA_VIDEO, autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', origin });
     return `https://www.youtube-nocookie.com/embed/${TAKANAKA_VIDEO}?${q}`;
   }
@@ -18,8 +25,10 @@
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
   let open = $state(false);
+  let youtube = $state(false);
   const start = () => {
     open = true;
+    youtube = false;
     if (!spotify.nowPlaying().paused) spotify.togglePlay();
   };
   const onkeydown = (e: KeyboardEvent) => {
@@ -29,13 +38,14 @@
 
 <svelte:window {onkeydown} />
 
-<button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka from YouTube, on a loop">TAKANAKA</button>
+<button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka, on a loop, without ads">TAKANAKA</button>
 {#if open}
   <div class="player" role="dialog" aria-label="Takanaka">
     <button type="button" class="close" aria-label="Close Takanaka" onclick={() => (open = false)}>✕</button>
+    <button type="button" class="fallback" onclick={() => (youtube = !youtube)}>{youtube ? 'Back to Invidious (no ads)' : 'Not loading? YouTube'}</button>
     <iframe
-      title="Takanaka on YouTube"
-      src={takanakaEmbed(location.origin)}
+      title="Takanaka"
+      src={youtube ? youtubeEmbed(location.origin) : takanakaEmbed()}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       referrerpolicy="strict-origin-when-cross-origin"
       allowfullscreen
@@ -74,6 +84,20 @@
     width: 100%;
     height: 100%;
     border: 0;
+  }
+  .fallback {
+    position: absolute;
+    top: 16px;
+    right: 68px;
+    z-index: 1;
+    height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--nib-glass2);
+    color: var(--nib-ink);
+    font: 600 13px/1 'Manrope', sans-serif;
+    cursor: pointer;
   }
   .close {
     position: absolute;
