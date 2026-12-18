@@ -32,6 +32,16 @@ describe('TAKANAKA', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('fills Spotify’s main view, not the top bar, and leaves it when closed', async () => {
+    const main = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'Root__main-view' }));
+    render(Takanaka, { spotify: createFakeSpotify() });
+    await fireEvent.click(screen.getByRole('button', { name: 'TAKANAKA' }));
+    expect(main.querySelector('[role="dialog"]')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Close Takanaka' }));
+    expect(main.querySelector('[role="dialog"]')).toBeNull();
+    main.remove();
+  });
+
   it('leaves a paused Spotify paused', async () => {
     const spotify = createFakeSpotify();
     render(Takanaka, { spotify });

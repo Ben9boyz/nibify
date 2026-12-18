@@ -1,5 +1,6 @@
 <!--
-  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a player over the whole window, the Takanaka video on
+  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a player over Spotify's main view (the top bar
+  stays, this button with it), the Takanaka video on
   a loop, and pauses Spotify while it plays. Through Invidious, a YouTube front end with no ads (uBlock can't run
   inside Spotify); its servers are run by volunteers, so "Not loading? YouTube" falls back to YouTube's own no-cookie
   player. ✕ or Esc closes it (and stops the video).
@@ -31,6 +32,15 @@
     youtube = false;
     if (!spotify.nowPlaying().paused) spotify.togglePlay();
   };
+  /** the player goes into Spotify's main view, filling it; without one, over the whole window */
+  function inMainView(node: HTMLElement) {
+    const main = document.querySelector('.Root__main-view');
+    if (main) {
+      main.appendChild(node);
+      node.classList.add('in-main');
+    }
+    return { destroy: () => node.remove() };
+  }
   const onkeydown = (e: KeyboardEvent) => {
     if (open && e.key === 'Escape') open = false;
   };
@@ -40,7 +50,8 @@
 
 <button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka, on a loop, without ads">TAKANAKA</button>
 {#if open}
-  <div class="player" role="dialog" aria-label="Takanaka">
+  <!-- (the wrapper stays here while the player moves into the main view, so Svelte has its own node to remove) -->
+  <span class="anchor"><div class="player" role="dialog" aria-label="Takanaka" use:inMainView>
     <button type="button" class="close" aria-label="Close Takanaka" onclick={() => (open = false)}>✕</button>
     <button type="button" class="fallback" onclick={() => (youtube = !youtube)}>{youtube ? 'Back to Invidious (no ads)' : 'Not loading? YouTube'}</button>
     <iframe
@@ -50,7 +61,7 @@
       referrerpolicy="strict-origin-when-cross-origin"
       allowfullscreen
     ></iframe>
-  </div>
+  </div></span>
 {/if}
 
 <style>
@@ -73,12 +84,21 @@
     background: var(--nib-brass);
     color: var(--nib-on-brass);
   }
-  /* the whole window, over everything, until ✕ or Esc */
+  .anchor {
+    display: contents;
+  }
+  /* the whole main view, over the page and its header, until ✕ or Esc (the whole window if there's no main view) */
   .player {
     position: fixed;
     inset: 0;
     z-index: 10000;
     background: var(--nib-shade);
+  }
+  .player:global(.in-main) {
+    position: absolute;
+    z-index: 100;
+    border-radius: inherit;
+    overflow: hidden;
   }
   iframe {
     width: 100%;
