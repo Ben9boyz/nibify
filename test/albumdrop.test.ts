@@ -108,3 +108,16 @@ it('an open playlist takes a song added to it at once, marked a moment, and one 
   expect(document.querySelectorAll('.song').length).toBe(4);
   expect(document.querySelectorAll('.song.new').length).toBe(1);
 });
+
+it("the record's name opens its page", async () => {
+  const spotify = fake();
+  const onclose = vi.fn();
+  render(AlbumDrop, { spotify, uri: URI, onclose });
+  await screen.findByText('Song 1');
+  expect(screen.queryByRole('button', { name: /page/ })).toBeNull();
+  const name = screen.getByRole('link', { name: 'Harbour' });
+  expect(name.getAttribute('href')).toBe('/album/x');
+  await fireEvent.click(name);
+  expect(onclose).toHaveBeenCalledWith(true);
+  await waitFor(() => expect(spotify.location()).toBe('/album/x'));
+});

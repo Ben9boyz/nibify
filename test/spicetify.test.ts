@@ -377,12 +377,12 @@ describe('playlists and discographies', () => {
   it("says which playlist changed: by a call here, or by Spotify's own word, several at once said once", async () => {
     stubSpicetify();
     const events = new Map<string, (e: unknown) => void>();
-    const add = vi.fn(async () => {});
+    const add = vi.fn(async (_uri: string) => {});
     const api = { add, getEvents: () => ({ addListener: (n: string, f: (e: unknown) => void) => events.set(n, f), removeListener: (n: string) => events.delete(n) }) };
     (globalThis as any).Spicetify.Platform.PlaylistAPI = api;
     const cb = vi.fn();
     const stop = createSpicetifyAdapter().onPlaylistChange(cb);
-    await api.add('spotify:playlist:p' as never);
+    await api.add('spotify:playlist:p');
     events.get('operation_complete')!({ data: { uri: 'spotify:playlist:p' } });
     events.get('update')!({ data: { uri: 'spotify:playlist:q' } });
     await vi.waitFor(() => expect(cb.mock.calls.flat().sort()).toEqual(['spotify:playlist:p', 'spotify:playlist:q']));

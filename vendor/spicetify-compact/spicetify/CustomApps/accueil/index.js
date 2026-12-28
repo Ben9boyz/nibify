@@ -536,7 +536,7 @@ async function styleOf(card, idx) {
 const MOODS = ["Dansant", "Festif", "Intense", "Feel good", "Chill", "Doux / Mélancolique", "Acoustique", "Concentration"];
 const VARIED = "Variée";
 const MOOD_KEY = "accueil:moods";
-const MOOD_V = 1;
+const MOOD_V = 2;
 const MOOD_TTL = 7 * 86400000;
 let moodIndexPromise = null;
 let moodProgress = null; // { done, total } pendant la construction de l'index
@@ -544,13 +544,26 @@ let moodError = null; // message si Spotify ne fournit plus les caractéristique
 const moodListeners = new Set();
 const notifyMoods = () => moodListeners.forEach((f) => f());
 
+// nibify: what was read of each song is kept while Spotify runs (the same songs come up in many playlists), and a busy
+// Spotify (429) is waited for rather than given up on
+const nibFeatures = new Map();
 async function audioFeatures(trackUris) {
+  const wanted = [...new Set(trackUris.filter((u) => u?.startsWith("spotify:track:")))];
+  for (const x of await readAudioFeatures(wanted.filter((u) => !nibFeatures.has(u)))) nibFeatures.set(x.uri || `spotify:track:${x.id}`, x);
+  return wanted.map((u) => nibFeatures.get(u)).filter(Boolean);
+}
+async function readAudioFeatures(trackUris) {
   const ids = [...new Set(trackUris.filter((u) => u?.startsWith("spotify:track:")).map((u) => u.split(":")[2]))];
   const token = Spicetify.Platform.AuthorizationAPI.getState().token.accessToken;
   const out = [];
   for (let i = 0; i < ids.length; i += 30) { // 30 titres par requête au plus
-    const r = await fetch(`https://spclient.wg.spotify.com/audio-attributes/v1/audio-features?ids=${ids.slice(i, i + 30).join(",")}`,
+    const ask = () => fetch(`https://spclient.wg.spotify.com/audio-attributes/v1/audio-features?ids=${ids.slice(i, i + 30).join(",")}`,
       { headers: { Authorization: `Bearer ${token}` } });
+    let r = await ask();
+    for (let n = 0; r.status === 429 && n < 3; n++) {
+      await new Promise((ok) => setTimeout(ok, 1000 * Math.min(10, Number(r.headers.get("Retry-After")) || 2 ** n)));
+      r = await ask();
+    }
     if (!r.ok) throw Object.assign(new Error(`caractéristiques audio : HTTP ${r.status}`), { audio: true });
     out.push(...((await r.json()).audio_features || []).filter(Boolean));
   }
@@ -558,10 +571,16 @@ async function audioFeatures(trackUris) {
 }
 
 // Titres d'un élément, pour en lire l'ambiance : 60 premiers d'une playlist, tout l'album, top 10 d'un artiste.
-async function moodTracks(uri) {
+// nibify: of a long playlist, 90 songs spread over all of it, not the first 60 (often the oldest); `all`: every song, to play.
+const MOOD_SONGS = 90;
+const nibSpread = (list, n) => (list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]));
+async function moodTracks(uri, all = false) {
   const [, kind, id] = uri.split(":");
   const fromGids = (list) => list.map((t) => t.gid && "spotify:track:" + Spicetify.URI.hexToId(t.gid)).filter(Boolean);
-  if (kind === "playlist") return ((await Spicetify.Platform.PlaylistAPI.getContents(uri, { limit: 60 })).items || []).map((i) => i.uri);
+  if (kind === "playlist") {
+    const songs = ((await Spicetify.Platform.PlaylistAPI.getContents(uri, { limit: 500 })).items || []).map((i) => i.uri).filter((u) => u?.startsWith("spotify:track:"));
+    return all ? songs : nibSpread(songs, MOOD_SONGS);
+  }
   if (kind === "album") return fromGids(((await spMeta("album", id)).disc || []).flatMap((d) => d.track || []));
   if (kind === "artist") {
     const tops = (await spMeta("artist", id)).top_track || [];
@@ -570,30 +589,85 @@ async function moodTracks(uri) {
   return [];
 }
 
-function trackMood(x, t) {
-  if (x.instrumentalness > 0.5 && x.energy < t.E1) return "Concentration";
-  if (x.energy >= t.E2) return x.danceability >= t.D ? "Dansant" : x.valence >= t.V ? "Festif" : "Intense";
-  if (x.energy < t.E1) return x.acousticness > 0.5 ? "Acoustique" : "Doux / Mélancolique";
-  return x.valence >= t.V ? "Feel good" : "Chill";
+// nibify: how moods are decided. Before, a song fell into one mood by a few hard cut-offs (a hair over a line was another
+// mood) and a playlist took its most common one, so nearly everything came out as the library's commonest. Now:
+// - A song is described by all that tells: energy with loudness, mood (valence), danceability, tempo, acousticness,
+//   instrumentalness, speech, major or minor; each mostly as Spotify measures it, a third by where it stands in your library.
+// - Each mood is a point among those, with what matters to it weighing more, and a song belongs to each by how near it
+//   lies: 60 % this, 25 % that.
+// - An album or playlist adds its songs up, and what counts is what it has more of than your library as a whole does.
+// - A playlist's own name counts too, when it says it ("Gym", "Sad songs", "Study").
+const RANKED = ["energy", "valence", "danceability", "tempo", "loudness"];
+const MOOD_POINTS = {
+  // [energy, valence, danceability, tempo, acoustic, instrumental, speech] and how much each matters; minor: a song in a
+  // minor key belongs a little more (or less) to it
+  "Dansant": { at: [0.68, 0.55, 0.88, 0.6, 0.08, 0.15, 0.08], by: [1.6, 0.4, 4, 0.5, 0.8, 0.1, 0.1], minor: 1 },
+  "Festif": { at: [0.85, 0.85, 0.72, 0.65, 0.08, 0, 0.1], by: [2.4, 3, 1.4, 0.3, 0.7, 0.6, 0.1], minor: 0.9 },
+  "Intense": { at: [0.94, 0.28, 0.35, 0.65, 0.03, 0.15, 0.1], by: [3.4, 2, 1.2, 0.4, 1, 0.1, 0.1], minor: 1.1 },
+  "Feel good": { at: [0.55, 0.85, 0.58, 0.5, 0.3, 0, 0.05], by: [2.2, 3.4, 0.7, 0.2, 0.3, 0.6, 0.2], minor: 0.85 },
+  "Chill": { at: [0.36, 0.48, 0.6, 0.35, 0.35, 0.15, 0.05], by: [2.6, 1.4, 1.4, 0.5, 0.6, 0.2, 0.2], minor: 1 },
+  "Doux / Mélancolique": { at: [0.24, 0.13, 0.3, 0.35, 0.5, 0.05, 0.04], by: [2.2, 3.4, 1, 0.3, 0.3, 0.7, 0.2], minor: 1.15 },
+  "Acoustique": { at: [0.25, 0.45, 0.42, 0.4, 0.95, 0.03, 0.04], by: [1.6, 0.5, 0.4, 0.1, 4, 1, 0.2], minor: 0.95 },
+  "Concentration": { at: [0.3, 0.35, 0.42, 0.4, 0.5, 0.92, 0.03], by: [1.4, 0.3, 0.3, 0.1, 0.1, 4.5, 0.8], minor: 1 },
+};
+const MOOD_WORDS = [
+  ["Dansant", /\b(danc\w*|dans\w*|disco|club\w*|house|techno|rave|groov\w*|funk\w*|edm)\b/],
+  ["Festif", /\b(part(y|ies)|fest\w*|fiesta|vors|pregame|apero|hype|bangers?|summer|sommer|ete)\b/],
+  ["Intense", /\b(gym|workout|trening|train\w*|run(ning)?|lope\w*|beast|rage|metal|hard\w*|punk|heavy|phonk|pump)\b/],
+  ["Feel good", /\b(happy|glad\w*|feel ?good|good vibes|sunny|sunshine|sol\w*|smile|joy\w*|upbeat)\b/],
+  ["Chill", /\b(chill\w*|relax\w*|rolig\w*|lo-?fi|lounge|vibe[sy]?|easy|sunday|sondag|late night|night drive|mellow)\b/],
+  ["Doux / Mélancolique", /\b(sad\w*|trist\w*|melanchol\w*|melankol\w*|cry\w*|heartbr\w*|break ?up|lonely|blue|rain\w*|regn\w*|soft)\b/],
+  ["Acoustique", /\b(acoustic\w*|akustisk|acoustique|unplugged|folk|campfire|piano|coffee ?(house|shop)?)\b/],
+  ["Concentration", /\b(focus\w*|fokus|study\w*|studie\w*|lekser|concentrat\w*|konsentr\w*|deep work|work|jobb\w*|ambient|sleep\w*|sove?|sovn|instrumentals?)\b/],
+];
+const moodWords = (name) => { const t = nibFold(name); return MOOD_WORDS.filter(([, re]) => re.test(t)).map(([m]) => m); };
+// where `v` stands among the library's songs, 0 to 1 (`steps`: 21 of its values, from least to most)
+function moodRank(v, steps) {
+  if (v <= steps[0]) return 0;
+  for (let i = 1; i < steps.length; i++) if (v < steps[i]) return (i - 1 + (v - steps[i - 1]) / (steps[i] - steps[i - 1] || 1)) / (steps.length - 1);
+  return 1;
 }
-
-// Ambiances d'un élément d'après ses titres : [une ou deux ambiances], [VARIED], ou null (trop peu de titres).
-function moodsOf(features, t) {
-  if (features.length < 5) return null;
-  const count = {};
-  for (const x of features) { const m = trackMood(x, t); count[m] = (count[m] || 0) + 1; }
-  const ranked = Object.entries(count).map(([m, n]) => [m, n / features.length]).sort((a, b) => b[1] - a[1]);
-  const keep = ranked.filter(([, share], i) => share >= 0.35 || (i === 0 && share >= 0.25)).slice(0, 2).map(([m]) => m);
-  return keep.length ? keep : [VARIED];
+// how much a song is of each mood: { mood: share }, adding up to 1
+function trackMoods(x, steps) {
+  const rank = (k) => moodRank(x[k] ?? steps[k][10], steps[k]);
+  const mix = (k) => (x[k] ?? 0.5) * 0.65 + rank(k) * 0.35;
+  const at = [mix("energy") * 0.8 + rank("loudness") * 0.2, mix("valence"), mix("danceability"), rank("tempo"), x.acousticness ?? 0.3, x.instrumentalness ?? 0, x.speechiness ?? 0.05];
+  const out = {};
+  let sum = 0;
+  for (const [mood, p] of Object.entries(MOOD_POINTS)) {
+    let far = 0, weight = 0;
+    p.by.forEach((w, i) => { far += w * (at[i] - p.at[i]) ** 2; weight += w; });
+    out[mood] = Math.exp((-26 * far) / weight) * (x.mode === 0 ? p.minor : 1);
+    sum += out[mood];
+  }
+  for (const m of Object.keys(out)) out[m] = sum ? out[m] / sum : 1 / MOODS.length;
+  return out;
+}
+const moodShares = (features, steps) => {
+  const sum = Object.fromEntries(MOODS.map((m) => [m, 0]));
+  for (const x of features) for (const [m, n] of Object.entries(trackMoods(x, steps))) sum[m] += n / features.length;
+  return sum;
+};
+// The moods of an album, a playlist or an artist, from its songs and its name: one or two, [VARIED] when nothing stands
+// out, or null (too few songs to tell; an album may well be a single).
+function moodsOf(features, idx, card) {
+  if (features.length < (card.uri.startsWith("spotify:album:") ? 1 : 3)) return null;
+  const share = moodShares(features, idx.steps);
+  const score = MOODS.map((m) => [m, share[m] * Math.min(3, share[m] / Math.max(0.03, idx.usual[m])) ** 0.7]);
+  const sum = score.reduce((n, [, v]) => n + v, 0) || 1;
+  const named = card.uri.startsWith("spotify:playlist:") ? moodWords(card.name) : [];
+  const ranked = score.map(([m, v]) => [m, v / sum + (named.includes(m) ? 0.22 : 0)]).sort((a, b) => b[1] - a[1]);
+  if (ranked[0][1] < 0.2) return [VARIED];
+  return ranked.filter(([, v], i) => i === 0 || (i === 1 && v >= 0.2 && v >= ranked[0][1] * 0.6)).map(([m]) => m);
 }
 
 async function buildMoodIndex() {
-  const lists = (await fetchPlaylists()).map((p) => p.uri);
+  const lists = await fetchPlaylists();
   moodProgress = { done: 0, total: lists.length };
   notifyMoods();
   const feats = {};
   let audioError = null;
-  await pool(lists, 6, async (uri) => {
+  await pool(lists, 6, async ({ uri }) => {
     try { feats[uri] = await audioFeatures(await moodTracks(uri)); }
     catch (e) { if (e.audio) audioError = e; else warn("ambiances", e); }
     finally {
@@ -602,13 +676,16 @@ async function buildMoodIndex() {
     }
   });
   if (audioError && !Object.keys(feats).length) throw audioError; // l'endpoint ne répond plus du tout
-  const all = Object.values(feats).flat();
+  // (each song once, however many playlists it's in)
+  const all = [...new Set(Object.values(feats).flat())];
   if (!all.length) throw new Error(tr("aucun titre analysable"));
-  const quantile = (k, p) => { const s = all.map((x) => x[k]).sort((a, b) => a - b); return s[Math.floor(p * (s.length - 1))]; };
-  const t = { E1: quantile("energy", 1 / 3), E2: quantile("energy", 2 / 3), V: quantile("valence", 0.5), D: quantile("danceability", 0.7) };
-  const items = {};
-  for (const [uri, f] of Object.entries(feats)) { const m = moodsOf(f, t); if (m) items[uri] = m; }
-  const idx = { v: MOOD_V, at: Date.now(), t, items };
+  const steps = {};
+  for (const k of RANKED) {
+    const s = all.map((x) => x[k]).filter((v) => typeof v === "number").sort((a, b) => a - b);
+    steps[k] = Array.from({ length: 21 }, (_, i) => s[Math.round((i / 20) * (s.length - 1))] ?? 0);
+  }
+  const idx = { v: MOOD_V, at: Date.now(), steps, usual: moodShares(all, steps), items: {} };
+  for (const p of lists) { const m = feats[p.uri] && moodsOf(feats[p.uri], idx, p); if (m) idx.items[p.uri] = m; }
   lsSet(MOOD_KEY, idx);
   moodProgress = null;
   notifyMoods();
@@ -637,7 +714,7 @@ let moodSaveTimer;
 async function moodOf(card, idx) {
   if (card.uri in idx.items) return idx.items[card.uri];
   if (!/^spotify:(playlist|album|artist):/.test(card.uri)) return null;
-  const m = moodsOf(await audioFeatures(await moodTracks(card.uri)), idx.t);
+  const m = moodsOf(await audioFeatures(await moodTracks(card.uri)), idx, card);
   idx.items[card.uri] = m;
   clearTimeout(moodSaveTimer);
   moodSaveTimer = setTimeout(() => lsSet(MOOD_KEY, idx), 2000);
@@ -1249,8 +1326,7 @@ function useMoods(items, enabled) {
   return { moods, progress: enabled ? moodProgress : null, error: enabled && !idx ? moodError : null };
 }
 
-// Filtre par ambiance ; le ▶ lance en aléatoire les titres de cette ambiance pris dans les éléments
-// affichés (pas tous leurs titres : seulement ceux qui ont l'ambiance).
+// Filtre par ambiance ; nibify : le ▶ lance en aléatoire les titres de tous les éléments affichés de cette ambiance.
 function MoodBar({ items, moods, progress, error, value, onChange }) {
   const [busy, setBusy] = useState(null);
   if (progress) return h("div", { className: "acc-hint" }, tr("Analyse des ambiances de ta bibliothèque… {done}/{total} playlists (une fois par semaine)", progress));
@@ -1267,7 +1343,7 @@ function MoodBar({ items, moods, progress, error, value, onChange }) {
   return h(FitRow, null,
     h("button", { key: "all", className: "acc-schip" + (value === "all" ? " is-on" : ""), onClick: () => onChange("all") }, tr("Tous"), value === "all" && h("span", { className: "acc-chip-n" }, items.length)),
     options.map((m) => h("span", { key: m, className: "acc-schip" + (value === m ? " is-on" : "") },
-      value === m && m !== VARIED && h("button", { className: "acc-schip-play", title: tr("Lancer tout {style} en aléatoire", { style: tr(m) }), disabled: !!busy, onClick: () => launch(m) }, busy === m ? "…" : h(PlayIcon)),
+      value === m && h("button", { className: "acc-schip-play", title: tr("Lancer tout {style} en aléatoire", { style: tr(m) }), disabled: !!busy, onClick: () => launch(m) }, busy === m ? "…" : h(PlayIcon)),
       h("button", { className: "acc-schip-label", onClick: () => onChange(m) }, tr(m), value === m && h("span", { className: "acc-chip-n" }, counts[m])))));
 }
 
@@ -2017,19 +2093,30 @@ async function playShuffled(contextUri, uris, emptyMsg) {
   await Spicetify.Platform.PlayerAPI.play({ uri: contextUri, pages: [{ items: list.slice(0, 1000).map((uri) => ({ uri, type: "track" })) }] }, { featureIdentifier: "accueil" }, {});
 }
 
-// Lance une ambiance : dans les éléments qui l'ont (40 au plus), seulement les titres qui l'ont eux-mêmes.
-async function playMood(mood, cards) {
-  const idx = await getMoodIndex();
-  const sources = cards.filter((c) => /^spotify:(playlist|album|artist):/.test(c.uri)).slice(0, 40);
+// nibify: a mood's ▶ shuffles the songs of every album and playlist in it (it played only the songs that had the mood
+// themselves, from 40 of them at most), each getting its share: a playlist of 500 doesn't drown an album of 10.
+const MOST_SONGS = 1000;
+function nibFairly(lists) {
+  const mixed = lists.map((l) => nibShuffled(l));
   const picked = new Set();
-  await pool(sources, 6, async (c) => {
-    const tracks = await moodTracks(c.uri);
-    const feats = await audioFeatures(tracks);
-    for (const x of feats) if (trackMood(x, idx.t) === mood) picked.add(x.uri);
-  });
-  await playShuffled(sources[0]?.uri, [...picked], tr("aucun titre dans cette ambiance"));
+  for (let i = 0; picked.size < MOST_SONGS && mixed.some((l) => i < l.length); i++)
+    for (const l of mixed) if (i < l.length && picked.size < MOST_SONGS) picked.add(l[i]);
+  return [...picked];
 }
-
+function nibShuffled(items) {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+async function playMood(mood, cards) {
+  const sources = cards.filter((c) => /^spotify:(playlist|album|artist):/.test(c.uri));
+  const lists = [];
+  await pool(sources, 8, async (c) => { lists.push(await moodTracks(c.uri, true)); });
+  await playShuffled(sources[0]?.uri, nibFairly(lists), tr("aucun titre dans cette ambiance"));
+}
 
 // ---------- plus tard ----------
 // Liste tenue par l'extension accueil-core.js (menu clic droit « Écouter plus tard »).

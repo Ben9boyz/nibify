@@ -249,11 +249,6 @@
     spotify.togglePlay();
     player.refresh();
   };
-  const openPage = () => {
-    const page = pageOf(uri);
-    if (page) spotify.navigate(page);
-    onclose(true);
-  };
 </script>
 
 {#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
@@ -270,7 +265,7 @@
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
   <header oncontextmenu={menu(uri)}>
-    <h3>{name}</h3>
+    <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
       <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} · {length(total)}</p>
@@ -279,7 +274,6 @@
       <button class="pri" type="button" onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
       <button class="ghost" type="button" onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
       {#if playingAt >= 0}<button class="ghost" type="button" onclick={toPlaying}><Icon name="turntable" size={16} /> Now playing</button>{/if}
-      <button class="page" type="button" onclick={openPage}>Open {what} page</button>
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
@@ -483,6 +477,22 @@
     font-size: 13px;
     font-variant-numeric: tabular-nums;
   }
+  /* the name opens the record's own page */
+  .title {
+    color: inherit;
+    text-decoration: underline transparent;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.14em;
+    transition: text-decoration-color 0.18s;
+  }
+  .title:hover {
+    text-decoration-color: currentColor;
+  }
+  .title:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
   .acts {
     display: flex;
     flex-wrap: wrap;
@@ -563,19 +573,6 @@
     background: var(--nib-glass2);
   }
   /* (the way to Spotify's own page: there, but quiet) */
-  .acts .page {
-    padding: 0 8px;
-    background: none;
-    color: var(--nib-muted);
-    font-weight: 500;
-    font-size: 13px;
-  }
-  .acts .page:hover {
-    color: var(--nib-ink);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    transform: none;
-  }
   .body {
     grid-area: songs;
     min-width: 0;
