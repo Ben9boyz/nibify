@@ -1,3 +1,4 @@
+// The 2D view from the keyboard. Ctrl+F (⌘F) is its search, Down from there the covers it found.
 // The arrow keys go from cover to cover in the 2D view, and in an artist's discography: Tab stops twice at each.
 // Where each is on screen decides, so it's right however many there are to a row, with a drop-down open among them,
 // and from one shelf down to the next.
@@ -31,10 +32,32 @@ export function toward(key: string, at: number, boxes: Box[]): number {
   return best;
 }
 
+const inSight = (el: HTMLElement) => el.checkVisibility?.() !== false && !el.closest('.nib-home-copy, [inert]');
+
 export function startArrows(): () => void {
+  // (an open playlist's own search comes first: parts/AlbumDrop.svelte hears the keys before this does)
+  const search = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.defaultPrevented) return;
+    if (document.querySelector('[aria-modal="true"], .nib-pull')) return;
+    const field = [...document.querySelectorAll<HTMLInputElement>('.acc-page .acc-search input')].find(inSight);
+    if (!field) return;
+    e.preventDefault();
+    e.stopPropagation();
+    field.focus();
+    field.select();
+  };
+  const down = (e: KeyboardEvent, field: Element) => {
+    const first = [...(field.closest('.acc-page')?.querySelectorAll<HTMLElement>(COVER) ?? [])].find(inSight);
+    if (!first) return;
+    e.preventDefault();
+    e.stopPropagation();
+    first.focus();
+  };
   const onkeydown = (e: KeyboardEvent) => {
+    search(e);
     if (!e.key.startsWith('Arrow') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     const on = e.target instanceof HTMLElement ? e.target : null;
+    if (e.key === 'ArrowDown' && on?.matches('.acc-search input')) return down(e, on);
     const kind = on?.matches(COVER) ? COVER : on?.matches(RELEASE) ? RELEASE : null;
     if (!on || !kind) return;
     const within = on.closest(kind === COVER ? '.acc-page' : '.shelf') ?? document;

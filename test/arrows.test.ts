@@ -34,3 +34,17 @@ it('moves the focus between covers, and leaves the keys alone anywhere else', as
   stop();
   vi.restoreAllMocks();
 });
+
+it("Ctrl+F is the 2D view's search, and Down from it the first cover", async () => {
+  document.body.innerHTML = '<div class="acc-page"><label class="acc-search"><input type="search"></label><div class="acc-tile" tabindex="0"></div></div>';
+  const field = document.querySelector('input')!;
+  const stop = startArrows();
+  expect(await fireEvent.keyDown(document.body, { key: 'f' })).toBe(true);
+  expect(await fireEvent.keyDown(document.body, { key: 'f', metaKey: true })).toBe(false);
+  expect(document.activeElement).toBe(field);
+  await fireEvent.keyDown(field, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(document.querySelector('.acc-tile'));
+  document.body.insertAdjacentHTML('beforeend', '<div class="nib-pull"></div>');
+  expect(await fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true })).toBe(true);
+  stop();
+});
