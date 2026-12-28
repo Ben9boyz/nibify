@@ -441,6 +441,10 @@ body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
 }
 /* Stats: the big numbers as on a sleeve, in the room's text (compact's orange, violet and red went under in a light
    room), slim bars */
+/* (the first three: the accent alone was faint on a light room) */
+body.nibify .acc-page .acc-srow-rank.is-top {
+  color: color-mix(in srgb, var(--nib-brass) 65%, var(--nib-ink));
+}
 body.nibify .acc-page :is(.acc-shero-value, .acc-snum-value, .acc-shero-num) {
   color: var(--nib-ink) !important;
   font-family: 'Fraunces', serif;

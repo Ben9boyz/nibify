@@ -1,0 +1,16 @@
+// A colour or size asked for by a name nobody gives (var(--nib-…)) fails without a word: the text just takes the
+// colour around it. Every name used has to be given somewhere, or come with something to fall back on.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(dir, f.name)) : /\.(css|svelte|ts|js)$/.test(f.name) ? [join(dir, f.name)] : []));
+
+it('uses no --nib- name that nothing gives', () => {
+  const all = [...files('src'), ...files('vendor/spicetify-compact/spicetify')].map((f) => [f, readFileSync(f, 'utf8')] as const);
+  const given = new Set<string>();
+  // (given: `--nib-x:` in a stylesheet or a style attribute, `style:--nib-x`, or by name in the code)
+  for (const [, text] of all) for (const m of text.matchAll(/(?<!var\(\s*)(--nib-[a-z0-9-]+)/g)) given.add(m[1]!);
+  const missing = all.flatMap(([f, text]) => [...text.matchAll(/var\(\s*(--nib-[a-z0-9-]+)\s*\)/g)].filter((m) => !given.has(m[1]!)).map((m) => `${f}: ${m[1]}`));
+  expect(missing).toEqual([]);
+});
