@@ -284,6 +284,11 @@ describe("modified Spotify's Now Playing panel on the Mac", () => {
     expect(document.querySelector('[data-testid="lyrics-npv-section"] > .nib-np-words-host')).toBeTruthy();
     const marked = (sel: string) => [...document.querySelector(sel)!.classList].filter((c) => c.startsWith('nib-np-'));
     expect(marked('.gGu8')).toEqual(['nib-np-widget']);
+    // (React writing the class afresh leaves the attribute the theme goes by)
+    const area = document.querySelector('.gGu8')!;
+    area.className = 'gGu8 scrolled';
+    expect(area.getAttribute('data-nib-np')).toBe('widget');
+    expect(document.querySelectorAll('[data-nib-np]')).toHaveLength(1);
     expect(marked('.hBu1')).toEqual(['nib-np-panel']);
     expect(marked('.W3Ai')).toEqual(['nib-np-column']);
     expect(marked('.D7OE')).toEqual(['nib-np-info']);
@@ -333,12 +338,19 @@ describe("the modified panel's look (the theme, read as text)", () => {
   });
 
   it("hides Spotify's Canvas only visually under the turntable, never unmounting it", () => {
-    const under = rule('body.nibify.nib-modified:not(.nib-np-video) :is(.nib-np-widget, :has(> .nib-np-deck-host)) > :not(.nib-np-deck-host)');
+    const under = rule("body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host)");
     expect(under).toMatch(/opacity:\s*0/);
     expect(under).not.toMatch(/display:\s*none/);
   });
 
-  it('finds the cover-or-Canvas area by the turntable inside it too, as React wipes its mark on a scroll (Report 9)', () => {
-    expect(css).toContain('body.nibify.nib-modified:not(.nib-np-video) :is(.nib-np-widget, :has(> .nib-np-deck-host)) {');
+  it('finds the cover-or-Canvas area by an attribute, as React wipes the class on a scroll (Report 9)', () => {
+    expect(css).toContain("body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] {");
+  });
+
+  // (measured: a :has(> …) asked of every part of the panel had any change anywhere on the page cost 3 to 5 ms)
+  it('asks no :has of just any part of the panel', () => {
+    const rules = css.replace(/\/\*[^]*?\*\//g, '');
+    expect(rules).not.toMatch(/:has\([^)]*nib-np-/);
+    expect(rules).not.toMatch(/:has\((?:[^()]|\([^()]*\))*\) \*/);
   });
 });

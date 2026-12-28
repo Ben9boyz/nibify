@@ -55,6 +55,11 @@ export function markNowPlaying(): Element | null {
     widget = panel ? ([...panel.children].find((k) => k !== column && !k.classList.contains('nib-np-column') && k.querySelector('video, img')) ?? null) : null;
   }
   mark(widget, 'nib-np-widget');
+  // (and as an attribute, which React leaves alone where it rewrites the class: what the theme goes by)
+  if (widget && widget.getAttribute('data-nib-np') !== 'widget') {
+    for (const old of side.querySelectorAll('[data-nib-np]')) old.removeAttribute('data-nib-np');
+    widget.setAttribute('data-nib-np', 'widget');
+  }
   mark(widget?.parentElement, 'nib-np-panel');
   // (the panel's own head, what's playing from, over the top of it all)
   const view = side.querySelector('aside')?.firstElementChild;
