@@ -17,6 +17,7 @@
   import { playCounts, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
   import { tryTo } from '../lib/say';
+  import { nextSort, runs, sorted, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu } from '../lib/menu';
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
@@ -148,7 +149,18 @@
   /** the opening is over: rows put in later just are there */
   let settled = $state(false);
   let dragging = false;
-  const listed = $derived(found ?? album?.songs ?? []);
+  // your plays of each song (the 2D view's play log); a playlist you've played from gets the Plays column
+  let plays = $state.raw<PlayCounts>(new Map());
+  // ── by a column: its heading is pressed ──
+  let sort = $state.raw<Sort | null>(null);
+  const listed = $derived(sorted(found ?? album?.songs ?? [], sort, plays));
+  function sortBy(by: Column | null): void {
+    sort = by && nextSort(sort, by);
+    settled = true;
+    const list = rows?.parentElement;
+    if (list) list.scrollTop = 0;
+    seen = 0;
+  }
   const TALL = Math.ceil((globalThis.innerHeight || 1000) / ROW);
   const FULL = 2 * SPARE + STEP + TALL;
   /** the spare ones put in so far: none as it opens (the room is busy moving), then a few a frame once it has settled */
@@ -214,8 +226,6 @@
   }
 
   const discs = $derived(album ? byDisc(album.songs) : []);
-  // your plays of each song (the 2D view's play log); a playlist you've played from gets the Plays column
-  let plays = $state.raw<PlayCounts>(new Map());
   $effect(() => {
     if (!isList) return;
     let current = true;
@@ -270,8 +280,8 @@
   const NEAR = 600;
   async function toPlaying(): Promise<void> {
     find = '';
-    const at = playingAt;
     await tick();
+    const at = listed.findIndex((s) => s.uri === playingSong);
     const list = rows?.parentElement;
     if (!rows || !list) return;
     const to = Math.max(0, rows.offsetTop + at * ROW - list.clientHeight / 2 + ROW / 2);
@@ -304,6 +314,11 @@
 
 {#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
+{#snippet heading(by: Column, text: string, called: string, cls = '')}
+  <span class={cls} role="columnheader" aria-sort={sort?.by === by ? runs(sort) : undefined}>
+    <button class="col" class:on={sort?.by === by} type="button" onclick={() => sortBy(by)} aria-label={text || 'Duration'} title="Sort by {called}">{#if text}{text}{:else}<Icon name="clock" size={15} />{/if}{#if sort?.by === by}<i class="way" class:down={runs(sort) === 'descending'}></i>{/if}</button>
+  </span>
+{/snippet}
 {#snippet adder(song: { uri: string; name: string })}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
@@ -355,12 +370,12 @@
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
         <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
           <div class="th" role="row">
-            <span class="n" role="columnheader">#</span>
-            <span role="columnheader">Title</span>
-            <span class="alb" role="columnheader">Album</span>
-            {#if dated}<span class="when" role="columnheader">Date added</span>{/if}
-            {#if counted}<span class="pl" role="columnheader">Plays</span>{/if}
-            <span class="d" role="columnheader" aria-label="Duration" title="Duration"><Icon name="clock" size={15} /></span>
+            <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
+            {@render heading('title', 'Title', 'title')}
+            {@render heading('album', 'Album', 'album', 'alb')}
+            {#if dated}{@render heading('added', 'Date added', 'date added', 'when')}{/if}
+            {#if counted}{@render heading('plays', 'Plays', 'your plays', 'pl')}{/if}
+            {@render heading('length', '', 'length', 'd')}
           </div>
           <!-- (as tall as all its songs from the start, so the scrollbar doesn't shift as they're put in) -->
           <ol class="rows" bind:this={rows} style:min-height="{listed.length * ROW}px" style:padding-top="{from * ROW}px">
@@ -879,9 +894,38 @@
     color: var(--nib-muted);
     font: 600 12.5px 'Manrope', sans-serif;
   }
+  /* (its buttons reach a little past their words) */
+  .th > span {
+    overflow: visible;
+  }
   .th .d {
     display: flex;
     justify-content: flex-end;
+  }
+  .col {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: -6px -8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .col:is(:hover, .on) {
+    color: var(--nib-ink);
+  }
+  .way {
+    border: 4px solid transparent;
+    border-top: 0;
+    border-bottom: 5px solid var(--nib-brass);
+  }
+  .way.down {
+    rotate: 180deg;
   }
   .rows {
     margin: 0;
@@ -941,6 +985,18 @@
   }
   .table .d {
     text-align: right;
+  }
+  /* (too narrow for the album beside the date: the date is read whole) */
+  @container (max-width: 700px) {
+    .songs.table.dated {
+      --cols: 34px minmax(0, 1fr) 104px 84px;
+    }
+    .songs.table.dated.counted {
+      --cols: 34px minmax(0, 1fr) 104px 64px 84px;
+    }
+    .dated .alb {
+      display: none;
+    }
   }
   @container (max-width: 560px) {
     .th,
@@ -1086,12 +1142,19 @@
   }
   @media (max-width: 900px) {
     .drop {
+      /* (the cover's colours end before the songs begin here too) */
+      --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 55%, transparent) 0, color-mix(in srgb, var(--nib-panel) 78%, transparent) 110px, var(--nib-panel) 215px);
       grid-template-columns: 150px minmax(0, 1fr);
       column-gap: 40px;
     }
     .drop.sleeve {
+      --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 48%, transparent) 0, color-mix(in srgb, var(--nib-panel) 76%, transparent) 150px, var(--nib-panel) 265px);
       grid-template-columns: 200px minmax(0, 1fr);
       padding: 28px 24px;
+    }
+    /* (the headings under the ×, not behind it) */
+    .drop.sleeve .body {
+      padding-top: 30px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
