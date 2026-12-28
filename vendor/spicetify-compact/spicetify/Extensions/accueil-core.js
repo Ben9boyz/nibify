@@ -840,7 +840,22 @@ function accueilSetting(key, fallback) {
     if (!quiet) window.dispatchEvent(new CustomEvent("accueil:stats", { detail: records }));
     return records.length;
   };
-  const statsAll = () => statsTx("readonly", (store) => store.getAll());
+  // nibify: read a few thousand at a time, so Spotify can draw in between: a long imported history all at once froze it
+  const STATS_LOT = 3000;
+  const statsAll = () => {
+    const all = [];
+    return statsTx("readonly", (store) => {
+      const next = (after) => {
+        const lot = store.getAll(after === undefined ? null : IDBKeyRange.lowerBound(after, true), STATS_LOT);
+        lot.onsuccess = () => {
+          for (const r of lot.result) all.push(r);
+          if (lot.result.length === STATS_LOT) next(all[all.length - 1].k);
+        };
+      };
+      next();
+      return all;
+    });
+  };
   const statsRemove = (keys) => statsTx("readwrite", (store) => { for (const k of keys) store.delete(k); })
     .then(() => window.dispatchEvent(new CustomEvent("accueil:stats", { detail: [] })));
 
