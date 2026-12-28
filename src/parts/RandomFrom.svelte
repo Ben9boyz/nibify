@@ -1,5 +1,5 @@
 <!--
-  Settings → Record, with the pressing on Random: the pressings an album may be given, each a small record to tick.
+  Settings → Record, with the pressing on Shuffle: the pressings an album may be given, each a small record to tick.
   The last one ticked stays.
 -->
 <script lang="ts">
@@ -10,9 +10,9 @@
   const picked = $derived(settings.randomFrom);
 </script>
 
-<div class="from" role="group" aria-label="Random picks from">
+<div class="from" role="group" aria-label="Shuffle picks from">
   <div class="head">
-    <span class="lbl">Random picks from <span class="n">{picked.length} of {PRESSES.length}</span></span>
+    <span class="lbl">Shuffle picks from <span class="n">{picked.length} of {PRESSES.length}</span></span>
     <button type="button" class="all" disabled={picked.length === PRESSES.length} onclick={() => setRandomFrom(PRESSES)}>Tick all</button>
   </div>
   <div class="grid">

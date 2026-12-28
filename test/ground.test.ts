@@ -1,6 +1,6 @@
 // Ported from nibify-old (test/ground.test.ts); a grey cover's accent changed (see below).
 import { describe, expect, it } from 'vitest'
-import { composite, contrast, type CoverTone, extremes, type Ground, groundFor, overCover, toneFromPixels } from '../src/lib/ground'
+import { composite, contrast, type CoverTone, extremes, type Ground, groundFor, overCover, softened, toneFromPixels } from '../src/lib/ground'
 
 // an image as RGBA bytes, from a list of [colour, how many pixels]
 const img = (...parts: [[number, number, number, number?], number][]): Uint8ClampedArray => {
@@ -203,8 +203,15 @@ describe('over the blurred cover', () => {
   })
 
   it('takes the lightest and darkest of a picture, a speck aside', () => {
-    const px = new Uint8ClampedArray(7 * 4 * 200)
-    for (let i = 0; i < px.length / 28; i++) px.set(i === 0 ? [255, 255, 255, 255] : i < 100 ? [200, 200, 200, 255] : [20, 20, 20, 255], i * 28)
+    const px = img([[255, 255, 255], 1], [[200, 200, 200], 99], [[20, 20, 20], 100])
     expect(extremes(px)).toEqual(['#c8c8c8', '#141414'])
+  })
+
+  it('softens a picture: a fine pattern is its average, a plain one stays', () => {
+    const checks = new Uint8ClampedArray(24 * 24 * 4)
+    for (let i = 0; i < 24 * 24; i++) checks.set(((i % 24) + Math.floor(i / 24)) % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255], i * 4)
+    const [light, dark] = extremes(softened(checks, 24))!
+    for (const c of [light, dark]) expect(Math.abs(rgb(c)[0]! - 128)).toBeLessThan(16)
+    expect(extremes(softened(img([[40, 80, 120], 576]), 24))).toEqual(['#285078', '#285078'])
   })
 })

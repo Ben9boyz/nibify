@@ -25,7 +25,7 @@
     ['glow', 'Glow'],
     ['ink', 'Ink'],
   ] as const;
-  const WITH_RANDOM = [...PRESSINGS, ['random', 'Random']] as const;
+  const WITH_RANDOM = [...PRESSINGS, ['random', 'Shuffle']] as const;
   const LABEL_STYLES = [
     ['ring', 'Name round it'],
     ['art', 'Artwork'],

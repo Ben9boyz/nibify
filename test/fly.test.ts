@@ -29,10 +29,6 @@ describe('the flight', () => {
     expect(f[1]!.transform).toContain('translate(0, -8px)');
     expect(f.at(-1)!.transform).toBe('translate(200px, 40px) scale(2, 2)');
   });
-  it('a name keeps its shape', () => {
-    const f = flight({ left: 0, top: 0, width: 80, height: 20 }, { left: 0, top: 100, width: 600, height: 80 }, true);
-    expect(f.at(-1)!.transform).toBe('translate(0px, 100px) scale(4, 4)');
-  });
 });
 
 describe('the turn', () => {
@@ -201,42 +197,17 @@ describe('pulled out', () => {
     await waitFor(() => expect(document.querySelector<HTMLElement>('.nib-home-under .acc-cover')!.style.visibility).toBe(''));
     home();
   });
-
-  it('a drop-down name still flies, as it did', async () => {
-    const spotify = createFakeSpotify({ start: '/accueil' });
-    document.body.insertAdjacentHTML('beforeend', '<a id="song">Grace</a>');
-    const going = flyTo(spotify, 'spotify:album:a', document.getElementById('song'));
-    expect(document.querySelector('.nib-flight.name')).toBeTruthy();
-    expect(document.querySelector('.nib-flip')).toBeNull();
-    spotifyPage('<span data-testid="entityTitle"><h1>Grace</h1></span>');
-    await going;
-  });
 });
 
 describe('a name', () => {
-  it("doesn't fly for an artist: their page just opens", async () => {
+  it.each(['artist', 'album', 'playlist', 'track'])("doesn't fly: %s pages just open", async (kind) => {
     document.body.innerHTML = '<div class="Root__main-view"></div><button id="who">Sea Band</button>';
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(10, 10, 80, 20));
     const spotify = createFakeSpotify();
-    await flyTo(spotify, 'spotify:artist:sea', document.getElementById('who'));
-    expect(spotify.location()).toBe('/artist/sea');
+    await flyTo(spotify, `spotify:${kind}:sea`, document.getElementById('who'));
+    expect(spotify.location()).toBe(`/${kind}/sea`);
     expect(flying()).toBeNull();
-    expect(document.body.classList.contains('nib-landing-name')).toBe(false);
-    vi.restoreAllMocks();
-  });
-
-  it("flies into the title of a song's or an album's page", async () => {
-    document.body.innerHTML = '<div class="Root__main-view"></div><button id="who">Sea Band</button>';
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(10, 10, 80, 20));
-    const spotify = createFakeSpotify();
-    const going = flyTo(spotify, 'spotify:album:sea', document.getElementById('who'));
-    expect(spotify.location()).toBe('/album/sea');
-    expect(flying()?.textContent).toBe('Sea Band');
-    expect(document.body.classList.contains('nib-landing-name')).toBe(true);
-    spotifyPage('<span data-testid="entityTitle"><h1>Sea Band</h1></span>');
-    await going;
-    expect(flying()).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Sea Band' })).toBeTruthy();
+    expect(document.body.className).not.toContain('nib-landing');
     vi.restoreAllMocks();
   });
 });

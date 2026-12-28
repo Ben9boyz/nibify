@@ -12,7 +12,14 @@ export interface Player {
   stop(): void;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** the same in all that's in them (asked several times a second: compared part by part, written out as nothing) */
+export function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  const keys = Object.keys(x);
+  return keys.length === Object.keys(y).length && keys.every((k) => k in y && same(x[k], y[k]));
+}
 /** `next`, with what's the same in it as before kept as it was */
 export function settled(before: NowPlaying, next: NowPlaying): NowPlaying {
   const track: Track | null = same(before.track, next.track) ? before.track : next.track;

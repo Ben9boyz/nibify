@@ -68,7 +68,7 @@
     fn();
     player.refresh();
   };
-  // a name opens its page, flying to its place there (lib/fly.ts)
+  // a cover opens its page flying to its place there (lib/fly.ts); a name just opens it
   const open = (uri: string | undefined, from?: Element) => {
     if (uri && pageOf(uri)) void flyTo(spotify, uri, from);
   };

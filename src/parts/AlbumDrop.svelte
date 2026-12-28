@@ -17,7 +17,6 @@
   import { playCounts, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
   import { spotifyMenu } from '../lib/menu';
-  import { flyTo } from '../lib/fly';
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
@@ -236,9 +235,8 @@
     if (!hrefOf(uri)) return;
     const artist = discographyOf(uri);
     if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
-    // (a song's or an album's name flies to its place on Spotify's page: lib/fly.ts)
-    if (artist) spotify.navigate(artist);
-    else void flyTo(spotify, uri, e.currentTarget as Element);
+    // (it just opens: names don't fly)
+    spotify.navigate(hrefOf(uri)!);
     onclose(true);
   }
   // dragged out: a song onto a playlist, the queue or a page; the record (by its sleeve) up to the pins, or a folder
@@ -453,7 +451,6 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(10px);
     }
   }
   .x {
@@ -669,6 +666,7 @@
       background: color-mix(in srgb, var(--nib-brass) 26%, transparent);
     }
   }
+  /* (faded in where they stand: text doesn't fly) */
   .rise {
     animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: calc(60ms + var(--i) * 22ms);

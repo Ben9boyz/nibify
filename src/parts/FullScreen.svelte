@@ -334,12 +334,12 @@
       opacity: 0;
     }
   }
-  /* closing: the room sinks back into Spotify, the record and the words drifting down a little ahead of it */
+  /* closing: the room sinks back into Spotify, the record drifting down (the words only fade: text doesn't fly) a little ahead of it */
   :global(.nib-leaving) > .full {
     animation: sink 0.38s cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
     pointer-events: none;
   }
-  :global(.nib-leaving) > .full .stage {
+  :global(.nib-leaving) > .full .deckcell {
     animation: drift 0.38s cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
   }
   @keyframes sink {
@@ -451,7 +451,6 @@
     gap: clamp(20px, 3vw, 56px);
     align-items: center;
     padding: clamp(28px, 5vh, 64px) clamp(24px, 4vw, 72px);
-    animation: settle 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes settle {
     from {
@@ -460,6 +459,7 @@
   }
   /* nibify-old's deck (parts/Deck.svelte), the whole rig tilting after the mouse */
   .deckcell {
+    animation: settle 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
     grid-area: deck;
     width: 100%;
     max-width: calc(700 * var(--px));
@@ -860,9 +860,9 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .full,
-    .full .stage,
+    .full .deckcell,
     :global(.nib-leaving) > .full,
-    :global(.nib-leaving) > .full .stage {
+    :global(.nib-leaving) > .full .deckcell {
       animation: none;
     }
   }

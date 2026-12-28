@@ -229,11 +229,30 @@ export function groundFor(tone: CoverTone | null): Ground | null {
 
 /** quiet text reads on the room as painted by at least this */
 const QUIET = 4.6
+/** A small square picture (RGBA bytes, `size` wide) blurred about as much as the room's cover is: worked out from the
+ *  pixels already read for the colours, as reading the blurred picture back off its canvas took 2 ms of a song change */
+export function softened(data: Uint8ClampedArray, size: number): Uint8ClampedArray {
+  const R = 3
+  const out = new Uint8ClampedArray(data.length)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      let [r, g, b, n] = [0, 0, 0, 0]
+      for (let j = Math.max(0, y - R); j <= Math.min(size - 1, y + R); j++)
+        for (let i = Math.max(0, x - R); i <= Math.min(size - 1, x + R); i++) {
+          const at = (j * size + i) * 4
+          r += data[at]!
+          g += data[at + 1]!
+          b += data[at + 2]!
+          n++
+        }
+      out.set([r / n, g / n, b / n, 255], (y * size + x) * 4)
+    }
+  return out
+}
 /** the lightest and darkest of a picture (RGBA bytes), but for the odd speck: what text over it may meet */
 export function extremes(data: Uint8ClampedArray): [string, string] | null {
   const px: { l: number; at: number }[] = []
-  // (every seventh is plenty: it's blurred)
-  for (let i = 0; i + 3 < data.length; i += 28) px.push({ l: 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!, at: i })
+  for (let i = 0; i + 3 < data.length; i += 4) px.push({ l: 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!, at: i })
   if (!px.length) return null
   px.sort((a, b) => a.l - b.l)
   const pick = (share: number) => {

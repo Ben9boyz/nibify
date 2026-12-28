@@ -71,6 +71,8 @@ export interface Settings {
   labels: Labels;
   /** one pressing for every record, or `random`: each album its own (lib/pressing.ts `pressOf`) */
   press: Press | 'random';
+  /** the pressing was picked here, not the one nibify came with (it was stained glass, and is now shuffled) */
+  pressPicked: boolean;
   /** the pressings `random` picks from, never none */
   randomFrom: Press[];
   labelStyle: LabelStyle;
@@ -161,7 +163,10 @@ export function loadSettings(): Settings {
     perRowAlbums: perRowOf(saved.perRowAlbums ?? saved.perRow),
     rowsLinked: saved.rowsLinked === true,
     labels: saved.labels === 'hover' ? 'hover' : 'under',
-    press: saved.press === 'random' || PRESSES.includes(saved.press as Press) ? (saved.press as Press | 'random') : 'glass',
+    // (shuffled until one is picked. Stained glass saved before it was noted who picked it was most likely just the
+    // one it came with)
+    press: PRESSES.includes(saved.press as Press) && (saved.press !== 'glass' || saved.pressPicked === true) ? (saved.press as Press) : 'random',
+    pressPicked: saved.pressPicked === true,
     randomFrom: pressesOf(saved.randomFrom),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
@@ -254,6 +259,7 @@ export function setLabels(labels: Labels): void {
 }
 export function setPress(press: Press | 'random'): void {
   settings.press = press;
+  settings.pressPicked = true;
   save();
 }
 /** Ticks or unticks a pressing for `random`; the last one ticked stays. */

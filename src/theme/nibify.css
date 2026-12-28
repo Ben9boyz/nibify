@@ -1528,7 +1528,7 @@ body.nibify .acc-more {
   height: 24px;
 }
 
-/* Every name that opens a page (src/lib/fly.ts): what you clicked
+/* A cover that opens a page (src/lib/fly.ts): it
    flies to its place on Spotify's page, which stays empty until it lands. Scaled from its top left corner. */
 .nib-flight {
   position: fixed;
@@ -1541,10 +1541,6 @@ body.nibify .acc-more {
   border-radius: 8px;
   background: var(--nib-panel) center / cover no-repeat;
   box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.6);
-}
-.nib-flight.name {
-  white-space: nowrap;
-  overflow: visible;
 }
 /* Tune the room → Album opens → Nibify's sleeve (src/twod/pull.ts): the record out of its slot, turned over to its
    back, the songs. Two faces: the cover, then the back; once it's out it lies flat. */
@@ -1665,8 +1661,7 @@ body.nibify.nib-sleeve:not(.nib-flipping) .Root__main-view .main-view-container:
 body.nibify.nib-flip-handover .Root__main-view .main-view-container:not(.nib-home-copy) {
   transition: none !important;
 }
-body.nib-landing-cover .Root__main-view :is([data-testid='entity-image'], .main-entityHeader-image, .main-entityHeader-imagePlaceholder, [data-testid='playlist-image'], [data-testid='album-image']),
-body.nib-landing-name .Root__main-view :is([data-testid='entityTitle'], .main-entityHeader-title) {
+body.nib-landing-cover .Root__main-view :is([data-testid='entity-image'], .main-entityHeader-image, .main-entityHeader-imagePlaceholder, [data-testid='playlist-image'], [data-testid='album-image']) {
   opacity: 0 !important;
 }
 

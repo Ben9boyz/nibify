@@ -2,8 +2,8 @@
 // its slot, turns over as it grows, and its back is the sleeve Spotify's own page floats in (lib/sleeve.ts), the page
 // showing on it as it lands: as nibify's pulled-out sleeve did, but the page is Spotify's, so Back, right-click and
 // everything on it are Spotify's. Back to the 2D view plays it backwards: the sleeve turns over to the cover, shrinks
-// and slides home into its slot. A name lifts out of its place and flies into the page's title, but for an artist's, whose
-// page just opens (the owner's ask).
+// and slides home into its slot. A name pressed just opens its page: text doesn't fly
+// (the owner's ask).
 import { warmPage } from './room.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from './uri';
@@ -47,11 +47,10 @@ const boxOf = (el: Element): Box => {
 };
 
 /** The flight from `from` to `to`, as transforms on something laid out at `from`: up a little and bigger first
- *  (out of the shelf), then across in an arc, shrinking or growing into place. A name keeps its shape (`even`). */
-export function flight(from: Box, to: Box, even = false): Keyframe[] {
-  let sx = to.width / from.width;
-  let sy = to.height / from.height;
-  if (even) sx = sy = to.height / from.height;
+ *  (out of the shelf), then across in an arc, shrinking or growing into place. */
+export function flight(from: Box, to: Box): Keyframe[] {
+  const sx = to.width / from.width;
+  const sy = to.height / from.height;
   const dx = to.left - from.left;
   const dy = to.top - from.top;
   const mid = `translate(${dx * 0.45}px, ${dy * 0.45 - 40}px) scale(${(1 + sx) / 2 + 0.06}, ${(1 + sy) / 2 + 0.06}) rotate(-2deg)`;
@@ -123,20 +122,14 @@ const pictureOf = (el: Element): string => {
   return img?.currentSrc || img?.src || (getComputedStyle(el).backgroundImage.match(/url\("?(.*?)"?\)/)?.[1] ?? '');
 };
 
-/** what flies: a copy of the cover (its picture) or of the name (its text, as it looks) */
-function cloneOf(from: Element, kind: 'cover' | 'name'): HTMLElement {
+/** what flies: a copy of the cover (its picture) */
+function cloneOf(from: Element): HTMLElement {
   const b = boxOf(from);
   const c = document.createElement('div');
-  c.className = `nib-flight ${kind}`;
+  c.className = 'nib-flight cover';
   Object.assign(c.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
-  if (kind === 'cover') {
-    const bg = pictureOf(from);
-    if (bg) c.style.backgroundImage = `url("${bg}")`;
-  } else {
-    const cs = getComputedStyle(from);
-    c.textContent = from.textContent;
-    Object.assign(c.style, { font: cs.font, letterSpacing: cs.letterSpacing, color: cs.color, lineHeight: `${b.height}px` });
-  }
+  const bg = pictureOf(from);
+  if (bg) c.style.backgroundImage = `url("${bg}")`;
   document.body.appendChild(c);
   return c;
 }
@@ -171,8 +164,8 @@ const landedHome = () => dispatchEvent(new Event(HOME_LANDED));
 /** the flight the last cover took: Back to the 2D view flies it home */
 let last: { uri: string; page: string; home: string } | null = null;
 
-/** Opens `uri`'s page in Spotify, `from` (a cover, or a name) flying to its place there. Without `from`, or with
- *  less motion asked for, it just opens. */
+/** Opens `uri`'s page in Spotify, `from` (a cover) flying to its place there. Without one (a name was pressed), or
+ *  with less motion asked for, it just opens. */
 export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element | null): Promise<void> {
   const page = pageOf(uri);
   if (!page) return;
@@ -181,26 +174,26 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
   // (the whole picture's address, not the small copy showing: the page asks for its room by it)
   const image = pic?.srcset ? pic.src : pic?.currentSrc || pic?.getAttribute('src');
   if (image && /^spotify:(album|playlist):/.test(uri)) void warmPage(uri, image);
-  const kind: 'cover' | 'name' = from && (from.matches(`img, ${SLOT}`) || from.querySelector('img')) ? 'cover' : 'name';
-  if (!from || reduced() || boxOf(from).width === 0 || (kind === 'name' && uri.startsWith('spotify:artist:'))) return spotify.navigate(page);
-  if (kind === 'cover' && from.matches(SLOT) && PAGES_IN_SLEEVE.test(page)) return turnOver(spotify, uri, page, from as HTMLElement);
+  const cover = !!from && (from.matches(`img, ${SLOT}`) || !!from.querySelector('img'));
+  if (!from || !cover || reduced() || boxOf(from).width === 0) return spotify.navigate(page);
+  if (from.matches(SLOT) && PAGES_IN_SLEEVE.test(page)) return turnOver(spotify, uri, page, from as HTMLElement);
 
-  const targets = LANDING[kind];
+  const targets = LANDING.cover;
   const before = present(targets);
-  const clone = cloneOf(from, kind);
+  const clone = cloneOf(from);
   const fromBox = boxOf(clone);
   // up out of its place while Spotify opens the page; its landing spot stays empty until it's there
   const lift = clone.animate(flight(fromBox, fromBox).slice(0, 2).map((f, i) => ({ ...f, offset: i })), { duration: LIFT_MS, fill: 'forwards' });
-  if (kind === 'cover' && from.matches(SLOT)) (from as HTMLElement).style.visibility = 'hidden';
-  document.body.classList.add(`nib-landing-${kind}`);
-  if (kind === 'cover') last = { uri, page, home: spotify.location() };
+  if (from.matches(SLOT)) (from as HTMLElement).style.visibility = 'hidden';
+  document.body.classList.add('nib-landing-cover');
+  last = { uri, page, home: spotify.location() };
   spotify.navigate(page);
 
   const spot = await waitFor(() => findNew(targets, before), WAIT_MS);
   lift.cancel();
   const done = () => {
     clone.remove();
-    document.body.classList.remove(`nib-landing-${kind}`);
+    document.body.classList.remove('nib-landing-cover');
     if (from instanceof HTMLElement) from.style.visibility = '';
   };
   if (!spot) {
@@ -208,7 +201,7 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
     await clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.catch(() => {});
     return done();
   }
-  await clone.animate(flight(fromBox, boxOf(spot), kind === 'name'), { duration: FLY_MS, fill: 'forwards' }).finished.catch(() => {});
+  await clone.animate(flight(fromBox, boxOf(spot)), { duration: FLY_MS, fill: 'forwards' }).finished.catch(() => {});
   done();
 }
 

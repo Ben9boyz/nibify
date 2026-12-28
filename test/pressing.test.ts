@@ -32,10 +32,19 @@ afterEach(() => {
 });
 
 describe('the record pressing', () => {
-  it('is stained glass with the name round the label until chosen, and a broken setting falls back to that', () => {
-    expect(loadSettings()).toMatchObject({ press: 'glass', labelStyle: 'ring' });
+  it('is shuffled with the name round the label until chosen, and a broken setting falls back to that', () => {
+    expect(loadSettings()).toMatchObject({ press: 'random', labelStyle: 'ring' });
     localStorage.setItem('nibify:settings', JSON.stringify({ press: 'vinyl', labelStyle: 7 }));
-    expect(loadSettings()).toMatchObject({ press: 'glass', labelStyle: 'ring' });
+    expect(loadSettings()).toMatchObject({ press: 'random', labelStyle: 'ring' });
+  });
+
+  it('stained glass saved as the old default gives way to shuffle; picked, or any other, it stays', () => {
+    const load = (v: object) => (localStorage.setItem('nibify:settings', JSON.stringify(v)), loadSettings().press);
+    expect(load({ press: 'glass' })).toBe('random');
+    expect(load({ press: 'marble' })).toBe('marble');
+    localStorage.clear();
+    setPress('glass');
+    expect(loadSettings().press).toBe('glass');
   });
 
   it('is chosen in Tune the room, each pressing shown as a small record, and remembered', async () => {
@@ -43,7 +52,7 @@ describe('the record pressing', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
     const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
-    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink', 'Random'];
+    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink', 'Shuffle'];
     expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);
     // each chip carries its own pressing, so you see it before choosing it
     expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink', undefined]);
@@ -97,13 +106,13 @@ describe('the record pressing', () => {
     stop();
   });
 
-  it('Random gives each album a pressing of its own, from the ticked ones, the last of which stays', async () => {
+  it('Shuffle gives each album a pressing of its own, from the ticked ones, the last of which stays', async () => {
     render(SettingsButton, { spotify: playing() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
-    expect(screen.queryByRole('group', { name: 'Random picks from' })).toBeNull();
-    await fireEvent.click(screen.getByRole('radio', { name: 'Random' }));
-    const from = within(screen.getByRole('group', { name: 'Random picks from' }));
+    expect(screen.queryByRole('group', { name: 'Shuffle picks from' })).toBeNull();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Shuffle' }));
+    const from = within(screen.getByRole('group', { name: 'Shuffle picks from' }));
     expect(from.getAllByRole('checkbox', { checked: true })).toHaveLength(PRESSES.length);
     for (const box of from.getAllByRole('checkbox').slice(1)) await fireEvent.click(box);
     await fireEvent.click(from.getByRole('checkbox', { name: 'Stained glass' }));
@@ -114,7 +123,7 @@ describe('the record pressing', () => {
     expect(loadSettings().randomFrom).toEqual(PRESSES);
   });
 
-  it('Random: the record wears one of the ticked', () => {
+  it('Shuffle: the record wears one of the ticked', () => {
     setRandomFrom(['swirl']);
     setPress('random');
     render(BarRecord, { spotify: playing() });
