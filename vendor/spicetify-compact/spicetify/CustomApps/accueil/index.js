@@ -138,6 +138,8 @@ const EN = {
   "Playlists des autres": "Other people's playlists",
   "Playlists Spotify": "Spotify playlists",
   "Aucune playlist": "No playlists",
+  "Importer d'autres fichiers": "Import more files",
+  "Remonter plus loin : importer ton historique Spotify": "Go further back: import your Spotify history",
   "Artiste": "Artist",
   "Livre audio": "Audiobook",
   "Émission": "Show",
@@ -3102,9 +3104,13 @@ function StatsView({ period: asked }) {
 function StatsHint({ records }) {
   let since = Infinity, imported = 0;
   for (const r of records) { if (r.src === "live" && r.t < since) since = r.t; if (r.src === "import") imported++; }
-  return h("div", { className: "acc-hint acc-shint" },
+  // nibify: the import is right here, not only named: the settings it's in are behind Nibify's own (2D → Everything else)
+  const [open, setOpen] = useState(false);
+  return h(React.Fragment, null, h("div", { className: "acc-hint acc-shint" },
     since < Infinity ? tr("Écoutes notées sur cet ordinateur depuis le {date}.", { date: fmtDay(since, { day: "numeric", month: "long", year: "numeric" }) }) : tr("Les écoutes sont notées sur cet ordinateur à partir de maintenant."),
-    " ", imported ? tr("{n} écoutes importées de ton historique Spotify.", { n: fmtNum(imported) }) : tr("Pour remonter plus loin, importe ton historique Spotify depuis Paramètres."));
+    " ", imported ? tr("{n} écoutes importées de ton historique Spotify.", { n: fmtNum(imported) }) : "",
+    " ", h("button", { className: "acc-link", "aria-expanded": open, onClick: () => setOpen(!open) }, tr(imported ? "Importer d'autres fichiers" : "Remonter plus loin : importer ton historique Spotify"))),
+    open && h("div", { className: "acc-scard nib-simport" }, h(StatsImport)));
 }
 
 // Classements de Spotify (opération GraphQL userTopContent de la page profil) : top artistes et titres
