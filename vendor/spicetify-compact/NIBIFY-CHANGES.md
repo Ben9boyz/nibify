@@ -37,3 +37,4 @@ Each change is marked `nibify:` in the code.
 | labels | `spicetify/CustomApps/accueil/index.js` | the Music / Podcasts tabs are named for screen readers, and Stats' headings are h2 (their place in the page's order). |
 | where it's scrolled | `spicetify/CustomApps/accueil/index.js` | `nibOnScroll`: the places kept for going back are read right after the browser has laid the page out, not in the middle of a change (it held up a record opening). |
 | compact rows | `spicetify/Themes/Compact/user.css` | the play button's place in a row is found by its full class name, not a part of it: that made every class change in Spotify restyle all that lay under it. |
+| not played lately | `spicetify/CustomApps/accueil/index.js` | a sort in My playlists and My albums (`NIB_LEFT`, `nibLeft`): the ones left longest first, with the month each was last played. |

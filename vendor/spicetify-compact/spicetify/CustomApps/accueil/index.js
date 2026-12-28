@@ -177,6 +177,8 @@ const EN = {
   "Rien pour l'instant. Clic droit sur un titre, un album, une playlist ou un artiste → « Écouter plus tard ».": "Nothing yet. Right-click a track, album, playlist or artist → “Listen later”.",
   "Plus écoutées": "Most played",
   "Récentes": "Recent",
+  "Pas écoutés depuis longtemps": "Not played lately",
+  "Ceux que tu n'as pas écoutés depuis le plus longtemps d'abord": "The ones you haven't played for longest first",
   "Plus écoutés": "Most played",
   "Récents": "Recent",
   "Ajoutés": "Added",
@@ -1638,6 +1640,13 @@ function SubBar({ items, style, styles, subs, value, onChange }) {
 
 const byRecent = (a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt);
 const byName = (a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" });
+// nibify: "Not played lately", the ones left longest first, each with the month it was last played (Spotify's own date, on
+// any device). Those Spotify gives no date for come last: never played, or not known.
+const NIB_LEFT = { id: "left", label: tr("Pas écoutés depuis longtemps"), title: tr("Ceux que tu n'as pas écoutés depuis le plus longtemps d'abord") };
+const nibMonth = new Intl.DateTimeFormat(LOCALE, { month: "short", year: "numeric" });
+const nibLeft = (list) => list
+  .map((c) => { const at = Date.parse(c.lastPlayedAt); return { ...c, when: at > 0 ? nibMonth.format(at) : "" }; })
+  .sort((a, b) => (!a.when) - (!b.when) || a.lastPlayedAt.localeCompare(b.lastPlayedAt) || byName(a, b));
 
 function Sorts({ options, value, onChange }) {
   return h("div", { className: "acc-sorts" },
@@ -1647,6 +1656,7 @@ function Sorts({ options, value, onChange }) {
 const PLAYLIST_SORTS = [
   { id: "top", label: tr("Plus écoutées") },
   { id: "recent", label: tr("Récentes") },
+  NIB_LEFT,
   { id: "az", label: "A → Z" },
 ];
 const COLUMNS = [
@@ -1667,7 +1677,7 @@ function Tile({ card, showOwner }) {
       onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }, ...(card.group === "self" ? drop : {}) },
     h("div", { className: "acc-tile-img" },
       card.img ? h("img", { ...nibCover(card.img), alt: "", draggable: false }) : null,
-      card.n > 0 && readSettings().showPlays && h("span", { className: "acc-tile-n" }, card.n),
+      card.when ? h("span", { className: "acc-tile-n" }, card.when) : card.n > 0 && readSettings().showPlays && h("span", { className: "acc-tile-n" }, card.n),
       h("button", { className: "acc-tile-play", "aria-label": tr("Lire ") + card.name, onClick: (e) => { e.stopPropagation(); play(card.uri); } }, h(PlayIcon))),
     h("div", { className: "acc-tile-name" }, card.name)));
 }
@@ -2082,6 +2092,7 @@ function MyPlaylists() {
     const list = withPlays(state.data || [], plays);
     if (sort === "az") return list.sort(byName);
     if (sort === "recent") return list.sort(byRecent);
+    if (sort === "left") return nibLeft(list);
     return list.sort((a, b) => b.n - a.n || byRecent(a, b));
   }, [state.data, sort, plays]);
   const inStyle = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also));
@@ -2107,6 +2118,7 @@ function MyPlaylists() {
 const ALBUM_SORTS = [
   { id: "top", label: tr("Plus écoutés") },
   { id: "recent", label: tr("Récents") },
+  NIB_LEFT,
   { id: "added", label: tr("Ajoutés") },
   { id: "az", label: "A → Z" },
   { id: "artist", label: tr("Artiste") },
@@ -2135,6 +2147,7 @@ function MyAlbums() {
     }
     if (sort === "top") return list.sort((a, b) => b.n - a.n || byRecent(a, b));
     if (sort === "added") return list.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    if (sort === "left") return nibLeft(list).map((a) => (a.when ? { ...a, sub: a.when + " · " + a.sub } : a));
     if (sort === "az") return list.sort(byName);
     if (sort === "artist") return list.sort((a, b) => a.artist.localeCompare(b.artist, "fr", { sensitivity: "base" }) || byName(a, b));
     return list.sort(byRecent);
