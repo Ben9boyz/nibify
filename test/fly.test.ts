@@ -214,12 +214,23 @@ describe('pulled out', () => {
 });
 
 describe('a name', () => {
-  it("flies into the title of the artist's page", async () => {
+  it("doesn't fly for an artist: their page just opens", async () => {
     document.body.innerHTML = '<div class="Root__main-view"></div><button id="who">Sea Band</button>';
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(10, 10, 80, 20));
     const spotify = createFakeSpotify();
-    const going = flyTo(spotify, 'spotify:artist:sea', document.getElementById('who'));
+    await flyTo(spotify, 'spotify:artist:sea', document.getElementById('who'));
     expect(spotify.location()).toBe('/artist/sea');
+    expect(flying()).toBeNull();
+    expect(document.body.classList.contains('nib-landing-name')).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it("flies into the title of a song's or an album's page", async () => {
+    document.body.innerHTML = '<div class="Root__main-view"></div><button id="who">Sea Band</button>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(10, 10, 80, 20));
+    const spotify = createFakeSpotify();
+    const going = flyTo(spotify, 'spotify:album:sea', document.getElementById('who'));
+    expect(spotify.location()).toBe('/album/sea');
     expect(flying()?.textContent).toBe('Sea Band');
     expect(document.body.classList.contains('nib-landing-name')).toBe(true);
     spotifyPage('<span data-testid="entityTitle"><h1>Sea Band</h1></span>');

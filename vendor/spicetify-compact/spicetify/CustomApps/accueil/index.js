@@ -2040,14 +2040,37 @@ const RELEASE_ONE = { ALBUM: "Album", EP: "EP", SINGLE: "Single", COMPILATION: t
 // Définition GraphQL chargée par Spotify seulement après sa propre page discographie : on garde
 // son identifiant pour s'en passer (comme TOP_QUERY).
 const DISCO_QUERY = { name: "queryArtistDiscographyAll", operation: "query", sha256Hash: "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599", value: null };
-async function fetchDiscography(id) {
+// nibify: read all at once rather than one after the other (the pages after the first, the artist, what's in your
+// library), kept ten minutes, and read ahead when nibify says an artist's name is pointed at (src/lib/discography.ts).
+const nibDiscos = new Map();
+function nibDisco(id) {
+  const known = nibDiscos.get(id);
+  if (known && Date.now() - known.at < 600000) return known.data;
+  const data = readDiscography(id);
+  nibDiscos.delete(id);
+  nibDiscos.set(id, { at: Date.now(), data });
+  if (nibDiscos.size > 12) nibDiscos.delete(nibDiscos.keys().next().value);
+  data.catch(() => { if (nibDiscos.get(id)?.data === data) nibDiscos.delete(id); });
+  return data;
+}
+window.addEventListener("nibify:disco-warm", (e) => { if (e.detail?.id) nibDisco(e.detail.id).catch(() => {}); });
+async function readDiscography(id) {
   const G = Spicetify.GraphQL;
   const uri = `spotify:artist:${id}`;
-  const releases = [];
-  for (let offset = 0; ; offset += 50) {
+  const page = async (offset) => {
     const r = await G.Request(G.Definitions.queryArtistDiscographyAll || DISCO_QUERY, { uri, offset, limit: 50, order: "DATE_DESC" });
     const all = r?.data?.artistUnion?.discography?.all;
     if (!all) throw new Error(tr("discographie introuvable"));
+    return all;
+  };
+  const profile = (async () => G.Request(G.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: false }))().then(
+    (o) => ({ name: o?.data?.artistUnion?.profile?.name || "", avatar: pickImage(o?.data?.artistUnion?.visuals?.avatarImage?.sources) }),
+  ).catch((e) => { warn("discographie : profil", e); return { name: "", avatar: null }; });
+  const first = await page(0);
+  const rest = [];
+  for (let offset = 50; offset < (first.totalCount || 0); offset += 50) rest.push(page(offset));
+  const releases = [];
+  for (const all of [first, ...(await Promise.all(rest))]) {
     for (const it of all.items || []) {
       const rel = it.releases?.items?.[0];
       if (!rel) continue;
@@ -2060,18 +2083,15 @@ async function fetchDiscography(id) {
         tracks: rel.tracks?.totalCount || 0,
       });
     }
-    if (offset + 50 >= (all.totalCount || 0)) break;
   }
-  let name = "", avatar = null;
-  try {
-    const o = await G.Request(G.Definitions.queryArtistOverview, { uri, locale: "", includePrerelease: false });
-    name = o?.data?.artistUnion?.profile?.name || "";
-    avatar = pickImage(o?.data?.artistUnion?.visuals?.avatarImage?.sources);
-  } catch (e) { warn("discographie : profil", e); }
+  return { uri, ...(await profile), releases };
+}
+async function fetchDiscography(id) {
+  const d = await nibDisco(id);
+  // (what's in your library is asked each time: it may have changed since)
   let saved = [];
-  try { saved = await Spicetify.Platform.LibraryAPI.contains(...releases.map((r) => r.uri)); } catch (e) { warn("discographie : bibliothèque", e); }
-  releases.forEach((r, i) => { r.saved = !!saved[i]; });
-  return { uri, name, avatar, releases };
+  try { saved = await Spicetify.Platform.LibraryAPI.contains(...d.releases.map((r) => r.uri)); } catch (e) { warn("discographie : bibliothèque", e); }
+  return { ...d, releases: d.releases.map((r, i) => ({ ...r, saved: !!saved[i] })) };
 }
 
 const DISCO_SORTS = [

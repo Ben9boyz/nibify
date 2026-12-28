@@ -1298,9 +1298,16 @@ body.nibify .acc-more {
 .nib-pull {
   position: fixed;
   z-index: 60;
-  border-radius: 14px;
+  border-radius: 20px;
   transform-style: preserve-3d;
   transform: perspective(1800px) rotateY(180deg);
+  will-change: transform;
+}
+/* the 2D view, dimmed behind it */
+.nib-pull-dim {
+  position: fixed;
+  z-index: 59;
+  background: color-mix(in srgb, var(--nib-shade) 78%, transparent);
 }
 .nib-pull-front,
 .nib-pull-back {
@@ -1310,7 +1317,10 @@ body.nibify .acc-more {
   border-radius: inherit;
   backface-visibility: hidden;
 }
+/* (a square in the middle of the box, sized by pull.ts: the cover, whole) */
 .nib-pull-front {
+  inset: 0;
+  margin: auto;
   background: var(--nib-panel) center / cover no-repeat;
 }
 .nib-pull-back {
@@ -1318,6 +1328,8 @@ body.nibify .acc-more {
 }
 .nib-pull.out {
   transform: none;
+  will-change: auto;
+  box-shadow: 0 40px 80px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent);
 }
 .nib-pull.out .nib-pull-front {
   display: none;
@@ -1812,4 +1824,16 @@ body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-
 .nib-bar-tools {
   display: inline-flex;
   align-items: center;
+}
+
+/* an artist's discography comes up softly, whichever way it was opened (not in the still copy of the 2D view) */
+@media (prefers-reduced-motion: no-preference) {
+  body.nibify .main-view-container:not(.nib-home-copy) :is(.acc-disco-head, .acc-disco-head ~ *) {
+    animation: nib-disco-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes nib-disco-in {
+  from {
+    opacity: 0;
+  }
 }

@@ -2,7 +2,8 @@
 // its slot, turns over as it grows, and its back is the sleeve Spotify's own page floats in (lib/sleeve.ts), the page
 // showing on it as it lands: as nibify's pulled-out sleeve did, but the page is Spotify's, so Back, right-click and
 // everything on it are Spotify's. Back to the 2D view plays it backwards: the sleeve turns over to the cover, shrinks
-// and slides home into its slot. A name lifts out of its place and flies into the page's title.
+// and slides home into its slot. A name lifts out of its place and flies into the page's title, but for an artist's, whose
+// page just opens (the owner's ask).
 import { warmPage } from './room.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from './uri';
@@ -168,7 +169,7 @@ export const HOME_LANDED = 'nibify:home-landed';
 const landedHome = () => dispatchEvent(new Event(HOME_LANDED));
 
 /** the flight the last cover took: Back to the 2D view flies it home */
-let last: { uri: string; page: string } | null = null;
+let last: { uri: string; page: string; home: string } | null = null;
 
 /** Opens `uri`'s page in Spotify, `from` (a cover, or a name) flying to its place there. Without `from`, or with
  *  less motion asked for, it just opens. */
@@ -180,7 +181,7 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
   const image = pic?.currentSrc || pic?.getAttribute('src');
   if (image && /^spotify:(album|playlist):/.test(uri)) void warmPage(uri, image);
   const kind: 'cover' | 'name' = from && (from.matches(`img, ${SLOT}`) || from.querySelector('img')) ? 'cover' : 'name';
-  if (!from || reduced() || boxOf(from).width === 0) return spotify.navigate(page);
+  if (!from || reduced() || boxOf(from).width === 0 || (kind === 'name' && uri.startsWith('spotify:artist:'))) return spotify.navigate(page);
   if (kind === 'cover' && from.matches(SLOT) && PAGES_IN_SLEEVE.test(page)) return turnOver(spotify, uri, page, from as HTMLElement);
 
   const targets = LANDING[kind];
@@ -191,7 +192,7 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
   const lift = clone.animate(flight(fromBox, fromBox).slice(0, 2).map((f, i) => ({ ...f, offset: i })), { duration: LIFT_MS, fill: 'forwards' });
   if (kind === 'cover' && from.matches(SLOT)) (from as HTMLElement).style.visibility = 'hidden';
   document.body.classList.add(`nib-landing-${kind}`);
-  if (kind === 'cover') last = { uri, page };
+  if (kind === 'cover') last = { uri, page, home: spotify.location() };
   spotify.navigate(page);
 
   const spot = await waitFor(() => findNew(targets, before), WAIT_MS);
@@ -221,7 +222,7 @@ async function turnOver(spotify: SpotifyAdapter, uri: string, page: string, slot
   const flipper = flipperOf(from, pictureOf(slot));
   slot.style.visibility = 'hidden';
   document.body.classList.add('nib-flipping');
-  last = { uri, page };
+  last = { uri, page, home: spotify.location() };
   spotify.navigate(page);
   const to = sleeveBox();
   const turn = flipper.animate(flip(from, to), { duration: FLIP_MS, fill: 'forwards' });
@@ -354,7 +355,8 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const f = last;
     if (!f) return;
     // (on to another page in the sleeve, an artist from the playlist: the record still flies home from there, after)
-    const home = path.startsWith(VIEW_PATHS['2d']);
+    // (the view it came out of: not another of the 2D view's pages, an artist's discography)
+    const home = path === f.home && path.startsWith(VIEW_PATHS['2d']);
     if (!home && IN_SLEEVE.test(path)) return;
     last = null;
     if (!home || !IN_SLEEVE.test(was) || reduced()) return;

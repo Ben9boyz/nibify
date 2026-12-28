@@ -1,14 +1,22 @@
 // Tune the room → Album opens → Nibify's sleeve (the first Pulled out, kept as a choice): the album's cover lifts out of its slot in the 2D view, turns over as
 // it grows, and its back (the songs, parts/AlbumDrop.svelte as a sleeve) fills the 2D section. Closing plays it
 // backwards: it turns back, shrinks and slides into its slot, like a record put back on the shelf. Its slot stands
-// empty while it's out. It is in its own cover's colours (lib/room.svelte.ts ownRoom), not the playing record's.
+// empty while it's out. It is in its own cover's colours (lib/room.svelte.ts warmPage), not the playing record's. The 2D
+// view dims behind it, and a click there puts it back.
+// It's laid out once, at its full size, and only ever moved, scaled and turned, which the graphics card does by itself:
+// its songs aren't laid out again on every frame, and it stays smooth while Spotify is busy. The cover on its front is a
+// square in the middle of it; at the half turn, edge on, the one gives way to the other unseen.
 import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
-import { ownRoom, paintOwn } from '../lib/room.svelte';
+import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
 
-const MS = 800;
+const MS = 760;
+/** going home is quicker than coming out */
+const HOME_MS = 560;
 const INSET = 12;
+/** no wider than this, in the middle of the view: past it a song's name and its length lie too far apart */
+const WIDEST = 1440;
 /** each phase eases on its own: out of the slot gently, then the turn */
 const LIFT = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
 const TURN = 'cubic-bezier(0.5, 0, 0.2, 1)';
@@ -23,8 +31,8 @@ interface Box {
 export interface Pulled {
   readonly uri: string;
   readonly card: HTMLElement;
-  /** Puts it back; resolves once it's in its slot. */
-  close(): Promise<void>;
+  /** Puts it back; resolves once it's in its slot. `leaving`: a page opened from it, so it just goes. */
+  close(leaving?: boolean): Promise<void>;
 }
 
 const px = (b: Box) => ({ left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
@@ -34,7 +42,8 @@ const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-r
 function target(): Box {
   const main = document.querySelector<HTMLElement>('.Root__main-view');
   const r = main?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
-  return { left: r.left + INSET, top: r.top + INSET, width: r.width - 2 * INSET, height: r.height - 2 * INSET };
+  const width = Math.min(r.width - 2 * INSET, WIDEST);
+  return { left: r.left + (r.width - width) / 2, top: r.top + INSET, width, height: r.height - 2 * INSET };
 }
 
 /** where it starts: the card's cover */
@@ -43,22 +52,24 @@ function slot(card: HTMLElement): Box {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
-/** the flight: lift (a little bigger, towards the middle), then turn over while growing to fill the view */
-function frames(from: Box, to: Box): Keyframe[] {
-  const lift: Box = {
-    width: from.width * 1.25,
-    height: from.height * 1.25,
-    left: from.left + (to.left + to.width / 2 - (from.left + from.width / 2)) * 0.2 - from.width * 0.125,
-    top: from.top + (to.top + to.height / 2 - (from.top + from.height / 2)) * 0.2 - from.height * 0.125,
-  };
+/** the side of the cover on its front */
+const sideOf = (to: Box) => Math.min(to.width, to.height);
+
+/** the flight, for something lying at `to`: from over its slot, a lift (a little bigger, a fifth of the way there),
+ *  then the turn while growing into place */
+export function frames(from: Box, to: Box): Keyframe[] {
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const small = from.width / sideOf(to);
+  const at = (x: number, y: number, turn: number, scale: number) => `translate(${x}px, ${y}px) perspective(1800px) rotateY(${turn}deg) scale(${scale})`;
   return [
-    { ...px(from), transform: 'perspective(1800px) rotateY(0deg)', boxShadow: '0 4px 12px -4px rgba(0, 0, 0, 0.4)', easing: LIFT },
-    { ...px(lift), transform: 'perspective(1800px) rotateY(0deg) translateZ(60px)', boxShadow: '0 30px 60px -20px rgba(0, 0, 0, 0.6)', offset: 0.3, easing: TURN },
-    { ...px(to), transform: 'perspective(1800px) rotateY(180deg)', boxShadow: '0 30px 60px -30px rgba(0, 0, 0, 0.5)' },
+    { transform: at(dx, dy, 0, small), offset: 0, easing: LIFT },
+    { transform: at(dx * 0.8, dy * 0.8, 0, small * 1.25), offset: 0.3, easing: TURN },
+    { transform: at(0, 0, 180, 1), offset: 1 },
   ];
 }
 
-export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: { name: string; coverUrl: string | null }; onclose: () => void }): Pulled {
+export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: { name: string; coverUrl: string | null }; onclose: (leaving?: boolean) => void }): Pulled {
   const { spotify, card, uri, shown, onclose } = opts;
   const cover = card.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
 
@@ -72,25 +83,40 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   const back = document.createElement('div');
   back.className = 'nib-pull-back';
   box.append(front, back);
-  document.body.appendChild(box);
+  const dim = document.createElement('div');
+  dim.className = 'nib-pull-dim';
+  dim.addEventListener('click', () => onclose());
+  document.body.append(dim, box);
   const app = mount(AlbumDrop, { target: back, props: { spotify, uri, shown, variant: 'sleeve', onclose } });
   // its own cover's colours, not the playing record's (dark ink on a light one)
-  if (shown.coverUrl) void ownRoom(shown.coverUrl).then((room) => box.isConnected && paintOwn(box, room));
+  if (shown.coverUrl) {
+    paintOwn(box, pageRoomNow(uri));
+    void warmPage(uri, shown.coverUrl).then((room) => box.isConnected && paintOwn(box, room));
+  }
 
   const from = slot(card);
   let to = target();
   if (cover) cover.style.visibility = 'hidden';
-  Object.assign(box.style, px(to));
+  const lay = () => {
+    Object.assign(box.style, px(to));
+    front.style.width = front.style.height = `${sideOf(to)}px`;
+    const view = document.querySelector('.Root__main-view')?.getBoundingClientRect();
+    if (view) Object.assign(dim.style, px(view));
+  };
+  lay();
 
   // flat once it's out: no 3D on the text while it's read
   const settle = () => box.classList.add('out');
   if (reduced()) settle();
-  else void box.animate(frames(from, to), { duration: MS }).finished.then(settle, settle);
+  else {
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MS * 0.6 });
+    void box.animate(frames(from, to), { duration: MS }).finished.then(settle, settle);
+  }
 
   // (the window changes size: it keeps filling the view)
   const resized = () => {
     to = target();
-    Object.assign(box.style, px(to));
+    lay();
   };
   window.addEventListener('resize', resized);
 
@@ -98,26 +124,30 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   return {
     uri,
     card,
-    close() {
+    close(leaving = false) {
       if (closing) return closing;
       window.removeEventListener('resize', resized);
-      box.classList.remove('out');
+      box.inert = true;
       const done = () => {
         void unmount(app);
         box.remove();
+        dim.remove();
         if (cover) cover.style.visibility = '';
       };
-      // back the way it came, to where its slot is now
-      const home = slot(card);
-      closing = reduced() || !card.isConnected
-        ? Promise.resolve(done())
-        : // (backwards: turn back first, then settle into the slot)
-          box.animate(
-            frames(home, to)
-              .reverse()
-              .map((f, i) => ({ ...f, offset: [0, 0.7, 1][i], easing: i === 0 ? TURN : LIFT })),
-            { duration: MS, fill: 'forwards' },
-          ).finished.then(done, done);
+      if (reduced() || !card.isConnected) return (closing = Promise.resolve(done()));
+      if (leaving) {
+        // the page it opened is coming up under it: it lets go
+        const gone = [{ opacity: 1 }, { opacity: 0 }];
+        dim.animate(gone, { duration: 180, fill: 'forwards' });
+        return (closing = box.animate(gone, { duration: 180, fill: 'forwards' }).finished.then(done, done));
+      }
+      box.classList.remove('out');
+      dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HOME_MS, fill: 'forwards' });
+      // back the way it came, to where its slot is now: turned back first, then settling into the slot
+      const [slotted, lifted, open] = frames(slot(card), to) as [Keyframe, Keyframe, Keyframe];
+      closing = box
+        .animate([{ ...open, offset: 0, easing: TURN }, { ...lifted, offset: 0.7, easing: LIFT }, { transform: slotted.transform!, offset: 1 }], { duration: HOME_MS, fill: 'forwards' })
+        .finished.then(done, done);
       return closing;
     },
   };

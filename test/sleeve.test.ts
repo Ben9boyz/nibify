@@ -377,3 +377,26 @@ describe("an artist's photo as the page scrolls", () => {
     await waitFor(() => expect(main.dataset.nibOwn).toBeUndefined());
   });
 });
+
+describe("on from the sleeve to an artist's discography (compact's right-click)", () => {
+  it("lets the 2D view's copy go at once: it isn't the way home", () => {
+    document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"><div class="acc-card" data-uri="spotify:album:a"></div></div></div></div>';
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    const stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    expect(document.querySelector('.nib-home-under')).not.toBeNull();
+    spotify.navigate('/accueil/discographie/sea');
+    expect(document.querySelector('.nib-home-under')).toBeNull();
+    expect(document.body.classList.contains('nib-sleeve')).toBe(false);
+    stop();
+  });
+});
+
+it("the colours of an open drop-down and of nibify's sleeve stay on as the pages are looked at again", async () => {
+  document.body.innerHTML = '<div class="Root__main-view"></div><div class="nib-drop" data-nib-page="dark"></div><div class="nib-pull" data-nib-page="dark"></div><div id="old" data-nib-page="dark"></div>';
+  const stop = startSleeve(createFakeSpotify({ start: '/accueil' }), { everyMs: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(document.querySelector<HTMLElement>('#old')!.dataset.nibPage).toBeUndefined();
+  expect(document.querySelectorAll('[data-nib-page]').length).toBe(2);
+  stop();
+});

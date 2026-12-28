@@ -1,17 +1,19 @@
 <!--
-  #9: the iTunes drop-down, opened under an album or playlist card in the 2D view (src/twod/drop.ts places it).
-  A playlist's songs each say their artist; a long list (a playlist can hold hundreds) reads row by row, so it
-  scrolls in order, inside the box. iTunes 11's
-  album view in nibify's room: the album's sleeve on the left with its record peeking out (turning while this album
-  plays), its songs flowing in columns on the right, by disc for a double album (lib/byDisc.ts, ported), the playing
-  one marked. Play album, play from a song, open the album's page, ×. A notch points up at the card it came from.
+  #9: the iTunes drop-down, opened under an album or playlist card in the 2D view (src/twod/drop.ts places it), and the
+  back of nibify's own sleeve (src/twod/pull.ts, variant 'sleeve'). In its cover's own colours: the sleeve large on the
+  left with its record peeking out (turning while it plays), its cover, blurred, behind it, and its songs on the right:
+  an album's in columns by disc (lib/byDisc.ts, ported), a playlist's in Spotify's own columns. The playing song shows
+  how far it is. An artist's name opens their discography (lib/discography.ts); a song's and an album's their pages.
+  Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
+  import { discographyOf, openDiscography, warmDiscography } from '../lib/discography';
   import { addedWhen, clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, type PlayCounts } from '../lib/plays';
+  import { readRecord } from '../lib/records';
   import { spotifyMenu } from '../lib/menu';
   import { flyTo } from '../lib/fly';
   import { pageOf } from '../lib/uri';
@@ -24,6 +26,7 @@
     uri,
     shown = { name: '', coverUrl: null },
     onclose,
+    onfill,
     onready,
     variant = 'drop',
   }: {
@@ -31,7 +34,10 @@
     uri: string;
     /** the card's own name and picture, until (or where) Spotify says better */
     shown?: { name: string; coverUrl: string | null };
-    onclose: () => void;
+    /** `leaving`: a page was opened from it, so there's nothing to go back to */
+    onclose: (leaving?: boolean) => void;
+    /** just before its songs are put in, and once they are */
+    onfill?: () => void;
     onready?: () => void;
     /** 'sleeve': the back of a record turned over (src/twod/pull.ts), filling its box, no notch */
     variant?: 'drop' | 'sleeve';
@@ -41,6 +47,12 @@
   const what = $derived(isList ? 'playlist' : 'album');
   /** past this many songs, the list reads row by row (it will scroll) */
   const LONG = 40;
+  /** a playlist's songs put in at first (more than fit), then this many at a time once it's open */
+  const FIRST = 40;
+  const MORE = 20;
+  const SETTLED_MS = 700;
+  /** the rows that come in one after another */
+  const RISING = 14;
 
   // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
   const player = createPlayer(spotify, 700);
@@ -48,11 +60,13 @@
 
   let album = $state.raw<Album | null>(null);
   let failed = $state(false);
+  let count = $state(FIRST);
   $effect(() => {
     let current = true;
-    (uri.startsWith('spotify:playlist:') ? spotify.playlist(uri) : spotify.album(uri)).then(
+    readRecord(spotify, uri).then(
       (a) => {
         if (!current) return;
+        onfill?.();
         album = a;
         void tick().then(() => onready?.());
       },
@@ -61,6 +75,18 @@
     return () => {
       current = false;
     };
+  });
+  // the rest of a long playlist, once it has opened, a little at a time so nothing stutters
+  $effect(() => {
+    const all = isList ? (album?.songs.length ?? 0) : 0;
+    if (all <= FIRST) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const more = () => {
+      count += MORE;
+      if (count < all) timer = setTimeout(more, 30);
+    };
+    timer = setTimeout(more, SETTLED_MS);
+    return () => clearTimeout(timer);
   });
 
   const discs = $derived(album ? byDisc(album.songs) : []);
@@ -84,6 +110,11 @@
   const headed = $derived(discHeadings(discs));
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
   const playingSong = $derived(player.now.track?.uri ?? null);
+  /** the record itself is what plays (not a song of it from somewhere else): the button then pauses it */
+  const playsThis = $derived(player.now.contextUri === uri);
+  const going = $derived(playsThis && !player.now.paused);
+  /** how far the playing song is, 0–1 */
+  const far = $derived(player.now.track?.durationMs ? Math.min(1, player.now.positionMs / player.now.track.durationMs) : 0);
   const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
@@ -93,14 +124,15 @@
   const featured = (song: { artists: { name: string; uri: string }[] }) =>
     album && song.artists.map((a) => a.uri).join() !== album.artists.map((a) => a.uri).join() ? song.artists : null;
 
-  // like Spotify's lists: names open their pages, a right-click opens Spotify's own menu for what's under it
+  // names open their pages (an artist's, the discography), a right-click opens Spotify's own menu for what's under it
+  const hrefOf = (uri: string) => discographyOf(uri) ?? pageOf(uri);
   function go(e: MouseEvent, uri: string): void {
     e.preventDefault();
     e.stopPropagation();
-    if (!pageOf(uri)) return;
-    // the name flies to its place on Spotify's page (lib/fly.ts), then the drop-down goes
-    void flyTo(spotify, uri, e.currentTarget as Element);
-    onclose();
+    if (!hrefOf(uri)) return;
+    // (a song's or an album's name flies to its place on Spotify's page: lib/fly.ts)
+    if (!openDiscography(spotify, uri)) void flyTo(spotify, uri, e.currentTarget as Element);
+    onclose(true);
   }
   const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
   function rowKey(e: KeyboardEvent, uri: string): void {
@@ -109,35 +141,44 @@
     play(uri);
   }
   const play = (from?: string) => void spotify.playAlbum(uri, from).then(player.refresh, () => {});
+  const toggle = () => {
+    if (!playsThis) return play();
+    spotify.togglePlay();
+    player.refresh();
+  };
   const openPage = () => {
     const page = pageOf(uri);
     if (page) spotify.navigate(page);
-    onclose();
+    onclose(true);
   };
 </script>
 
-{#snippet link(uri: string, text: string)}<a class="lnk" href={pageOf(uri) ?? undefined} onclick={(e) => go(e, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
+{#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} onpointerenter={() => warmDiscography(uri)} onfocus={() => warmDiscography(uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
+{#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <section class="drop" class:sleeve={variant === 'sleeve'} aria-label={name ? `${name}, its songs` : what}>
-  <button class="x" type="button" onclick={onclose} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
+  <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   <div class="slv">
     <Sleeve image={cover} title={name} record spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
   </div>
-  <div class="body">
+  <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
+  <header oncontextmenu={menu(uri)}>
+    <h3>{name}</h3>
     {#if album}
-      <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
-      <header oncontextmenu={menu(uri)}>
-        <h3>{name}</h3>
-        <p class="by">{#if album.artists.length}{isList ? 'By ' : ''}{@render artistLinks(album.artists)} · {/if}{album.songs.length} songs · {length(total)}</p>
-        <div class="acts">
-          <button class="pri" type="button" onclick={() => play()}><Icon name="play" size={14} /> Play {what}</button>
-          <button class="ghost" type="button" onclick={openPage}>Open {what} page</button>
-        </div>
-      </header>
+      {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
+      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} · {length(total)}</p>
+    {/if}
+    <div class="acts">
+      <button class="pri" type="button" onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
+      <button class="ghost" type="button" onclick={openPage}>Open {what} page</button>
+    </div>
+  </header>
+  <div class="body" style:--far={far}>
+    {#if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" class:long={album.songs.length > LONG} class:dated class:counted role="table" aria-label="{name}, its songs">
+        <div class="songs table" class:dated class:counted role="table" aria-label="{name}, its songs">
           <div class="th" role="row">
             <span class="n" role="columnheader">#</span>
             <span role="columnheader">Title</span>
@@ -146,13 +187,14 @@
             {#if counted}<span class="pl" role="columnheader">Plays</span>{/if}
             <span class="d" role="columnheader" aria-label="Duration" title="Duration"><Icon name="clock" size={15} /></span>
           </div>
-          <ol class="rows">
-            {#each album.songs as song, i (i)}
-              <li>
+          <!-- (as tall as all its songs from the start, so the scrollbar doesn't shift as they're put in) -->
+          <ol class="rows" style:min-height="{album.songs.length * 56}px">
+            {#each album.songs.slice(0, count) as song, i (i)}
+              <li class:rise={i < RISING} style:--i={i < RISING ? i : undefined}>
                 <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
-                  <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
+                  {@render number(song)}
                   <span class="tt">
-                    {#if song.coverUrl}<img src={song.coverUrl} alt="" loading="lazy" />{:else}<span class="ph" aria-hidden="true"></span>{/if}
+                    {#if song.coverUrl}<img src={song.coverUrl} alt="" loading="lazy" decoding="async" />{:else}<span class="ph" aria-hidden="true"></span>{/if}
                     <span class="t"><span class="nm">{@render link(song.uri, song.name)}</span><small class="a">{@render artistLinks(song.artists)}</small></span>
                   </span>
                   <span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>
@@ -169,10 +211,10 @@
           {#each discs as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
-              {#each disc.tracks as song (song.uri)}
-                <li>
+              {#each disc.tracks as song, i (song.uri)}
+                <li class:rise={i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
-                    <span class="n">{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>
+                    {@render number(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{clock(song.durationMs)}</span>
                   </div>
@@ -183,30 +225,47 @@
         </div>
       {/if}
     {:else if failed}
-      <p class="calm">Couldn't read this {what} just now. <button class="ghost" type="button" onclick={openPage}>Open its page</button></p>
+      <p class="calm">Couldn't read this {what} just now.</p>
     {:else}
-      <p class="calm">Taking the record out…</p>
+      <!-- (where the songs will be, while Spotify is asked) -->
+      <div class="wait" role="status" aria-label="Taking the record out…">
+        {#each { length: 8 } as _, i (i)}<span class="bar" style:--i={i} style:width="{88 - ((i * 23) % 37)}%"></span>{/each}
+      </div>
     {/if}
   </div>
 </section>
 
 <style>
   .drop {
+    /* its own cover, blurred (lib/room.svelte.ts gives it, already blurred, so it costs nothing to draw), under the
+       panel's colour: seen round the sleeve, gone where the songs are read */
+    --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 55%, transparent) 0, color-mix(in srgb, var(--nib-panel) 78%, transparent) 180px, var(--nib-panel) 330px);
     position: relative;
     display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: 28px;
-    margin: 14px 2px 18px;
-    padding: 24px 28px 22px 24px;
-    border-radius: 14px;
-    background: var(--nib-panel);
+    grid-template: 'slv head' auto 'slv songs' minmax(0, 1fr) / 252px minmax(0, 1fr);
+    column-gap: 72px;
+    /* no taller than the view (src/twod/drop.ts works it out; less the margins): the songs shrink to fit and scroll
+       inside, with their own scrollbar */
+    max-height: calc(var(--nib-drop-max, 100000px) - 40px);
+    margin: 18px 2px 22px;
+    padding: 30px 32px 26px 30px;
+    border-radius: 20px;
+    background:
+      var(--wall),
+      var(--nib-page-cover, none) center / cover no-repeat,
+      var(--nib-panel);
     color: var(--nib-ink);
     box-shadow:
       inset 0 0 0 1px var(--nib-line),
-      0 24px 50px -24px color-mix(in srgb, var(--nib-shade) 70%, transparent);
+      0 34px 60px -30px color-mix(in srgb, var(--nib-shade) 85%, transparent);
     font: 14px/1.45 'Manrope', system-ui, sans-serif;
-    animation: unfold 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    text-align: left;
+    animation: unfold 380ms cubic-bezier(0.16, 1, 0.3, 1);
     transform-origin: var(--nib-notch, 50%) top;
+    box-sizing: border-box;
+  }
+  .drop *,
+  .drop *::before {
     box-sizing: border-box;
   }
   /* the notch, pointing up at the card */
@@ -220,20 +279,33 @@
     background: var(--nib-panel);
     box-shadow: inset 1px 1px 0 var(--nib-line);
     transform: rotate(45deg);
+    /* (only the half that stands out of the box) */
+    clip-path: polygon(0 0, 100% 0, 0 100%);
     border-radius: 3px 0 0 0;
   }
   @keyframes unfold {
     from {
       opacity: 0;
-      transform: scaleY(0.92) translateY(-6px);
+      transform: translateY(-18px) scale(0.975);
+    }
+    /* (solid early on, so the covers sliding away under it don't show through) */
+    30% {
+      opacity: 1;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
     }
   }
   .x {
     position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 32px;
-    height: 32px;
+    top: 16px;
+    right: 16px;
+    z-index: 2;
+    width: 36px;
+    height: 36px;
     border-radius: 50%;
     border: 0;
     background: var(--nib-glass);
@@ -241,56 +313,78 @@
     display: grid;
     place-items: center;
     cursor: pointer;
+    transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .x:hover {
     background: var(--nib-glass2);
+    transform: rotate(90deg);
   }
   .slv {
-    width: 150px;
+    grid-area: slv;
     align-self: start;
-    --out: 0.22;
+    --out: 0.2;
   }
   .drop:hover .slv {
-    --out: 0.3;
-  }
-  /* no taller than the view (src/twod/drop.ts works it out; less the margins and padding): the song list shrinks
-     to fit and scrolls inside, with its own scrollbar */
-  .body {
-    min-width: 0;
-    min-height: 0;
-    max-height: calc(var(--nib-drop-max, 100000px) - 32px - 46px);
-    display: flex;
-    flex-direction: column;
+    --out: 0.25;
   }
   header {
-    flex: none;
-    margin-bottom: 14px;
-    padding-right: 36px;
+    grid-area: head;
+    min-width: 0;
+    margin-bottom: 20px;
+    padding-right: 48px;
   }
   h3 {
     margin: 0;
-    font: 500 26px/1.1 'Fraunces', serif;
+    font: 500 clamp(28px, 3.2vw, 46px) / 1.05 'Fraunces', serif;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    /* (a very long name: three lines at most) */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    padding-bottom: 0.12em;
   }
   .by {
-    margin: 4px 0 12px;
+    margin: 6px 0 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .meta {
+    margin: 4px 0 0;
     color: var(--nib-muted);
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
   .acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
+    margin-top: 18px;
   }
-  .acts button,
-  .calm button {
+  .acts button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    min-height: 42px;
     border: 0;
     border-radius: 999px;
-    padding: 8px 16px;
-    font: 700 13px 'Manrope', sans-serif;
+    padding: 0 20px;
+    font: 700 14px 'Manrope', sans-serif;
     cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .acts button:hover {
+    transform: scale(1.04);
+  }
+  .acts button:active {
+    transform: scale(0.97);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
   }
   .pri {
     background: var(--nib-brass);
@@ -303,28 +397,37 @@
   .ghost:hover {
     background: var(--nib-glass2);
   }
+  .body {
+    grid-area: songs;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
   /* the songs flow down in columns, iTunes-style; a disc never splits across a column where it can help it */
   /* (no overscroll-behavior: with nothing to scroll inside, it would swallow the wheel and the page wouldn't move) */
   .songs {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    columns: 2 260px;
-    column-gap: 28px;
-    column-rule: 1px solid var(--nib-line);
+    columns: 2 300px;
+    column-gap: 32px;
   }
   /* a long list reads row by row (left to right, then down), so scrolling keeps its order */
   .songs.long {
     columns: auto;
-    column-rule: none;
   }
   .songs.long .disc {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    column-gap: 28px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    column-gap: 32px;
   }
   .songs.long .dh {
     grid-column: 1 / -1;
+  }
+  .rise {
+    animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(60ms + var(--i) * 22ms);
   }
   .disc {
     margin: 0 0 10px;
@@ -334,25 +437,28 @@
   .dh {
     break-after: avoid;
     margin: 2px 0 4px;
-    padding: 0 8px;
-    font: italic 400 14px 'Fraunces', serif;
+    padding: 0 12px;
+    font: italic 400 15px 'Fraunces', serif;
     color: var(--nib-brass);
   }
   .song {
+    position: relative;
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 6px;
+    align-items: center;
+    gap: 12px;
     width: 100%;
-    padding: 5px 8px;
+    min-height: 40px;
+    padding: 4px 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 10px;
     background: none;
     color: var(--nib-ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
     break-inside: avoid;
+    overflow: hidden;
   }
   /* names that open their pages: plain until pointed at, underlined then, as Spotify's */
   .lnk {
@@ -360,8 +466,13 @@
     text-decoration: none;
     cursor: pointer;
   }
-  .lnk:hover {
+  .lnk:hover,
+  .lnk:focus-visible {
     text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  .by .lnk:hover {
+    color: var(--nib-brass);
   }
   .song:focus-visible {
     outline: 2px solid var(--nib-brass);
@@ -371,15 +482,41 @@
     background: var(--nib-glass);
   }
   .song[aria-current='true'] {
-    background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
+    background: color-mix(in srgb, var(--nib-brass) 12%, transparent);
     color: var(--nib-brass);
     font-weight: 700;
   }
+  /* how far the playing song is, along its row's foot */
+  .song[aria-current='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: var(--nib-brass);
+    transform: scaleX(var(--far, 0));
+    transform-origin: 0 50%;
+    transition: transform 700ms linear;
+  }
   .n {
+    position: relative;
+    text-align: right;
     color: var(--nib-muted);
     font-variant-numeric: tabular-nums;
-    text-align: right;
-    padding-right: 4px;
+  }
+  /* the number gives way to ▶ */
+  .song:is(:hover, :focus-visible) .n:not(.on) {
+    color: transparent;
+  }
+  .song:is(:hover, :focus-visible) .n:not(.on)::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    width: 11px;
+    height: 13px;
+    translate: 0 -50%;
+    background: var(--nib-ink);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
   .t {
     white-space: nowrap;
@@ -395,14 +532,13 @@
   }
   .d {
     color: var(--nib-muted);
-    font-size: 12px;
+    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
   }
   /* a playlist, as Spotify lays one out: a row of headings that stays put, then one song to a row in columns.
      Narrow, Album and Date added step aside. */
   .songs.table {
     columns: auto;
-    column-rule: none;
     container-type: inline-size;
     --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 56px;
   }
@@ -434,7 +570,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    padding: 6px 12px 8px;
+    padding: 6px 12px 10px;
     margin-bottom: 6px;
     background: var(--nib-panel);
     border-bottom: 1px solid var(--nib-line);
@@ -450,21 +586,27 @@
     padding: 0;
     list-style: none;
   }
+  /* (only the songs in sight are laid out and drawn; the rest keep their place) */
+  .rows li:not(.rise) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
+  }
   .table .song {
-    padding: 6px 12px;
+    height: 56px;
+    padding: 0 12px;
   }
   .tt {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
   }
   .tt img,
   .tt .ph {
     flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: 4px;
+    width: 42px;
+    height: 42px;
+    border-radius: 6px;
     object-fit: cover;
     background: var(--nib-glass2);
   }
@@ -476,6 +618,9 @@
   .nm {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .table .nm {
+    font-weight: 600;
   }
   .table .a {
     margin: 0;
@@ -515,7 +660,7 @@
     display: inline-flex;
     align-items: flex-end;
     gap: 2px;
-    height: 11px;
+    height: 12px;
   }
   .eq i {
     width: 3px;
@@ -542,41 +687,82 @@
     color: var(--nib-muted);
     font: italic 400 15px 'Fraunces', serif;
   }
-  /* the back of a record pulled out: the whole box, the songs scrolling inside */
+  .wait {
+    display: grid;
+    align-content: start;
+    gap: 22px;
+    padding: 12px;
+  }
+  .bar {
+    height: 14px;
+    border-radius: 7px;
+    background: var(--nib-glass2);
+    animation: breathe 0.9s ease-in-out infinite alternate;
+    animation-delay: calc(var(--i) * 90ms);
+  }
+  @keyframes breathe {
+    to {
+      opacity: 0.35;
+    }
+  }
+  /* the back of a record pulled out: the whole box, the sleeve and its name down the left, the songs the height of
+     it on the right */
   .drop.sleeve {
-    grid-template-columns: 240px minmax(0, 1fr);
+    --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 48%, transparent) 0, color-mix(in srgb, var(--nib-panel) 76%, transparent) 22%, var(--nib-panel) 36%);
+    grid-template: 'slv songs' auto 'head songs' minmax(0, 1fr) / minmax(260px, 30%) minmax(0, 1fr);
+    column-gap: clamp(48px, 6%, 96px);
     height: 100%;
+    max-height: none;
     margin: 0;
-    grid-template-rows: minmax(0, 1fr);
-    padding: 32px 36px 28px 32px;
+    padding: 48px 40px 32px 48px;
+    border-radius: inherit;
     animation: none;
     box-shadow: inset 0 0 0 1px var(--nib-line);
   }
   .drop.sleeve::before {
     display: none;
   }
+  .drop.sleeve header {
+    margin: 32px 0 0;
+    padding: 0;
+    overflow-y: auto;
+  }
   .drop.sleeve .body {
-    max-height: none;
-    height: 100%;
+    padding-top: 12px;
   }
   .drop.sleeve .slv {
-    width: min(220px, 100%);
+    /* (never so tall that its name has no room under it) */
+    width: min(88%, 42vh);
   }
-  .drop.sleeve h3 {
-    font-size: 34px;
+  /* an album's songs in one column here: there's the height for them */
+  .drop.sleeve .songs:not(.table, .long) {
+    columns: auto;
   }
-  @media (max-width: 640px) {
+  .drop.sleeve .songs:not(.table) .song {
+    min-height: 48px;
+    font-size: 15px;
+  }
+  @media (max-width: 900px) {
     .drop {
-      grid-template-columns: 1fr;
+      grid-template-columns: 150px minmax(0, 1fr);
+      column-gap: 40px;
     }
-    .slv {
-      width: 120px;
+    .drop.sleeve {
+      grid-template-columns: 200px minmax(0, 1fr);
+      padding: 28px 24px;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .drop,
+    .rise,
+    .bar,
     .eq i {
       animation: none;
+    }
+    .x,
+    .acts button,
+    .song[aria-current='true']::after {
+      transition: none;
     }
   }
 </style>

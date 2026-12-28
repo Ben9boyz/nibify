@@ -13,6 +13,9 @@ import { timed } from './lag';
 
 const ENTITY = "[data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container";
 
+/** the parts of Spotify's window that are never in its main view, nor hold it */
+const BESIDE = '.Root__right-sidebar, .Root__now-playing-bar, .Root__nav-bar, .Root__top-bar, #nibify-sidebar, #nibify-full, #nibify-settings';
+
 const mark = (el: Element, name: string, on: boolean) => {
   if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
 };
@@ -45,7 +48,10 @@ export function startMarks(): Unsubscribe {
       refreshMarks();
     });
   };
-  const watch = new MutationObserver(soon);
+  // (what changes beside the main view, the time and the words ticking on, marks nothing)
+  const watch = new MutationObserver((changes) => {
+    if (!frame && changes.some((c) => !(c.target as Element).closest?.(BESIDE))) soon();
+  });
   watch.observe(document.body, { childList: true, subtree: true });
   classes = new MutationObserver(soon);
   refreshMarks();

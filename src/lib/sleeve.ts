@@ -130,7 +130,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     const image = uri && !room ? headerImage() : null;
     if (uri && image) void warmPage(uri, image).then((r) => r && paintPage());
     const targets = room && page ? [page, ...main!.querySelectorAll<HTMLElement>('.nib-topbar')] : [];
-    for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still')) paintOwn(el, null);
+    for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-page-still, .nib-drop, .nib-pull')) paintOwn(el, null);
     if (room) for (const el of targets) if (el.dataset.nibPage !== room.scheme || el.style.getPropertyValue('--nib-room') !== room.vars['--nib-room']) paintOwn(el, room);
      // (its blurred cover marked on the main view at once, for the top bar over it: marks.ts)
     refreshMarks();
@@ -166,6 +166,8 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   });
   drawn.observe(document.body, { childList: true, subtree: true });
   const dressTimer = setInterval(() => {
+    // (nobody's looking: it's all looked at again within a moment of coming back)
+    if (document.hidden) return;
     // (the open page's name, for the arrow on the page after it)
     const here = trail.at(-1);
     if (here && here.path === spotify.location()) {
@@ -178,7 +180,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   }, everyMs);
 
   // the 2D view underneath: a still copy, kept first in Spotify's main view while the sleeve floats over it
-  let under: { host: HTMLElement; match: () => void; keep: Unsubscribe; watch: MutationObserver; hold: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
+  let under: { from: string; host: HTMLElement; match: () => void; keep: Unsubscribe; watch: MutationObserver; hold: MutationObserver; late: ReturnType<typeof setTimeout> } | null = null;
   const dropUnder = () => {
     if (!under) return;
     under.keep();
@@ -234,7 +236,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     const cap = setTimeout(go, 4000);
     check();
   };
-  const takeUnder = (copied: ReturnType<typeof homeUnder>) => {
+  const takeUnder = (copied: ReturnType<typeof homeUnder>, from: string) => {
     if (!copied) return;
     const { host, align, match } = copied;
     // (at the end, never moved again: its stacking puts it under the sleeve, and a move would draw it afresh)
@@ -259,10 +261,18 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     dim();
     // and held there: as Spotify swaps its page in, the room's look for its pages changes what the copy inherits too
     // (the type), which would nudge it; lined up again in the same moment, before anything is drawn
-    const hold = new MutationObserver(align);
+    // (once a frame, before it's drawn: Spotify changes its page many times in one, and each look has the browser lay
+    // the whole window out)
+    let holding = 0;
+    const hold = new MutationObserver(() => {
+      holding ||= requestAnimationFrame(() => {
+        holding = 0;
+        align();
+      });
+    });
     const main = document.querySelector('.Root__main-view');
     if (main) hold.observe(main, { childList: true, subtree: true });
-    under = { host, match, keep, watch, hold, late };
+    under = { from, host, match, keep, watch, hold, late };
   };
 
   let keep: Unsubscribe | null = null;
@@ -291,9 +301,10 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     document.body.classList.toggle('nib-sleeve', on);
     if (on) markSleeveParts();
     else unmarkSleeveParts();
-    if (!on && path.startsWith(VIEW_PATHS['2d'])) leaveUnder();
+    // (back to the page it's a copy of; on to another of the 2D view's, an artist's discography, it just goes)
+    if (!on && under?.from === path) leaveUnder();
     else if (!on || copied) dropUnder();
-    takeUnder(copied);
+    takeUnder(copied, was);
     if (on && !keep) keep = keepInside(x, () => document.querySelector('.Root__main-view'), { everyMs });
     if (on && !keepBack) keepBack = keepInside(backBtn, () => document.querySelector('.Root__main-view'), { everyMs });
     if (!on && keep) {

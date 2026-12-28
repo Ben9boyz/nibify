@@ -4,11 +4,16 @@
 // (`grid-row`) and every column, so the rows after it flow down around it. The row is worked out from the grid's
 // live column count, again whenever the window or the grid changes size. In a small window the page scrolls so the
 // drop-down shows, as tall as the view at most (its songs then scroll inside it), and scrolls back when it closes.
+// The covers under it slide out of its way and back (slide.ts). Its songs and its cover's colours are read ahead while
+// the card is pointed at, so they're there when it opens.
 import { mount, unmount } from 'svelte';
 import AlbumDrop from '../parts/AlbumDrop.svelte';
 import { albumOpensNow } from '../lib/settings.svelte';
 import { flyTo } from '../lib/fly';
 import { pageOf } from '../lib/uri';
+import { readRecord } from '../lib/records';
+import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+import { slider } from './slide';
 import { pullOut, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
@@ -55,6 +60,8 @@ export function columnsOf(grid: HTMLElement): number {
 
 const GAP = 16;
 const MIN_HEIGHT = 240;
+/** pointed at this long, a card's record is read ahead */
+const DWELL_MS = 90;
 
 /** In a small window: how far to scroll the page so the drop-down shows (0: it already does), and how tall it may be
  *  (the whole view, less a gap at each end; then its songs scroll inside it). `drop` and `view` are on screen. */
@@ -114,12 +121,13 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
   /** an album turned over into nibify's own sleeve instead (Tune the room → Album opens → Nibify's sleeve) */
   let pulled: Pulled | null = null;
-  const putBack = () => {
+  const putBack = (leaving = false) => {
     const p = pulled;
     if (!p) return;
     pulled = null;
-    void p.close().then(() => p.card.isConnected && p.card.focus({ preventScroll: true }));
+    void p.close(leaving).then(() => !leaving && p.card.isConnected && p.card.focus({ preventScroll: true }));
   };
+  const slide = slider(() => (open ? open.host : null));
   const place = () => {
     if (!open) return;
     const { card, grid, host } = open;
@@ -148,13 +156,16 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
 
   function close(focus = true, scrollBack = true): void {
     if (!open) return;
-    const { app, host, card, sized, moved, scroller, was } = open;
+    const { app, host, card, grid, sized, moved, scroller, was } = open;
+    // (only when it's this drop-down closing for good: another opening slides them once, itself)
+    const settle = focus ? slide(grid) : null;
     open = null;
     sized?.disconnect();
     moved.disconnect();
     void unmount(app);
     host.remove();
     card.removeAttribute('aria-expanded');
+    settle?.();
     if (focus && card.isConnected) card.focus({ preventScroll: true });
     if (scrollBack) scrollTo(scroller, was);
   }
@@ -182,10 +193,11 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
       return;
     }
     const same = open?.uri === uri;
+    const before = !same && card.parentElement ? slide(card.parentElement) : null;
     // (another album swaps it: the page goes back where it was when the first one opened)
     const was = open?.was;
-    close(false, same);
-    if (same) return card.focus({ preventScroll: true });
+    close(same, same);
+    if (same) return;
     const grid = card.parentElement;
     if (!grid) return;
     const host = document.createElement('div');
@@ -194,7 +206,27 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     const scroller = scrollerOf(grid);
     // (the card's own name and picture, for a playlist Spotify says little about)
     const shown = shownOf(card);
-    const app = mount(AlbumDrop, { target: host, props: { spotify, uri, shown, onclose: () => close(), onready: () => requestAnimationFrame(fit) } });
+    // in its own cover's colours
+    const dress = () => host.isConnected && paintOwn(host, pageRoomNow(uri));
+    dress();
+    if (shown.coverUrl) void warmPage(uri, shown.coverUrl).then(dress);
+    // (songs that are there at once are part of the opening: the covers slide once, just before it's first drawn)
+    let opening = true;
+    let settle: (() => void) | null = null;
+    const app = mount(AlbumDrop, {
+      target: host,
+      props: {
+        spotify,
+        uri,
+        shown,
+        onclose: (leaving) => close(!leaving, !leaving),
+        onfill: () => (settle = opening ? null : slide(grid)),
+        onready: () => {
+          settle?.();
+          if (!opening) requestAnimationFrame(fit);
+        },
+      },
+    });
     const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
     sized?.observe(grid);
     // (React may redraw the grid: a card that's gone takes its drop-down with it)
@@ -203,7 +235,12 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     open = { uri, card, grid, host, app, sized, moved, scroller, was: was ?? scroller.scrollTop, base: scroller.scrollTop };
     card.setAttribute('aria-expanded', 'true');
     place();
-    requestAnimationFrame(fit);
+    requestAnimationFrame(() => {
+      opening = false;
+      if (open?.host !== host) return;
+      before?.();
+      fit();
+    });
   }
 
   const cardOf = (e: Event): HTMLElement | null => {
@@ -242,6 +279,25 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     toggle(card);
   };
 
+  // a card pointed at for a moment: its songs and its colours, read ahead
+  let dwell: ReturnType<typeof setTimeout> | undefined;
+  const onOver = (e: PointerEvent) => {
+    const card = (e.target as Element | null)?.closest?.<HTMLElement>(ALBUM_CARD);
+    if (!card || (e.relatedTarget instanceof Node && card.contains(e.relatedTarget))) return;
+    clearTimeout(dwell);
+    dwell = setTimeout(() => {
+      const opens = albumOpensNow();
+      const { uri } = card.dataset;
+      if (!uri || !card.isConnected || (opens !== 'drop' && opens !== 'sleeve')) return;
+      readRecord(spotify, uri).catch(() => {});
+      const { coverUrl } = shownOf(card);
+      if (coverUrl) void warmPage(uri, coverUrl);
+    }, DWELL_MS);
+  };
+  const onOut = () => clearTimeout(dwell);
+
+  document.addEventListener('pointerover', onOver, { passive: true });
+  document.addEventListener('pointerout', onOut, { passive: true });
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('keydown', onEsc);
@@ -250,6 +306,9 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     close(false);
     void pulled?.close();
     pulled = null;
+    clearTimeout(dwell);
+    document.removeEventListener('pointerover', onOver);
+    document.removeEventListener('pointerout', onOut);
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keydown', onEsc);

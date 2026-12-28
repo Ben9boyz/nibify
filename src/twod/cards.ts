@@ -6,6 +6,9 @@
 import { timed } from '../lib/lag';
 
 const MAX_TILT = 2.5;
+const CARDS = '.acc-card[data-uri], .acc-tile[data-uri]';
+/** did this change put a card on the page */
+const bringsCard = (c: MutationRecord) => [...c.addedNodes].some((n) => n instanceof Element && (n.matches(CARDS) || !!n.querySelector(CARDS)));
 
 /** An album's tilt in degrees, from its uri: the same every time it's drawn, between −2.5 and 2.5. */
 export function tiltFor(uri: string): number {
@@ -26,16 +29,16 @@ export interface DressedCards {
 export function dressCards({ playing }: { playing: () => (string | null | undefined)[] }): DressedCards {
   const dress = (root: ParentNode) => {
     const now = new Set(playing().filter(Boolean));
-    for (const card of root.querySelectorAll<HTMLElement>('.acc-card[data-uri], .acc-tile[data-uri]')) {
+    for (const card of root.querySelectorAll<HTMLElement>(CARDS)) {
       const uri = card.dataset.uri!;
       if (!card.style.getPropertyValue('--nib-tilt')) card.style.setProperty('--nib-tilt', `${tiltFor(uri)}deg`);
       card.classList.toggle('nib-playing', now.has(uri));
     }
   };
-  // (Spotify's page changes all the time: once a frame at most)
+  // (Spotify's page changes all the time: only for new cards, once a frame at most)
   let queued = false;
-  const seen = new MutationObserver(() => {
-    if (queued) return;
+  const seen = new MutationObserver((changes) => {
+    if (queued || !changes.some(bringsCard)) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
@@ -45,6 +48,6 @@ export function dressCards({ playing }: { playing: () => (string | null | undefi
   seen.observe(document.body, { childList: true, subtree: true });
   dress(document);
   const stop = (() => seen.disconnect()) as DressedCards;
-  stop.refresh = timed('2D: covers', () => dress(document));
+  stop.refresh = timed('2D: covers', () => document.hidden || dress(document));
   return stop;
 }

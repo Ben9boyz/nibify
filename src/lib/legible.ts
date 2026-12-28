@@ -56,7 +56,9 @@ const HEADER_DEPTH = 900;
 const WIDE = 0.6;
 
 /** What's been looked at, and what it was then (its classes, the page's lightness): looked at again only if they change */
-const seen = new WeakMap<Element, string>();
+const seen = new WeakMap<Element, { light: boolean; cls: string | null; style: string | null }>();
+const note = (el: Element, light: boolean) => void seen.set(el, { light, cls: el.getAttribute('class'), style: el.getAttribute('style') });
+const OURS = '.nib-page-sleeve, .nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]';
 
 /**
  * One pass over Spotify's page (the `.main-view-container` in the sleeve): marks what it finds (see above), and takes
@@ -64,11 +66,16 @@ const seen = new WeakMap<Element, string>();
  * nothing has changed: each part is looked at once.
  */
 export function makeLegible(page: HTMLElement, { light }: { light: boolean }): void {
-  const key = (el: Element) => `${light}|${[...el.classList].filter((c) => !MARKS.includes(c)).join(' ')}|${el.getAttribute('style') ?? ''}`;
+  // (asked of every part of the page each time, so only what's cheap to ask: its class and style as they were left)
+  const changed = (el: Element) => {
+    const was = seen.get(el);
+    return !was || was.light !== light || was.cls !== el.getAttribute('class') || was.style !== el.getAttribute('style');
+  };
   // (a pop-up Spotify opens over the page, an artist's About, has a background of its own: frosted in nibify.css)
-  const all = [...page.querySelectorAll<HTMLElement>('*')].filter((el) => !el.closest('.nib-page-sleeve, .nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]'));
-  const fresh = all.filter((el) => seen.get(el) !== key(el));
+  const every = [...page.querySelectorAll<HTMLElement>('*')];
+  const fresh = every.filter((el) => changed(el) && !el.closest(OURS));
   if (!fresh.length) return;
+  const all = light ? every.filter((el) => !el.closest(OURS)) : every;
 
   const box = page.getBoundingClientRect();
   const scroller = page.querySelector('.main-view-container__scroll-node') ?? all.find((el) => el.scrollTop > 0) ?? null;
@@ -95,7 +102,7 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
   // neither wide near the top nor hold text)
   for (const el of fresh) {
     if (MARKS.some((m) => el.classList.contains(m))) el.classList.remove(...MARKS);
-    seen.set(el, key(el));
+    note(el, light);
   }
   // (read everything first, then mark: a mark put on between reads would have the page laid out again for each)
   const marks: [Element, string][] = [];
@@ -119,6 +126,7 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
     if (ink) marks.push([el, `nib-${ink}`]);
   }
   for (const [el, mark] of marks) el.classList.add(mark);
+  for (const [el] of marks) note(el, light);
 }
 
 /** Takes every mark off (the sleeve closing). */
