@@ -3349,6 +3349,46 @@ function nibKeep(away) {
   return { shown: seen.current, props: { ref: view, className: "nib-home-kept" + (back.current ? " nib-back" : ""), style: away ? { display: "none" } : undefined } };
 }
 
+// nibify: back from one of Spotify's own pages (an album, an artist) you stand where you were. The view is drawn anew
+// then, its covers a moment later, too late for Spotify's own scrolling. Only on the way back (the same entry in
+// Spotify's history), never over your own scrolling, and given up after a few seconds.
+const NIB_PLACE = "nibify:accueil-place";
+function useNibPlace(view, tab) {
+  const on = useRef(tab);
+  on.current = tab;
+  useEffect(() => {
+    const H = Spicetify.Platform.History;
+    let place = null;
+    const note = (e) => {
+      if (e.target?.contains?.(view.current) && view.current.offsetParent !== null && H.location.pathname === "/accueil") place = { tab: on.current, top: e.target.scrollTop, key: H.location.key };
+    };
+    document.addEventListener("scroll", note, { capture: true, passive: true });
+    let had = null;
+    try { had = JSON.parse(sessionStorage.getItem(NIB_PLACE)); sessionStorage.removeItem(NIB_PLACE); } catch {}
+    const back = had && had.tab === tab && had.top > 0 && (had.key ? had.key === H.location.key : H.action === "POP");
+    const own = ["wheel", "pointerdown", "keydown", "touchstart"];
+    let frame, held = 0;
+    const until = performance.now() + 4000;
+    const stop = () => { cancelAnimationFrame(frame); own.forEach((n) => window.removeEventListener(n, stop, { capture: true })); };
+    const put = () => {
+      let el = view.current?.parentElement;
+      while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+      if (el && el.scrollHeight - el.clientHeight >= had.top - 1) {
+        // (there for a few frames, since Spotify scrolls to the top or its own place in the first of them)
+        if (Math.abs(el.scrollTop - had.top) > 1) el.scrollTop = had.top;
+        held++;
+      }
+      if (held > 4 || performance.now() > until) stop(); else frame = requestAnimationFrame(put);
+    };
+    if (back) { own.forEach((n) => window.addEventListener(n, stop, { capture: true, passive: true })); put(); }
+    return () => {
+      stop();
+      document.removeEventListener("scroll", note, { capture: true });
+      if (place) try { sessionStorage.setItem(NIB_PLACE, JSON.stringify(place)); } catch {}
+    };
+  }, []);
+}
+
 function AccueilApp() {
   nibAsked();
   const [main, setMain] = useState(nibTabs.main);
@@ -3375,6 +3415,7 @@ function AccueilApp() {
   // nibify: the page over the 2D view, if any; the view itself is kept behind it (nibKeep)
   const statsOpen = path.startsWith("/accueil/stats");
   const kept = nibKeep(disco ? disco[1] : statsOpen ? "stats" : null);
+  useNibPlace(kept.props.ref, main + "/" + sub[main]);
   let over = null;
   if (disco) {
     over = h(React.Fragment, { key: "disco" },
