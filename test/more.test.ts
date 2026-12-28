@@ -29,6 +29,20 @@ describe('loading more as you scroll', () => {
     expect(clicked).not.toHaveBeenCalled();
   });
 
+  it('goes on to the last cover, though it stays the same button', async () => {
+    const clicked = more(0);
+    const b = document.querySelector('button')!;
+    let left = 500;
+    b.addEventListener('click', () => {
+      left -= 96;
+      if (left > 0) b.textContent = `Show more (${left} left)`;
+      else b.parentElement!.remove();
+    });
+    stop = startAutoMore({ everyMs: 5 });
+    await vi.waitFor(() => expect(document.querySelector('.acc-more')).toBeNull());
+    expect(clicked).toHaveBeenCalledTimes(6);
+  });
+
   it('presses it at most once while it waits for React', async () => {
     const clicked = more(0);
     stop = startAutoMore({ everyMs: 5 });

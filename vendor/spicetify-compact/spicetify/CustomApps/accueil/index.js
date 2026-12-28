@@ -1257,8 +1257,10 @@ function Card({ card }) {
     card.sub && h("div", { className: "acc-sub" }, card.sub)));
 }
 
+// nibify: (a card is drawn anew only when it changes: a grid that grows had every one drawn again)
+const CardKept = React.memo(Card);
 function Grid({ items }) {
-  return h("div", { className: "acc-grid" }, items.map((c) => h(Card, { key: c.uri, card: c })));
+  return h("div", { className: "acc-grid" }, items.map((c) => h(CardKept, { key: c.uri, card: c })));
 }
 
 function Section({ title, items, limit }) {
@@ -2083,6 +2085,9 @@ function MyAlbums() {
         : !shown.length ? h("div", { className: "acc-empty" }, tr(!sorted.length ? "Aucun album enregistré. Aime un album pour le retrouver ici." : axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici."))
         : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums" })));
 }
+
+// nibify: a tab picked anew starts at the top, so with its first covers only (hundreds were drawn again at once)
+const nibShort = (list) => { try { sessionStorage.removeItem("nibify:accueil-more:" + list); } catch {} };
 
 function SectionlessGrid({ items, list }) {
   // nibify: how many are shown ("Show more" pressed), kept while Spotify runs, so the cover you opened is there again
@@ -3411,7 +3416,7 @@ function AccueilApp() {
       h(PinnedHeroes, { main })),
     h("nav", { className: "acc-subnav is-tabs" },
       // « Plus tard » n'apparaît que si la liste contient quelque chose (ou si on est dessus).
-      tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : ""), onClick: () => setSub({ ...sub, [main]: t.id }) },
+      tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : ""), onClick: () => { if (t.id !== tab.id) nibShort(t.id); setSub({ ...sub, [main]: t.id }); } },
         t.label, t.id === "later" && later.length > 0 && h("span", { className: "acc-chip-n" }, later.length))),
       h("span", { className: "acc-subnav-end" },
         h("button", { className: "acc-icon-btn", title: tr("Stats"), "aria-label": tr("Stats"), onClick: () => Spicetify.Platform.History.push("/accueil/stats") }, h(ChartIcon)),
