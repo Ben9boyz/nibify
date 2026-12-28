@@ -50,6 +50,21 @@ export function countPlays(records: { u?: string; s?: boolean }[], before?: Play
   return n;
 }
 
+/** How often you played these songs in all, and the one you played most (its name; none when no one song leads). A song
+ *  in there twice counts once. */
+export function playsOf(songs: readonly { uri: string; name: string }[], plays: PlayCounts): { all: number; most: string | null; times: number } {
+  let all = 0;
+  let times = 0;
+  let most: string | null = null;
+  for (const [uri, name] of new Map(songs.map((s) => [s.uri, s.name]))) {
+    const n = plays.get(uri) ?? 0;
+    all += n;
+    if (n > times) [times, most] = [n, name];
+    else if (n === times) most = null;
+  }
+  return { all, most, times };
+}
+
 export function playCounts(): Promise<PlayCounts> {
   return (counted ??= source().then((all) => countPlays(all), () => new Map()));
 }

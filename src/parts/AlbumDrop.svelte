@@ -16,7 +16,7 @@
   import { discographyOf, warmDiscography } from '../lib/discography';
   import { addedWhen, clock, lengthOf } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
-  import { playCounts, type PlayCounts } from '../lib/plays';
+  import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
   import { tryTo } from '../lib/say';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
@@ -154,7 +154,8 @@
   /** the opening is over: rows put in later just are there */
   let settled = $state(false);
   let dragging = false;
-  // your plays of each song (the 2D view's play log); a playlist you've played from gets the Plays column
+  // your plays of each song (the 2D view's play log): in all under the name, and a playlist you've played from gets the
+  // Plays column
   let plays = $state.raw<PlayCounts>(new Map());
   // ── by a column: its heading is pressed ──
   // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
@@ -244,7 +245,6 @@
 
   const discs = $derived(album ? byDisc(album.songs) : []);
   $effect(() => {
-    if (!isList) return;
     let current = true;
     const read = () => void playCounts().then((p) => current && (plays = p));
     read();
@@ -256,6 +256,7 @@
     };
   });
   const counted = $derived(!!album?.songs.some((x) => plays.get(x.uri)));
+  const heard = $derived(counted ? playsOf(album!.songs, plays) : null);
   /** a playlist whose songs say when they were added gets the Date added column */
   const dated = $derived(!!album?.songs.some((x) => x.addedAt));
   const headed = $derived(discHeadings(discs));
@@ -391,7 +392,7 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
+      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
     {/if}
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>

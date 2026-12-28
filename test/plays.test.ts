@@ -1,6 +1,6 @@
 // The play counts beside the songs: the whole log is read once, and a new play is added to it. (With an imported
 // history, reading it all again after every song took seconds.)
-import { playCounts, setPlaysSource } from '../src/lib/plays';
+import { playCounts, playsOf, setPlaysSource } from '../src/lib/plays';
 
 const said = (detail: unknown[]) => dispatchEvent(new CustomEvent('accueil:stats', { detail }));
 
@@ -31,5 +31,13 @@ describe('play counts', () => {
     said([]);
     await playCounts();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('of a record: all of them, and the song played most, if one leads', () => {
+    const songs = [{ uri: 'a', name: 'A' }, { uri: 'b', name: 'B' }, { uri: 'a', name: 'A' }, { uri: 'c', name: 'C' }];
+    expect(playsOf(songs, new Map([['a', 4], ['b', 1], ['x', 9]]))).toEqual({ all: 5, most: 'A', times: 4 });
+    expect(playsOf(songs, new Map([['a', 2], ['b', 2]])).most).toBeNull();
+    expect(playsOf(songs, new Map([['a', 2], ['b', 2], ['c', 3]])).most).toBe('C');
+    expect(playsOf(songs, new Map())).toEqual({ all: 0, most: null, times: 0 });
   });
 });
