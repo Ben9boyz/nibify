@@ -48,6 +48,17 @@ export function dressCards({ playing }: { playing: () => (string | null | undefi
   seen.observe(document.body, { childList: true, subtree: true });
   dress(document);
   const stop = (() => seen.disconnect()) as DressedCards;
-  stop.refresh = timed('2D: covers', () => document.hidden || dress(document));
+  // (asked every second: the covers are gone through when what plays has changed, and now and then in case React has
+  // drawn one's classes afresh)
+  let last = '';
+  let same = 0;
+  stop.refresh = timed('2D: covers', () => {
+    if (document.hidden) return;
+    const now = playing().join();
+    if (now === last && ++same < 10) return;
+    last = now;
+    same = 0;
+    dress(document);
+  });
   return stop;
 }

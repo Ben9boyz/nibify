@@ -27,13 +27,18 @@ let classes: MutationObserver | null = null;
 export const refreshMarks = timed('marks', (): void => {
   for (const main of document.querySelectorAll('.Root__main-view')) {
     classes?.observe(main, { attributes: true, attributeFilter: ['class'] });
-    mark(main, 'nib-acc', !!main.querySelector('.acc-page'));
+    // (by class name, which the browser keeps at hand: a search that finds nothing goes through the whole page, and My
+    // albums can be thousands of covers)
+    const pages = [...main.getElementsByClassName('main-view-container')] as HTMLElement[];
+    mark(main, 'nib-acc', main.getElementsByClassName('acc-page').length > 0);
     mark(main, 'nib-home-under-on', !!main.querySelector(':scope > .nib-home-under'));
-    mark(main, 'nib-cover-page', !!main.querySelector(".main-view-container[style*='--nib-page-cover']"));
-    for (const page of main.querySelectorAll('.main-view-container')) {
+    mark(main, 'nib-cover-page', pages.some((p) => p.getAttribute('style')?.includes('--nib-page-cover')));
+    for (const page of pages) {
       classes?.observe(page, { attributes: true, attributeFilter: ['class'] });
-      mark(page, 'nib-entity', !!page.querySelector(ENTITY));
-      mark(page, 'nib-acc', !!page.querySelector('.acc-page'));
+      const twoD = page.getElementsByClassName('acc-page').length > 0;
+      // (the 2D view has no such page in it: not looked for there)
+      mark(page, 'nib-entity', !twoD && !!page.querySelector(ENTITY));
+      mark(page, 'nib-acc', twoD);
     }
   }
 });
