@@ -230,6 +230,7 @@ const EN = {
   "Analyse impossible : ": "Analysis failed: ",
   "Rangement impossible : ": "Couldn't move: ",
   "Rien à afficher ici pour le moment.": "Nothing to show here yet.",
+  "Aucun album enregistré. Aime un album pour le retrouver ici.": "No saved albums yet. Save one and it shows up here.",
   "Rien dans ce style ici.": "Nothing in this style here.",
   "Rien dans cette ambiance ici.": "Nothing with this mood here.",
   "Styles": "Styles",
@@ -2056,6 +2057,8 @@ function MyAlbums() {
         h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort })),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
       search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
+        // nibify: said, not left blank
+        : !shown.length ? h("div", { className: "acc-empty" }, tr(!sorted.length ? "Aucun album enregistré. Aime un album pour le retrouver ici." : axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici."))
         : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums" })));
 }
 

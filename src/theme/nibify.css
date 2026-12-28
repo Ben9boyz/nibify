@@ -2311,3 +2311,33 @@ body.nibify .nib-wait-place i {
     opacity: 0;
   }
 }
+
+/* nothing here (a tab with nothing in it, a search that found nothing): an empty sleeve with its record half out, drawn
+   in the room's ink, and the line under it, in the middle of the page rather than small in its corner */
+.acc-page .acc-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 46ch;
+  margin: clamp(48px, 14vh, 150px) auto 0;
+  padding: 0 20px 60px;
+  color: var(--nib-muted);
+  font: 400 20px/1.35 'Fraunces', serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.acc-page .acc-empty::before {
+  content: '';
+  width: 158px;
+  height: 108px;
+  margin-bottom: 8px;
+  /* the sleeve on the left, and what shows of the record beside it: its label, its grooves, its edge */
+  background:
+    linear-gradient(var(--nib-glass2), var(--nib-glass2)) 0 0 / 108px 108px no-repeat,
+    radial-gradient(circle at -4px 54px, transparent 15px, var(--nib-line) 15.5px 16.5px, transparent 17px 31px, var(--nib-line) 31.5px 32.5px, transparent 33px 41px, var(--nib-line) 41.5px 42.5px, transparent 43px 49px, color-mix(in srgb, var(--nib-ink) 45%, transparent) 49.5px 50.5px, transparent 51px) 108px 0 / 50px 108px no-repeat;
+  border-radius: 6px;
+}
+/* (the head as tall without the pins as with them: it moved as you went between Music and Podcasts) */
+.acc-page .acc-header {
+  min-height: 72px;
+}
