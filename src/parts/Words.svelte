@@ -210,4 +210,18 @@
       transition: none;
     }
   }
+  /* (a short window: the room goes to the songs) */
+  @media (max-height: 800px) {
+    .quiet .groove {
+      display: none;
+    }
+    .quiet b {
+      font-size: calc(18 * var(--px, 1px));
+    }
+  }
+  @media (max-height: 700px) {
+    .quiet span {
+      display: none;
+    }
+  }
 </style>

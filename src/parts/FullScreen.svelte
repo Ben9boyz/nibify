@@ -378,18 +378,19 @@
   }
   .lookpanel {
     position: absolute;
-    top: 48px;
-    left: 50%;
-    transform: translateX(-50%);
+    /* (to the right, clear of the record: you see it change) */
+    top: 72px;
+    right: 24px;
     z-index: 5;
-    width: min(480px, calc(100% - 44px));
-    max-height: calc(100% - 100px);
+    box-sizing: border-box;
+    width: min(480px, calc(100% - 48px));
+    max-height: calc(100% - 96px);
     overflow: auto;
     padding: 14px 16px;
     border-radius: 14px;
     border: 1px solid var(--nib-line);
-    background: var(--nib-glass);
-    backdrop-filter: blur(24px) saturate(1.2);
+    /* (solid, so its names read whatever is behind; and with no blur to work out) */
+    background: var(--nib-panel);
     color: var(--nib-ink);
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
     display: grid;
@@ -480,7 +481,8 @@
     font: 700 calc(12 * var(--px))/1.4 'Manrope', sans-serif;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: var(--nib-brass);
+    /* (small, over the cover: nearer the ink) */
+    color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
     display: flex;
     align-items: center;
     gap: calc(8 * var(--px));
