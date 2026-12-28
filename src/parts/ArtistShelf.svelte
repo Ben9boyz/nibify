@@ -32,8 +32,10 @@
 
   let shelf = $state.raw<Discography | null>(null);
   let failed = $state(false);
+  let tries = $state(0);
   $effect(() => {
     let current = true;
+    void tries;
     readDiscography(spotify, uri).then(
       (d) => current && (shelf = d),
       () => current && (failed = true),
@@ -56,6 +58,11 @@
   const about = (r: Release) => [r.date.slice(0, 4), KINDS.find((k) => k.kind === r.kind)!.one].filter(Boolean).join(' · ');
   /** the covers that come in one after another; the rest come with the last of them */
   const RISING = 18;
+
+  // the record that's playing wears the room's accent, as in the 2D view's grids
+  const onNow = () => spotify.nowPlaying().track?.album.uri ?? null;
+  let playing = $state(onNow());
+  $effect(() => spotify.onSongChange(() => (playing = onNow())));
 
   const go = (page: string | null) => {
     if (page) spotify.navigate(page);
@@ -97,14 +104,16 @@
     </div>
   </header>
   {#if failed}
-    <p class="calm">Couldn't read this discography just now.</p>
+    <p class="calm">Couldn't read this discography just now. <button class="again" type="button" onclick={() => ((failed = false), (tries += 1))}>Try again</button></p>
+  {:else if shelf && !shelf.releases.length}
+    <p class="calm">Nothing on the shelf. Spotify lists no records of their own; their page may show where they play along.</p>
   {:else}
     {#key only}
       <ul class="covers" aria-busy={!shelf}>
         {#each shownNow as r, i (r.uri)}
           <li class="rise" style:--i={Math.min(i, RISING)}>
             <!-- svelte-ignore a11y_no_static_element_interactions (as the 2D view's own cards) -->
-            <div class="card" draggable="true" ondragstart={(e) => drag(e, r)} onpointerenter={() => ahead(r)} onpointerleave={() => clearTimeout(dwell)} oncontextmenu={(e) => spotifyMenu(r.uri, e)}>
+            <div class="card" class:playing={r.uri === playing} draggable="true" ondragstart={(e) => drag(e, r)} onpointerenter={() => ahead(r)} onpointerleave={() => clearTimeout(dwell)} oncontextmenu={(e) => spotifyMenu(r.uri, e)}>
               <button class="open" type="button" onclick={() => onrecord(r.uri, { name: r.name, coverUrl: r.coverUrl })} title={r.name}>
                 <span class="pic"><Cover src={r.coverUrl} title={r.name} /></span>
                 <span class="nm">{r.name}</span>
@@ -137,7 +146,9 @@
     border-radius: 20px;
     background: var(--nib-panel);
     color: var(--nib-ink);
-    box-shadow: inset 0 0 0 1px var(--nib-line);
+    box-shadow:
+      inset 0 0 0 1px var(--nib-line),
+      0 34px 60px -30px color-mix(in srgb, var(--nib-shadow) 85%, transparent);
     font: 14px/1.45 'Manrope', system-ui, sans-serif;
     text-align: left;
   }
@@ -146,6 +157,28 @@
     margin: 0;
     padding: 40px 44px 0;
     border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--nib-line);
+  }
+  .again {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    font-weight: 600;
+  }
+  /* (inside its edge, as each place draws nothing outside itself, and over the cover, which grows under the hand) */
+  .playing .pic {
+    position: relative;
+  }
+  .playing .pic::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 3px var(--nib-brass);
+  }
+  .playing .nm {
+    font-weight: 700;
   }
   header {
     display: flex;

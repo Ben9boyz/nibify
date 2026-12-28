@@ -76,6 +76,22 @@ describe.each([
   });
 });
 
+it('an artist with no records says so, and one that could not be read can be tried again', async () => {
+  grid();
+  const spotify = createFakeSpotify({ start: '/accueil', albums: [X], discographies: [{ ...band, imageUrl: null, releases: [] }] });
+  const read = spotify.discography.bind(spotify);
+  let down = true;
+  spotify.discography = (u: string) => (down ? Promise.reject(new Error('offline')) : read(u));
+  stop = startDrops(spotify);
+  await fireEvent.click(document.querySelector('.acc-card')!);
+  await fireEvent.contextMenu(await screen.findByText('Harbour one'));
+  ask();
+  const again = await screen.findByRole('button', { name: 'Try again' });
+  down = false;
+  await fireEvent.click(again);
+  expect(await screen.findByText(/Nothing on the shelf/)).toBeTruthy();
+});
+
 it('Full discography with nothing open is left to its page', () => {
   grid();
   stop = startDrops(createFakeSpotify({ start: '/accueil', albums: [X] }));
