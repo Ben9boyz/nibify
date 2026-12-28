@@ -305,6 +305,40 @@ body.nibify :is(.acc-page, .nib-pins) {
   --acc-chip: var(--nib-glass);
   --acc-chip-hover: var(--nib-glass2);
 }
+/* The pins beside Music and Podcasts: by the room there is (the view's, not the window's), a little tighter, then on a
+   row of their own. Liked Songs has one button more than the others, and got no room for its name. */
+body.nibify .acc-page .acc-header {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+body.nibify .acc-page .acc-heroes {
+  flex: 1 1 400px;
+}
+@container (max-width: 1320px) {
+  body.nibify .acc-page .acc-heroes {
+    gap: 8px;
+  }
+  body.nibify .acc-page .acc-heroes .acc-liked {
+    gap: 10px;
+    padding: 6px 8px 6px 6px;
+  }
+  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
+    flex: none;
+    width: 288px;
+  }
+}
+@container (max-width: 1160px) {
+  body.nibify .acc-page .acc-heroes {
+    flex: 1 0 100%;
+  }
+  body.nibify .acc-page .acc-heroes .acc-liked {
+    flex: 1 1 0;
+  }
+  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
+    flex: 1.15 1 0;
+    width: auto;
+  }
+}
 /* the pins' places over the top of the view, while a cover is held and the pins themselves are out of sight */
 .nib-pins {
   position: fixed;
