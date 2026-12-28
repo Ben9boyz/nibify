@@ -58,7 +58,7 @@ const albums = covers.map((coverUrl, i) => {
 const WORDS = ['Paper lanterns on the water', 'Drifting out beyond the pier', 'You said you’d wait until September', 'September came, and you’re not here', '', 'Oh, the harbour lights are burning', 'Low and gold along the bay', 'Every ship that’s homeward turning', 'Turns a little more away'];
 const lyrics = { synced: true, provider: 'Musixmatch', lines: Array.from({ length: 36 }, (_, i) => ({ ms: 4000 + i * 3500, text: WORDS[i % WORDS.length]! })) };
 const list = (i: number, name: string): LibraryNode => ({ kind: 'playlist', uri: `spotify:playlist:p${i}`, name, pinned: i === 0, imageUrl: covers[(i * 5) % 24]!, owner: 'you' });
-const library: LibraryNode[] = [list(0, 'In a sea mood'), { kind: 'folder', uri: 'spotify:folder:f', name: 'Evenings', pinned: false, items: [list(1, 'Slow cooking'), list(2, 'Late trains')] }, ...['Rainy Sunday', 'Road trip', 'Kitchen dancing', 'Focus', 'Old favourites', 'New this month'].map((n, i) => list(i + 3, n))];
+const library: LibraryNode[] = [list(0, 'In a sea mood'), { kind: 'folder', uri: 'spotify:folder:f', name: 'Evenings', pinned: false, items: [list(1, 'Slow cooking'), list(2, 'Late trains')] }, { kind: 'folder', uri: 'spotify:folder:g', name: 'Weekends', pinned: false, items: [list(31, 'Sat'), list(32, 'Sun'), list(33, 'Mon')] }, { kind: 'folder', uri: 'spotify:folder:h', name: 'Work', pinned: false, items: [list(34, 'A'), list(35, 'B'), list(36, 'C'), list(37, 'D')] }, ...['Rainy Sunday', 'Road trip', 'Kitchen dancing', 'Focus', 'Old favourites', 'New this month'].map((n, i) => list(i + 3, n))];
 // (?lists=1000: a long library)
 for (let i = 9; i < Number(q.get('lists') ?? 0); i++) library.push(list(i, `List ${i}`));
 const spotify = createFakeSpotify({
@@ -80,7 +80,7 @@ document.body.insertAdjacentHTML(
   'afterbegin',
   `<div id="main" style="display:grid;grid-template:56px minmax(0,1fr) / 250px minmax(0,1fr) 320px;height:100vh">
   <header class="Root__globalNav" style="grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;padding:0 16px"><button data-testid="user-widget-link" style="width:32px;height:32px;border-radius:50%"></button></header>
-  <nav id="Desktop_LeftSidebar_Id" class="Root__nav-bar" style="grid-area:2/1;min-height:0;overflow:auto"><div class="main-yourLibraryX-rootListHeader"></div></nav>
+  <nav id="Desktop_LeftSidebar_Id" class="Root__nav-bar" style="grid-area:2/1;min-height:0;display:flex;flex-direction:column"><nav class="main-navBar-mainNav" style="flex:1;min-height:0"><div class="main-yourLibraryX-libraryContainer" style="height:100%;overflow:auto"><div class="main-yourLibraryX-rootListHeader"></div></div></nav></nav>
   <div class="Root__main-view" style="grid-area:2/2;font-family:Manrope;color:var(--nib-ink);position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:32px 24px"><section class="acc-section"><h2 class="acc-title">Albums</h2><div class="acc-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px">${covers.map((_, i) => card(i)).join('')}</div></section></div></div></div></div>
   <div class="Root__right-sidebar" id="right" style="grid-area:2/3;min-height:0"></div></div>`,
 );

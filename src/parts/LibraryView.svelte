@@ -351,6 +351,11 @@
     min-height: 0;
     object-fit: cover;
   }
+  /* (two: side by side, the whole height; three: the first the whole height. Never a quarter left empty) */
+  .mosaic img:first-child:is(:nth-last-child(2), :nth-last-child(3)),
+  .mosaic img:first-child:nth-last-child(2) + img {
+    grid-row: span 2;
+  }
   .empty {
     display: grid;
     place-items: center;
