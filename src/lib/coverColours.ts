@@ -6,7 +6,7 @@
 // The same read also gives the cover blurred, as a picture (`blur`, a data: URL): the room's background, behind
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
-import { toneFromPixels, type CoverTone } from './ground';
+import { extremes, toneFromPixels, type CoverTone } from './ground';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
@@ -21,24 +21,27 @@ export interface Look {
   tone: CoverTone | null;
   /** the cover blurred, a data: URL (null where it can't be made) */
   blur?: string | null;
+  /** the lightest and darkest of that blurred cover, #rrggbb: what the room's text may lie over */
+  shows?: [string, string] | null;
 }
 
-function blurOf(img: HTMLImageElement): string | null {
+function blurOf(img: HTMLImageElement): Pick<Look, 'blur' | 'shows'> {
+  const none = { blur: null, shows: null };
   try {
     const canvas = document.createElement('canvas');
     canvas.width = BLUR_SIZE;
     canvas.height = BLUR_SIZE;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+    if (!ctx) return none;
     ctx.filter = `blur(${BLUR_PX}px) saturate(1.3)`;
     ctx.globalAlpha = BLUR_ALPHA;
     // (drawn a little larger, so the blur doesn't fade at the edges)
     const over = BLUR_PX * 2;
     ctx.drawImage(img, -over, -over, BLUR_SIZE + 2 * over, BLUR_SIZE + 2 * over);
     const url = canvas.toDataURL('image/webp', 0.8);
-    return url.startsWith('data:image/') ? url : null;
+    return url.startsWith('data:image/') ? { blur: url, shows: extremes(ctx.getImageData(0, 0, BLUR_SIZE, BLUR_SIZE).data) } : none;
   } catch {
-    return null;
+    return none;
   }
 }
 
@@ -87,7 +90,7 @@ function read(url: string): Promise<Look | null> {
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
         const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
         const palette = paletteFromPixels(px);
-        done({ palette, tone: accentOfRecord(toneFromPixels(px), palette), blur: blurOf(img) });
+        done({ palette, tone: accentOfRecord(toneFromPixels(px), palette), ...blurOf(img) });
       } catch {
         done(null); // a tainted canvas: the host didn't allow reading it
       }

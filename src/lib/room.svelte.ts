@@ -10,7 +10,7 @@
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
 import { coverColours, type Look } from './coverColours';
 import { timed } from './lag';
-import { groundFor, type CoverTone, type Ground } from './ground';
+import { groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
 import type { SpotifyAdapter } from '../spotify/adapter';
@@ -52,6 +52,13 @@ const SPOTIFY_DARK: CoverTone = { main: SPOTIFY_BLACK, accent: SPOTIFY_GREEN, li
 const SPOTIFY_LIGHT: CoverTone = { main: '#f6f6f6', accent: SPOTIFY_GREEN, light: 0.96 };
 /** nibify's own dark room (nibify.css), for working out a picked accent on it */
 const NIBIFY: CoverTone = { main: '#292420', accent: '#d6a84e', light: 0.15 };
+
+/** nibify's own room as nibify.css has it, where no cover's colours are put on the window */
+const PLAIN = { ground: '#292420', ink: '#f3ece1', muted: '#a89c8d' };
+/** how much the room's colour veils the cover behind it, at least (nibify.css --nib-veil, --nib-page-veil) */
+const VEIL = { full: { room: 0.45, page: 0.6 }, faint: { room: 0.7, page: 0.82 } };
+const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'full'];
+const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 type Choice = Pick<Settings, 'background' | 'backgroundColour' | 'accent' | 'accentColour' | 'scheme'>;
 
@@ -121,7 +128,15 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   // fixed colour: white ink on the dark sleeve, as Spotify's pages are made for
   vars['--nib-sleeve-ink'] = g.scheme === 'light' ? g.ink : 'white';
   // its own cover, blurred, as the page's background (nibify.css), as the playing one is the room's
-  if (look?.blur && coverGlowNow()) vars['--nib-page-cover'] = `url("${look.blur}")`;
+  if (look?.blur && coverGlowNow()) {
+    vars['--nib-page-cover'] = `url("${look.blur}")`;
+    // (its quiet text read where the cover shows through)
+    if (look.shows) {
+      const over = overCover(g, look.shows, veilNow().page);
+      vars['--nib-muted'] = over.muted;
+      vars['--nib-page-veil'] = percent(over.veil);
+    }
+  }
   return { scheme: g.scheme, vars };
 }
 
@@ -191,7 +206,7 @@ export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars:
   el.style.colorScheme = own.scheme;
   el.dataset.nibPage = own.scheme;
 }
-const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover'];
+const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover', '--nib-page-veil'];
 
 const CLOCK = ['--nib-bg', '--nib-glow', '--nib-gx', '--nib-gy'];
 const DARK = ['--nib-dark-room', '--nib-dark-panel'];
@@ -302,7 +317,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   });
 
   const stopEffects = $effect.root(() => {
-    let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null } | null>(null);
+    let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null; shows: [string, string] | null } | null>(null);
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
     $effect(() => {
       const url = cover;
@@ -318,7 +333,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       void read(url).then((l) => {
         // (another song of the same record: nothing to fade)
         if (current && (l?.blur ?? null) !== (look?.blur ?? null)) fadeFrom();
-        if (current) look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null };
+        if (current) look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null };
         if (current) seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
       });
       return () => {
@@ -328,7 +343,14 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     const tone = $derived(chosenTone(look?.tone ?? null, roomSettings));
     $effect(() => {
       toneNow = tone;
-      paint(roomFor(tone, roomSettings.scheme, roomSettings));
+      const g = roomFor(tone, roomSettings.scheme, roomSettings);
+      paint(g);
+      // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
+      const over = coverGlowNow() && look?.blur && look.shows ? overCover(g ?? PLAIN, look.shows, veilNow().room) : null;
+      if (over) {
+        set('--nib-muted', over.muted);
+        set('--nib-veil', percent(over.veil));
+      } else root.style.removeProperty('--nib-veil');
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
@@ -366,7 +388,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
   };

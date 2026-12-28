@@ -39,6 +39,25 @@ function begin(hour = 13) {
 }
 
 describe('the room', () => {
+  it("its quiet text reads where the cover shows through, and goes back when the cover isn't behind it", async () => {
+    const spotify = createFakeSpotify();
+    setRoomScheme('dark');
+    stop = startRoom(spotify, { colours: async () => ({ tone: CREAM, palette: null, blur: 'data:image/webp;base64,AAAA', shows: ['#ffffff', '#c0a080'] }), hour: () => 13 });
+    spotify.play([withCover('Rumours', 'cover:cream')], null);
+    await settle();
+    vi.advanceTimersByTime(0);
+    await settle();
+    const over = token('--nib-muted');
+    expect(parseInt(token('--nib-veil'))).toBeGreaterThan(45);
+    setCoverGlow(false);
+    flushSync();
+    expect(token('--nib-veil')).toBe('');
+    expect(token('--nib-muted')).not.toBe(over);
+    setCoverGlow(true);
+    flushSync();
+    expect(token('--nib-muted')).toBe(over);
+  });
+
   it('wears the playing cover, blurred, behind it (as in full screen), unless Tune the room says none', async () => {
     const spotify = createFakeSpotify();
     stop = startRoom(spotify, { colours: async () => ({ tone: CREAM, palette: null, blur: 'data:image/webp;base64,AAAA' }), hour: () => 13 });

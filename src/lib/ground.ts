@@ -226,3 +226,33 @@ export function groundFor(tone: CoverTone | null): Ground | null {
     glow: '0%',
   }
 }
+
+/** quiet text reads on the room as painted by at least this */
+const QUIET = 4.6
+/** the lightest and darkest of a picture (RGBA bytes), but for the odd speck: what text over it may meet */
+export function extremes(data: Uint8ClampedArray): [string, string] | null {
+  const px: { l: number; at: number }[] = []
+  // (every seventh is plenty: it's blurred)
+  for (let i = 0; i + 3 < data.length; i += 28) px.push({ l: 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!, at: i })
+  if (!px.length) return null
+  px.sort((a, b) => a.l - b.l)
+  const pick = (share: number) => {
+    const { at } = px[Math.round((px.length - 1) * share)]!
+    return hex([data[at]!, data[at + 1]!, data[at + 2]!])
+  }
+  return [pick(0.96), pick(0.04)]
+}
+
+/** The room with the cover, blurred, showing through it (`shows`: its lightest and darkest). The room's quiet text is
+ *  picked for the room's own colours, and the cover lifts (or sinks) the ground behind it: so it moves toward the ink
+ *  until it reads there, and where that isn't enough the room's colour veils the cover more than `veil` (0 to 1). */
+export function overCover(g: Pick<Ground, 'ground' | 'ink' | 'muted'>, shows: readonly string[], veil: number): { muted: string; veil: number } {
+  for (let v = veil; v < 0.95; v += 0.03) {
+    const backs = shows.map((c) => composite(g.ground, v, c))
+    for (let t = 0; t <= 0.6; t += 0.05) {
+      const muted = composite(g.ink, t, g.muted)
+      if (backs.every((b) => contrast(muted, b) >= QUIET)) return { muted, veil: v }
+    }
+  }
+  return { muted: g.muted, veil: 0.95 }
+}

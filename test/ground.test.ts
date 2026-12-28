@@ -1,6 +1,6 @@
 // Ported from nibify-old (test/ground.test.ts); a grey cover's accent changed (see below).
 import { describe, expect, it } from 'vitest'
-import { contrast, composite, groundFor, toneFromPixels, type CoverTone, type Ground } from '../src/lib/ground'
+import { composite, contrast, type CoverTone, extremes, type Ground, groundFor, overCover, toneFromPixels } from '../src/lib/ground'
 
 // an image as RGBA bytes, from a list of [colour, how many pixels]
 const img = (...parts: [[number, number, number, number?], number][]): Uint8ClampedArray => {
@@ -181,3 +181,30 @@ describe('a cover drawn in thin strokes', () => {
     expect(groundFor(tone)!.accent).toBeTruthy();
   });
 });
+
+// the cover, blurred, shows through the room (nibify.css --nib-veil), so the ground behind the text is part cover
+describe('over the blurred cover', () => {
+  const covers = ['#ffffff', '#000000', '#ff2020', '#2040ff', '#ffe000', '#808080']
+  for (const main of ['#efe6d6', '#101010', '#1e50c8', '#808080', '#f0d228'])
+    for (const light of [0, 0.3, 0.59, 0.6, 1])
+      it(`${main} at ${light}: quiet text reads wherever any cover shows through`, () => {
+        const g = groundFor({ main, light, accent: main })!
+        for (const a of covers)
+          for (const b of covers) {
+            const over = overCover(g, [a, b], 0.45)
+            expect(over.veil).toBeGreaterThanOrEqual(0.45)
+            for (const c of [a, b]) expect(contrast(over.muted, composite(g.ground, over.veil, c))).toBeGreaterThanOrEqual(4.5)
+          }
+      })
+
+  it('changes nothing where it reads already', () => {
+    const g = groundFor({ main: '#101010', light: 0, accent: '#101010' })!
+    expect(overCover(g, ['#141414', '#000000'], 0.45)).toEqual({ muted: g.muted, veil: 0.45 })
+  })
+
+  it('takes the lightest and darkest of a picture, a speck aside', () => {
+    const px = new Uint8ClampedArray(7 * 4 * 200)
+    for (let i = 0; i < px.length / 28; i++) px.set(i === 0 ? [255, 255, 255, 255] : i < 100 ? [200, 200, 200, 255] : [20, 20, 20, 255], i * 28)
+    expect(extremes(px)).toEqual(['#c8c8c8', '#141414'])
+  })
+})
