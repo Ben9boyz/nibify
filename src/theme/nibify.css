@@ -127,6 +127,8 @@
   --nib-glass: rgba(255, 245, 230, 0.07);
   --nib-glass2: rgba(255, 245, 230, 0.12);
   --nib-shade: #000000;
+  /* what things throw on the room behind them: dark in a light room too, where --nib-shade is white */
+  --nib-shadow: rgb(0 0 0);
   --nib-panel: #181412;
   --nib-raised: #2a2420;
   --nib-gx: 42.5%;
@@ -166,6 +168,9 @@
     --nib-shade 0s 0.2s,
     --nib-panel 0s 0.2s,
     --nib-raised 0s 0.2s;
+}
+:root[data-ground='light'] {
+  --nib-shadow: color-mix(in srgb, var(--nib-ink) 50%, transparent);
 }
 /* Lite mode (src/lib/lite.svelte.ts): the new song's colours at once, not faded across: the fade draws the whole window
    again on every frame of it, which a slow computer feels as a stutter at every song change */
@@ -327,6 +332,80 @@ body.nibify .acc-page .is-on .acc-chip-n {
 body.nibify .acc-page :is(button, input) {
   font-family: inherit;
 }
+/* its sort menu, in the room's colours as nibify's other menus are (compact's is black in any room) */
+body.nibify .acc-page .acc-dd-menu {
+  padding: 6px;
+  border: 1px solid var(--nib-line);
+  border-radius: 12px;
+  background: var(--nib-raised);
+  box-shadow: 0 16px 34px -10px color-mix(in srgb, var(--nib-shadow) 55%, transparent);
+  transform-origin: 100% 0;
+  animation: nib-dd-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes nib-dd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+body.nibify .acc-page .acc-dd-opt {
+  border-radius: 8px;
+  color: var(--nib-ink);
+}
+body.nibify .acc-page .acc-dd-opt:is(:hover, :focus-visible) {
+  background: var(--nib-glass);
+}
+body.nibify .acc-page .acc-dd-opt.is-on {
+  color: var(--nib-brass);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify .acc-page .acc-dd-menu {
+    animation: none;
+  }
+}
+/* (behind a cover still loading: the room's, not a black square) */
+body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
+  background-color: var(--nib-glass2);
+}
+/* Stats: the big numbers as on a sleeve, in the room's text (compact's orange, violet and red went under in a light
+   room), slim bars */
+body.nibify .acc-page :is(.acc-shero-value, .acc-snum-value, .acc-shero-num) {
+  color: var(--nib-ink) !important;
+  font-family: 'Fraunces', serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+body.nibify .acc-page .acc-shero-delta {
+  color: inherit;
+}
+body.nibify .acc-page :is(.acc-scard, .acc-shero) {
+  border-color: var(--nib-line);
+  border-radius: 14px;
+  background: var(--nib-glass);
+}
+body.nibify .acc-page :is(.acc-srow-img, .acc-tidy-img, .acc-refine-noimg) {
+  background: var(--nib-glass2);
+}
+/* (the label under the bar, outside its height: inside it, the tallest bars were pressed together to make room for it,
+   and every busy day looked as busy as the busiest) */
+body.nibify .acc-page .acc-bar {
+  position: relative;
+  box-sizing: border-box;
+  align-items: center;
+  padding-bottom: 20px;
+}
+body.nibify .acc-page .acc-bar-fill {
+  flex: none;
+  width: 100%;
+  max-width: 44px;
+  border-radius: 5px 5px 2px 2px;
+  opacity: 0.75;
+}
+body.nibify .acc-page .acc-bar-label {
+  position: absolute;
+  bottom: 0;
+}
 /* an artist's records: the name as on a sleeve, and one line of details under each, so the rows keep level */
 body.nibify .acc-page .acc-disco-name {
   font-family: 'Fraunces', serif;
@@ -388,7 +467,7 @@ body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSid
   width: 280px !important;
   padding-left: 8px;
   outline-color: var(--nib-line);
-  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
 body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id)::before {
   content: '';
@@ -438,7 +517,7 @@ body.nibify.nib-library .Root__nav-bar {
   border-radius: 16px;
   outline: 1px solid var(--nib-line);
   outline-offset: -1px;
-  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
 body.nibify.nib-library :is(.main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
   background: transparent !important;
@@ -818,7 +897,7 @@ body.nibify .nib-menu {
   border-radius: 8px;
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
-    0 16px 40px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent) !important;
+    0 16px 40px -12px color-mix(in srgb, var(--nib-shadow) 70%, transparent) !important;
 }
 body.nibify .nib-menu[data-nib-menu='light'] {
   color-scheme: light;
@@ -890,7 +969,7 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img
   transition: box-shadow 260ms;
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hover :is(.acc-cover, .acc-tile-img) {
-  box-shadow: 0 18px 30px -10px color-mix(in srgb, var(--nib-shade) 55%, transparent);
+  box-shadow: 0 18px 30px -10px color-mix(in srgb, var(--nib-shadow) 55%, transparent);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
   box-shadow:
@@ -928,7 +1007,7 @@ body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
   border-radius: 16px;
   outline: 1px solid var(--nib-line);
   outline-offset: -1px;
-  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
 /* Spotify's own right panel, in the room too: held dark (src/lib/room.svelte.ts), since it's made for dark, with
    its white text and its pictures; its text is left as Spotify has it */
@@ -953,7 +1032,7 @@ body.nibify:is(.nib-bar, .nib-friends) .Root__right-sidebar {
   overflow: hidden;
   outline: 1px solid var(--nib-line);
   outline-offset: -1px;
-  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
 /* (with no bottom bar under it, clear of the window's foot too) */
 body.nibify.nib-friends:not(.nib-bar) .Root__right-sidebar {
@@ -1185,7 +1264,7 @@ body.nibify.nib-bar .Root__now-playing-bar .progress-bar__slider {
   width: 12px !important;
   height: 12px !important;
   background: var(--nib-brass) !important;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shade) 60%, transparent) !important;
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shadow) 60%, transparent) !important;
 }
 /* (the volume's knob in the ink, as the sidebar's) */
 body.nibify.nib-bar .Root__now-playing-bar .volume-bar .progress-bar__slider {
@@ -1205,7 +1284,7 @@ body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
     var(--nib-card) !important;
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 7%, transparent),
-    0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+    0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-trackInfo {
   min-width: 0;
@@ -1294,7 +1373,7 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container']:h
   color: var(--nib-ink);
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
-    0 8px 20px -8px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+    0 8px 20px -8px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
   font: 700 12px/1.3 'Manrope', sans-serif;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -1336,7 +1415,7 @@ body.nibify .nib-library-view-host .acc-tile-img {
   border-radius: 6px;
   overflow: hidden;
   background: var(--nib-glass2);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--nib-shade) 30%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--nib-shadow) 30%, transparent);
 }
 body.nibify .nib-library-view-host .acc-tile:hover .acc-tile-img img {
   filter: brightness(0.7);
@@ -1501,7 +1580,7 @@ body.nibify .acc-more {
 .nib-pull.out {
   transform: none;
   will-change: auto;
-  box-shadow: 0 40px 80px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent);
+  box-shadow: 0 40px 80px -30px color-mix(in srgb, var(--nib-shadow) 90%, transparent);
 }
 .nib-pull.out .nib-pull-front {
   display: none;
@@ -1573,7 +1652,7 @@ body.nibify .acc-more {
   background: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px);
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
-    0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+    0 30px 60px -24px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
 body.nib-flipping .Root__main-view:not(.nib-page-still) .main-view-container:not(.nib-home-copy) {
   opacity: 0 !important;
@@ -1664,8 +1743,8 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
     linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 22%, var(--nib-sleeve-ground)) 0, var(--nib-sleeve-ground) 480px) !important;
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
-    0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
-    0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent);
+    0 40px 90px -30px color-mix(in srgb, var(--nib-shadow) 90%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--nib-shadow) 70%, transparent);
   animation: nib-sleeve-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 /* A page opened anywhere but the 2D view (search, the library) fills the main view as Spotify's does, not floating;
@@ -1715,8 +1794,8 @@ body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--n
 body.nibify .nib-sleeve .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) {
   box-shadow:
     inset 0 0 0 1px var(--nib-page-edge),
-    0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent),
-    0 12px 28px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent) !important;
+    0 40px 90px -30px color-mix(in srgb, var(--nib-shadow) 90%, transparent),
+    0 12px 28px -12px color-mix(in srgb, var(--nib-shadow) 70%, transparent) !important;
 }
 /* Spotify's top bar on its pages (the play button and the name fade into it as you scroll down the songs): it lies
    across the main view, see-through as the room's everywhere else, so with the page floating it was over the room,

@@ -215,7 +215,7 @@
   .kinds button[aria-pressed='true'] {
     background: var(--nib-panel);
     color: var(--nib-ink);
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--nib-shade) 35%, transparent);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--nib-shadow) 35%, transparent);
   }
   .kinds span {
     margin-left: 3px;
@@ -295,7 +295,7 @@
     border-radius: 8px;
     overflow: hidden;
     background: var(--nib-glass);
-    box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+    box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
   }
   .pic :global(.cover) {
     width: 100%;

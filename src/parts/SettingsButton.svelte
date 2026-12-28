@@ -85,7 +85,7 @@
     overflow: hidden;
     box-shadow:
       inset 0 0 0 1px var(--nib-line),
-      0 30px 60px -24px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+      0 30px 60px -24px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
     animation: hang 0.28s cubic-bezier(0.3, 1.3, 0.5, 1);
     transform-origin: top right;
   }

@@ -87,7 +87,7 @@
     -webkit-backdrop-filter: blur(40px) saturate(1.2);
     backdrop-filter: blur(40px) saturate(1.2);
     border: 1px solid var(--nib-line);
-    box-shadow: 0 40px 90px -30px color-mix(in srgb, var(--nib-shade) 90%, transparent);
+    box-shadow: 0 40px 90px -30px color-mix(in srgb, var(--nib-shadow) 90%, transparent);
     outline: none;
     animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }

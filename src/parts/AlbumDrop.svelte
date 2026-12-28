@@ -414,7 +414,7 @@
     color: var(--nib-ink);
     box-shadow:
       inset 0 0 0 1px var(--nib-line),
-      0 34px 60px -30px color-mix(in srgb, var(--nib-shade) 85%, transparent);
+      0 34px 60px -30px color-mix(in srgb, var(--nib-shadow) 85%, transparent);
     font: 14px/1.45 'Manrope', system-ui, sans-serif;
     text-align: left;
     animation: unfold 380ms cubic-bezier(0.16, 1, 0.3, 1);

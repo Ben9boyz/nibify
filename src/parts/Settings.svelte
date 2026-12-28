@@ -491,7 +491,7 @@
     margin-top: -6px;
     border-radius: 50%;
     background: var(--nib-ink);
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shade) 60%, transparent);
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shadow) 60%, transparent);
   }
   .range input:focus-visible {
     outline: 2px solid var(--nib-brass);

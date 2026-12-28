@@ -173,7 +173,7 @@
     color: var(--nib-ink);
     box-shadow:
       inset 0 0 0 1px var(--nib-line),
-      0 14px 30px -12px color-mix(in srgb, var(--nib-shade) 70%, transparent);
+      0 14px 30px -12px color-mix(in srgb, var(--nib-shadow) 70%, transparent);
     font: 500 13px/1.45 'Manrope', sans-serif;
     text-wrap: pretty;
     pointer-events: none;
