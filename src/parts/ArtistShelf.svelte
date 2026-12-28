@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { discographyOf, readDiscography } from '../lib/discography';
+  import { tryTo } from '../lib/say';
   import { spotifyMenu } from '../lib/menu';
   import { readRecord } from '../lib/records';
   import { pageOf } from '../lib/uri';
@@ -70,7 +71,7 @@
   };
   const play = (e: MouseEvent, r: Release) => {
     e.stopPropagation();
-    void spotify.playAlbum(r.uri).catch(() => {});
+    void tryTo(`play ${r.name}`, spotify.playAlbum(r.uri));
   };
   const drag = (e: DragEvent, r: Release) => spotify.dragLibraryItem(e, r.uri, r.name);
   // pointed at for a moment: its songs read ahead

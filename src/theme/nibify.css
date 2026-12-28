@@ -2050,6 +2050,37 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
   border-radius: 8px;
 }
 
+/* what Spotify wouldn't do (src/lib/say.ts) */
+.nib-say {
+  position: fixed;
+  left: 50%;
+  bottom: 112px;
+  z-index: 2147483000;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 32px));
+  translate: -50% 0;
+  padding: 11px 20px;
+  border: 1px solid var(--nib-line);
+  border-radius: 22px;
+  background: var(--nib-panel);
+  color: var(--nib-ink);
+  font: 600 14px/1.4 'Manrope', sans-serif;
+  text-align: center;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  transition: opacity 0.24s;
+  animation: nib-say 0.24s;
+}
+.nib-say.gone {
+  opacity: 0;
+}
+@keyframes nib-say {
+  from {
+    opacity: 0;
+  }
+}
+
 /* While nibify is being made: the Report button (src/lib/devreport.ts), small at the top middle of the window, over
    Spotify's top bar; it copies the whole window as it is, to paste to Claude */
 #nibify-lag-report,

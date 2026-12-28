@@ -13,6 +13,7 @@
   import { fade } from 'svelte/transition';
   import { onDestroy, onMount } from 'svelte';
   import { clock } from '../lib/format';
+  import { tryTo } from '../lib/say';
   import { onRecord } from '../lib/onRecord.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
@@ -52,7 +53,7 @@
   /** the songs of the side that's on: beside the player when the one playing has no words */
   const songs = $derived(place?.disc.tracks ?? []);
   const play = (uri: string) => {
-    if (track) void spotify.playAlbum(track.album.uri, uri).then(() => player.refresh());
+    if (track) void tryTo('play that song', spotify.playAlbum(track.album.uri, uri), player.refresh);
   };
   // (the playing one kept in sight on a long record)
   let tracklist = $state<HTMLElement>();
@@ -93,7 +94,7 @@
   const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
   const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const like = () => {
-    if (track) void spotify.setLiked(track.uri, !now.liked).then(player.refresh, () => {});
+    if (track) void tryTo('change Liked Songs', spotify.setLiked(track.uri, !now.liked), player.refresh);
   };
   const loudness = (v: number) => {
     if (now.muted) spotify.toggleMute();
@@ -251,7 +252,7 @@
         </div>
 
         {#if next}
-          <button class="next" type="button" onclick={() => void spotify.jumpTo(next.uid).then(() => (player.refresh(), queue.refresh()), () => {})} title="Play it now">
+          <button class="next" type="button" onclick={() => void tryTo('play that song', spotify.jumpTo(next.uid), () => (player.refresh(), queue.refresh()))} title="Play it now">
             <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
             <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
           </button>

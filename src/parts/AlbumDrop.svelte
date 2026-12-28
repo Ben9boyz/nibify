@@ -16,6 +16,7 @@
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
+  import { tryTo } from '../lib/say';
   import { spotifyMenu } from '../lib/menu';
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
@@ -205,14 +206,11 @@
   onDestroy(() => clearTimeout(queuedTimer));
   function enqueue(e: MouseEvent, song: { uri: string }): void {
     e.stopPropagation();
-    void spotify.addToQueue([song.uri]).then(
-      () => {
-        queued = song.uri;
-        clearTimeout(queuedTimer);
-        queuedTimer = setTimeout(() => (queued = null), 1600);
-      },
-      () => {},
-    );
+    void tryTo('add it to the queue', spotify.addToQueue([song.uri]), () => {
+      queued = song.uri;
+      clearTimeout(queuedTimer);
+      queuedTimer = setTimeout(() => (queued = null), 1600);
+    });
   }
 
   const discs = $derived(album ? byDisc(album.songs) : []);
@@ -293,7 +291,7 @@
     if (!player.now.shuffle) spotify.setShuffle(true);
     play();
   };
-  const play = (from?: string) => void spotify.playAlbum(uri, from).then(player.refresh, () => {});
+  const play = (from?: string) => void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from), player.refresh);
   const toggle = () => {
     if (!playsThis) return play();
     spotify.togglePlay();
@@ -339,7 +337,7 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} {#if !empty}&nbsp;· {lengthOf(total)}{/if}</p>
+      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}</p>
     {/if}
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>

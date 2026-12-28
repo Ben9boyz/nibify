@@ -7,13 +7,14 @@
   import type { LiveQueue } from '../lib/queue.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Cover from './Cover.svelte';
+  import { tryTo } from '../lib/say';
   import Queue from './Queue.svelte';
 
   let { spotify, queue, from = '' }: { spotify: SpotifyAdapter; queue: LiveQueue; from?: string } = $props();
 
   let open = $state(false);
   const next = $derived(queue.now.queued[0] ?? queue.now.nextFrom[0] ?? null);
-  const jump = () => next && void spotify.jumpTo(next.uid).then(queue.refresh, () => {});
+  const jump = () => next && void tryTo('play that song', spotify.jumpTo(next.uid), queue.refresh);
 </script>
 
 <section class="card" aria-label="Next in queue">
