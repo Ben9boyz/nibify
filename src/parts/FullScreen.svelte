@@ -313,10 +313,10 @@
     outline: 2px solid var(--nib-brass);
     outline-offset: 3px;
   }
+  /* (opacity alone: scaled, the whole window was drawn a second time once it had settled) */
   @keyframes rise {
     from {
       opacity: 0;
-      transform: scale(1.02);
     }
   }
   /* closing: the room sinks back into Spotify, the record and the words drifting down a little ahead of it */
@@ -330,12 +330,11 @@
   @keyframes sink {
     to {
       opacity: 0;
-      transform: scale(1.02);
     }
   }
   @keyframes drift {
     to {
-      transform: translateY(14px) scale(0.985);
+      transform: translateY(14px);
     }
   }
   .glow {
@@ -437,6 +436,12 @@
     gap: clamp(20px, 3vw, 56px);
     align-items: center;
     padding: clamp(28px, 5vh, 64px) clamp(24px, 4vw, 72px);
+    animation: settle 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes settle {
+    from {
+      transform: translateY(18px);
+    }
   }
   /* nibify-old's deck (parts/Deck.svelte), the whole rig tilting after the mouse */
   .deckcell {
@@ -840,6 +845,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .full,
+    .full .stage,
     :global(.nib-leaving) > .full,
     :global(.nib-leaving) > .full .stage {
       animation: none;
