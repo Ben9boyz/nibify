@@ -32,7 +32,17 @@ export const coverName = (cover: string): string => /^https:\/\/i\.scdn\.co\/ima
  *  Each pressing draws a number for the album and the highest has it, so unticking one moves only the albums that
  *  were on it. */
 export function pressOf(cover: string, from: readonly Press[]): Press {
-  const name = coverName(cover);
+  // (asked for every record on screen each time the song's place is read: worked out once an album)
+  const key = `${from.join()} ${cover}`;
+  let press = given.get(key);
+  if (!press) {
+    if (given.size > 200) given.clear();
+    given.set(key, (press = drawLots(coverName(cover), from)));
+  }
+  return press;
+}
+const given = new Map<string, Press>();
+function drawLots(name: string, from: readonly Press[]): Press {
   let best: Press = from[0] ?? 'glass';
   let most = -1;
   for (const press of from) {
