@@ -22,7 +22,7 @@ describe('the one ⚙', () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Room', 'Player', 'Record', 'Library', '2D', '3D']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Room', 'Player', 'Record', 'Library', '2D', '3D', 'Keys']);
     expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -54,9 +54,11 @@ describe('the one ⚙', () => {
     expect(twoD.getAttribute('aria-selected')).toBe('true');
     await fireEvent.keyDown(twoD, { key: 'ArrowRight' });
     await fireEvent.keyDown(screen.getByRole('tab', { name: '3D' }), { key: 'ArrowRight' });
+    await fireEvent.keyDown(screen.getByRole('tab', { name: 'Keys' }), { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
     await fireEvent.keyDown(screen.getByRole('tab', { name: 'Room' }), { key: 'ArrowLeft' });
-    expect(screen.getByRole('tab', { name: '3D' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Keys' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Find a song in a long playlist')).toBeTruthy();
   });
 
   // each place's settings, under headings that say what they change; one with nothing under it is left out
@@ -158,7 +160,7 @@ describe('the one ⚙', () => {
   it('Lite mode sits under the tabs, on every tab, and is the same switch as before', async () => {
     open();
     await fireEvent.click(gear());
-    for (const name of ['Room', 'Player', 'Record', 'Library', '2D', '3D']) {
+    for (const name of ['Room', 'Player', 'Record', 'Library', '2D', '3D', 'Keys']) {
       await tab(name);
       const lite = toggle('Lite mode');
       expect(screen.getByRole('tabpanel').contains(lite)).toBe(false);

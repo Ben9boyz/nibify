@@ -38,7 +38,7 @@ export function startArrows(): () => void {
   // (an open playlist's own search comes first: parts/AlbumDrop.svelte hears the keys before this does)
   const search = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.defaultPrevented) return;
-    if (document.querySelector('[aria-modal="true"], .nib-pull')) return;
+    if (document.querySelector('[aria-modal="true"], .nib-pull, #nibify-settings-panel')) return;
     const field = [...document.querySelectorAll<HTMLInputElement>('.acc-page .acc-search input')].find(inSight);
     if (!field) return;
     e.preventDefault();

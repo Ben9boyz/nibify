@@ -1,5 +1,5 @@
 <!--
-  Settings, the one ⚙'s panel. A side is a place on screen (Room, Player, Record, Library, 2D, 3D), down the panel's left;
+  Settings, the one ⚙'s panel. A side is a place on screen (Room, Player, Record, Library, 2D, 3D), and the keys, down the panel's left;
   on its right that place's settings, in cards named after what they change (the owner's ask: more room, and things moved
   to where they belong; #21's Look, Behaviour, Layout on every side before). In a narrow window the sides go along the
   top. 2D and 3D hold those views' own settings, kept where they always were and applied live (lib/views.ts). Lite mode
@@ -30,6 +30,7 @@
   import { PER_ROW, setAlbumOpens, setFillView, setLabels, setLite, setPerRow, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
+  import KeysTab from './KeysTab.svelte';
   import LibraryTab from './LibraryTab.svelte';
   import PlayerTab from './PlayerTab.svelte';
   import RecordLook from './RecordLook.svelte';
@@ -38,7 +39,7 @@
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
-  type Side = 'room' | 'player' | 'record' | 'library' | '2d' | '3d';
+  type Side = 'room' | 'player' | 'record' | 'library' | '2d' | '3d' | 'keys';
   const SIDES: [Side, string, IconName][] = [
     ['room', 'Room', 'paint'],
     ['player', 'Player', 'play'],
@@ -46,6 +47,7 @@
     ['library', 'Library', 'crate'],
     ['2d', '2D', 'house'],
     ['3d', '3D', 'cdplayer'],
+    ['keys', 'Keys', 'keyboard'],
   ];
   const NAMES = [
     ['under', 'Under the cover'],
@@ -79,6 +81,7 @@
     library: 'Your playlists, beside the 2D and 3D views.',
     '2d': 'The covers, and what a click on one does.',
     '3d': 'The shelf, its room and its light.',
+    keys: 'What the keyboard does, and where.',
   };
 
   let box = $state<HTMLElement>();
@@ -119,7 +122,7 @@
     <h3>Tune the room</h3>
     <button class="ib" type="button" onclick={onclose} aria-label="Close"><Icon name="x" size={18} /></button>
   </div>
-  <div class="sides" role="tablist" aria-label="Sides" style="--at: {SIDES.findIndex(([s]) => s === side)}">
+  <div class="sides" role="tablist" aria-label="Sides" style="--at: {SIDES.findIndex(([s]) => s === side)}; --of: {SIDES.length}">
     {#each SIDES as [s, name, icon] (s)}
       <button
         type="button"
@@ -175,6 +178,8 @@
           <RecordLook cover={on} />
         {:else if side === 'library'}
           <LibraryTab />
+        {:else if side === 'keys'}
+          <KeysTab />
         {:else if side === '2d'}
           <section>
             <h4>Covers</h4>
@@ -602,7 +607,7 @@
     .needle {
       left: 0;
       right: auto;
-      width: calc(100% / 6);
+      width: calc(100% / var(--of));
       height: 56px;
       transform: translateX(calc(var(--at) * 100%));
     }
