@@ -3,8 +3,9 @@
 // from its first turn, with nothing left to work out in the moment everything moves. Done when the window has nothing
 // else to do; not while it's hidden, nor in Lite mode.
 import { coverColours } from './coverColours';
-import { isDrawn, pressingAhead, pressOf } from './pressing';
+import { isDrawn, pressingAhead } from './pressing';
 import { settings } from './settings.svelte';
+import { shuffledPress } from './shuffled';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 /** a song just begun has its own things to settle first; skipping through songs, none is read ahead */
@@ -21,7 +22,7 @@ export function startAhead(spotify: SpotifyAdapter, { read = coverColours, waitM
     if (!url || url === had || url === spotify.nowPlaying().track?.coverUrl) return;
     had = url;
     const look = await read(url).catch(() => null);
-    const press = settings.press === 'random' ? pressOf(url, settings.randomFrom) : settings.press;
+    const press = settings.press === 'random' ? shuffledPress(url) : settings.press;
     const now = spotify.nowPlaying().track?.coverUrl;
     if (look?.palette && now && isDrawn(press)) await pressingAhead(press, look.palette, url, now);
   };

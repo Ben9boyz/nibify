@@ -75,6 +75,8 @@ export interface Settings {
   pressPicked: boolean;
   /** the pressings `random` picks from, never none */
   randomFrom: Press[];
+  /** the albums given a pressing of their own instead (lib/shuffled.ts), by their cover's name */
+  pressFor: Record<string, Press>;
   labelStyle: LabelStyle;
   recordGlow: RecordGlow;
   arm: Arm;
@@ -168,6 +170,7 @@ export function loadSettings(): Settings {
     press: PRESSES.includes(saved.press as Press) && (saved.press !== 'glass' || saved.pressPicked === true) ? (saved.press as Press) : 'random',
     pressPicked: saved.pressPicked === true,
     randomFrom: pressesOf(saved.randomFrom),
+    pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
@@ -260,6 +263,14 @@ export function setLabels(labels: Labels): void {
 export function setPress(press: Press | 'random'): void {
   settings.press = press;
   settings.pressPicked = true;
+  save();
+}
+/** plenty of albums to remember; the one given its pressing longest ago goes first */
+const PRESSED = 500;
+/** One album's own pressing, or null for the one it draws. */
+export function setPressFor(album: string, press: Press | null): void {
+  const { [album]: _, ...others } = settings.pressFor;
+  settings.pressFor = press ? Object.fromEntries([...Object.entries(others).slice(1 - PRESSED), [album, press]]) : others;
   save();
 }
 /** Ticks or unticks a pressing for `random`; the last one ticked stays. */

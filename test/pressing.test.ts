@@ -130,6 +130,29 @@ describe('the record pressing', () => {
     expect(document.querySelector('.vinyl')!.getAttribute('data-press')).toBe('swirl');
   });
 
+  it('Shuffle: the record playing can be given another pressing, which it keeps until undone', async () => {
+    setRandomFrom(['swirl', 'halo']);
+    setPress('random');
+    const spotify = createFakeSpotify();
+    spotify.play([{ ...fakeTrack('One', 'spotify:album:a'), coverUrl: 'https://i.scdn.co/image/one' }], 'spotify:album:a');
+    render(BarRecord, { spotify });
+    const bar = document.querySelector('.vinyl')!;
+    const drew = bar.getAttribute('data-press');
+    render(SettingsButton, { spotify });
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
+    const one = within(screen.getByRole('group', { name: 'The record playing now' }));
+    await fireEvent.click(one.getByRole('button', { name: 'Another pressing' }));
+    const other = drew === 'swirl' ? 'halo' : 'swirl';
+    expect(bar.getAttribute('data-press')).toBe(other);
+    expect(Object.values(loadSettings().pressFor)).toEqual([other]);
+    await fireEvent.click(one.getByRole('button', { name: 'Undo' }));
+    expect(bar.getAttribute('data-press')).toBe(drew);
+    expect(loadSettings().pressFor).toEqual({});
+    localStorage.setItem('nibify:settings', JSON.stringify({ pressFor: { a: 'tin', b: 'ink' } }));
+    expect(loadSettings().pressFor).toEqual({ b: 'ink' });
+  });
+
   it('a broken list to pick from is all of them', () => {
     localStorage.setItem('nibify:settings', JSON.stringify({ press: 'random', randomFrom: ['tin'] }));
     expect(loadSettings()).toMatchObject({ press: 'random', randomFrom: PRESSES });

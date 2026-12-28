@@ -12,7 +12,8 @@
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { coverPalette } from '../lib/coverColours'
   import type { DiscSize } from '../lib/discs'
-  import { isDrawn, pressOf, pressingPicture } from '../lib/pressing'
+  import { isDrawn, pressingPicture } from '../lib/pressing'
+  import { shuffledPress } from '../lib/shuffled'
   import { settings, type Press } from '../lib/settings.svelte'
 
   let {
@@ -64,7 +65,7 @@
   const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && read.url === (thumb ?? image) ? read.pal : BLANK_RECORD)))
   const plain = $derived(blank || own)
   // (random: each album its own, always the same)
-  const press = $derived<Press>(asked === 'random' ? pressOf(image ?? thumb ?? title, settings.randomFrom) : asked)
+  const press = $derived<Press>(asked === 'random' ? shuffledPress(image ?? thumb ?? title) : asked)
   const halo = $derived(glow && !plain ? settings.recordGlow : 'off')
 
   // ── the pressing's picture, sharp enough for the size it's shown at; the plain colours (below) until it's drawn ──

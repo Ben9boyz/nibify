@@ -7,6 +7,7 @@
   import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSleeveFront, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import RandomFrom from './RandomFrom.svelte';
+  import ThisRecord from './ThisRecord.svelte';
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
@@ -67,7 +68,10 @@
       {:else}{@render disc(v)}{/if}
     {/snippet}
   </Chips>
-  {#if settings.press === 'random'}<RandomFrom options={PRESSINGS} {disc} />{/if}
+  {#if settings.press === 'random'}
+    {#if cover}<ThisRecord {cover} options={PRESSINGS} {disc} />{/if}
+    <RandomFrom options={PRESSINGS} {disc} />
+  {/if}
   <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} hint={settings.recordGlow === 'off' ? 'No light round the record.' : 'A thin light round the record in its own colours, breathing slowly while it plays.'} />
   <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
   <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveFront ? 'front' as const : 'back' as const} onpick={(v) => setSleeveFront(v === 'front')} />

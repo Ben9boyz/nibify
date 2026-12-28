@@ -82,6 +82,9 @@
   };
 
   let box = $state<HTMLElement>();
+  /** the cover of the record playing, which the small records take their colours from */
+  let on = $state(untrack(() => spotify.nowPlaying().track?.coverUrl ?? null));
+  $effect(() => spotify.onSongChange(() => (on = spotify.nowPlaying().track?.coverUrl ?? null)));
   $effect(() => {
     void tick().then(() => box?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
   });
@@ -169,7 +172,7 @@
         {:else if side === 'player'}
           <PlayerTab />
         {:else if side === 'record'}
-          <RecordLook cover={untrack(() => spotify.nowPlaying().track?.coverUrl ?? null)} />
+          <RecordLook cover={on} />
         {:else if side === 'library'}
           <LibraryTab />
         {:else if side === '2d'}
