@@ -850,12 +850,26 @@
   @container (max-width: 1180px) {
     .stage {
       grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr);
+      /* (never less than a few lines of them: lower than that, it scrolls) */
+      grid-template-rows: auto minmax(180px, 1fr);
       grid-template-areas: 'deck np' 'deck words';
       align-items: start;
+      overflow: auto;
     }
     .deckcell {
       align-self: center;
+    }
+  }
+  /* (a low window, wide enough: the words beside the controls after all, there's no room under them) */
+  @media (max-height: 720px) {
+    @container (min-width: 960px) and (max-width: 1180px) {
+      .stage {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 0.8fr);
+        grid-template-rows: none;
+        grid-template-areas: 'deck np words';
+        align-items: center;
+        overflow: visible;
+      }
     }
   }
   @container (max-width: 760px) {

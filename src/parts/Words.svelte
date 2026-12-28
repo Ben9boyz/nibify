@@ -111,13 +111,28 @@
     position: relative;
     list-style: none;
     margin: 0;
-    padding: 40% 0;
+    padding: 0;
     min-height: 0;
-    max-height: 100%;
+    height: 100%;
+    /* (a few lines only: in the middle) */
+    align-content: safe center;
     overflow-y: auto;
     scrollbar-width: none;
     mask-image: linear-gradient(transparent, currentColor 22%, currentColor 78%, transparent);
     font: 500 calc(24 * var(--px, 1px)) / 1.35 'Fraunces', serif;
+  }
+  /* room above and below, so the first and the last line can be sung clear of the edges: by the height there is. (By the
+     width, it couldn't shrink in a low window, and the words lay over the volume and what's next, and took their clicks.) */
+  ol::before,
+  ol::after {
+    content: '';
+    display: block;
+    height: 40%;
+    max-height: calc(156 * var(--px, 1px));
+  }
+  .small ol::before,
+  .small ol::after {
+    display: none;
   }
   ol::-webkit-scrollbar {
     display: none;
