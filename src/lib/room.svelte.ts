@@ -125,6 +125,16 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   return { scheme: g.scheme, vars };
 }
 
+/** the tone the window's room is made from now, for a part of it held light or dark (heldRoom) */
+let toneNow: CoverTone | null = null;
+export const HELD_KEYS = TOKENS.map(([, k]) => k);
+/** The room's colours now, held light or dark whatever the room is: for a part that lies on something else than the
+ *  room (the Canvas video, lib/overCanvas.ts). */
+export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
+  const g = roomFor(toneNow ?? (scheme === 'dark' ? NIBIFY : null), scheme, roomSettings)!;
+  return Object.fromEntries(TOKENS.map(([name, k]) => [k, g[name]]));
+}
+
 type Own = NonNullable<Awaited<ReturnType<typeof ownRoom>>>;
 /** records' own rooms, read ahead (as a record is taken out) so its page has them the moment it shows */
 type Read = 'reading' | 'unreadable' | 'no blur' | 'blur';
@@ -273,6 +283,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     const tone = $derived(chosenTone(look?.tone ?? null, roomSettings));
     $effect(() => {
+      toneNow = tone;
       paint(roomFor(tone, roomSettings.scheme, roomSettings));
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);

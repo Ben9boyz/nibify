@@ -112,7 +112,40 @@ if (q.has('bar')) {
     <div class="main-nowPlayingBar-right" style="width:30%"><div class="main-nowPlayingBar-extraControls" style="display:flex;justify-content:flex-end;align-items:center;padding-right:8px"><button data-testid="lyrics-button">l</button><div>${btn('control-button-queue', 'Queue')}</div><span>${btn('dev', 'Connect to a device')}</span><div class="main-nowPlayingBar-volumeBar" data-testid="volume-bar" style="display:flex;align-items:center;flex:0 1 125px">${btn('volume-bar-toggle-mute-button', 'Mute')}<div style="flex:1">${line('', '', 60)}</div></div>${btn('pip-toggle-button', 'Open Miniplayer')}${btn('fullscreen-mode-button', 'Full screen')}</div></div></div></aside>`;
   document.querySelector('#main')!.append(bar);
   settings.setPlayer('modified');
-  document.querySelector('#right')!.innerHTML = `<div class="Root__right-sidebar-peek"><aside aria-label="Now playing view"><div><div class="main-nowPlayingView-nowPlayingWidget" style="padding:0 16px"><div data-testid="cover-art-slot"></div></div><div style="padding:16px"><div class="main-nowPlayingView-contextItemInfo"><a><h2 style="margin:0">The Long Way Round</h2></a>Sea Band</div><div><div data-testid="lyrics-npv-section" class="main-nowPlayingView-section"><div style="padding:16px 16px 8px"><h2 style="margin:0;font-size:16px">Lyrics</h2></div></div></div></div></div></aside></div>`;
+  document.querySelector('#right')!.innerHTML = `<div class="Root__right-sidebar-peek"><aside aria-label="Now playing view"><div><div class="main-nowPlayingView-nowPlayingWidget" style="padding:0 16px"><div data-testid="cover-art-slot"></div></div><div style="padding:16px"><div class="main-nowPlayingView-contextItemInfo"><a><h2 style="margin:0;color:var(--text-base);font-family:Manrope">The Long Way Round</h2></a><span style="color:var(--text-subdued);font-family:Manrope">Sea Band</span></div><div><div data-testid="lyrics-npv-section" class="main-nowPlayingView-section"><div style="padding:16px 16px 8px"><h2 style="margin:0;font-size:16px">Lyrics</h2></div></div></div></div></div></aside></div>`;
+}
+// &canvas=dark|bright|half: a Canvas playing behind the panel, with Spotify's shades over it, as his Report 12 has it
+if (q.has('canvas')) {
+  const kind = q.get('canvas');
+  const c = Object.assign(document.createElement('canvas'), { width: 180, height: 320 });
+  const g = c.getContext('2d')!;
+  let n = 0;
+  const draw = () => {
+    n++;
+    g.fillStyle = kind === 'dark' ? '#1c1c1e' : kind === 'bright' ? '#f4efe6' : '#f1ece4';
+    g.fillRect(0, 0, 180, 320);
+    if (kind === 'half') { g.fillStyle = '#17181c'; g.fillRect(0, 150, 180, 170); }
+    g.fillStyle = kind === 'dark' ? '#55555a' : '#d8a8a0';
+    g.beginPath(); g.arc(90 + Math.sin(n / 9) * 30, 110, 50, 0, 7); g.fill();
+  };
+  draw();
+  const rec = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' });
+  const bits: Blob[] = [];
+  rec.ondataavailable = (e) => bits.push(e.data);
+  rec.onstop = () => {
+    const v = document.querySelector<HTMLVideoElement>('.main-nowPlayingView-canvasContainer video')!;
+    v.src = URL.createObjectURL(new Blob(bits, { type: 'video/webm' }));
+    void v.play();
+  };
+  document.querySelector('[data-testid="cover-art-slot"]')!.outerHTML = `<div class="main-nowPlayingView-canvasContainer" style="position:relative;height:388px"><div class="main-nowPlayingView-canvasVisualEnhancement" style="position:absolute;left:-16px;top:-64px;width:420px;height:752px"><div style="height:100%;position:relative"><div style="height:100%"><video muted loop style="width:100%;height:747px;object-fit:cover"></video></div><div style="position:absolute;inset:0">${kind === 'bright' || kind === 'half' ? '' : '<div style="position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 30%)"></div>'}<div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,.15) 0%, rgba(0,0,0,0) 40%)"></div></div></div></div></div>`;
+  const panel = document.querySelector<HTMLElement>('.main-nowPlayingView-nowPlayingWidget')!;
+  panel.style.paddingTop = '64px';
+  panel.closest('aside')!.firstElementChild!.insertAdjacentHTML('afterbegin', '<div style="position:absolute;z-index:3;padding:20px 16px;font:700 16px Manrope;color:var(--text-base)"><a style="color:var(--text-base)">Beatopia</a></div>');
+  (panel.nextElementSibling as HTMLElement).style.position = 'relative';
+  (document.querySelector('#right') as HTMLElement).style.overflow = 'auto';
+  rec.start();
+  const run = setInterval(draw, 50);
+  setTimeout(() => { clearInterval(run); rec.stop(); }, 700);
 }
 startSleep(spotify);
 startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {} });

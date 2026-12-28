@@ -218,7 +218,8 @@ body.nibify [data-nib-page] {
    shade, so the room shows through and its text still reads. (Again where a record's own room is put on an element,
    src/lib/room.svelte.ts paintOwn, so it takes that room's shade.) */
 :root,
-[data-nib-page] {
+[data-nib-page],
+[data-nib-over] {
   --nib-card: color-mix(in srgb, var(--nib-shade) 15%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1032,6 +1033,26 @@ body.nibify.nib-full :is(#main, .Root) {
 }
 body.nibify.nib-full :is(#main, .Root) :is(.vinyl, .vinyl *, .eq i) {
   animation-play-state: paused !important;
+}
+
+/* over a playing Canvas (src/lib/overCanvas.ts): text and cards in the room's colours held light or dark by what the
+   video shows behind them, not by the room. A card is nearly solid there, so it reads whole when it lies half off the
+   video; text on the video itself has a soft shade of its own ground round it. */
+body.nibify.nib-modified .Root__right-sidebar [data-nib-over] {
+  color: var(--nib-ink);
+  transition:
+    --nib-ink 0.4s,
+    --nib-muted 0.4s,
+    --nib-panel 0.4s;
+}
+body.nibify.nib-modified .Root__right-sidebar [data-nib-over]:is(.nib-np-sections > *, .nib-np-queue section):not(#nibify-none) {
+  background-color: color-mix(in srgb, var(--nib-panel) 80%, transparent) !important;
+}
+body.nibify.nib-modified .Root__right-sidebar [data-nib-over]:is(.nib-np-info, .nib-np-top, .main-nowPlayingView-headerContainerV2) {
+  --nib-muted: color-mix(in srgb, var(--nib-ink) 80%, transparent) !important;
+  text-shadow:
+    0 0 2px color-mix(in srgb, var(--nib-room) 55%, transparent),
+    0 1px 12px color-mix(in srgb, var(--nib-room) 70%, transparent);
 }
 
 /* the top of the panel: the full-screen turntable (src/parts/NowPlayingDeck.svelte) on the room, where Spotify's

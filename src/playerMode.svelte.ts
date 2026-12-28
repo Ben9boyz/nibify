@@ -7,6 +7,7 @@
 //    Lyrics preview's words drawn as full screen draws them. Spotify's Canvas video stays mounted under the turntable
 //    (the 3D TV corner reads it); while one plays and the setting lets it, it shows instead (body.nib-np-video).
 import { mount, unmount, untrack } from 'svelte';
+import { overCanvas } from './lib/overCanvas';
 import { createPlayer } from './lib/player.svelte';
 import { startSeekTime } from './lib/seekTime';
 import { settings } from './lib/settings.svelte';
@@ -55,6 +56,9 @@ export function markNowPlaying(): Element | null {
   }
   mark(widget, 'nib-np-widget');
   mark(widget?.parentElement, 'nib-np-panel');
+  // (the panel's own head, what's playing from, over the top of it all)
+  const view = side.querySelector('aside')?.firstElementChild;
+  if (widget && view) mark([...view.children].find((k) => !k.contains(widget) && !k.contains(column ?? null) && k.querySelector('a, button')), 'nib-np-top');
   mark(lyrics?.firstElementChild?.querySelector('h2') ? lyrics.firstElementChild : null, 'nib-np-head');
   if (sections && column && column !== widget?.parentElement) {
     mark(sections, 'nib-np-sections');
@@ -97,11 +101,19 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   });
   // the Canvas or the turntable: read on a light timer (Spotify swaps its video as songs change), never as a
   // dependency of the mode itself
-  const video = () => untrack(() => document.body.classList.toggle('nib-np-video', settings.canvasVideo && canvasPlaying()));
+  const over = overCanvas();
+  const video = () =>
+    untrack(() => {
+      const shows = settings.canvasVideo && canvasPlaying();
+      document.body.classList.toggle('nib-np-video', shows);
+      // (its text coloured by the video behind it; nobody sees it in a hidden window or under full screen)
+      if (!document.hidden && !document.body.classList.contains('nib-full')) over.look(shows ? (markNowPlaying()?.querySelector('video') ?? null) : null);
+    });
   video();
   const timer = setInterval(timed('player: video', video), everyMs);
   return () => {
     clearInterval(timer);
+    over.stop();
     stops.forEach((stop) => stop());
     player.stop();
     document.body.classList.remove('nib-np-video');

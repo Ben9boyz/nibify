@@ -19,9 +19,9 @@ import { refreshMarks } from './marks';
 /** pages that float in the sleeve once one was pulled out of the 2D view: everything a playlist or an album opens */
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
 
-/** pages in their own picture's colours and blur, in the sleeve or not */
 /** a page's picture across the top, as nibify.css fades it */
 const HEADER_PICTURES = ".under-main-view, [data-testid='background-image'], .main-entityHeader-background, .main-entityHeader-backgroundImage";
+/** pages in their own picture's colours and blur, in the sleeve or not */
 const OWN_ROOM = /^\/(album|playlist|artist)\//;
 
 /** an artist page's header: the wide photo behind the name (a picture set as the element's background) */
