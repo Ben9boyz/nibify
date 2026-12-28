@@ -140,11 +140,22 @@
   let settled = $state(false);
   let dragging = false;
   const listed = $derived(found ?? album?.songs ?? []);
-  const span = 2 * SPARE + STEP + Math.ceil((globalThis.innerHeight || 1000) / ROW);
+  const TALL = Math.ceil((globalThis.innerHeight || 1000) / ROW);
+  const FULL = 2 * SPARE + STEP + TALL;
+  /** the spare ones put in so far: none as it opens (the room is busy moving), then a few a frame once it has settled */
+  let spared = $state(0);
+  const span = $derived(seen || found ? FULL : Math.min(FULL, TALL + spared));
+  $effect(() => {
+    if (!settled || TALL + spared >= FULL) return;
+    const more = requestAnimationFrame(() => (spared += STEP));
+    return () => cancelAnimationFrame(more);
+  });
   const from = $derived(Math.max(0, Math.min(seen - SPARE, listed.length - span)));
   const look = (list: Element) => {
     // (a row being dragged stays, or the drag would never end)
     if (!dragging) seen = Math.floor(list.scrollTop / ROW / STEP) * STEP;
+    // (scrolled before it has settled: the spare ones are needed now)
+    if (list.scrollTop > 0) spared = FULL;
   };
   function begin(list: HTMLElement): void {
     if (!start) return;
