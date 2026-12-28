@@ -10,6 +10,7 @@ import { mount, unmount } from 'svelte';
 import RecordStack from '../parts/RecordStack.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+import { keepInside, stepInto } from '../lib/focus';
 
 const MS = 760;
 /** going home is quicker than coming out */
@@ -101,6 +102,10 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     void warmPage(uri, shown.coverUrl).then((room) => box.isConnected && paintOwn(box, room));
   }
 
+  // (the covers behind it can't be seen: the keyboard goes with the record)
+  const letTab = keepInside(box);
+  stepInto(box);
+
   const from = slot(card);
   let to = target();
   if (cover) cover.style.visibility = 'hidden';
@@ -154,6 +159,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     close(leaving = false) {
       if (closing) return closing;
       letGo();
+      letTab();
       window.removeEventListener('resize', resized);
       box.inert = true;
       const done = () => {

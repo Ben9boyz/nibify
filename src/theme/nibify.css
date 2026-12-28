@@ -1572,6 +1572,11 @@ body.nibify .acc-more {
   background: var(--nib-panel) center / cover no-repeat;
   box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.6);
 }
+/* (the panel itself has the keyboard as it opens: its first button is one Tab away) */
+.nib-pull:focus,
+.nib-drop:focus {
+  outline: none;
+}
 /* Tune the room → Album opens → Nibify's sleeve (src/twod/pull.ts): the record out of its slot, turned over to its
    back, the songs. Two faces: the cover, then the back; once it's out it lies flat. */
 .nib-pull {

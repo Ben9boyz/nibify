@@ -68,4 +68,37 @@ describe('an album pulled out', () => {
     await settle();
     expect(pulled()).toBeNull();
   });
+
+  it('takes the keyboard with it, and keeps Tab inside until it goes back', async () => {
+    card().focus();
+    await fireEvent.keyDown(card(), { key: 'Enter' });
+    expect(document.activeElement).toBe(pulled());
+    await screen.findByText('Run-out Groove');
+    await fireEvent.keyDown(pulled()!, { key: 'Tab', shiftKey: true });
+    const last = document.activeElement as HTMLElement;
+    expect(pulled()!.contains(last) && last !== pulled()).toBe(true);
+    await fireEvent.keyDown(last, { key: 'Tab' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+    // (what had the focus went away)
+    (document.activeElement as HTMLElement).blur();
+    await fireEvent.keyDown(document.body, { key: 'Tab' });
+    expect(pulled()!.contains(document.activeElement)).toBe(true);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await settle();
+    expect(document.activeElement).toBe(card());
+  });
+
+  it('a drop-down opened from the keyboard takes it in, one opened with the mouse leaves it', async () => {
+    setAlbumOpens('drop');
+    card().focus();
+    await fireEvent.click(card());
+    expect(document.activeElement).toBe(card());
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await fireEvent.keyDown(card(), { key: 'Enter', repeat: true });
+    expect(document.querySelector('.nib-drop')).toBeNull();
+    await fireEvent.keyDown(card(), { key: 'Enter' });
+    expect(document.activeElement).toBe(document.querySelector('.nib-drop'));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(card());
+  });
 });

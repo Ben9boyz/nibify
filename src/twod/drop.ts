@@ -14,6 +14,7 @@ import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { readRecord } from '../lib/records';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+import { stepInto } from '../lib/focus';
 import { slider } from './slide';
 import { pullOut, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
@@ -341,7 +342,11 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (!card || e.target !== card) return;
     e.preventDefault();
     e.stopPropagation();
+    // (held down, it would open and close over and over)
+    if (e.repeat) return;
     toggle(card);
+    // (it lies after all the covers: from the keyboard you'd have them all to go through first)
+    if (open?.card === card) stepInto(open.host);
   };
 
   // a card pointed at for a moment: its songs and its colours, read ahead
