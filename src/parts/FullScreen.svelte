@@ -301,6 +301,21 @@
       var(--nib-paint, var(--nib-room));
     will-change: transform;
   }
+  /* In a dark room the record's glow lies right behind the words beside it, and lifted the ground there so far that the
+     quiet ones all but went under (1.7 to 3 to 1, measured). So a shade of the room's own colour comes up from the
+     record's edge, and the quiet text is made of the room's ink, not its grey. */
+  :global(:root:not([data-ground='light'])) .full {
+    --nib-muted: color-mix(in srgb, var(--nib-ink) 80%, transparent);
+  }
+  :global(:root:not([data-ground='light'])) .full::before {
+    background:
+      linear-gradient(90deg, transparent 16%, color-mix(in srgb, var(--nib-room) 8%, transparent) 23%, color-mix(in srgb, var(--nib-room) 28%, transparent) 30%, color-mix(in srgb, var(--nib-room) 48%, transparent) 37%, color-mix(in srgb, var(--nib-room) 60%, transparent) 45%, color-mix(in srgb, var(--nib-room) 66%, transparent) 56%),
+      radial-gradient(120% 90% at 25% 40%, transparent, color-mix(in srgb, var(--nib-shade) 55%, transparent)),
+      var(--nib-paint, var(--nib-room));
+  }
+  :global(:root:not([data-ground='light'])) .full .glow {
+    width: 56%;
+  }
   .full :global(*) {
     box-sizing: border-box;
   }
@@ -503,7 +518,7 @@
     margin: calc(-4 * var(--px)) 0 calc(4 * var(--px));
   }
   .by .on {
-    opacity: 0.7;
+    opacity: 0.85;
   }
   /* the record (this disc), one segment per song, filled as it plays; each drops the needle on its song */
   .segs {
