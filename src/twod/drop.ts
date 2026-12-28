@@ -182,31 +182,39 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     stack.artist(uri);
   };
   const slide = slider(() => (open ? open.host : null));
-  const place = () => {
+  const place = (counted?: number) => {
     if (!open) return;
     const { card, grid, host } = open;
     if (!card.isConnected || card.parentElement !== grid) return close(false);
     if (behind(grid)) return;
     const cards = [...grid.children].filter((c) => c !== host);
     const index = cards.indexOf(card);
-    const columns = columnsOf(grid);
+    const columns = counted ?? columnsOf(grid);
     host.style.gridRow = String(dropRow(index, columns));
     host.style.gridColumn = '1 / -1';
     // (the notch points up at the card's column)
     host.style.setProperty('--nib-notch', `${(((index % columns) + 0.5) / columns) * 100}%`);
   };
 
+  /** how tall the drop-down may be (only when it's news: everything in it is styled again) */
+  const tallest = (host: HTMLElement, px: number) => {
+    const said = `${px}px`;
+    if (host.style.getPropertyValue('--nib-drop-max') !== said) host.style.setProperty('--nib-drop-max', said);
+  };
   /** scrolls the page so the drop-down shows, as much of it as fits */
-  const fit = () => {
+  const fit = (moving?: () => void) => {
     if (!open) return;
     const { host, scroller, base } = open;
     const view = scroller.getBoundingClientRect();
     const box = host.getBoundingClientRect();
     // where it would be on screen at the scroll it opened at: the same whenever this runs, mid-scroll included
-    const top = box.top + scroller.scrollTop - base;
+    const at = scroller.scrollTop;
+    const top = box.top + at - base;
     const { scroll, maxHeight } = fitDrop({ top, height: box.height }, { top: view.top, height: view.height });
-    host.style.setProperty('--nib-drop-max', `${maxHeight}px`);
-    if (scroll && Math.abs(scroller.scrollTop - (base + scroll)) > 1) scrollTo(scroller, base + scroll);
+    // (what else is to move, between the measuring and the changing: the page is laid out once for both)
+    moving?.();
+    tallest(host, maxHeight);
+    if (scroll && Math.abs(at - (base + scroll)) > 1) scrollTo(scroller, base + scroll);
   };
 
   function close(focus = true, scrollBack = true): void {
@@ -263,8 +271,11 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (looked up before anything is put in: afterwards the browser would lay the page out just to answer)
     const scroller = scrollerOf(grid);
     const base = scroller.scrollTop;
+    const columns = columnsOf(grid);
     const host = document.createElement('div');
     host.className = 'nib-drop';
+    // (before there's anything in it)
+    tallest(host, fitDrop({ top: 0, height: 0 }, { top: 0, height: scroller.getBoundingClientRect().height }).maxHeight);
     grid.appendChild(host);
     // (the card's own name and picture, for a playlist Spotify says little about)
     const shown = shownOf(card);
@@ -286,23 +297,22 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
         onfill: () => (settle = opening ? null : slide(grid)),
         onready: () => {
           settle?.();
-          if (!opening) requestAnimationFrame(fit);
+          if (!opening) requestAnimationFrame(() => fit());
         },
       },
     });
-    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(place) : null;
+    const sized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => place()) : null;
     sized?.observe(grid);
     // (React may redraw the grid: a card that's gone takes its drop-down with it)
-    const moved = new MutationObserver(place);
+    const moved = new MutationObserver(() => place());
     moved.observe(grid, { childList: true });
     open = { uri, card, grid, host, app, sized, moved, scroller, was: was ?? base, base };
     card.setAttribute('aria-expanded', 'true');
-    place();
+    place(columns);
     requestAnimationFrame(() => {
       opening = false;
       if (open?.host !== host) return;
-      before?.();
-      fit();
+      fit(before ?? undefined);
     });
   }
 
@@ -374,7 +384,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('keydown', onEsc);
-  window.addEventListener('resize', place);
+  const resized = () => place();
+  window.addEventListener('resize', resized);
   return () => {
     close(false);
     void pulled?.close();
@@ -390,6 +401,6 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keydown', onEsc);
-    window.removeEventListener('resize', place);
+    window.removeEventListener('resize', resized);
   };
 }

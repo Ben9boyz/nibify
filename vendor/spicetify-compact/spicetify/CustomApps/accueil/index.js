@@ -3400,6 +3400,26 @@ function nibAsked() {
   return true;
 }
 
+// nibify: runs `read` on the latest scroll, right after the browser has laid the page out for that frame (when it tells of
+// sizes), when where it is scrolled is known. Asked any other time while the page changes (a record opening), the
+// browser lays it all out just to answer.
+function nibOnScroll(read) {
+  let last = null;
+  const scrolled = (e) => {
+    const waiting = last;
+    last = e;
+    if (!waiting) laid.observe(document.body);
+  };
+  const laid = new ResizeObserver(() => {
+    laid.disconnect();
+    const now = last;
+    last = null;
+    if (now) read(now);
+  });
+  document.addEventListener("scroll", scrolled, { capture: true, passive: true });
+  return () => { laid.disconnect(); document.removeEventListener("scroll", scrolled, { capture: true }); };
+}
+
 // nibify: an artist's discography and Stats lie over the 2D view, which stays as it is behind them, only not shown:
 // going back shows it again just as you left it (scrolled there, its drop-down open, no cover loaded again), where it
 // was drawn anew before. `away`: the page over it, or null. Returns the view's props.
@@ -3413,8 +3433,7 @@ function nibKeep(away) {
     const note = (e) => {
       if (view.current?.isConnected && view.current.offsetParent !== null && e.target?.contains?.(view.current)) left.current = { el: e.target, top: e.target.scrollTop };
     };
-    document.addEventListener("scroll", note, { capture: true, passive: true });
-    return () => document.removeEventListener("scroll", note, { capture: true });
+    return nibOnScroll(note);
   }, []);
   const was = useRef(away);
   const back = useRef(false);
@@ -3447,7 +3466,7 @@ function useNibPlace(view, tab) {
     const note = (e) => {
       if (e.target?.contains?.(view.current) && view.current.offsetParent !== null && H.location.pathname === "/accueil") place = { tab: on.current, top: e.target.scrollTop, key: H.location.key };
     };
-    document.addEventListener("scroll", note, { capture: true, passive: true });
+    const unheard = nibOnScroll(note);
     let had = null;
     try { had = JSON.parse(sessionStorage.getItem(NIB_PLACE)); sessionStorage.removeItem(NIB_PLACE); } catch {}
     const back = had && had.tab === tab && had.top > 0 && (had.key ? had.key === H.location.key : H.action === "POP");
@@ -3468,7 +3487,7 @@ function useNibPlace(view, tab) {
     if (back) { own.forEach((n) => window.addEventListener(n, stop, { capture: true, passive: true })); put(); }
     return () => {
       stop();
-      document.removeEventListener("scroll", note, { capture: true });
+      unheard();
       if (place) try { sessionStorage.setItem(NIB_PLACE, JSON.stringify(place)); } catch {}
     };
   }, []);
