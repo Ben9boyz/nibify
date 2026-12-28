@@ -589,7 +589,7 @@ async function moodTracks(uri, all = false) {
     const songs = ((await Spicetify.Platform.PlaylistAPI.getContents(uri, { limit: 500 })).items || []).map((i) => i.uri).filter((u) => u?.startsWith("spotify:track:"));
     return all ? songs : nibSpread(songs, MOOD_SONGS);
   }
-  if (kind === "album") return fromGids(((await spMeta("album", id)).disc || []).flatMap((d) => d.track || []));
+  if (kind === "album") return fromGids(((await albumMeta(uri)).disc || []).flatMap((d) => d.track || []));
   if (kind === "artist") {
     const tops = (await spMeta("artist", id)).top_track || [];
     return fromGids((tops.find((t) => t.country === "FR") || tops[0])?.track || []);
@@ -946,6 +946,19 @@ async function spMeta(kind, id) {
   return r.json();
 }
 
+// nibify: an album's page, read for its date or for its songs' moods, says both; the dates are kept every few seconds on
+// the way, not only once the last is read ("one time only" was one time more each time Spotify was closed halfway).
+let dateSaveTimer = null;
+async function albumMeta(uri) {
+  const meta = await spMeta("album", uri.split(":")[2]);
+  if (!(uri in albumDates)) {
+    const d = meta.date || {};
+    albumDates[uri] = d.year ? `${d.year}-${String(d.month || 1).padStart(2, "0")}-${String(d.day || 1).padStart(2, "0")}` : "";
+    dateSaveTimer ??= setTimeout(() => { dateSaveTimer = null; lsSet(DATES_KEY, albumDates); }, 3000);
+  }
+  return meta;
+}
+
 function useAlbumDates(albums, enabled) {
   const [, rerender] = useState(0);
   const [progress, setProgress] = useState(null);
@@ -956,14 +969,11 @@ function useAlbumDates(albums, enabled) {
     let alive = true, done = 0;
     setProgress({ done, total: missing.length });
     pool(missing, 6, async (a) => {
-      try {
-        const d = (await spMeta("album", a.uri.split(":")[2])).date || {};
-        albumDates[a.uri] = d.year ? `${d.year}-${String(d.month || 1).padStart(2, "0")}-${String(d.day || 1).padStart(2, "0")}` : "";
-      } catch (e) { warn("date de sortie", e); }
+      if (!alive) return;
+      try { if (!(a.uri in albumDates)) await albumMeta(a.uri); } catch (e) { warn("date de sortie", e); }
       done += 1;
       if (alive && done % 12 === 0) { setProgress({ done, total: missing.length }); rerender((x) => x + 1); }
     }).then(() => {
-      lsSet(DATES_KEY, albumDates);
       if (alive) { setProgress(null); rerender((x) => x + 1); }
     });
     return () => { alive = false; };
