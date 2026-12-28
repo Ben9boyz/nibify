@@ -1688,39 +1688,50 @@ function refineFolders(folders, where, artistsOf, artistNames) {
     // nibify: how alike two groups are is added up as they join, in numbers; it was added up anew for every pair at
     // every step, which froze Spotify for seconds with hundreds of playlists
     const V = members.map(vec), N = V.map(norm), at = new Map(members.map((u, i) => [u, i]));
-    const alike = (x, y) => {
-      if (!N[x] || !N[y]) return 0;
-      let d = 0;
-      for (const [a, w] of V[x]) if (V[y].has(a)) d += w * V[y].get(a);
-      return d / (N[x] * N[y]);
-    };
     const bySub = {};
     for (const u of members) if (where[u].sub) (bySub[where[u].sub] ||= []).push(u);
     let clusters = [
       ...Object.entries(bySub).map(([sub, us]) => ({ us, sub, fixed: true })),
       ...root.map((u) => ({ us: [u] })),
     ];
-    const sims = members.map((_, x) => Float64Array.from(members, (_, y) => (x === y ? 0 : alike(x, y))));
+    // (only playlists that share an artist are held together: from each artist to the playlists it's in)
+    const sims = members.map(() => new Float64Array(members.length));
+    const heard = new Map();
+    V.forEach((v, x) => v.forEach((w, a) => { const l = heard.get(a); if (l) l.push(x); else heard.set(a, [x]); }));
+    for (const [a, l] of heard) {
+      const w = V[l[0]].get(a);
+      for (const x of l) { const row = sims[x]; for (const y of l) if (x !== y) row[y] += w * w; }
+    }
+    sims.forEach((row, x) => { for (let y = 0; y < row.length; y++) if (row[y]) row[y] /= N[x] * N[y]; });
     const sums = clusters.map((A) => clusters.map((B) => {
       let t = 0;
       for (const a of A.us) for (const b of B.us) t += sims[at.get(a)][at.get(b)];
       return t;
     }));
+    // (each group remembers the one after it that it's most like, and looks again only when that one has changed)
+    const size = clusters.map((c) => c.us.length), near = clusters.map(() => -1), much = clusters.map(() => -1);
+    const like = (i, j) => (clusters[i].fixed && clusters[j].fixed ? -1 : sums[i][j] / (size[i] * size[j]));
+    const look = (i) => {
+      near[i] = much[i] = -1;
+      for (let j = i + 1; j < clusters.length; j++) if (clusters[j]) { const s = like(i, j); if (s > much[i]) { much[i] = s; near[i] = j; } }
+    };
+    clusters.forEach((_, i) => look(i));
     for (;;) {
-      let best = -1, bi = -1, bj = -1;
-      for (let i = 0; i < clusters.length; i++) for (let j = i + 1; j < clusters.length; j++) {
-        if (clusters[i].fixed && clusters[j].fixed) continue;
-        const s = sums[i][j] / (clusters[i].us.length * clusters[j].us.length);
-        if (s > best) { best = s; bi = i; bj = j; }
-      }
+      let bi = -1, best = -1;
+      for (let i = 0; i < clusters.length; i++) if (clusters[i] && much[i] > best) { best = much[i]; bi = i; }
       if (best < REFINE_SIM) break;
-      const [A, B] = [clusters[bi], clusters[bj]];
+      const bj = near[bi], A = clusters[bi], B = clusters[bj];
       clusters[bi] = { us: A.us.concat(B.us), sub: A.sub || B.sub, fixed: A.fixed || B.fixed };
-      for (let k = 0; k < sums.length; k++) sums[bi][k] = sums[k][bi] = sums[bi][k] + sums[bj][k];
-      clusters.splice(bj, 1);
-      sums.splice(bj, 1);
-      for (const row of sums) row.splice(bj, 1);
+      clusters[bj] = null;
+      size[bi] += size[bj];
+      for (let k = 0; k < sums.length; k++) if (clusters[k]) sums[bi][k] = sums[k][bi] = sums[bi][k] + sums[bj][k];
+      for (let i = 0; i < bj; i++) {
+        if (!clusters[i]) continue;
+        if (i === bi || near[i] === bi || near[i] === bj) look(i);
+        else if (i < bi) { const s = like(i, bi); if (s > much[i] || (s === much[i] && bi < near[i])) { much[i] = s; near[i] = bi; } }
+      }
     }
+    clusters = clusters.filter(Boolean);
     const used = new Set(Object.keys(subUris).map((n) => n.toLowerCase()));
     for (const c of clusters) {
       const loose = c.us.filter((u) => !where[u].sub);
