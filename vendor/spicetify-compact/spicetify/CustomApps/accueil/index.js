@@ -239,6 +239,7 @@ const EN = {
   "Ambiances": "Moods",
   "Filtrer par styles ou par ambiances": "Filter by styles or moods",
   "Trier": "Sort",
+  "En sortir un au hasard": "Pull one at random",
   "Moins": "Less",
   "D'après les dossiers de ta bibliothèque": "Based on your library's folders",
   "D'après les caractéristiques audio de Spotify : énergie, valence (joyeux ↔ triste), dansabilité…": "Based on Spotify's audio features: energy, valence (happy ↔ sad), danceability…",
@@ -1480,8 +1481,48 @@ function SearchBox({ value, onChange }) {
       onChange: (e) => onChange(e.target.value),
       onKeyDown: (e) => { if (e.key === "Escape" && value) { e.stopPropagation(); onChange(""); } } }));
 }
-function SearchAndSort({ search, setSearch, options, sort, setSort }) {
-  return h("div", { className: "acc-toolbar-end" }, h(SearchBox, { value: search, onChange: setSearch }), h(SortMenu, { options, value: sort, onChange: setSort }));
+// nibify: "Pull one at random", for when you can't decide: one of those shown (style, mood and search counted), not one
+// of the last it picked. Its cover is brought into view and pressed, so it opens as covers do (Settings, Album opens).
+const nibPicked = [];
+function nibPick(items) {
+  const open = document.querySelector(".nib-drop") && document.querySelector('.acc-page [data-uri][aria-expanded="true"]');
+  const old = new Set(nibPicked.slice(-Math.min(30, Math.floor(items.length / 2))));
+  const isOpen = (c) => open && open.dataset.uri === c.uri;
+  const fresh = items.filter((c) => !old.has(c.uri) && !isOpen(c));
+  const from = fresh.length ? fresh : items.filter((c) => !isOpen(c));
+  const one = from[Math.floor(Math.random() * from.length)];
+  if (one) nibPicked.push(one.uri);
+  if (nibPicked.length > 200) nibPicked.splice(0, 100);
+  return one;
+}
+const nibCardOf = (uri) => [...document.querySelectorAll(".acc-page .acc-card[data-uri], .acc-page .acc-tile[data-uri]")].find((c) => c.dataset.uri === uri && !c.closest(".nib-home-under"));
+function nibPull(uri) {
+  const card = nibCardOf(uri);
+  if (!card) return;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const box = card.getBoundingClientRect();
+  const near = Math.abs(box.top) < innerHeight * 2;
+  // (one you can see already stays where it is)
+  if (box.top < 90 || box.bottom > innerHeight - 110) card.scrollIntoView({ block: "center", behavior: near && !still ? "smooth" : "instant" });
+  // (pressed once it lies still, half a second at most)
+  let last = NaN, tries = 0;
+  const look = () => {
+    if (!card.isConnected) return;
+    const { top } = card.getBoundingClientRect();
+    if (Math.abs(top - last) > 0.5 && ++tries < 40) { last = top; return setTimeout(look, 32); }
+    card.click();
+  };
+  setTimeout(look, 32);
+}
+const DiceIcon = () =>
+  h("svg", { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinejoin: "round", "aria-hidden": true },
+    h("rect", { x: 4, y: 4, width: 16, height: 16, rx: 3.5 }),
+    [[8.6, 8.6], [15.4, 8.6], [12, 12], [8.6, 15.4], [15.4, 15.4]].map(([cx, cy]) => h("circle", { key: cx + "-" + cy, cx, cy, r: 1.35, fill: "currentColor", stroke: "none" })));
+
+function SearchAndSort({ search, setSearch, options, sort, setSort, onPick }) {
+  return h("div", { className: "acc-toolbar-end" },
+    onPick && h("button", { type: "button", className: "acc-pick", title: tr("En sortir un au hasard"), "aria-label": tr("En sortir un au hasard"), onClick: onPick }, h(DiceIcon)),
+    h(SearchBox, { value: search, onChange: setSearch }), h(SortMenu, { options, value: sort, onChange: setSort }));
 }
 
 // [axe, setAxe] ; resetFilter remet le filtre de l'onglet à « Tous » à chaque changement d'axe,
@@ -2054,7 +2095,7 @@ function MyPlaylists() {
         h(ChipBar, { axis, setAxis,
           styleBar: { items: sorted, styles, also, names, progress, value: style, onChange: (st) => { setStyle(st); setSub("all"); } },
           moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
-        h(SearchAndSort, { search, setSearch, options: sorts, sort, setSort })),
+        h(SearchAndSort, { search, setSearch, options: sorts, sort, setSort, onPick: shown.length > 1 && (() => { const one = nibPick(shown); if (one) nibPull(one.uri); }) })),
       style !== "all" && axis === "styles" && h(SubBar, { items: inStyle, style, styles, subs, value: sub, onChange: setSub }),
       tidy && h(TidyPanel, { onClose: () => setTidy(false) }),
       search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })) :
@@ -2078,6 +2119,7 @@ function MyAlbums() {
   const [sort, setSort] = useNibSort("albums", ALBUM_SORTS, "recent");
   const [search, setSearch] = useNibSearch("albums");
   const [style, setStyle] = useNibKept("style:albums", "all", true);
+  const [pull, setPull] = useState(null); // nibify: the one pulled at random
   const plays = usePlays();
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
   const { styles, also, progress, names } = useStyles(state.data);
@@ -2104,23 +2146,32 @@ function MyAlbums() {
         h(ChipBar, { axis, setAxis,
           styleBar: { items: sorted, styles, also, names, progress, value: style, onChange: setStyle },
           moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
-        h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort })),
+        h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort, onPick: shown.length > 1 && (() => setPull(nibPick(shown))) })),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
       search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
         // nibify: said, not left blank
         : !shown.length ? h("div", { className: "acc-empty" }, tr(!sorted.length ? "Aucun album enregistré. Aime un album pour le retrouver ici." : axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici."))
-        : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums" })));
+        : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums", pull })));
 }
 
 // nibify: a tab picked anew starts at the top, so with its first covers only (hundreds were drawn again at once)
 const nibShort = (list) => { try { sessionStorage.removeItem("nibify:accueil-more:" + list); } catch {} };
 
-function SectionlessGrid({ items, list }) {
+function SectionlessGrid({ items, list, pull }) {
   // nibify: how many are shown ("Show more" pressed), kept while Spotify runs, so the cover you opened is there again
   // on the way back and the view can scroll back to it
   const [kept, setKept] = useNibKept("more:" + (list || "other"), "48");
   const [n, setLocal] = useState(() => (list ? Math.max(48, Number(kept) || 48) : 48));
   const setN = (v) => { setLocal(v); if (list) setKept(String(v)); };
+  // nibify: one pulled at random, perhaps further down than is shown: shown as far as that, then opened
+  const pulled = useRef(null);
+  useEffect(() => {
+    if (!pull || pulled.current === pull) return;
+    const at = items.findIndex((c) => c.uri === pull.uri);
+    if (at >= n) return setN(Math.ceil((at + 1 - 48) / 96) * 96 + 48);
+    pulled.current = pull;
+    if (at >= 0) nibPull(pull.uri);
+  }, [pull, n]);
   return h(React.Fragment, null,
     h(Grid, { items: items.slice(0, n) }),
     items.length > n && h("div", { className: "acc-more" }, h("button", { className: "acc-chip", onClick: () => setN(n + 96) }, tr("Afficher plus ({n} restants)", { n: items.length - n }))));
@@ -3703,6 +3754,12 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-more-chip.is-on { background: var(--acc-text); color: #000; }
 .acc-dd { position: relative; flex: none; }
 .acc-toolbar-end { display: flex; align-items: center; gap: 8px; flex: none; }
+.acc-pick { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--acc-chip); color: var(--acc-sub); cursor: pointer; }
+.acc-pick:hover { background: var(--acc-chip-hover); color: var(--acc-text); }
+.acc-pick svg { transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.acc-pick:hover svg { transform: rotate(18deg); }
+.acc-pick:active svg { transform: rotate(-60deg) scale(.9); transition-duration: .08s; }
+@media (prefers-reduced-motion: reduce) { .acc-pick svg { transition: none; } }
 .acc-search { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 14px; background: var(--acc-chip); color: var(--acc-sub); cursor: text; }
 .acc-search:hover, .acc-search:focus-within, .acc-search.is-on { background: var(--acc-chip-hover); color: var(--acc-text); }
 .acc-search input { width: 120px; border: 0; outline: 0; padding: 0; background: none; color: var(--acc-text); font: inherit; font-size: .8125rem; transition: width .2s; }

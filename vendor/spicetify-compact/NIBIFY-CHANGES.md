@@ -33,3 +33,4 @@ Each change is marked `nibify:` in the code.
 | discography search | `spicetify/CustomApps/accueil/index.js` | A discography of more than twelve releases has a search (names and years) beside the sort, and each card is made once, so picking a kind or typing draws only what's new. "EP" says "EPs" in English. |
 | stats import | `spicetify/CustomApps/accueil/index.js` | The import of your Spotify history opens on the Stats page itself, under the line that tells of it (`StatsHint`); it named the settings, whose button Nibify hides. |
 | stats, reading | `spicetify/Extensions/accueil-core.js` | `statsAll` reads the play log a few thousand plays at a time, so a long imported history doesn't freeze Spotify as Stats opens. |
+| pull one at random | `spicetify/CustomApps/accueil/index.js` | a dice beside the search in My playlists and My albums (`nibPick`, `nibPull`): opens one of those shown, not one of the last it picked. |
