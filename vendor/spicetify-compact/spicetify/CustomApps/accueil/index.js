@@ -1280,18 +1280,42 @@ function Card({ card }) {
 
 // nibify: (a card is drawn anew only when it changes: a grid that grows had every one drawn again)
 const CardKept = React.memo(Card);
-function Grid({ items }) {
-  return h("div", { className: "acc-grid" }, items.map((c) => h(CardKept, { key: c.uri, card: c })));
+function Grid({ items, box }) {
+  return h("div", { className: "acc-grid", ref: box }, items.map((c) => h(CardKept, { key: c.uri, card: c })));
 }
 
-function Section({ title, items, limit }) {
+// nibify: a section shows whole rows, about as many covers as its limit (12 always, with 14 to a row, left a hole though
+// there were more; with 9, three on a row of their own). The columns are read before the first paint, then as the grid
+// changes size, when reading them costs nothing.
+let nibColumns = 0;
+function useNibRows(limit, count) {
+  const box = useRef(null);
+  const [columns, setColumns] = useState(nibColumns);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!limit || !el || count <= 1) return;
+    const read = () => {
+      // (one of them open under its row: left as they are, or its cover could go and close it; closing it reads again)
+      if (el.querySelector(":scope > .nib-drop")) return;
+      const n = getComputedStyle(el).gridTemplateColumns.split(" ").length;
+      if (el.offsetParent && n) setColumns((nibColumns = n));
+    };
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [limit, count > 1]);
+  return [box, columns ? Math.max(1, Math.round(limit / columns)) * columns : limit];
+}
+function Section({ title, items, limit: about }) {
   const [open, setOpen] = useState(false);
+  const [box, limit] = useNibRows(about, items.length);
   const shown = open || !limit ? items : items.slice(0, limit);
   return h("section", { className: "acc-section" },
     h("div", { className: "acc-section-head" },
       h("h2", null, title),
       limit && items.length > limit && h("button", { className: "acc-link", onClick: () => setOpen(!open) }, open ? tr("Réduire") : tr("Tout afficher ({n})", { n: items.length }))),
-    h(Grid, { items: shown }));
+    h(Grid, { items: shown, box }));
 }
 
 function useAsync(fn, deps) {
