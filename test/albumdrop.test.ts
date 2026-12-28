@@ -165,3 +165,24 @@ it('an empty playlist says so, with nothing to play', async () => {
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play playlist' }).disabled).toBe(true);
 });
+
+it('Ctrl+F finds a song in it, Enter plays the first found, and the arrow keys go from song to song', async () => {
+  const spotify = fake(30);
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  await screen.findByText('Song 1');
+  await fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true });
+  const field = screen.getByRole<HTMLInputElement>('textbox');
+  expect(document.activeElement).toBe(field);
+  await fireEvent.keyDown(field, { key: 'ArrowDown' });
+  const on = () => (document.activeElement as HTMLElement).title;
+  expect(on()).toBe('Play from Song 1');
+  await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+  expect(on()).toBe('Play from Song 2');
+  await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+  await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+  expect(document.activeElement).toBe(field);
+  const play = vi.spyOn(spotify, 'playAlbum');
+  await fireEvent.input(field, { target: { value: 'song 27' } });
+  await fireEvent.keyDown(field, { key: 'Enter' });
+  expect(play).toHaveBeenCalledWith(LIST, song(27).uri);
+});

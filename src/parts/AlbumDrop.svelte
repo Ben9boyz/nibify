@@ -208,6 +208,16 @@
   function findKey(e: KeyboardEvent): void {
     // (Spotify's own keys stay out of the field; Esc empties it before it closes anything)
     e.stopPropagation();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      rows?.querySelector<HTMLElement>('.song')?.focus();
+      return;
+    }
+    if (e.key === 'Enter' && found?.length && !e.isComposing) {
+      e.preventDefault();
+      play(listed[0]!.uri);
+      return;
+    }
     if (e.key !== 'Escape') return;
     e.preventDefault();
     if (find) find = '';
@@ -272,11 +282,32 @@
   const drag = (uri: string, name: string) => (e: DragEvent) => spotify.dragLibraryItem(e, uri, name);
   const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
   function rowKey(e: KeyboardEvent, uri: string): void {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      // (to the next song, from anywhere on this one; up from the first is the search)
+      const song = e.currentTarget as HTMLElement;
+      const songs = [...song.closest('.songs')!.querySelectorAll<HTMLElement>('.song')];
+      e.preventDefault();
+      e.stopPropagation();
+      const to = songs.indexOf(song) + (e.key === 'ArrowDown' ? 1 : -1);
+      (to < 0 ? field : songs[to])?.focus();
+      return;
+    }
     if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
     play(uri);
   }
   let rows = $state<HTMLElement>();
+  let field = $state<HTMLInputElement>();
+  /** Ctrl+F (⌘F) finds a song in the playlist that's open, as on Spotify's own pages */
+  function findHere(e: KeyboardEvent): void {
+    if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+    // (not one under another sheet, on a view behind another page, or under full screen or Settings)
+    if (!field || field.closest('[inert]') || field.checkVisibility?.() === false || document.querySelector('[aria-modal="true"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    field.focus();
+    field.select();
+  }
   /** where the playing song is in a long playlist (-1: it isn't) */
   const playingAt = $derived(canFind && playingSong ? album!.songs.findIndex((s) => s.uri === playingSong) : -1);
   const NEAR = 600;
@@ -312,7 +343,7 @@
 </script>
 
 <!-- (the network's back: it's read by itself) -->
-<svelte:window ononline={again} />
+<svelte:window ononline={again} onkeydowncapture={findHere} />
 
 {#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
@@ -360,7 +391,7 @@
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
       <button class="ghost" type="button" disabled={empty} onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
       {#if canFind}
-        <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
+        <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} bind:this={field} title="Find a song (Ctrl+F or ⌘F)" onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
     </div>
   </header>
@@ -934,6 +965,10 @@
     padding: 0;
     list-style: none;
     box-sizing: border-box;
+  }
+  /* (moved to with the arrow keys: clear of the headings) */
+  .table .song {
+    scroll-margin: 52px 0 12px;
   }
   .table .song {
     height: 56px;
