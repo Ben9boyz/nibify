@@ -85,6 +85,21 @@ describe('making a page legible', () => {
     expect(title.classList.contains('nib-ink')).toBe(false);
   });
 
+  it('text over a photo keeps its colour, also when the photo grows into place after both were looked at', () => {
+    const box = (el: Element, w: number, h: number) => (el.getBoundingClientRect = () => new DOMRect(0, 0, w, h));
+    page().insertAdjacentHTML('afterbegin', '<img class="ph"><p class="over" style="color: rgb(255, 255, 255)">Artist</p>');
+    const photo = document.querySelector('.ph')!;
+    const over = document.querySelector('.over')!;
+    box(photo, 10, 10);
+    box(over, 200, 40);
+    makeLegible(page(), { light: true });
+    expect(has('.over', 'nib-ink')).toBe(true);
+    box(photo, 900, 400);
+    over.setAttribute('style', 'color: rgb(255, 255, 255); opacity: 1');
+    makeLegible(page(), { light: true });
+    expect(has('.over', 'nib-ink')).toBe(false);
+  });
+
   it('takes every mark off again', () => {
     makeLegible(page(), { light: true });
     unmarkLegible();

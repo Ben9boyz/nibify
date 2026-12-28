@@ -58,6 +58,8 @@ const WIDE = 0.6;
 /** What's been looked at, and what it was then (its classes, the page's lightness): looked at again only if they change */
 const seen = new WeakMap<Element, { light: boolean; cls: string | null; style: string | null }>();
 const note = (el: Element, light: boolean) => void seen.set(el, { light, cls: el.getAttribute('class'), style: el.getAttribute('style') });
+/** the parts of a page that are pictures (images, and backgrounds with one), whatever their size */
+const pictured = new WeakMap<Element, Set<Element>>();
 const OURS = '.nib-page-sleeve, .nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]';
 
 /**
@@ -75,19 +77,29 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
   const every = [...page.querySelectorAll<HTMLElement>('*')];
   const fresh = every.filter((el) => changed(el) && !el.closest(OURS));
   if (!fresh.length) return;
-  const all = light ? every.filter((el) => !el.closest(OURS)) : every;
-
   const box = page.getBoundingClientRect();
-  const scroller = page.querySelector('.main-view-container__scroll-node') ?? all.find((el) => el.scrollTop > 0) ?? null;
+  const scroller = page.querySelector('.main-view-container__scroll-node') ?? every.find((el) => el.scrollTop > 0) ?? null;
   const contentTop = box.top - (scroller?.scrollTop ?? 0);
   // pictures on the page (an artist's photo, a cover): text over them keeps Spotify's colours
   const pictures: DOMRect[] = [];
-  if (light)
-    for (const el of all) {
-      const r = el.getBoundingClientRect();
-      if (r.width < 240 || r.height < 160) continue;
-      if (el.tagName === 'IMG' || /url\(/.test(getComputedStyle(el).backgroundImage)) pictures.push(r);
+  if (light) {
+    // (which parts are pictures is asked once of each, their place each time: with every new song the whole page, its
+    // thousands of parts, was measured to find them again)
+    let known = pictured.get(page);
+    if (!known) pictured.set(page, (known = new Set()));
+    for (const el of fresh) {
+      if (el.tagName === 'IMG' || /url\(/.test(getComputedStyle(el).backgroundImage)) known.add(el);
+      else known.delete(el);
     }
+    for (const el of known) {
+      if (!page.contains(el)) {
+        known.delete(el);
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      if (r.width >= 240 && r.height >= 160) pictures.push(r);
+    }
+  }
   const overPicture = (r: DOMRect) => {
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
