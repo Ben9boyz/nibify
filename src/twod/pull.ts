@@ -76,8 +76,8 @@ export function frames(from: Box, to: Box): Keyframe[] {
   ];
 }
 
-export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: { name: string; coverUrl: string | null }; onclose: (leaving?: boolean) => void }): Pulled {
-  const { spotify, card, uri, shown, onclose } = opts;
+export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: { name: string; coverUrl: string | null }; start?: number; onclose: (leaving?: boolean) => void }): Pulled {
+  const { spotify, card, uri, shown, start, onclose } = opts;
   const cover = card.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
 
   const box = document.createElement('div');
@@ -94,7 +94,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   dim.className = 'nib-pull-dim';
   dim.addEventListener('click', () => onclose());
   document.body.append(dim, box);
-  const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', onclose } });
+  const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, onclose } });
   // its own cover's colours, not the playing record's (dark ink on a light one)
   if (shown.coverUrl) {
     paintOwn(box, pageRoomNow(uri));

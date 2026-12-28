@@ -56,6 +56,16 @@ describe.each([
     await screen.findByText('Harbour one');
   });
 
+  it('is scrolled where you had it, too', async () => {
+    document.querySelector(`${box} .songs`)!.scrollTop = 840;
+    spotify.navigate('/artist/sea');
+    document.querySelector('.Root__main-view')!.innerHTML = '';
+    await waitFor(() => expect(document.querySelector(box)).toBeNull());
+    spotify.back();
+    grid();
+    await waitFor(() => expect(document.querySelector(`${box} .songs`)?.scrollTop).toBe(840));
+  });
+
   it('closed by you, stays closed', async () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(document.querySelector(box)).toBeNull());

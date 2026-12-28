@@ -34,6 +34,7 @@
     variant = 'drop',
     onartist,
     onback,
+    start = 0,
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -50,6 +51,8 @@
     onartist?: (uri: string, name: string) => void;
     /** it was opened from an artist's discography: back there */
     onback?: () => void;
+    /** its songs scrolled this far from the start: it was open so when you left for a page */
+    start?: number;
   } = $props();
 
   const isList = $derived(uri.startsWith('spotify:playlist:'));
@@ -144,6 +147,17 @@
     // (a row being dragged stays, or the drag would never end)
     if (!dragging) seen = Math.floor(list.scrollTop / ROW / STEP) * STEP;
   };
+  function begin(list: HTMLElement): void {
+    if (!start) return;
+    settled = true;
+    const there = () => {
+      list.scrollTop = start;
+      look(list);
+    };
+    there();
+    // (a drop-down is told how tall it may be a moment later: until then there's nothing to scroll)
+    requestAnimationFrame(() => requestAnimationFrame(() => Math.abs(list.scrollTop - start) > 1 && there()));
+  }
   $effect(() => {
     if (!album) return;
     const timer = setTimeout(() => (settled = true), SETTLED_MS);
@@ -210,7 +224,6 @@
   const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
-  /** 66:17, or past ten hours of music, 28 h 5 min */
   /** on an album, a song's artists when they aren't just the album's (a feature, a split) */
   const featured = (song: { artists: { name: string; uri: string }[] }) =>
     album && song.artists.map((a) => a.uri).join() !== album.artists.map((a) => a.uri).join() ? song.artists : null;
@@ -320,7 +333,7 @@
     {#if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
+        <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
           <div class="th" role="row">
             <span class="n" role="columnheader">#</span>
             <span role="columnheader">Title</span>
@@ -351,7 +364,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" class:long={album.songs.length > LONG}>
+        <div class="songs" use:begin class:long={album.songs.length > LONG}>
           {#each discs as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}

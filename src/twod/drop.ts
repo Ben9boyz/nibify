@@ -131,7 +131,9 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   // Gone from the 2D view to another page with a record open: back there, it's opened again, the page scrolled as it was.
   // (An artist's discography lies over the view, which stays as it is behind it: there it never closed.)
   let at = spotify.location();
-  let left: { at: string; uri: string; was: number } | null = null;
+  let left: { at: string; uri: string; was: number; songs: number } | null = null;
+  /** how far the open record's own songs are scrolled */
+  const songsAt = (host: ParentNode | null) => host?.querySelector('.songs')?.scrollTop ?? 0;
   let finding: ReturnType<typeof setTimeout> | undefined;
   const REOPEN_MS = 4000;
   const behind = (el: Element) => !!el.closest<HTMLElement>('.nib-home-kept')?.style.display;
@@ -142,7 +144,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (open || pulled || spotify.location() !== back.at || Date.now() > until) return;
     const card = [...document.querySelectorAll<HTMLElement>(`${ALBUM_CARD}[data-uri="${CSS.escape(back.uri)}"]`)].find((c) => c.closest('.Root__main-view') && !behind(c));
     if (!card) return void (finding = setTimeout(() => reopen(back, until), 60));
-    toggle(card, back.was);
+    toggle(card, back.was, back.songs);
   };
   const moved2d = (path: string) => {
     const was = at;
@@ -157,9 +159,9 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
       return;
     }
     if (pulled) {
-      left = { at: was, uri: pulled.uri, was: 0 };
+      left = { at: was, uri: pulled.uri, was: 0, songs: songsAt(document.querySelector('.nib-pull')) };
       putBack(true);
-    } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was };
+    } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was, songs: songsAt(open.host) };
   };
   const offNav = spotify.onNavigate(moved2d);
   /** whether the menu that's open was opened on the record that's out, rather than on something behind it */
@@ -222,7 +224,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (scrollBack) scrollTo(scroller, was);
   }
 
-  function toggle(card: HTMLElement, scrolled?: number): void {
+  function toggle(card: HTMLElement, scrolled?: number, start = 0): void {
     const uri = card.dataset.uri!;
     if (pulled) return; // (one out at a time: it goes back first)
     const opens = albumOpensNow();
@@ -235,7 +237,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     }
     if (opens === 'sleeve') {
       close(false);
-      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), onclose: putBack });
+      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, onclose: putBack });
       return;
     }
     if (opens === 'pull') {
@@ -249,7 +251,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (another album swaps it: the page goes back where it was when the first one opened)
     // (one open in the 2D view behind this page stays that view's: it's there again on the way back)
     if (open && behind(open.grid)) {
-      left = { at: VIEW_PATHS['2d'], uri: open.uri, was: open.was };
+      left = { at: VIEW_PATHS['2d'], uri: open.uri, was: open.was, songs: songsAt(open.host) };
       close(false, false);
     }
     const was = scrolled ?? open?.was;
@@ -278,6 +280,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
         spotify,
         uri,
         shown,
+        start,
         onclose: (leaving) => close(!leaving, !leaving),
         onfill: () => (settle = opening ? null : slide(grid)),
         onready: () => {

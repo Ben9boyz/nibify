@@ -23,6 +23,7 @@
     onfill,
     onready,
     variant = 'drop',
+    start = 0,
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -33,6 +34,8 @@
     onfill?: () => void;
     onready?: () => void;
     variant?: 'drop' | 'sleeve';
+    /** how far the record's songs are scrolled from the start (twod/drop.ts, back from a page) */
+    start?: number;
   } = $props();
 
   interface Sheet {
@@ -121,6 +124,7 @@
           {onclose}
           {onfill}
           {onready}
+          start={i ? 0 : start}
           onback={i ? back : undefined}
           onartist={(uri, name) => void open('artist', uri, { name, coverUrl: null })}
         />
