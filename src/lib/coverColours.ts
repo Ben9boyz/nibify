@@ -25,7 +25,8 @@ export interface Look {
   shows?: [string, string] | null;
 }
 
-function blurOf(img: HTMLImageElement): string | null {
+/** (packed as a picture away from the main thread, which `toDataURL` would hold meanwhile) */
+async function blurOf(img: HTMLImageElement): Promise<string | null> {
   try {
     const canvas = document.createElement('canvas');
     canvas.width = BLUR_SIZE;
@@ -37,8 +38,14 @@ function blurOf(img: HTMLImageElement): string | null {
     // (drawn a little larger, so the blur doesn't fade at the edges)
     const over = BLUR_PX * 2;
     ctx.drawImage(img, -over, -over, BLUR_SIZE + 2 * over, BLUR_SIZE + 2 * over);
-    const url = canvas.toDataURL('image/webp', 0.8);
-    return url.startsWith('data:image/') ? url : null;
+    const packed = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.8));
+    if (!packed) return null;
+    return await new Promise<string | null>((done) => {
+      const file = new FileReader();
+      file.onload = () => done(String(file.result));
+      file.onerror = () => done(null);
+      file.readAsDataURL(packed);
+    });
   } catch {
     return null;
   }
@@ -79,7 +86,7 @@ function read(url: string): Promise<Look | null> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
-    img.onload = () => {
+    img.onload = async () => {
       try {
         const canvas = document.createElement('canvas');
         canvas.width = SIZE;
@@ -89,7 +96,7 @@ function read(url: string): Promise<Look | null> {
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
         const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
         const palette = paletteFromPixels(px);
-        done({ palette, tone: accentOfRecord(toneFromPixels(px), palette), blur: blurOf(img), shows: extremes(softened(px, SIZE)) });
+        done({ palette, tone: accentOfRecord(toneFromPixels(px), palette), blur: await blurOf(img), shows: extremes(softened(px, SIZE)) });
       } catch {
         done(null); // a tainted canvas: the host didn't allow reading it
       }

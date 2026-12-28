@@ -48,10 +48,10 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     wake?.();
     wake = null;
     document.body.classList.remove('nib-full');
-    // back where you were, while it sinks away
-    if (back instanceof HTMLElement && back.isConnected) back.focus();
     host.classList.add('nib-leaving');
     host.inert = true;
+    // back where you were, while it sinks away (last: it has the page laid out, once for all of the above)
+    if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
     const sinking = host.getAnimations?.({ subtree: true }) ?? [];
     if (!sinking.length) return gone();
     void Promise.all(sinking.map((a) => a.finished)).then(gone, gone);
