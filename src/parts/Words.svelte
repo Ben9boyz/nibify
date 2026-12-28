@@ -13,6 +13,7 @@
     spotify,
     track,
     positionMs,
+    paused = false,
     onseek,
     small = false,
     instead,
@@ -20,6 +21,8 @@
     spotify: SpotifyAdapter;
     track: Track | null;
     positionMs: number;
+    /** the little record by a song without words rests too */
+    paused?: boolean;
     /** a synced line was pressed: seek to it */
     onseek: (ms: number) => void;
     /** the Now Playing panel's size */
@@ -86,7 +89,7 @@
     <p class="quiet" aria-live="polite">Finding the words…</p>
   {:else}
     <div class="quiet" aria-live="polite">
-      <svg class="groove" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" /><circle cx="32" cy="32" r="22" /><circle cx="32" cy="32" r="14" /><circle cx="32" cy="32" r="3" /></svg>
+      <svg class="groove" class:paused viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" pathLength="100" transform="rotate(0 32 32)" /><circle cx="32" cy="32" r="22" pathLength="100" transform="rotate(130 32 32)" /><circle cx="32" cy="32" r="14" pathLength="100" transform="rotate(250 32 32)" /><circle cx="32" cy="32" r="3" /></svg>
       {#if words?.state === 'failed'}
         <b>The words didn't come through.</b>
         <span>Spotify couldn't be asked for them just now. The music is still here.</span>
@@ -196,6 +199,14 @@
     stroke: color-mix(in srgb, var(--nib-ink) 22%, transparent);
     stroke-width: 1.2;
     animation: turn 6s linear infinite;
+  }
+  /* (a gap in each of its rings, or it wouldn't be seen to turn) */
+  .groove [pathLength] {
+    stroke-dasharray: 80 20;
+    stroke-linecap: round;
+  }
+  .groove.paused {
+    animation-play-state: paused;
   }
   @keyframes turn {
     to {

@@ -264,7 +264,7 @@
     </div>
 
     <section class="words" aria-label="Lyrics">
-      <Words {spotify} {track} positionMs={now.positionMs} onseek={seekTo} instead={songs.length > 1 ? tracks : undefined} />
+      <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={songs.length > 1 ? tracks : undefined} />
     </section>
     {#snippet tracks()}
       <ol class="tracks" class:more={songs.length > 12} bind:this={tracklist} aria-label="On this record">
