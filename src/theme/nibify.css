@@ -330,6 +330,7 @@ body.nibify .acc-page .acc-heroes {
 @container (max-width: 1160px) {
   body.nibify .acc-page .acc-heroes {
     flex: 1 0 100%;
+    justify-content: flex-start;
   }
   body.nibify .acc-page .acc-heroes .acc-liked {
     flex: 1 1 0;
@@ -337,6 +338,12 @@ body.nibify .acc-page .acc-heroes {
   body.nibify .acc-page .acc-heroes .acc-liked:last-child {
     flex: 1.15 1 0;
     width: auto;
+  }
+}
+@container (max-width: 880px) {
+  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
+    flex: none;
+    width: 268px;
   }
 }
 /* the pins' places over the top of the view, while a cover is held and the pins themselves are out of sight */
