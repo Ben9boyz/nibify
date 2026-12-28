@@ -131,6 +131,8 @@
     l: like,
   };
   const onKey = (e: KeyboardEvent) => {
+    // (closed, and sinking away: the keys are Spotify's again)
+    if (x?.closest('.nib-leaving')) return;
     wake();
     if (e.key === 'Tab') tabbing = true;
     if (e.defaultPrevented) return;

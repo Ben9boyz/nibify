@@ -52,7 +52,8 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     host.inert = true;
     // back where you were, while it sinks away (last: it has the page laid out, once for all of the above)
     if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
-    const sinking = host.getAnimations?.({ subtree: true }) ?? [];
+    // (its own sinking alone: the record in it turns for as long as music plays, and would keep it here, unseen, for good)
+    const sinking = host.firstElementChild?.getAnimations?.() ?? [];
     if (!sinking.length) return gone();
     void Promise.all(sinking.map((a) => a.finished)).then(gone, gone);
   };

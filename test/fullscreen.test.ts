@@ -127,7 +127,9 @@ describe('the full-screen player', () => {
     const finished = new Promise<void>((r) => (done = r));
     const real = HTMLElement.prototype.getAnimations;
     HTMLElement.prototype.getAnimations = function () {
-      return this.classList.contains('nib-leaving') ? [{ finished } as unknown as Animation] : [];
+      // (asked of the whole of it, there is the record too, which never stops)
+      if (this.classList.contains('nib-leaving')) return [{ finished: new Promise(() => {}) } as unknown as Animation];
+      return this.closest('.nib-leaving') ? [{ finished } as unknown as Animation] : [];
     };
     try {
       openFullScreen();
