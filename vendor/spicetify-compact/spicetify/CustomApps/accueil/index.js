@@ -2615,9 +2615,8 @@ const DAY = 86400000;
 const PAY_PER_STREAM = 0.004; // estimation courante (en dollars) de ce que Spotify reverse par écoute
 const SESSION_GAP = 20 * 60000;
 const startOfDay = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const dayOf = (t) => { const d = new Date(t); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
-const artistKey = (r) => (r.an?.[0] || "").toLowerCase();
-const albumKey = (r) => (r.aln ? `${r.aln.toLowerCase()}|${artistKey(r)}` : "");
+const artistKey = (r) => lower(r.an?.[0] || "");
+const albumKey = (r) => (r.aln ? `${lower(r.aln)}|${artistKey(r)}` : "");
 const nameKey = (r) => `${artistKey(r)}|${(r.n || "").toLowerCase()}`;
 
 const fmtNum = (n) => n.toLocaleString(LOCALE);
@@ -2669,7 +2668,7 @@ function topOf(map, n = 10) {
   return [...map.values()].sort((a, b) => b.plays - a.plays || b.ms - a.ms).slice(0, n);
 }
 function bump(map, key, r, extra) {
-  if (!key) return;
+  if (key === "" || key == null) return;
   const e = map.get(key) || { key, plays: 0, ms: 0, rec: r, ...extra };
   e.plays += 1;
   e.ms += r.ms;
@@ -2677,26 +2676,74 @@ function bump(map, key, r, extra) {
   map.set(key, e);
 }
 
-function computeStats(all, periodId, idx) {
+// nibify: the same few names and quarter hours come back in every play of a long history, so each is worked out once.
+// (A quarter: every time zone, and every change of the clocks, falls on one.)
+const lowered = new Map();
+const lower = (s) => { let l = lowered.get(s); if (l === undefined) lowered.set(s, (l = s.toLowerCase())); return l; };
+const quarters = new Map();
+function clockOf(t) {
+  const q = Math.floor(t / 900000);
+  let c = quarters.get(q);
+  if (!c) {
+    const d = new Date(q * 900000);
+    quarters.set(q, (c = { day: Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY, hour: d.getHours(), weekday: (d.getDay() + 6) % 7 })); // lundi d'abord
+  }
+  return c;
+}
+
+// nibify: what doesn't hang on the period, once for each history. Tracks and artists get a number here: looking up their
+// long names for every play, in each period anew, was most of the wait.
+const pasts = new WeakMap();
+function pastOf(all) {
+  let past = pasts.get(all);
+  if (past) return past;
   let first = Infinity;
-  for (const r of all) if (r.t < first) first = r.t;
-  if (first === Infinity) first = null;
+  const trackNo = new Map(), nameNo = new Map(), artistNo = new Map([["", -1]]);
+  const track = new Int32Array(all.length), artist = new Int32Array(all.length), day = new Int32Array(all.length);
+  const firstTrack = [], firstArtist = [], days = new Set();
+  all.forEach((r, i) => {
+    if (r.t < first) first = r.t;
+    if (r.ty !== "track" || r.s) return;
+    let u = trackNo.get(r.u);
+    if (u === undefined) { trackNo.set(r.u, (u = trackNo.size)); firstTrack.push(r.t); }
+    else if (r.t < firstTrack[u]) firstTrack[u] = r.t;
+    const name = r.an?.[0] || "";
+    let a = nameNo.get(name);
+    if (a === undefined) {
+      const key = artistKey(r);
+      a = artistNo.get(key);
+      if (a === undefined) { artistNo.set(key, (a = artistNo.size - 1)); firstArtist.push(r.t); }
+      nameNo.set(name, a);
+    }
+    if (a >= 0 && r.t < firstArtist[a]) firstArtist[a] = r.t;
+    track[i] = u;
+    artist[i] = a;
+    days.add((day[i] = clockOf(r.t).day));
+  });
+  let record = 0, run = 0, last = null;
+  for (const d of [...days].sort((a, b) => a - b)) {
+    run = last != null && d - last === 1 ? run + 1 : 1;
+    record = Math.max(record, run);
+    last = d;
+  }
+  pasts.set(all, (past = { first: first === Infinity ? null : first, track, artist, day, firstTrack, firstArtist, days, record }));
+  return past;
+}
+
+// (the lists go by names again: a number may mean another song after an import)
+const named = (list, keyOf) => list.map((e) => ({ ...e, key: keyOf(e.rec) }));
+
+function computeStats(all, periodId, idx) {
+  const past = pastOf(all), { first, days, record } = past;
   const { from, prev } = periodRange(periodId, first);
   const to = Date.now();
   const hasBefore = first != null && first < from;
 
-  const firstArtist = new Map(), firstTrack = new Map(), days = new Set();
-  const cur = [], before = [];
-  for (const r of all) {
-    if (r.ty === "track" && !r.s) {
-      const a = artistKey(r);
-      if (a && !(firstArtist.get(a) <= r.t)) firstArtist.set(a, r.t);
-      if (!(firstTrack.get(r.u) <= r.t)) firstTrack.set(r.u, r.t);
-      days.add(dayOf(r.t));
-    }
-    if (r.t >= from && r.t <= to) cur.push(r);
+  const cur = [], before = [], playedAt = []; // (playedAt: where in the history the plays stand)
+  all.forEach((r, i) => {
+    if (r.t >= from && r.t <= to) { cur.push(r); if (r.ty === "track" && !r.s) playedAt.push(i); }
     else if (prev != null && r.t >= prev && r.t < from) before.push(r);
-  }
+  });
 
   const music = cur.filter((r) => r.ty === "track");
   const plays = music.filter((r) => !r.s);
@@ -2705,16 +2752,34 @@ function computeStats(all, periodId, idx) {
   const podcastMs = cur.filter((r) => r.ty === "episode").reduce((s, r) => s + r.ms, 0);
 
   const tracks = new Map(), artists = new Map(), albums = new Map(), contexts = new Map(), loops = new Map(), skipped = new Map();
+  const inDay = new Map(); // (how often a track was heard in a day)
   const hours = new Array(24).fill(0), weekdays = new Array(7).fill(0);
-  for (const r of plays) {
-    bump(tracks, r.u, r);
-    bump(artists, artistKey(r), r, { name: r.an?.[0] || "" });
-    bump(albums, albumKey(r), r);
+  const albumNos = new Map();
+  const albumNo = (name) => {
+    let n = albumNos.get(name);
+    if (n === undefined) {
+      const low = lower(name);
+      n = low === name ? albumNos.size + 1 : albumNo(low);
+      albumNos.set(name, n);
+    }
+    return n;
+  };
+  for (const i of playedAt) {
+    const r = all[i], u = past.track[i];
+    bump(tracks, u, r);
+    if (past.artist[i] >= 0) bump(artists, past.artist[i], r, { name: r.an[0] });
+    if (r.aln) bump(albums, albumNo(r.aln) * 1048576 + past.artist[i], r);
     if (r.c && r.c !== r.al) bump(contexts, r.c, r);
-    bump(loops, `${dayOf(r.t)}|${r.u}`, r, { day: r.t });
-    const mid = new Date(r.t - r.ms / 2);
-    hours[mid.getHours()] += r.ms;
-    weekdays[(mid.getDay() + 6) % 7] += r.ms; // lundi d'abord
+    const n = u * 8192 + (past.day[i] % 8192);
+    inDay.set(n, (inDay.get(n) || 0) + 1);
+    const mid = clockOf(r.t - r.ms / 2);
+    hours[mid.hour] += r.ms;
+    weekdays[mid.weekday] += r.ms;
+  }
+  // nibify: only the songs heard three times in a day are kept count of, not every song of every day.
+  for (const i of playedAt) {
+    const n = past.track[i] * 8192 + (past.day[i] % 8192);
+    if (inDay.get(n) >= 3) bump(loops, `${past.day[i]}|${all[i].u}`, all[i], { day: all[i].t });
   }
   for (const r of music) if (r.s) bump(skipped, r.u, r);
 
@@ -2740,7 +2805,10 @@ function computeStats(all, periodId, idx) {
 
   // Séances : écoutes séparées de moins de 20 min.
   let best = null, session = null;
-  for (const r of [...cur].sort((a, b) => a.t - b.t)) {
+  // nibify: in order, a day at a time: sorting years of plays in one go took a tenth of a second.
+  const byDay = [];
+  for (const r of cur) (byDay[Math.floor(r.t / DAY) - Math.floor(from / DAY)] ||= []).push(r);
+  for (const day of byDay) for (const r of day?.sort((a, b) => a.t - b.t) || []) {
     const start = r.t - r.ms;
     if (!session || start - session.end > SESSION_GAP) session = { start, end: r.t, ms: 0 };
     session.end = r.t;
@@ -2750,14 +2818,8 @@ function computeStats(all, periodId, idx) {
 
   // Série : jours consécutifs avec au moins une écoute, jusqu'à aujourd'hui (ou hier, si rien encore).
   let streak = 0;
-  for (let t = days.has(dayOf(to)) ? to : to - DAY; days.has(dayOf(t)); t -= DAY) streak++;
-  let record = 0, run = 0, last = null;
-  for (const d of [...days].sort((a, b) => a - b)) {
-    const date = new Date(Math.floor(d / 10000), Math.floor(d / 100) % 100, d % 100).getTime();
-    run = last != null && Math.round((date - last) / DAY) === 1 ? run + 1 : 1;
-    record = Math.max(record, run);
-    last = date;
-  }
+  const today = clockOf(to).day;
+  for (let d = days.has(today) ? today : today - 1; days.has(d); d--) streak++;
 
   // Styles : d'après le dossier de la playlist écoutée, sinon l'artiste (par son uri, ou son nom pour
   // l'historique importé). Les artistes absents de tes dossiers ne sont pas comptés.
@@ -2776,8 +2838,8 @@ function computeStats(all, periodId, idx) {
   }
 
   const spanDays = Math.max(1, Math.ceil((to - from) / DAY));
-  const newArtists = [...artists.keys()].filter((a) => firstArtist.get(a) >= from).length;
-  const newTracks = [...tracks.keys()].filter((u) => firstTrack.get(u) >= from).length;
+  const newArtists = [...artists.keys()].filter((a) => past.firstArtist[a] >= from).length;
+  const newTracks = [...tracks.keys()].filter((u) => past.firstTrack[u] >= from).length;
   return {
     from, first, hasBefore, ms, prevMs: prev != null && hasBefore ? prevMs : null, podcastMs,
     plays: plays.length, artists: artists.size, unique: tracks.size,
@@ -2785,8 +2847,8 @@ function computeStats(all, periodId, idx) {
     paid: plays.length * PAY_PER_STREAM, avgDay: ms / spanDays, spanDays,
     newArtists, newTracks, streak, record, session: best,
     peakHour: hours.some(Boolean) ? hours.indexOf(Math.max(...hours)) : null, hours, weekdays, buckets,
-    topTracks: topOf(tracks), topArtists: topOf(artists), topAlbums: topOf(albums), topContexts: topOf(contexts, 8),
-    loops: topOf(loops, 5).filter((l) => l.plays >= 3), skipped: topOf(skipped, 5).filter((s) => s.plays >= 2),
+    topTracks: named(topOf(tracks), (r) => r.u), topArtists: named(topOf(artists), artistKey), topAlbums: named(topOf(albums), albumKey), topContexts: topOf(contexts, 8),
+    loops: topOf(loops, 5), skipped: topOf(skipped, 5).filter((s) => s.plays >= 2),
     styles,
   };
 }
@@ -2899,11 +2961,33 @@ function StatCard({ value, label, note, color, title }) {
 
 const WEEKDAYS = () => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "short" }));
 
-function StatsView({ period }) {
+// nibify: a period's figures are kept a few minutes, so going back to one doesn't count years of plays again.
+const FIGURES_MS = 5 * 60000;
+function figuresOf(records, period, idx) {
+  const done = (pastOf(records).done ||= {}), had = done[period];
+  if (had && had.idx === idx && Date.now() - had.at < FIGURES_MS && startOfDay(had.at) === startOfDay(Date.now())) return had.s;
+  const s = computeStats(records, period, idx);
+  done[period] = { idx, s, at: Date.now() };
+  return s;
+}
+// nibify: the period pressed lights up at once; the counting comes after that is drawn.
+function useAfterPaint(value) {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (value === shown) return;
+    let timer;
+    const frame = requestAnimationFrame(() => { timer = setTimeout(() => setShown(value)); });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [value, shown]);
+  return shown;
+}
+
+function StatsView({ period: asked }) {
+  const period = useAfterPaint(asked);
   const { records, error } = useStatsRecords();
   const [idx, setIdx] = useState(null);
   useEffect(() => { getStyleIndex().then(setIdx, () => {}); }, []);
-  const s = useMemo(() => (records ? computeStats(records, period, idx) : null), [records, period, idx]);
+  const s = useMemo(() => (records ? figuresOf(records, period, idx) : null), [records, period, idx]);
   if (error) return h("div", { className: "acc-empty" }, tr("Stats indisponibles : ") + error);
   if (!s) return h(NibWaiting, { kind: "plain" });
   if (!records.length) return h("section", { className: "acc-section" },
@@ -3402,6 +3486,7 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-snum-note { font-size: .75rem; margin-top: 2px; }
 .acc-scols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .acc-scols.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.acc-scols.is-two > :only-child { grid-column: 1 / -1; }
 @media (max-width: 1100px) { .acc-scols, .acc-scols.is-two { grid-template-columns: minmax(0, 1fr); } }
 .acc-stop-head { display: flex; align-items: center; gap: 10px; font-size: 1.125rem; font-weight: 700; margin: 0 0 12px; }
 .acc-stop-head svg { color: var(--acc-sub); }
@@ -3436,6 +3521,7 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-sfacts { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .acc-sfact { display: flex; justify-content: space-between; gap: 10px; font-size: .875rem; font-weight: 600; }
 .acc-shabit-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; margin: 10px 0 6px; }
+.acc-shabit-label ~ .acc-shabit-label { margin-top: 32px; }
 .acc-simport-msg { margin-top: 6px; font-weight: 600; font-size: .875rem; }
 .acc-simport-actions { display: flex; align-items: center; gap: 10px; flex: none; }
 .acc-simport label.acc-chip { cursor: pointer; }
