@@ -59,6 +59,8 @@ const WORDS = ['Paper lanterns on the water', 'Drifting out beyond the pier', 'Y
 const lyrics = { synced: true, provider: 'Musixmatch', lines: Array.from({ length: 36 }, (_, i) => ({ ms: 4000 + i * 3500, text: WORDS[i % WORDS.length]! })) };
 const list = (i: number, name: string): LibraryNode => ({ kind: 'playlist', uri: `spotify:playlist:p${i}`, name, pinned: i === 0, imageUrl: covers[(i * 5) % 24]!, owner: 'you' });
 const library: LibraryNode[] = [list(0, 'In a sea mood'), { kind: 'folder', uri: 'spotify:folder:f', name: 'Evenings', pinned: false, items: [list(1, 'Slow cooking'), list(2, 'Late trains')] }, ...['Rainy Sunday', 'Road trip', 'Kitchen dancing', 'Focus', 'Old favourites', 'New this month'].map((n, i) => list(i + 3, n))];
+// (?lists=1000: a long library)
+for (let i = 9; i < Number(q.get('lists') ?? 0); i++) library.push(list(i, `List ${i}`));
 const spotify = createFakeSpotify({
   start: '/accueil',
   albums,

@@ -9,6 +9,7 @@
 <script lang="ts">
   import { canTake, dropped } from '../lib/drop';
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
+  import { coverSizes } from '../lib/imageUrl';
   import { settings } from '../lib/settings.svelte';
   import { pageOf } from '../lib/uri';
   import type { LibraryNode, SpotifyAdapter } from '../spotify/adapter';
@@ -26,17 +27,24 @@
   /** goes up to read the library again (it changes: Create, or elsewhere in Spotify) */
   let reloads = $state(0);
 
+  /** the library as last read: read again and found the same (nearly always), nothing is drawn again */
+  let readLast = '';
   $effect(() => {
     void reloads;
     let gone = false;
     spotify.libraryTree().then(
-      (t) => !gone && (tree = t),
+      (t) => {
+        const now = JSON.stringify(t);
+        if (gone || now === readLast) return;
+        readLast = now;
+        tree = t;
+      },
       () => {},
     );
     return () => void (gone = true);
   });
   $effect(() => {
-    const timer = setInterval(() => reloads++, 30_000);
+    const timer = setInterval(() => document.hidden || reloads++, 30_000);
     return () => clearInterval(timer);
   });
   // what's typed in Spotify's search box (React may draw it afresh: heard on the document)
@@ -147,18 +155,32 @@
   };
 </script>
 
+<!-- (only those in view are loaded, each in Spotify's smallest copy that's sharp here; as Cover.svelte's) -->
+{#snippet picture(src: string, cls: string)}
+  {@const sizes = coverSizes(src)}
+  <img
+    class={cls}
+    loading="lazy"
+    decoding="async"
+    sizes={sizes ? (grid ? 'auto, 200px' : 'auto, 64px') : undefined}
+    srcset={sizes ?? undefined}
+    {src}
+    alt=""
+    onerror={(e) => (e.currentTarget as Element).removeAttribute('srcset')} />
+{/snippet}
+
 {#snippet coverOf(n: LibraryNode)}
   {#if n.kind === 'folder'}
     {@const pics = coversIn(n)}
     {#if pics.length}
       <span class="cover mosaic" class:one={pics.length === 1}>
-        {#each pics as c, i (i)}<img src={c} alt="" />{/each}
+        {#each pics as c, i (i)}{@render picture(c, '')}{/each}
       </span>
     {:else}
       <span class="cover empty" aria-hidden="true"><Icon name="crate" size={grid && !view.compact ? 28 : 16} /></span>
     {/if}
   {:else if n.imageUrl}
-    <img class="cover" src={n.imageUrl} alt="" />
+    {@render picture(n.imageUrl, 'cover')}
   {:else}
     <span class="cover empty" aria-hidden="true"><Icon name="queue" size={grid && !view.compact ? 28 : 16} /></span>
   {/if}
