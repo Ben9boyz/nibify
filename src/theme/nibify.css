@@ -148,27 +148,24 @@
     var(--nib-cover, none) center / cover no-repeat,
     linear-gradient(var(--nib-room), var(--nib-room)),
     var(--nib-bg);
-  /* (in three quick steps: every one has the whole window styled again, thousands of parts in Spotify. The fade that's seen
-     is the background's, which the graphics card does by itself: src/lib/room.svelte.ts `fadeFrom`. The background's own
-     colours, --nib-bg, -glow, -amb and -room, change at once under it, so it's painted once and not three times) */
+  /* (all at once, halfway through the background's fade: against the colour between the two rooms either's text reads,
+     where text fading through grey went under in it; and the window, thousands of parts in Spotify, is styled again
+     once. The fade that's seen is the background's, which the graphics card does by itself: src/lib/room.svelte.ts
+     `fadeFrom`. What it's painted with, --nib-bg, -glow, -amb and -room, changes at once under it, so it's painted once) */
   transition:
-    --nib-ink 0.36s steps(3),
-    --nib-muted 0.36s steps(3),
-    --nib-brass 0.36s steps(3),
-    --nib-on-brass 0.36s steps(3),
-    --nib-danger 0.36s steps(3),
-    --nib-cream 0.36s steps(3),
-    --nib-on-cream 0.36s steps(3),
-    --nib-line 0.36s steps(3),
-    --nib-glass 0.36s steps(3),
-    --nib-glass2 0.36s steps(3),
-    --nib-shade 0.36s steps(3),
-    --nib-panel 0.36s steps(3),
-    --nib-raised 0.36s steps(3),
-    --nib-gx 0.36s steps(3),
-    --nib-gy 0.36s steps(3),
-    --nib-amb-k 0.36s steps(3),
-    --nib-glow-k 0.36s steps(3);
+    --nib-ink 0s 0.2s,
+    --nib-muted 0s 0.2s,
+    --nib-brass 0s 0.2s,
+    --nib-on-brass 0s 0.2s,
+    --nib-danger 0s 0.2s,
+    --nib-cream 0s 0.2s,
+    --nib-on-cream 0s 0.2s,
+    --nib-line 0s 0.2s,
+    --nib-glass 0s 0.2s,
+    --nib-glass2 0s 0.2s,
+    --nib-shade 0s 0.2s,
+    --nib-panel 0s 0.2s,
+    --nib-raised 0s 0.2s;
 }
 /* Lite mode (src/lib/lite.svelte.ts): the new song's colours at once, not faded across: the fade draws the whole window
    again on every frame of it, which a slow computer feels as a stutter at every song change */

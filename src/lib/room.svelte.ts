@@ -226,6 +226,16 @@ const FADE_MS = 640;
 /** songs skipped through fast: no more than this many rooms on their way off at once */
 const FADING = 3;
 
+let paintNow: string | null = null;
+let looking: ReturnType<typeof setTimeout> | undefined;
+/** Reads how the room is painted once it has settled: asked in the middle of a change, the browser would style the whole
+ *  window just to answer. */
+function notePaint(): void {
+  paintNow = null;
+  clearTimeout(looking);
+  looking = setTimeout(() => (paintNow = getComputedStyle(document.documentElement).getPropertyValue('--nib-paint').trim()), 900);
+}
+
 /** The room as it's painted now, laid over itself to fade away: called just before the colours change, so the new ones
  *  come up under it. Painted once and only made see-through, which the graphics card does by itself. A room still on its
  *  way off stays on top of the next, so skipping through songs never jumps. */
@@ -233,7 +243,7 @@ function fadeFrom(): void {
   const root = document.documentElement;
   if (document.hidden || root.classList.contains('nib-lite')) return;
   const host = document.querySelector('#nibify-full:not(.nib-leaving) > .full') ?? document.querySelector('.Root__top-container');
-  const painted = getComputedStyle(root).getPropertyValue('--nib-paint').trim();
+  const painted = paintNow ?? getComputedStyle(root).getPropertyValue('--nib-paint').trim();
   if (!host || !painted) return;
   const others = [...host.querySelectorAll<HTMLElement>(':scope > .nib-room-was')];
   if (others.length >= FADING) others.pop()!.remove();
@@ -266,6 +276,9 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     if (document.visibilityState === 'visible') day();
   };
   day();
+  const noted = new MutationObserver(notePaint);
+  noted.observe(root, { attributes: true });
+  notePaint();
   const timer = setInterval(day, EVERY_MS);
   document.addEventListener('visibilitychange', shown);
   window.addEventListener('focus', day);
@@ -346,6 +359,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   return () => {
     stopEffects();
     offSong();
+    noted.disconnect();
+    clearTimeout(looking);
     clearInterval(ticker);
     clearInterval(timer);
     document.removeEventListener('visibilitychange', shown);

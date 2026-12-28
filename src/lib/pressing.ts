@@ -359,6 +359,8 @@ const SIZES = [192, 400, 720] as const;
 const KEPT = 36;
 const SLICE_MS = 5;
 const kept = new Map<string, Promise<string | null>>();
+/** the last record drawn at each size */
+const asked = new Map<number, string>();
 const rest = () => new Promise<void>((go) => setTimeout(go));
 
 async function draw(press: Drawn, colours: Palette, seed: number, size: number): Promise<string | null> {
@@ -390,6 +392,7 @@ async function draw(press: Drawn, colours: Palette, seed: number, size: number):
 /** The picture of a pressing, for a record `width` pixels wide on screen; null where it can't be drawn. */
 export function pressingPicture(press: Drawn, colours: Palette, name: string, width: number): Promise<string | null> {
   const size = SIZES.find((s) => s >= width) ?? SIZES[SIZES.length - 1]!;
+  asked.set(size, coverName(name));
   name = coverName(name);
   const key = `${press} ${colours.join()} ${name} ${size}`;
   const had = kept.get(key);
@@ -407,4 +410,13 @@ export function pressingPicture(press: Drawn, colours: Palette, name: string, wi
     void url.then((u) => u && URL.revokeObjectURL(u));
   }
   return drawn;
+}
+
+/** A record that will play soon, drawn ahead at the sizes the playing one is shown at now, one after another. */
+export async function pressingAhead(press: Drawn, colours: Palette, name: string, now: string): Promise<void> {
+  const sizes = [...asked].filter(([, last]) => last === coverName(now)).map(([size]) => size);
+  for (const size of sizes) {
+    await pressingPicture(press, colours, name, size);
+    asked.set(size, coverName(now));
+  }
 }

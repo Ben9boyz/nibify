@@ -3,6 +3,7 @@ import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
 import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
+import { startAhead } from './lib/ahead';
 import { dressCards } from './twod/cards';
 import { startDrags } from './twod/drag';
 import { startDrops } from './twod/drop';
@@ -62,6 +63,8 @@ whenReady(() => {
   document.body.classList.add('nibify');
   // the room takes the playing cover's colour, or the clock's (#6)
   part('room', () => startRoom(spotify));
+  // and the next song's cover is read while this one plays
+  part('next cover', () => startAhead(spotify));
   // what nibify.css once asked with :has(…), marked on the elements instead (marks.ts)
   part('marks', () => startMarks());
   // Lite mode, for slow computers (#16): no blur outside full screen
