@@ -8,6 +8,7 @@
   button to the one playing. Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
+  import { patiently, type Patient } from '../lib/patient';
   import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
   import { onDestroy, tick } from 'svelte';
@@ -73,27 +74,24 @@
 
   let album = $state.raw<Album | null>(null);
   let failed = $state(false);
-  let tries = $state(0);
+  let reading: Patient | undefined;
   const again = () => {
     if (!failed) return;
     failed = false;
-    tries += 1;
+    reading?.again();
   };
   $effect(() => {
-    let current = true;
-    void tries;
-    readRecord(spotify, uri).then(
-      (a) => {
-        if (!current) return;
+    const wanted = uri;
+    reading = patiently((fresh) => (fresh && forgetRecord(spotify, wanted), readRecord(spotify, wanted)), {
+      got: (a) => {
         onfill?.();
+        failed = false;
         album = a;
         void tick().then(() => onready?.());
       },
-      () => current && (failed = true),
-    );
-    return () => {
-      current = false;
-    };
+      failed: () => (failed = true),
+    });
+    return reading.stop;
   });
   // An open playlist follows what happens to it: a song added or taken out here is heard at once, one changed on
   // another device is looked for as Spotify is come back to. Its rows stay where they are; what's new glows a moment.

@@ -4,6 +4,7 @@
   pins, say); right-click is Spotify's own menu. The 2D view's own page for it is one press further.
 -->
 <script lang="ts">
+  import { patiently, type Patient } from '../lib/patient';
   import { discographyOf, readDiscography } from '../lib/discography';
   import { tryTo } from '../lib/say';
   import { spotifyMenu } from '../lib/menu';
@@ -33,17 +34,17 @@
 
   let shelf = $state.raw<Discography | null>(null);
   let failed = $state(false);
-  let tries = $state(0);
+  let reading: Patient | undefined;
   $effect(() => {
-    let current = true;
-    void tries;
-    readDiscography(spotify, uri).then(
-      (d) => current && (shelf = d),
-      () => current && (failed = true),
-    );
-    return () => {
-      current = false;
-    };
+    const wanted = uri;
+    reading = patiently((fresh) => readDiscography(spotify, wanted, fresh), {
+      got: (d) => {
+        failed = false;
+        shelf = d;
+      },
+      failed: () => (failed = true),
+    });
+    return reading.stop;
   });
 
   const KINDS: { kind: Release['kind']; many: string; one: string }[] = [
@@ -84,7 +85,7 @@
   const again = () => {
     if (!failed) return;
     failed = false;
-    tries += 1;
+    reading?.again();
   };
 </script>
 

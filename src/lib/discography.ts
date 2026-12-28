@@ -16,11 +16,11 @@ const MOST = 12;
 const kept = new WeakMap<SpotifyAdapter, Map<string, { at: number; data: Promise<Discography> }>>();
 
 /** An artist's discography, kept ten minutes, so it's there when their name is pressed after being pointed at. */
-export function readDiscography(spotify: SpotifyAdapter, uri: string): Promise<Discography> {
+export function readDiscography(spotify: SpotifyAdapter, uri: string, fresh = false): Promise<Discography> {
   let mine = kept.get(spotify);
   if (!mine) kept.set(spotify, (mine = new Map()));
   const known = mine.get(uri);
-  if (known && Date.now() - known.at < KEEP_MS) return known.data;
+  if (!fresh && known && Date.now() - known.at < KEEP_MS) return known.data;
   const data = spotify.discography(uri);
   mine.delete(uri);
   mine.set(uri, { at: Date.now(), data });

@@ -266,7 +266,7 @@ const EN = {
   "Titre": "Track",
   "Ajout impossible : ": "Couldn't add: ",
   "Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style.": "Tip: sort your playlists into folders (Electronic, Rap, Jazz…) to filter and play by style.",
-  "Impossible de charger : ": "Couldn't load: ",
+  "Impossible de charger ça pour l'instant.": "Couldn't load this just now.",
   "Réessayer": "Retry",
   "Chargement…": "Loading…",
   "Réduire": "Show less",
@@ -846,8 +846,11 @@ function fetchHome(facet) {
   const hit = cache[facet];
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise;
   const promise = requestHome(facet);
-  cache[facet] = { at: Date.now(), promise };
-  promise.catch(() => delete cache[facet]);
+  const kept = cache[facet] = { at: Date.now(), promise };
+  // nibify: an empty answer isn't kept for five minutes, nor one that never comes
+  const drop = () => { if (cache[facet] === kept) delete cache[facet]; };
+  const never = setTimeout(drop, NIB_SLOW);
+  promise.then((s) => { clearTimeout(never); if (!s.length) drop(); }, () => { clearTimeout(never); drop(); });
   return promise;
 }
 
@@ -1318,16 +1321,38 @@ function Section({ title, items, limit: about }) {
     h(Grid, { items: shown, box }));
 }
 
+// nibify: what can't be read is asked for again by itself, a few times and when the network is back; it stayed at
+// "Retry" until pressed. An answer that never comes counts as failed after a while (the covers' places would wait for
+// ever), but is taken all the same if it comes after all.
+const NIB_SLOW = 20000;
+const NIB_AGAIN = [4000, 12000, 40000];
 function useAsync(fn, deps) {
   const [state, setState] = useState({ loading: true });
-  const [nonce, setNonce] = useState(0);
+  const retry = useRef(null);
   useEffect(() => {
-    let alive = true;
-    setState((s) => ({ ...s, loading: true, error: null }));
-    fn().then((data) => alive && setState({ data }), (error) => alive && setState({ error }));
-    return () => { alive = false; };
-  }, [...deps, nonce]);
-  return { ...state, retry: () => setNonce((n) => n + 1) };
+    let alive = true, done = false, asked = 0, tries = 0, timer = null;
+    const failed = (error) => {
+      clearTimeout(timer);
+      warn("chargement", error);
+      setState({ error });
+      if (tries < NIB_AGAIN.length) timer = setTimeout(ask, NIB_AGAIN[tries++], true);
+    };
+    const ask = (quietly) => {
+      const mine = ++asked;
+      clearTimeout(timer);
+      if (!quietly) setState((s) => ({ ...s, loading: true, error: null }));
+      timer = setTimeout(() => failed(new Error("no answer")), NIB_SLOW);
+      Promise.resolve().then(fn).then(
+        (data) => { if (alive && !done) { done = true; clearTimeout(timer); setState({ data }); } },
+        (error) => { if (alive && !done && mine === asked) failed(error); });
+    };
+    const online = () => { if (!done) { tries = 0; ask(true); } };
+    retry.current = () => { done = false; tries = 0; ask(false); };
+    ask(false);
+    window.addEventListener("online", online);
+    return () => { alive = false; clearTimeout(timer); window.removeEventListener("online", online); };
+  }, deps);
+  return { ...state, retry: () => retry.current?.() };
 }
 
 // nibify: what a page shows while it's read: its covers' places as empty sleeves, each with a record looking out, a
@@ -1347,7 +1372,7 @@ function NibWaiting({ kind = "cards" }) {
 function Status({ state, wait, children }) {
   // (it waited: the page fades in over the sleeves' places, once)
   const waited = useRef(false);
-  if (state.error) return h("div", { className: "acc-empty" }, tr("Impossible de charger : ") + (state.error.message || state.error), " ", h("button", { className: "acc-link", onClick: state.retry }, tr("Réessayer")));
+  if (state.error) return h("div", { className: "acc-empty", title: String(state.error.message || state.error) }, tr("Impossible de charger ça pour l'instant."), " ", h("button", { className: "acc-link", onClick: state.retry }, tr("Réessayer")));
   if (state.loading && !state.data) { waited.current = true; return h(NibWaiting, { kind: wait }); }
   return waited.current
     ? h("div", { className: "nib-came", onAnimationEnd: (e) => e.target === e.currentTarget && e.currentTarget.classList.remove("nib-came") }, children())
