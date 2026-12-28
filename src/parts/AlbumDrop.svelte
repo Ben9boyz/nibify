@@ -725,7 +725,8 @@
   }
   .song[aria-current='true'] {
     background: color-mix(in srgb, var(--nib-brass) 12%, transparent);
-    color: var(--nib-brass);
+    /* (on its own tint: a little nearer the ink, to stand out from it) */
+    color: color-mix(in srgb, var(--nib-brass) 82%, var(--nib-ink));
     font-weight: 700;
   }
   /* how far the playing song is, along its row's foot, between its rounded corners */

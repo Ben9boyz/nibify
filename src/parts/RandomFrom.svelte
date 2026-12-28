@@ -49,7 +49,7 @@
   .all {
     border: 0;
     background: none;
-    color: var(--nib-brass);
+    color: color-mix(in srgb, var(--nib-brass) 82%, var(--nib-ink));
     font: 600 12.5px 'Manrope', sans-serif;
     cursor: pointer;
   }

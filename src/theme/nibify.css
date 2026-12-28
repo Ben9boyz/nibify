@@ -329,6 +329,11 @@ body.nibify .nib-pins > * {
     opacity: 0;
   }
 }
+/* (quiet text on glass, or large and alone on the room, has less to stand out from: a little nearer the ink) */
+body.nibify :is(.acc-page, .nib-pins) :is(.acc-liked, .acc-slot, .acc-empty),
+body.nibify .acc-page .acc-axis-opt:not(.is-on, :hover) {
+  --acc-sub: color-mix(in srgb, var(--nib-muted) 40%, var(--nib-ink));
+}
 /* (the 2D view writes black on its green; on the room's accent and its strong button, the room's own text) */
 body.nibify .acc-page .acc-round:not(.is-ghost),
 body.nibify .acc-page .acc-play,
@@ -343,6 +348,7 @@ body.nibify .acc-page .acc-schip.is-on .acc-schip-play {
 }
 body.nibify .acc-page .acc-chip.is-on,
 body.nibify .acc-page .acc-more-chip.is-on,
+body.nibify .acc-page .acc-axis-opt.is-on,
 body.nibify .acc-page .acc-schip.is-on {
   background: var(--nib-cream);
   color: var(--nib-on-cream);
@@ -2340,7 +2346,7 @@ body.nibify .nib-wait-place i {
   max-width: 46ch;
   margin: clamp(48px, 14vh, 150px) auto 0;
   padding: 0 20px 60px;
-  color: var(--nib-muted);
+  color: var(--acc-sub);
   font: 400 20px/1.35 'Fraunces', serif;
   text-align: center;
   text-wrap: balance;

@@ -59,7 +59,7 @@
   .back {
     padding: 9px 4px;
     background: none;
-    color: var(--nib-brass);
+    color: color-mix(in srgb, var(--nib-brass) 82%, var(--nib-ink));
   }
   button:focus-visible {
     outline: 2px solid var(--nib-brass);
