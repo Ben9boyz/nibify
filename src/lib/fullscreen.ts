@@ -1,18 +1,38 @@
 // Nibify's full-screen player (#10, parts/FullScreen.svelte): opened from the sidebar's record, its ⤢ and its
 // lyrics button, and from Spotify's own full-screen buttons; Esc, ✕ or a click on the empty room closes it. It is
 // mounted only while open, so it reads Spotify only then. Closing, it sinks away (`nib-leaving`, its CSS) before it
-// goes; opened again meanwhile, it goes at once.
+// goes; opened again meanwhile, it goes at once. Once it covers the window, Spotify's views behind it sleep (`nib-asleep`:
+// neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes.
 import { flushSync, mount, unmount } from 'svelte';
 import FullScreen from '../parts/FullScreen.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 let opener: (() => void) | null = null;
 
+/** Spotify's views that sleep behind it: those the window's own grid gives their size */
+const BEHIND = '.Root__main-view, .Root__right-sidebar, .Root__nav-bar';
+
+/** Puts them to sleep, each held at the size it has; what it returns wakes them. */
+function sleepBehind(): () => void {
+  const views = [...document.querySelectorAll<HTMLElement>(BEHIND)].map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
+  for (const { view, size } of views) {
+    view.style.containIntrinsicSize = size;
+    view.classList.add('nib-asleep');
+  }
+  return () => {
+    for (const { view } of views) {
+      view.classList.remove('nib-asleep');
+      view.style.containIntrinsicSize = '';
+    }
+  };
+}
+
 /** Opens the full-screen player, where startFullScreen has put it in place (a no-op before). */
 export const openFullScreen = (): void => opener?.();
 
 export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}): Unsubscribe {
   let shown: { host: HTMLElement; app: ReturnType<typeof mount>; back: Element | null } | null = null;
+  let wake: (() => void) | null = null;
   let leaving: (() => void) | null = null;
   const close = () => {
     if (!shown) return;
@@ -25,6 +45,8 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       host.remove();
     };
     leaving = gone;
+    wake?.();
+    wake = null;
     document.body.classList.remove('nib-full');
     // back where you were, while it sinks away
     if (back instanceof HTMLElement && back.isConnected) back.focus();
@@ -44,6 +66,13 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close } }) };
     // (now, so the focus is on its ✕ and Esc is caught before anything else can act on it)
     flushSync();
+    // (once it has risen: until then they show through it)
+    const mine = shown;
+    const rising = host.firstElementChild?.getAnimations?.() ?? [];
+    void Promise.all(rising.map((a) => a.finished)).then(
+      () => void (shown === mine && !wake && (wake = sleepBehind())),
+      () => {},
+    );
   };
   opener = open;
   const offButton = spotify.onFullScreenButton(() => (shown ? close() : open()));

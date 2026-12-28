@@ -261,3 +261,19 @@ describe('lineAt', () => {
     expect(lineAt(null, 0)).toBe(-1);
   });
 });
+
+it("Spotify's views behind it sleep once it covers them, and wake as it closes", async () => {
+  document.body.innerHTML = '<div class="Root__main-view"></div>';
+  const view = document.querySelector<HTMLElement>('.Root__main-view')!;
+  const stop = startFullScreen(createFakeSpotify());
+  openFullScreen();
+  await vi.waitFor(() => expect(view.classList.contains('nib-asleep')).toBe(true));
+  await fireEvent.keyDown(document.getElementById('nibify-full')!.querySelector('.full')!, { key: 'Escape' });
+  expect(view.classList.contains('nib-asleep')).toBe(false);
+  expect(view.style.containIntrinsicSize ?? '').toBe('');
+  // (closed before it had risen: they never sleep)
+  openFullScreen();
+  stop();
+  await new Promise((r) => setTimeout(r, 20));
+  expect(view.classList.contains('nib-asleep')).toBe(false);
+});

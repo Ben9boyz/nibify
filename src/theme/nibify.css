@@ -1027,6 +1027,10 @@ body.nibify.nib-modified .nib-np-words-host {
 
 /* under the full-screen player nothing shows, so nothing is drawn: Spotify is put out of sight once it has opened (its
    music, its Canvas and its place on the page stay as they are), and nibify's records there stop turning */
+/* behind the full-screen player, once it covers them (src/lib/fullscreen.ts) */
+body.nibify .nib-asleep {
+  content-visibility: hidden;
+}
 body.nibify.nib-full :is(#main, .Root) {
   visibility: hidden;
   transition: visibility 0s 0.6s;

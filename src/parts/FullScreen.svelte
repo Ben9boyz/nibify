@@ -11,6 +11,7 @@
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes; with the mouse at rest while it plays, the controls fade away.
 -->
 <script lang="ts">
+  import { fade } from 'svelte/transition';
   import { onDestroy, onMount } from 'svelte';
   import { clock } from '../lib/format';
   import { onRecord } from '../lib/onRecord.svelte';
@@ -171,7 +172,8 @@
     pointer = { x: e.clientX, y: e.clientY };
     wake();
   }} onpointerleave={() => (pointer = null)}>
-  {#if glow}<div class="glow" style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}
+  <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
+  {#key glow}{#if glow}<div class="glow" transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -313,7 +315,6 @@
     mask-image: radial-gradient(closest-side, var(--nib-ink) 35%, transparent);
     opacity: 0.34;
     pointer-events: none;
-    transition: background-image 1s;
   }
   .x.small.look {
     margin-left: 8px;
