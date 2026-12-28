@@ -529,38 +529,60 @@ function accueilSetting(key, fallback) {
   const isItemMenu = (src) =>
     src.length < 4000 && /\bitem\b/.test(src) && /switch\(\w+(?:\.item)?\.type\)\{case/.test(src) &&
     /\.PLAYLIST\b|["']playlist["']/.test(src) && /\.ALBUM\b|["']album["']/.test(src);
-  // nibify: not found is not for good: Spotify loads its menus' code when something first needs it (a search, say),
-  // so it's looked for again, at most every two seconds, until it's there
-  let itemMenuTried = 0;
+  // nibify: not found is not for good: Spotify loads its menus' code when something first needs it (a search, say).
+  // But each right-click then went through every module of Spotify's again, starting each one, before the menu opened.
+  // Now each module is looked at once (`lookThrough`): only new ones on a right-click, the first round ahead of time,
+  // while Spotify is idle; and only one whose own code could hold a menu is started.
+  let webpack;
+  const modules = () => {
+    if (!webpack) window.webpackChunkclient_web.push([[Symbol("accueil")], {}, (r) => { webpack = r; }]);
+    return webpack;
+  };
+  const RETRIES = 3;
+  // `could(code)`: is a module worth starting; `take(exports, code, id)`: true stops there. Returns a function that
+  // goes on where it left off, until `until` (a time) or the end: true when all there is has been looked at.
+  function lookThrough(could, take) {
+    const looked = new Map();
+    let count = -1;
+    return (until = Infinity) => {
+      const req = modules();
+      const ids = Object.keys(req.m);
+      if (ids.length === count) return true;
+      let n = 0;
+      for (const id of ids) {
+        const tries = looked.get(id) ?? 0;
+        if (tries >= RETRIES) continue;
+        if (until !== Infinity && ++n % 20 === 0 && performance.now() > until) return false;
+        looked.set(id, RETRIES);
+        const code = typeof req.m[id] === "function" ? srcOf(req.m[id]) : "";
+        if (!code || !could(code)) continue;
+        let ex;
+        try { ex = req(id); } catch { looked.set(id, tries + 1); continue; }
+        if (ex && typeof ex === "object" && take(ex, code, id)) return true;
+      }
+      // (one that couldn't be started yet is tried again next time)
+      count = [...looked.values()].some((t) => t < RETRIES) ? -1 : ids.length;
+      return true;
+    };
+  }
+  const lookForItemMenu = lookThrough(
+    (code) => /\bitem\b/.test(code) && /\.type\)\{case/.test(code) && /PLAYLIST|["']playlist["']/.test(code) && /ALBUM|["']album["']/.test(code),
+    (ex) => {
+      for (const k of Object.keys(ex)) {
+        let fn;
+        try { fn = ex[k]; } catch { continue; }
+        // nibify: any shape of the same switch (an arrow or a function, the item destructured or not, the
+        // types as constants or strings): newer Spotify builds no longer match the first form, and without it
+        // playlists got no menu at all (albums and songs have Spicetify's own as a fallback).
+        if (typeof fn === "function" && isItemMenu(srcOf(fn))) { itemMenu = fn; return true; }
+      }
+      return false;
+    });
   function findItemMenu() {
     if (itemMenu) return itemMenu;
-    if (itemMenu === null && Date.now() - itemMenuTried < 2000) return null;
-    itemMenuTried = Date.now();
-    itemMenu = null;
-    try {
-      let req;
-      window.webpackChunkclient_web.push([[Symbol("accueil")], {}, (r) => { req = r; }]);
-      for (const id of Object.keys(req.m)) {
-        let ex;
-        try { ex = req(id); } catch { continue; }
-        if (!ex || typeof ex !== "object") continue;
-        for (const k of Object.keys(ex)) {
-          let fn;
-          try { fn = ex[k]; } catch { continue; }
-          if (typeof fn !== "function") continue;
-          const src = srcOf(fn);
-          // nibify: any shape of the same switch (an arrow or a function, the item destructured or not, the
-          // types as constants or strings): newer Spotify builds no longer match the first form, and without it
-          // playlists got no menu at all (albums and songs have Spicetify's own as a fallback).
-          if (isItemMenu(src)) {
-            itemMenu = fn;
-            return itemMenu;
-          }
-        }
-      }
-    } catch (e) { warn("menus")(e); }
-    if (!itemMenu && itemMenuTried && !findItemMenu.warned) { findItemMenu.warned = true; console.warn("[accueil] menu clic droit natif introuvable, menus de secours"); }
-    return itemMenu;
+    try { lookForItemMenu(); } catch (e) { warn("menus")(e); }
+    if (!itemMenu && !findItemMenu.warned) { findItemMenu.warned = true; console.warn("[accueil] menu clic droit natif introuvable, menus de secours"); }
+    return itemMenu ?? null;
   }
 
   // nibify: Spotify's own menu for a playlist, for when the dispatcher above isn't found. Spotify's menus for one
@@ -571,55 +593,55 @@ function accueilSetting(key, fallback) {
   // (Spicetify's own PlaylistMenu is the add-to-playlist button, no menu at all.)
   const typeMenus = {};
   const PLAYLIST_SIGNS = [/value:"playlist"/, /canView/, /permissions/, /isOwnedBySelf|isOwnPlaylist|ownedBySelf/, /collaborat/i, /curat/i, /[Pp]laylist/];
-  function playlistMenuCandidates(all = false) {
+  const fnOf = (m) => (typeof m === "function" ? m : typeof m?.type === "function" ? m.type : null);
+  const couldBePlaylistMenu = (code) => code.includes("SpecProvider") && /[Pp]laylist/.test(code);
+  function playlistMenusIn(ex, fsrc, id, all, out) {
     const RC = Spicetify.ReactComponent || {};
-    const fnOf = (m) => (typeof m === "function" ? m : typeof m?.type === "function" ? m.type : null);
     const known = new Set(["AlbumMenu", "ArtistMenu", "TrackMenu", "PodcastShowMenu", "PlaylistMenu"].map((k) => fnOf(RC[k])).filter(Boolean));
-    let req;
-    window.webpackChunkclient_web.push([[Symbol("accueil-menu")], {}, (r) => { req = r; }]);
-    const out = [];
-    for (const id of Object.keys(req.m)) {
-      const factory = req.m[id];
-      // (not every module is a function: reading one that isn't as code stopped the whole search before)
-      if (typeof factory !== "function") continue;
-      let fsrc;
-      fsrc = srcOf(factory);
-      if (!fsrc.includes("SpecProvider") || !/[Pp]laylist/.test(fsrc)) continue;
-      let ex;
-      try { ex = req(id); } catch { continue; }
-      if (!ex || typeof ex !== "object") continue;
-      for (const k of Object.keys(ex)) {
-        let m, f;
-        try { m = ex[k]; f = fnOf(m); } catch { continue; }
-        if (!f || known.has(f)) continue;
-        let src;
-        src = srcOf(f);
-        if (!/^function\s*\(\{uri:/.test(src) && !/^\(\{uri:/.test(src)) continue;
-        if (!src.includes("SpecProvider") || !/data:\{uri:/.test(src)) continue;
-        if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
-        const score = PLAYLIST_SIGNS.reduce((n, re) => n + (re.test(src) ? 2 : re.test(fsrc) ? 1 : 0), 0);
-        // (nor an album's, artist's, show's, folder's or episode's; nor a song's, in a playlist or not: Spotify's song
-        // menu takes a uid, a context, the playlist item…)
-        const skip = src.match(/albumUri|artistUri|saveTrackUri|PodcastShow|showUri|[Ff]older|[Ee]pisode|[Aa]udiobook|\buid:|contextUri|playlistItem|removePlaylistItems|canBeRemoved|canBan|[Cc]anvas|trackUri|[Tt]rack[A-Z]|isLocal/)?.[0];
-        if (skip && !all) continue;
-        out.push({ m, src, score, id, k, skip });
-      }
+    for (const k of Object.keys(ex)) {
+      let m, f;
+      try { m = ex[k]; f = fnOf(m); } catch { continue; }
+      if (!f || known.has(f)) continue;
+      const src = srcOf(f);
+      if (!/^function\s*\(\{uri:/.test(src) && !/^\(\{uri:/.test(src)) continue;
+      if (!src.includes("SpecProvider") || !/data:\{uri:/.test(src)) continue;
+      if (src.includes("labelPlacement") && src.includes("menuPlacement")) continue;
+      const score = PLAYLIST_SIGNS.reduce((n, re) => n + (re.test(src) ? 2 : re.test(fsrc) ? 1 : 0), 0);
+      // (nor an album's, artist's, show's, folder's or episode's; nor a song's, in a playlist or not: Spotify's song
+      // menu takes a uid, a context, the playlist item…)
+      const skip = src.match(/albumUri|artistUri|saveTrackUri|PodcastShow|showUri|[Ff]older|[Ee]pisode|[Aa]udiobook|\buid:|contextUri|playlistItem|removePlaylistItems|canBeRemoved|canBan|[Cc]anvas|trackUri|[Tt]rack[A-Z]|isLocal/)?.[0];
+      if (skip && !all) continue;
+      out.push({ m, src, score, id, k, skip });
     }
+  }
+  // (all of them, for the report)
+  function playlistMenuCandidates(all = false) {
+    const out = [];
+    lookThrough(couldBePlaylistMenu, (ex, code, id) => { playlistMenusIn(ex, code, id, all, out); return false; })();
     return out.sort((a, b) => b.score - a.score);
   }
+  const playlistMenus = [];
+  const lookForPlaylistMenus = lookThrough(couldBePlaylistMenu, (ex, code, id) => { playlistMenusIn(ex, code, id, false, playlistMenus); return false; });
   function findTypeMenu(type) {
     if (type !== "playlist") return null;
     if (typeMenus[type]) return typeMenus[type];
-    // (looked for again, at most every two seconds, as Spotify may load it later)
-    if (type in typeMenus && Date.now() - (typeMenus.tried ?? 0) < 2000) return null;
-    typeMenus.tried = Date.now();
-    typeMenus[type] = null;
     try {
-      const best = playlistMenuCandidates()[0];
+      lookForPlaylistMenus();
+      const best = [...playlistMenus].sort((a, b) => b.score - a.score)[0];
       if (best && best.score >= 2) typeMenus[type] = best.m;
     } catch (e) { warn("menus")(e); }
-    return typeMenus[type];
+    return typeMenus[type] ?? null;
   }
+  // (the first round, a few ms at a time while nothing else is going on, so the first right-click is quick too)
+  const idle = window.requestIdleCallback ?? ((f) => setTimeout(() => f({ timeRemaining: () => 6 }), 50));
+  const lookAhead = () => idle((d) => {
+    try {
+      const until = performance.now() + Math.min(8, d.timeRemaining());
+      if ((itemMenu || lookForItemMenu(until)) && (itemMenu || lookForPlaylistMenus(until))) return;
+      lookAhead();
+    } catch (e) { warn("menus")(e); }
+  });
+  setTimeout(lookAhead, 3000);
 
   // nibify: when a playlist's right-click finds no menu, a short report of what this Spotify has that looks like its
   // menus, copied for the owner to paste to whoever fixes it (no personal data: only Spotify's own code, trimmed)
