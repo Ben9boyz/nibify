@@ -201,8 +201,8 @@
     <div class="np">
       <div class="k"><span class="lbl">{kicker}</span>{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}<span class="spacer"></span><button class="x small look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button><button class="x small" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button></div>
       {#if track}
-        <h1>{track.name}</h1>
-        <p class="by">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
+        <h1 title={track.name}>{track.name}</h1>
+        <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
 
         {#if place}
           <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
@@ -520,6 +520,13 @@
     font: italic 400 calc(20 * var(--px))/1.3 'Fraunces', serif;
     color: var(--nib-muted);
     margin: calc(-4 * var(--px)) 0 calc(4 * var(--px));
+    /* (a long name or many of them: two lines, and never out over the songs beside it) */
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .by .on {
     opacity: 0.85;
@@ -860,6 +867,13 @@
     .deckcell {
       max-width: 420px;
       margin: 0 auto;
+    }
+  }
+  /* a short window: a long title gives its room to the songs */
+  @media (max-height: 700px) {
+    h1 {
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
     }
   }
   @media (prefers-reduced-motion: reduce) {
