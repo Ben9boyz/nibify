@@ -1,0 +1,132 @@
+// nibify's own parts in a stand-in Spotify window, all running as in extension.ts, for looks and timings:
+// window.html?light. `window.nib` drives it. Shots and background cost: window.cjs.
+import fonts from '../../src/theme/fonts.css?inline';
+import compact from '../../vendor/spicetify-compact/spicetify/Themes/Compact/user.css?inline';
+import accueil from '../../vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js?raw';
+import theme from '../../src/theme/nibify.css?inline';
+import { mount } from 'svelte';
+import { startRoom } from '../../src/lib/room.svelte';
+import { startDrops } from '../../src/twod/drop';
+import { dressCards } from '../../src/twod/cards';
+import { startFullScreen, openFullScreen } from '../../src/lib/fullscreen';
+import { startLocks, startSheet } from '../../src/lib/lock.svelte';
+import { startLegible } from '../../src/lib/legible';
+import { startMarks } from '../../src/lib/marks';
+import { startSleeve } from '../../src/lib/sleeve';
+import { startLibrary } from '../../src/library.svelte';
+import { startLite } from '../../src/lib/lite.svelte';
+import { startSettingsButton } from '../../src/settingsButton';
+import * as settings from '../../src/lib/settings.svelte';
+import { startPlayerMode } from '../../src/playerMode.svelte';
+import { startSleep, sleepIn } from '../../src/lib/sleep.svelte';
+import Sidebar from '../../src/parts/Sidebar.svelte';
+import { createFakeSpotify, fakeTrack } from '../../src/spotify/fake';
+import type { LibraryNode } from '../../src/spotify/adapter';
+
+const q = new URLSearchParams(location.search);
+// (the 2D view's own styles, from its CSS string)
+const twod = accueil.slice(accueil.indexOf('const CSS = `') + 13).split('\n`;')[0]!;
+for (const css of [fonts, compact, twod, theme]) document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
+document.body.classList.add('nibify');
+document.body.style.margin = '0';
+const cover = (i: number) => {
+  const c = Object.assign(document.createElement('canvas'), { width: 300, height: 300 });
+  const g = c.getContext('2d')!;
+  const grad = g.createLinearGradient(0, 0, 300, 300);
+  const l = q.has('light') ? 34 : 0;
+  grad.addColorStop(0, `hsl(${(i * 47 + 200) % 360} 62% ${46 + l}%)`);
+  grad.addColorStop(1, `hsl(${(i * 47 + 250) % 360} 55% ${22 + l * 1.6}%)`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 300, 300);
+  g.fillStyle = `hsl(${(i * 47 + 220) % 360} 80% 78%)`;
+  g.beginPath();
+  g.arc(150 + (i % 5) * 14, 160, 70, 0, 7);
+  g.fill();
+  return c.toDataURL();
+};
+const covers = Array.from({ length: 24 }, (_, i) => cover(i));
+const NAMES = ['Paper Lanterns', 'Slow Harbour', 'The Long Way Round', 'Glasshouse', 'Nine Lives in Neon', 'Ferry Lights', 'Undertow', 'Soft Machines', 'Winter Coat', 'A Room with No Corners', 'Halogen', 'Goodnight, Avenue'];
+const TITLES = ['Harbour Lights', 'Second Summer', 'The Glass Hour', 'Low Tide', 'Paper Moons', 'Northbound'];
+const artist = (n: string) => ({ name: n, uri: `spotify:artist:${n.toLowerCase().replace(/\W/g, '')}` });
+const albums = covers.map((coverUrl, i) => {
+  const uri = `spotify:album:a${i}`;
+  const name = TITLES[i % 6]!;
+  const songs = NAMES.map((n, k) => ({ ...fakeTrack(`${n} ${i || ''}`.trim(), uri, 150_000 + ((k * 37) % 120) * 1000), name: n, artists: [artist('Sea Band')], album: { name, uri }, coverUrl, disc: 1, n: k + 1 }));
+  return { uri, name, artists: [artist('Sea Band')], coverUrl, songs };
+});
+const WORDS = ['Paper lanterns on the water', 'Drifting out beyond the pier', 'You said you’d wait until September', 'September came, and you’re not here', '', 'Oh, the harbour lights are burning', 'Low and gold along the bay', 'Every ship that’s homeward turning', 'Turns a little more away'];
+const lyrics = { synced: true, provider: 'Musixmatch', lines: Array.from({ length: 36 }, (_, i) => ({ ms: 4000 + i * 3500, text: WORDS[i % WORDS.length]! })) };
+const list = (i: number, name: string): LibraryNode => ({ kind: 'playlist', uri: `spotify:playlist:p${i}`, name, pinned: i === 0, imageUrl: covers[(i * 5) % 24]!, owner: 'you' });
+const library: LibraryNode[] = [list(0, 'In a sea mood'), { kind: 'folder', uri: 'spotify:folder:f', name: 'Evenings', pinned: false, items: [list(1, 'Slow cooking'), list(2, 'Late trains')] }, ...['Rainy Sunday', 'Road trip', 'Kitchen dancing', 'Focus', 'Old favourites', 'New this month'].map((n, i) => list(i + 3, n))];
+const spotify = createFakeSpotify({
+  start: '/accueil',
+  albums,
+  library,
+  playlists: [{ uri: 'spotify:playlist:p0', name: 'In a sea mood', songs: albums.flatMap((a) => a.songs).slice(0, 200).map((s, k) => ({ ...s, addedAt: Date.now() - k * 86_400_000 })) }],
+  lyrics: Object.fromEntries(albums[0]!.songs.map((s) => [s.uri, lyrics])),
+  artists: [{ ...artist('Sea Band'), imageUrl: covers[3]!, monthlyListeners: 1_234_567, bio: 'Four friends from a harbour town, recording between ferry shifts since 2011.', followers: 420_000 }],
+});
+const wide = q.has('wide');
+const card = (i: number) => {
+  const uri = i === 5 ? 'spotify:playlist:p0' : `spotify:album:a${i % 24}`;
+  if (wide) return `<div class="acc-tile" tabindex="0" data-uri="${uri}" title="x"><div class="acc-tile-img"><img src="${covers[i % 24]}"><button class="acc-tile-play"></button></div><div class="acc-tile-name">${i === 5 ? 'In a sea mood' : TITLES[i % 6]}</div></div>`;
+  return `<div class="acc-card" tabindex="0" data-uri="${uri}"><div class="acc-cover"><img style="width:100%;display:block" src="${covers[i]}"></div><div class="acc-name">${i === 5 ? 'In a sea mood' : TITLES[i % 6]}</div><div class="acc-sub">Sea Band</div></div>`;
+};
+document.body.insertAdjacentHTML(
+  'afterbegin',
+  `<div id="main" style="display:grid;grid-template:56px minmax(0,1fr) / 250px minmax(0,1fr) 320px;height:100vh">
+  <header class="Root__globalNav" style="grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;padding:0 16px"><button data-testid="user-widget-link" style="width:32px;height:32px;border-radius:50%"></button></header>
+  <nav id="Desktop_LeftSidebar_Id" class="Root__nav-bar" style="grid-area:2/1;min-height:0;overflow:auto"><div class="main-yourLibraryX-rootListHeader"></div></nav>
+  <div class="Root__main-view" style="grid-area:2/2;font-family:Manrope;color:var(--nib-ink);position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:32px 24px"><section class="acc-section"><h2 class="acc-title">Albums</h2><div class="acc-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px">${covers.map((_, i) => card(i)).join('')}</div></section></div></div></div></div>
+  <div class="Root__right-sidebar" id="right" style="grid-area:2/3;min-height:0"></div></div>`,
+);
+settings.setView('2d');
+settings.setLibrary(!wide);
+if (wide) {
+  document.body.classList.add('acc-app', 'acc-compact-rows');
+  (document.querySelector('#main') as HTMLElement).style.gridTemplate = '56px minmax(0,1fr) 88px / 0 minmax(0,1fr) 428px';
+  document.querySelector('.acc-grid')!.outerHTML = `<div class="acc-tiles">${Array.from({ length: 88 }, (_, i) => card(i)).join('')}</div>`;
+}
+startRoom(spotify);
+startMarks();
+startLite();
+startLibrary(spotify);
+const cards = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri, spotify.nowPlaying().contextUri] });
+spotify.onSongChange(() => cards.refresh());
+startDrops(spotify);
+startSleeve(spotify);
+startLegible({ ownView: () => spotify.location().startsWith('/accueil') });
+// ?wide&bar: the owner's own window (his Report 12): Spotify's bottom bar and Now Playing panel, as they're built
+if (q.has('bar')) {
+  const ico = '<span class="button__icon-wrapper" style="display:inline-flex"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg></span>';
+  const btn = (id: string, label: string) => `<button data-testid="${id}" aria-label="${label}" style="border:0">${ico}</button>`;
+  const line = (id: string, w: string, at: number) => `<div class="playback-progressbar" ${id} style="position:relative;height:12px;${w}"><div class="progress-bar" style="height:12px"><div class="x-progressBar-progressBarBg" style="position:absolute;top:4px;height:4px;width:100%"><div class="x-progressBar-progressBarTrack" style="position:absolute;inset:0;overflow:hidden"><div class="x-progressBar-fillColor" style="height:4px;width:100%;transform:translateX(-${100 - at}%)"></div></div></div></div></div>`;
+  const bar = document.createElement('div');
+  bar.className = 'Root__now-playing-bar';
+  bar.style.cssText = 'grid-area:3/1/4/4;padding:8px 8px 8px 0;box-sizing:border-box';
+  bar.innerHTML = `<aside class="main-nowPlayingBar-container" data-testid="now-playing-bar" style="height:72px"><div class="main-nowPlayingBar-nowPlayingBar" style="display:flex;align-items:center;height:72px">
+    <div class="main-nowPlayingBar-left" style="width:30%;padding-left:8px"><div data-testid="now-playing-widget-v2" style="display:flex;align-items:center"><div class="main-coverSlotCollapsed-container" data-testid="cover-art-container"><button class="main-nowPlayingWidget-coverArtContainer" data-testid="cover-art-button" style="border:0;padding:0"><div class="main-nowPlayingWidget-coverArt"><div class="cover-art" style="width:56px;height:56px"></div></div></button></div>
+      <div class="main-nowPlayingWidget-trackInfo" style="margin:0 16px 0 16px"><div><a data-testid="context-item-link"><span>The Long Way Round</span></a></div><div data-testid="context-item-info-subtitles"><span><a>Sea Band</a></span></div></div>${btn('like', 'Add to Liked Songs')}</div></div>
+    <div class="main-nowPlayingBar-center" style="width:40%;display:flex;justify-content:center"><div class="player-controls" style="width:722px"><div class="player-controls__buttons" style="display:flex;justify-content:center;gap:16px;margin-bottom:8px"><div class="player-controls__left" style="display:flex;gap:8px">${btn('sh', 'Shuffle').replace('style', 'aria-checked="true" style')}${btn('control-button-skip-back', 'Previous')}</div><button data-testid="control-button-playpause" style="border:0;background:none"><span>${ico}</span></button><div class="player-controls__right" style="display:flex;gap:8px">${btn('control-button-skip-forward', 'Next')}${btn('control-button-repeat', 'Repeat')}</div></div>
+      <div class="playback-bar" style="display:flex;align-items:center;gap:8px"><div data-testid="playback-position" style="width:50px;text-align:right">1:28</div>${line('data-testid="playback-progressbar"', 'flex:1', 46)}<div data-testid="playback-duration" style="width:50px">-1:41</div></div></div></div>
+    <div class="main-nowPlayingBar-right" style="width:30%"><div class="main-nowPlayingBar-extraControls" style="display:flex;justify-content:flex-end;align-items:center;padding-right:8px"><button data-testid="lyrics-button">l</button><div>${btn('control-button-queue', 'Queue')}</div><span>${btn('dev', 'Connect to a device')}</span><div class="main-nowPlayingBar-volumeBar" data-testid="volume-bar" style="display:flex;align-items:center;flex:0 1 125px">${btn('volume-bar-toggle-mute-button', 'Mute')}<div style="flex:1">${line('', '', 60)}</div></div>${btn('pip-toggle-button', 'Open Miniplayer')}${btn('fullscreen-mode-button', 'Full screen')}</div></div></div></aside>`;
+  document.querySelector('#main')!.append(bar);
+  settings.setPlayer('modified');
+  document.querySelector('#right')!.innerHTML = `<div class="Root__right-sidebar-peek"><aside aria-label="Now playing view"><div><div class="main-nowPlayingView-nowPlayingWidget" style="padding:0 16px"><div data-testid="cover-art-slot"></div></div><div style="padding:16px"><div class="main-nowPlayingView-contextItemInfo"><a><h2 style="margin:0">The Long Way Round</h2></a>Sea Band</div><div><div data-testid="lyrics-npv-section" class="main-nowPlayingView-section"><div style="padding:16px 16px 8px"><h2 style="margin:0;font-size:16px">Lyrics</h2></div></div></div></div></div></aside></div>`;
+}
+startSleep(spotify);
+startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {} });
+const host = document.createElement('div');
+host.id = 'nibify-sidebar';
+host.style.height = '100%';
+if (!q.has('bar')) {
+  document.querySelector('#right')!.append(host);
+  mount(Sidebar, { target: host, props: { spotify } });
+}
+startFullScreen(spotify);
+startLocks(spotify);
+startSheet();
+startSettingsButton(spotify);
+// time passes
+setInterval(() => !spotify.nowPlaying().paused && spotify.playTo(spotify.nowPlaying().positionMs + 200), 200);
+Object.assign(window, { nib: { spotify, settings, sleepIn, openFullScreen, albums, play: (a = 0, s = 0) => spotify.play(albums[a]!.songs, albums[a]!.uri, s) } });

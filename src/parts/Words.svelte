@@ -105,11 +105,12 @@
     list-style: none;
     margin: 0;
     padding: 40% 0;
+    min-height: 0;
     max-height: 100%;
     overflow-y: auto;
     scrollbar-width: none;
     mask-image: linear-gradient(transparent, currentColor 22%, currentColor 78%, transparent);
-    font: 500 clamp(18px, 1.6vw, 24px) / 1.35 'Fraunces', serif;
+    font: 500 calc(24 * var(--px, 1px)) / 1.35 'Fraunces', serif;
   }
   ol::-webkit-scrollbar {
     display: none;
@@ -121,32 +122,37 @@
     font-size: 19px;
   }
   li {
+    /* (room for the sung line, a little larger than the rest) */
+    max-width: 94%;
     margin: 0 0 0.55em;
     color: var(--nib-ink);
     white-space: pre-wrap;
   }
   .synced li {
-    color: color-mix(in srgb, var(--nib-ink) 42%, transparent);
+    /* (opacity, not colour: the graphics card fades it, nothing is drawn again) */
+    opacity: 0.42;
     transition:
-      color 0.4s,
+      opacity 0.4s,
       transform 0.4s;
     transform-origin: left center;
   }
   .synced li.past {
-    color: color-mix(in srgb, var(--nib-ink) 26%, transparent);
+    opacity: 0.26;
   }
   .synced li.sung {
-    color: var(--nib-ink);
+    opacity: 1;
     transform: scale(1.06);
-    text-shadow: 0 0 24px color-mix(in srgb, var(--nib-amb) 50%, transparent);
   }
   li button {
     all: unset;
     cursor: pointer;
     border-radius: 6px;
   }
-  li button:hover {
-    color: var(--nib-ink);
+  .synced li:hover {
+    opacity: 0.85;
+  }
+  .synced li.sung:hover {
+    opacity: 1;
   }
   li button:focus-visible {
     outline: 2px solid var(--nib-brass);
@@ -154,7 +160,7 @@
   }
   .credit {
     margin: 8px 0 0;
-    font-size: 12px;
+    font-size: calc(12 * var(--px, 1px));
     letter-spacing: 0.06em;
     color: var(--nib-muted);
   }
@@ -164,14 +170,19 @@
     gap: 6px;
     margin: 0;
     color: var(--nib-muted);
-    font-size: 15px;
+    font-size: calc(15 * var(--px, 1px));
   }
   .quiet b {
-    font: italic 500 24px/1.2 'Fraunces', serif;
+    font: italic 500 calc(24 * var(--px, 1px))/1.2 'Fraunces', serif;
     color: var(--nib-ink);
   }
+  /* (no words, in the panel: one quiet line, not a big empty card) */
   .small .quiet b {
-    font-size: 19px;
+    font: inherit;
+    color: inherit;
+  }
+  .small .quiet :is(.groove, span) {
+    display: none;
   }
   .groove {
     width: 56px;

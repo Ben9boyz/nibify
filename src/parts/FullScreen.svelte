@@ -7,7 +7,8 @@
   previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable, and the record lifts off the
   platter into it, peeking out as on Spotify's album and playlist pages (one record, not two); pressed again, the
   sleeve goes back and the record drops onto the platter. Look (beside ✕) changes the
-  record and the player here, as Settings → Record does.
+  record and the player here, as Settings → Record does. Everything grows with the window. Space plays and pauses, ← →
+  wind 5 s, ↑ ↓ turn the volume, M mutes, L likes; with the mouse at rest while it plays, the controls fade away.
 -->
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
@@ -15,10 +16,12 @@
   import { onRecord } from '../lib/onRecord.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
+  import { createQueue } from '../lib/queue.svelte';
   import { settings } from '../lib/settings.svelte';
   import { chipText, isOn } from '../lib/lock';
   import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
+  import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
   import Deck from './Deck.svelte';
   import Words from './Words.svelte';
@@ -28,10 +31,17 @@
 
   // svelte-ignore state_referenced_locally (fixed while it's open)
   const player = createPlayer(spotify, tickMs);
-  onDestroy(() => player.stop());
+  // svelte-ignore state_referenced_locally (fixed while it's open)
+  const queue = createQueue(spotify, 2000);
+  onDestroy(() => {
+    player.stop();
+    queue.stop();
+    clearTimeout(resting);
+  });
 
   const now = $derived(player.now);
   const track = $derived(now.track);
+  const next = $derived(queue.now.queued[0] ?? queue.now.nextFrom[0] ?? null);
 
   // ── the record: the playing song's album, to place the song on its disc (the needle, the bar of songs) ──
   // svelte-ignore state_referenced_locally (fixed while it's open)
@@ -67,6 +77,23 @@
   };
   const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
   const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
+  const like = () => {
+    if (track) void spotify.setLiked(track.uri, !now.liked).then(player.refresh, () => {});
+  };
+  const loudness = (v: number) => {
+    if (now.muted) spotify.toggleMute();
+    spotify.setVolume(Math.min(1, Math.max(0, v)));
+  };
+
+  // ── at rest: the mouse still for a while as the music plays, the controls and the pointer fade away ──
+  const REST_MS = 4000;
+  let still = $state(false);
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  function wake(): void {
+    still = false;
+    clearTimeout(resting);
+    resting = setTimeout(() => (still = true), REST_MS);
+  }
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
 
   const kicker = $derived(!track ? 'Nothing playing' : now.paused ? 'Resting on the platter' : place && place.discs > 1 ? `Now spinning · disc ${place.disc.number}` : 'Now spinning');
@@ -76,8 +103,36 @@
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
+  /** Tab was used: the focus is where you put it, so Space presses that button, as anywhere */
+  let tabbing = false;
+  const WIND_MS = 5000;
+  const KEYS: Record<string, () => void> = {
+    ' ': () => spotify.togglePlay(),
+    ArrowLeft: () => spotify.seek(Math.max(0, now.positionMs - WIND_MS)),
+    ArrowRight: () => track && spotify.seek(Math.min(track.durationMs, now.positionMs + WIND_MS)),
+    ArrowUp: () => loudness((now.muted ? 0 : now.volume) + 0.05),
+    ArrowDown: () => loudness((now.muted ? 0 : now.volume) - 0.05),
+    m: () => spotify.toggleMute(),
+    l: like,
+  };
   const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    wake();
+    if (e.key === 'Tab') tabbing = true;
+    if (e.defaultPrevented) return;
+    const press = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (press && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+      // (a slider and the Look panel keep their own arrows)
+      const on = e.target as Element | null;
+      if (e.key.startsWith('Arrow') && on?.closest?.('input, .lookpanel')) return;
+      if (e.key === ' ' && tabbing && on?.closest?.('button')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat && !e.key.startsWith('Arrow')) return;
+      press();
+      player.refresh();
+      return;
+    }
+    if (e.key !== 'Escape') return;
     e.preventDefault();
     e.stopPropagation();
     // (Esc closes the Look panel first)
@@ -86,6 +141,7 @@
   };
   onMount(() => {
     x?.focus();
+    wake();
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   });
@@ -98,7 +154,10 @@
 
 <!-- (the room itself is what a click closes; every part of it has its own keys, and Esc closes from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="full" role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} onpointerleave={() => (pointer = null)}>
+<div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
+    pointer = { x: e.clientX, y: e.clientY };
+    wake();
+  }} onpointerleave={() => (pointer = null)}>
   {#if track?.coverUrl}<div class="glow" style:background-image="url('{track.coverUrl}')" aria-hidden="true"></div>{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
@@ -146,6 +205,8 @@
           <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
           <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
           <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
+          <span class="cut" aria-hidden="true"></span>
+          <button class="cb sm" class:liked={now.liked} type="button" onclick={like} aria-label={now.liked ? 'In Liked Songs' : 'Like'} aria-pressed={now.liked} title={now.liked ? 'Take it out of Liked Songs (L)' : 'Put it in Liked Songs (L)'}><Icon name={now.liked ? 'hearted' : 'heart'} size={18} /></button>
         </div>
 
         <div class="row">
@@ -153,12 +214,18 @@
           <span class="vol" style:--done="{volume}%">
             <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
             <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
-                if (now.muted) spotify.toggleMute();
-                spotify.setVolume(valueOf(e) / 100);
+                loudness(valueOf(e) / 100);
                 player.refresh();
               }} />
           </span>
         </div>
+
+        {#if next}
+          <button class="next" type="button" onclick={() => void spotify.jumpTo(next.uid).then(() => (player.refresh(), queue.refresh()), () => {})} title="Play it now">
+            <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
+            <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
+          </button>
+        {/if}
       {:else}
         <h1>The platter is empty.</h1>
         <p class="by">Pick a record and it will spin here.</p>
@@ -247,7 +314,7 @@
     left: 50%;
     transform: translateX(-50%);
     z-index: 5;
-    width: min(380px, calc(100% - 44px));
+    width: min(480px, calc(100% - 44px));
     max-height: calc(100% - 100px);
     overflow: auto;
     padding: 14px 16px;
@@ -259,6 +326,14 @@
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
     display: grid;
     gap: 12px;
+  }
+  .lookpanel :global(section) {
+    display: grid;
+    gap: 16px;
+  }
+  .lookpanel :global(h4) {
+    margin: 4px 0 0;
+    font: 500 19px/1.2 'Fraunces', serif;
   }
   .x {
     position: absolute;
@@ -300,6 +375,8 @@
 
   /* three parts side by side on a wide screen; the words go under the song on a narrower one */
   .stage {
+    /* one pixel of the design, growing with a large window (a 1500 × 820 one is its own size) */
+    --px: clamp(1px, min(100cqi / 1500, 100vh / 820), 1.7px);
     position: relative;
     height: 100%;
     display: grid;
@@ -309,35 +386,11 @@
     align-items: center;
     padding: clamp(28px, 5vh, 64px) clamp(24px, 4vw, 72px);
   }
-  @container (max-width: 1180px) {
-    .stage {
-      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr);
-      grid-template-areas: 'deck np' 'deck words';
-      align-items: start;
-    }
-    .deckcell {
-      align-self: center;
-    }
-  }
-  @container (max-width: 760px) {
-    .stage {
-      grid-template-columns: 1fr;
-      grid-template-rows: auto auto minmax(0, 1fr);
-      grid-template-areas: 'deck' 'np' 'words';
-      overflow: auto;
-    }
-    .deckcell {
-      max-width: 420px;
-      margin: 0 auto;
-    }
-  }
-
   /* nibify-old's deck (parts/Deck.svelte), the whole rig tilting after the mouse */
   .deckcell {
     grid-area: deck;
     width: 100%;
-    max-width: 700px;
+    max-width: calc(700 * var(--px));
     justify-self: center;
   }
 
@@ -346,25 +399,25 @@
     grid-area: np;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: calc(14 * var(--px));
     min-width: 0;
   }
   .k {
-    font: 700 12px 'Manrope', sans-serif;
+    font: 700 calc(12 * var(--px))/1.4 'Manrope', sans-serif;
     letter-spacing: 0.22em;
     text-transform: uppercase;
     color: var(--nib-brass);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: calc(8 * var(--px));
     width: 100%;
   }
   .spacer {
     flex: 1;
   }
   .lk {
-    margin-left: 12px;
-    padding: 3px 9px;
+    margin-left: calc(12 * var(--px));
+    padding: calc(3 * var(--px)) calc(9 * var(--px));
     border: 1px solid var(--nib-brass);
     border-radius: 999px;
     letter-spacing: 0.06em;
@@ -372,15 +425,25 @@
     font-variant-numeric: tabular-nums;
   }
   h1 {
-    font: 500 clamp(32px, 3.6vw, 58px)/1.02 'Fraunces', serif;
+    font: 500 clamp(32px, 3.6cqi, calc(58 * var(--px)))/1.04 'Fraunces', serif;
     letter-spacing: -0.02em;
     margin: 0;
     overflow-wrap: anywhere;
+    text-wrap: balance;
+    /* (a very long name: four lines at most) */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+    padding-bottom: 0.1em;
+    /* (a layer of its own: in a light room Chromium filled whole tiles round it with its ink) */
+    will-change: transform;
   }
   .by {
-    font: italic 400 20px/1.3 'Fraunces', serif;
+    font: italic 400 calc(20 * var(--px))/1.3 'Fraunces', serif;
     color: var(--nib-muted);
-    margin: -4px 0 4px;
+    margin: calc(-4 * var(--px)) 0 calc(4 * var(--px));
   }
   .by .on {
     opacity: 0.7;
@@ -388,14 +451,14 @@
   /* the record (this disc), one segment per song, filled as it plays; each drops the needle on its song */
   .segs {
     display: flex;
-    gap: 3px;
-    margin: -9px 0;
+    gap: calc(3 * var(--px));
+    margin: calc(-9 * var(--px)) 0;
   }
   .segs button {
     position: relative;
     flex: var(--f);
-    min-width: 6px;
-    height: 24px;
+    min-width: calc(6 * var(--px));
+    height: calc(24 * var(--px));
     padding: 0;
     border: 0;
     background: none;
@@ -403,8 +466,8 @@
   .segs button::before {
     content: '';
     position: absolute;
-    inset: 9px 0;
-    border-radius: 3px;
+    inset: calc(9 * var(--px)) 0;
+    border-radius: calc(3 * var(--px));
     background: linear-gradient(90deg, var(--nib-brass) var(--p), color-mix(in srgb, var(--nib-ink) 13%, transparent) var(--p));
     transition: inset 120ms;
   }
@@ -416,7 +479,7 @@
   }
   .segs button:hover::before,
   .segs button:focus-visible::before {
-    inset: 7px 0;
+    inset: calc(7 * var(--px)) 0;
   }
   /* the seek bar and the volume, drawn as the sidebar's */
   .bar,
@@ -427,7 +490,7 @@
   .vol input {
     display: block;
     width: 100%;
-    height: 18px;
+    height: calc(18 * var(--px));
     margin: 0;
     appearance: none;
     background: transparent;
@@ -435,16 +498,16 @@
   }
   .bar input::-webkit-slider-runnable-track,
   .vol input::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 4px;
+    height: calc(4 * var(--px));
+    border-radius: calc(4 * var(--px));
     background: linear-gradient(90deg, var(--nib-cream) var(--done), color-mix(in srgb, var(--nib-ink) 14%, transparent) var(--done));
   }
   .bar input::-webkit-slider-thumb,
   .vol input::-webkit-slider-thumb {
     appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
+    width: calc(14 * var(--px));
+    height: calc(14 * var(--px));
+    margin-top: calc(-5 * var(--px));
     border-radius: 50%;
     background: var(--nib-cream);
     opacity: 0;
@@ -458,25 +521,25 @@
   .times {
     display: flex;
     justify-content: space-between;
-    font-size: 13px;
+    font-size: calc(13 * var(--px));
     color: var(--nib-muted);
     font-variant-numeric: tabular-nums;
-    margin-top: -10px;
+    margin-top: calc(-10 * var(--px));
   }
   .pill {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: calc(6 * var(--px));
     align-self: flex-start;
-    padding: 8px 12px;
+    padding: calc(8 * var(--px)) calc(12 * var(--px));
     border-radius: 999px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
-    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
   }
   .cb {
-    width: 42px;
-    height: 42px;
+    width: calc(42 * var(--px));
+    height: calc(42 * var(--px));
     border-radius: 50%;
     border: 0;
     padding: 0;
@@ -491,18 +554,18 @@
   }
   .cb.big {
     /* the play knob: dark in a dark room, cream in a light one (nibify.css --nib-knob) */
-    width: 54px;
-    height: 54px;
+    width: calc(54 * var(--px));
+    height: calc(54 * var(--px));
     background: var(--nib-knob);
     color: var(--nib-on-knob);
     box-shadow:
       0 0 0 1px var(--nib-knob-rim),
-      0 8px 22px -6px rgba(0, 0, 0, 0.8),
-      0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
+      0 calc(8 * var(--px)) calc(22 * var(--px)) calc(-6 * var(--px)) rgba(0, 0, 0, 0.8),
+      0 0 calc(26 * var(--px)) calc(-6 * var(--px)) color-mix(in srgb, var(--nib-amb) 60%, transparent);
   }
   .cb.sm {
-    width: 36px;
-    height: 36px;
+    width: calc(36 * var(--px));
+    height: calc(36 * var(--px));
     color: var(--nib-muted);
   }
   .cb.sm:hover,
@@ -527,22 +590,101 @@
     right: 6px;
     font: 700 9px 'Manrope', sans-serif;
   }
+  .np :global(svg) {
+    width: calc(var(--i, 18) * var(--px));
+    height: calc(var(--i, 18) * var(--px));
+  }
+  .cb:not(.sm) {
+    --i: 20;
+  }
+  .cb.big {
+    --i: 22;
+  }
+  .cut {
+    width: 1px;
+    height: calc(20 * var(--px));
+    margin: 0 calc(4 * var(--px));
+    background: var(--nib-line);
+  }
+  .cb.liked {
+    color: var(--nib-brass);
+  }
+  /* what plays after this one; pressed, it plays now */
+  .next {
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--px));
+    align-self: flex-start;
+    max-width: 100%;
+    margin: calc(6 * var(--px)) calc(-8 * var(--px)) 0;
+    padding: calc(8 * var(--px));
+    padding-right: calc(18 * var(--px));
+    border: 0;
+    border-radius: calc(12 * var(--px));
+    background: none;
+    text-align: left;
+  }
+  .next:hover {
+    background: var(--nib-glass);
+  }
+  .next :global(.pic) {
+    flex: none;
+    width: calc(46 * var(--px));
+    height: calc(46 * var(--px));
+    border-radius: calc(6 * var(--px));
+    object-fit: cover;
+    font-size: calc(20 * var(--px));
+  }
+  .nt {
+    display: grid;
+    min-width: 0;
+    font-size: calc(13 * var(--px));
+    line-height: 1.35;
+    color: var(--nib-muted);
+  }
+  .nt > * {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .nt b {
+    color: var(--nib-ink);
+    font-size: calc(14.5 * var(--px));
+    font-weight: 600;
+  }
+  .nt small {
+    font-size: calc(11.5 * var(--px));
+  }
+  /* at rest: the song, its bar and the words stay; what's there to press fades until the mouse moves */
+  .pill,
+  .row,
+  .next,
+  .k button,
+  .segs {
+    transition: opacity 0.6s;
+  }
+  .rest {
+    cursor: none;
+  }
+  .rest :is(.pill, .row, .next, .segs, .k button) {
+    opacity: 0;
+  }
   .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px 18px;
+    gap: calc(10 * var(--px)) calc(18 * var(--px));
     align-items: center;
   }
   .meta {
-    font-size: 13px;
+    font-size: calc(13 * var(--px));
     color: var(--nib-muted);
   }
   .vol {
-    flex: 1 1 150px;
-    max-width: 220px;
+    flex: 1 1 calc(150 * var(--px));
+    max-width: calc(220 * var(--px));
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: calc(6 * var(--px));
   }
 
   /* the words: a column that fades out at its ends, the sung line large and bright, the ones gone by dimmer */
@@ -554,6 +696,30 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+  /* (after the rest, so they win) */
+  @container (max-width: 1180px) {
+    .stage {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: 'deck np' 'deck words';
+      align-items: start;
+    }
+    .deckcell {
+      align-self: center;
+    }
+  }
+  @container (max-width: 760px) {
+    .stage {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto 320px;
+      grid-template-areas: 'deck' 'np' 'words';
+      overflow: auto;
+    }
+    .deckcell {
+      max-width: 420px;
+      margin: 0 auto;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .full,

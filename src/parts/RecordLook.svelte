@@ -19,6 +19,10 @@
     ['black', 'Black'],
     ['translucent', 'Translucent'],
     ['splatter', 'Splatter'],
+    ['halo', 'Halo'],
+    ['swirl', 'Swirl'],
+    ['glow', 'Glow'],
+    ['ink', 'Ink'],
   ] as const;
   const LABEL_STYLES = [
     ['ring', 'Name round it'],
@@ -36,30 +40,37 @@
     ['white', 'White'],
   ] as const;
   const TILT_MODES = [
-    ['mouse', 'Follow mouse'],
-    ['static', 'Static'],
+    ['mouse', 'Follows the mouse'],
+    ['static', 'Lies still'],
   ] as const;
   const SLEEVE_POSITIONS = [
-    ['front', 'Front (over record)'],
-    ['back', 'Back (behind record)'],
+    ['front', 'Over the record'],
+    ['back', 'Beside it'],
   ] as const;
 </script>
 
-<Chips label="Pressing" options={PRESSINGS} value={settings.press} onpick={(v: Press) => setPress(v)} hint="Each takes the album’s colours, except Black.">
-  {#snippet before(v: Press)}
-    <span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} /></span>
-  {/snippet}
-</Chips>
-<Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
-<Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)} />
-<Chips label="Turntable" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)} hint={settings.deck === 'none' ? 'The record and the arm alone, floating.' : 'A plinth under the platter.'} />
-<Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
-<Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveFront ? 'front' as const : 'back' as const} onpick={(v) => setSleeveFront(v === 'front')} />
+<section>
+  <h4>The record</h4>
+  <Chips label="Pressing" options={PRESSINGS} value={settings.press} onpick={(v: Press) => setPress(v)} hint="Each takes the album’s colours, except Black.">
+    {#snippet before(v: Press)}
+      <span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} /></span>
+    {/snippet}
+  </Chips>
+  <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
+  <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveFront ? 'front' as const : 'back' as const} onpick={(v) => setSleeveFront(v === 'front')} />
+</section>
+
+<section>
+  <h4>The turntable</h4>
+  <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)} />
+  <Chips label="Turntable" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)} hint={settings.deck === 'none' ? 'The record and the arm alone, floating.' : 'A plinth under the platter.'} />
+  <Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
+</section>
 
 <style>
   .disc {
     display: block;
-    width: 24px;
+    width: 52px;
     flex: none;
   }
 </style>

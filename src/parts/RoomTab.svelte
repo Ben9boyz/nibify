@@ -1,5 +1,5 @@
 <!--
-  Settings → Room, its Look: the room's colours. One choice first: Album (everything from the playing album), Spotify
+  Settings → Room: the room's colours. One choice first: Album (everything from the playing album), Spotify
   (its black and green), or Custom, which alone shows the parts one by one: background, brightness, the blur behind,
   the accent. Kept on this computer (lib/settings.svelte.ts); the room changes as you pick (lib/room.svelte.ts).
 -->
@@ -52,7 +52,7 @@
 </script>
 
 <section>
-  <h4>Look</h4>
+  <h4>Colours</h4>
   <div class="cards" role="radiogroup" aria-label="Look" bind:this={cards} style="--nib-spotify-green: {SPOTIFY_GREEN}; --nib-spotify-dark: {SPOTIFY_BLACK}">
     {#each LOOK_CARDS as [l, name, said] (l)}
       <button type="button" role="radio" class="card {l}" aria-checked={settings.look === l} tabindex={settings.look === l ? 0 : -1} onclick={() => setLook(l)} {onkeydown}>
@@ -89,14 +89,14 @@
   .cards {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    gap: 12px;
   }
   .card {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-    padding: 10px;
+    padding: 12px;
     border: 1px solid var(--nib-line);
     border-radius: 12px;
     background: var(--nib-glass);
@@ -118,13 +118,13 @@
   }
   .card small {
     color: var(--nib-muted);
-    font-size: 11.5px;
+    font-size: 12.5px;
     line-height: 1.3;
   }
   /* a small picture of each look: the album's colours and blur, Spotify's own, a colour wheel */
   .swatch {
     width: 100%;
-    height: 34px;
+    height: 64px;
     border-radius: 8px;
     margin-bottom: 4px;
     box-shadow: inset 0 0 0 1px var(--nib-line);
@@ -142,11 +142,7 @@
   .custom:not(.card) {
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    padding: 14px;
-    border-radius: 12px;
-    background: var(--nib-glass);
-    box-shadow: inset 0 0 0 1px var(--nib-line);
+    gap: 20px;
   }
   /* a round colour well, the size of a chip */
   .well {

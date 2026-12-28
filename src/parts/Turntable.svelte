@@ -57,7 +57,9 @@
   } = $props()
 
   // the arm's swing: resting at 0°, down on the record's outer groove, working in to its inner one (lib/discs)
-  const angle = $derived(blank || empty ? 0 : armAngle(needle, playing, size))
+  // (in steps of a tenth of a degree, one every ten seconds or so: moved a hair on every tick, it never stopped moving,
+  // and the whole turntable was drawn again on every frame)
+  const angle = $derived(blank || empty ? 0 : Math.round(armAngle(needle, playing, size) * 10) / 10)
   const id = $props.id()
 
   // a record changed for the next one: the old one lifts off the platter, the new one drops onto it

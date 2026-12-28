@@ -40,10 +40,10 @@ describe('the record pressing', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
     const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
-    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter'];
+    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink'];
     expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);
     // each chip carries its own pressing, so you see it before choosing it
-    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter']);
+    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink']);
     expect(pressing.getByRole('radio', { name: 'Stained glass' }).getAttribute('aria-checked')).toBe('true');
 
     await fireEvent.click(pressing.getByRole('radio', { name: 'Marbled' }));

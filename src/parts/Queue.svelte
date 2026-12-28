@@ -82,7 +82,7 @@
 {/snippet}
 
 <!-- the draft's .rail (only its .r-head and .r-q: the playing record is the player's, above it) -->
-<section class="queue" aria-label="Queue">
+<section class="queue" class:bare aria-label="Queue">
   <p class="visually-hidden" id="nib-queue-keys">Enter plays it now. Alt and the arrow keys move it. Delete takes it out.</p>
   <p class="visually-hidden" aria-live="polite">{said}</p>
   {#if !bare}
@@ -92,8 +92,8 @@
   {/if}
 
   <div class="r-q">
-    <div class="qh">
-      <h3>Next in queue</h3>
+    <div class="qh" class:gone={bare && !queued.length}>
+      {#if !bare}<h3>Next in queue</h3>{:else}<span></span>{/if}
       {#if queued.length}
         <span><span class="qn">{queued.length} {queued.length === 1 ? 'song' : 'songs'}</span><button class="qlink" type="button" onclick={clear}>Clear</button></span>
       {/if}
@@ -164,6 +164,25 @@
     padding: 0 14px;
     border-radius: 14px;
     background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
+  }
+  /* in the sidebar's card: its box, its heading and its edges are the card's */
+  .queue.bare {
+    margin-top: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .bare .r-q {
+    margin: 0 -8px;
+    padding: 0 2px;
+    border-top: 0;
+  }
+  .bare .qh {
+    min-height: 32px;
+    padding-top: 2px;
+  }
+  .qh.gone {
+    display: none;
   }
   .r-head {
     display: flex;
@@ -304,7 +323,7 @@
   }
   .by {
     display: block;
-    font-size: 13px;
+    font: 500 13px/1.35 'Manrope', sans-serif;
     color: var(--nib-muted);
     white-space: nowrap;
     overflow: hidden;

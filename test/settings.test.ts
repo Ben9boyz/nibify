@@ -22,7 +22,7 @@ describe('the one ⚙', () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim().slice(1))).toEqual(['Room', 'Player', 'Record', 'Library', '2D', '3D']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Room', 'Player', 'Record', 'Library', '2D', '3D']);
     expect(screen.getByRole('tab', { name: 'Room' }).getAttribute('aria-selected')).toBe('true');
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -59,59 +59,62 @@ describe('the one ⚙', () => {
     expect(screen.getByRole('tab', { name: '3D' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  // the one rule: every tab's headings are Look, Behaviour, Layout, in that order, an empty one left out
+  // each place's settings, under headings that say what they change; one with nothing under it is left out
   const headings = () => within(screen.getByRole('tabpanel')).getAllByRole('heading').map((h) => h.textContent);
-  it('every tab: Look, Behaviour, Layout, in that order, an empty heading left out', async () => {
+  it('every tab: headings that say what they change, an empty one left out', async () => {
     open();
     await fireEvent.click(gear());
-    expect(headings()).toEqual(['Look']);
+    expect(headings()).toEqual(['Colours']);
     await tab('Player');
-    expect(headings()).toEqual(['Behaviour', 'Layout']);
+    expect(headings()).toEqual(['Where it is', 'How you listen']);
     await tab('Record');
-    expect(headings()).toEqual(['Look']);
+    expect(headings()).toEqual(['The record', 'The turntable']);
     await tab('Library');
-    expect(headings()).toEqual(['Layout']);
+    expect(headings()).toEqual(['On the left']);
     await tab('2D');
-    expect(headings()).toEqual(['Look', 'Behaviour', 'Layout']);
+    expect(headings()).toEqual(['Covers', 'Albums and playlists', 'Your plays']);
     await tab('3D');
-    expect(headings()).toEqual(['Look', 'Behaviour', 'Layout']);
+    expect(headings()).toEqual(['The case', 'The room', 'Light', 'Movement', 'Drawing']);
   });
 
   /** the heading a setting (found by its name) sits under, on the tab open */
   const under = (el: HTMLElement) => el.closest('section')?.querySelector('h4')?.textContent;
   const group = (name: string) => screen.getByRole('radiogroup', { name });
   const toggle = (name: string) => screen.getByRole('switch', { name });
-  it('every setting is in its place (#21\'s map)', async () => {
+  it('every setting is in its place', async () => {
     open();
     const { setLibrary } = await import('../src/lib/settings.svelte');
     setLibrary(true);
     await fireEvent.click(gear());
-    expect(under(group('Look'))).toBe('Look');
+    expect(under(group('Look'))).toBe('Colours');
     await tab('Record');
-    for (const g of ['Pressing', 'Label', 'Tonearm', 'Turntable', 'Tilt', 'Sleeve']) expect(under(group(g))).toBe('Look');
+    for (const g of ['Pressing', 'Label', 'Sleeve']) expect(under(group(g))).toBe('The record');
+    for (const g of ['Tonearm', 'Turntable', 'Tilt']) expect(under(group(g))).toBe('The turntable');
     await tab('Player');
-    expect(under(group('Spotify opens in'))).toBe('Behaviour');
-    expect(under(group('The player is in'))).toBe('Layout');
+    expect(under(group('Spotify opens in'))).toBe('How you listen');
+    expect(under(group('The player is in'))).toBe('Where it is');
     await tab('Library');
-    expect(under(toggle('Library on the left'))).toBe('Layout');
-    expect(under(toggle('Liked Songs'))).toBe('Layout');
-    expect(under(toggle('Folders'))).toBe('Layout');
-    expect(under(toggle('Collapse for Albums and Artists'))).toBe('Behaviour');
+    expect(under(toggle('Library on the left'))).toBe('On the left');
+    expect(under(toggle('Liked Songs'))).toBe('What it holds');
+    expect(under(toggle('Folders'))).toBe('What it holds');
+    expect(under(toggle('Collapse for Albums and Artists'))).toBe('On the left');
     await tab('2D');
-    expect(under(screen.getByRole('slider', { name: 'Covers per row' }))).toBe('Look');
-    expect(under(group('Names'))).toBe('Look');
-    expect(under(toggle('Play counts on the covers'))).toBe('Look');
-    expect(under(group('An album opens'))).toBe('Behaviour');
-    expect(under(toggle('Keep a note of my plays'))).toBe('Behaviour');
-    expect(under(toggle('Seasons by themselves'))).toBe('Behaviour');
-    expect(under(toggle('Playlists by owner'))).toBe('Layout');
+    expect(under(screen.getByRole('slider', { name: 'Covers per row' }))).toBe('Covers');
+    expect(under(group('Names'))).toBe('Covers');
+    expect(under(toggle('Play counts on the covers'))).toBe('Your plays');
+    expect(under(group('An album opens'))).toBe('Albums and playlists');
+    expect(under(toggle('Keep a note of my plays'))).toBe('Your plays');
+    expect(under(toggle('Seasons by themselves'))).toBe('Albums and playlists');
+    expect(under(toggle('Playlists by owner'))).toBe('Albums and playlists');
     await tab('3D');
-    for (const g of ['Case size', 'Wood', 'Wall', 'Case plastic', 'Lyrics on the whiteboard']) expect(under(group(g))).toBe('Look');
-    for (const s of ['Light follows the time of day', 'A lamp follows the pointer', 'Star glints on the case', 'Dust in the light']) expect(under(toggle(s))).toBe('Look');
-    expect(under(group('Speed'))).toBe('Behaviour');
-    expect(under(toggle('Sway'))).toBe('Behaviour');
-    expect(under(toggle('Dividers'))).toBe('Layout');
-    expect(under(toggle('The TV corner'))).toBe('Layout');
+    for (const g of ['Case size', 'Case plastic']) expect(under(group(g))).toBe('The case');
+    for (const g of ['Wood', 'Wall', 'Lyrics on the whiteboard']) expect(under(group(g))).toBe('The room');
+    expect(under(toggle('Star glints on the case'))).toBe('The case');
+    for (const s of ['Light follows the time of day', 'A lamp follows the pointer', 'Dust in the light']) expect(under(toggle(s))).toBe('Light');
+    expect(under(group('Speed'))).toBe('Movement');
+    expect(under(toggle('Sway'))).toBe('Movement');
+    expect(under(toggle('Dividers'))).toBe('The room');
+    expect(under(toggle('The TV corner'))).toBe('The room');
     setLibrary(false);
   });
 
@@ -123,25 +126,25 @@ describe('the one ⚙', () => {
     expect(screen.queryByRole('switch', { name: 'Collapse for Albums and Artists' })).toBeNull();
     await fireEvent.click(toggle('Library on the left'));
     expect(saved().library).toBe(true);
-    expect(headings()).toEqual(['Behaviour', 'Layout']);
+    expect(headings()).toEqual(['On the left', 'What it holds']);
     await fireEvent.click(toggle('Library on the left'));
   });
 
-  it('the library: a Dynamic pill, shown with the library on, kept, and marking the page while on', async () => {
+  it('the library: a Dynamic switch, shown with the library on, kept, and marking the page while on', async () => {
     open();
     const { setLibrary, loadSettings } = await import('../src/lib/settings.svelte');
     const { startLibrary } = await import('../src/library.svelte');
     const stopLibrary = startLibrary(createFakeSpotify());
     await fireEvent.click(gear());
     await tab('Library');
-    expect(screen.queryByRole('button', { name: 'Dynamic' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Dynamic' })).toBeNull();
     setLibrary(true);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Dynamic' })).toBeTruthy());
-    const dynamic = screen.getByRole('button', { name: 'Dynamic' });
-    expect(dynamic.getAttribute('aria-pressed')).toBe('false');
-    expect(under(dynamic)).toBe('Layout');
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Dynamic' })).toBeTruthy());
+    const dynamic = screen.getByRole('switch', { name: 'Dynamic' });
+    expect(dynamic.getAttribute('aria-checked')).toBe('false');
+    expect(under(dynamic)).toBe('On the left');
     await fireEvent.click(dynamic);
-    expect(dynamic.getAttribute('aria-pressed')).toBe('true');
+    expect(dynamic.getAttribute('aria-checked')).toBe('true');
     expect(loadSettings().libraryDynamic).toBe(true);
     await waitFor(() => expect(document.body.classList.contains('nib-library-dynamic')).toBe(true));
     setLibrary(false);
@@ -234,7 +237,7 @@ describe('the one ⚙', () => {
     });
   });
 
-  describe('Record → Look: the turntable base; Player → Layout: what each place says', () => {
+  describe('Record: the turntable base; Player: what each place says', () => {
     it('shows the base kept, and a choice is kept', async () => {
       open();
       localStorage.setItem('nibify:settings', JSON.stringify({ deck: 'white' }));
@@ -300,7 +303,7 @@ describe('the one ⚙', () => {
       await fireEvent.click(gear());
       await tab('2D');
       await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
-      expect(screen.getByText('6 to a row')).toBeTruthy();
+      expect(screen.getByText('6')).toBeTruthy();
       await pick('Names', 'On hover');
       await pick('An album opens', 'Nibify’s sleeve');
       expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
@@ -338,7 +341,7 @@ describe('the one ⚙', () => {
       window.removeEventListener('cd-shelf:settings', listen);
     });
 
-    it('Quality: the shelf\'s own value and choices, under Look, written where the shelf keeps it and told to it live (#25)', async () => {
+    it('Quality: the shelf\'s own value and choices, under Drawing, written where the shelf keeps it and told to it live (#25)', async () => {
       open();
       localStorage.setItem('cd-shelf:quality', 'medium');
       const told: unknown[] = [];
@@ -347,7 +350,7 @@ describe('the one ⚙', () => {
       await fireEvent.click(gear());
       await tab('3D');
       const quality = screen.getByRole('radiogroup', { name: 'Quality' });
-      expect(quality.closest('section')?.querySelector('h4')?.textContent).toBe('Look');
+      expect(quality.closest('section')?.querySelector('h4')?.textContent).toBe('Drawing');
       expect(within(quality).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Auto', 'High', 'Medium', 'Low']);
       expect(within(quality).getByRole('radio', { name: 'Medium' }).getAttribute('aria-checked')).toBe('true');
       await fireEvent.click(within(quality).getByRole('radio', { name: 'Low' }));

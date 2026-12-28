@@ -4,7 +4,8 @@
   left with its record peeking out (turning while it plays), its cover, blurred, behind it, and its songs on the right:
   an album's in columns by disc (lib/byDisc.ts, ported), a playlist's in Spotify's own columns. The playing song shows
   how far it is. An artist's name opens their discography (lib/discography.ts); a song's and an album's their pages.
-  Long playlists are put in a few songs at a time, and only what's in sight is drawn.
+  Shuffle plays it in any order; a song's ＋ puts it in the queue; a long playlist has a field to find a song in it, and a
+  button to the one playing. Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
@@ -89,6 +90,44 @@
     return () => clearTimeout(timer);
   });
 
+  // ── find a song in a long playlist: by its name, its artists or its album ──
+  const FINDS = 15;
+  const canFind = $derived(isList && (album?.songs.length ?? 0) > FINDS);
+  let find = $state('');
+  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const found = $derived.by(() => {
+    const words = plain(find).split(/\s+/).filter(Boolean);
+    if (!words.length || !album) return null;
+    return album.songs.filter((s) => {
+      const text = plain(`${s.name} ${s.artists.map((a) => a.name).join(' ')} ${s.album.name}`);
+      return words.every((w) => text.includes(w));
+    });
+  });
+  function findKey(e: KeyboardEvent): void {
+    // (Spotify's own keys stay out of the field; Esc empties it before it closes anything)
+    e.stopPropagation();
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    if (find) find = '';
+    else onclose();
+  }
+
+  // ── a song's ＋: into the queue; it turns into a tick for a moment ──
+  let queued = $state<string | null>(null);
+  let queuedTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(queuedTimer));
+  function enqueue(e: MouseEvent, song: { uri: string }): void {
+    e.stopPropagation();
+    void spotify.addToQueue([song.uri]).then(
+      () => {
+        queued = song.uri;
+        clearTimeout(queuedTimer);
+        queuedTimer = setTimeout(() => (queued = null), 1600);
+      },
+      () => {},
+    );
+  }
+
   const discs = $derived(album ? byDisc(album.songs) : []);
   // your plays of each song (the 2D view's play log); a playlist you've played from gets the Plays column
   let plays = $state.raw<PlayCounts>(new Map());
@@ -140,6 +179,24 @@
     e.preventDefault();
     play(uri);
   }
+  let rows = $state<HTMLElement>();
+  /** where the playing song is in a long playlist (-1: it isn't) */
+  const playingAt = $derived(canFind && playingSong ? album!.songs.findIndex((s) => s.uri === playingSong) : -1);
+  async function toPlaying(): Promise<void> {
+    find = '';
+    count = Math.max(count, playingAt + 10);
+    await tick();
+    const row = rows?.children[playingAt] as HTMLElement | undefined;
+    const list = rows?.parentElement;
+    if (!row || !list) return;
+    const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo?.({ top: row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2, behavior: still ? 'auto' : 'smooth' });
+    row.querySelector<HTMLElement>('.song')?.focus({ preventScroll: true });
+  }
+  const shufflePlay = () => {
+    if (!player.now.shuffle) spotify.setShuffle(true);
+    play();
+  };
   const play = (from?: string) => void spotify.playAlbum(uri, from).then(player.refresh, () => {});
   const toggle = () => {
     if (!playsThis) return play();
@@ -155,6 +212,7 @@
 
 {#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} onpointerenter={() => warmDiscography(uri)} onfocus={() => warmDiscography(uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
+{#snippet adder(song: { uri: string; name: string })}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <section class="drop" class:sleeve={variant === 'sleeve'} aria-label={name ? `${name}, its songs` : what}>
@@ -171,7 +229,12 @@
     {/if}
     <div class="acts">
       <button class="pri" type="button" onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
-      <button class="ghost" type="button" onclick={openPage}>Open {what} page</button>
+      <button class="ghost" type="button" onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
+      {#if playingAt >= 0}<button class="ghost" type="button" onclick={toPlaying}><Icon name="turntable" size={16} /> Now playing</button>{/if}
+      <button class="page" type="button" onclick={openPage}>Open {what} page</button>
+      {#if canFind}
+        <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
+      {/if}
     </div>
   </header>
   <div class="body" style:--far={far}>
@@ -188,9 +251,9 @@
             <span class="d" role="columnheader" aria-label="Duration" title="Duration"><Icon name="clock" size={15} /></span>
           </div>
           <!-- (as tall as all its songs from the start, so the scrollbar doesn't shift as they're put in) -->
-          <ol class="rows" style:min-height="{album.songs.length * 56}px">
-            {#each album.songs.slice(0, count) as song, i (i)}
-              <li class:rise={i < RISING} style:--i={i < RISING ? i : undefined}>
+          <ol class="rows" bind:this={rows} style:min-height="{(found ?? album.songs).length * 56}px">
+            {#each found ?? album.songs.slice(0, count) as song, i (i)}
+              <li class:rise={!found && i < RISING} style:--i={i < RISING ? i : undefined}>
                 <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   {@render number(song)}
                   <span class="tt">
@@ -200,11 +263,12 @@
                   <span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>
                   {#if dated}<span class="when">{song.addedAt ? addedWhen(song.addedAt) : ''}</span>{/if}
                   {#if counted}<span class="pl">{plays.get(song.uri)?.toLocaleString('en') ?? ''}</span>{/if}
-                  <span class="d">{clock(song.durationMs)}</span>
+                  <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
                 </div>
               </li>
             {/each}
           </ol>
+          {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
         <div class="songs" class:long={album.songs.length > LONG}>
@@ -216,7 +280,7 @@
                   <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                     {@render number(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
-                    <span class="d">{clock(song.durationMs)}</span>
+                    <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
                   </div>
                 </li>
               {/each}
@@ -390,6 +454,46 @@
     background: var(--nib-brass);
     color: var(--nib-on-brass);
   }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 260px;
+    min-width: 170px;
+    height: 42px;
+    margin-left: auto;
+    padding: 0 8px 0 14px;
+    border-radius: 999px;
+    background: var(--nib-glass);
+    color: var(--nib-muted);
+    cursor: text;
+  }
+  .find:focus-within {
+    color: var(--nib-ink);
+    box-shadow: inset 0 0 0 2px var(--nib-brass);
+  }
+  .find input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    color: var(--nib-ink);
+    font: 500 14px 'Manrope', sans-serif;
+  }
+  .find input::placeholder {
+    color: var(--nib-muted);
+  }
+  .acts .find button {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    min-height: 26px;
+    padding: 0;
+    background: none;
+    color: inherit;
+  }
   .ghost {
     background: var(--nib-glass);
     color: var(--nib-ink);
@@ -397,12 +501,27 @@
   .ghost:hover {
     background: var(--nib-glass2);
   }
+  /* (the way to Spotify's own page: there, but quiet) */
+  .acts .page {
+    padding: 0 8px;
+    background: none;
+    color: var(--nib-muted);
+    font-weight: 500;
+    font-size: 13px;
+  }
+  .acts .page:hover {
+    color: var(--nib-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    transform: none;
+  }
   .body {
     grid-area: songs;
     min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    container-type: inline-size;
   }
   /* the songs flow down in columns, iTunes-style; a disc never splits across a column where it can help it */
   /* (no overscroll-behavior: with nothing to scroll inside, it would swallow the wheel and the page wouldn't move) */
@@ -413,13 +532,19 @@
     columns: 2 300px;
     column-gap: 32px;
   }
+  /* (a wide window: three, so a song's name and its length stay near each other) */
+  @container (min-width: 1240px) {
+    .songs {
+      columns: 3 340px;
+    }
+  }
   /* a long list reads row by row (left to right, then down), so scrolling keeps its order */
   .songs.long {
     columns: auto;
   }
   .songs.long .disc {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(300px, 24%), 1fr));
     column-gap: 32px;
   }
   .songs.long .dh {
@@ -535,21 +660,56 @@
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
   }
+  /* ＋, beside the length, under the hand */
+  .song .d {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .q {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--nib-muted);
+    opacity: 0;
+    cursor: pointer;
+    transition:
+      opacity 120ms,
+      background 120ms;
+  }
+  .song:is(:hover, :focus-within) .q,
+  .q.done {
+    opacity: 1;
+  }
+  .q:hover {
+    background: var(--nib-glass2);
+    color: var(--nib-ink);
+  }
+  .q.done {
+    color: var(--nib-brass);
+  }
   /* a playlist, as Spotify lays one out: a row of headings that stays put, then one song to a row in columns.
      Narrow, Album and Date added step aside. */
   .songs.table {
+    position: relative;
     columns: auto;
     container-type: inline-size;
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 56px;
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 84px;
   }
   .songs.table.dated {
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 56px;
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 84px;
   }
   .songs.table.counted {
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 64px 56px;
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 64px 84px;
   }
   .songs.table.dated.counted {
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 64px 56px;
+    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 64px 84px;
   }
   /* your plays: right-aligned figures, as Spotify's album pages count them */
   .pl {
@@ -589,7 +749,7 @@
   /* (only the songs in sight are laid out and drawn; the rest keep their place) */
   .rows li:not(.rise) {
     content-visibility: auto;
-    contain-intrinsic-size: auto 56px;
+    contain-intrinsic-size: auto 84px;
   }
   .table .song {
     height: 56px;

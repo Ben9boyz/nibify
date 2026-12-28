@@ -14,6 +14,7 @@ import { startWholeReport } from './lib/devreport';
 import { startLagReport } from './lib/lag';
 import { startMarks } from './lib/marks';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
+import { startSleep } from './lib/sleep.svelte';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
 import { letFriendsShow, panelReport } from './spotify/panel';
 import { toast } from './lib/pagereport';
@@ -104,6 +105,7 @@ whenReady(() => {
   // full-screen buttons
   part('full screen', () => startFullScreen(spotify));
   part('locks', () => startLocks(spotify));
+  part('sleep timer', () => startSleep(spotify));
   // locking an album opens the full-screen turntable, unless Tune the room says it stays
   whenLocked(() => settings.lockFullScreen && openFullScreen());
   part('start question', () => startSheet());

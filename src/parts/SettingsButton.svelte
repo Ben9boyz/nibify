@@ -37,7 +37,7 @@
   aria-label="Settings"
   aria-expanded={open}
   aria-controls="nibify-settings-panel"
-  title="Settings: the room, 2D and 3D"><Icon name="tune" size={18} /></button
+  title="Settings"><Icon name="tune" size={18} /></button
 >
 </span>
 {#if open}
@@ -72,14 +72,15 @@
     transform: rotate(90deg);
     color: var(--nib-brass);
   }
-  /* the panel, hanging from the top bar at the right, down to the window's foot */
+  /* the panel, hanging from the top bar at the right: large, so nothing in it is crammed */
   .pop {
     position: fixed;
     top: 60px;
     right: 12px;
-    bottom: 12px;
     z-index: 1000;
-    width: min(420px, calc(100vw - 24px));
+    width: min(900px, calc(100vw - 24px));
+    /* (the same height on every side, so nothing jumps) */
+    height: min(880px, calc(100vh - 72px));
     border-radius: 16px;
     overflow: hidden;
     box-shadow:

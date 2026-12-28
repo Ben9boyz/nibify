@@ -17,6 +17,8 @@ const HOME_MS = 560;
 const INSET = 12;
 /** no wider than this, in the middle of the view: past it a song's name and its length lie too far apart */
 const WIDEST = 1440;
+/** nor taller than this: on a large screen an album's few songs left half of it empty */
+const TALLEST = 920;
 /** each phase eases on its own: out of the slot gently, then the turn */
 const LIFT = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
 const TURN = 'cubic-bezier(0.5, 0, 0.2, 1)';
@@ -43,7 +45,8 @@ function target(): Box {
   const main = document.querySelector<HTMLElement>('.Root__main-view');
   const r = main?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
   const width = Math.min(r.width - 2 * INSET, WIDEST);
-  return { left: r.left + (r.width - width) / 2, top: r.top + INSET, width, height: r.height - 2 * INSET };
+  const height = Math.min(r.height - 2 * INSET, TALLEST);
+  return { left: r.left + (r.width - width) / 2, top: r.top + (r.height - height) / 2, width, height };
 }
 
 /** where it starts: the card's cover */

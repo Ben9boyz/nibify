@@ -8,6 +8,7 @@
 //    (the 3D TV corner reads it); while one plays and the setting lets it, it shows instead (body.nib-np-video).
 import { mount, unmount, untrack } from 'svelte';
 import { createPlayer } from './lib/player.svelte';
+import { startSeekTime } from './lib/seekTime';
 import { settings } from './lib/settings.svelte';
 import BarRecord from './parts/BarRecord.svelte';
 import BarTools from './parts/BarTools.svelte';
@@ -138,6 +139,7 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
     keepTools();
     void unmount(toolsApp);
   });
+  parts.push(startSeekTime(spotify));
   if (modified) parts.push(startModified(spotify, everyMs));
   return () => {
     parts.forEach((stop) => stop());

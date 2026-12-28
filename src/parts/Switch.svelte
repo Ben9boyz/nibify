@@ -13,6 +13,7 @@
 
 <style>
   .row {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -31,6 +32,23 @@
     color: var(--nib-muted);
     font-size: 12.5px;
     line-height: 1.35;
+  }
+  /* (the whole row presses it) */
+  .sw::before {
+    content: '';
+    position: absolute;
+    inset: -10px -12px -10px -400px;
+  }
+  .row {
+    overflow: clip;
+    overflow-clip-margin: 12px;
+  }
+  .row:hover .sw {
+    background: var(--nib-glass2);
+  }
+  .sw:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
   }
   .sw {
     flex: none;
@@ -55,7 +73,8 @@
       transform 0.25s ease,
       background 0.25s;
   }
-  .sw[aria-checked='true'] {
+  .sw[aria-checked='true'],
+  .row:hover .sw[aria-checked='true'] {
     border-color: var(--nib-brass);
     background: color-mix(in srgb, var(--nib-brass) 30%, transparent);
   }

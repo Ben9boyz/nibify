@@ -12,11 +12,20 @@ export interface LiveQueue {
 
 export function createQueue(spotify: SpotifyAdapter, tickMs = 1000): LiveQueue {
   let now = $state.raw(spotify.queue());
-  const refresh = () => {
-    now = spotify.queue();
+  // (the one in hand while it's the same songs in the same order: read every second, drawn only when it changed)
+  const songs = (q: Queue) => [q.queued, q.nextFrom].map((l) => l.map((e) => `${e.uid} ${e.track.uri} ${e.track.name}`).join('\n')).join('\n\n');
+  let was = songs(now);
+  const keep = (q: Queue) => {
+    const is = songs(q);
+    if (is === was) return;
+    was = is;
+    now = q;
   };
-  const off = spotify.onQueueChange((q) => (now = q));
-  const timer = setInterval(timed('queue: reading', refresh), tickMs);
+  const refresh = () => {
+    keep(spotify.queue());
+  };
+  const off = spotify.onQueueChange(keep);
+  const timer = setInterval(timed('queue: reading', () => document.hidden || refresh()), tickMs);
   return {
     get now() {
       return now;

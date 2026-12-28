@@ -26,22 +26,12 @@ export const TWOD_DEFAULTS = { splitPlaylists: true, showPlays: true, showSideba
 export type TwoD = typeof TWOD_DEFAULTS & Record<string, unknown>;
 type TwoDSwitch = 'splitPlaylists' | 'showPlays' | 'recordPlays' | 'seasons';
 
-/** A Settings heading. Every tab's headings come in this order (a heading with nothing under it is left out). */
-export type Heading = 'look' | 'behaviour' | 'layout';
-export const HEADINGS: [Heading, string][] = [
-  ['look', 'Look'],
-  ['behaviour', 'Behaviour'],
-  ['layout', 'Layout'],
-];
-
-/** compact's switches, under the headings the 2D tab gives them (its own settings come first, in Settings itself) */
-export const TWOD_GROUPS: Record<Heading, Toggle<TwoDSwitch>[]> = {
-  look: [{ key: 'showPlays', label: 'Play counts on the covers', hint: 'How often you played a playlist or album, on its cover and under its name.' }],
-  behaviour: [
-    { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'Every song you hear is noted on this computer for the Stats page. Off: nothing more is noted.' },
-    { key: 'seasons', label: 'Seasons by themselves', hint: 'Makes and pins the new season’s playlist, and files the last one under SAISONS (if that folder exists).' },
-  ],
-  layout: [{ key: 'splitPlaylists', label: 'Playlists by owner', hint: 'Yours, other people’s and Spotify’s, in three columns. Off: one grid.' }],
+/** compact's switches, by key: Settings → 2D puts them among nibify's own */
+export const TWOD_ITEMS: Record<TwoDSwitch, Toggle<TwoDSwitch>> = {
+  showPlays: { key: 'showPlays', label: 'Play counts on the covers', hint: 'How often you played it, on its cover and under its name.' },
+  recordPlays: { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'Every song you hear is noted on this computer for the Stats page. Off: nothing more is noted.' },
+  seasons: { key: 'seasons', label: 'Seasons by themselves', hint: 'Makes and pins the new season’s playlist, and files the last one under SAISONS (if that folder exists).' },
+  splitPlaylists: { key: 'splitPlaylists', label: 'Playlists by owner', hint: 'Yours, other people’s and Spotify’s, in three columns. Off: one grid.' },
 };
 
 export function read2D(spotify: SpotifyAdapter): TwoD {
@@ -98,29 +88,48 @@ export interface QualityItem {
   hint: string;
 }
 export type ThreeDItem = Toggle<ThreeDSwitch> | Choice<ThreeDChoice> | { key: 'wall'; label: string } | QualityItem;
-/** the shelf's settings, under the headings the 3D tab gives them */
-export const THREED_GROUPS: Record<Heading, ThreeDItem[]> = {
-  look: [
-    { key: 'size', label: 'Case size', hint: 'Ctrl + scroll zooms where the pointer is; Esc zooms back out.', options: [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Huge']] },
-    { key: 'theme', label: 'Wood', options: [['walnut', 'Walnut'], ['birch', 'Birch'], ['minimal', 'Minimal']] },
-    { key: 'wall', label: 'Wall' },
-    { key: 'glass', label: 'Case plastic', options: [['clear', 'Clear'], ['classic', 'Classic'], ['smoky', 'Smoky'], ['blue', 'Blue']] },
-    { key: 'daylight', label: 'Light follows the time of day', hint: 'Morning daylight, warm evenings, picture lights glowing at night.' },
-    { key: 'cursorLight', label: 'A lamp follows the pointer' },
-    { key: 'glints', label: 'Star glints on the case' },
-    { key: 'dust', label: 'Dust in the light' },
-    { key: 'lyrics', label: 'Lyrics on the whiteboard', options: [['write', 'Written out'], ['line', 'Whole lines'], ['karaoke', 'Karaoke']] },
-    { key: 'quality', label: 'Quality', hint: 'Auto picks a level for your graphics card. Low is lightest.' },
+/** the shelf's settings, in the sections Settings → 3D shows them in */
+export const THREED_SECTIONS: [string, ThreeDItem[]][] = [
+  [
+    'The case',
+    [
+      { key: 'size', label: 'Case size', hint: 'Ctrl + scroll zooms where the pointer is; Esc zooms back out.', options: [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['huge', 'Huge']] },
+      { key: 'glass', label: 'Case plastic', options: [['clear', 'Clear'], ['classic', 'Classic'], ['smoky', 'Smoky'], ['blue', 'Blue']] },
+      { key: 'glints', label: 'Star glints on the case' },
+    ],
   ],
-  behaviour: [
-    { key: 'speed', label: 'Speed', options: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] },
-    { key: 'sway', label: 'Sway', hint: 'The camera and the open case drift and lean toward the pointer. Off if the glass shimmers.' },
+  [
+    'The room',
+    [
+      { key: 'theme', label: 'Wood', options: [['walnut', 'Walnut'], ['birch', 'Birch'], ['minimal', 'Minimal']] },
+      { key: 'wall', label: 'Wall' },
+      { key: 'dividers', label: 'Dividers', hint: 'Record-store sections by the sort: months, A–Z…; pinned discs first.' },
+      { key: 'tvCorner', label: 'The TV corner', hint: 'The TV, the console and the lyrics whiteboard under the shelf.' },
+      { key: 'lyrics', label: 'Lyrics on the whiteboard', options: [['write', 'Written out'], ['line', 'Whole lines'], ['karaoke', 'Karaoke']] },
+    ],
   ],
-  layout: [
-    { key: 'dividers', label: 'Dividers', hint: 'Record-store sections by the sort: months, A–Z…; pinned discs first.' },
-    { key: 'tvCorner', label: 'The TV corner', hint: 'The TV, the console and the lyrics whiteboard under the shelf.' },
+  [
+    'Light',
+    [
+      { key: 'daylight', label: 'Light follows the time of day', hint: 'Morning daylight, warm evenings, picture lights glowing at night.' },
+      { key: 'cursorLight', label: 'A lamp follows the pointer' },
+      { key: 'dust', label: 'Dust in the light' },
+    ],
   ],
-};
+  [
+    'Movement',
+    [
+      { key: 'speed', label: 'Speed', options: [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']] },
+      { key: 'sway', label: 'Sway', hint: 'The camera and the open case drift and lean toward the pointer. Off if the glass shimmers.' },
+    ],
+  ],
+  [
+    'Drawing',
+    [
+      { key: 'quality', label: 'Quality', hint: 'Auto picks a level for your graphics card. Low is lightest.' },
+    ],
+  ],
+];
 
 export function read3D(): ThreeD {
   try {

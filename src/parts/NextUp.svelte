@@ -100,7 +100,7 @@
   }
   .t small {
     color: var(--nib-muted);
-    font-size: 13px;
+    font: 500 13px/1.4 'Manrope', sans-serif;
   }
   .none {
     margin: 0;

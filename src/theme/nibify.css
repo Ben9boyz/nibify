@@ -1023,6 +1023,16 @@ body.nibify.nib-modified .nib-np-words-host {
   padding: 0 16px 12px;
 }
 
+/* under the full-screen player nothing shows, so nothing is drawn: Spotify is put out of sight once it has opened (its
+   music, its Canvas and its place on the page stay as they are), and nibify's records there stop turning */
+body.nibify.nib-full :is(#main, .Root) {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
+}
+body.nibify.nib-full :is(#main, .Root) :is(.vinyl, .vinyl *, .eq i) {
+  animation-play-state: paused !important;
+}
+
 /* the top of the panel: the full-screen turntable (src/parts/NowPlayingDeck.svelte) on the room, where Spotify's
    cover or Canvas was. Spotify's own stays mounted underneath, invisible and untouchable, so its Canvas keeps playing
    for the 3D TV corner. While a Canvas plays and Settings → Player lets it (body.nib-np-video), the video shows as
@@ -1137,6 +1147,110 @@ body.nibify.nib-bar .Root__now-playing-bar .volume-bar .progress-bar__slider {
 body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-'] {
   color: var(--nib-muted) !important;
   font-variant-numeric: tabular-nums;
+}
+
+/* the bar's finish: a breath of the room's own light behind the record, a lit upper edge; the song in the room's type;
+   the lines thicker under the hand; the buttons at even distances, in groups; and each gives a little when pressed */
+body.nibify.nib-bar .main-nowPlayingBar-container,
+body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--nib-amb) 26%, transparent), transparent 34%),
+    var(--nib-card) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 7%, transparent),
+    0 24px 60px -30px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-trackInfo {
+  min-width: 0;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='context-item-link'],
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='context-item-link'] * {
+  color: var(--nib-ink) !important;
+  font: 700 15px/1.35 'Manrope', sans-serif !important;
+  letter-spacing: -0.005em;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='context-item-info-subtitles'],
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='context-item-info-subtitles'] :is(a, span) {
+  color: var(--nib-muted) !important;
+  font: 500 13px/1.4 'Manrope', sans-serif !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='context-item-info-subtitles'] a:hover {
+  color: var(--nib-ink) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-']:is([data-testid='playback-position'], [data-testid='playback-duration']) {
+  font: 600 12px/17px 'Manrope', sans-serif !important;
+  transition: color 160ms;
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar:hover :is([data-testid='playback-position'], [data-testid='playback-duration']) {
+  color: var(--nib-ink) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg {
+  border-radius: 4px;
+  transition: transform 140ms ease-out;
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within) .x-progressBar-progressBarBg {
+  transform: scaleY(1.5);
+}
+/* (the knob is in the line: not stretched with it) */
+body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within) .progress-bar__slider {
+  scale: 1 0.6667;
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls {
+  gap: 4px;
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar {
+  flex: 0 1 164px !important;
+  max-width: 164px;
+}
+/* nibify's own three, then a hairline, then Spotify's */
+body.nibify.nib-bar .Root__now-playing-bar .nib-bar-tools {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 5px;
+  padding-right: 9px;
+  box-shadow: inset -1px 0 0 var(--nib-line);
+}
+/* (the sleep timer, set: as wide as its minutes) */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls button.nib-sleep.on:not([data-testid='control-button-playpause']) {
+  width: auto !important;
+  padding: 0 11px 0 9px !important;
+  display: inline-flex !important;
+  border-radius: 999px;
+  color: var(--nib-brass) !important;
+  background: color-mix(in srgb, var(--nib-brass) 14%, transparent) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button {
+  transition:
+    background 120ms,
+    color 120ms,
+    scale 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:active {
+  scale: 0.9;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:focus-visible {
+  outline: 2px solid var(--nib-brass) !important;
+  outline-offset: 1px;
+}
+/* pointed at, the record slides further out of its sleeve */
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container']:hover .nib-bar-record .sleeve {
+  --out: 0.58 !important;
+}
+/* where in the song a click on the line lands (src/lib/seekTime.ts) */
+.nib-seek-time {
+  position: fixed;
+  z-index: 1001;
+  translate: -50% calc(-100% - 6px);
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--nib-panel);
+  color: var(--nib-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--nib-line),
+    0 8px 20px -8px color-mix(in srgb, var(--nib-shade) 80%, transparent);
+  font: 700 12px/1.3 'Manrope', sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 /* (room beside the art for the record peeking out) */

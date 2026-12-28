@@ -1,0 +1,212 @@
+// The sleep timer, the drop-down's shuffle, find and ＋, full screen's keys and up next, the time over the bar's line,
+// and the live player keeping what didn't change.
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { settled } from '../src/lib/player.svelte';
+import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
+import { startSeekTime, timeAt } from '../src/lib/seekTime';
+import { FADE_MS, sleep, sleepIn, sleepOff, sleepSaid, sleepText, startSleep } from '../src/lib/sleep.svelte';
+import AlbumDrop from '../src/parts/AlbumDrop.svelte';
+import SleepButton from '../src/parts/SleepButton.svelte';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const songs = [fakeTrack('Morning', 'spotify:album:sun', 100_000), fakeTrack('Noon', 'spotify:album:sun', 300_000), fakeTrack('Dusk', 'spotify:album:sun', 100_000)];
+let stop = () => {};
+afterEach(() => {
+  stop();
+  stop = () => {};
+  vi.useRealTimers();
+  document.body.innerHTML = '';
+});
+
+describe('the sleep timer', () => {
+  const start = () => {
+    vi.useFakeTimers();
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    spotify.setVolume(0.8);
+    stop = startSleep(spotify);
+    return spotify;
+  };
+
+  it('fades out, pauses, and puts the volume back', () => {
+    const spotify = start();
+    sleepIn(15);
+    vi.advanceTimersByTime(15 * 60_000 - FADE_MS - 1000);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: false, volume: 0.8 });
+    vi.advanceTimersByTime(FADE_MS / 2 + 1000);
+    expect(spotify.nowPlaying().volume).toBeLessThan(0.5);
+    vi.advanceTimersByTime(FADE_MS);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: true, volume: 0.8 });
+    expect(sleep.at).toBeNull();
+  });
+
+  it('stops when the song ends, and another song put on meanwhile gets its volume back', () => {
+    const spotify = start();
+    sleepIn('song');
+    spotify.playTo(96_000);
+    vi.advanceTimersByTime(500);
+    expect(spotify.nowPlaying().volume).toBeLessThan(0.8);
+    spotify.play(songs, 'spotify:album:sun', 1);
+    vi.advanceTimersByTime(500);
+    expect(spotify.nowPlaying()).toMatchObject({ volume: 0.8, paused: false });
+    spotify.playTo(299_500);
+    vi.advanceTimersByTime(1000);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: true, volume: 0.8 });
+  });
+
+  it('turned off in the middle of the fade, the music is as loud as it was', () => {
+    const spotify = start();
+    sleepIn(15);
+    vi.advanceTimersByTime(15 * 60_000 - FADE_MS / 2);
+    sleepOff();
+    vi.advanceTimersByTime(60_000);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: false, volume: 0.8 });
+  });
+
+  it('paused already when the time comes, it stays paused', () => {
+    const spotify = start();
+    sleepIn(15);
+    spotify.togglePlay();
+    vi.advanceTimersByTime(16 * 60_000);
+    expect(spotify.nowPlaying().paused).toBe(true);
+  });
+
+  it('says what is left', () => {
+    expect(sleepText({ at: 90_000, now: 0 })).toBe('2');
+    expect(sleepSaid({ at: 'song', now: 0 })).toMatch(/when this song ends/);
+    expect(sleepSaid({ at: null, now: 0 })).toBe('Sleep timer');
+  });
+
+  it('is set and turned off from its menu', async () => {
+    stop = startSleep(createFakeSpotify());
+    render(SleepButton);
+    await fireEvent.click(screen.getByRole('button', { name: 'Sleep timer' }));
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'In 30 minutes' }));
+    const on = screen.getByRole('button', { name: 'The music stops in 30 min' });
+    await fireEvent.click(on);
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Turn it off' }));
+    expect(sleep.at).toBeNull();
+  });
+});
+
+describe('the drop-down', () => {
+  const list = Array.from({ length: 60 }, (_, i) => ({ ...fakeTrack(`Song ${i + 1}`, `spotify:album:a${i}`), album: { name: i === 50 ? 'Été' : `Record ${i}`, uri: `spotify:album:a${i}` } }));
+  const open = async (nowAt = -1) => {
+    const spotify = createFakeSpotify({ playlists: [{ uri: 'spotify:playlist:p', name: 'Mix', songs: list }] });
+    if (nowAt >= 0) spotify.play(list, 'spotify:playlist:p', nowAt);
+    const onclose = vi.fn();
+    render(AlbumDrop, { spotify, uri: 'spotify:playlist:p', onclose });
+    await screen.findByText('Song 1');
+    return { spotify, onclose };
+  };
+  const rows = () => [...document.querySelectorAll('.rows .song')].map((r) => r.querySelector('.nm')?.textContent);
+
+  it('finds a song by its name, artist or album, past those drawn so far, accents or not; Esc empties the field first', async () => {
+    const { onclose } = await open();
+    const field = screen.getByRole('textbox', { name: 'Find a song in Mix' });
+    await fireEvent.input(field, { target: { value: 'ete' } });
+    expect(rows()).toEqual(['Song 51']);
+    await fireEvent.input(field, { target: { value: 'nothing like it' } });
+    expect(screen.getByRole('status').textContent).toMatch(/nothing like it/);
+    await fireEvent.keyDown(field, { key: 'Escape' });
+    expect(rows().length).toBeGreaterThan(10);
+    expect(onclose).not.toHaveBeenCalled();
+    await fireEvent.keyDown(field, { key: 'Escape' });
+    expect(onclose).toHaveBeenCalled();
+  });
+
+  it('＋ puts a song in the queue without playing it', async () => {
+    const { spotify } = await open();
+    await fireEvent.click(screen.getByRole('button', { name: 'Add Song 2 to the queue' }));
+    await waitFor(() => expect(spotify.queue().queued.map((e) => e.track.name)).toEqual(['Song 2']));
+    expect(spotify.nowPlaying().track).toBeNull();
+  });
+
+  it('Shuffle turns shuffle on and plays it', async () => {
+    const { spotify } = await open();
+    await fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }));
+    await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, contextUri: 'spotify:playlist:p' }));
+  });
+
+  it('Now playing goes to the playing song, drawn yet or not', async () => {
+    await open(55);
+    await fireEvent.click(screen.getByRole('button', { name: 'Now playing' }));
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/Song 56/));
+  });
+});
+
+describe('full screen', () => {
+  const open = () => {
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    stop = startFullScreen(spotify, { tickMs: 10 });
+    openFullScreen();
+    return spotify;
+  };
+  const key = (k: string, el: Element | Window = document.activeElement!) => fireEvent.keyDown(el, { key: k });
+
+  it('Space plays and pauses, the arrows wind and turn the volume, M mutes, L likes', async () => {
+    const spotify = open();
+    await key(' ');
+    expect(spotify.nowPlaying().paused).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy(); // (✕ has the focus: not pressed)
+    await key('ArrowRight');
+    expect(spotify.nowPlaying().positionMs).toBe(5000);
+    await key('ArrowLeft');
+    expect(spotify.nowPlaying().positionMs).toBe(0);
+    spotify.setVolume(0.5);
+    await waitFor(() => expect((screen.getByRole('slider', { name: 'Volume' }) as HTMLInputElement).value).toBe('50'));
+    await key('ArrowUp');
+    expect(spotify.nowPlaying().volume).toBeCloseTo(0.55);
+    await key('m');
+    expect(spotify.nowPlaying().muted).toBe(true);
+    await key('l');
+    await waitFor(() => expect(spotify.nowPlaying().liked).toBe(true));
+  });
+
+  it('a slider keeps its own arrows, and Ctrl’s shortcuts are left alone', async () => {
+    const spotify = open();
+    await key('ArrowRight', screen.getByRole('slider', { name: 'Volume' }));
+    await fireEvent.keyDown(window, { key: 'l', ctrlKey: true });
+    expect(spotify.nowPlaying()).toMatchObject({ positionMs: 0, liked: false });
+  });
+
+  it('says what plays next, and a press plays it', async () => {
+    const spotify = open();
+    await fireEvent.click(screen.getByTitle('Play it now'));
+    await waitFor(() => expect(spotify.nowPlaying().track?.name).toBe('Noon'));
+  });
+});
+
+describe("the bar's line", () => {
+  it('knows the time under the pointer', () => {
+    expect(timeAt(150, { left: 100, width: 100 }, 200_000)).toBe(100_000);
+    expect(timeAt(50, { left: 100, width: 100 }, 200_000)).toBe(0);
+    expect(timeAt(900, { left: 100, width: 100 }, 200_000)).toBe(200_000);
+  });
+
+  it('shows it over the line, and takes it away', async () => {
+    document.body.innerHTML = '<div class="Root__now-playing-bar"><div data-testid="playback-progressbar"></div></div><p></p>';
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    stop = startSeekTime(spotify);
+    await fireEvent.pointerOver(document.querySelector('[data-testid="playback-progressbar"]')!);
+    expect(document.querySelector('.nib-seek-time')?.textContent).toBe('0:00');
+    await fireEvent.pointerOver(document.querySelector('p')!);
+    expect(document.querySelector('.nib-seek-time')).toBeNull();
+  });
+});
+
+describe('the live player', () => {
+  it('keeps the song in hand while it is the same, and everything while nothing moved', () => {
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    const a = structuredClone(spotify.nowPlaying());
+    const same = structuredClone(a);
+    expect(settled(a, same)).toBe(a);
+    const on = settled(a, { ...same, positionMs: 5 });
+    expect(on).not.toBe(a);
+    expect(on.track).toBe(a.track);
+    expect(settled(a, { ...same, liked: !a.liked }).liked).toBe(!a.liked);
+  });
+});

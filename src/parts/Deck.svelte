@@ -36,7 +36,7 @@
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
       <button class="slv" class:front={settings.sleeveFront} type="button" onclick={() => setSleeveFront(!settings.sleeveFront)} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
-        <Sleeve image={track.coverUrl} title={track.album.name} record spinning={!paused} {label} press={settings.press} labelStyle={settings.labelStyle} />
+        <Sleeve image={track.coverUrl} title={track.album.name} record {label} press={settings.press} labelStyle={settings.labelStyle} />
       </button>
       <div class="tt">
         <Turntable

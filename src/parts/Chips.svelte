@@ -1,6 +1,6 @@
 <!--
   One setting in the Settings panel: its name, a row of choices (one picked, brass), and a line saying what the
-  picked one does. Every choice in the panel is one of these, so they all look and work alike (← → between them).
+  picked one does. A few short choices join into one bar; ones with a picture (`before`) are a grid of pictures. Every choice in the panel is one of these, so they all look and work alike (← → between them).
 -->
 <script lang="ts" generics="T extends string">
   import type { Snippet } from 'svelte';
@@ -25,6 +25,9 @@
     before?: Snippet<[T]>;
   } = $props();
 
+  /** few and short enough to stand side by side in the panel */
+  const joined = $derived(!before && !extra && options.length <= 4 && options.reduce((n, [, name]) => n + name.length + 4, 0) <= 66);
+
   function onkeydown(e: KeyboardEvent): void {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
@@ -37,9 +40,9 @@
 
 <div class="field">
   <span class="lbl">{label}</span>
-  <div class="chips" role="radiogroup" aria-label={label}>
+  <div class="chips" class:joined class:pics={!!before} role="radiogroup" aria-label={label}>
     {#each options as [v, name] (v)}
-      <button type="button" role="radio" aria-checked={value === v} tabindex={value === v ? 0 : -1} onclick={() => onpick(v)} {onkeydown} class:pic={!!before}>{@render before?.(v)}{name}</button>
+      <button type="button" role="radio" aria-checked={value === v} tabindex={value === v ? 0 : -1} onclick={() => onpick(v)} {onkeydown}>{@render before?.(v)}{name}</button>
     {/each}
     {@render extra?.()}
   </div>
@@ -50,7 +53,7 @@
   .field {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .lbl {
     font-weight: 600;
@@ -70,18 +73,61 @@
     font: 600 13px 'Manrope', sans-serif;
     cursor: pointer;
   }
-  .chips button.pic {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding-left: 6px;
-  }
   .chips button:hover {
     background: var(--nib-glass2);
   }
   .chips button[aria-checked='true'] {
     border-color: var(--nib-brass);
     background: color-mix(in srgb, var(--nib-brass) 18%, transparent);
+  }
+  .chips button:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
+  }
+  /* one bar, the picked one raised in it */
+  .joined {
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--nib-glass);
+  }
+  .joined button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 8px;
+    border-color: transparent;
+    border-radius: 9px;
+    background: none;
+    color: var(--nib-muted);
+    text-align: center;
+    white-space: nowrap;
+    transition:
+      background 0.15s,
+      color 0.15s;
+  }
+  .joined button:hover {
+    color: var(--nib-ink);
+  }
+  .joined button[aria-checked='true'] {
+    color: var(--nib-ink);
+  }
+  /* pictures, the name under each */
+  .pics {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    gap: 6px;
+  }
+  .pics button {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    padding: 10px 2px 8px;
+    border-color: transparent;
+    border-radius: 12px;
+    background: none;
+    font-size: 12px;
+    line-height: 1.2;
+    text-align: center;
   }
   small {
     color: var(--nib-muted);
