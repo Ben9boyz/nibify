@@ -588,8 +588,11 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    flex: 0 1 260px;
-    min-width: 170px;
+    /* (beside the buttons for as long as there's 150px for it) */
+    box-sizing: border-box;
+    flex: 1 1 150px;
+    min-width: 150px;
+    max-width: 282px;
     height: 42px;
     margin-left: auto;
     padding: 0 8px 0 14px;
@@ -1031,6 +1034,26 @@
   .drop.sleeve .songs:not(.table) .song {
     min-height: 48px;
     font-size: 15px;
+  }
+  /* a short window: a smaller cover and closer rows, so everything under it fits */
+  @media (max-height: 780px) {
+    .drop.sleeve {
+      padding-top: 32px;
+      padding-bottom: 20px;
+    }
+    .drop.sleeve .slv {
+      width: min(88%, 34vh);
+    }
+    .drop.sleeve header {
+      margin-top: 18px;
+    }
+    .drop.sleeve .acts {
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .drop.sleeve .acts > button {
+      padding: 0 15px;
+    }
   }
   @media (max-width: 900px) {
     .drop {
