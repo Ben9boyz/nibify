@@ -198,3 +198,26 @@ describe('a pressing drawn', () => {
     expect(one[(24 * 48 + 4) * 4 + 3]).toBeGreaterThan(60);
   });
 });
+
+it('a picture no longer kept stays for as long as a record wears it', async () => {
+  vi.resetModules();
+  const urls = { n: 0, gone: [] as string[] };
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => `blob:${urls.n++}`, revokeObjectURL: (u: string) => urls.gone.push(u) }));
+  const g = { putImageData: () => {}, createImageData: (w: number) => ({ width: w, data: new Uint8ClampedArray(w * w * 4) }) };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(g as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob()));
+  HTMLImageElement.prototype.decode ??= async () => {};
+  const { pressingPicture, wearPicture } = await import('../src/lib/pressing');
+  const draw = (name: string) => pressingPicture('solid', ['#102030', '#4080c0', '#e0f0ff'], name, 100);
+  const mine = (await draw('mine'))!;
+  const off = [wearPicture(mine), wearPicture(mine)];
+  for (let i = 0; i < 40; i++) await draw(`other ${i}`);
+  expect(urls.gone.length).toBeGreaterThan(0);
+  expect(urls.gone).not.toContain(mine);
+  off[0]!();
+  expect(urls.gone).not.toContain(mine);
+  off[1]!();
+  expect(urls.gone).toContain(mine);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});

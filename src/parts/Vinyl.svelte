@@ -12,7 +12,7 @@
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { coverPalette } from '../lib/coverColours'
   import type { DiscSize } from '../lib/discs'
-  import { isDrawn, pressingPicture } from '../lib/pressing'
+  import { isDrawn, pressingPicture, wearPicture } from '../lib/pressing'
   import { shuffledPress } from '../lib/shuffled'
   import { settings, type Press } from '../lib/settings.svelte'
 
@@ -82,19 +82,24 @@
     return () => sized.disconnect()
   })
   let picture = $state<string | null>(null)
+  // (not in the blank record's colours while the cover is still being read)
+  const known = $derived(!!palette || read?.url === (thumb ?? image) || !(thumb ?? image))
+  /** the colours by what they are: the same ones come anew each time the song's place is read */
+  const dyes = $derived(colours.join())
+  const named = $derived(image ?? title)
   $effect(() => {
-    // (not in the blank record's colours while the cover is still being read)
-    const known = palette || read?.url === (thumb ?? image) || !(thumb ?? image)
     if (plain || !isDrawn(press) || !width || !known) {
       if (plain || !isDrawn(press)) picture = null
       return
     }
     let current = true
-    void pressingPicture(press, colours, image ?? title, width).then((url) => current && (picture = url))
+    void pressingPicture(press, dyes.split(',') as unknown as Palette, named, width).then((url) => current && (picture = url))
     return () => {
       current = false
     }
   })
+
+  $effect(() => (picture ? wearPicture(picture) : undefined))
 
   const text = $derived(label.toUpperCase())
   const fontSize = $derived(Math.min(9.4, 190 / Math.max(1, text.length) / 0.72).toFixed(2))

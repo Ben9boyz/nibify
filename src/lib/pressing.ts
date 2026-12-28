@@ -406,6 +406,20 @@ async function drawnHere(picture: ImageData, press: Drawn, colours: Palette, see
   return picture;
 }
 
+/** the pictures records on screen are wearing, and those of them no longer kept: gone once they're taken off */
+const inUse = new Map<string, number>();
+const letGo = new Set<string>();
+/** A record wears the picture until what this returns is called. */
+export function wearPicture(url: string): () => void {
+  inUse.set(url, (inUse.get(url) ?? 0) + 1);
+  return () => {
+    const left = inUse.get(url)! - 1;
+    if (left) return void inUse.set(url, left);
+    inUse.delete(url);
+    if (letGo.delete(url)) URL.revokeObjectURL(url);
+  };
+}
+
 /** The picture of a pressing, for a record `width` pixels wide on screen; null where it can't be drawn. */
 export function pressingPicture(press: Drawn, colours: Palette, name: string, width: number): Promise<string | null> {
   const size = SIZES.find((s) => s >= width) ?? SIZES[SIZES.length - 1]!;
@@ -424,7 +438,7 @@ export function pressingPicture(press: Drawn, colours: Palette, name: string, wi
   if (kept.size > KEPT) {
     const [oldest, url] = kept.entries().next().value!;
     kept.delete(oldest);
-    void url.then((u) => u && URL.revokeObjectURL(u));
+    void url.then((u) => u && (inUse.has(u) ? letGo.add(u) : URL.revokeObjectURL(u)));
   }
   return drawn;
 }
