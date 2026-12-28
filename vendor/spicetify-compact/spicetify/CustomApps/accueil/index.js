@@ -953,8 +953,14 @@ async function spMeta(kind, id) {
 
 // nibify: an album's page, read for its date or for its songs' moods, says both; the dates are kept every few seconds on
 // the way, not only once the last is read ("one time only" was one time more each time Spotify was closed halfway).
+// (Asked for by both at once, it's looked up once.)
 let dateSaveTimer = null;
-async function albumMeta(uri) {
+const albumAsked = new Map();
+function albumMeta(uri) {
+  if (!albumAsked.has(uri)) albumAsked.set(uri, readAlbumMeta(uri).finally(() => albumAsked.delete(uri)));
+  return albumAsked.get(uri);
+}
+async function readAlbumMeta(uri) {
   const meta = await spMeta("album", uri.split(":")[2]);
   if (!(uri in albumDates)) {
     const d = meta.date || {};

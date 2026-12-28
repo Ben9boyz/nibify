@@ -1224,6 +1224,51 @@
       padding-top: 30px;
     }
   }
+  /* little room (a small window, or the side panel open; the room is the drop-down's own, src/theme/nibify.css): the
+     cover and the name above, the songs under both, the whole width theirs */
+  @container nib-drop (max-width: 720px) {
+    .drop:not(.sleeve) {
+      --wall: linear-gradient(180deg, transparent 0, transparent 60px, var(--nib-panel) 185px),
+        linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 55%, transparent) 0, color-mix(in srgb, var(--nib-panel) 78%, transparent) 110px, var(--nib-panel) 230px);
+      grid-template: 'slv head' auto 'songs songs' minmax(0, 1fr) / 140px minmax(0, 1fr);
+      column-gap: 40px;
+      padding: 26px 22px 20px;
+    }
+    .drop:not(.sleeve) header {
+      padding-right: 0;
+    }
+    .drop:not(.sleeve) h3 {
+      padding-right: 48px;
+    }
+    .drop:not(.sleeve) .find {
+      flex: 1 1 210px;
+      margin-left: 0;
+    }
+  }
+  /* (the sleeve too, a little later: it has the height for its cover beside the songs) */
+  @container nib-sleeve (max-width: 620px) {
+    .drop.sleeve {
+      --wall: linear-gradient(180deg, transparent 0, transparent 70px, var(--nib-panel) 195px),
+        linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 48%, transparent) 0, color-mix(in srgb, var(--nib-panel) 76%, transparent) 120px, var(--nib-panel) 240px);
+      grid-template: 'slv head' auto 'songs songs' minmax(0, 1fr) / 150px minmax(0, 1fr);
+      column-gap: 40px;
+    }
+    .drop.sleeve .slv {
+      width: 100%;
+    }
+    .drop.sleeve header {
+      margin: 0 0 6px;
+    }
+    .drop.sleeve h3 {
+      padding-right: 48px;
+    }
+    .drop.sleeve .find {
+      flex: 1 1 210px;
+    }
+    .drop.sleeve .body {
+      padding-top: 0;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .drop,
     .rise,

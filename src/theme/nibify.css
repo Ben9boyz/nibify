@@ -346,6 +346,35 @@ body.nibify .acc-page .acc-heroes {
     width: 268px;
   }
 }
+/* (narrower still, the side panel open in a small window: on two rows, so each keeps its name and its button its place) */
+@container (max-width: 740px) {
+  body.nibify .acc-page .acc-heroes {
+    flex-wrap: wrap;
+  }
+  body.nibify .acc-page .acc-heroes .acc-liked {
+    flex: 1 1 210px;
+  }
+  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
+    flex: 1 1 268px;
+    width: auto;
+  }
+}
+/* The styles or moods, and the search and sort beside them: too narrow for both, the search and sort go below. (In a
+   smaller window the search box keeps its size when typed in: growing, it could itself push them down.) */
+body.nibify .acc-page .acc-toolbar {
+  flex-wrap: wrap;
+}
+body.nibify .acc-page .acc-toolbar > .acc-chipbar {
+  flex: 1 1 340px;
+}
+body.nibify .acc-page .acc-toolbar > .acc-toolbar-end {
+  margin-left: auto;
+}
+@media (max-width: 1400px) {
+  body.nibify .acc-page .acc-search:is(:focus-within, .is-on) input {
+    width: 120px;
+  }
+}
 /* the pins' places over the top of the view, while a cover is held and the pins themselves are out of sight */
 .nib-pins {
   position: fixed;
@@ -1621,6 +1650,10 @@ body.nibify .acc-more {
   background: var(--nib-panel) center / cover no-repeat;
   box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.6);
 }
+/* (what's in it goes by the room it has: src/parts/AlbumDrop.svelte) */
+.nib-drop {
+  container: nib-drop / inline-size;
+}
 /* (the panel itself has the keyboard as it opens: its first button is one Tab away) */
 .nib-pull:focus,
 .nib-drop:focus {
@@ -1658,6 +1691,8 @@ body.nibify .acc-more {
 }
 .nib-pull-back {
   transform: rotateY(180deg);
+  /* (as the drop-down: what's in it goes by the room it has) */
+  container: nib-sleeve / inline-size;
 }
 .nib-pull.out {
   transform: none;
