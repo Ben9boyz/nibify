@@ -824,10 +824,14 @@ body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader .x-fil
   color: var(--nib-muted) !important;
   pointer-events: none;
 }
+/* A word on `:not(…-set, …-set *)`, here and below: Spotify's own coloured sets (a green button, a warning) keep their
+   colours, and all in them. The sets are named one by one, and src/lib/sets.ts adds any more this Spotify has: found by a
+   part of the class's name instead ([class*='-set']), every change of any class, anywhere, had the browser style all that
+   lies under it again. test/names.test.ts keeps such rules out. */
 /* Spotify's own colours in the library, the room's (Report 8: its text stayed Spotify's in a light room, its cards
    hovered black, their pictures sat in grey boxes with shadows). Covers keep their own. */
 body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id),
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -918,7 +922,7 @@ body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :is
   background: transparent !important;
 }
 body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc),
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -978,7 +982,7 @@ body.nibify .nib-menu[data-nib-menu='light'] {
   color-scheme: light;
 }
 body.nibify .nib-menu,
-body.nibify .nib-menu :not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+body.nibify .nib-menu :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
   --background-base: var(--nib-panel);
   --background-highlight: var(--nib-glass2);
   --background-press: var(--nib-glass2);
@@ -1140,7 +1144,7 @@ body.nibify.nib-modified .Root__right-sidebar * {
 }
 /* Spotify paints the panel and each section in the song's colour, on the elements themselves: the room instead */
 body.nibify.nib-modified .Root__right-sidebar :is(.Root__right-sidebar-peek, aside[aria-label='Now playing view'], aside[aria-label='Now playing view'] > div, .main-nowPlayingView-mainContainerV2, .nib-np-panel),
-body.nibify.nib-modified .nib-np-panel :not([data-nib-np='widget'], [data-nib-np='widget'] *, button, button *, img, video, [class*='PlayButton'], [class*='PlayButton'] *, .nib-np-words-host *) {
+body.nibify.nib-modified .nib-np-panel :not([data-nib-np='widget'], [data-nib-np='widget'] *, button, button *, img, video, :is(.main-playButton-PlayButton, .main-actionBar-ActionBarPlayButtonContainer, .main-trackList-rowImagePlayButton), :is(.main-playButton-PlayButton, .main-actionBar-ActionBarPlayButtonContainer, .main-trackList-rowImagePlayButton) *, .nib-np-words-host *) {
   background-color: transparent !important;
 }
 body.nibify.nib-modified .nib-np-panel :is(.nib-np-sections > *, .nib-np-queue section, .main-nowPlayingView-section, section):not(.nib-np-words-host *) {
@@ -1767,11 +1771,11 @@ body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy)
    its rows and hovers (on the page and everything in it, as Spotify sets its colours again deeper in). A page with
    its own cover's room (data-nib-page, src/lib/sleeve.ts) follows that instead, light or dark */
 :root[data-ground='light'] body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy, [data-nib-page]),
-:root[data-ground='light'] body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy, [data-nib-page]) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
+:root[data-ground='light'] body.nibify .Root__main-view .main-view-container.nib-entity:not(.nib-home-copy, [data-nib-page]) *:not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *),
 :root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])),
-:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *),
+:root[data-ground='light'] .Root__main-view.nib-page-still:not(:has([data-nib-page])) *:not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *),
 body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy),
-body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) *:not(:where([class*='encore-'][class*='-set']:not(.encore-base-set)), :where([class*='encore-'][class*='-set']:not(.encore-base-set)) *) {
+body.nibify .Root__main-view [data-nib-page='light']:not(.nib-home-copy) *:not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
   /* fixed colour: black glass darkens the light ground for rows and hovers, as white lifts the dark one */
   --background-base: var(--nib-room);
   --background-highlight: color-mix(in srgb, var(--nib-panel) 86%, black);

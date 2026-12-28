@@ -17,6 +17,7 @@ import { startPageReport } from './lib/pagereport';
 import { startWholeReport } from './lib/devreport';
 import { startLagReport } from './lib/lag';
 import { startMarks } from './lib/marks';
+import { startSets } from './lib/sets';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startSleep } from './lib/sleep.svelte';
 import { startLocks, startSheet, whenLocked } from './lib/lock.svelte';
@@ -67,6 +68,7 @@ whenReady(() => {
   // and the next song's cover is read while this one plays
   part('next cover', () => startAhead(spotify));
   // what nibify.css once asked with :has(…), marked on the elements instead (marks.ts)
+  part('Spotify’s own names', () => startSets());
   part('marks', () => startMarks());
   // Lite mode, for slow computers (#16): no blur outside full screen
   part('Lite mode', () => startLite());

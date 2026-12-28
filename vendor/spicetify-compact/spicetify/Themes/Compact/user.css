@@ -39,10 +39,12 @@ body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [id^="listrow-subtitl
 }
 
 /* Bouton lecture au survol : se cale sur la vignette de 36 px */
-body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [class*="list-row__header-side"],
-body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [class*="list-row__header-side"] > *,
-body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [class*="list-row__header-side"] > * > *,
-body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [class*="list-row__header-side"] button {
+/* nibify: named in full (src/lib/sets.ts adds this Spotify's own name for it), not by a part of the class's name: that
+   had the browser style everything under any element whose class changed, anywhere */
+body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] :is(.e-101111-legacy-list-row__header-side, .e-101111-legacy-list-row__header-side-flex),
+body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] :is(.e-101111-legacy-list-row__header-side, .e-101111-legacy-list-row__header-side-flex) > *,
+body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] :is(.e-101111-legacy-list-row__header-side, .e-101111-legacy-list-row__header-side-flex) > * > *,
+body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] :is(.e-101111-legacy-list-row__header-side, .e-101111-legacy-list-row__header-side-flex) button {
   max-height: 36px !important;
   max-width: 36px !important;
 }

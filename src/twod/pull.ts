@@ -60,6 +60,12 @@ function slot(card: HTMLElement): Box {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
+const PRESSES = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'dragstart', 'keydown'];
+const stopped = (e: Event) => {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+};
+
 /** the side of the cover on its front */
 const sideOf = (to: Box) => Math.min(to.width, to.height);
 
@@ -161,7 +167,10 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       letGo();
       letTab();
       window.removeEventListener('resize', resized);
-      box.inert = true;
+      // (nothing in it can be pressed on its way home. Stopped at its edge, not `inert`: that's handed down to every song
+      // in it, all styled again before it could move)
+      for (const press of PRESSES) box.addEventListener(press, stopped, true);
+      if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       const done = () => {
         void unmount(app);
         box.remove();

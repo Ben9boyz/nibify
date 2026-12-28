@@ -36,3 +36,4 @@ Each change is marked `nibify:` in the code.
 | pull one at random | `spicetify/CustomApps/accueil/index.js` | a dice beside the search in My playlists and My albums (`nibPick`, `nibPull`): opens one of those shown, not one of the last it picked. |
 | labels | `spicetify/CustomApps/accueil/index.js` | the Music / Podcasts tabs are named for screen readers, and Stats' headings are h2 (their place in the page's order). |
 | where it's scrolled | `spicetify/CustomApps/accueil/index.js` | `nibOnScroll`: the places kept for going back are read right after the browser has laid the page out, not in the middle of a change (it held up a record opening). |
+| compact rows | `spicetify/Themes/Compact/user.css` | the play button's place in a row is found by its full class name, not a part of it: that made every class change in Spotify restyle all that lay under it. |

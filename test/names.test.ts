@@ -14,3 +14,13 @@ it('uses no --nib- name that nothing gives', () => {
   const missing = all.flatMap(([f, text]) => [...text.matchAll(/var\(\s*(--nib-[a-z0-9-]+)\s*\)/g)].filter((m) => !given.has(m[1]!)).map((m) => `${f}: ${m[1]}`));
   expect(missing).toEqual([]);
 });
+
+// `[class*='…'] *` finds everything under a class by a part of its name: the browser can't tell which classes matter, so
+// any class changed on anything, anywhere in Spotify, has all that lies under it styled again (src/lib/sets.ts).
+it('has no rule that makes every class change dear', () => {
+  const dear = files('src')
+    .concat(files('vendor/spicetify-compact/spicetify'))
+    .filter((f) => f.endsWith('.css'))
+    .flatMap((f) => [...readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/\[class[*^$|]?=[^\]]*\][^,{}]*?[\s>]\*[^,{}]*/g)].map((m) => `${f}: ${m[0]}`));
+  expect(dear).toEqual([]);
+});
