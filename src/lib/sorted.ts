@@ -38,3 +38,32 @@ export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: Rea
   const way = runs(sort) === 'ascending' ? 1 : -1;
   return [...songs].sort((a, b) => way * by(a, b));
 }
+
+// Each playlist keeps how it was last sorted, as in Spotify.
+const KEY = 'nibify:sorts';
+/** plenty of playlists to remember; the one sorted longest ago goes first */
+const KEPT = 300;
+const COLUMNS: Column[] = ['title', 'album', 'added', 'plays', 'length'];
+
+function kept(): Record<string, Sort> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    return saved && typeof saved === 'object' ? (saved as Record<string, Sort>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function sortOf(playlist: string): Sort | null {
+  const s = kept()[playlist];
+  return s && COLUMNS.includes(s.by) ? { by: s.by, back: s.back === true } : null;
+}
+
+export function keepSort(playlist: string, sort: Sort | null): void {
+  const { [playlist]: _, ...others } = kept();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(sort ? Object.fromEntries([...Object.entries(others).slice(1 - KEPT), [playlist, sort]]) : others));
+  } catch {
+    // (no storage: it just won't be remembered)
+  }
+}

@@ -1,8 +1,10 @@
 // A playlist's songs by one of its columns (src/lib/sorted.ts), as its headings are pressed (src/parts/AlbumDrop.svelte).
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
-import { nextSort, sorted, type Sort } from '../src/lib/sorted';
+import { keepSort, nextSort, sorted, sortOf, type Sort } from '../src/lib/sorted';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+beforeEach(() => localStorage.clear());
 
 const song = (name: string, durationMs: number, addedAt: number, n: number) => ({ ...fakeTrack(name, 'spotify:album:x', durationMs), n, disc: 1, addedAt });
 const SONGS = [song('Song 10', 3000, 1, 1), song('song 2', 1000, 3, 2), song('Åse', 3000, 2, 3)];
@@ -36,4 +38,31 @@ it('its headings sort it, and say which way', async () => {
   expect(shown()).toEqual(['Song 10', 'Åse', 'song 2']);
   await fireEvent.click(screen.getByRole('button', { name: "The playlist's own order" }));
   expect(shown()).toEqual(['Song 10', 'song 2', 'Åse']);
+});
+
+it('each playlist keeps its own, until it is back in its own order', async () => {
+  const spotify = createFakeSpotify({ start: '/accueil', playlists: [{ uri: 'spotify:playlist:p', name: 'Mood', songs: SONGS }] });
+  const open = async () => {
+    const { unmount } = render(AlbumDrop, { spotify, uri: 'spotify:playlist:p', onclose: () => {} });
+    await screen.findByText('Song 10');
+    return unmount;
+  };
+  let close = await open();
+  await fireEvent.click(screen.getByRole('button', { name: 'Duration' }));
+  close();
+  close = await open();
+  expect(screen.getByRole('button', { name: 'Duration' }).parentElement!.getAttribute('aria-sort')).toBe('ascending');
+  expect(sortOf('spotify:playlist:q')).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: "The playlist's own order" }));
+  close();
+  expect(sortOf('spotify:playlist:p')).toBeNull();
+});
+
+it('forgets the oldest of very many, and what it cannot read', () => {
+  for (let i = 0; i < 305; i++) keepSort(`p${i}`, { by: 'title', back: false });
+  expect([sortOf('p4'), sortOf('p5')]).toEqual([null, { by: 'title', back: false }]);
+  localStorage.setItem('nibify:sorts', '{"a":{"by":"colour"},"b":7}');
+  expect([sortOf('a'), sortOf('b')]).toEqual([null, null]);
+  localStorage.setItem('nibify:sorts', 'no');
+  expect(sortOf('a')).toBeNull();
 });

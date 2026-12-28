@@ -17,7 +17,7 @@
   import { playCounts, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
   import { tryTo } from '../lib/say';
-  import { nextSort, runs, sorted, type Column, type Sort } from '../lib/sorted';
+  import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu } from '../lib/menu';
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
@@ -152,10 +152,12 @@
   // your plays of each song (the 2D view's play log); a playlist you've played from gets the Plays column
   let plays = $state.raw<PlayCounts>(new Map());
   // ── by a column: its heading is pressed ──
-  let sort = $state.raw<Sort | null>(null);
+  // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
+  let sort = $state.raw<Sort | null>(sortOf(uri));
   const listed = $derived(sorted(found ?? album?.songs ?? [], sort, plays));
   function sortBy(by: Column | null): void {
     sort = by && nextSort(sort, by);
+    keepSort(uri, sort);
     settled = true;
     const list = rows?.parentElement;
     if (list) list.scrollTop = 0;
