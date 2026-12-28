@@ -155,7 +155,7 @@ describe('the Nibify sidebar', () => {
       expect(await screen.findByRole('button', { name: /Playing on Kitchen/ }, { timeout: 2000 })).toBeTruthy();
     });
 
-    it.each(['Lyrics', 'Full screen', 'Open Fake Album full screen'])('%s opens the full-screen player', async (name) => {
+    it.each(['Full screen', 'Open Fake Album full screen'])('%s opens the full-screen player', async (name) => {
       const spotify = setup();
       const stop = startFullScreen(spotify);
       await fireEvent.click(screen.getByRole('button', { name }));

@@ -58,7 +58,7 @@ function look(): void {
 export function sleepIn(when: number | 'song'): void {
   sleepOff();
   sleep.now = Date.now();
-  sleep.at = when === 'song' ? 'song' : Date.now() + when * 60_000;
+  sleep.at = when === 'song' ? 'song' : sleep.now + when * 60_000;
   timer = setInterval(look, LOOK_MS);
 }
 

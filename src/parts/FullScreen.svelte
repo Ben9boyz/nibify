@@ -4,9 +4,8 @@
   plays; the song, where it sits on its record, the controls and the volume in the middle; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
   The record is pressed as Tune the room says (#11); with a lock on, its chip shows by the kicker and next and
-  previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable, and the record lifts off the
-  platter into it, peeking out as on Spotify's album and playlist pages (one record, not two); pressed again, the
-  sleeve goes back and the record drops onto the platter. Look (beside ✕) changes the
+  previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable;
+  pressed again, it goes back beside it. Look (beside ✕) changes the
   record and the player here, as Settings → Record does. Everything grows with the window. Space plays and pauses, ← →
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes; with the mouse at rest while it plays, the controls fade away.
 -->
@@ -67,7 +66,8 @@
 
   // ── the bar: while it's dragged it shows where it will land; Spotify seeks only when it's let go ──
   let dragging = $state<number | null>(null);
-  const at = $derived(dragging ?? Math.min(now.positionMs, track?.durationMs ?? 0));
+  // (in half seconds: a pixel or two, and half the drawing)
+  const at = $derived(dragging ?? Math.min(Math.floor(now.positionMs / 500) * 500, track?.durationMs ?? 0));
   const valueOf = (e: Event) => Number((e.currentTarget as HTMLInputElement).value);
   const act = (fn: () => void) => () => {
     fn();
@@ -196,7 +196,7 @@
                 type="button"
                 aria-current={i === place.index ? 'true' : undefined}
                 style:--f={seg.share}
-                style:--p="{seg.fill * 100}%"
+                style:--p="{Math.round(seg.fill * 200) / 2}%"
                 onclick={() => void spotify.playAlbum(track.album.uri, seg.track.uri).then(() => player.refresh())}
                 aria-label="Play {seg.track.name}"
                 title={seg.track.name}
@@ -261,13 +261,21 @@
     z-index: 9000;
     overflow: hidden;
     color: var(--nib-ink);
-    background:
-      radial-gradient(120% 90% at 25% 40%, transparent, color-mix(in srgb, var(--nib-shade) 55%, transparent)),
-      var(--nib-paint, var(--nib-room));
     font: 16px/1.5 'Manrope', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     container-type: inline-size;
     animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* (on a layer of its own: with the controls on it, the whole of it was painted again as they came and went) */
+  .full::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(120% 90% at 25% 40%, transparent, color-mix(in srgb, var(--nib-shade) 55%, transparent)),
+      var(--nib-paint, var(--nib-room));
+    will-change: transform;
   }
   .full :global(*) {
     box-sizing: border-box;
@@ -276,6 +284,10 @@
     font: inherit;
     color: inherit;
     cursor: pointer;
+  }
+  .full :is(button, input):focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 3px;
   }
   @keyframes rise {
     from {
@@ -704,6 +716,12 @@
   }
 
   /* the words: a column that fades out at its ends, the sung line large and bright, the ones gone by dimmer */
+  /* (what moves with the time, on layers of their own: the whole room behind them was painted again with it) */
+  .segs,
+  .bar,
+  .times {
+    will-change: transform;
+  }
   .words {
     grid-area: words;
     position: relative;

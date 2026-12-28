@@ -73,10 +73,10 @@
   $effect(() => {
     if (!el) return
     // (in steps, so a window being resized doesn't draw it again and again)
-    const measure = () => (width = Math.ceil(((el?.offsetWidth ?? 0) * (globalThis.devicePixelRatio || 1)) / 200) * 200)
-    measure()
-    if (typeof ResizeObserver !== 'function') return
-    const sized = new ResizeObserver(measure)
+    const measure = (wide: number) => (width = Math.ceil((wide * (globalThis.devicePixelRatio || 1)) / 200) * 200)
+    if (typeof ResizeObserver !== 'function') return void measure(el.offsetWidth)
+    // (told by the browser once it has laid the page out, the first time too: asking would have it do so there and then)
+    const sized = new ResizeObserver((e) => measure(e.at(-1)!.contentRect.width))
     sized.observe(el)
     return () => sized.disconnect()
   })
@@ -180,7 +180,6 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    clip-path: circle(50%);
     animation: spin 1.8s linear infinite;
     animation-play-state: paused;
   }
@@ -212,6 +211,9 @@
     color: transparent;
   }
   .art {
+    /* (cut round here, in the picture that turns: a clip on what turns is worked out again on every frame) */
+    border-radius: 50%;
+    overflow: hidden;
     /* (stained glass: the cover through it, a little richer than on paper) */
     opacity: 0.78;
     filter: saturate(1.25) contrast(1.06);

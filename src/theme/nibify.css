@@ -1962,7 +1962,8 @@ body.nibify img[src*="equaliser-animated"] {
     linear-gradient(var(--nib-eq), var(--nib-eq)) 15% 100% / 20% 60% no-repeat,
     linear-gradient(var(--nib-eq), var(--nib-eq)) 50% 100% / 20% 100% no-repeat,
     linear-gradient(var(--nib-eq), var(--nib-eq)) 85% 100% / 20% 40% no-repeat;
-  animation: nib-eq 0.9s ease-in-out infinite alternate;
+  /* (a dozen looks a second: sizes can't be animated by the graphics card, so each one is drawn) */
+  animation: nib-eq 0.9s steps(4) infinite alternate;
 }
 @keyframes nib-eq {
   0% { background-size: 20% 60%, 20% 100%, 20% 40%; }

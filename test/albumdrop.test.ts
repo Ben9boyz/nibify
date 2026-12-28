@@ -55,11 +55,34 @@ it('the play button plays the record, then pauses and resumes it', async () => {
   expect(spotify.nowPlaying().paused).toBe(false);
 });
 
-it('a long playlist opens with its first songs, and the rest follow, every one of them', async () => {
-  render(AlbumDrop, { spotify: fake(95), uri: LIST, onclose: () => {} });
+it('of a long playlist only the songs near where you are are there, as you scroll through all of them', async () => {
+  render(AlbumDrop, { spotify: fake(400), uri: LIST, onclose: () => {} });
   await screen.findByText('Song 1');
-  expect(document.querySelectorAll('.song').length).toBe(40);
-  await waitFor(() => expect(document.querySelectorAll('.song').length).toBe(95), { timeout: 3000 });
+  const songs = () => [...document.querySelectorAll('.rows .nm')].map((e) => Number(e.textContent!.slice(5)));
+  const list = document.querySelector('.table')!;
+  const few = songs().length;
+  expect(few).toBeLessThan(80);
+  for (const at of [100, 390, 0]) {
+    list.scrollTop = at * 56;
+    await fireEvent.scroll(list);
+    const here = songs();
+    expect(here.length).toBe(few);
+    for (let n = at + 1; n <= Math.min(400, at + 14); n++) expect(here).toContain(n); // (all in sight)
+    expect(here).toEqual(here.map((_, i) => here[0]! + i));
+    // (each in its own place, in a list as tall as all of them)
+    expect(document.querySelector<HTMLElement>('.rows')!.style.paddingTop).toBe(`${(here[0]! - 1) * 56}px`);
+    expect(document.querySelector<HTMLElement>('.rows')!.style.minHeight).toBe(`${400 * 56}px`);
+  }
+});
+
+it('a search in a long playlist looks through every song, wherever you were in it', async () => {
+  render(AlbumDrop, { spotify: fake(400), uri: LIST, onclose: () => {} });
+  await screen.findByText('Song 1');
+  const list = document.querySelector('.table')!;
+  list.scrollTop = 300 * 56;
+  await fireEvent.scroll(list);
+  await fireEvent.input(screen.getByRole('textbox', { name: /Find a song/ }), { target: { value: 'song 39' } });
+  expect([...document.querySelectorAll('.rows .nm')].map((e) => e.textContent)).toEqual(['Song 39', 'Song 139', 'Song 239', 'Song 339', ...Array.from({ length: 10 }, (_, i) => `Song ${390 + i}`)]);
 });
 
 describe('a record read ahead', () => {

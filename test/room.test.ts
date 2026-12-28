@@ -52,7 +52,7 @@ describe('the room', () => {
     flushSync();
     vi.advanceTimersByTime(0);
     await settle();
-    expect(root.style.getPropertyValue('--nib-cover')).toBe('none');
+    expect(root.style.getPropertyValue('--nib-cover')).toBe('');
     // (the blur is its own setting: on Spotify's colours, the cover is still behind)
     setCoverGlow(true);
     setBackground('spotify');

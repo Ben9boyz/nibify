@@ -1,7 +1,7 @@
 <!--
   nibify-old's deck: the sleeve leaning on the turntable, the record on the platter and the arm crossing it as its
-  side plays, the whole rig tilting as `tilt` says. Pressing the sleeve brings it in front of the turntable, and the
-  record lifts off the platter into it (Settings → Record keeps the choice). The full-screen player's deck, and the
+  side plays, the whole rig tilting as `tilt` says. Pressing the sleeve brings it in front of the turntable; the record
+  stays on the platter, so the sleeve is drawn empty (Settings → Record keeps the choice). The full-screen player's deck, and the
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
 <script lang="ts">
@@ -36,7 +36,7 @@
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
       <button class="slv" class:front={settings.sleeveFront} type="button" onclick={() => setSleeveFront(!settings.sleeveFront)} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
-        <Sleeve image={track.coverUrl} title={track.album.name} record {label} press={settings.press} labelStyle={settings.labelStyle} />
+        <Sleeve image={track.coverUrl} title={track.album.name} />
       </button>
       <div class="tt">
         <Turntable
@@ -91,19 +91,22 @@
     font: inherit;
     text-align: left;
     cursor: pointer;
-    /* beside the turntable, its record is in it; in front, it peeks out as on Spotify's album and playlist pages */
-    --out: 0;
     transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .slv:focus-visible {
     outline: 2px solid var(--nib-brass);
     outline-offset: 4px;
   }
-  /* pressed: the sleeve comes in front of the turntable, over its record, record stays in */
+  /* fixed colour: the shadow its edge throws on the record beside it */
+  .slv :global(.jacket) {
+    box-shadow:
+      6px 0 12px -4px rgba(0, 0, 0, 0.7),
+      0 10px 24px -10px rgba(0, 0, 0, 0.7);
+  }
+  /* pressed: the sleeve comes in front of the turntable, over its record */
   .slv.front {
     z-index: 4;
     transform: translate3d(8%, -2%, 60px) scale(1.04);
-    --out: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     .slv {

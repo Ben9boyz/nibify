@@ -21,6 +21,7 @@
   import { pageOf } from '../lib/uri';
   import type { Album, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
+  import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
 
   let {
@@ -55,9 +56,7 @@
   const what = $derived(isList ? 'playlist' : 'album');
   /** past this many songs, the list reads row by row (it will scroll) */
   const LONG = 40;
-  /** a playlist's songs put in at first (more than fit), then this many at a time once it's open */
-  const FIRST = 40;
-  const MORE = 20;
+  /** the songs have come in one after another by then */
   const SETTLED_MS = 700;
   /** the rows that come in one after another */
   const RISING = 14;
@@ -68,7 +67,6 @@
 
   let album = $state.raw<Album | null>(null);
   let failed = $state(false);
-  let count = $state(FIRST);
   $effect(() => {
     let current = true;
     readRecord(spotify, uri).then(
@@ -104,8 +102,6 @@
       added = new Set(now.songs.filter((s) => !had.has(s.uri)).map((s) => s.uri));
       clearTimeout(calm);
       calm = setTimeout(() => (added = new Set()), NEW_MS);
-      // (already wholly put in: so are the new ones)
-      if (count >= was.songs.length) count = Math.max(count, now.songs.length);
       album = now;
     };
     const stop = spotify.onPlaylistChange((u) => u === mine && void again());
@@ -118,19 +114,6 @@
       window.removeEventListener('focus', back);
     };
   });
-  // the rest of a long playlist, once it has opened, a little at a time so nothing stutters
-  $effect(() => {
-    const all = isList ? (album?.songs.length ?? 0) : 0;
-    if (all <= FIRST) return;
-    let timer: ReturnType<typeof setTimeout>;
-    const more = () => {
-      count += MORE;
-      if (count < all) timer = setTimeout(more, 30);
-    };
-    timer = setTimeout(more, SETTLED_MS);
-    return () => clearTimeout(timer);
-  });
-
   // ── find a song in a long playlist: by its name, its artists or its album ──
   const FINDS = 15;
   const canFind = $derived(isList && (album?.songs.length ?? 0) > FINDS);
@@ -144,6 +127,37 @@
       return words.every((w) => text.includes(w));
     });
   });
+  // Of a playlist only the songs in sight are there, with some to spare above and below, however long it is: the list is
+  // as tall as all of them, and as it's scrolled the ones that come near are put in and the ones left behind taken out.
+  const ROW = 56;
+  const STEP = 10;
+  const SPARE = 20;
+  /** the first song in sight, in steps */
+  let seen = $state(0);
+  /** the opening is over: rows put in later just are there */
+  let settled = $state(false);
+  let dragging = false;
+  const listed = $derived(found ?? album?.songs ?? []);
+  const span = 2 * SPARE + STEP + Math.ceil((globalThis.innerHeight || 1000) / ROW);
+  const from = $derived(Math.max(0, Math.min(seen - SPARE, listed.length - span)));
+  const look = (list: Element) => {
+    // (a row being dragged stays, or the drag would never end)
+    if (!dragging) seen = Math.floor(list.scrollTop / ROW / STEP) * STEP;
+  };
+  $effect(() => {
+    if (!album) return;
+    const timer = setTimeout(() => (settled = true), SETTLED_MS);
+    return () => clearTimeout(timer);
+  });
+  // (hidden behind another page and shown again, or another height: looked at anew)
+  $effect(() => {
+    const list = rows?.parentElement;
+    if (!list || typeof ResizeObserver !== 'function') return;
+    const sized = new ResizeObserver(() => list.clientHeight && look(list));
+    sized.observe(list);
+    return () => sized.disconnect();
+  });
+
   function findKey(e: KeyboardEvent): void {
     // (Spotify's own keys stay out of the field; Esc empties it before it closes anything)
     e.stopPropagation();
@@ -193,8 +207,6 @@
   /** the record itself is what plays (not a song of it from somewhere else): the button then pauses it */
   const playsThis = $derived(player.now.contextUri === uri);
   const going = $derived(playsThis && !player.now.paused);
-  /** how far the playing song is, 0–1 */
-  const far = $derived(player.now.track?.durationMs ? Math.min(1, player.now.positionMs / player.now.track.durationMs) : 0);
   const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
@@ -228,15 +240,24 @@
   let rows = $state<HTMLElement>();
   /** where the playing song is in a long playlist (-1: it isn't) */
   const playingAt = $derived(canFind && playingSong ? album!.songs.findIndex((s) => s.uri === playingSong) : -1);
+  const NEAR = 600;
   async function toPlaying(): Promise<void> {
     find = '';
-    count = Math.max(count, playingAt + 10);
+    const at = playingAt;
     await tick();
-    const row = rows?.children[playingAt] as HTMLElement | undefined;
     const list = rows?.parentElement;
-    if (!row || !list) return;
+    if (!rows || !list) return;
+    const to = Math.max(0, rows.offsetTop + at * ROW - list.clientHeight / 2 + ROW / 2);
     const still = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    list.scrollTo?.({ top: row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2, behavior: still ? 'auto' : 'smooth' });
+    // (from far off it jumps close and glides the rest, so it's there as fast from anywhere)
+    const away = to - list.scrollTop;
+    if (Math.abs(away) > NEAR) list.scrollTop = to - Math.sign(away) * NEAR;
+    settled = true;
+    seen = Math.floor(at / STEP) * STEP;
+    await tick();
+    const row = rows.children[at - from] as HTMLElement | undefined;
+    if (!row) return;
+    list.scrollTo?.({ top: to, behavior: still ? 'auto' : 'smooth' });
     row.querySelector<HTMLElement>('.song')?.focus({ preventScroll: true });
   }
   const shufflePlay = () => {
@@ -254,6 +275,7 @@
 {#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
 {#snippet adder(song: { uri: string; name: string })}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
+{#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <section class="drop" class:sleeve={variant === 'sleeve'} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what}>
@@ -295,11 +317,11 @@
       {/if}
     </div>
   </header>
-  <div class="body" style:--far={far}>
+  <div class="body">
     {#if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" class:dated class:counted role="table" aria-label="{name}, its songs">
+        <div class="songs table" class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
           <div class="th" role="row">
             <span class="n" role="columnheader">#</span>
             <span role="columnheader">Title</span>
@@ -309,11 +331,12 @@
             <span class="d" role="columnheader" aria-label="Duration" title="Duration"><Icon name="clock" size={15} /></span>
           </div>
           <!-- (as tall as all its songs from the start, so the scrollbar doesn't shift as they're put in) -->
-          <ol class="rows" bind:this={rows} style:min-height="{(found ?? album.songs).length * 56}px">
-            {#each found ?? album.songs.slice(0, count) as song, i (i)}
-              <li class:rise={!found && i < RISING} style:--i={i < RISING ? i : undefined}>
+          <ol class="rows" bind:this={rows} style:min-height="{listed.length * ROW}px" style:padding-top="{from * ROW}px">
+            {#each listed.slice(from, from + span) as song, k (from + k)}
+              {@const i = from + k}
+              <li class:rise={!settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
                 <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
-                  {@render number(song)}
+                  {@render number(song)}{@render progress(song)}
                   <span class="tt">
                     {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
                     <span class="t"><span class="nm">{@render link(song.uri, song.name)}</span><small class="a">{@render artistLinks(song.artists)}</small></span>
@@ -336,7 +359,7 @@
               {#each disc.tracks as song, i (song.uri)}
                 <li class:rise={i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
-                    {@render number(song)}
+                    {@render number(song)}{@render progress(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
                   </div>
@@ -696,15 +719,13 @@
     font-weight: 700;
   }
   /* how far the playing song is, along its row's foot */
-  .song[aria-current='true']::after {
-    content: '';
+  .far {
     position: absolute;
     inset: auto 0 0;
     height: 2px;
     background: var(--nib-brass);
-    transform: scaleX(var(--far, 0));
     transform-origin: 0 50%;
-    transition: transform 700ms linear;
+    pointer-events: none;
   }
   .n {
     position: relative;
@@ -829,11 +850,7 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  /* (only the songs in sight are laid out and drawn; the rest keep their place) */
-  .rows li:not(.rise) {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 84px;
+    box-sizing: border-box;
   }
   .table .song {
     height: 56px;

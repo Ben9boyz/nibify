@@ -5,6 +5,8 @@ if (!Element.prototype.animate) {
     const animation = {
       onfinish: null as null | (() => void),
       cancel() {},
+      pause() {},
+      play() {},
       finished: Promise.resolve(),
     };
     queueMicrotask(() => animation.onfinish?.());

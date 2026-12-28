@@ -257,10 +257,12 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (same) return;
     const grid = card.parentElement;
     if (!grid) return;
+    // (looked up before anything is put in: afterwards the browser would lay the page out just to answer)
+    const scroller = scrollerOf(grid);
+    const base = scroller.scrollTop;
     const host = document.createElement('div');
     host.className = 'nib-drop';
     grid.appendChild(host);
-    const scroller = scrollerOf(grid);
     // (the card's own name and picture, for a playlist Spotify says little about)
     const shown = shownOf(card);
     // in its own cover's colours
@@ -289,7 +291,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (React may redraw the grid: a card that's gone takes its drop-down with it)
     const moved = new MutationObserver(place);
     moved.observe(grid, { childList: true });
-    open = { uri, card, grid, host, app, sized, moved, scroller, was: was ?? scroller.scrollTop, base: scroller.scrollTop };
+    open = { uri, card, grid, host, app, sized, moved, scroller, was: was ?? base, base };
     card.setAttribute('aria-expanded', 'true');
     place();
     requestAnimationFrame(() => {
