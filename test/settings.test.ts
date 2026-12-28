@@ -30,6 +30,17 @@ describe('the one ⚙', () => {
     expect(document.activeElement).toBe(gear());
   });
 
+  it('Tab goes round inside it, not on to what lies behind', async () => {
+    open();
+    await fireEvent.click(gear());
+    const panel = screen.getByRole('dialog', { name: 'Settings' });
+    const last = [...panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex]')].findLast((x) => x.tabIndex >= 0 && !x.matches(':disabled'))!;
+    last.focus();
+    expect(await fireEvent.keyDown(last, { key: 'Tab' })).toBe(false);
+    expect(panel.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(last);
+  });
+
   it('has the 2D/3D switch beside it, which opens the other view and remembers it', async () => {
     const spotify = open('/accueil');
     const three = screen.getByRole('button', { name: '3D' });

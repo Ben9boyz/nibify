@@ -7,6 +7,7 @@
   "Everything else" opens that view's own panel, whose button is hidden now.
 -->
 <script lang="ts">
+  import { keepInside } from '../lib/focus';
   import { tick, untrack } from 'svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import {
@@ -91,6 +92,9 @@
   $effect(() => {
     void tick().then(() => box?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
   });
+
+  // (Tab goes round in here: on past the last, it went to what lies hidden behind the panel)
+  $effect(() => (box ? keepInside(box) : undefined));
 
   function onkeydown(e: KeyboardEvent): void {
     if (e.key === 'Escape' && !e.defaultPrevented) {

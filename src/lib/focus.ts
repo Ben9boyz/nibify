@@ -1,7 +1,8 @@
-// The keyboard's place in what opens over or among the covers (twod/drop.ts, twod/pull.ts).
+// The keyboard's place in what opens over or among the covers (twod/drop.ts, twod/pull.ts), and in Settings.
 
-const STOPS = 'a[href], button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])';
-const seen = (el: HTMLElement) => !el.closest('[inert]') && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true }));
+const STOPS = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]';
+// (tabIndex: a tab not picked is a button, but Tab passes it by)
+const seen = (el: HTMLElement) => el.tabIndex >= 0 && !el.closest('[inert]') && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true }));
 
 /** Puts the focus on the panel itself, so the next Tab is its first button (and an Enter held down presses none). */
 export function stepInto(panel: HTMLElement): void {
