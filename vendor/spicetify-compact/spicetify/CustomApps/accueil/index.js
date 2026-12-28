@@ -3026,7 +3026,7 @@ const ListIcon = () => h("svg", { viewBox: "0 0 24 24", width: 18, height: 18, f
 
 function TopList({ title, icon, kind, items, empty, count }) {
   return h("div", { className: "acc-scard acc-stop" },
-    h("h3", { className: "acc-stop-head" }, h(icon), title),
+    h("h2", { className: "acc-stop-head" }, h(icon), title),
     items.length ? items.map((e, i) => h(StatRow, { key: e.key, i, kind, e, count })) : h("div", { className: "acc-sub acc-stop-empty" }, empty || tr("Rien sur cette période.")));
 }
 
@@ -3110,7 +3110,7 @@ function StatsView({ period: asked }) {
           note: tr("avant 30 s d'écoute"), title: tr("Part des titres lancés puis passés avant 30 secondes.") }))),
 
     s.buckets.length > 1 && h("div", { className: "acc-scard acc-sactivity" },
-      h("h3", { className: "acc-stop-head" }, tr("Activité")),
+      h("h2", { className: "acc-stop-head" }, tr("Activité")),
       h(Bars, { buckets: s.buckets, labelEvery: s.buckets.length > 14 ? Math.ceil(s.buckets.length / 10) : 1 })),
 
     h("div", { className: "acc-scols" },
@@ -3123,14 +3123,14 @@ function StatsView({ period: asked }) {
     h("div", { className: "acc-scols" },
       h(TopList, { title: tr("D'où tu écoutes"), icon: ListIcon, kind: "context", items: s.topContexts, empty: tr("Playlists, albums et radios d'où viennent tes écoutes (notées ici seulement).") }),
       h("div", { className: "acc-scard" },
-        h("h3", { className: "acc-stop-head" }, tr("Styles")),
+        h("h2", { className: "acc-stop-head" }, tr("Styles")),
         styleTotal ? s.styles.list.map((st) => h("div", { key: st.name, className: "acc-sstyle" },
           h("div", { className: "acc-sstyle-head" }, h("span", null, tr(st.name)), h("span", { className: "acc-sub" }, `${Math.round((st.ms / styleTotal) * 100)} % · ${fmtDur(st.ms)}`)),
           h("div", { className: "acc-sstyle-track" }, h("div", { className: "acc-sstyle-fill", style: { width: `${(st.ms / s.styles.list[0].ms) * 100}%` } }))))
           : h("div", { className: "acc-sub acc-stop-empty" }, tr("D'après tes dossiers de style : rien de classé sur cette période.")),
         styleTotal > 0 && h("div", { className: "acc-sub acc-snote" }, tr("{pct} % de l'écoute classée, d'après les artistes de tes dossiers de style.", { pct: Math.round((styleTotal / s.ms) * 100) }))),
       h("div", { className: "acc-scard" },
-        h("h3", { className: "acc-stop-head" }, tr("Habitudes")),
+        h("h2", { className: "acc-stop-head" }, tr("Habitudes")),
         h("div", { className: "acc-sfacts" },
           [
             s.peakHour != null && [tr("Heure de pointe"), `${s.peakHour} h – ${(s.peakHour + 1) % 24} h`],
@@ -3206,12 +3206,12 @@ function SpotifyTops() {
   const state = useAsync(() => fetchSpotifyTops(range), [range]);
   const n = more ? 50 : 10;
   const col = (title, icon, list, round) => h("div", { className: "acc-stop" },
-    h("h3", { className: "acc-stop-head" }, h(icon), title),
+    h("h2", { className: "acc-stop-head" }, h(icon), title),
     list.slice(0, n).map((item, i) => h(SpotifyTopRow, { key: item.uri, i, item, round })));
   return h("div", { className: "acc-scard acc-sptops" },
     h("div", { className: "acc-sptops-head" },
       h("div", null,
-        h("h3", { className: "acc-stop-head" }, tr("Selon Spotify")),
+        h("h2", { className: "acc-stop-head" }, tr("Selon Spotify")),
         h("div", { className: "acc-sub" }, tr("Le classement que Spotify calcule pour toi, sur tous tes appareils (l'ordre seulement, sans nombre d'écoutes)."))),
       h(Sorts, { options: TOP_RANGES, value: range, onChange: (r) => { setRange(r); setMore(false); } })),
     h(Status, { state }, () => h(React.Fragment, null,
@@ -3536,7 +3536,7 @@ function AccueilApp() {
     h(HealthBanner),
     h(UpdateBanner),
     h("header", { className: "acc-header" },
-      h("nav", { className: "acc-main-tabs" },
+      h("nav", { className: "acc-main-tabs", "aria-label": "Music or podcasts" },
         MAIN_TABS.map((m) =>
           h("button", { key: m.id, className: "acc-main-tab" + (main === m.id ? " is-on" : ""), onClick: () => setMain(m.id) }, m.label))),
       h(PinnedHeroes, { main })),

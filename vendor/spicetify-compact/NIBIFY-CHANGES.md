@@ -34,3 +34,4 @@ Each change is marked `nibify:` in the code.
 | stats import | `spicetify/CustomApps/accueil/index.js` | The import of your Spotify history opens on the Stats page itself, under the line that tells of it (`StatsHint`); it named the settings, whose button Nibify hides. |
 | stats, reading | `spicetify/Extensions/accueil-core.js` | `statsAll` reads the play log a few thousand plays at a time, so a long imported history doesn't freeze Spotify as Stats opens. |
 | pull one at random | `spicetify/CustomApps/accueil/index.js` | a dice beside the search in My playlists and My albums (`nibPick`, `nibPull`): opens one of those shown, not one of the last it picked. |
+| labels | `spicetify/CustomApps/accueil/index.js` | the Music / Podcasts tabs are named for screen readers, and Stats' headings are h2 (their place in the page's order). |

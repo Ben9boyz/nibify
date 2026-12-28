@@ -136,15 +136,16 @@
     white-space: pre-wrap;
   }
   .synced li {
-    /* (opacity, not colour: the graphics card fades it, nothing is drawn again) */
-    opacity: 0.42;
+    /* (opacity, not colour: the graphics card fades it, nothing is drawn again.
+       Readable against a light room too: 4.5 to come, 3 sung) */
+    opacity: 0.64;
     transition:
       opacity 0.4s,
       transform 0.4s;
     transform-origin: left center;
   }
   .synced li.past {
-    opacity: 0.26;
+    opacity: 0.5;
   }
   .synced li.sung {
     opacity: 1;
@@ -156,7 +157,7 @@
     border-radius: 6px;
   }
   .synced li:hover {
-    opacity: 0.85;
+    opacity: 0.9;
   }
   .synced li.sung:hover {
     opacity: 1;
