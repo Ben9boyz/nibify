@@ -2281,7 +2281,7 @@ function Later() {
 
 // ---------- discographie ----------
 // Page /accueil/discographie/<id>, ouverte depuis le menu clic droit « Discographie complète ».
-const RELEASE_TYPES = { ALBUM: tr("Albums"), EP: "EP", SINGLE: tr("Singles"), COMPILATION: tr("Compilations") };
+const RELEASE_TYPES = { ALBUM: tr("Albums"), EP: LANG === "fr" ? "EP" : "EPs", SINGLE: tr("Singles"), COMPILATION: tr("Compilations") };
 const RELEASE_ONE = { ALBUM: "Album", EP: "EP", SINGLE: "Single", COMPILATION: tr("Compilation") };
 
 // Définition GraphQL chargée par Spotify seulement après sa propre page discographie : on garde
@@ -2350,13 +2350,17 @@ function Discography({ id }) {
   const state = useAsync(() => fetchDiscography(id), [id]);
   const [type, setType] = useState("all");
   const [sort, setSort] = useState("new");
+  const [search, setSearch] = useState(""); // nibify: a search, as My albums has, once there's something to look through
   return h(Status, { state, wait: "artist" }, () => {
     const d = state.data;
     const count = (t) => d.releases.filter((r) => (t === "saved" ? r.saved : r.type === t)).length;
     const keep = (r) => type === "all" || (type === "saved" ? r.saved : r.type === type);
-    const list = d.releases.filter(keep).sort((a, b) =>
+    const found = nibFold(search).split(/\s+/).filter(Boolean);
+    const says = (r) => { const hay = nibFold(r.name + " " + r.date.slice(0, 4)); return found.every((w) => hay.includes(w)); };
+    const list = d.releases.filter((r) => keep(r) && says(r)).sort((a, b) =>
       sort === "az" ? byName(a, b) : (sort === "old" ? 1 : -1) * a.date.localeCompare(b.date));
-    const cards = list.map((r) => ({ ...r, sub: [r.date.slice(0, 4), RELEASE_ONE[r.type] || "", r.tracks ? tr(r.tracks > 1 ? "{n} titres" : "{n} titre", { n: r.tracks }) : "", r.saved ? tr("✓ dans ta bibliothèque") : ""].filter(Boolean).join(" · ") }));
+    // (nibify: each card made once, so picking a kind or typing draws only what's new)
+    const cards = list.map((r) => (r.card ||= { ...r, sub: [r.date.slice(0, 4), RELEASE_ONE[r.type] || "", r.tracks ? tr(r.tracks > 1 ? "{n} titres" : "{n} titre", { n: r.tracks }) : "", r.saved ? tr("✓ dans ta bibliothèque") : ""].filter(Boolean).join(" · ") }));
     const chip = (t, label, n) => n > 0 && h("button", { key: t, className: "acc-schip" + (type === t ? " is-on" : ""), onClick: () => setType(t) }, label, h("span", { className: "acc-chip-n" }, n));
     return h("section", { className: "acc-section" },
       h("div", { className: "acc-disco-head" },
@@ -2370,8 +2374,8 @@ function Discography({ id }) {
           chip("all", tr("Tout"), d.releases.length),
           Object.entries(RELEASE_TYPES).map(([t, label]) => chip(t, label, count(t))),
           chip("saved", tr("Dans ta bibliothèque"), count("saved"))),
-        h(SortMenu, { options: DISCO_SORTS, value: sort, onChange: setSort })),
-      h(Grid, { items: cards }));
+        d.releases.length > 12 ? h(SearchAndSort, { search, setSearch, options: DISCO_SORTS, sort, setSort }) : h(SortMenu, { options: DISCO_SORTS, value: sort, onChange: setSort })),
+      cards.length || !found.length ? h(Grid, { items: cards }) : h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })));
   });
 }
 
