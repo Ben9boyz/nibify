@@ -14,17 +14,24 @@ it('an album, a playlist, an artist or a folder is something to pin; a song, or 
   expect(lift(dt({ 'text/x-spotify-tracks': 'spotify:track:t', 'text/uri-list': 'https://open.spotify.com/track/t' }))).toBeNull();
   expect(lift(dt({ 'application/x-accueil-pin': 'spotify:album:abc' }))).toBeNull();
   expect(lift(dt({ 'text/plain': 'hello' }))).toBeNull();
+  // (what it's in is named too: its address is what counts)
+  expect(lift(dt({ 'text/html': 'spotify:artist:z', 'text/uri-list': 'https://open.spotify.com/album/abc' }))).toBe('spotify:album:abc');
 });
 
 it('dropped on a pin with both places taken it takes its place; else it is pinned as the right-click does; never twice', () => {
   const core = { readPins: () => ['spotify:playlist:a', 'accueil:liked', 'spotify:album:b'], setPins: vi.fn(), pinUri: vi.fn(), describe: async () => ({ name: 'New' }) };
   const notify = vi.fn();
-  const pin = new Function('window', 'notify', 'tr', `${cut('function nibPin', 'function PinHero')}\nreturn nibPin;`)({ AccueilCore: core }, notify, (s: string) => s) as (uri: string, target: unknown) => void;
-  pin('spotify:album:n', { uri: 'spotify:playlist:a', name: 'A' });
+  const pin = new Function('window', 'notify', 'tr', `const LIKED_PIN = 'accueil:liked', PIN_SLOTS = 2; ${cut('const PIN_GROUPS', 'const TOP_RE')}
+${cut('function nibPin', 'function PinHero')}\nreturn nibPin;`)({ AccueilCore: core }, notify, (s: string) => s) as (uri: string, target: unknown, found: unknown[]) => void;
+  const both = [{ uri: 'spotify:playlist:a', type: 'playlist' }, { uri: 'spotify:album:b', type: 'album' }];
+  pin('spotify:album:n', { uri: 'spotify:playlist:a', name: 'A' }, both);
   expect(core.setPins).toHaveBeenCalledWith(['spotify:album:n', 'accueil:liked', 'spotify:album:b']);
-  pin('spotify:album:n', null);
+  pin('spotify:album:n', null, both);
   expect(core.pinUri).toHaveBeenCalledWith('spotify:album:n');
-  pin('spotify:album:b', { uri: 'spotify:playlist:a', name: 'A' });
+  pin('spotify:album:b', { uri: 'spotify:playlist:a', name: 'A' }, both);
   expect(core.setPins).toHaveBeenCalledTimes(1);
   expect(notify).toHaveBeenCalledWith('Déjà épinglé');
+  // a saved pin that can't be found any more shows nowhere, so it gives its place up
+  pin('spotify:album:n', null, both.slice(0, 1));
+  expect(core.setPins).toHaveBeenLastCalledWith(['spotify:playlist:a', 'accueil:liked']);
 });

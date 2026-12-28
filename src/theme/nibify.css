@@ -298,12 +298,36 @@ body.nibify .Root__main-view.nib-acc .main-view-container,
 body.nibify .Root__main-view.nib-acc .main-view-container__scroll-node {
   background: transparent !important;
 }
-body.nibify .acc-page {
+body.nibify :is(.acc-page, .nib-pins) {
   --acc-green: var(--nib-brass);
   --acc-text: var(--nib-ink);
   --acc-sub: var(--nib-muted);
   --acc-chip: var(--nib-glass);
   --acc-chip-hover: var(--nib-glass2);
+}
+/* the pins' places over the top of the view, while a cover is held and the pins themselves are out of sight */
+.nib-pins {
+  position: fixed;
+  z-index: 9000;
+  translate: -50%;
+  box-sizing: border-box;
+  width: max-content;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  color: var(--nib-ink);
+  background: var(--nib-panel);
+  box-shadow: 0 12px 32px var(--nib-shadow);
+  animation: nib-pins-in 0.16s ease-out;
+}
+body.nibify .nib-pins > * {
+  width: 300px;
+}
+@keyframes nib-pins-in {
+  from {
+    opacity: 0;
+  }
 }
 /* (the 2D view writes black on its green; on the room's accent and its strong button, the room's own text) */
 body.nibify .acc-page .acc-round:not(.is-ghost),

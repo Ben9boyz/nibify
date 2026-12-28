@@ -1015,15 +1015,29 @@ const nibUriOf = (s) => {
 };
 function nibLift(dt) {
   if (!dt || dt.types.includes("application/x-accueil-pin") || draggedUris(dt).length) return null;
-  const uris = new Set();
-  for (const t of dt.types) for (const part of String(dt.getData(t)).split(/[\s,]+/)) { const u = nibUriOf(part); if (u) uris.add(u); }
-  return uris.size === 1 ? [...uris][0] : null;
+  // (its address, else its text, else the one thing all of it names: the rest can name what it's in or who made it)
+  for (const kinds of [["text/uri-list"], ["text/plain"], [...dt.types]]) {
+    const uris = new Set();
+    for (const t of kinds) for (const part of String(dt.getData(t)).split(/[\s,]+/)) { const u = nibUriOf(part); if (u) uris.add(u); }
+    if (uris.size === 1) return [...uris][0];
+  }
+  return null;
 }
-window.addEventListener("dragstart", (e) => {
-  nibLifted = nibLift(e.dataTransfer);
+function nibStarted(e) {
+  if (nibLifted) return;
+  const card = e.target?.closest?.(":is(.acc-card, .acc-tile)[data-uri]");
+  const read = nibLift(e.dataTransfer);
+  nibLifted = (read && card && nibUriOf(card.dataset.uri)) || read;
   // (a moment later: a drag whose page changes as it starts is given up by the browser)
   if (nibLifted) setTimeout(() => window.dispatchEvent(new Event("nibify:lifted")));
-});
+}
+window.addEventListener("dragstart", (e) => {
+  nibLifted = null;
+  // (Spotify's own drag code may keep the event to itself: then it's read as soon as that code is done, while the
+  // browser still lets it be read)
+  for (const stop of ["stopPropagation", "stopImmediatePropagation"]) e[stop] = () => { Event.prototype[stop].call(e); queueMicrotask(() => nibStarted(e)); };
+}, true);
+window.addEventListener("dragstart", nibStarted);
 for (const end of ["dragend", "drop"]) window.addEventListener(end, () => { if (!nibLifted) return; setTimeout(() => { nibLifted = null; window.dispatchEvent(new Event("nibify:lifted")); }); }, true);
 
 // Props de cible de dépôt + état « survolé ». accept(uris) reçoit les titres lâchés.
@@ -2429,12 +2443,18 @@ function pinDrag(uri, reorder, drag, drop) {
 }
 
 // nibify: a cover dropped among the pins is pinned there, as its right-click does. With both places taken, dropped on
-// one it takes that one's place (said beforehand, on it); elsewhere, compact says the places are full.
-function nibPin(uri, target) {
+// one, or nearest it, it takes that one's place (said beforehand, on it). A saved pin that can't be found any more
+// (deleted, or no longer shared) shows nowhere, so it holds no place either.
+function nibPin(uri, target, found) {
   const core = window.AccueilCore;
   const pins = core?.readPins?.() || [];
   if (!core || pins.includes(uri)) return core && notify(tr("Déjà épinglé"));
-  if (!target) return core.pinUri(uri);
+  if (!target) {
+    const music = pins.filter((u) => u !== LIKED_PIN && !/^spotify:(show|episode):/.test(u) && !found.some((i) => i.uri === u && pinGroup(i) !== "music"));
+    const gone = music.filter((u) => !found.some((i) => i.uri === u)).slice(0, Math.max(0, music.length - PIN_SLOTS + 1));
+    if (gone.length) core.setPins(pins.filter((u) => !gone.includes(u)));
+    return core.pinUri(uri);
+  }
   core.setPins(pins.map((u) => (u === target.uri ? uri : u)));
   core.describe(uri).then((d) => notify(tr("{a} remplace {b}", { a: d.name, b: target.name })), () => {});
 }
@@ -2495,15 +2515,29 @@ function PinnedHeroes({ main }) {
   // nibify: a cover held over the pins (nibLifted): where it would go, "" for a free place, a pin's uri to swap with it
   const [lifted, setLifted] = useState(null);
   const [spot, setSpot] = useState(null);
+  // (the pins scrolled away or under another page: the same places over the top of the view while a cover is held)
+  const heroes = useRef(null);
+  const [tray, setTray] = useState(null);
   useEffect(() => {
-    const read = () => { setLifted(nibLifted); setSpot(null); };
+    const read = () => {
+      const r = nibLifted && heroes.current?.getBoundingClientRect();
+      const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const view = r && !(at && heroes.current.contains(at)) && document.querySelector(".Root__main-view")?.getBoundingClientRect();
+      setTray(view ? { left: view.left + view.width / 2, top: view.top + 16, maxWidth: view.width - 32 } : null);
+      setLifted(nibLifted);
+      setSpot(null);
+    };
     window.addEventListener("nibify:lifted", read);
     return () => window.removeEventListener("nibify:lifted", read);
   }, []);
   // Musique : les places libres s'affichent en pointillé, pour montrer qu'on choisit ce qui va là.
   const free = main === "music" && pinned ? Math.max(0, PIN_SLOTS - shown.filter((i) => i.type !== "liked").length) : 0;
   const slots = Array.from({ length: free }, (_, k) => h(PinSlot, { key: "slot" + k, ready: !!lifted, over: spot === "" && k === 0 }));
-  const spotAt = (e) => (free || main !== "music" ? "" : e.target.closest?.("[data-pin]")?.dataset.pin ?? "");
+  const spotAt = (e) => {
+    if (free || main !== "music") return "";
+    const far = (el) => { const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); };
+    return [...e.currentTarget.querySelectorAll("[data-pin]")].sort((a, b) => far(a) - far(b))[0]?.dataset.pin ?? "";
+  };
   const pinDrop = {
     onDragOverCapture: (e) => {
       if (!nibLifted) return;
@@ -2517,15 +2551,17 @@ function PinnedHeroes({ main }) {
       e.preventDefault();
       e.stopPropagation();
       const at = spotAt(e);
-      nibPin(nibLifted, at ? shown.find((i) => i.uri === at) : null);
+      nibPin(nibLifted, at ? shown.find((i) => i.uri === at) : null, pinned || []);
       setSpot(null);
     },
   };
   const cards = shown.map((i) => (i.type === "liked" ? h(LikedHero, { key: i.uri, reorder, drag }) : h(PinHero, { key: i.uri, item: i, reorder, drag, swap: !!spot && spot === i.uri })));
   const likedAt = shown.findIndex((i) => i.type === "liked");
   if (likedAt >= 0) cards.splice(likedAt, 0, ...slots); else cards.push(...slots);
-  return h("div", { className: "acc-heroes", ...pinDrop },
+  const portal = Spicetify.ReactDOM?.createPortal;
+  return h("div", { className: "acc-heroes", ref: heroes, ...pinDrop },
     cards,
+    tray && portal?.(h("div", { className: "nib-pins", style: tray, ...pinDrop }, cards), document.body),
     main === "podcasts" && pinned && !shown.length && h("div", { className: "acc-pin-hint" }, tr("Clic droit sur une émission ou un livre audio → « Épingler sur l'accueil » pour le retrouver ici.")),
     !pinned && main === "music" && h(LikedHero, { reorder, drag }));
 }
