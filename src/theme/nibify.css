@@ -148,28 +148,29 @@
     var(--nib-cover, none) center / cover no-repeat,
     linear-gradient(var(--nib-room), var(--nib-room)),
     var(--nib-bg);
+  /* (in twelve small steps: every step colours the whole window again, and sixty of them was a stutter at each song) */
   transition:
-    --nib-bg 0.8s,
-    --nib-glow 0.8s,
-    --nib-amb 0.8s,
-    --nib-room 0.8s,
-    --nib-ink 0.8s,
-    --nib-muted 0.8s,
-    --nib-brass 0.8s,
-    --nib-on-brass 0.8s,
-    --nib-danger 0.8s,
-    --nib-cream 0.8s,
-    --nib-on-cream 0.8s,
-    --nib-line 0.8s,
-    --nib-glass 0.8s,
-    --nib-glass2 0.8s,
-    --nib-shade 0.8s,
-    --nib-panel 0.8s,
-    --nib-raised 0.8s,
-    --nib-gx 0.8s,
-    --nib-gy 0.8s,
-    --nib-amb-k 0.8s,
-    --nib-glow-k 0.8s;
+    --nib-bg 0.8s steps(12),
+    --nib-glow 0.8s steps(12),
+    --nib-amb 0.8s steps(12),
+    --nib-room 0.8s steps(12),
+    --nib-ink 0.8s steps(12),
+    --nib-muted 0.8s steps(12),
+    --nib-brass 0.8s steps(12),
+    --nib-on-brass 0.8s steps(12),
+    --nib-danger 0.8s steps(12),
+    --nib-cream 0.8s steps(12),
+    --nib-on-cream 0.8s steps(12),
+    --nib-line 0.8s steps(12),
+    --nib-glass 0.8s steps(12),
+    --nib-glass2 0.8s steps(12),
+    --nib-shade 0.8s steps(12),
+    --nib-panel 0.8s steps(12),
+    --nib-raised 0.8s steps(12),
+    --nib-gx 0.8s steps(12),
+    --nib-gy 0.8s steps(12),
+    --nib-amb-k 0.8s steps(12),
+    --nib-glow-k 0.8s steps(12);
 }
 /* Lite mode (src/lib/lite.svelte.ts): the new song's colours at once, not faded across: the fade draws the whole window
    again on every frame of it, which a slow computer feels as a stutter at every song change */
@@ -1712,7 +1713,7 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   contain: strict;
   transition: opacity 0.25s ease;
 }
-/* the dim: a dark, softly blurred glass over the copy, faded in once the real 2D view has gone (src/lib/sleeve.ts),
+/* the dim: a dark glass over the copy, faded in once the real 2D view has gone (src/lib/sleeve.ts),
    as long as the cover takes to turn over (src/lib/fly.ts), evenly; out again as the record goes home. Only its
    opacity changes, which the graphics card does on its own, smoothly, however busy the page is (a filter on the
    whole 2D view had to be drawn again for every step, and skipped to the end). A fade, not motion, so always. */
@@ -1722,8 +1723,9 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: color-mix(in srgb, var(--nib-shade) 42%, transparent);
-  backdrop-filter: blur(1.5px) saturate(0.85);
+  /* (no blur: one behind the whole window was worked out again on every frame drawn over it, for a softness the dim
+     hides anyway) */
+  background: color-mix(in srgb, var(--nib-shade) 46%, transparent);
   opacity: 0;
   will-change: opacity;
   transition: opacity 0.85s cubic-bezier(0.45, 0, 0.35, 1);

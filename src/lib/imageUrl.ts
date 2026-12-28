@@ -9,3 +9,16 @@ export function coverHttps(uri: string | null | undefined): string | null {
   if (mosaic) return `https://mosaic.scdn.co/640/${mosaic.split(':').join('')}`;
   return uri;
 }
+
+/** Spotify's own smaller copies of a picture, for `srcset`, so a small cover never loads (and unpacks) the 640px one:
+ *  an album's, an artist's and a mosaic's sizes are in their address. null for one whose sizes aren't known. The 2D
+ *  view's covers have the same (vendor accueil's `nibSizes`: keep the two alike). */
+export function coverSizes(url: string | null | undefined): string | null {
+  const album = /^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)(?:b273|1e02|4851)([0-9a-f]+)$/i.exec(url ?? '');
+  if (album) return `${album[1]}4851${album[2]} 64w, ${album[1]}1e02${album[2]} 300w, ${album[1]}b273${album[2]} 640w`;
+  const artist = /^(https:\/\/i\.scdn\.co\/image\/ab6761610000)(?:e5eb|5174|f178)([0-9a-f]+)$/i.exec(url ?? '');
+  if (artist) return `${artist[1]}f178${artist[2]} 160w, ${artist[1]}5174${artist[2]} 320w, ${artist[1]}e5eb${artist[2]} 640w`;
+  const mosaic = /^https:\/\/mosaic\.scdn\.co\/(?:60|300|640)\/([0-9a-f]+)$/i.exec(url ?? '');
+  if (mosaic) return [60, 300, 640].map((w) => `https://mosaic.scdn.co/${w}/${mosaic[1]} ${w}w`).join(', ');
+  return null;
+}

@@ -28,7 +28,13 @@ export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
 export type Labels = 'under' | 'hover';
 /** the record's pressing (nibify-old's Vinyl `press`): coloured by the playing record, except black */
 export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black' | 'translucent' | 'splatter' | 'halo' | 'swirl' | 'glow' | 'ink';
+/** a halo round the record in its own colours (the owner's ask) */
+export type RecordGlow = 'off' | 'soft' | 'strong';
 export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink'];
+const pressesOf = (saved: unknown): Press[] => {
+  const some = Array.isArray(saved) ? PRESSES.filter((p) => saved.includes(p)) : [];
+  return some.length ? some : [...PRESSES];
+};
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
 /** the turntable's tonearm */
@@ -58,8 +64,12 @@ export interface Settings {
   albumOpens: AlbumOpens;
   perRow: number;
   labels: Labels;
-  press: Press;
+  /** one pressing for every record, or `random`: each album its own (lib/pressing.ts `pressOf`) */
+  press: Press | 'random';
+  /** the pressings `random` picks from, never none */
+  randomFrom: Press[];
   labelStyle: LabelStyle;
+  recordGlow: RecordGlow;
   arm: Arm;
   deck: Deck;
   /** the mode Spotify opens in */
@@ -143,8 +153,10 @@ export function loadSettings(): Settings {
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
     labels: saved.labels === 'hover' ? 'hover' : 'under',
-    press: PRESSES.includes(saved.press as Press) ? (saved.press as Press) : 'glass',
+    press: saved.press === 'random' || PRESSES.includes(saved.press as Press) ? (saved.press as Press | 'random') : 'glass',
+    randomFrom: pressesOf(saved.randomFrom),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
+    recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
     deck: saved.deck === 'wood' || saved.deck === 'black' || saved.deck === 'white' ? saved.deck : 'none',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
@@ -223,12 +235,27 @@ export function setLabels(labels: Labels): void {
   settings.labels = labels;
   save();
 }
-export function setPress(press: Press): void {
+export function setPress(press: Press | 'random'): void {
   settings.press = press;
+  save();
+}
+/** Ticks or unticks a pressing for `random`; the last one ticked stays. */
+export function flipRandom(press: Press): void {
+  const on = settings.randomFrom.includes(press);
+  if (on && settings.randomFrom.length === 1) return;
+  settings.randomFrom = PRESSES.filter((p) => (p === press ? !on : settings.randomFrom.includes(p)));
+  save();
+}
+export function setRandomFrom(presses: readonly Press[]): void {
+  settings.randomFrom = pressesOf(presses);
   save();
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setRecordGlow(recordGlow: RecordGlow): void {
+  settings.recordGlow = recordGlow;
   save();
 }
 export function setArm(arm: Arm): void {

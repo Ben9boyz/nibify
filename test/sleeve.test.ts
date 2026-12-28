@@ -362,7 +362,7 @@ describe("a record's page in its own colours", () => {
 describe("an artist's photo as the page scrolls", () => {
   let stop = () => {};
   afterEach(() => stop());
-  it("fades whether or not its picture could be read: the main view is marked as the artist's at once, and says how far it's scrolled", async () => {
+  it("fades whether or not its picture could be read: the main view is marked as the artist's at once, and the photo is told how far it's scrolled", async () => {
     document.body.innerHTML = '<div class="Root__main-view"><div class="under-main-view"></div><div class="scroller" style="overflow:auto"><div class="main-view-container"></div></div></div>';
     const spotify = createFakeSpotify({ start: '/search' });
     stop = startSleeve(spotify, { everyMs: 5 });
@@ -372,7 +372,7 @@ describe("an artist's photo as the page scrolls", () => {
     const scroller = document.querySelector<HTMLElement>('.scroller')!;
     scroller.scrollTop = 180;
     scroller.dispatchEvent(new Event('scroll'));
-    await waitFor(() => expect(main.style.getPropertyValue('--nib-scrolled')).toBe('0.5'));
+    await waitFor(() => expect(document.querySelector<HTMLElement>('.under-main-view')!.style.getPropertyValue('--nib-scrolled')).toBe('0.5'));
     spotify.navigate('/search');
     await waitFor(() => expect(main.dataset.nibOwn).toBeUndefined());
   });

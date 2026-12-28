@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
+  import Cover from './Cover.svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, openDiscography, warmDiscography } from '../lib/discography';
   import { addedWhen, clock } from '../lib/format';
@@ -257,7 +258,7 @@
                 <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   {@render number(song)}
                   <span class="tt">
-                    {#if song.coverUrl}<img src={song.coverUrl} alt="" loading="lazy" decoding="async" />{:else}<span class="ph" aria-hidden="true"></span>{/if}
+                    {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
                     <span class="t"><span class="nm">{@render link(song.uri, song.name)}</span><small class="a">{@render artistLinks(song.artists)}</small></span>
                   </span>
                   <span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>
@@ -761,7 +762,7 @@
     gap: 14px;
     min-width: 0;
   }
-  .tt img,
+  .tt :global(.cover),
   .tt .ph {
     flex: none;
     width: 42px;

@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Ported from nibify-old (src/renderer/src/parts/Vinyl.svelte), unchanged.
+  // Ported from nibify-old (src/renderer/src/parts/Vinyl.svelte); its pressings are drawn (lib/pressing.ts), and it can
+  // have a halo in its own colours (Settings → Record → Glow; `glow` off: never, as on the small ones to pick from).
   // The record, wherever one is drawn: the turntable's (the draft's vinyl()). A see-through record pressed in the
   // cover's colours (stained glass: the cover shows through the tint), its grooves, a sheen that stays put while the
   // record turns under it, the label with the name printed round it, and the spindle. A 45 (`size="45"`) is the same
@@ -11,7 +12,8 @@
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { coverPalette } from '../lib/coverColours'
   import type { DiscSize } from '../lib/discs'
-  import type { Press } from '../lib/settings.svelte'
+  import { isDrawn, pressOf, pressingPicture } from '../lib/pressing'
+  import { settings, type Press } from '../lib/settings.svelte'
 
   let {
     image = null,
@@ -23,8 +25,9 @@
     size = 'lp',
     blank = false,
     own = false,
-    press = 'glass',
+    press: asked = 'glass',
     labelStyle = 'ring',
+    glow = true,
   }: {
     image?: string | null
     /** a small copy of the cover to read its colours from (the cover itself when not given) */
@@ -40,8 +43,9 @@
     blank?: boolean
     /** nibify's own record: black, a brass label, no cover */
     own?: boolean
-    press?: Press
+    press?: Press | 'random'
     labelStyle?: 'ring' | 'art'
+    glow?: boolean
   } = $props()
 
   // the cover's colours, when the caller has none to give (the answer for an older cover is dropped)
@@ -59,6 +63,37 @@
   })
   const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && read.url === (thumb ?? image) ? read.pal : BLANK_RECORD)))
   const plain = $derived(blank || own)
+  // (random: each album its own, always the same)
+  const press = $derived<Press>(asked === 'random' ? pressOf(image ?? thumb ?? title, settings.randomFrom) : asked)
+  const halo = $derived(glow && !plain ? settings.recordGlow : 'off')
+
+  // ── the pressing's picture, sharp enough for the size it's shown at; the plain colours (below) until it's drawn ──
+  let el = $state<HTMLElement>()
+  let width = $state(0)
+  $effect(() => {
+    if (!el) return
+    // (in steps, so a window being resized doesn't draw it again and again)
+    const measure = () => (width = Math.ceil(((el?.offsetWidth ?? 0) * (globalThis.devicePixelRatio || 1)) / 200) * 200)
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const sized = new ResizeObserver(measure)
+    sized.observe(el)
+    return () => sized.disconnect()
+  })
+  let picture = $state<string | null>(null)
+  $effect(() => {
+    // (not in the blank record's colours while the cover is still being read)
+    const known = palette || read?.url === (thumb ?? image) || !(thumb ?? image)
+    if (plain || !isDrawn(press) || !width || !known) {
+      if (plain || !isDrawn(press)) picture = null
+      return
+    }
+    let current = true
+    void pressingPicture(press, colours, image ?? title, width).then((url) => current && (picture = url))
+    return () => {
+      current = false
+    }
+  })
 
   const text = $derived(label.toUpperCase())
   const fontSize = $derived(Math.min(9.4, 190 / Math.max(1, text.length) / 0.72).toFixed(2))
@@ -67,6 +102,7 @@
 
 <span
   class="vinyl"
+  bind:this={el}
   class:on={spinning}
   data-size={size}
   data-press={plain ? 'black' : press}
@@ -78,10 +114,11 @@
   aria-hidden="true"
 >
   <span class="shd"></span>
+  {#if halo !== 'off'}<span class="halo" data-halo={halo}></span>{/if}
   <span class="rec">
     <span class="turn">
       {#if !plain}<span class="art"><Cover src={image} {title} cors /></span>{/if}
-      <span class="tint"></span>
+      <span class="tint" style:background={picture ? `url("${picture}") center / 100% 100%` : undefined}></span>
       <span class="grv"></span>
       <span class="lbl">
         {#if !plain}<span class="lart"><Cover src={image} {title} cors /></span>{/if}
@@ -175,7 +212,9 @@
     color: transparent;
   }
   .art {
-    opacity: 0.62;
+    /* (stained glass: the cover through it, a little richer than on paper) */
+    opacity: 0.78;
+    filter: saturate(1.25) contrast(1.06);
   }
   .tint {
     position: absolute;
@@ -186,7 +225,25 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: repeating-radial-gradient(circle closest-side, transparent 0 3px, rgba(0, 0, 0, 0.16) 3px 3.7px);
+    /* (the smooth gaps between songs, a hair of light on each one's edge, and the grooves) */
+    background:
+      radial-gradient(
+        circle closest-side,
+        transparent 66.4%,
+        rgba(0, 0, 0, 0.22) 66.8% 67.3%,
+        rgba(255, 255, 255, 0.12) 67.6%,
+        transparent 68% 74.9%,
+        rgba(0, 0, 0, 0.22) 75.3% 75.8%,
+        rgba(255, 255, 255, 0.12) 76.1%,
+        transparent 76.5% 81.9%,
+        rgba(0, 0, 0, 0.22) 82.3% 82.8%,
+        rgba(255, 255, 255, 0.12) 83.1%,
+        transparent 83.5% 90.4%,
+        rgba(0, 0, 0, 0.22) 90.8% 91.3%,
+        rgba(255, 255, 255, 0.12) 91.6%,
+        transparent 92%
+      ),
+      repeating-radial-gradient(circle closest-side, transparent 0 1.6px, rgba(0, 0, 0, 0.13) 2.1px 2.5px, rgba(255, 255, 255, 0.035) 2.9px, transparent 3.3px);
     -webkit-mask: radial-gradient(circle closest-side, transparent 0 calc(112% - 2 * var(--lbl)), #000 calc(113% - 2 * var(--lbl)) 97%, transparent 98%);
     mask: radial-gradient(circle closest-side, transparent 0 calc(112% - 2 * var(--lbl)), #000 calc(113% - 2 * var(--lbl)) 97%, transparent 98%);
   }
@@ -223,13 +280,22 @@
     inset: 0;
     border-radius: 50%;
     pointer-events: none;
+    /* the bow tie of light grooves throw: a narrow bright blade in a wide soft one, and its fainter twin across */
     background: conic-gradient(
-      from var(--sh, -30deg),
+      from calc(var(--sh, -30deg) - 14deg),
       transparent 0deg,
-      rgba(255, 255, 255, 0.22) 22deg,
-      transparent 46deg 180deg,
-      rgba(255, 255, 255, 0.13) 202deg,
-      transparent 226deg
+      rgba(255, 255, 255, 0.05) 14deg,
+      rgba(255, 255, 255, 0.16) 29deg,
+      rgba(255, 255, 255, 0.36) 36deg,
+      rgba(255, 255, 255, 0.16) 43deg,
+      rgba(255, 255, 255, 0.05) 58deg,
+      transparent 74deg 184deg,
+      rgba(255, 255, 255, 0.04) 196deg,
+      rgba(255, 255, 255, 0.12) 209deg,
+      rgba(255, 255, 255, 0.24) 215deg,
+      rgba(255, 255, 255, 0.12) 221deg,
+      rgba(255, 255, 255, 0.04) 236deg,
+      transparent 250deg
     );
     -webkit-mask: radial-gradient(circle closest-side, transparent 0 56%, #000 58% 99%, transparent 100%);
     mask: radial-gradient(circle closest-side, transparent 0 56%, #000 58% 99%, transparent 100%);
@@ -259,11 +325,14 @@
     display: none;
   }
   .vinyl[data-press='glass'] .tint {
+    /* clear over the cover, the dye gathering toward the edge, a lit rim where the glass ends */
     background: radial-gradient(
       circle closest-side,
-      color-mix(in srgb, var(--v1) 50%, transparent) 0 50%,
-      color-mix(in srgb, var(--v0) 42%, transparent) 82%,
-      color-mix(in srgb, var(--v1) 58%, transparent) 99%
+      color-mix(in srgb, var(--v1) 34%, transparent) 0 55%,
+      color-mix(in srgb, var(--v0) 26%, transparent) 78%,
+      color-mix(in srgb, var(--v0) 58%, transparent) 95%,
+      color-mix(in srgb, var(--v2) 55%, transparent) 98%,
+      color-mix(in srgb, var(--v1) 70%, transparent) 99.6%
     );
   }
   .vinyl:not([data-press='glass']) .art {
@@ -275,48 +344,80 @@
   .vinyl[data-press='solid'] .tint {
     background: radial-gradient(circle closest-side, var(--v1) 0 45%, var(--v0) 80%, var(--v1) 99%);
   }
-  .vinyl[data-press='marble'] .tint {
-    background:
-      radial-gradient(circle closest-side, transparent 40%, color-mix(in srgb, var(--v0) 40%, transparent)),
-      conic-gradient(from 40deg, var(--v0), var(--v1) 18%, var(--v2) 27%, var(--v1) 38%, var(--v0) 55%, var(--v2) 64%, var(--v1) 80%, var(--v0));
-  }
   .vinyl[data-press='black'] .tint {
-    background: radial-gradient(circle closest-side, #1b1816 0 60%, #100e0d 99%);
+    background: radial-gradient(circle closest-side, #211e1c 0 57%, #171513 59%, #0f0d0c 97%, #26221f 99.4%);
   }
   .vinyl[data-press='black'] .grv {
-    background: repeating-radial-gradient(circle closest-side, transparent 0 3px, rgba(255, 255, 255, 0.05) 3px 3.7px);
+    background:
+      radial-gradient(circle closest-side, transparent 66.4%, rgba(0, 0, 0, 0.6) 66.8% 67.3%, rgba(255, 255, 255, 0.13) 67.6%, transparent 68% 74.9%, rgba(0, 0, 0, 0.6) 75.3% 75.8%, rgba(255, 255, 255, 0.13) 76.1%, transparent 76.5% 81.9%, rgba(0, 0, 0, 0.6) 82.3% 82.8%, rgba(255, 255, 255, 0.13) 83.1%, transparent 83.5% 90.4%, rgba(0, 0, 0, 0.6) 90.8% 91.3%, rgba(255, 255, 255, 0.13) 91.6%, transparent 92%),
+      repeating-radial-gradient(circle closest-side, transparent 0 1.4px, rgba(255, 255, 255, 0.075) 2px 2.4px, transparent 3.1px);
   }
   .vinyl[data-press='translucent'] .tint {
     background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v1) 15%, transparent), color-mix(in srgb, var(--v1) 25%, transparent) 99%);
   }
-  .vinyl[data-press='splatter'] .tint {
-    background:
-      radial-gradient(circle closest-side, transparent 40%, color-mix(in srgb, var(--v0) 30%, transparent) 42%, transparent 44%),
-      radial-gradient(circle closest-side, transparent 55%, color-mix(in srgb, var(--v0) 25%, transparent) 57%, transparent 59%),
-      radial-gradient(circle closest-side, transparent 65%, color-mix(in srgb, var(--v2) 20%, transparent) 67%, transparent 69%),
-      conic-gradient(from 40deg, var(--v0), var(--v1) 18%, var(--v0) 38%, var(--v1) 55%, var(--v0) 75%, var(--v1));
+  /* (the rest until they're drawn, or where they can't be: their colours, plain) */
+  .vinyl:is([data-press='marble'], [data-press='splatter'], [data-press='swirl']) .tint {
+    background: radial-gradient(circle closest-side, var(--v1) 0 50%, var(--v0) 99%);
   }
   .vinyl[data-press='halo'] .tint {
-    /* white/opaque ring around center (like a 45 RPM single label) */
-    background: radial-gradient(circle closest-side, transparent 0 25%, color-mix(in srgb, var(--v2) 35%, transparent) 30%, color-mix(in srgb, var(--v1) 18%, transparent) 65%, transparent 99%);
+    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v2) 60%, var(--v1)) 0 68%, var(--v0) 78%);
   }
-  .vinyl[data-press='swirl'] .tint {
-    /* spiral swirl pattern */
-    background: conic-gradient(from 0deg, var(--v0) 0deg, var(--v1) 30deg, var(--v2) 60deg, var(--v0) 90deg, var(--v1) 120deg, var(--v2) 150deg, var(--v0) 180deg, var(--v1) 210deg, var(--v2) 240deg, var(--v0) 270deg, var(--v1) 300deg, var(--v2) 330deg, var(--v0));
+  .vinyl:is([data-press='glow'], [data-press='ink']) .tint {
+    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v2) 75%, white) 0 55%, color-mix(in srgb, var(--v2) 60%, var(--v1)) 99%);
   }
-  .vinyl[data-press='glow'] .tint {
-    /* inner glow effect */
-    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v2) 60%, transparent) 0 30%, color-mix(in srgb, var(--v1) 40%, transparent) 40%, color-mix(in srgb, var(--v0) 15%, transparent) 70%, transparent 99%);
+  /* (light from within: glow in the dark needs little of the grooves' shade) */
+  .vinyl[data-press='glow'] .grv {
+    opacity: 0.6;
   }
-  .vinyl[data-press='ink'] .tint {
-    /* ink-like stamped design */
-    background:
-      radial-gradient(circle closest-side, var(--v0) 0 15%, transparent 16%, transparent 18%, var(--v0) 19%, transparent 21%, transparent 23%, var(--v0) 24%, transparent 26%, transparent 28%, var(--v0) 29%, transparent 31%, transparent 33%, var(--v0) 34%, transparent 36%, transparent 38%, var(--v0) 39%, transparent 41%, transparent 43%, var(--v0) 44%, transparent 46%, transparent 48%, var(--v0) 49%, transparent 51%, transparent 53%, var(--v0) 54%, transparent 56%, transparent 58%, var(--v0) 59%, transparent 61%, transparent 63%, var(--v0) 64%, transparent 66%, transparent 68%, var(--v0) 69%, transparent 71%, transparent 73%, var(--v0) 74%, transparent 76%, transparent 78%, var(--v0) 79%, transparent 81%, transparent 83%, var(--v0) 84%, transparent 86%, transparent 88%, var(--v0) 89%, transparent 91%, transparent 93%, var(--v0) 94%, transparent 96%, transparent 98%, var(--v0) 100%),
-      conic-gradient(from 45deg, transparent 0deg, var(--v1) 15deg, transparent 30deg, var(--v2) 45deg, transparent 60deg, var(--v1) 75deg, transparent 90deg, var(--v2) 105deg, transparent 120deg, var(--v1) 135deg, transparent 150deg, var(--v2) 165deg, transparent 180deg, var(--v1) 195deg, transparent 210deg, var(--v2) 225deg, transparent 240deg, var(--v1) 255deg, transparent 270deg, var(--v2) 285deg, transparent 300deg, var(--v1) 315deg, transparent 330deg, var(--v2) 345deg, transparent);
+  /* the halo: a thin light close round the record in its own colours, gone almost at once; it breathes while it plays */
+  .halo {
+    --reach: 8%;
+    --edge: 85.6%;
+    --much: 0.6;
+    position: absolute;
+    inset: calc(-1 * var(--reach));
+    border-radius: 50%;
+    pointer-events: none;
+    /* (lighter than the record's main colour, which a dark room is already full of; the colour itself on a light one) */
+    --lit: 60%;
+    --hc: color-mix(in srgb, var(--v2) var(--lit), var(--v1));
+    background: conic-gradient(from 20deg, var(--hc), color-mix(in srgb, var(--hc) 70%, var(--v2)) 22%, var(--hc) 45%, color-mix(in srgb, var(--hc) 72%, var(--v1)) 68%, var(--hc));
+    -webkit-mask: var(--fade);
+    mask: var(--fade);
+    --fade: radial-gradient(
+      circle closest-side,
+      transparent calc(var(--edge) - 1%),
+      #000 var(--edge),
+      rgba(0, 0, 0, 0.5) calc(var(--edge) + (100% - var(--edge)) * 0.12),
+      rgba(0, 0, 0, 0.24) calc(var(--edge) + (100% - var(--edge)) * 0.32),
+      rgba(0, 0, 0, 0.08) calc(var(--edge) + (100% - var(--edge)) * 0.6),
+      transparent 100%
+    );
+    opacity: var(--much);
+  }
+  :global(:root[data-ground='light']) .halo {
+    --lit: 0%;
+  }
+  .halo[data-halo='strong'] {
+    --reach: 11%;
+    --edge: 81.2%;
+    --much: 0.85;
+  }
+  .on .halo {
+    animation: breathe 5s ease-in-out infinite alternate;
+  }
+  @keyframes breathe {
+    from {
+      opacity: calc(var(--much) * 0.72);
+    }
+    to {
+      opacity: var(--much);
+    }
   }
   /* reduced motion: the record stands still */
   @media (prefers-reduced-motion: reduce) {
-    .turn {
+    .turn,
+    .on .halo {
       animation: none;
     }
   }

@@ -20,6 +20,8 @@ import { refreshMarks } from './marks';
 const PAGES = /^\/(album|playlist|artist|user|track|show|episode)\//;
 
 /** pages in their own picture's colours and blur, in the sleeve or not */
+/** a page's picture across the top, as nibify.css fades it */
+const HEADER_PICTURES = ".under-main-view, [data-testid='background-image'], .main-entityHeader-background, .main-entityHeader-backgroundImage";
 const OWN_ROOM = /^\/(album|playlist|artist)\//;
 
 /** an artist page's header: the wide photo behind the name (a picture set as the element's background) */
@@ -135,19 +137,19 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
      // (its blurred cover marked on the main view at once, for the top bar over it: marks.ts)
     refreshMarks();
   });
-  // how far the page is scrolled, 0 at the top to 1 a header's height down (--nib-scrolled, on the main view): an
+  // how far the page is scrolled, 0 at the top to 1 a header's height down (--nib-scrolled, on the header's picture alone: on
+  // the main view, every song in it was styled again at every step of a scroll): an
   // artist's photo, which Spotify keeps still under the page, fades away as the songs come up over it (nibify.css)
   let frame = 0;
   const onScroll = (e: Event) => {
     const t = e.target as HTMLElement;
     const main = t instanceof Element ? t.closest('.Root__main-view') : null;
-    if (!main || frame) return;
+    if (!main?.hasAttribute('data-nib-own') || frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      // (in twentieths, and only when it changes: each change has the browser look at the whole page's style again,
-      // which a slow computer feels on every frame of a scroll; past the header it no longer changes at all)
+      // (in twentieths, and only when it changes)
       const v = String(Math.round(Math.min(1, t.scrollTop / 360) * 20) / 20);
-      if ((main as HTMLElement).style.getPropertyValue('--nib-scrolled') !== v) (main as HTMLElement).style.setProperty('--nib-scrolled', v);
+      for (const el of main.querySelectorAll<HTMLElement>(HEADER_PICTURES)) if (el.style.getPropertyValue('--nib-scrolled') !== v) el.style.setProperty('--nib-scrolled', v);
     });
   };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });

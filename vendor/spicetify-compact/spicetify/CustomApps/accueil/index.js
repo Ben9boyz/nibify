@@ -1077,6 +1077,26 @@ function NibifyMenuHost() {
     at && withMenu(at.uri, h("span", { key: at.n, ref: spot, style: { position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" } })));
 }
 
+// nibify: a cover loads the smallest of Spotify's copies that's sharp at the size it's shown (an album's, an artist's
+// and a mosaic's sizes are in their address), not the 640px one for every tile; one that fails falls back to the whole
+// picture. As src/lib/imageUrl.ts coverSizes: keep the two alike.
+function nibSizes(url) {
+  const album = /^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)(?:b273|1e02|4851)([0-9a-f]+)$/i.exec(url || "");
+  if (album) return `${album[1]}4851${album[2]} 64w, ${album[1]}1e02${album[2]} 300w, ${album[1]}b273${album[2]} 640w`;
+  const artist = /^(https:\/\/i\.scdn\.co\/image\/ab6761610000)(?:e5eb|5174|f178)([0-9a-f]+)$/i.exec(url || "");
+  if (artist) return `${artist[1]}f178${artist[2]} 160w, ${artist[1]}5174${artist[2]} 320w, ${artist[1]}e5eb${artist[2]} 640w`;
+  const mosaic = /^https:\/\/mosaic\.scdn\.co\/(?:60|300|640)\/([0-9a-f]+)$/i.exec(url || "");
+  if (mosaic) return [60, 300, 640].map((w) => `https://mosaic.scdn.co/${w}/${mosaic[1]} ${w}w`).join(", ");
+  return null;
+}
+function nibCover(url) {
+  const https = String(url).replace(/^spotify:image:/, "https://i.scdn.co/image/").replace(/^spotify:mosaic:(.*)$/, (_, ids) => "https://mosaic.scdn.co/640/" + ids.split(":").join(""));
+  const sizes = nibSizes(https);
+  if (!sizes) return { src: url, loading: "lazy", decoding: "async" };
+  // (loading first: "auto" sizes need it)
+  return { loading: "lazy", decoding: "async", sizes: "auto, 300px", srcSet: sizes, src: https, onError: (e) => { const i = e.currentTarget; if (i.srcset) { i.removeAttribute("srcset"); i.removeAttribute("sizes"); } } };
+}
+
 function Card({ card }) {
   // nibify: the card says which album it is (data-uri: Nibify tilts it and marks the playing one, #8), and can be
   // reached and opened from the keyboard.
@@ -1084,7 +1104,7 @@ function Card({ card }) {
   return withMenu(card.uri, h("div", { className: "acc-card", onClick: open, title: card.name, "data-uri": card.uri, tabIndex: 0,
       onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } } },
     h("div", { className: "acc-cover" + (card.round ? " is-round" : "") },
-      card.img ? h("img", { src: card.img, loading: "lazy", alt: "", draggable: false }) : h("div", { className: "acc-ph" }),
+      card.img ? h("img", { ...nibCover(card.img), alt: "", draggable: false }) : h("div", { className: "acc-ph" }),
       h("button", { className: "acc-play", "aria-label": tr("Lire ") + card.name, onClick: (e) => { e.stopPropagation(); play(card.uri); } }, h(PlayIcon))),
     h("div", { className: "acc-name" }, card.name),
     card.sub && h("div", { className: "acc-sub" }, card.sub)));
@@ -1424,7 +1444,7 @@ function Tile({ card, showOwner }) {
   return withMenu(card.uri, h("div", { className: "acc-tile" + (over ? " is-drop" : ""), onClick: open, title: tip, "data-uri": card.uri, tabIndex: 0,
       onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }, ...(card.group === "self" ? drop : {}) },
     h("div", { className: "acc-tile-img" },
-      card.img ? h("img", { src: card.img, loading: "lazy", alt: "", draggable: false }) : null,
+      card.img ? h("img", { ...nibCover(card.img), alt: "", draggable: false }) : null,
       card.n > 0 && readSettings().showPlays && h("span", { className: "acc-tile-n" }, card.n),
       h("button", { className: "acc-tile-play", "aria-label": tr("Lire ") + card.name, onClick: (e) => { e.stopPropagation(); play(card.uri); } }, h(PlayIcon))),
     h("div", { className: "acc-tile-name" }, card.name)));
@@ -2004,7 +2024,7 @@ function LaterCard({ item }) {
   const remove = (e) => { e.stopPropagation(); window.AccueilCore?.removeLater?.([item.uri]); };
   return withMenu(item.uri, h("div", { className: "acc-card" + (item.played ? " is-played" : ""), onClick: () => openUri(item.uri), title: item.name },
     h("div", { className: "acc-cover" + (item.round ? " is-round" : "") },
-      item.img ? h("img", { src: item.img, loading: "lazy", alt: "", draggable: false }) : h("div", { className: "acc-ph" }),
+      item.img ? h("img", { ...nibCover(item.img), alt: "", draggable: false }) : h("div", { className: "acc-ph" }),
       item.played && h("span", { className: "acc-badge" }, tr("Écouté")),
       h("button", { className: "acc-remove", title: tr("Retirer de « Plus tard »"), onClick: remove }, "×"),
       h("button", { className: "acc-play", "aria-label": tr("Lire ") + item.name, onClick: (e) => { e.stopPropagation(); play(item.uri); } }, h(PlayIcon))),

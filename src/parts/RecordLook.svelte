@@ -4,8 +4,9 @@
   record and turntable changes as you pick.
 -->
 <script lang="ts">
-  import { setArm, setDeck, setLabelStyle, setPress, setTiltMode, setSleeveFront, settings, type Arm, type Deck, type LabelStyle, type Press, type TiltMode } from '../lib/settings.svelte';
+  import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSleeveFront, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
+  import RandomFrom from './RandomFrom.svelte';
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
@@ -24,9 +25,15 @@
     ['glow', 'Glow'],
     ['ink', 'Ink'],
   ] as const;
+  const WITH_RANDOM = [...PRESSINGS, ['random', 'Random']] as const;
   const LABEL_STYLES = [
     ['ring', 'Name round it'],
     ['art', 'Artwork'],
+  ] as const;
+  const GLOWS = [
+    ['off', 'Off'],
+    ['soft', 'Soft'],
+    ['strong', 'Strong'],
   ] as const;
   const ARMS = [
     ['brass', 'Brass'],
@@ -49,13 +56,19 @@
   ] as const;
 </script>
 
+{#snippet disc(v: Press)}<span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} glow={false} /></span>{/snippet}
+
 <section>
   <h4>The record</h4>
-  <Chips label="Pressing" options={PRESSINGS} value={settings.press} onpick={(v: Press) => setPress(v)} hint="Each takes the album’s colours, except Black.">
-    {#snippet before(v: Press)}
-      <span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} /></span>
+  <Chips label="Pressing" options={WITH_RANDOM} value={settings.press} onpick={(v: Press | 'random') => setPress(v)} hint={settings.press === 'random' ? 'Each album gets its own pressing, and keeps it.' : 'In the album’s colours, except Black. No two albums’ records are alike.'}>
+    {#snippet before(v: Press | 'random')}
+      {#if v === 'random'}
+        <span class="disc dice" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M3 17h3.2c1.6 0 3-.8 3.9-2.1l3.8-5.8C14.8 7.8 16.2 7 17.8 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5" /></svg></span>
+      {:else}{@render disc(v)}{/if}
     {/snippet}
   </Chips>
+  {#if settings.press === 'random'}<RandomFrom options={PRESSINGS} {disc} />{/if}
+  <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} hint={settings.recordGlow === 'off' ? 'No light round the record.' : 'A thin light round the record in its own colours, breathing slowly while it plays.'} />
   <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
   <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveFront ? 'front' as const : 'back' as const} onpick={(v) => setSleeveFront(v === 'front')} />
 </section>
@@ -72,5 +85,21 @@
     display: block;
     width: 52px;
     flex: none;
+  }
+  .dice {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border: 1.5px dashed var(--nib-muted);
+    border-radius: 50%;
+    box-sizing: border-box;
+  }
+  .dice svg {
+    width: 46%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 </style>

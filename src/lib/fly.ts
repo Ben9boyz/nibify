@@ -178,7 +178,8 @@ export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element
   if (!page) return;
   // its own room (colours and blurred cover) read now, while it turns over, so its page shows in them at once
   const pic = from && (from.matches('img') ? (from as HTMLImageElement) : from.querySelector('img'));
-  const image = pic?.currentSrc || pic?.getAttribute('src');
+  // (the whole picture's address, not the small copy showing: the page asks for its room by it)
+  const image = pic?.srcset ? pic.src : pic?.currentSrc || pic?.getAttribute('src');
   if (image && /^spotify:(album|playlist):/.test(uri)) void warmPage(uri, image);
   const kind: 'cover' | 'name' = from && (from.matches(`img, ${SLOT}`) || from.querySelector('img')) ? 'cover' : 'name';
   if (!from || reduced() || boxOf(from).width === 0 || (kind === 'name' && uri.startsWith('spotify:artist:'))) return spotify.navigate(page);

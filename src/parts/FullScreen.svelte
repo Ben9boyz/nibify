@@ -22,6 +22,7 @@
   import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Cover from './Cover.svelte';
+  import { coverColours } from '../lib/coverColours';
   import Icon from './Icon.svelte';
   import Deck from './Deck.svelte';
   import Words from './Words.svelte';
@@ -150,6 +151,18 @@
     if (looking) looking = false;
     else onclose();
   };
+
+  // the cover, blurred, glowing behind the deck; the last song's stays until the new one is ready
+  let glow = $state<string | null>(null);
+  $effect(() => {
+    const url = track?.coverUrl;
+    if (!url) return void (glow = null);
+    let current = true;
+    void coverColours(url).then((look) => current && (glow = look?.blur ?? null));
+    return () => {
+      current = false;
+    };
+  });
 </script>
 
 <!-- (the room itself is what a click closes; every part of it has its own keys, and Esc closes from anywhere) -->
@@ -158,7 +171,7 @@
     pointer = { x: e.clientX, y: e.clientY };
     wake();
   }} onpointerleave={() => (pointer = null)}>
-  {#if track?.coverUrl}<div class="glow" style:background-image="url('{track.coverUrl}')" aria-hidden="true"></div>{/if}
+  {#if glow}<div class="glow" style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -295,8 +308,10 @@
     height: 120%;
     background-size: cover;
     background-position: center;
-    filter: blur(90px) saturate(1.3);
-    opacity: 0.28;
+    /* (the picture is blurred already, once, small: a live blur this wide was the dearest thing in the window) */
+    -webkit-mask-image: radial-gradient(closest-side, var(--nib-ink) 35%, transparent);
+    mask-image: radial-gradient(closest-side, var(--nib-ink) 35%, transparent);
+    opacity: 0.34;
     pointer-events: none;
     transition: background-image 1s;
   }

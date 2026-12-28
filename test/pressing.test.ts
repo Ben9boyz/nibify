@@ -3,7 +3,8 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
-import { loadSettings, setLabelStyle, setPress } from '../src/lib/settings.svelte';
+import { isDrawn, painter, paintRows, pressOf, type Drawn } from '../src/lib/pressing';
+import { loadSettings, PRESSES, setLabelStyle, setPress, setRandomFrom, setRecordGlow } from '../src/lib/settings.svelte';
 import BarRecord from '../src/parts/BarRecord.svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
@@ -21,6 +22,8 @@ function playing() {
 beforeEach(() => {
   localStorage.clear();
   setPress('glass');
+  setRandomFrom(PRESSES);
+  setRecordGlow('off');
   setLabelStyle('ring');
   localStorage.clear();
 });
@@ -40,10 +43,10 @@ describe('the record pressing', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
     const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
-    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink'];
+    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink', 'Random'];
     expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);
     // each chip carries its own pressing, so you see it before choosing it
-    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink']);
+    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink', undefined]);
     expect(pressing.getByRole('radio', { name: 'Stained glass' }).getAttribute('aria-checked')).toBe('true');
 
     await fireEvent.click(pressing.getByRole('radio', { name: 'Marbled' }));
@@ -92,5 +95,74 @@ describe('the record pressing', () => {
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Now playing' }).querySelector('.tt .vinyl')).toBeTruthy());
     expect(screen.getByRole('dialog', { name: 'Now playing' }).querySelector('.tt .vinyl')!.getAttribute('data-press')).toBe('black');
     stop();
+  });
+
+  it('Random gives each album a pressing of its own, from the ticked ones, the last of which stays', async () => {
+    render(SettingsButton, { spotify: playing() });
+    await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
+    expect(screen.queryByRole('group', { name: 'Random picks from' })).toBeNull();
+    await fireEvent.click(screen.getByRole('radio', { name: 'Random' }));
+    const from = within(screen.getByRole('group', { name: 'Random picks from' }));
+    expect(from.getAllByRole('checkbox', { checked: true })).toHaveLength(PRESSES.length);
+    for (const box of from.getAllByRole('checkbox').slice(1)) await fireEvent.click(box);
+    await fireEvent.click(from.getByRole('checkbox', { name: 'Stained glass' }));
+    expect(loadSettings()).toMatchObject({ press: 'random', randomFrom: ['glass'] });
+    await fireEvent.click(from.getByRole('checkbox', { name: 'Ink' }));
+    expect(loadSettings().randomFrom).toEqual(['glass', 'ink']);
+    await fireEvent.click(from.getByRole('button', { name: 'Tick all' }));
+    expect(loadSettings().randomFrom).toEqual(PRESSES);
+  });
+
+  it('Random: the record wears one of the ticked', () => {
+    setRandomFrom(['swirl']);
+    setPress('random');
+    render(BarRecord, { spotify: playing() });
+    expect(document.querySelector('.vinyl')!.getAttribute('data-press')).toBe('swirl');
+  });
+
+  it('a broken list to pick from is all of them', () => {
+    localStorage.setItem('nibify:settings', JSON.stringify({ press: 'random', randomFrom: ['tin'] }));
+    expect(loadSettings()).toMatchObject({ press: 'random', randomFrom: PRESSES });
+  });
+
+  it('glows only when asked, never without a record on', () => {
+    render(BarRecord, { spotify: playing() });
+    expect(document.querySelector('.halo')).toBeNull();
+    setRecordGlow('soft');
+    flushSync();
+    expect(document.querySelector('.halo')!.getAttribute('data-halo')).toBe('soft');
+    expect(loadSettings().recordGlow).toBe('soft');
+  });
+});
+
+describe('which pressing an album gets', () => {
+  const covers = Array.from({ length: 400 }, (_, i) => `https://i.scdn.co/image/ab67616d0000b273${i.toString(16).padStart(24, '0')}`);
+
+  it('is the same every time, whichever size of its cover is asked for', () => {
+    for (const c of covers.slice(0, 50)) expect(pressOf(c.replace('b273', '1e02'), PRESSES)).toBe(pressOf(c, PRESSES));
+  });
+
+  it('uses them all about as often, and unticking one moves only its own albums', () => {
+    const before = covers.map((c) => pressOf(c, PRESSES));
+    for (const p of PRESSES) expect(before.filter((b) => b === p).length).toBeGreaterThan(15);
+    const without = PRESSES.filter((p) => p !== 'ink');
+    covers.forEach((c, i) => before[i] !== 'ink' && expect(pressOf(c, without)).toBe(before[i]));
+  });
+});
+
+describe('a pressing drawn', () => {
+  const COLOURS = ['#1d2350', '#2f7fc4', '#b9d0ff'] as [string, string, string];
+  const draw = (press: Drawn, seed: number) => {
+    const data = new Uint8ClampedArray(48 * 48 * 4);
+    paintRows(data, 48, painter(press, COLOURS, seed), 0, 48);
+    return data;
+  };
+  it.each(PRESSES.filter(isDrawn))('%s: the same for an album, another for the next, the label left empty', (press) => {
+    const one = draw(press, 7);
+    expect(draw(press, 7)).toEqual(one);
+    expect(draw(press, 8)).not.toEqual(one);
+    expect(one[(24 * 48 + 24) * 4 + 3]).toBe(0);
+    expect(one[(24 * 48 + 4) * 4 + 3]).toBeGreaterThan(60);
   });
 });
