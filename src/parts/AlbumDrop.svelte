@@ -8,6 +8,7 @@
   button to the one playing. Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
+  import { doubles } from '../lib/doubles';
   import { onDestroy, tick } from 'svelte';
   import Cover from './Cover.svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
@@ -131,9 +132,14 @@
   const canFind = $derived(isList && (album?.songs.length ?? 0) > FINDS);
   let find = $state('');
   const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  // ── the songs in there more than once: the line under the name says so, and pressed it shows only them ──
+  const twice = $derived(isList && album ? doubles(album.songs) : null);
+  let onlyTwice = $state(false);
+  /** (a search comes before it) */
+  const showsTwice = $derived(onlyTwice && !find.trim());
   const found = $derived.by(() => {
     const words = plain(find).split(/\s+/).filter(Boolean);
-    if (!words.length || !album) return null;
+    if (!words.length || !album) return onlyTwice && twice?.count ? twice.songs : null;
     return album.songs.filter((s) => {
       const text = plain(`${s.name} ${s.artists.map((a) => a.name).join(' ')} ${s.album.name}`);
       return words.every((w) => text.includes(w));
@@ -313,6 +319,7 @@
   const NEAR = 600;
   async function toPlaying(): Promise<void> {
     find = '';
+    onlyTwice = false;
     await tick();
     const at = listed.findIndex((s) => s.uri === playingSong);
     const list = rows?.parentElement;
@@ -385,7 +392,7 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}</p>
+      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
     {/if}
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
@@ -594,6 +601,29 @@
     color: var(--nib-muted);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
+  }
+  .twice {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 3px;
+  }
+  .twice:is(:hover, [aria-pressed='true']) {
+    color: var(--nib-ink);
+    text-decoration-color: currentColor;
+  }
+  .twice[aria-pressed='true'] {
+    font-weight: 700;
+  }
+  .twice:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 3px;
+    border-radius: 3px;
   }
   /* the name opens the record's own page */
   .title {
