@@ -1,9 +1,13 @@
 // How often you played each song, from the 2D view's play log: compact's accueil-core notes every play on this
 // computer (IndexedDB accueil-stats, store plays: { u: song uri, s: skipped (under 30 s) }) and says so with the
-// window event accueil:stats. Skips don't count, as on compact's Stats page. Read once, again after each new play.
+// window event accueil:stats. Skips don't count, as on compact's Stats page. Read once; a new play is added to what was
+// read, since an imported history is a hundred thousand plays and more.
 
 export type PlayCounts = ReadonlyMap<string, number>;
 type Source = () => Promise<{ u?: string; s?: boolean }[]>;
+
+/** plays read in one go: a few milliseconds of work, so Spotify can draw in between */
+const LOT = 3000;
 
 const fromLog: Source = () =>
   new Promise((resolve) => {
@@ -14,10 +18,20 @@ const fromLog: Source = () =>
     req.onerror = () => resolve([]);
     req.onsuccess = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains('plays')) return (db.close(), resolve([]));
-      const all = db.transaction('plays', 'readonly').objectStore('plays').getAll();
-      all.onsuccess = () => (db.close(), resolve(all.result));
-      all.onerror = () => (db.close(), resolve([]));
+      const read: { u?: string; s?: boolean }[] = [];
+      const done = (r: typeof read) => (db.close(), resolve(r));
+      if (!db.objectStoreNames.contains('plays')) return done([]);
+      const store = db.transaction('plays', 'readonly').objectStore('plays');
+      const next = (after?: IDBValidKey) => {
+        const lot = store.getAll(after === undefined ? null : IDBKeyRange.lowerBound(after, true), LOT);
+        lot.onerror = () => done([]);
+        lot.onsuccess = () => {
+          for (const { u, s } of lot.result) read.push({ u, s });
+          if (lot.result.length < LOT) done(read);
+          else next(lot.result.at(-1).k);
+        };
+      };
+      next();
     };
   });
 
@@ -30,14 +44,19 @@ export function setPlaysSource(s: Source): void {
   counted = null;
 }
 
-export function countPlays(records: { u?: string; s?: boolean }[]): PlayCounts {
-  const n = new Map<string, number>();
+export function countPlays(records: { u?: string; s?: boolean }[], before?: PlayCounts): PlayCounts {
+  const n = new Map(before);
   for (const r of records) if (r.u && !r.s) n.set(r.u, (n.get(r.u) ?? 0) + 1);
   return n;
 }
 
 export function playCounts(): Promise<PlayCounts> {
-  return (counted ??= source().then(countPlays, () => new Map()));
+  return (counted ??= source().then((all) => countPlays(all), () => new Map()));
 }
 
-if (typeof window !== 'undefined') window.addEventListener('accueil:stats', () => (counted = null));
+// (the event brings the plays that came; none: an import, or some taken away, so all are read again)
+if (typeof window !== 'undefined')
+  window.addEventListener('accueil:stats', (e) => {
+    const came = (e as CustomEvent<{ u?: string; s?: boolean }[] | null>).detail;
+    counted = came?.length && counted ? counted.then((n) => countPlays(came, n)) : null;
+  });
