@@ -7,7 +7,7 @@
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 12;
+const REPORT_BUILD = 13;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
@@ -77,7 +77,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   const right = document.querySelector('.Root__right-sidebar');
   const spotifys = right ? [...right.children].filter((c) => c.id !== 'nibify-sidebar') : [];
   const head = [
-    `nibify whole report ${REPORT_BUILD} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
+    `nibify whole report ${REPORT_BUILD} · nibify ${__NIB_BUILD__} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
     `body ${document.body.className}`,
     `columns ${(() => {
       const top = document.querySelector('.Root__top-container');

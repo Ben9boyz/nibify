@@ -122,11 +122,13 @@ describe('pages and the room, in Lite mode', () => {
     stop();
     stop = () => {};
     setLite(false);
+    setAlbumOpens('drop');
     setCoverGlow(true);
   });
 
   it('opens a page from the 2D view filling its space, as Spotify does: no sleeve, no 2D view under it', () => {
     document.body.innerHTML = '<div class="Root__main-view"></div>';
+    setAlbumOpens('pull');
     setLite(true);
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startSleeve(spotify);

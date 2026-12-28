@@ -1,6 +1,6 @@
 // Ported from nibify-old (test/lock.test.ts) for #7, less niben's parts (reconcile, per-account keys), plus the
 // rules this computer holds the lock by (hold, step).
-import { seen, videoOf, DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
+import { seen, videoOf, DEFAULTS, MAX_LOCK_S, chipChoice, chipText, denyText, heldText, lockStatus, hold, isOn, lockKind, lockLeft, lockSeconds, msFrom, readLock, startedText, step, writeLock, type Lock } from '../src/lib/lock'
 
 const MIN = 60_000
 const store = () => {
@@ -267,3 +267,9 @@ describe('step: next and previous stay inside the record', () => {
     expect(step(songs, 'zz', 0, 'previous')).toEqual({ do: 'play', uri: 'a' })
   })
 })
+
+it('says how much of a lock is left, for the ring round the bar\'s lock', () => {
+  const lock = { from: 1000, endsAt: 2000, kind: 'time' as const, uri: null };
+  expect([lockLeft(lock, 1000), lockLeft(lock, 1750), lockLeft(lock, 3000)]).toEqual([1, 0.25, 0]);
+  expect(lockLeft({ ...lock, from: undefined }, 1500)).toBe(1); // (kept from before it was noted)
+});

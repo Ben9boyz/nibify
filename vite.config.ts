@@ -1,8 +1,19 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
+
+/** which nibify this is, for the reports: its commit and that commit's day */
+const build = () => {
+  try {
+    return execSync('git log -1 --format="%h, %cs"', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+};
 
 // The Nibify extension: one IIFE file that Spicetify loads on every page. Svelte parts are bundled in.
 export default defineConfig({
+  define: { __NIB_BUILD__: JSON.stringify(build()) },
   plugins: [svelte({ compilerOptions: { css: 'injected' } })],
   build: {
     outDir: 'dist/Extensions',

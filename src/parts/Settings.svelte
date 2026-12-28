@@ -27,7 +27,7 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { PER_ROW, setAlbumOpens, setFillView, setLabels, setLite, setPerRow, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setFillView, setLabels, setLite, setPerRow, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import LibraryTab from './LibraryTab.svelte';
@@ -136,6 +136,26 @@
     <Switch label="Lite mode" hint="For a slow computer: no blur, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
   </div>
 
+{#snippet perRow(label: string, of: 'playlists' | 'albums', n: number)}
+  <div class="field">
+    <span class="top"><span class="lbl">{label} per row</span><span class="val">{n || 'As many as fit'}</span></span>
+    <div class="range">
+      <button type="button" class="auto" aria-label="{label}: as many as fit" aria-pressed={n === 0} onclick={() => setPerRow(0, of)}>Auto</button>
+      <input
+        type="range"
+        aria-label="{label} per row"
+        min={PER_ROW.min}
+        max={PER_ROW.max}
+        step="1"
+        value={n || 10}
+        class:off={n === 0}
+        style:--done="{(((n || 10) - PER_ROW.min) / (PER_ROW.max - PER_ROW.min)) * 100}%"
+        oninput={(e) => setPerRow(Number(e.currentTarget.value), of)}
+      />
+    </div>
+  </div>
+{/snippet}
+
   {#snippet compact(key: keyof typeof TWOD_ITEMS)}
     {@const o = TWOD_ITEMS[key]}
     <Switch label={o.label} hint={o.hint ?? ''} on={!!twoD[key]} onflip={() => flip2D(key)} />
@@ -155,22 +175,10 @@
         {:else if side === '2d'}
           <section>
             <h4>Covers</h4>
-            <div class="field">
-              <span class="top"><span class="lbl">Covers to a row</span><span class="val">{settings.perRow ? settings.perRow : 'As many as fit'}</span></span>
-              <div class="range">
-                <button type="button" class="auto" aria-pressed={settings.perRow === 0} onclick={() => setPerRow(0)}>Auto</button>
-                <input
-                  type="range"
-                  aria-label="Covers per row"
-                  min={PER_ROW.min}
-                  max={PER_ROW.max}
-                  step="1"
-                  value={settings.perRow || 6}
-                  class:off={settings.perRow === 0}
-                  style:--done="{(((settings.perRow || 6) - PER_ROW.min) / (PER_ROW.max - PER_ROW.min)) * 100}%"
-                  oninput={(e) => setPerRow(Number(e.currentTarget.value))}
-                />
-              </div>
+            <div class="rows" class:linked={settings.rowsLinked}>
+              {@render perRow('Playlists', 'playlists', settings.perRow)}
+              {@render perRow('Albums', 'albums', settings.perRowAlbums)}
+              <button type="button" class="tie" aria-pressed={settings.rowsLinked} aria-label="Keep playlists and albums the same" title={settings.rowsLinked ? 'Kept the same. Press to set each on its own.' : 'Keep playlists and albums the same'} onclick={() => setRowsLinked(!settings.rowsLinked)}><Icon name="link" size={15} /></button>
             </div>
             <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
           </section>
@@ -395,6 +403,66 @@
     color: var(--nib-muted);
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
+  }
+  /* the two counts, and between them the link that keeps them the same: a line joins it to both while it does */
+  .rows {
+    position: relative;
+    display: grid;
+    gap: 20px;
+  }
+  .rows > :global(.field) {
+    margin-right: 52px;
+  }
+  .rows::after {
+    content: '';
+    position: absolute;
+    top: 62px;
+    right: 34px;
+    bottom: 32px;
+    width: 14px;
+    border: solid var(--nib-brass);
+    border-width: 1.5px 1.5px 1.5px 0;
+    border-radius: 0 10px 10px 0;
+    opacity: 0;
+    transform: scaleY(0.4);
+    transition:
+      opacity 0.2s,
+      transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+    pointer-events: none;
+  }
+  .rows.linked::after {
+    opacity: 1;
+    transform: none;
+  }
+  .tie {
+    position: absolute;
+    z-index: 1;
+    top: calc(50% + 12px);
+    right: 17px;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    margin-top: -17px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--nib-raised);
+    box-shadow: inset 0 0 0 1px var(--nib-line);
+    color: var(--nib-muted);
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+  }
+  .tie:hover {
+    color: var(--nib-ink);
+  }
+  .tie[aria-pressed='true'] {
+    background: var(--nib-brass);
+    color: var(--nib-on-brass);
+  }
+  .tie:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
   }
   .range {
     display: flex;

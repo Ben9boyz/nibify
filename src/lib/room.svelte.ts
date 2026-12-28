@@ -221,6 +221,32 @@ export function roomReport(): Record<string, unknown> {
   };
 }
 
+/** how long the last record's room takes to fade off the new one's */
+const FADE_MS = 640;
+/** songs skipped through fast: no more than this many rooms on their way off at once */
+const FADING = 3;
+
+/** The room as it's painted now, laid over itself to fade away: called just before the colours change, so the new ones
+ *  come up under it. Painted once and only made see-through, which the graphics card does by itself. A room still on its
+ *  way off stays on top of the next, so skipping through songs never jumps. */
+function fadeFrom(): void {
+  const root = document.documentElement;
+  if (document.hidden || root.classList.contains('nib-lite')) return;
+  const host = document.querySelector('#nibify-full:not(.nib-leaving) > .full') ?? document.querySelector('.Root__top-container');
+  const painted = getComputedStyle(root).getPropertyValue('--nib-paint').trim();
+  if (!host || !painted) return;
+  const others = [...host.querySelectorAll<HTMLElement>(':scope > .nib-room-was')];
+  if (others.length >= FADING) others.pop()!.remove();
+  const was = document.createElement('div');
+  was.className = 'nib-room-was';
+  was.setAttribute('aria-hidden', 'true');
+  was.style.background = painted;
+  // (under the ones before it, at the end of the host otherwise: Spotify's own parts keep their places)
+  host.insertBefore(was, others[0] ?? null);
+  const gone = () => was.remove();
+  was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'cubic-bezier(0.3, 0, 0.4, 1)', fill: 'forwards' }).finished.then(gone, gone);
+}
+
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
   const root = document.documentElement;
   const read = opts.colours ?? coverColours;
@@ -269,11 +295,16 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const url = cover;
       if (!url) {
         // (no song, or one with no cover: once it's clear this isn't just the gap between songs)
-        const later = setTimeout(() => (look = null), HOLD_MS);
+        const later = setTimeout(() => {
+          if (look) fadeFrom();
+          look = null;
+        }, HOLD_MS);
         return () => clearTimeout(later);
       }
       let current = true;
       void read(url).then((l) => {
+        // (another song of the same record: nothing to fade)
+        if (current && (l?.blur ?? null) !== (look?.blur ?? null)) fadeFrom();
         if (current) look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null };
         if (current) seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
       });

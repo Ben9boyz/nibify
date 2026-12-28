@@ -504,7 +504,8 @@ function accueilSetting(key, fallback) {
     new Spicetify.ContextMenu.Item(accueilT("Retirer de l'accueil"), (uris) => unpinUri(uris[0]),
       (uris) => uris.length === 1 && isPinned(uris[0]), pinIcon).register();
     new Spicetify.ContextMenu.Item(accueilT("Discographie complète"), (uris) => artistOf(uris[0]).then(
-      (id) => History.push(`/accueil/discographie/${id}`),
+      // nibify: a drop-down or sleeve it was asked from opens it inside itself (src/twod/drop.ts), and stays open
+      (id) => { if (window.dispatchEvent(new CustomEvent("nibify:discography", { cancelable: true, detail: { uri: `spotify:artist:${id}` } }))) History.push(`/accueil/discographie/${id}`); },
       (e) => { warn("discographie")(e); Spicetify.showNotification?.(accueilT("Discographie indisponible : {error}", { error: e?.message || e }), true); }),
       (uris) => uris.length === 1 && /^spotify:(artist|album|track):/.test(uris[0]), disc).register();
     new Spicetify.ContextMenu.Item(accueilT("Vinyle (Discogs)"), (uris) => showVinyl(uris[0]),

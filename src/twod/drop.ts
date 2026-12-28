@@ -10,6 +10,7 @@ import { mount, unmount } from 'svelte';
 import RecordStack from '../parts/RecordStack.svelte';
 import { albumOpensNow } from '../lib/settings.svelte';
 import { flyTo } from '../lib/fly';
+import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { readRecord } from '../lib/records';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
@@ -98,7 +99,7 @@ interface Open {
   card: HTMLElement;
   grid: HTMLElement;
   host: HTMLElement;
-  app: ReturnType<typeof mount> & { back(): boolean };
+  app: ReturnType<typeof mount> & { back(): boolean; artist(uri: string): void };
   sized: ResizeObserver | null;
   moved: MutationObserver;
   scroller: HTMLElement;
@@ -127,11 +128,62 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     pulled = null;
     void p.close(leaving).then(() => !leaving && p.card.isConnected && p.card.focus({ preventScroll: true }));
   };
+  // Gone from the 2D view to another page with a record open: back there, it's opened again, the page scrolled as it was.
+  // (An artist's discography lies over the view, which stays as it is behind it: there it never closed.)
+  let at = spotify.location();
+  let left: { at: string; uri: string; was: number } | null = null;
+  let finding: ReturnType<typeof setTimeout> | undefined;
+  const REOPEN_MS = 4000;
+  const behind = (el: Element) => !!el.closest<HTMLElement>('.nib-home-kept')?.style.display;
+  const reopen = (back: NonNullable<typeof left>, until = Date.now() + REOPEN_MS) => {
+    clearTimeout(finding);
+    // (Spotify swapped the whole view out at once: the one that was open went with it)
+    if (open && !open.card.isConnected) close(false, false);
+    if (open || pulled || spotify.location() !== back.at || Date.now() > until) return;
+    const card = [...document.querySelectorAll<HTMLElement>(`${ALBUM_CARD}[data-uri="${CSS.escape(back.uri)}"]`)].find((c) => c.closest('.Root__main-view') && !behind(c));
+    if (!card) return void (finding = setTimeout(() => reopen(back, until), 60));
+    toggle(card, back.was);
+  };
+  const moved2d = (path: string) => {
+    const was = at;
+    at = path;
+    if (path === was) return;
+    clearTimeout(finding);
+    if (left?.at === path) {
+      const back = left;
+      left = null;
+      // (once the view is there again: Spotify is only now on its way to it)
+      finding = setTimeout(() => reopen(back), 0);
+      return;
+    }
+    if (pulled) {
+      left = { at: was, uri: pulled.uri, was: 0 };
+      putBack(true);
+    } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was };
+  };
+  const offNav = spotify.onNavigate(moved2d);
+  /** whether the menu that's open was opened on the record that's out, rather than on something behind it */
+  let within = false;
+  const onReach = (e: Event) => {
+    const t = e.target instanceof Element ? e.target : null;
+    if (!t || t.closest('[role="menu"], [data-tippy-root], #context-menu')) return;
+    if (t.closest('.nib-drop, .nib-pull')) within = true;
+    // (nibify asks for Spotify's menu with a right-click of its own, elsewhere on the page: that's not you)
+    else if (e.isTrusted) within = false;
+  };
+  const onDiscography = (e: Event) => {
+    const { uri } = (e as CustomEvent<{ uri: string }>).detail;
+    const stack = pulled ?? (within ? open?.app : null);
+    if (!stack) return;
+    e.preventDefault();
+    stack.artist(uri);
+  };
   const slide = slider(() => (open ? open.host : null));
   const place = () => {
     if (!open) return;
     const { card, grid, host } = open;
     if (!card.isConnected || card.parentElement !== grid) return close(false);
+    if (behind(grid)) return;
     const cards = [...grid.children].filter((c) => c !== host);
     const index = cards.indexOf(card);
     const columns = columnsOf(grid);
@@ -170,7 +222,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (scrollBack) scrollTo(scroller, was);
   }
 
-  function toggle(card: HTMLElement): void {
+  function toggle(card: HTMLElement, scrolled?: number): void {
     const uri = card.dataset.uri!;
     if (pulled) return; // (one out at a time: it goes back first)
     const opens = albumOpensNow();
@@ -195,7 +247,12 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     const same = open?.uri === uri;
     const before = !same && card.parentElement ? slide(card.parentElement) : null;
     // (another album swaps it: the page goes back where it was when the first one opened)
-    const was = open?.was;
+    // (one open in the 2D view behind this page stays that view's: it's there again on the way back)
+    if (open && behind(open.grid)) {
+      left = { at: VIEW_PATHS['2d'], uri: open.uri, was: open.was };
+      close(false, false);
+    }
+    const was = scrolled ?? open?.was;
     close(same, same);
     if (same) return;
     const grid = card.parentElement;
@@ -261,6 +318,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     toggle(card);
   };
   const onEsc = (e: KeyboardEvent) => {
+    if (open && behind(open.grid)) return;
     // (from an artist's discography, one step back first)
     if (e.key === 'Escape' && pulled && !e.defaultPrevented) {
       e.preventDefault();
@@ -298,6 +356,9 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   };
   const onOut = () => clearTimeout(dwell);
 
+  document.addEventListener('contextmenu', onReach, true);
+  document.addEventListener('pointerdown', onReach, true);
+  window.addEventListener('nibify:discography', onDiscography);
   document.addEventListener('pointerover', onOver, { passive: true });
   document.addEventListener('pointerout', onOut, { passive: true });
   document.addEventListener('click', onClick, true);
@@ -309,6 +370,11 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     void pulled?.close();
     pulled = null;
     clearTimeout(dwell);
+    clearTimeout(finding);
+    offNav();
+    document.removeEventListener('contextmenu', onReach, true);
+    document.removeEventListener('pointerdown', onReach, true);
+    window.removeEventListener('nibify:discography', onDiscography);
     document.removeEventListener('pointerover', onOver);
     document.removeEventListener('pointerout', onOut);
     document.removeEventListener('click', onClick, true);

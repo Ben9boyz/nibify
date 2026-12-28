@@ -95,6 +95,11 @@
     return true;
   }
 
+  /** An artist's discography over what's there (Spotify's right-click asked for it, twod/drop.ts). */
+  export function artist(uri: string): void {
+    if (sheets[top]?.uri !== uri) void open('artist', uri, { name: '', coverUrl: null });
+  }
+
   /** a record opened from a discography is in its own cover's colours, as the first is (drop.ts, pull.ts) */
   function dress(node: HTMLElement, sheet: Sheet) {
     const { coverUrl } = sheet.shown;

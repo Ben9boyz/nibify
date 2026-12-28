@@ -56,6 +56,8 @@ export function lockKind(choice: LockChoice, source: Source): LockKind | null {
 /** A lock as this computer sees it. `endsAt`: Date.now() time it lets go at the latest. */
 export interface Lock {
   endsAt: number;
+  /** when it was put on (locks kept before this have none) */
+  from?: number;
   kind: LockKind;
   /** what it locks: the album (null: nothing to hold to) */
   uri: string | null;
@@ -67,6 +69,12 @@ export interface Lock {
 export const canSkip = (lock: Lock | null, now: number): boolean => !isOn(lock, now) || lock.skip !== false;
 
 export const isOn = (lock: Lock | null, now: number): lock is Lock => !!lock && lock.endsAt > now;
+
+/** how much of the lock is still to go, 1 to 0 (1 for one that doesn't say when it began) */
+export function lockLeft(lock: Lock, now: number): number {
+  const whole = lock.endsAt - (lock.from ?? now);
+  return whole > 0 ? Math.min(1, Math.max(0, (lock.endsAt - now) / whole)) : 1;
+}
 
 export function mmss(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -122,7 +130,7 @@ export function readLock(store: Store): Lock | null {
   try {
     const v = JSON.parse(store.getItem(KEY) ?? 'null') as Partial<Lock> | null;
     if (!v || typeof v.endsAt !== 'number' || !['record', 'CD', 'time'].includes(v.kind as string)) return null;
-    return { endsAt: v.endsAt, kind: v.kind as LockKind, uri: typeof v.uri === 'string' ? v.uri : null, ...(v.skip === false ? { skip: false } : {}) };
+    return { endsAt: v.endsAt, ...(typeof v.from === 'number' ? { from: v.from } : {}), kind: v.kind as LockKind, uri: typeof v.uri === 'string' ? v.uri : null, ...(v.skip === false ? { skip: false } : {}) };
   } catch {
     return null;
   }

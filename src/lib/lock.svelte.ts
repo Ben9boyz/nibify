@@ -233,7 +233,8 @@ async function lockAlbum(uri: string, at: Seen | null, choice: Exclude<LockChoic
   songs = list;
   locks.ask = null;
   last = at ?? { uri: list[0]!.uri, positionMs: 0, durationMs: list[0]!.ms };
-  set({ endsAt: Date.now() + seconds * 1000, kind: lockKind(choice, source)!, uri, skip });
+  const from = Date.now();
+  set({ from, endsAt: from + seconds * 1000, kind: lockKind(choice, source)!, uri, skip });
   say(choice === 'time' ? `${name}. Locked for ${mins} min.` : `${name}. Locked to the end.`);
   onLocked();
   return true;

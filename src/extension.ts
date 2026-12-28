@@ -7,6 +7,7 @@ import { dressCards } from './twod/cards';
 import { startDrags } from './twod/drag';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
+import { startArrivals } from './lib/arrive';
 import { startSleeve } from './lib/sleeve';
 import { startLegible } from './lib/legible';
 import { startMenus } from './lib/menus';
@@ -82,6 +83,8 @@ whenReady(() => {
   part('flights home', () => startFlightsHome(spotify));
   // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
   part('sleeve', () => startSleeve(spotify));
+  // and any page of Spotify's comes up softly, as an artist's discography does
+  part('pages coming in', () => startArrivals(spotify));
   // every Spotify page readable on the room (its white text inked on a light one), and Spotify's coloured header
   // washes cleared: found by what they are, as the owner's Spotify lacks the class names themes know
   part('readable pages', () => {

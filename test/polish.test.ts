@@ -128,9 +128,9 @@ describe('the drop-down', () => {
     await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, contextUri: 'spotify:playlist:p' }));
   });
 
-  it('Now playing goes to the playing song, drawn yet or not', async () => {
+  it('pressing the album art goes to the playing song, drawn yet or not', async () => {
     await open(55);
-    await fireEvent.click(screen.getByRole('button', { name: 'Now playing' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Go to the song playing' }));
     await waitFor(() => expect(document.activeElement?.textContent).toMatch(/Song 56/));
   });
 });

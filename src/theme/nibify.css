@@ -148,29 +148,27 @@
     var(--nib-cover, none) center / cover no-repeat,
     linear-gradient(var(--nib-room), var(--nib-room)),
     var(--nib-bg);
-  /* (in twelve small steps: every step colours the whole window again, and sixty of them was a stutter at each song) */
+  /* (in three quick steps: every one has the whole window styled again, thousands of parts in Spotify. The fade that's seen
+     is the background's, which the graphics card does by itself: src/lib/room.svelte.ts `fadeFrom`. The background's own
+     colours, --nib-bg, -glow, -amb and -room, change at once under it, so it's painted once and not three times) */
   transition:
-    --nib-bg 0.8s steps(12),
-    --nib-glow 0.8s steps(12),
-    --nib-amb 0.8s steps(12),
-    --nib-room 0.8s steps(12),
-    --nib-ink 0.8s steps(12),
-    --nib-muted 0.8s steps(12),
-    --nib-brass 0.8s steps(12),
-    --nib-on-brass 0.8s steps(12),
-    --nib-danger 0.8s steps(12),
-    --nib-cream 0.8s steps(12),
-    --nib-on-cream 0.8s steps(12),
-    --nib-line 0.8s steps(12),
-    --nib-glass 0.8s steps(12),
-    --nib-glass2 0.8s steps(12),
-    --nib-shade 0.8s steps(12),
-    --nib-panel 0.8s steps(12),
-    --nib-raised 0.8s steps(12),
-    --nib-gx 0.8s steps(12),
-    --nib-gy 0.8s steps(12),
-    --nib-amb-k 0.8s steps(12),
-    --nib-glow-k 0.8s steps(12);
+    --nib-ink 0.36s steps(3),
+    --nib-muted 0.36s steps(3),
+    --nib-brass 0.36s steps(3),
+    --nib-on-brass 0.36s steps(3),
+    --nib-danger 0.36s steps(3),
+    --nib-cream 0.36s steps(3),
+    --nib-on-cream 0.36s steps(3),
+    --nib-line 0.36s steps(3),
+    --nib-glass 0.36s steps(3),
+    --nib-glass2 0.36s steps(3),
+    --nib-shade 0.36s steps(3),
+    --nib-panel 0.36s steps(3),
+    --nib-raised 0.36s steps(3),
+    --nib-gx 0.36s steps(3),
+    --nib-gy 0.36s steps(3),
+    --nib-amb-k 0.36s steps(3),
+    --nib-glow-k 0.36s steps(3);
 }
 /* Lite mode (src/lib/lite.svelte.ts): the new song's colours at once, not faded across: the fade draws the whole window
    again on every frame of it, which a slow computer feels as a stutter at every song change */
@@ -252,6 +250,14 @@ body.nibify .Root__top-container::before {
   pointer-events: none;
   background: var(--nib-paint);
   will-change: transform;
+}
+/* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
+.nib-room-was {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  will-change: opacity;
 }
 body.nibify .Root__globalNav,
 body.nibify .Root__top-bar {
@@ -1332,9 +1338,20 @@ body.nibify .nib-library-view-host .acc-tile-name {
   overflow-wrap: anywhere;
 }
 
-/* Tune the room → 2D covers (src/twod/look.svelte.ts): so many covers to a row, however wide the window */
-:root[data-nib-per-row] body.nibify .acc-page :is(.acc-grid, .acc-tiles) {
-  grid-template-columns: repeat(var(--nib-per-row), minmax(0, 1fr)) !important;
+/* Tune the room → 2D covers (src/twod/look.svelte.ts): so many playlists, and so many albums, to a row, however wide
+   the window; and as many as fit of both, kept the same, on one measure (a cover and its gap are 144px in either) */
+:root[data-nib-playlists-row] body.nibify .acc-page .acc-tiles {
+  grid-template-columns: repeat(var(--nib-playlists-row), minmax(0, 1fr)) !important;
+}
+:root[data-nib-albums-row] body.nibify .acc-page .acc-grid {
+  grid-template-columns: repeat(var(--nib-albums-row), minmax(0, 1fr)) !important;
+}
+:root[data-nib-rows-linked]:not([data-nib-playlists-row]) body.nibify .acc-page .acc-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  padding-inline: 6px;
+}
+:root[data-nib-rows-linked]:not([data-nib-albums-row]) body.nibify .acc-page .acc-grid {
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
 }
 /* … and their names only on hover (or keyboard focus): they rise in over the cover's foot on a soft shade, leaving
    room for ▶ at the right */
@@ -1987,6 +2004,209 @@ body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-
 @media (prefers-reduced-motion: no-preference) {
   body.nibify .main-view-container:not(.nib-home-copy) :is(.acc-disco-head, .acc-disco-head ~ *) {
     animation: nib-disco-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* (and the 2D view as you go back to it, still there behind) */
+  body.nibify .main-view-container:not(.nib-home-copy) .nib-home-kept.nib-back {
+    animation: nib-disco-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+/* Tidy up, on My playlists: a sheet in the room's own colours (compact drew it in fixed greys) */
+body.nibify .acc-tidy {
+  padding: 22px 24px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--nib-glass);
+  box-shadow: inset 0 0 0 1px var(--nib-line);
+}
+body.nibify .acc-tidy-head h2 {
+  font: 500 24px/1.1 'Fraunces', serif;
+  letter-spacing: -0.02em;
+}
+body.nibify .acc-tidy-group {
+  margin-top: 22px;
+}
+body.nibify .acc-tidy-group h3 {
+  margin-bottom: 8px;
+  color: var(--nib-ink);
+  font: 700 14px 'Manrope', sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+body.nibify .acc-tidy-row {
+  padding: 8px;
+  border-radius: 10px;
+}
+body.nibify .acc-tidy-img,
+body.nibify .acc-refine-pl img,
+body.nibify .acc-refine-noimg {
+  background: var(--nib-glass2);
+}
+body.nibify .acc-refine {
+  padding: 14px 8px;
+}
+body.nibify .acc-refine + .acc-refine {
+  border-color: var(--nib-line);
+}
+body.nibify .acc-refine-name {
+  flex: 0 1 auto;
+  field-sizing: content;
+  max-width: 420px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--nib-glass2);
+  color: var(--nib-ink);
+}
+body.nibify .acc-refine-name:focus-visible {
+  outline: 2px solid var(--nib-brass);
+}
+body.nibify .acc-refine-list {
+  gap: 7px;
+  margin-top: 12px;
+}
+body.nibify .acc-refine-pl {
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 8px;
+}
+body.nibify .acc-refine-pl :is(img, .acc-refine-noimg) {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+}
+body.nibify .acc-tidy .acc-chip.is-small {
+  padding: 8px 16px;
+  background: var(--nib-brass);
+  color: var(--nib-on-brass);
+  font-weight: 700;
+}
+body.nibify .acc-tidy .acc-chip.is-small:disabled {
+  opacity: 0.4;
+}
+/* how far it has read */
+body.nibify .nib-tidying {
+  position: relative;
+  padding-bottom: 14px;
+  font-variant-numeric: tabular-nums;
+}
+body.nibify .nib-tidying i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--nib-brass);
+  transform-origin: 0 50%;
+  transition: transform 0.3s;
+}
+
+/* a page of the 2D view while it's read (vendor accueil's NibWaiting): empty sleeves where its covers will lie, each a
+   little crooked, its record looking out as a wave goes by; then the page fades in over them. Only opacity and
+   transform move. */
+body.nibify .nib-wait {
+  --nib-wait-paper: color-mix(in srgb, var(--nib-ink) 13%, var(--nib-panel));
+  pointer-events: none;
+}
+body.nibify .nib-wait u {
+  display: block;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--nib-glass2);
+}
+body.nibify .nib-wait-bar {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 24px;
+}
+body.nibify .nib-wait.is-tiles .nib-wait-bar {
+  margin-bottom: 58px;
+}
+body.nibify .nib-wait .acc-disco-avatar {
+  background: var(--nib-glass2);
+  box-shadow: none;
+}
+body.nibify .nib-wait .acc-disco-head u {
+  width: min(320px, 30vw);
+  height: 40px;
+  border-radius: 10px;
+}
+body.nibify .nib-wait .acc-disco-head u + u {
+  width: 120px;
+  height: 14px;
+  margin-top: 12px;
+}
+body.nibify .nib-wait-plain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+body.nibify .nib-wait-plain u {
+  height: 180px;
+  border-radius: 14px;
+}
+body.nibify .nib-wait-place {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  margin: 0 0 36px;
+  transform: rotate(var(--nib-tilt));
+}
+body.nibify .nib-wait.is-tiles .nib-wait-place {
+  margin: 0 -4px 24px;
+}
+body.nibify .nib-wait:not(.is-tiles) .nib-wait-place {
+  margin: 10px 6px 48px;
+}
+/* the sleeve, with the hole in its middle that shows the label */
+body.nibify .nib-wait-place b {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--nib-brass) 45%, var(--nib-wait-paper)) 0 7%, var(--nib-panel) 7.6% 17%, transparent 17.6%),
+    linear-gradient(135deg, color-mix(in srgb, var(--nib-ink) 7%, var(--nib-wait-paper)), var(--nib-wait-paper) 55%);
+  box-shadow: inset 0 0 0 1px var(--nib-line);
+}
+/* the record behind it */
+body.nibify .nib-wait-place i {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, var(--nib-shade) 0 2px, color-mix(in srgb, var(--nib-shade) 88%, var(--nib-ink)) 2px 4px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body.nibify .nib-wait {
+    animation: nib-disco-in 300ms ease 140ms backwards;
+  }
+  body.nibify .nib-wait-place {
+    animation: nib-wait 1.7s ease-in-out calc(var(--i) * 55ms - 6.8s) infinite alternate;
+  }
+  body.nibify .nib-wait-place i {
+    animation: nib-wait-out 1.7s cubic-bezier(0.4, 0, 0.2, 1) calc(var(--i) * 55ms - 6.8s) infinite alternate;
+  }
+  body.nibify .nib-wait-plain u {
+    animation: nib-wait 1.7s ease-in-out calc(var(--i) * 55ms - 6.8s) infinite alternate;
+  }
+  body.nibify .main-view-container:not(.nib-home-copy) .nib-came {
+    animation: nib-disco-in 420ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes nib-wait {
+  0%,
+  15% {
+    opacity: 0.42;
+  }
+  85%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes nib-wait-out {
+  0%,
+  25% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(17%);
   }
 }
 @keyframes nib-disco-in {

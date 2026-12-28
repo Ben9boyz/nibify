@@ -49,7 +49,7 @@ export type TiltMode = 'mouse' | 'static';
  *  or in the sidebar once the record has started */
 export type LockAsk = 'popup' | 'after';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
-export const PER_ROW = { min: 3, max: 10 };
+export const PER_ROW = { min: 3, max: 20 };
 export interface Settings {
   look: Look;
   background: Background;
@@ -62,7 +62,12 @@ export interface Settings {
   view: View;
   player: PlayerPlace;
   albumOpens: AlbumOpens;
+  /** playlists to a row in the 2D view (0: as many as fit) */
   perRow: number;
+  /** albums to a row (every other grid of covers there) */
+  perRowAlbums: number;
+  /** the two are kept the same */
+  rowsLinked: boolean;
   labels: Labels;
   /** one pressing for every record, or `random`: each album its own (lib/pressing.ts `pressOf`) */
   press: Press | 'random';
@@ -152,6 +157,9 @@ export function loadSettings(): Settings {
     player: playerOf(saved.player),
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
+    // (before, one count did for both)
+    perRowAlbums: perRowOf(saved.perRowAlbums ?? saved.perRow),
+    rowsLinked: saved.rowsLinked === true,
     labels: saved.labels === 'hover' ? 'hover' : 'under',
     press: saved.press === 'random' || PRESSES.includes(saved.press as Press) ? (saved.press as Press | 'random') : 'glass',
     randomFrom: pressesOf(saved.randomFrom),
@@ -227,8 +235,17 @@ export function setAlbumOpens(albumOpens: AlbumOpens): void {
   settings.albumOpens = albumOpens;
   save();
 }
-export function setPerRow(perRow: number): void {
-  settings.perRow = perRowOf(perRow);
+/** So many to a row, of playlists or of albums; of both while they are kept the same. */
+export function setPerRow(perRow: number, of: 'playlists' | 'albums' = 'playlists'): void {
+  const n = perRowOf(perRow);
+  if (of === 'playlists' || settings.rowsLinked) settings.perRow = n;
+  if (of === 'albums' || settings.rowsLinked) settings.perRowAlbums = n;
+  save();
+}
+/** Keeps playlists and albums the same, or lets each have its own. Joined, the albums take the playlists' count. */
+export function setRowsLinked(rowsLinked: boolean): void {
+  settings.rowsLinked = rowsLinked;
+  if (rowsLinked) settings.perRowAlbums = settings.perRow;
   save();
 }
 export function setLabels(labels: Labels): void {
@@ -299,6 +316,9 @@ export const coverGlowNow = (): boolean => settings.coverGlow && !settings.lite;
 /** Pages opened from the 2D view fill it, as Spotify's plain page: "An album opens" is Spotify's page with Fill the
  *  view (#24), or Lite mode is on */
 export const fillsView = (): boolean => settings.lite || (settings.albumOpens === 'pull' && settings.fillView);
+/** whether Spotify's own pages float over the 2D view: only when an album opens in Spotify's sleeve (else they fill the
+ *  main view, as Spotify has them, and fade in: lib/arrive.ts) */
+export const pagesFloat = (): boolean => settings.albumOpens === 'pull' && !fillsView();
 export const albumOpensNow = (): AlbumOpens | 'page' => (fillsView() ? 'page' : settings.albumOpens);
 export function setLibrary(library: boolean): void {
   settings.library = library;

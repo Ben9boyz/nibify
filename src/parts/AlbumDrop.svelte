@@ -259,8 +259,25 @@
 <section class="drop" class:sleeve={variant === 'sleeve'} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back (Esc)"><Icon name="back" size={17} /></button>{/if}
-  <!-- svelte-ignore a11y_no_static_element_interactions (dragging is a shortcut to Spotify's menu) -->
-  <div class="slv" draggable="true" ondragstart={drag(uri, name)}>
+  <!-- (while it plays, a press on it goes to the song that's playing) -->
+  <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex (dragging is a shortcut to Spotify's menu; it can be pressed only as it plays) -->
+  <div
+    class="slv"
+    class:goes={playingAt >= 0}
+    draggable="true"
+    ondragstart={drag(uri, name)}
+    role={playingAt >= 0 ? 'button' : undefined}
+    tabindex={playingAt >= 0 ? 0 : undefined}
+    aria-label={playingAt >= 0 ? 'Go to the song playing' : undefined}
+    title={playingAt >= 0 ? 'Go to the song playing' : undefined}
+    onclick={() => playingAt >= 0 && toPlaying()}
+    onkeydown={(e) => {
+      if (playingAt < 0 || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toPlaying();
+    }}
+  >
     <Sleeve image={cover} title={name} record spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
@@ -273,7 +290,6 @@
     <div class="acts">
       <button class="pri" type="button" onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
       <button class="ghost" type="button" onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
-      {#if playingAt >= 0}<button class="ghost" type="button" onclick={toPlaying}><Icon name="turntable" size={16} /> Now playing</button>{/if}
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
@@ -990,6 +1006,26 @@
     .x,
     .acts button,
     .song[aria-current='true']::after {
+      transition: none;
+    }
+  }
+  .slv.goes {
+    cursor: pointer;
+    border-radius: 6px;
+    transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .slv.goes:hover {
+    transform: translateY(-3px);
+  }
+  .slv.goes:active {
+    transform: scale(0.985);
+  }
+  .slv.goes:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slv.goes {
       transition: none;
     }
   }

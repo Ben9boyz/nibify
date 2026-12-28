@@ -195,7 +195,7 @@ const EN = {
   "Compilations": "Compilations",
   "Compilation": "Compilation",
   "discographie introuvable": "discography not found",
-  "Suggestions de rangement": "Tidy-up suggestions",
+  "Suggestions de rangement": "Tidy up",
   "Actualiser": "Refresh",
   "Fermer": "Close",
   "Mal rangées": "Misfiled",
@@ -206,11 +206,18 @@ const EN = {
   "Tout {style}": "All {style}",
   "Autres": "Others",
   "Sous-dossiers à créer": "Subfolders to create",
-  "À ranger dans un sous-dossier": "To file into a subfolder",
+  "À ranger dans un sous-dossier": "To put in a folder you have",
   "À la racine de {from}, proche du sous-dossier {sub}": "At the top level of {from}, close to the {sub} subfolder",
   "dans {label} · {n} playlists": "in {label} · {n} playlists",
   "Créer le sous-dossier": "Create subfolder",
   "Nom du sous-dossier": "Subfolder name",
+  "Nom du dossier": "Folder name",
+  "Créer le dossier": "Create folder",
+  "Dossiers à créer": "Folders to create",
+  "Dossier « {name} » créé ({n} playlists)": "Folder \"{name}\" created ({n} playlists)",
+  "{n} playlists aux mêmes artistes": "{n} playlists that share artists",
+  "En vrac ; partage des artistes avec le dossier {sub}": "Loose; shares artists with the {sub} folder",
+  "Nouveau dossier": "New folder",
   "Nouveau sous-dossier": "New subfolder",
   "Remettre dans la proposition": "Put back in the suggestion",
   "Retirer de la proposition": "Remove from the suggestion",
@@ -218,7 +225,7 @@ const EN = {
   "Spotify a refusé le déplacement": "Spotify refused the move",
   "Sous-dossier « {name} » créé, mais {n} playlists n'ont pas pu y être déplacées": "Subfolder \"{name}\" created, but {n} playlists couldn't be moved into it",
   "Sous-dossier « {name} » créé dans {label} ({n} playlists)": "Subfolder \"{name}\" created in {label} ({n} playlists)",
-  "Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer": "Misfiled, loose or dormant playlists, subfolders to create",
+  "Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer": "Suggests folders for your playlists, and finds the ones you no longer play",
   "Rien à ranger : ta bibliothèque est en ordre.": "Nothing to tidy: your library is in order.",
   "Analyse impossible : ": "Analysis failed: ",
   "Rangement impossible : ": "Couldn't move: ",
@@ -1253,10 +1260,28 @@ function useAsync(fn, deps) {
   return { ...state, retry: () => setNonce((n) => n + 1) };
 }
 
-function Status({ state, children }) {
+// nibify: what a page shows while it's read: its covers' places as empty sleeves, each with a record looking out, a
+// wave going through them, and the page fading in over their places once it's there. No words that jump. Only opacity
+// and position move, so the graphics card does it; and nothing shows for the first moment, so a page that's there at
+// once doesn't blink. `kind`: "tiles" (My playlists), "cards" (the other grids), "artist" (a discography), "plain" (Stats).
+function NibWaiting({ kind = "cards" }) {
+  const place = (i) => h("span", { key: i, className: "nib-wait-place", style: { "--i": i, "--nib-tilt": `${((i * 37) % 9) / 2 - 2}deg` } }, h("i"), h("b"));
+  return h("section", { className: `acc-section nib-wait is-${kind}`, role: "status", "aria-label": tr("Chargement…") },
+    kind === "artist" && h("div", { className: "acc-disco-head" }, h("span", { className: "acc-disco-avatar" }), h("div", null, h("u"), h("u"))),
+    h("div", { className: "nib-wait-bar" }, [70, 96, 84, 110, 76].map((w, i) => h("u", { key: i, style: { width: w } }))),
+    kind === "plain"
+      ? h("div", { className: "nib-wait-plain" }, [0, 1, 2, 3].map((i) => h("u", { key: i, style: { "--i": i * 3 } })))
+      : h("div", { className: kind === "tiles" ? "acc-tiles" : "acc-grid" }, Array.from({ length: kind === "tiles" ? 51 : 28 }, (_, i) => place(i))));
+}
+
+function Status({ state, wait, children }) {
+  // (it waited: the page fades in over the sleeves' places, once)
+  const waited = useRef(false);
   if (state.error) return h("div", { className: "acc-empty" }, tr("Impossible de charger : ") + (state.error.message || state.error), " ", h("button", { className: "acc-link", onClick: state.retry }, tr("Réessayer")));
-  if (state.loading && !state.data) return h("div", { className: "acc-empty" }, tr("Chargement…"));
-  return children();
+  if (state.loading && !state.data) { waited.current = true; return h(NibWaiting, { kind: wait }); }
+  return waited.current
+    ? h("div", { className: "nib-came", onAnimationEnd: (e) => e.target === e.currentTarget && e.currentTarget.classList.remove("nib-came") }, children())
+    : children();
 }
 
 function usePlays() {
@@ -1587,7 +1612,7 @@ function Column({ id, label, items, action }) {
 // Le style d'un artiste est compté sans la playlist examinée : sinon un artiste présent seulement
 // là « voterait » toujours pour son dossier actuel. Résultat gardé une semaine (accueil:tidy).
 const TIDY_KEY = "accueil:tidy";
-const TIDY_V = 2; // v2 : sous-dossiers
+const TIDY_V = 3; // v2 : sous-dossiers ; v3 (nibify) : dossiers proposés pour les playlists en vrac
 const TIDY_IGNORED = "accueil:tidy-ignored";
 const TIDY_TTL = 7 * 86400000;
 const ARCHIVE_FOLDER = "ARCHIVES";
@@ -1622,37 +1647,41 @@ function refineFolders(folders, where, artistsOf, artistNames) {
     const hasSubs = Object.keys(subUris).length > 0;
     if (root.length < (hasSubs ? 1 : REFINE_FOLDER)) continue;
     const members = uris.filter((u) => where[u].label === label);
-    const V = {}, N = {};
-    for (const u of members) { V[u] = vec(u); N[u] = norm(V[u]); }
-    const sim = {};
-    for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) {
-      const x = members[i], y = members[j];
+    // nibify: how alike two groups are is added up as they join, in numbers; it was added up anew for every pair at
+    // every step, which froze Spotify for seconds with hundreds of playlists
+    const V = members.map(vec), N = V.map(norm), at = new Map(members.map((u, i) => [u, i]));
+    const alike = (x, y) => {
+      if (!N[x] || !N[y]) return 0;
       let d = 0;
-      if (N[x] && N[y]) for (const [a, w] of V[x]) if (V[y].has(a)) d += w * V[y].get(a);
-      sim[x + " " + y] = sim[y + " " + x] = N[x] && N[y] ? d / (N[x] * N[y]) : 0;
-    }
+      for (const [a, w] of V[x]) if (V[y].has(a)) d += w * V[y].get(a);
+      return d / (N[x] * N[y]);
+    };
     const bySub = {};
     for (const u of members) if (where[u].sub) (bySub[where[u].sub] ||= []).push(u);
     let clusters = [
       ...Object.entries(bySub).map(([sub, us]) => ({ us, sub, fixed: true })),
       ...root.map((u) => ({ us: [u] })),
     ];
-    const link = (A, B) => {
+    const sims = members.map((_, x) => Float64Array.from(members, (_, y) => (x === y ? 0 : alike(x, y))));
+    const sums = clusters.map((A) => clusters.map((B) => {
       let t = 0;
-      for (const a of A.us) for (const b of B.us) t += sim[a + " " + b];
-      return t / (A.us.length * B.us.length);
-    };
+      for (const a of A.us) for (const b of B.us) t += sims[at.get(a)][at.get(b)];
+      return t;
+    }));
     for (;;) {
       let best = -1, bi = -1, bj = -1;
       for (let i = 0; i < clusters.length; i++) for (let j = i + 1; j < clusters.length; j++) {
         if (clusters[i].fixed && clusters[j].fixed) continue;
-        const s = link(clusters[i], clusters[j]);
+        const s = sums[i][j] / (clusters[i].us.length * clusters[j].us.length);
         if (s > best) { best = s; bi = i; bj = j; }
       }
       if (best < REFINE_SIM) break;
       const [A, B] = [clusters[bi], clusters[bj]];
       clusters[bi] = { us: A.us.concat(B.us), sub: A.sub || B.sub, fixed: A.fixed || B.fixed };
+      for (let k = 0; k < sums.length; k++) sums[bi][k] = sums[k][bi] = sums[bi][k] + sums[bj][k];
       clusters.splice(bj, 1);
+      sums.splice(bj, 1);
+      for (const row of sums) row.splice(bj, 1);
     }
     const used = new Set(Object.keys(subUris).map((n) => n.toLowerCase()));
     for (const c of clusters) {
@@ -1692,8 +1721,8 @@ function subName(us, label, where, artistsOf, artistNames, df, total, used) {
   const score = {};
   for (const u of us) for (const a of artistsOf[u] || []) if (df[a] > 1) score[a] = (score[a] || 0) + Math.log(total / df[a]);
   const top = Object.entries(score).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([a]) => artistNames[a]).filter(Boolean);
-  let name = top.join(", ") || tr("Nouveau sous-dossier");
-  for (let i = 2; used.has(name.toLowerCase()); i++) name = `${top.join(", ") || tr("Nouveau sous-dossier")} ${i}`;
+  let name = top.join(", ") || tr(label ? "Nouveau sous-dossier" : "Nouveau dossier");
+  for (let i = 2; used.has(name.toLowerCase()); i++) name = `${top.join(", ") || tr(label ? "Nouveau sous-dossier" : "Nouveau dossier")} ${i}`;
   return name;
 }
 
@@ -1758,7 +1787,20 @@ async function analyzeLibrary(onProgress) {
     if (j.reliable && j.share >= 0.6) toFile.push({ uri: i.uri, name: i.name, to: j.top, toFolder: folderOf[j.top], share: j.share, known: j.known, total: j.total });
   }
 
-  const lib = await P.LibraryAPI.getContents({ filters: ["2"], flattenTree: true, limit: 1000 });
+  // nibify: the loose ones that fit no style folder: those that share artists go into a new folder together, or into a
+  // folder there already is. With no folders at all there was nothing to compare with, and it always said all was tidy.
+  const shelf = { label: "", folder: { uri: null, items: tree.items.filter((i) => i.type === "folder" && !IGNORED_FOLDERS.has(i.name) && i.name !== ARCHIVE_FOLDER) } };
+  const filed = new Set(toFile.map((x) => x.uri));
+  const onShelf = {};
+  for (const i of loose) if (!filed.has(i.uri)) onShelf[i.uri] = { label: "", sub: null, name: i.name };
+  for (const [uri, w] of Object.entries(where)) {
+    const f = folders.find((x) => x.label === w.label);
+    if (f) onShelf[uri] = { label: "", sub: f.folder.name, name: w.name };
+  }
+  const shelved = refineFolders([shelf], onShelf, artistsOf, artistNames);
+
+  // (nibify: without the play dates, what's asleep isn't told; the rest still is)
+  const lib = await P.LibraryAPI.getContents({ filters: ["2"], flattenTree: true, limit: 1000 }).catch(() => ({ items: [] }));
   const skip = new Set();
   (function mark(items, inside) {
     for (const i of items) {
@@ -1776,6 +1818,8 @@ async function analyzeLibrary(onProgress) {
   // Les playlists qu'on propose de changer de style restent hors des sous-dossiers de leur dossier actuel.
   const moving = new Set(misplaced.map((x) => x.uri));
   const { newSubs, joins } = refineFolders(folders, Object.fromEntries(Object.entries(where).filter(([u]) => !moving.has(u))), artistsOf, artistNames);
+  newSubs.unshift(...shelved.newSubs);
+  for (const x of shelved.joins) joins.push({ ...x, to: styleLabel(x.sub), sub: null, near: x.sub });
   for (const list of [misplaced, toFile, dormant, joins]) for (const x of list) x.img = images[x.uri] || null;
   for (const p of newSubs) for (const m of p.members) m.img = images[m.uri] || null;
   return {
@@ -1810,12 +1854,14 @@ function RefineProposal({ p, onCreated, onIgnore }) {
     setBusy(true);
     try {
       const R = Spicetify.Platform.RootlistAPI;
-      const { uri } = await R.createFolder(title, { after: { uri: p.folderUri } });
+      const { uri } = await R.createFolder(title, p.folderUri ? { after: { uri: p.folderUri } } : { after: "end" });
       if (!uri) throw new Error(tr("dossier non créé"));
       const moved = new Set(await moveAll(kept.map((m) => m.uri), uri));
       const ok = kept.filter((m) => moved.has(m.uri));
-      for (const m of ok) restyle(m.uri, p.label, title);
+      if (p.folderUri) for (const m of ok) restyle(m.uri, p.label, title);
+      else { styleFoldersPromise = styleIndexPromise = null; lsSet(STYLE_KEY, null); } // (nibify: a new folder is a new style)
       if (ok.length < kept.length) notify(tr("Sous-dossier « {name} » créé, mais {n} playlists n'ont pas pu y être déplacées", { name: title, n: kept.length - ok.length }), true);
+      else if (!p.folderUri) notify(tr("Dossier « {name} » créé ({n} playlists)", { name: title, n: ok.length }));
       else notify(tr("Sous-dossier « {name} » créé dans {label} ({n} playlists)", { name: title, label: p.label, n: ok.length }));
       onCreated(ok);
     } catch (e) { notify(tr("Rangement impossible : ") + errMsg(e), true); setBusy(false); }
@@ -1823,9 +1869,9 @@ function RefineProposal({ p, onCreated, onIgnore }) {
   const toggle = (uri) => { const next = new Set(off); next.has(uri) ? next.delete(uri) : next.add(uri); setOff(next); };
   return h("div", { className: "acc-refine" },
     h("div", { className: "acc-refine-head" },
-      h("input", { className: "acc-refine-name", value: name, maxLength: 80, "aria-label": tr("Nom du sous-dossier"), onChange: (e) => setName(e.target.value), onKeyDown: (e) => e.stopPropagation() }),
-      h("span", { className: "acc-sub acc-refine-where" }, tr("dans {label} · {n} playlists", { label: p.label, n: kept.length })),
-      h("button", { className: "acc-chip is-small", disabled: busy || !name.trim() || kept.length < 2, onClick: create }, busy ? "…" : tr("Créer le sous-dossier")),
+      h("input", { className: "acc-refine-name", value: name, maxLength: 80, "aria-label": tr(p.folderUri ? "Nom du sous-dossier" : "Nom du dossier"), onChange: (e) => setName(e.target.value), onKeyDown: (e) => e.stopPropagation() }),
+      h("span", { className: "acc-sub acc-refine-where" }, p.folderUri ? tr("dans {label} · {n} playlists", { label: p.label, n: kept.length }) : tr("{n} playlists aux mêmes artistes", { n: kept.length })),
+      h("button", { className: "acc-chip is-small", disabled: busy || !name.trim() || kept.length < 2, onClick: create }, busy ? "…" : tr(p.folderUri ? "Créer le sous-dossier" : "Créer le dossier")),
       h("button", { className: "acc-sort", onClick: onIgnore }, tr("Ignorer"))),
     h("div", { className: "acc-refine-list" },
       p.members.map((m) => h("button", { key: m.uri, className: "acc-refine-pl" + (off.has(m.uri) ? " is-off" : ""), title: off.has(m.uri) ? tr("Remettre dans la proposition") : tr("Retirer de la proposition"), onClick: () => toggle(m.uri) },
@@ -1900,7 +1946,7 @@ function TidyPanel({ onClose }) {
 
   let body;
   if (error) body = h("div", { className: "acc-sub" }, tr("Analyse impossible : ") + error);
-  else if (progress) body = h("div", { className: "acc-hint" }, tr("Analyse de ta bibliothèque… {done}/{total} playlists", { done: progress.done, total: progress.total || "…" }));
+  else if (progress) body = h("div", { className: "acc-hint nib-tidying", role: "status" }, h("i", { style: { transform: `scaleX(${progress.total ? progress.done / progress.total : 0})` } }), tr("Analyse de ta bibliothèque… {done}/{total} playlists", { done: progress.done, total: progress.total || "…" }));
   else if (data) {
     const misplaced = visible(data.misplaced), toFile = visible(data.toFile), dormant = visible(data.dormant);
     const newSubs = (data.newSubs || []).filter((p) => !ignored.has(p.id) && !done.has(p.id));
@@ -1909,10 +1955,10 @@ function TidyPanel({ onClose }) {
       !misplaced.length && !toFile.length && !dormant.length && !newSubs.length && !joins.length && h("div", { className: "acc-sub" }, tr("Rien à ranger : ta bibliothèque est en ordre.")),
       group(tr("Mal rangées"), misplaced, (x) => row(x, tr("Rangée dans {from}, mais {pct} de ses artistes ({known} reconnus sur {total}) relèvent de {to}", { from: x.from, pct: pct(x), known: x.known, total: x.total, to: x.to }), move(x, x.to))),
       group(tr("En vrac"), toFile, (x) => row(x, tr("À la racine ; {pct} de ses artistes ({known} reconnus sur {total}) relèvent de {to}", { pct: pct(x), known: x.known, total: x.total, to: x.to }), move(x, x.to))),
-      group(tr("Sous-dossiers à créer"), newSubs, (p) => h(RefineProposal, { key: p.id, p,
+      [true, false].map((top) => group(tr(top ? "Dossiers à créer" : "Sous-dossiers à créer"), newSubs.filter((p) => !p.folderUri === top), (p) => h(RefineProposal, { key: p.id, p,
         onCreated: (moved) => finish([p.id, ...moved.map((m) => m.uri)]),
-        onIgnore: () => ignore(p.id) })),
-      group(tr("À ranger dans un sous-dossier"), joins, (x) => row(x, tr("À la racine de {from}, proche du sous-dossier {sub}", { from: x.from, sub: x.sub }), move(x, x.sub))),
+        onIgnore: () => ignore(p.id) }))),
+      group(tr("À ranger dans un sous-dossier"), joins, (x) => row(x, x.near ? tr("En vrac ; partage des artistes avec le dossier {sub}", { sub: x.near }) : tr("À la racine de {from}, proche du sous-dossier {sub}", { from: x.from, sub: x.sub }), move(x, x.near || x.sub))),
       group(tr("Pas écoutées depuis plus d'un an"), dormant, (x) => row(x, tr("Dernière écoute : {date}", { date: new Date(x.last).toLocaleDateString(LOCALE, { month: "long", year: "numeric" }) }),
         h("button", { className: "acc-chip is-small", onClick: () => act(x, async () => { await moveToFolder(x.uri, await archiveFolderUri()); restyle(x.uri, null); }, tr("« {name} » archivée dans {folder}", { name: x.name, folder: ARCHIVE_FOLDER })) }, tr("Archiver")))),
       data.undated > 0 && h("div", { className: "acc-hint acc-tidy-note" }, tr(data.undated > 1 ? "Spotify ne garde pas de date d'écoute pour {n} playlists : celles qui dorment ne peuvent pas toutes être repérées." : "Spotify ne garde pas de date d'écoute pour {n} playlist : celles qui dorment ne peuvent pas toutes être repérées.", { n: data.undated })));
@@ -1951,7 +1997,7 @@ function MyPlaylists() {
   const since = plays._since ? new Date(plays._since).toLocaleDateString(LOCALE) : null;
   const sorts = PLAYLIST_SORTS.map((o) => (o.id === "top" ? { ...o, title: since ? tr("Écoutes comptées depuis le {since}, tous appareils (une écoute = un lancement), puis par écoute récente", { since }) : tr("Par écoute récente, en attendant le nombre d'écoutes") } : o));
 
-  return h(Status, { state }, () =>
+  return h(Status, { state, wait: "tiles" }, () =>
     h("section", { className: "acc-section" },
       h(Toolbar, null,
         h(ChipBar, { axis, setAxis,
@@ -2250,7 +2296,7 @@ function Discography({ id }) {
   const state = useAsync(() => fetchDiscography(id), [id]);
   const [type, setType] = useState("all");
   const [sort, setSort] = useState("new");
-  return h(Status, { state }, () => {
+  return h(Status, { state, wait: "artist" }, () => {
     const d = state.data;
     const count = (t) => d.releases.filter((r) => (t === "saved" ? r.saved : r.type === t)).length;
     const keep = (r) => type === "all" || (type === "saved" ? r.saved : r.type === type);
@@ -2808,7 +2854,7 @@ function StatsView({ period }) {
   useEffect(() => { getStyleIndex().then(setIdx, () => {}); }, []);
   const s = useMemo(() => (records ? computeStats(records, period, idx) : null), [records, period, idx]);
   if (error) return h("div", { className: "acc-empty" }, tr("Stats indisponibles : ") + error);
-  if (!s) return h("div", { className: "acc-empty" }, tr("Chargement…"));
+  if (!s) return h(NibWaiting, { kind: "plain" });
   if (!records.length) return h("section", { className: "acc-section" },
     h("div", { className: "acc-scard acc-stats-intro" },
       h("h2", null, tr("Tes stats démarrent maintenant")),
@@ -3129,6 +3175,40 @@ function nibAsked() {
   return true;
 }
 
+// nibify: an artist's discography and Stats lie over the 2D view, which stays as it is behind them, only not shown:
+// going back shows it again just as you left it (scrolled there, its drop-down open, no cover loaded again), where it
+// was drawn anew before. `away`: the page over it, or null. Returns the view's props.
+function nibKeep(away) {
+  const view = useRef(null);
+  const seen = useRef(false);
+  const left = useRef(null);
+  if (!away) seen.current = true;
+  useEffect(() => {
+    // (where it's scrolled, noted as it scrolls: by the time the page changes, Spotify may have put it back at the top)
+    const note = (e) => {
+      if (view.current?.isConnected && view.current.offsetParent !== null && e.target?.contains?.(view.current)) left.current = { el: e.target, top: e.target.scrollTop };
+    };
+    document.addEventListener("scroll", note, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", note, { capture: true });
+  }, []);
+  const was = useRef(away);
+  const back = useRef(false);
+  if (was.current && !away) back.current = true;
+  useLayoutEffect(() => {
+    if (was.current === away) return;
+    was.current = away;
+    const at = left.current;
+    if (!at?.el.isConnected) return;
+    if (away) { at.el.scrollTop = 0; return; }
+    const put = () => { if (at.el.isConnected) at.el.scrollTop = at.top; };
+    put();
+    // (and again once Spotify has done its own scrolling)
+    const next = requestAnimationFrame(put);
+    return () => cancelAnimationFrame(next);
+  }, [away]);
+  return { shown: seen.current, props: { ref: view, className: "nib-home-kept" + (back.current ? " nib-back" : ""), style: away ? { display: "none" } : undefined } };
+}
+
 function AccueilApp() {
   nibAsked();
   const [main, setMain] = useState(nibTabs.main);
@@ -3152,17 +3232,19 @@ function AccueilApp() {
   const later = useLater();
 
   const disco = path.match(/^\/accueil\/discographie\/([A-Za-z0-9]+)/);
+  // nibify: the page over the 2D view, if any; the view itself is kept behind it (nibKeep)
+  const statsOpen = path.startsWith("/accueil/stats");
+  const kept = nibKeep(disco ? disco[1] : statsOpen ? "stats" : null);
+  let over = null;
   if (disco) {
-    return h("div", { className: "acc-page" },
-      h("style", null, CSS),
+    over = h(React.Fragment, { key: "disco" },
       h("button", { className: "acc-link acc-back", onClick: () => Spicetify.Platform.History.goBack() }, tr("← Retour")),
       h(Discography, { key: disco[1], id: disco[1] }));
   }
 
   // Page Stats (/accueil/stats), ouverte par le bouton à côté de Paramètres.
-  if (path.startsWith("/accueil/stats")) {
-    return h("div", { className: "acc-page" },
-      h("style", null, CSS),
+  if (statsOpen) {
+    over = h(React.Fragment, { key: "stats" },
       h("button", { className: "acc-link acc-back", onClick: () => Spicetify.Platform.History.push("/accueil") }, tr("← Accueil")),
       h("header", { className: "acc-header" }, h("h1", { className: "acc-page-title" }, tr("Stats"))),
       h("nav", { className: "acc-subnav" },
@@ -3183,6 +3265,8 @@ function AccueilApp() {
   return h("div", { className: "acc-page" },
     h("style", null, CSS),
     h(NibifyMenuHost),
+    over,
+    kept.shown && h("div", { key: "home", ...kept.props },
     h(HealthBanner),
     h(UpdateBanner),
     h("header", { className: "acc-header" },
@@ -3197,8 +3281,8 @@ function AccueilApp() {
       h("span", { className: "acc-subnav-end" },
         h("button", { className: "acc-icon-btn", title: tr("Stats"), "aria-label": tr("Stats"), onClick: () => Spicetify.Platform.History.push("/accueil/stats") }, h(ChartIcon)),
         h("button", { className: "acc-icon-btn" + (settingsOpen ? " is-on" : ""), title: tr("Paramètres"), "aria-label": tr("Paramètres"), onClick: () => setSettingsOpen(!settingsOpen) }, h(SettingsIcon)))),
-    settingsOpen && h(SettingsPanel, { onClose: () => setSettingsOpen(false) }),
-    body);
+    settingsOpen && !over && h(SettingsPanel, { onClose: () => setSettingsOpen(false) }),
+    body));
 }
 
 function render() {

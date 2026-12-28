@@ -99,7 +99,7 @@ describe('the one ⚙', () => {
     expect(under(toggle('Folders'))).toBe('What it holds');
     expect(under(toggle('Collapse for Albums and Artists'))).toBe('On the left');
     await tab('2D');
-    expect(under(screen.getByRole('slider', { name: 'Covers per row' }))).toBe('Covers');
+    expect(under(screen.getByRole('slider', { name: 'Playlists per row' }))).toBe('Covers');
     expect(under(group('Names'))).toBe('Covers');
     expect(under(toggle('Play counts on the covers'))).toBe('Your plays');
     expect(under(group('An album opens'))).toBe('Albums and playlists');
@@ -302,13 +302,13 @@ describe('the one ⚙', () => {
       open();
       await fireEvent.click(gear());
       await tab('2D');
-      await fireEvent.input(screen.getByRole('slider', { name: 'Covers per row' }), { target: { value: '6' } });
+      await fireEvent.input(screen.getByRole('slider', { name: 'Playlists per row' }), { target: { value: '6' } });
       expect(screen.getByText('6')).toBeTruthy();
       await pick('Names', 'On hover');
       await pick('An album opens', 'Nibify’s sleeve');
       expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
       expect(saved()).toMatchObject({ perRow: 6, labels: 'hover', albumOpens: 'sleeve' });
-      await fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Playlists: as many as fit' }));
       expect(saved().perRow).toBe(0);
     });
 

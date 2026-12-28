@@ -1,10 +1,14 @@
 // Spotify's own album, playlist and artist pages, in a floating sleeve over the room (as nibify's own pulled-out
 // sleeve was): a ✕ in its corner and Esc close it, which is Spotify's Back.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { setAlbumOpens } from '../src/lib/settings.svelte';
 import { startSleeve } from '../src/lib/sleeve';
 import { HOME_LANDED } from '../src/lib/fly';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
+// (Spotify's pages float only when an album opens in Spotify's sleeve; test/goingBack.test.ts has the others)
+beforeEach(() => setAlbumOpens('pull'));
+afterEach(() => setAlbumOpens('drop'));
 const sleeve = () => document.body.classList.contains('nib-sleeve');
 
 describe('the sleeve', () => {

@@ -35,6 +35,8 @@ export interface Pulled {
   readonly card: HTMLElement;
   /** One step back inside it, from an artist's discography; false when it's at the record itself. */
   back(): boolean;
+  /** Opens an artist's discography in it. */
+  artist(uri: string): void;
   /** Puts it back; resolves once it's in its slot. `leaving`: a page opened from it, so it just goes. */
   close(leaving?: boolean): Promise<void>;
 }
@@ -148,6 +150,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     uri,
     card,
     back: () => app.back(),
+    artist: (uri) => app.artist(uri),
     close(leaving = false) {
       if (closing) return closing;
       letGo();
