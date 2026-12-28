@@ -146,7 +146,7 @@
   <div class="field">
     <span class="top"><span class="lbl">{label} per row</span><span class="val">{n || 'As many as fit'}</span></span>
     <div class="range">
-      <button type="button" class="auto" aria-label="{label}: as many as fit" aria-pressed={n === 0} onclick={() => setPerRow(0, of)}>Auto</button>
+      <button type="button" class="auto" aria-label="{label}: Auto, as many as fit" aria-pressed={n === 0} onclick={() => setPerRow(0, of)}>Auto</button>
       <input
         type="range"
         aria-label="{label} per row"

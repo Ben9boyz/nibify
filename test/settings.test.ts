@@ -310,7 +310,7 @@ describe('the one ⚙', () => {
       await pick('An album opens', 'Nibify’s sleeve');
       expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
       expect(saved()).toMatchObject({ perRow: 6, labels: 'hover', albumOpens: 'sleeve' });
-      await fireEvent.click(screen.getByRole('button', { name: 'Playlists: as many as fit' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Playlists: Auto, as many as fit' }));
       expect(saved().perRow).toBe(0);
     });
 

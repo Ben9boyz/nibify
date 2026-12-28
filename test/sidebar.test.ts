@@ -184,6 +184,19 @@ describe('the Nibify sidebar', () => {
       expect(screen.getByText('Fake Album')).toBeTruthy();
     });
 
+    it('says how long the queued songs last, when Spotify gives the length of each', async () => {
+      const spotify = createFakeSpotify({ catalog: [fakeTrack('Rain', 'spotify:album:x', 200_000), fakeTrack('Long', 'spotify:album:x', 5_200_000), fakeTrack('Snow', 'spotify:album:x', 0)] });
+      render(Sidebar, { spotify, tickMs: 10 });
+      await fireEvent.click(screen.getByRole('button', { name: 'Open queue' }));
+      const said = () => document.querySelector('.qn')?.textContent?.replace(/\s+/g, ' ');
+      await spotify.addToQueue(['spotify:track:rain']);
+      await waitFor(() => expect(said()).toBe('1 song · 3 min'));
+      await spotify.addToQueue(['spotify:track:long']);
+      await waitFor(() => expect(said()).toBe('2 songs · 1 h 30 min'));
+      await spotify.addToQueue(['spotify:track:snow']);
+      await waitFor(() => expect(said()).toBe('3 songs'));
+    });
+
     it('updates live when the queue changes elsewhere', async () => {
       const spotify = await queued();
       expect(screen.getByText(/Nothing queued/)).toBeTruthy();

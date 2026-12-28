@@ -11,6 +11,7 @@
 <script lang="ts">
   import type { QueueEntry, SpotifyAdapter } from '../spotify/adapter';
   import type { LiveQueue } from '../lib/queue.svelte';
+  import { lengthOf } from '../lib/format';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
 
@@ -19,6 +20,11 @@
 
   const queued = $derived(queue.now.queued);
   const nextFrom = $derived(queue.now.nextFrom.slice(0, 12));
+  /** how long the queued songs last, "43 min" or "1 h 30 min"; nothing unless Spotify gave the length of each */
+  const lasts = $derived.by(() => {
+    const ms = queued.every((e) => e.track.durationMs > 0) ? queued.reduce((all, e) => all + e.track.durationMs, 0) : 0;
+    return !ms ? '' : ms < 3_570_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : lengthOf(Math.max(ms, 3_600_000));
+  });
   let said = $state('');
   let list = $state<HTMLElement>();
 
@@ -95,7 +101,7 @@
     <div class="qh" class:gone={bare && !queued.length}>
       {#if !bare}<h3>Next in queue</h3>{:else}<span></span>{/if}
       {#if queued.length}
-        <span><span class="qn">{queued.length} {queued.length === 1 ? 'song' : 'songs'}</span><button class="qlink" type="button" onclick={clear}>Clear</button></span>
+        <span><span class="qn">{queued.length} {queued.length === 1 ? 'song' : 'songs'}{#if lasts}&nbsp;· {lasts}{/if}</span><button class="qlink" type="button" onclick={clear}>Clear</button></span>
       {/if}
     </div>
     {#if queued.length === 0}
@@ -195,9 +201,14 @@
     font: 500 22px 'Fraunces', serif;
     color: var(--nib-ink);
   }
+  /* (Next from, clear of the queued songs over it) */
+  :is(ol, .qe) + .qh {
+    margin-top: 16px;
+  }
   .qn {
     color: var(--nib-muted);
     font: 600 13px 'Manrope', sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   .r-q {
     position: relative;
