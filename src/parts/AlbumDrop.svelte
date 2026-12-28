@@ -11,11 +11,11 @@
   import { onDestroy, tick } from 'svelte';
   import Cover from './Cover.svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
-  import { discographyOf, openDiscography, warmDiscography } from '../lib/discography';
+  import { discographyOf, warmDiscography } from '../lib/discography';
   import { addedWhen, clock } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, type PlayCounts } from '../lib/plays';
-  import { readRecord } from '../lib/records';
+  import { forgetRecord, readRecord } from '../lib/records';
   import { spotifyMenu } from '../lib/menu';
   import { flyTo } from '../lib/fly';
   import { pageOf } from '../lib/uri';
@@ -31,6 +31,8 @@
     onfill,
     onready,
     variant = 'drop',
+    onartist,
+    onback,
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -43,6 +45,10 @@
     onready?: () => void;
     /** 'sleeve': the back of a record turned over (src/twod/pull.ts), filling its box, no notch */
     variant?: 'drop' | 'sleeve';
+    /** an artist's name was pressed: their discography opens over it (parts/RecordStack.svelte), else its page */
+    onartist?: (uri: string, name: string) => void;
+    /** it was opened from an artist's discography: back there */
+    onback?: () => void;
   } = $props();
 
   const isList = $derived(uri.startsWith('spotify:playlist:'));
@@ -78,6 +84,40 @@
       current = false;
     };
   });
+  // An open playlist follows what happens to it: a song added or taken out here is heard at once, one changed on
+  // another device is looked for as Spotify is come back to. Its rows stay where they are; what's new glows a moment.
+  const NEW_MS = 2600;
+  let added = $state.raw<Set<string>>(new Set());
+  $effect(() => {
+    if (!isList) return;
+    const mine = uri;
+    let gone = false;
+    let calm: ReturnType<typeof setTimeout> | undefined;
+    const again = async () => {
+      forgetRecord(spotify, mine);
+      const now = await readRecord(spotify, mine).catch(() => null);
+      const was = album;
+      if (gone || !now || !was) return;
+      const id = (a: Album) => a.name + a.coverUrl + a.songs.map((s) => s.uri).join();
+      if (id(now) === id(was)) return;
+      const had = new Set(was.songs.map((s) => s.uri));
+      added = new Set(now.songs.filter((s) => !had.has(s.uri)).map((s) => s.uri));
+      clearTimeout(calm);
+      calm = setTimeout(() => (added = new Set()), NEW_MS);
+      // (already wholly put in: so are the new ones)
+      if (count >= was.songs.length) count = Math.max(count, now.songs.length);
+      album = now;
+    };
+    const stop = spotify.onPlaylistChange((u) => u === mine && void again());
+    const back = () => void again();
+    window.addEventListener('focus', back);
+    return () => {
+      gone = true;
+      clearTimeout(calm);
+      stop();
+      window.removeEventListener('focus', back);
+    };
+  });
   // the rest of a long playlist, once it has opened, a little at a time so nothing stutters
   $effect(() => {
     const all = isList ? (album?.songs.length ?? 0) : 0;
@@ -110,7 +150,7 @@
     if (e.key !== 'Escape') return;
     e.preventDefault();
     if (find) find = '';
-    else onclose();
+    else (onback ?? onclose)();
   }
 
   // ── a song's ＋: into the queue; it turns into a tick for a moment ──
@@ -170,10 +210,15 @@
     e.preventDefault();
     e.stopPropagation();
     if (!hrefOf(uri)) return;
+    const artist = discographyOf(uri);
+    if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
     // (a song's or an album's name flies to its place on Spotify's page: lib/fly.ts)
-    if (!openDiscography(spotify, uri)) void flyTo(spotify, uri, e.currentTarget as Element);
+    if (artist) spotify.navigate(artist);
+    else void flyTo(spotify, uri, e.currentTarget as Element);
     onclose(true);
   }
+  // dragged out: a song onto a playlist, the queue or a page; the record (by its sleeve) up to the pins, or a folder
+  const drag = (uri: string, name: string) => (e: DragEvent) => spotify.dragLibraryItem(e, uri, name);
   const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
   function rowKey(e: KeyboardEvent, uri: string): void {
     if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
@@ -211,14 +256,16 @@
   };
 </script>
 
-{#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} onpointerenter={() => warmDiscography(uri)} onfocus={() => warmDiscography(uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
+{#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
 {#snippet adder(song: { uri: string; name: string })}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
-<section class="drop" class:sleeve={variant === 'sleeve'} aria-label={name ? `${name}, its songs` : what}>
+<section class="drop" class:sleeve={variant === 'sleeve'} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
-  <div class="slv">
+  {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back (Esc)"><Icon name="back" size={17} /></button>{/if}
+  <!-- svelte-ignore a11y_no_static_element_interactions (dragging is a shortcut to Spotify's menu) -->
+  <div class="slv" draggable="true" ondragstart={drag(uri, name)}>
     <Sleeve image={cover} title={name} record spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
@@ -255,7 +302,7 @@
           <ol class="rows" bind:this={rows} style:min-height="{(found ?? album.songs).length * 56}px">
             {#each found ?? album.songs.slice(0, count) as song, i (i)}
               <li class:rise={!found && i < RISING} style:--i={i < RISING ? i : undefined}>
-                <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   {@render number(song)}
                   <span class="tt">
                     {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
@@ -278,7 +325,7 @@
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
                 <li class:rise={i < RISING} style:--i={i < RISING ? i : undefined}>
-                  <div role="button" tabindex="0" class="song" aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                     {@render number(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
@@ -383,6 +430,19 @@
   .x:hover {
     background: var(--nib-glass2);
     transform: rotate(90deg);
+  }
+  .back {
+    right: 60px;
+  }
+  .back:hover {
+    transform: translateX(-2px);
+  }
+  /* opened from an artist's discography: laid over it, so no notch and nothing unfolding */
+  .drop.nested {
+    animation: none;
+  }
+  .drop.nested::before {
+    display: none;
   }
   .slv {
     grid-area: slv;
@@ -550,6 +610,16 @@
   }
   .songs.long .dh {
     grid-column: 1 / -1;
+  }
+  /* just added to the open playlist */
+  .song.new {
+    animation: new 2.6s ease-out;
+  }
+  @keyframes new {
+    0%,
+    35% {
+      background: color-mix(in srgb, var(--nib-brass) 26%, transparent);
+    }
   }
   .rise {
     animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;

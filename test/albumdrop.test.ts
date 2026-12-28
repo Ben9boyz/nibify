@@ -1,8 +1,8 @@
 // The drop-down and nibify's own sleeve (src/parts/AlbumDrop.svelte): where its names lead, its play button, and how a
-// long playlist is put in; and what's read ahead for it (src/lib/records.ts, src/lib/discography.ts).
+// long playlist is put in, and follows what's added to it; and what's read ahead for it (src/lib/records.ts, src/lib/discography.ts).
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
-import { DISCO_WARM, discographyOf } from '../src/lib/discography';
+import { discographyOf } from '../src/lib/discography';
 import { readRecord } from '../src/lib/records';
 import { startDrops } from '../src/twod/drop';
 import { frames } from '../src/twod/pull';
@@ -16,22 +16,19 @@ const ALBUM = { uri: URI, name: 'Harbour', artists: [band], coverUrl: 'cover:x',
 const fake = (n = 3) => createFakeSpotify({ start: '/accueil', albums: [ALBUM], playlists: [{ uri: LIST, name: 'Mood', songs: Array.from({ length: n }, (_, i) => song(i + 1)) }] });
 
 describe('an artist named in the drop-down', () => {
-  it('opens their full discography, read ahead as the name is pointed at, with nothing flying', async () => {
+  it('leads to their full discography, read ahead as the name is pointed at, with nothing flying', async () => {
     const spotify = fake();
     const onclose = vi.fn();
-    const warmed: string[] = [];
-    const hear = (e: Event) => warmed.push((e as CustomEvent<{ id: string }>).detail.id);
-    addEventListener(DISCO_WARM, hear);
+    const read = vi.spyOn(spotify, 'discography');
     render(AlbumDrop, { spotify, uri: URI, onclose });
     const name = await screen.findByRole('link', { name: 'Sea Band' });
     expect(name.getAttribute('href')).toBe('/accueil/discographie/sea');
     await fireEvent.pointerEnter(name);
-    expect(warmed).toEqual(['sea']);
+    expect(read).toHaveBeenCalledWith(band.uri);
     await fireEvent.click(name);
     expect(spotify.location()).toBe('/accueil/discographie/sea');
     expect(onclose).toHaveBeenCalledWith(true);
     expect(document.querySelector('.nib-flight')).toBeNull();
-    removeEventListener(DISCO_WARM, hear);
   });
 
   it('does so in a playlist too, while a song still opens its own page', async () => {
@@ -98,4 +95,16 @@ it("nibify's sleeve only moves, scales and turns on its way: nothing in it is la
   // from exactly over its slot (its cover, a square as tall as the box, the slot's size)
   expect(steps[0]!.transform).toBe(`translate(-330px, -34px) perspective(1800px) rotateY(0deg) scale(${160 / 676})`);
   expect(steps[2]!.transform).toContain('rotateY(180deg) scale(1)');
+});
+
+it('an open playlist takes a song added to it at once, marked a moment, and one taken out', async () => {
+  const spotify = fake(3);
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  await screen.findByText('Song 3');
+  await spotify.addToPlaylist('spotify:playlist:road', ['spotify:track:song-9']);
+  await spotify.addToPlaylist(LIST, ['spotify:track:new-one']);
+  const row = (await screen.findByText('new-one')).closest('.song')!;
+  expect(row.classList.contains('new')).toBe(true);
+  expect(document.querySelectorAll('.song').length).toBe(4);
+  expect(document.querySelectorAll('.song.new').length).toBe(1);
 });

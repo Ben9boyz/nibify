@@ -1,0 +1,118 @@
+// An artist's discography inside nibify's drop-down and sleeve (src/parts/RecordStack.svelte): it lies over the record,
+// so the browsing behind never goes, and back is where you were. And what can be dragged out of them.
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { setAlbumOpens } from '../src/lib/settings.svelte';
+import { startDrags } from '../src/twod/drag';
+import { startDrops } from '../src/twod/drop';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const band = { name: 'Sea Band', uri: 'spotify:artist:sea' };
+const album = (id: string, name: string) => {
+  const uri = `spotify:album:${id}`;
+  return { uri, name, artists: [band], coverUrl: `cover:${id}`, songs: [{ ...fakeTrack(`${name} one`, uri), artists: [band], n: 1, disc: 1 }] };
+};
+const X = album('x', 'Harbour');
+const Y = album('y', 'Pier');
+const release = (a: typeof X, kind: 'album' | 'single') => ({ uri: a.uri, name: a.name, coverUrl: a.coverUrl, kind, date: '2021-05-07', songs: 1 });
+const spotifyWith = () => createFakeSpotify({ start: '/accueil', albums: [X, Y], discographies: [{ ...band, imageUrl: null, releases: [release(X, 'album'), release(Y, 'single')] }] });
+
+const data = () => {
+  const held = new Map<string, string>();
+  return { held, dt: { setData: (t: string, v: string) => void held.set(t, v), getData: (t: string) => held.get(t) ?? '', setDragImage: vi.fn() } };
+};
+function drag(el: Element) {
+  const { held, dt } = data();
+  const e = Object.assign(new Event('dragstart', { bubbles: true, cancelable: true }), { dataTransfer: dt, clientX: 0, clientY: 0 });
+  el.dispatchEvent(e);
+  return held;
+}
+
+describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
+  let stop = () => {};
+  let spotify: ReturnType<typeof spotifyWith>;
+  const box = () => document.querySelector(opens === 'drop' ? '.nib-drop' : '.nib-pull');
+  const sheets = () => document.querySelectorAll('.sheet').length;
+  beforeEach(async () => {
+    setAlbumOpens(opens);
+    document.body.innerHTML = `<div class="Root__main-view"><div class="acc-grid"><div class="acc-card" data-uri="${X.uri}" tabindex="0" title="Harbour"><div class="acc-cover"></div><div class="acc-name">Harbour</div></div></div></div>`;
+    spotify = spotifyWith();
+    const drops = startDrops(spotify);
+    const drags = startDrags(spotify);
+    stop = () => (drops(), drags());
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await screen.findByText('Harbour one');
+  });
+  afterEach(() => {
+    stop();
+    setAlbumOpens('drop');
+  });
+
+  it("an artist's name opens their discography in it: no page opens, the record waits under it, and back is there", async () => {
+    const song = screen.getByText('Harbour one');
+    const name = screen.getByRole('link', { name: 'Sea Band' });
+    name.focus();
+    await fireEvent.click(name);
+    expect(await screen.findByText('2 releases')).toBeTruthy();
+    expect(spotify.pages()).toEqual(['/accueil']);
+    expect(box()).not.toBeNull();
+    expect(song.closest<HTMLElement>('.sheet')!.inert).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(sheets()).toBe(1));
+    expect(song.isConnected).toBe(true); // (the very same, not drawn again: its scroll is where it was)
+    expect(song.closest<HTMLElement>('.sheet')!.inert).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
+  it('a record opens from it, and Esc goes back one at a time, then closes', async () => {
+    await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
+    await fireEvent.click(await screen.findByTitle('Pier'));
+    await screen.findByText('Pier one');
+    expect(sheets()).toBe(3);
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(sheets()).toBe(2));
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(sheets()).toBe(1));
+    expect(box()).not.toBeNull();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(box()).toBeNull());
+  });
+
+  it("the same artist, pressed on a record from their discography, goes back to it rather than piling up", async () => {
+    await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
+    await fireEvent.click(await screen.findByTitle('Pier'));
+    const song = await screen.findByText('Pier one');
+    await fireEvent.click(song.closest('.sheet')!.querySelector('.by a')!);
+    await waitFor(() => expect(sheets()).toBe(2));
+  });
+
+  it('shows one kind of record at a time', async () => {
+    await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
+    await fireEvent.click(await screen.findByRole('button', { name: /^Singles/ }));
+    expect(screen.queryByTitle('Pier')).not.toBeNull();
+    expect(document.querySelectorAll('.covers li').length).toBe(1);
+  });
+
+  it('a song can be dragged out as Spotify drags one, and so can the record', () => {
+    expect(drag(screen.getByText('Harbour one').closest('.song')!).get('text/x-spotify-tracks')).toMatch(/^spotify:track:/);
+    expect(drag(document.querySelector('.slv')!).get('text/uri-list')).toBe('https://open.spotify.com/album/x');
+  });
+
+  if (opens === 'sleeve')
+    it('the sleeve steps aside while something is dragged out of it, and comes back', async () => {
+      drag(screen.getByText('Harbour one').closest('.song')!);
+      expect(box()!.classList.contains('aside')).toBe(false); // (not at once: the browser would give the drag up)
+      await waitFor(() => expect(box()!.classList.contains('aside')).toBe(true));
+      window.dispatchEvent(new Event('dragend'));
+      expect(box()!.classList.contains('aside')).toBe(false);
+    });
+});
+
+it("a cover of the 2D view can be picked up, by itself, not by a button on it", async () => {
+  document.body.innerHTML = `<div class="acc-tile" data-uri="spotify:playlist:p" title="Mood"><button>play</button></div>`;
+  const stop = startDrags(spotifyWith());
+  const card = document.querySelector<HTMLElement>('.acc-tile')!;
+  card.dispatchEvent(Object.assign(new MouseEvent('pointerdown', { bubbles: true, button: 0 })));
+  expect(card.draggable).toBe(true);
+  expect(drag(card).get('text/uri-list')).toBe('https://open.spotify.com/playlist/p');
+  stop();
+});

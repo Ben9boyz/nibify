@@ -7,7 +7,7 @@
 // The covers under it slide out of its way and back (slide.ts). Its songs and its cover's colours are read ahead while
 // the card is pointed at, so they're there when it opens.
 import { mount, unmount } from 'svelte';
-import AlbumDrop from '../parts/AlbumDrop.svelte';
+import RecordStack from '../parts/RecordStack.svelte';
 import { albumOpensNow } from '../lib/settings.svelte';
 import { flyTo } from '../lib/fly';
 import { pageOf } from '../lib/uri';
@@ -98,7 +98,7 @@ interface Open {
   card: HTMLElement;
   grid: HTMLElement;
   host: HTMLElement;
-  app: ReturnType<typeof mount>;
+  app: ReturnType<typeof mount> & { back(): boolean };
   sized: ResizeObserver | null;
   moved: MutationObserver;
   scroller: HTMLElement;
@@ -213,7 +213,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (songs that are there at once are part of the opening: the covers slide once, just before it's first drawn)
     let opening = true;
     let settle: (() => void) | null = null;
-    const app = mount(AlbumDrop, {
+    const app = mount(RecordStack, {
       target: host,
       props: {
         spotify,
@@ -261,13 +261,15 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     toggle(card);
   };
   const onEsc = (e: KeyboardEvent) => {
+    // (from an artist's discography, one step back first)
     if (e.key === 'Escape' && pulled && !e.defaultPrevented) {
       e.preventDefault();
-      return putBack();
+      if (!pulled.back()) putBack();
+      return;
     }
     if (e.key === 'Escape' && open && !e.defaultPrevented) {
       e.preventDefault();
-      close();
+      if (!open.app.back()) close();
     }
   };
   const onKey = (e: KeyboardEvent) => {

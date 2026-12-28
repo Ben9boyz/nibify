@@ -372,3 +372,33 @@ describe('the Spicetify adapter', () => {
     expect([opened, spotifyOwn]).toEqual([2, 2]);
   });
 });
+
+describe('playlists and discographies', () => {
+  it("says which playlist changed: by a call here, or by Spotify's own word, several at once said once", async () => {
+    stubSpicetify();
+    const events = new Map<string, (e: unknown) => void>();
+    const add = vi.fn(async () => {});
+    const api = { add, getEvents: () => ({ addListener: (n: string, f: (e: unknown) => void) => events.set(n, f), removeListener: (n: string) => events.delete(n) }) };
+    (globalThis as any).Spicetify.Platform.PlaylistAPI = api;
+    const cb = vi.fn();
+    const stop = createSpicetifyAdapter().onPlaylistChange(cb);
+    await api.add('spotify:playlist:p' as never);
+    events.get('operation_complete')!({ data: { uri: 'spotify:playlist:p' } });
+    events.get('update')!({ data: { uri: 'spotify:playlist:q' } });
+    await vi.waitFor(() => expect(cb.mock.calls.flat().sort()).toEqual(['spotify:playlist:p', 'spotify:playlist:q']));
+    stop();
+    expect(api.add).toBe(add);
+    expect(events.size).toBe(0);
+  });
+
+  it("reads an artist's whole discography, all its pages, newest first", async () => {
+    stubSpicetify();
+    const item = (n: number) => ({ releases: { items: [{ id: `a${n}`, name: `R${n}`, type: n ? 'SINGLE' : 'ALBUM', date: { isoString: '2021-05-07T00:00:00Z' }, tracks: { totalCount: 3 }, coverArt: { sources: [{ url: 'small', width: 64 }, { url: 'big', width: 640 }] } }] } });
+    const Request = vi.fn(async (_d: unknown, v: { offset?: number }) => ({ data: { artistUnion: v.offset === undefined ? { profile: { name: 'Band' } } : { discography: { all: { totalCount: 51, items: v.offset ? [item(50)] : Array.from({ length: 50 }, (_, i) => item(i)) } } } } }));
+    (globalThis as any).Spicetify.GraphQL = { Definitions: { queryArtistOverview: {} }, Request };
+    const d = await createSpicetifyAdapter().discography('spotify:artist:b');
+    expect(d.name).toBe('Band');
+    expect(d.releases.length).toBe(51);
+    expect(d.releases[0]).toEqual({ uri: 'spotify:album:a0', name: 'R0', coverUrl: 'big', kind: 'album', date: '2021-05-07', songs: 3 });
+  });
+});

@@ -1,5 +1,5 @@
 // Tune the room → Album opens → Nibify's sleeve (the first Pulled out, kept as a choice): the album's cover lifts out of its slot in the 2D view, turns over as
-// it grows, and its back (the songs, parts/AlbumDrop.svelte as a sleeve) fills the 2D section. Closing plays it
+// it grows, and its back (the songs, parts/RecordStack.svelte as a sleeve) fills the 2D section. Closing plays it
 // backwards: it turns back, shrinks and slides into its slot, like a record put back on the shelf. Its slot stands
 // empty while it's out. It is in its own cover's colours (lib/room.svelte.ts warmPage), not the playing record's. The 2D
 // view dims behind it, and a click there puts it back.
@@ -7,7 +7,7 @@
 // its songs aren't laid out again on every frame, and it stays smooth while Spotify is busy. The cover on its front is a
 // square in the middle of it; at the half turn, edge on, the one gives way to the other unseen.
 import { mount, unmount } from 'svelte';
-import AlbumDrop from '../parts/AlbumDrop.svelte';
+import RecordStack from '../parts/RecordStack.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
 
@@ -33,6 +33,8 @@ interface Box {
 export interface Pulled {
   readonly uri: string;
   readonly card: HTMLElement;
+  /** One step back inside it, from an artist's discography; false when it's at the record itself. */
+  back(): boolean;
   /** Puts it back; resolves once it's in its slot. `leaving`: a page opened from it, so it just goes. */
   close(leaving?: boolean): Promise<void>;
 }
@@ -90,7 +92,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   dim.className = 'nib-pull-dim';
   dim.addEventListener('click', () => onclose());
   document.body.append(dim, box);
-  const app = mount(AlbumDrop, { target: back, props: { spotify, uri, shown, variant: 'sleeve', onclose } });
+  const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', onclose } });
   // its own cover's colours, not the playing record's (dark ink on a light one)
   if (shown.coverUrl) {
     paintOwn(box, pageRoomNow(uri));
@@ -123,12 +125,32 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   };
   window.addEventListener('resize', resized);
 
+  // Something dragged out of it (a song, the record): it steps aside so the playlists and pins behind can be reached,
+  // and comes back once it's let go. (After the drag has begun: the browser gives one up whose page changes under it.)
+  let aside: ReturnType<typeof setTimeout> | undefined;
+  const step = (on: boolean) => {
+    box.classList.toggle('aside', on);
+    dim.classList.toggle('aside', on);
+  };
+  const letGo = () => {
+    clearTimeout(aside);
+    window.removeEventListener('dragend', letGo, true);
+    step(false);
+  };
+  box.addEventListener('dragstart', () => {
+    clearTimeout(aside);
+    aside = setTimeout(() => step(true), 60);
+    window.addEventListener('dragend', letGo, true);
+  });
+
   let closing: Promise<void> | null = null;
   return {
     uri,
     card,
+    back: () => app.back(),
     close(leaving = false) {
       if (closing) return closing;
+      letGo();
       window.removeEventListener('resize', resized);
       box.inert = true;
       const done = () => {

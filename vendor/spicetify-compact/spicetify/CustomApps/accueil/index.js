@@ -160,6 +160,11 @@ const EN = {
   "Retirer de l'accueil": "Unpin from home",
   "Épingle une playlist": "Pin a playlist",
   "Clic droit → Épingler sur l'accueil": "Right-click → Pin to home",
+  "Glisse une pochette ici": "Drag a cover here",
+  "Lâcher pour épingler": "Drop to pin",
+  "Lâcher pour remplacer": "Drop to swap",
+  "Déjà épinglé": "Already pinned",
+  "{a} remplace {b}": "{a} pinned in place of {b}",
   "Clic droit sur une playlist, un album, un artiste ou un dossier → « Épingler sur l'accueil »": "Right-click a playlist, album, artist or folder → “Pin to home”",
   "Clic droit sur une émission ou un livre audio → « Épingler sur l'accueil » pour le retrouver ici.": "Right-click a show or audiobook → “Pin to home” to keep it here.",
   "Tout": "All",
@@ -915,10 +920,32 @@ function draggedUris(dt) {
   return [...new Set(raw.split(/[\s,]+/).map(toUri).filter((u) => /^spotify:(track|episode):/.test(u)))];
 }
 
+// nibify: the album, playlist, artist, show or folder being dragged, if that's what it is (a card, a row of Spotify's
+// library, a sleeve's record), to pin at the top (PinnedHeroes). Read as the drag starts, whoever started it: during a
+// drag the browser tells only what kinds of data it holds.
+let nibLifted = null;
+const nibUriOf = (s) => {
+  const link = s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|artist|show)\/([A-Za-z0-9]+)/);
+  return link ? `spotify:${link[1]}:${link[2]}` : s.match(/spotify:(?:playlist|album|artist|show):[A-Za-z0-9]+|spotify:user:[^\s:]+:folder:[A-Za-z0-9]+/)?.[0] ?? null;
+};
+function nibLift(dt) {
+  if (!dt || dt.types.includes("application/x-accueil-pin") || draggedUris(dt).length) return null;
+  const uris = new Set();
+  for (const t of dt.types) for (const part of String(dt.getData(t)).split(/[\s,]+/)) { const u = nibUriOf(part); if (u) uris.add(u); }
+  return uris.size === 1 ? [...uris][0] : null;
+}
+window.addEventListener("dragstart", (e) => {
+  nibLifted = nibLift(e.dataTransfer);
+  // (a moment later: a drag whose page changes as it starts is given up by the browser)
+  if (nibLifted) setTimeout(() => window.dispatchEvent(new Event("nibify:lifted")));
+});
+for (const end of ["dragend", "drop"]) window.addEventListener(end, () => { if (!nibLifted) return; setTimeout(() => { nibLifted = null; window.dispatchEvent(new Event("nibify:lifted")); }); }, true);
+
 // Props de cible de dépôt + état « survolé ». accept(uris) reçoit les titres lâchés.
-function useDrop(accept) {
+function useDrop(accept, takesAlbums) {
   const [over, setOver] = useState(false);
-  const ok = (e) => DRAG_TYPES.some((t) => e.dataTransfer.types.includes(t));
+  // nibify: an album's songs go in too (addToPlaylist reads them); another cover or a folder doesn't, and says so by not lighting up
+  const ok = (e) => (nibLifted ? takesAlbums && nibLifted.startsWith("spotify:album:") : DRAG_TYPES.some((t) => e.dataTransfer.types.includes(t)));
   return [over, {
     onDragOver: (e) => { if (!ok(e)) return; e.preventDefault(); if (!over) setOver(true); },
     onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); },
@@ -926,16 +953,29 @@ function useDrop(accept) {
       if (!ok(e)) return;
       e.preventDefault();
       setOver(false);
-      const uris = draggedUris(e.dataTransfer);
+      const uris = nibLifted ? [nibLifted] : draggedUris(e.dataTransfer);
       if (uris.length) accept(uris);
     },
   }];
+}
+
+// nibify: an album's songs, in order
+async function nibAlbumSongs(uri) {
+  const G = Spicetify.GraphQL;
+  const songs = [];
+  for (let offset = 0; ; offset += 50) {
+    const a = (await G.Request(G.Definitions.getAlbum, { uri, locale: "", offset, limit: 50 }))?.data?.albumUnion;
+    const page = a?.tracksV2 ?? a?.tracks;
+    songs.push(...(page?.items || []).map((i) => i.track?.uri).filter(Boolean));
+    if (!page?.items?.length || offset + 50 >= (page.totalCount || 0)) return songs;
+  }
 }
 
 // Ajoute en fin de playlist, sans doublons.
 async function addToPlaylist(pl, uris) {
   const P = Spicetify.Platform.PlaylistAPI;
   try {
+    uris = (await Promise.all(uris.map((u) => (u.startsWith("spotify:album:") ? nibAlbumSongs(u) : [u])))).flat();
     const have = new Set(((await P.getContents(pl.uri)).items || []).map((i) => i.uri));
     const fresh = uris.filter((u) => !have.has(u));
     if (!fresh.length) return notify(tr("Déjà dans {name}", { name: pl.name }));
@@ -1437,7 +1477,7 @@ const COLUMNS = [
 // Les playlists à soi acceptent qu'on y dépose des titres.
 function Tile({ card, showOwner }) {
   const tip = card.name + (showOwner && card.baseSub ? ` — ${card.baseSub}` : "") + playsLabel(card.n);
-  const [over, drop] = useDrop((uris) => addToPlaylist(card, uris));
+  const [over, drop] = useDrop((uris) => addToPlaylist(card, uris), true);
   // nibify: as Card, the tile says which playlist it is (data-uri: Nibify opens its drop-down, tilts it, marks it
   // playing) and can be reached and opened from the keyboard.
   const open = () => openUri(card.uri);
@@ -2061,7 +2101,7 @@ const RELEASE_ONE = { ALBUM: "Album", EP: "EP", SINGLE: "Single", COMPILATION: t
 // son identifiant pour s'en passer (comme TOP_QUERY).
 const DISCO_QUERY = { name: "queryArtistDiscographyAll", operation: "query", sha256Hash: "5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599", value: null };
 // nibify: read all at once rather than one after the other (the pages after the first, the artist, what's in your
-// library), kept ten minutes, and read ahead when nibify says an artist's name is pointed at (src/lib/discography.ts).
+// library), and kept ten minutes.
 const nibDiscos = new Map();
 function nibDisco(id) {
   const known = nibDiscos.get(id);
@@ -2073,7 +2113,6 @@ function nibDisco(id) {
   data.catch(() => { if (nibDiscos.get(id)?.data === data) nibDiscos.delete(id); });
   return data;
 }
-window.addEventListener("nibify:disco-warm", (e) => { if (e.detail?.id) nibDisco(e.detail.id).catch(() => {}); });
 async function readDiscography(id) {
   const G = Spicetify.GraphQL;
   const uri = `spotify:artist:${id}`;
@@ -2253,7 +2292,18 @@ function pinDrag(uri, reorder, drag, drop) {
   return { handlers, cls };
 }
 
-function PinHero({ item, reorder, drag }) {
+// nibify: a cover dropped among the pins is pinned there, as its right-click does. With both places taken, dropped on
+// one it takes that one's place (said beforehand, on it); elsewhere, compact says the places are full.
+function nibPin(uri, target) {
+  const core = window.AccueilCore;
+  const pins = core?.readPins?.() || [];
+  if (!core || pins.includes(uri)) return core && notify(tr("Déjà épinglé"));
+  if (!target) return core.pinUri(uri);
+  core.setPins(pins.map((u) => (u === target.uri ? uri : u)));
+  core.describe(uri).then((d) => notify(tr("{a} remplace {b}", { a: d.name, b: target.name })), () => {});
+}
+
+function PinHero({ item, reorder, drag, swap }) {
   const [title, sub] = pinLabel(item);
   const droppable = item.type === "playlist" && item.isOwnedBySelf;
   const [over, drop] = useDrop((uris) => addToPlaylist({ uri: item.uri, name: item.name }, uris));
@@ -2261,12 +2311,12 @@ function PinHero({ item, reorder, drag }) {
   const isSeason = sub === tr("Saison en cours");
   const open = () => (item.type === "your-episodes" ? Spicetify.Platform.History.push("/collection/your-episodes") : openUri(item.uri));
   const { handlers, cls: dragCls } = pinDrag(item.uri, reorder, drag, droppable ? drop : null);
-  const cls = "acc-liked" + (over ? " is-drop" : "") + dragCls;
-  return withMenu(item.uri, h("div", { className: cls, onClick: open, title: tr("{name} — glisser pour réorganiser", { name: item.name }), ...handlers },
+  const cls = "acc-liked" + (over || swap ? " is-drop" : "") + dragCls;
+  return withMenu(item.uri, h("div", { className: cls, "data-pin": item.uri, onClick: open, title: tr("{name} — glisser pour réorganiser", { name: item.name }), ...handlers },
     h("div", { className: "acc-liked-art" + (isSeason ? " is-season" : "") }, img ? h("img", { src: img, alt: "" }) : null),
     h("div", { className: "acc-liked-text" },
       h("div", { className: "acc-liked-title" }, title),
-      h("div", { className: "acc-sub" }, over ? tr("Lâcher pour ajouter") : sub)),
+      h("div", { className: "acc-sub" }, swap ? tr("Lâcher pour remplacer") : over ? tr("Lâcher pour ajouter") : sub)),
     h("button", { className: "acc-pin-x", title: tr("Retirer de l'accueil"), onClick: (e) => { e.stopPropagation(); window.AccueilCore?.unpinUri?.(item.uri); } }, "×"),
     h("button", { className: "acc-round", title: tr("Lire"), onClick: (e) => { e.stopPropagation(); playPinned(item); } }, h(PlayIcon))));
 }
@@ -2275,12 +2325,12 @@ function PinHero({ item, reorder, drag }) {
 const PIN_SLOTS = 2;
 
 // Emplacement libre : carte en pointillé qui explique comment épingler.
-function PinSlot() {
-  return h("div", { className: "acc-slot", title: tr("Clic droit sur une playlist, un album, un artiste ou un dossier → « Épingler sur l'accueil »") },
+function PinSlot({ ready, over }) {
+  return h("div", { className: "acc-slot" + (ready ? " is-ready" : "") + (over ? " is-drop" : ""), title: tr("Clic droit sur une playlist, un album, un artiste ou un dossier → « Épingler sur l'accueil »") },
     h("div", { className: "acc-slot-plus" }, "+"),
     h("div", { className: "acc-liked-text" },
       h("div", { className: "acc-liked-title" }, tr("Épingle une playlist")),
-      h("div", { className: "acc-sub" }, tr("Clic droit → Épingler sur l'accueil"))));
+      h("div", { className: "acc-sub" }, over ? tr("Lâcher pour épingler") : tr("Glisse une pochette ici"))));
 }
 
 function PinnedHeroes({ main }) {
@@ -2306,13 +2356,39 @@ function PinnedHeroes({ main }) {
       setDrag(null);
     },
   };
+  // nibify: a cover held over the pins (nibLifted): where it would go, "" for a free place, a pin's uri to swap with it
+  const [lifted, setLifted] = useState(null);
+  const [spot, setSpot] = useState(null);
+  useEffect(() => {
+    const read = () => { setLifted(nibLifted); setSpot(null); };
+    window.addEventListener("nibify:lifted", read);
+    return () => window.removeEventListener("nibify:lifted", read);
+  }, []);
   // Musique : les places libres s'affichent en pointillé, pour montrer qu'on choisit ce qui va là.
   const free = main === "music" && pinned ? Math.max(0, PIN_SLOTS - shown.filter((i) => i.type !== "liked").length) : 0;
-  const slots = Array.from({ length: free }, (_, k) => h(PinSlot, { key: "slot" + k }));
-  const cards = shown.map((i) => (i.type === "liked" ? h(LikedHero, { key: i.uri, reorder, drag }) : h(PinHero, { key: i.uri, item: i, reorder, drag })));
+  const slots = Array.from({ length: free }, (_, k) => h(PinSlot, { key: "slot" + k, ready: !!lifted, over: spot === "" && k === 0 }));
+  const spotAt = (e) => (free || main !== "music" ? "" : e.target.closest?.("[data-pin]")?.dataset.pin ?? "");
+  const pinDrop = {
+    onDragOverCapture: (e) => {
+      if (!nibLifted) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setSpot(spotAt(e));
+    },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSpot(null); },
+    onDropCapture: (e) => {
+      if (!nibLifted) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const at = spotAt(e);
+      nibPin(nibLifted, at ? shown.find((i) => i.uri === at) : null);
+      setSpot(null);
+    },
+  };
+  const cards = shown.map((i) => (i.type === "liked" ? h(LikedHero, { key: i.uri, reorder, drag }) : h(PinHero, { key: i.uri, item: i, reorder, drag, swap: !!spot && spot === i.uri })));
   const likedAt = shown.findIndex((i) => i.type === "liked");
   if (likedAt >= 0) cards.splice(likedAt, 0, ...slots); else cards.push(...slots);
-  return h("div", { className: "acc-heroes" },
+  return h("div", { className: "acc-heroes", ...pinDrop },
     cards,
     main === "podcasts" && pinned && !shown.length && h("div", { className: "acc-pin-hint" }, tr("Clic droit sur une émission ou un livre audio → « Épingler sur l'accueil » pour le retrouver ici.")),
     !pinned && main === "music" && h(LikedHero, { reorder, drag }));
@@ -3214,6 +3290,8 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-refine-pl span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acc-refine-pl.is-off { opacity: .4; text-decoration: line-through; }
 .acc-slot { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 8px; flex: 0 1 300px; min-width: 0; border-radius: 8px; border: 1.5px dashed rgba(255,255,255,.22); color: var(--acc-sub); cursor: help; }
+.acc-slot.is-ready { border-color: var(--acc-green); color: var(--acc-text); }
+.acc-slot.is-drop { border-style: solid; background: var(--acc-chip-hover); }
 .acc-slot:hover { border-color: rgba(255,255,255,.45); color: var(--acc-text); }
 .acc-slot-plus { width: 56px; height: 56px; flex: none; border-radius: 4px; display: grid; place-items: center; border: 1.5px dashed rgba(255,255,255,.22); font-size: 1.5rem; font-weight: 300; }
 .acc-slot .acc-liked-title { color: inherit; }

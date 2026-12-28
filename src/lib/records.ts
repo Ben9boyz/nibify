@@ -2,6 +2,9 @@
 // at, so its songs are there when it's pressed, and not read twice.
 import type { Album, SpotifyAdapter } from '../spotify/adapter';
 
+/** What was read of a playlist no longer holds (it has changed): asked again next time. */
+export const forgetRecord = (spotify: SpotifyAdapter, uri: string): void => void kept.get(spotify)?.delete(uri);
+
 /** an album doesn't change; a playlist may, so only what was read just now counts */
 const KEEP_MS = { album: 5 * 60_000, playlist: 10_000 };
 const MOST = 12;

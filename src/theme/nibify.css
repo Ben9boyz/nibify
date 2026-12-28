@@ -1474,6 +1474,22 @@ body.nibify .acc-more {
   transform: none;
 }
 
+/* something is being dragged out of it: it steps aside, so what's behind can be dropped on */
+.nib-pull.out,
+.nib-pull-dim {
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nib-pull.aside,
+.nib-pull-dim.aside {
+  opacity: 0;
+  pointer-events: none;
+}
+.nib-pull.aside {
+  transform: translateY(28px);
+}
+
 /* a cover off the shelf turning over into the sleeve (src/lib/fly.ts): the cover on its front, the sleeve's own
    ground on its back, so the page shows on it as it lands; the page is held hidden while it turns */
 .nib-flip {

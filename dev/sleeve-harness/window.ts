@@ -6,6 +6,7 @@ import accueil from '../../vendor/spicetify-compact/spicetify/CustomApps/accueil
 import theme from '../../src/theme/nibify.css?inline';
 import { mount } from 'svelte';
 import { startRoom } from '../../src/lib/room.svelte';
+import { startDrags } from '../../src/twod/drag';
 import { startDrops } from '../../src/twod/drop';
 import { dressCards } from '../../src/twod/cards';
 import { startFullScreen, openFullScreen } from '../../src/lib/fullscreen';
@@ -64,6 +65,7 @@ const spotify = createFakeSpotify({
   library,
   playlists: [{ uri: 'spotify:playlist:p0', name: 'In a sea mood', songs: albums.flatMap((a) => a.songs).slice(0, 200).map((s, k) => ({ ...s, addedAt: Date.now() - k * 86_400_000 })) }],
   lyrics: Object.fromEntries(albums[0]!.songs.map((s) => [s.uri, lyrics])),
+  discographies: [{ ...artist('Sea Band'), imageUrl: covers[3]!, releases: albums.map((a, i) => ({ uri: a.uri, name: a.name, coverUrl: a.coverUrl, kind: (['album', 'single', 'ep', 'single', 'compilation'] as const)[i % 5]!, date: `${2026 - i}-05-07`, songs: 12 })) }],
   artists: [{ ...artist('Sea Band'), imageUrl: covers[3]!, monthlyListeners: 1_234_567, bio: 'Four friends from a harbour town, recording between ferry shifts since 2011.', followers: 420_000 }],
 });
 const wide = q.has('wide');
@@ -94,6 +96,7 @@ startLibrary(spotify);
 const cards = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri, spotify.nowPlaying().contextUri] });
 spotify.onSongChange(() => cards.refresh());
 startDrops(spotify);
+startDrags(spotify);
 startSleeve(spotify);
 startLegible({ ownView: () => spotify.location().startsWith('/accueil') });
 // ?wide&bar: the owner's own window (his Report 12): Spotify's bottom bar and Now Playing panel, as they're built

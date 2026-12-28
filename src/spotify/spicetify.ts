@@ -1,5 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
-import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -267,6 +267,42 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         return { uri, name: a.name, imageUrl: coverHttps(biggest(a.images)), monthlyListeners: null, bio: '', followers: a.followers?.total ?? null, worldRank: null, gallery: [] };
       };
       return (await viaGraphQL().catch(() => null)) ?? (await viaWebApi().catch(() => null));
+    },
+    // Everything an artist has put out, as the 2D view's Full discography reads it. (Spotify loads its own definition of
+    // the question only once its discography page has been opened: until then it's asked by its id.)
+    async discography(uri): Promise<Discography> {
+      const G = Spicetify.GraphQL;
+      const ask = G?.Definitions?.queryArtistDiscographyAll ?? {
+        name: 'queryArtistDiscographyAll',
+        operation: 'query',
+        sha256Hash: '5e07d323febb57b4a56a42abbf781490e58764aa45feb6e3dc0591564fc56599',
+        value: null,
+      };
+      const page = async (offset: number) => {
+        const all = (await G.Request(ask, { uri, offset, limit: 50, order: 'DATE_DESC' }))?.data?.artistUnion?.discography?.all;
+        if (!all) throw new Error(`Spotify gave no discography for ${uri}`);
+        return all;
+      };
+      const about = this.artist(uri).catch(() => null);
+      const first = await page(0);
+      const rest: Promise<any>[] = [];
+      for (let offset = 50; offset < (first.totalCount ?? 0); offset += 50) rest.push(page(offset));
+      const KINDS: Record<string, Release['kind']> = { EP: 'ep', SINGLE: 'single', COMPILATION: 'compilation' };
+      const biggest = (sources: any[] = []) => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
+      const releases = [first, ...(await Promise.all(rest))]
+        .flatMap((all: any) => all.items ?? [])
+        .map((it: any) => it?.releases?.items?.[0])
+        .filter((r: any) => r?.id)
+        .map((r: any): Release => ({
+          uri: `spotify:album:${r.id}`,
+          name: r.name ?? '',
+          coverUrl: coverHttps(biggest(r.coverArt?.sources)),
+          kind: KINDS[r.type] ?? 'album',
+          date: r.date?.isoString?.slice(0, 10) || String(r.date?.year ?? ''),
+          songs: r.tracks?.totalCount ?? 0,
+        }));
+      const artist = await about;
+      return { uri, name: artist?.name ?? '', imageUrl: artist?.imageUrl ?? null, releases };
     },
     // #9. An album with its songs' disc and number. First Spotify's own GraphQL (getAlbum, as the 2D view reads
     // everything), then the Web API through CosmosAsync, which Spotify may refuse; an empty answer is a failure.
@@ -598,9 +634,68 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       try {
         dragHandler?.(e, [uri], name);
       } catch {
-        // (as a link, as Spotify's own links drag)
-        e.dataTransfer?.setData('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+        // (filled below)
       }
+      // (what it left out: the song as the 2D view's playlists read it, and a link, as Spotify's own links drag)
+      const dt = e.dataTransfer;
+      if (!dt) return;
+      if (/^spotify:(track|episode):/.test(uri) && !dt.getData('text/x-spotify-tracks')) dt.setData('text/x-spotify-tracks', uri);
+      if (!dt.getData('text/uri-list')) dt.setData('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+    },
+    onPlaylistChange(cb) {
+      // Told apart from what was only read: Spotify's own word where it gives one (PlaylistAPI's events), and every call
+      // here that changes a playlist, once it's done. Several at once (a song at a time) are said once.
+      const CHANGES = ['add', 'remove', 'move', 'insert', 'applyModification'];
+      const waiting = new Map<string, ReturnType<typeof setTimeout>>();
+      const say = (what: unknown) => {
+        const uri = typeof what === 'string' ? what : (what as any)?.uri;
+        if (typeof uri !== 'string' || !uri.includes(':playlist:')) return;
+        clearTimeout(waiting.get(uri));
+        waiting.set(uri, setTimeout(() => (waiting.delete(uri), cb(uri)), 150));
+      };
+      const heard = (e: any) => say(e?.data?.uri ?? e?.data?.playlistUri ?? e?.uri);
+      let off = () => {};
+      let on: any = null;
+      const put = () => {
+        const api = safe(() => Spicetify.Platform?.PlaylistAPI, null);
+        if (!api || api === on) return;
+        off();
+        on = api;
+        const undo: (() => void)[] = [];
+        for (const k of CHANGES) {
+          const original = api[k];
+          if (typeof original !== 'function') continue;
+          const own = Object.prototype.hasOwnProperty.call(api, k);
+          const wrapped = function (this: unknown, ...args: any[]) {
+            const done = original.apply(this, args);
+            Promise.resolve(done).then(() => say(args[0]), () => {});
+            return done;
+          };
+          try {
+            api[k] = wrapped;
+          } catch {
+            continue; // (a frozen API: Spotify's own events still say it)
+          }
+          undo.push(() => {
+            if (api[k] !== wrapped) return;
+            if (own) api[k] = original;
+            else delete api[k];
+          });
+        }
+        const events = safe(() => api.getEvents?.(), null);
+        for (const name of ['operation_complete', 'update']) {
+          safe(() => events?.addListener?.(name, heard), null);
+          undo.push(() => safe(() => events?.removeListener?.(name, heard), null));
+        }
+        off = () => undo.forEach((u) => u());
+      };
+      put();
+      const again = setInterval(put, 5000);
+      return () => {
+        clearInterval(again);
+        waiting.forEach((t) => clearTimeout(t));
+        off();
+      };
     },
     async moveToFolder(uri, folderUri) {
       // RootlistAPI.move doesn't throw when it fails (it only sends an event): looked for afterwards, as compact's does

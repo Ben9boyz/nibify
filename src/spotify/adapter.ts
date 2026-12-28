@@ -93,6 +93,23 @@ export interface ArtistInfo {
   gallery?: string[];
 }
 
+/** Everything an artist has put out, newest first. */
+export interface Discography {
+  uri: string;
+  name: string;
+  imageUrl: string | null;
+  releases: Release[];
+}
+export interface Release {
+  uri: string;
+  name: string;
+  coverUrl: string | null;
+  kind: 'album' | 'ep' | 'single' | 'compilation';
+  /** as far as Spotify says: 2021-05-07, or 2021 */
+  date: string;
+  songs: number;
+}
+
 /** The listener's library as Spotify's left panel has it (#20): folders, which hold playlists and folders, and
  *  playlists, in Spotify's order. Only folders and playlists: no albums, artists, podcasts or books. */
 export type LibraryNode =
@@ -159,7 +176,11 @@ export interface SpotifyAdapter {
   /** Opens Spotify's own right-click menu for a library playlist or folder where the pointer is (#15). False when Spotify
    *  has none to give (a folder its own list hasn't drawn). */
   libraryMenu(item: { uri: string; kind: 'playlist' | 'folder'; name: string }, at: { x: number; y: number }): boolean;
-  /** Fills a drag from nibify's library as Spotify fills its own, so Spotify's queue, pages and folders take it. */
+  /** `cb` hears which playlist (its uri) has changed: songs added, taken out or moved, by nibify, the 2D view or Spotify's
+   *  own pages and menus on this computer. */
+  onPlaylistChange(cb: (uri: string) => void): Unsubscribe;
+  /** Fills a drag of nibify's (a song, an album, a playlist, a folder) as Spotify fills its own, so Spotify's queue, pages
+   *  and folders take it, and the 2D view's playlists. */
   dragLibraryItem(e: DragEvent, uri: string, name: string): void;
   /** Moves a playlist or folder into a folder of the library, at its top (#20). Rejects when Spotify refuses. */
   moveToFolder(uri: string, folderUri: string): Promise<void>;
@@ -170,6 +191,8 @@ export interface SpotifyAdapter {
   onFullScreenButton(cb: () => void): Unsubscribe;
   /** About an artist; null when Spotify says nothing. */
   artist(uri: string): Promise<ArtistInfo | null>;
+  /** Everything an artist has put out. Rejects when Spotify can't be asked. */
+  discography(uri: string): Promise<Discography>;
   // albums (#9)
   album(uri: string): Promise<Album>;
   /** A playlist's songs, in the same shape (one disc, numbered in order; each song keeps its own album and cover). */
