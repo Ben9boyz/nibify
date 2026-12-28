@@ -404,7 +404,7 @@
         <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
           <div class="th" role="row">
             <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
-            {@render heading('title', 'Title', 'title')}
+            {@render heading(sort?.by === 'artist' ? 'artist' : 'title', sort?.by === 'artist' ? 'Artist' : 'Title', 'title or artist')}
             {@render heading('album', 'Album', 'album', 'alb')}
             {#if dated}{@render heading('added', 'Date added', 'date added', 'when')}{/if}
             {#if counted}{@render heading('plays', 'Plays', 'your plays', 'pl')}{/if}

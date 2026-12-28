@@ -19,10 +19,20 @@ it('sorts names as people do, dates and plays from the newest and most, and leav
   expect(by({ by: 'plays', back: false }, new Map([[SONGS[2]!.uri, 4]]))[0]).toBe('Åse');
 });
 
+it("keeps an artist's songs together, by album", () => {
+  const of = (artist: string, album: string, n: number) => ({ ...song(`${artist} ${n}`, 1, 1, n), artists: [{ name: artist, uri: '' }], album: { name: album, uri: '' } });
+  const songs = [of('Bea', 'Z', 1), of('abe', 'B', 2), of('Bea', 'A', 3), of('abe', 'B', 4)];
+  expect(sorted(songs, { by: 'artist', back: false }, new Map()).map((s) => s.n)).toEqual([2, 4, 3, 1]);
+});
+
 it('goes one way, the other, then back to the playlist’s own', () => {
   const one = nextSort(null, 'title');
   const two = nextSort(one, 'title');
-  expect([one, two, nextSort(two, 'title')]).toEqual([{ by: 'title', back: false }, { by: 'title', back: true }, null]);
+  expect([one, two]).toEqual([{ by: 'title', back: false }, { by: 'title', back: true }]);
+  const artist = nextSort(two, 'title');
+  expect(artist).toEqual({ by: 'artist', back: false });
+  expect(nextSort(nextSort(artist, 'artist'), 'artist')).toBeNull();
+  expect(nextSort({ by: 'album', back: true }, 'album')).toBeNull();
   expect(nextSort(two, 'album')).toEqual({ by: 'album', back: false });
 });
 

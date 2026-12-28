@@ -1,7 +1,7 @@
 // A playlist's songs by one of its columns, in the drop-down and nibify's sleeve. Only how they're shown: the playlist
 // itself is left as it is, and plays in its own order.
 
-export type Column = 'title' | 'album' | 'added' | 'plays' | 'length';
+export type Column = 'title' | 'artist' | 'album' | 'added' | 'plays' | 'length';
 export interface Sort {
   by: Column;
   /** the other way round from how the column first sorts */
@@ -10,13 +10,19 @@ export interface Sort {
 interface Song {
   uri: string;
   name: string;
+  artists: { name: string }[];
   album: { name: string };
   durationMs: number;
   addedAt?: number;
 }
 
-/** pressed again it turns round, and once more it's the playlist's own order again */
-export const nextSort = (now: Sort | null, by: Column): Sort | null => (now?.by !== by ? { by, back: false } : now.back ? null : { by, back: true });
+/** Pressed again it turns round, and once more it's the playlist's own order again. The title's goes on to the artist
+ *  first, who stands under it (as in Spotify). */
+export function nextSort(now: Sort | null, by: Column): Sort | null {
+  if (now?.by !== by) return { by, back: false };
+  if (!now.back) return { by, back: true };
+  return by === 'title' ? { by: 'artist', back: false } : null;
+}
 
 /** which way it runs, for a screen reader and the little arrow: names and lengths from the first and shortest, dates
  *  and plays from the newest and most */
@@ -24,11 +30,15 @@ export const runs = ({ by, back }: Sort): 'ascending' | 'descending' => ((by ===
 
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+const who = (s: Song) => s.artists.map((a) => a.name).join(', ');
+
 /** songs the same in that column keep the playlist's order */
 export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: ReadonlyMap<string, number>): S[] {
   if (!sort) return songs;
   const compare: Record<Column, (a: S, b: S) => number> = {
     title: (a, b) => names.compare(a.name, b.name),
+    // (an artist's songs together, by album)
+    artist: (a, b) => names.compare(who(a), who(b)) || names.compare(a.album.name, b.album.name),
     album: (a, b) => names.compare(a.album.name, b.album.name),
     added: (a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0),
     plays: (a, b) => (plays.get(a.uri) ?? 0) - (plays.get(b.uri) ?? 0),
@@ -43,7 +53,7 @@ export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: Rea
 const KEY = 'nibify:sorts';
 /** plenty of playlists to remember; the one sorted longest ago goes first */
 const KEPT = 300;
-const COLUMNS: Column[] = ['title', 'album', 'added', 'plays', 'length'];
+const COLUMNS: Column[] = ['title', 'artist', 'album', 'added', 'plays', 'length'];
 
 function kept(): Record<string, Sort> {
   try {
