@@ -529,8 +529,8 @@ async function styleOf(card, idx) {
   else if (card.uri.startsWith("spotify:playlist:")) ({ style, also } = voteStyle(await trackArtists(card.uri, 60), idx));
   idx.items[card.uri] = style;
   if (also) idx.also[card.uri] = also;
-  clearTimeout(styleSaveTimer);
-  styleSaveTimer = setTimeout(() => lsSet(STYLE_KEY, idx), 2000);
+  // nibify: every few seconds while it goes on, not only at the end: closing Spotify halfway lost all of it
+  styleSaveTimer ??= setTimeout(() => { styleSaveTimer = null; lsSet(STYLE_KEY, idx); }, 3000);
   return style;
 }
 
@@ -724,8 +724,8 @@ async function moodOf(card, idx) {
   if (!/^spotify:(playlist|album|artist):/.test(card.uri)) return null;
   const m = moodsOf(await audioFeatures(await moodTracks(card.uri)), idx, card);
   idx.items[card.uri] = m;
-  clearTimeout(moodSaveTimer);
-  moodSaveTimer = setTimeout(() => lsSet(MOOD_KEY, idx), 2000);
+  // nibify: every few seconds while it goes on, not only at the end: closing Spotify halfway lost all of it
+  moodSaveTimer ??= setTimeout(() => { moodSaveTimer = null; lsSet(MOOD_KEY, idx); }, 3000);
   return m;
 }
 
@@ -1322,6 +1322,27 @@ function usePlays() {
 const playsLabel = (n) => (n && readSettings().showPlays ? tr(n > 1 ? " · {n} écoutes" : " · {n} écoute", { n }) : "");
 const withPlays = (items, plays) => items.map((c) => ({ ...c, n: plays[c.uri]?.n || 0, sub: c.baseSub + playsLabel(plays[c.uri]?.n) }));
 
+// nibify: what's found out about each item shows as it comes, every second at most. (It waited for a pause between two
+// answers: with hundreds of albums there is none, and nothing showed until the last.) Left, it stops asking; it went on
+// to the end, beside a second round when you came back.
+function nibAsTheyCome(items, read, show) {
+  let alive = true, timer = null, wait = 150, found = {};
+  const flush = () => {
+    clearTimeout(timer);
+    timer = null;
+    const now = found;
+    found = {};
+    if (alive && Object.keys(now).length) show((m) => ({ ...m, ...now }));
+  };
+  pool(items, 4, async (c) => {
+    if (!alive) return;
+    const is = await read(c);
+    found[c.uri] = is;
+    if (!timer) { timer = setTimeout(flush, wait); wait = 1000; }
+  }).then(flush);
+  return () => { alive = false; clearTimeout(timer); };
+}
+
 function useStyles(items) {
   const [idx, setIdx] = useState(null);
   const [styles, setStyles] = useState({});
@@ -1334,16 +1355,7 @@ function useStyles(items) {
   }, []);
   useEffect(() => {
     if (!idx || !items?.length) return;
-    let alive = true;
-    const found = {};
-    let flushTimer;
-    const flush = () => alive && setStyles((m) => ({ ...m, ...found }));
-    pool(items, 4, async (c) => {
-      found[c.uri] = await styleOf(c, idx);
-      clearTimeout(flushTimer);
-      flushTimer = setTimeout(flush, 150);
-    }).then(flush);
-    return () => { alive = false; };
+    return nibAsTheyCome(items, (c) => styleOf(c, idx), setStyles);
   }, [idx, items]);
   return { styles, also: idx?.also || {}, subs: idx?.subs || {}, progress: styleProgress, names: idx?.styles || [] };
 }
@@ -1362,16 +1374,7 @@ function useMoods(items, enabled) {
   }, [enabled]);
   useEffect(() => {
     if (!enabled || !idx || !items?.length) return;
-    let alive = true;
-    const found = {};
-    let flushTimer;
-    const flush = () => alive && setMoods((m) => ({ ...m, ...found }));
-    pool(items, 4, async (c) => {
-      found[c.uri] = await moodOf(c, idx);
-      clearTimeout(flushTimer);
-      flushTimer = setTimeout(flush, 150);
-    }).then(flush);
-    return () => { alive = false; };
+    return nibAsTheyCome(items, (c) => moodOf(c, idx), setMoods);
   }, [enabled, idx, items]);
   return { moods, progress: enabled ? moodProgress : null, error: enabled && !idx ? moodError : null };
 }
