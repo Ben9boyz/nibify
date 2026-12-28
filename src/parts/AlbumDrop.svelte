@@ -12,7 +12,7 @@
   import Cover from './Cover.svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
-  import { addedWhen, clock } from '../lib/format';
+  import { addedWhen, clock, lengthOf } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
@@ -211,7 +211,6 @@
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
   /** 66:17, or past ten hours of music, 28 h 5 min */
-  const length = (ms: number) => (ms >= 36_000_000 ? `${Math.floor(ms / 3_600_000)} h ${Math.round((ms % 3_600_000) / 60_000)} min` : clock(ms));
   /** on an album, a song's artists when they aren't just the album's (a feature, a split) */
   const featured = (song: { artists: { name: string; uri: string }[] }) =>
     album && song.artists.map((a) => a.uri).join() !== album.artists.map((a) => a.uri).join() ? song.artists : null;
@@ -307,7 +306,7 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} · {length(total)}</p>
+      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} · {lengthOf(total)}</p>
     {/if}
     <div class="acts">
       <button class="pri" type="button" onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
@@ -718,10 +717,11 @@
     color: var(--nib-brass);
     font-weight: 700;
   }
-  /* how far the playing song is, along its row's foot */
+  /* how far the playing song is, along its row's foot, between its rounded corners */
   .far {
     position: absolute;
-    inset: auto 0 0;
+    inset: auto 12px 1px;
+    border-radius: 1px;
     height: 2px;
     background: var(--nib-brass);
     transform-origin: 0 50%;
@@ -990,6 +990,12 @@
   }
   .drop.sleeve .body {
     padding-top: 12px;
+  }
+  /* (the search under the buttons, as wide as they'd be) */
+  .drop.sleeve .find {
+    flex: 1 1 100%;
+    max-width: 320px;
+    margin-left: 0;
   }
   .drop.sleeve .slv {
     /* (never so tall that its name has no room under it) */
