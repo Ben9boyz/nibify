@@ -24,3 +24,12 @@ it('has no rule that makes every class change dear', () => {
     .flatMap((f) => [...readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/\[class[*^$|]?=[^\]]*\][^,{}]*?[\s>]\*[^,{}]*/g)].map((m) => `${f}: ${m[0]}`));
   expect(dear).toEqual([]);
 });
+
+// Lines, frames and chips in see-through white are gone in a light room: the room's own ink instead
+// (color-mix(in srgb, var(--nib-ink) 8%, transparent)).
+it("has no see-through white in the 2D view's own styles", () => {
+  const app = readFileSync('vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js', 'utf8');
+  const css = app.slice(app.indexOf('.acc-page { --acc-green'));
+  // (all but the first line's own colours, which src/theme/nibify.css gives anew)
+  expect(css.slice(css.indexOf('\n')).match(/rgba\(255, ?255, ?255[^)]*\)/g)).toBeNull();
+});

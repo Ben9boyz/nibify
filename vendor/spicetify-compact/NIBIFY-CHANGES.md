@@ -40,3 +40,4 @@ Each change is marked `nibify:` in the code.
 | not played lately | `spicetify/CustomApps/accueil/index.js` | a sort in My playlists and My albums (`NIB_LEFT`, `nibLeft`): the ones left longest first, with the month each was last played. |
 | albums looked up once | `spicetify/CustomApps/accueil/index.js` | an album asked for by the sort by release and by the moods at once is looked up once (`albumAsked`). |
 | whole rows | `spicetify/CustomApps/accueil/index.js` | a section of Mixes for me, Discover or Podcasts shows whole rows of covers, not always 12 (`useNibRows`). |
+| lines in any room | `spicetify/CustomApps/accueil/index.js` | the see-through whites in its styles (frames, lines, chips) are the room's ink, so they show in a light room too. |
