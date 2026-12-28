@@ -194,7 +194,6 @@
   @keyframes said {
     from {
       opacity: 0;
-      transform: translateX(-50%) translateY(6px);
     }
   }
   @media (prefers-reduced-motion: reduce) {

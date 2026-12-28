@@ -357,7 +357,6 @@
   @keyframes drop {
     from {
       opacity: 0;
-      transform: translateY(6px);
     }
   }
   /* each heading, and its settings in a card, a hairline between them */

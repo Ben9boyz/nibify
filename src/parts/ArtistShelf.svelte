@@ -383,10 +383,10 @@
     animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: calc(var(--i) * 16ms);
   }
+  /* (faded in where they stand: text doesn't fly) */
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(12px);
     }
   }
   .wait span {
