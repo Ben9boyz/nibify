@@ -11,9 +11,15 @@ const PATIENCE_MS = 4000;
 type Pixels = Uint8ClampedArray<ArrayBuffer>;
 let thread: Worker | null | undefined;
 let asked = 0;
+/** why not, where it can't be */
+let why = '';
 const waiting = new Map<number, (pixels: Pixels | null) => void>();
 
-function giveUp(): void {
+/** for the report: whether the records are drawn on that thread here */
+export const drawnWhere = (): string => (thread === undefined ? 'none yet' : thread ? `on their own thread (${asked})` : `on the main one: ${why}`);
+
+function giveUp(reason: string): void {
+  why = reason;
   thread?.terminate();
   thread = null;
   for (const done of [...waiting.values()]) done(null);
@@ -21,12 +27,13 @@ function giveUp(): void {
 
 function start(): Worker | null {
   try {
-    if (typeof Worker !== 'function') return null;
+    if (typeof Worker !== 'function') return ((why = 'no such threads here'), null);
     const w: Worker = new PressWorker();
     w.onmessage = (e: MessageEvent<{ id: number; pixels: Pixels }>) => waiting.get(e.data.id)?.(e.data.pixels);
-    w.onerror = giveUp;
+    w.onerror = () => giveUp('it could not start');
     return w;
-  } catch {
+  } catch (e) {
+    why = String(e).slice(0, 120);
     return null;
   }
 }
@@ -38,7 +45,7 @@ export function drawnAside(ask: Omit<Ask, 'id'>): Promise<Pixels | null> {
   if (!w) return Promise.resolve(null);
   const id = ++asked;
   return new Promise((resolve) => {
-    const late = setTimeout(giveUp, PATIENCE_MS);
+    const late = setTimeout(() => giveUp('it never answered'), PATIENCE_MS);
     waiting.set(id, (pixels) => {
       clearTimeout(late);
       waiting.delete(id);

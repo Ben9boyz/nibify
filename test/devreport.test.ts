@@ -43,6 +43,15 @@ describe('the whole-page report', () => {
     expect(back).toMatch(/div .*left -30px/);
   });
 
+  it('says how the pins took it, and where the records are drawn', () => {
+    const line = (start: string) => wholeReport(createFakeSpotify()).split('\n').find((l) => l.startsWith(start));
+    expect(line('last drag, to pin:')).toContain('(the 2D view has not been opened)');
+    vi.stubGlobal('nibDrag', { from: 'acc-tile', kept: true, read: 'playlist', places: 'over the view', letGo: 'among the pins' });
+    expect(line('last drag, to pin:')).toBe('last drag, to pin: from acc-tile · kept true · read playlist · places over the view · letGo among the pins');
+    vi.unstubAllGlobals();
+    expect(line('records drawn:')).toContain('none yet');
+  });
+
   it("says what the last drag carried, by its kinds and first words, so Spotify's album drags can be read (report build 8)", () => {
     document.body.innerHTML = '';
     const spotify = createFakeSpotify();

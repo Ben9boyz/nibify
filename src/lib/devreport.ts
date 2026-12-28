@@ -5,11 +5,18 @@
 // two and how many more; icons' drawings are left out. Spotify's right panel is in it too, even while the sidebar
 // hides it. Pictures by their host only.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { drawnWhere } from './pressAside';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 
-const REPORT_BUILD = 13;
+const REPORT_BUILD = 14;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
+/** the 2D view's own word on it (vendor accueil's nibDrag) */
+function pinned(): string {
+  const d = (globalThis as { nibDrag?: Record<string, unknown> }).nibDrag;
+  if (!d) return '(the 2D view has not been opened)';
+  return Object.entries(d).map(([k, v]) => `${k} ${String(v).slice(0, 60)}`).join(' · ') || '(none yet)';
+}
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -130,6 +137,9 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     })()}`,
     // (what Spotify puts in a drag, an album's above all, for dropping on nibify's library)
     `last drag: ${lastDrag}`,
+    // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
+    `last drag, to pin: ${pinned()}`,
+    `records drawn: ${drawnWhere()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {

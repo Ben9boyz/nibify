@@ -1023,22 +1023,30 @@ function nibLift(dt) {
   }
   return null;
 }
+// (how the last drag went, for nibify's report: src/lib/devreport.ts)
+const nibDrag = (window.nibDrag = { });
 function nibStarted(e) {
   if (nibLifted) return;
   const card = e.target?.closest?.(":is(.acc-card, .acc-tile)[data-uri]");
   const read = nibLift(e.dataTransfer);
   nibLifted = (read && card && nibUriOf(card.dataset.uri)) || read;
+  nibDrag.read = nibLifted ? nibLifted.split(":").at(-2) : "nothing to pin in it";
   // (a moment later: a drag whose page changes as it starts is given up by the browser)
   if (nibLifted) setTimeout(() => window.dispatchEvent(new Event("nibify:lifted")));
 }
 window.addEventListener("dragstart", (e) => {
   nibLifted = null;
+  for (const k of Object.keys(nibDrag)) delete nibDrag[k];
+  nibDrag.from = e.target?.className?.toString().split(" ")[0] || e.target?.tagName;
   // (Spotify's own drag code may keep the event to itself: then it's read as soon as that code is done, while the
   // browser still lets it be read)
-  for (const stop of ["stopPropagation", "stopImmediatePropagation"]) e[stop] = () => { Event.prototype[stop].call(e); queueMicrotask(() => nibStarted(e)); };
+  for (const stop of ["stopPropagation", "stopImmediatePropagation"]) e[stop] = () => { Event.prototype[stop].call(e); nibDrag.kept = true; queueMicrotask(() => nibStarted(e)); };
 }, true);
 window.addEventListener("dragstart", nibStarted);
-for (const end of ["dragend", "drop"]) window.addEventListener(end, () => { if (!nibLifted) return; setTimeout(() => { nibLifted = null; window.dispatchEvent(new Event("nibify:lifted")); }); }, true);
+for (const end of ["dragend", "drop"]) window.addEventListener(end, (e) => {
+  if (end === "drop") nibDrag.letGo = e.target?.closest?.(".nib-pins, .acc-heroes") ? "among the pins" : `on ${e.target?.className?.toString().split(" ")[0] || e.target?.tagName}`;
+  if (!nibLifted) return; setTimeout(() => { nibLifted = null; window.dispatchEvent(new Event("nibify:lifted")); });
+}, true);
 
 // Props de cible de dépôt + état « survolé ». accept(uris) reçoit les titres lâchés.
 function useDrop(accept, takesAlbums) {
@@ -2523,6 +2531,7 @@ function PinnedHeroes({ main }) {
       const r = nibLifted && heroes.current?.getBoundingClientRect();
       const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       const view = r && !(at && heroes.current.contains(at)) && document.querySelector(".Root__main-view")?.getBoundingClientRect();
+      if (nibLifted) nibDrag.places = view ? "over the view" : "at the top";
       setTray(view ? { left: view.left + view.width / 2, top: view.top + 16, maxWidth: view.width - 32 } : null);
       setLifted(nibLifted);
       setSpot(null);
@@ -2545,6 +2554,7 @@ function PinnedHeroes({ main }) {
       if (!here(e)) return;
       e.preventDefault();
       e.stopPropagation();
+      nibDrag.over = true;
       setSpot(spotAt(e));
     },
     onDragLeave: (e) => { if (here(e) && !e.currentTarget.contains(e.relatedTarget)) setSpot(null); },
