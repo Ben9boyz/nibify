@@ -71,6 +71,83 @@ describe('the sleep timer', () => {
     expect(spotify.nowPlaying().paused).toBe(true);
   });
 
+  /** the song that's on, to its end */
+  const playOut = (spotify: ReturnType<typeof start>) => {
+    const { track } = spotify.nowPlaying();
+    vi.advanceTimersByTime(500);
+    spotify.playTo(track!.durationMs - 500);
+    vi.advanceTimersByTime(1000);
+  };
+
+  it('stops when the record ends: not between its songs, nor for one you queued', async () => {
+    const spotify = start();
+    sleepIn('record');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sleepSaid(sleep)).toBe('The music stops when this record ends');
+    playOut(spotify);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: false, volume: 0.8 });
+    spotify.play(songs, 'spotify:album:sun', 2);
+    await spotify.addToQueue(['spotify:track:guest']);
+    playOut(spotify);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: false, volume: 0.8 });
+    await spotify.removeFromQueue(spotify.queue().queued[0]!.uid);
+    vi.advanceTimersByTime(1000);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: true, volume: 0.8 });
+    expect(sleep.at).toBeNull();
+  });
+
+  it('on repeat, the record ends before it starts over', () => {
+    const spotify = start();
+    spotify.setRepeat('context');
+    spotify.play(songs, 'spotify:album:sun', 0);
+    sleepIn('record');
+    spotify.play(songs, 'spotify:album:sun', 2);
+    playOut(spotify);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: true, volume: 0.8 });
+  });
+
+  it('goes on after you went back a song', async () => {
+    const spotify = start();
+    spotify.play(songs, 'spotify:album:sun', 1);
+    sleepIn('record');
+    await vi.advanceTimersByTimeAsync(500);
+    spotify.play(songs, 'spotify:album:sun', 0);
+    playOut(spotify);
+    expect(spotify.nowPlaying().paused).toBe(false);
+  });
+
+  it('ends before what Spotify puts on after an album', () => {
+    const spotify = start();
+    spotify.play([songs[0]!, fakeTrack('Something like it', 'spotify:album:other', 100_000)], 'spotify:album:sun');
+    sleepIn('record');
+    playOut(spotify);
+    expect(spotify.nowPlaying().paused).toBe(true);
+  });
+
+  it('with a playlist put on instead, it stops when the song ends, and says so', () => {
+    const spotify = start();
+    sleepIn('record');
+    spotify.play(songs, 'spotify:playlist:mix');
+    vi.advanceTimersByTime(500);
+    expect(sleepSaid(sleep)).toMatch(/when this song ends/);
+  });
+
+  it('offers the end of the record with an album on, not a playlist', async () => {
+    const spotify = createFakeSpotify();
+    stop = startSleep(spotify);
+    spotify.play(songs, 'spotify:playlist:mix');
+    render(SleepButton);
+    const moon = screen.getByRole('button', { name: 'Sleep timer' });
+    await fireEvent.click(moon);
+    expect(screen.queryByRole('menuitem', { name: 'When this record ends' })).toBeNull();
+    await fireEvent.click(moon);
+    spotify.play(songs, 'spotify:album:sun');
+    await fireEvent.click(moon);
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'When this record ends' }));
+    expect(sleep.at).toBe('record');
+    sleepOff();
+  });
+
   it('says what is left', () => {
     expect(sleepText({ at: 90_000, now: 0 })).toBe('2');
     expect(sleepSaid({ at: 'song', now: 0 })).toMatch(/when this song ends/);

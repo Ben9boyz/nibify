@@ -3,7 +3,7 @@
   set, it lights up with the minutes left.
 -->
 <script lang="ts">
-  import { sleep, sleepIn, sleepOff, sleepSaid, sleepText, SLEEP_MINUTES } from '../lib/sleep.svelte';
+  import { recordOn, sleep, sleepIn, sleepOff, sleepSaid, sleepText, SLEEP_MINUTES } from '../lib/sleep.svelte';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
 
@@ -14,6 +14,8 @@
   const on = $derived(sleep.at !== null);
   const entries = $derived<MenuEntry[]>([
     { label: 'When this song ends', icon: 'moon', run: () => sleepIn('song') },
+    // (only with an album on: a playlist goes over into Spotify's own picks without saying so)
+    ...(open && recordOn() ? [{ label: 'When this record ends', icon: 'turntable', run: () => sleepIn('record') } satisfies MenuEntry] : []),
     ...SLEEP_MINUTES.map((m, i): MenuEntry => ({ label: m === 60 ? 'In 1 hour' : `In ${m} minutes`, icon: 'clock', separated: i === 0, run: () => sleepIn(m) })),
     ...(on ? [{ label: 'Turn it off', icon: 'x', separated: true, run: sleepOff } satisfies MenuEntry] : []),
   ]);
