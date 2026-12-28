@@ -11,7 +11,7 @@
       [
         [FIND, 'Search your playlists and albums'],
         [['←', '→', '↑', '↓'], 'From cover to cover'],
-        [['Enter'], 'Open the cover you’re on'],
+        [['Enter'], 'Open the cover you’re on, or the first one found'],
       ],
     ],
     [

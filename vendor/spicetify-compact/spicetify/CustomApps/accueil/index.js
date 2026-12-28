@@ -1499,11 +1499,25 @@ function useNibKept(key, first, lasting = false) {
   return [v, (x) => { if (lasting) lsSet(key, x); else try { sessionStorage.setItem(key, x); } catch {} set(x); }];
 }
 const useNibSearch = (list) => useNibKept("search:" + list, "");
-const nibFold = (t) => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// (a name is found the way you'd type it, as in Nibify's src/lib/finds.ts, where it's explained: orsted finds Ørsted)
+const NIB_LETTERS = { ø: "o", æ: "ae", œ: "oe", ß: "ss", đ: "d", ð: "d", ł: "l", þ: "th", ı: "i" };
+const nibFold = (t) => (t || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[øæœßđðłþı]/g, (c) => NIB_LETTERS[c]);
+const nibBare = (t) => t.replace(/[^\p{L}\p{N}\s]/gu, "");
+const nibTexts = new Map(); // (kept: at every letter typed, every album's was worked out again)
+const nibText = (raw) => {
+  let t = nibTexts.get(raw);
+  if (t === undefined) {
+    const p = nibFold(raw), b = nibBare(p);
+    t = b === p ? p : b + "\n" + p;
+    if (nibTexts.size > 20000) nibTexts.clear();
+    nibTexts.set(raw, t);
+  }
+  return t;
+};
 const bySearch = (q) => {
-  const words = nibFold(q).split(/\s+/).filter(Boolean);
+  const words = nibFold(q).split(/\s+/).map((w) => nibBare(w) || w).filter(Boolean);
   if (!words.length) return () => true;
-  return (c) => { const hay = nibFold([c.name, c.artist, c.baseSub].filter(Boolean).join(" ")); return words.every((w) => hay.includes(w)); };
+  return (c) => { const hay = nibText([c.name, c.artist, c.baseSub].filter(Boolean).join(" ")); return words.every((w) => hay.includes(w)); };
 };
 const SearchIcon = () => h("svg", { viewBox: "0 0 16 16", width: 14, height: 14, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" }, h("circle", { cx: 7, cy: 7, r: 4.5 }), h("path", { d: "M10.5 10.5L14 14" }));
 function SearchBox({ value, onChange }) {

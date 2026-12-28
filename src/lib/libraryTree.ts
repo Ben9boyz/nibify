@@ -2,6 +2,7 @@
 // name (case and accents aside, numbers as numbers), not by the folder it's in. Pinned playlists stay first, in the
 // order Spotify has them; a pinned folder pins nothing by itself.
 import type { LibraryNode, LibraryPlaylist } from '../spotify/adapter';
+import { searchable, wordsOf } from './finds';
 
 const byName = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 
@@ -39,12 +40,11 @@ export function libraryView(label: string | null | undefined): LibraryView {
 
 type LibraryFolder = Extract<LibraryNode, { kind: 'folder' }>;
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Does a name hold every word of what's typed (case and accents aside) */
 export function nameMatches(name: string, query: string): boolean {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  return words.every((w) => fold(name).includes(w));
+  const text = searchable(name);
+  return wordsOf(query).every((w) => text.includes(w));
 }
 
 function sorted<T extends LibraryNode>(nodes: readonly T[], sort: LibrarySort): T[] {

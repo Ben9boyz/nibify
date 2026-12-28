@@ -41,3 +41,4 @@ Each change is marked `nibify:` in the code.
 | albums looked up once | `spicetify/CustomApps/accueil/index.js` | an album asked for by the sort by release and by the moods at once is looked up once (`albumAsked`). |
 | whole rows | `spicetify/CustomApps/accueil/index.js` | a section of Mixes for me, Discover or Podcasts shows whole rows of covers, not always 12 (`useNibRows`). |
 | lines in any room | `spicetify/CustomApps/accueil/index.js` | the see-through whites in its styles (frames, lines, chips) are the room's ink, so they show in a light room too. |
+| search as you'd type it | `spicetify/CustomApps/accueil/index.js` | orsted finds Ørsted, dont finds Don’t, acdc finds AC/DC (`nibFold`, `nibBare`); each name's text is worked out once. |

@@ -8,6 +8,7 @@
   button to the one playing. Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
+  import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
   import { onDestroy, tick } from 'svelte';
   import Cover from './Cover.svelte';
@@ -131,19 +132,17 @@
   const empty = $derived(album?.songs.length === 0);
   const canFind = $derived(isList && (album?.songs.length ?? 0) > FINDS);
   let find = $state('');
-  const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  /** (worked out at the first letter typed, and kept: a playlist can have thousands) */
+  const texts = $derived((album?.songs ?? []).map((s) => searchable(`${s.name} ${s.artists.map((a) => a.name).join(' ')} ${s.album.name}`)));
   // ── the songs in there more than once: the line under the name says so, and pressed it shows only them ──
   const twice = $derived(isList && album ? doubles(album.songs) : null);
   let onlyTwice = $state(false);
   /** (a search comes before it) */
   const showsTwice = $derived(onlyTwice && !find.trim());
   const found = $derived.by(() => {
-    const words = plain(find).split(/\s+/).filter(Boolean);
+    const words = wordsOf(find);
     if (!words.length || !album) return onlyTwice && twice?.count ? twice.songs : null;
-    return album.songs.filter((s) => {
-      const text = plain(`${s.name} ${s.artists.map((a) => a.name).join(' ')} ${s.album.name}`);
-      return words.every((w) => text.includes(w));
-    });
+    return album.songs.filter((_, i) => words.every((w) => texts[i]!.includes(w)));
   });
   // Of a playlist only the songs in sight are there, with some to spare above and below, however long it is: the list is
   // as tall as all of them, and as it's scrolled the ones that come near are put in and the ones left behind taken out.

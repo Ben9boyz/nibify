@@ -1,4 +1,4 @@
-// The 2D view from the keyboard. Ctrl+F (⌘F) is its search, Down from there the covers it found.
+// The 2D view from the keyboard. Ctrl+F (⌘F) is its search, Down from there the covers it found, Enter the first of them.
 // The arrow keys go from cover to cover in the 2D view, and in an artist's discography: Tab stops twice at each.
 // Where each is on screen decides, so it's right however many there are to a row, with a drop-down open among them,
 // and from one shelf down to the next.
@@ -53,8 +53,16 @@ export function startArrows(): () => void {
     e.stopPropagation();
     first.focus();
   };
+  // (as if pressed on the cover itself, so it opens as covers do, with the keyboard in it)
+  const openFirst = (e: KeyboardEvent, field: HTMLInputElement) => {
+    if (!field.value.trim() || e.repeat || e.isComposing) return;
+    down(e, field);
+    const first = document.activeElement;
+    if (first !== field) first?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  };
   const onkeydown = (e: KeyboardEvent) => {
     search(e);
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.matches('.acc-search input')) return openFirst(e, e.target);
     if (!e.key.startsWith('Arrow') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     const on = e.target instanceof HTMLElement ? e.target : null;
     if (e.key === 'ArrowDown' && on?.matches('.acc-search input')) return down(e, on);
