@@ -5,6 +5,7 @@ import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
 import { startAhead } from './lib/ahead';
 import { dressCards } from './twod/cards';
+import { startArrows } from './twod/arrows';
 import { startDrags } from './twod/drag';
 import { startDrops } from './twod/drop';
 import { startFlightsHome } from './lib/fly';
@@ -82,6 +83,7 @@ whenReady(() => {
   // a click on an album card opens its songs under its row (#9)
   part('2D drop-down', () => startDrops(spotify));
   part('dragged covers', () => startDrags(spotify));
+  part('arrow keys', () => startArrows());
   // back to the 2D view from a page a cover flew to: it flies home into its slot
   part('flights home', () => startFlightsHome(spotify));
   // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
