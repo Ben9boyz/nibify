@@ -323,6 +323,22 @@ body.nibify .acc-page .is-on .acc-chip-n {
   color: inherit;
   opacity: 0.6;
 }
+/* the view's own buttons in nibify's type (a button keeps the system's unless told) */
+body.nibify .acc-page :is(button, input) {
+  font-family: inherit;
+}
+/* an artist's records: the name as on a sleeve, and one line of details under each, so the rows keep level */
+body.nibify .acc-page .acc-disco-name {
+  font-family: 'Fraunces', serif;
+  font-weight: 500;
+  line-height: 1.05;
+}
+body.nibify .acc-page .acc-disco-head ~ .acc-grid .acc-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Spotify's bottom bar: gone. The sidebar holds its controls. (Hidden, not removed, so Spotify's own
    buttons, the Now Playing toggle among them, still work when Nibify clicks them.) */
@@ -879,10 +895,12 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hov
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
   box-shadow:
     0 0 0 3px var(--nib-brass),
-    0 16px 34px -8px color-mix(in srgb, var(--nib-brass) 55%, transparent);
+    0 14px 30px -12px color-mix(in srgb, var(--nib-brass) 45%, transparent);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
-  color: var(--nib-brass);
+  /* (it stands on the outline's own glow: the room's text with a little of the accent, not the accent on itself) */
+  color: color-mix(in srgb, var(--nib-brass) 22%, var(--nib-ink));
+  font-weight: 700;
 }
 /* ▶ at the bottom right of the cover, rising into place under the hand, as Spotify's own */
 body.nibify .acc-page .acc-cover .acc-play {
