@@ -1,9 +1,10 @@
 // What a record is pressed of, drawn pixel by pixel in its cover's colours (parts/Vinyl.svelte): marble that flowed
 // outward under the press, ink blooming through clear vinyl, splatter flung from the middle… Every record has its own:
-// the pattern grows from its cover's address, so an album looks the same each time and no two are alike. Drawn once, a
-// few milliseconds at a time, and kept as a picture, so turning it costs nothing. `glass` (the cover itself shows
+// the pattern grows from its cover's address, so an album looks the same each time and no two are alike. Drawn once, on
+// a thread of its own (pressAside.ts), and kept as a picture, so turning it costs nothing. `glass` (the cover itself shows
 // through) and `black` are plain CSS and never come here.
 import type { Palette } from './palette';
+import { drawnAside } from './pressAside';
 import type { Press } from './settings.svelte';
 
 export type Drawn = Exclude<Press, 'glass' | 'black'>;
@@ -368,7 +369,20 @@ async function draw(press: Drawn, colours: Palette, seed: number, size: number):
   canvas.width = canvas.height = size;
   const g = canvas.getContext('2d');
   if (!g) return null;
-  const picture = g.createImageData(size, size);
+  const aside = await drawnAside({ press, colours, seed, size });
+  g.putImageData(aside ? new ImageData(aside, size, size) : await drawnHere(g.createImageData(size, size), press, colours, seed), 0, 0);
+  if (press === 'splatter') splash(g, size, colours, seed);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.92));
+  if (!blob) return null;
+  const url = URL.createObjectURL(blob);
+  // (ready to show at once, so the record never blinks)
+  await Object.assign(new Image(), { src: url }).decode().catch(() => {});
+  return url;
+}
+
+/** the same sums on this thread, a few milliseconds at a time */
+async function drawnHere(picture: ImageData, press: Drawn, colours: Palette, seed: number): Promise<ImageData> {
+  const size = picture.width;
   const paint = painter(press, colours, seed);
   await rest();
   let since = performance.now();
@@ -379,14 +393,7 @@ async function draw(press: Drawn, colours: Palette, seed: number, size: number):
       since = performance.now();
     }
   }
-  g.putImageData(picture, 0, 0);
-  if (press === 'splatter') splash(g, size, colours, seed);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.92));
-  if (!blob) return null;
-  const url = URL.createObjectURL(blob);
-  // (ready to show at once, so the record never blinks)
-  await Object.assign(new Image(), { src: url }).decode().catch(() => {});
-  return url;
+  return picture;
 }
 
 /** The picture of a pressing, for a record `width` pixels wide on screen; null where it can't be drawn. */
