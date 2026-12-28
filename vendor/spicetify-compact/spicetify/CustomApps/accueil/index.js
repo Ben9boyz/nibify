@@ -2538,16 +2538,18 @@ function PinnedHeroes({ main }) {
     const far = (el) => { const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); };
     return [...e.currentTarget.querySelectorAll("[data-pin]")].sort((a, b) => far(a) - far(b))[0]?.dataset.pin ?? "";
   };
+  // (React passes what happens in the tray on to the pins too: each minds only its own)
+  const here = (e) => nibLifted && e.currentTarget.contains(e.target);
   const pinDrop = {
     onDragOverCapture: (e) => {
-      if (!nibLifted) return;
+      if (!here(e)) return;
       e.preventDefault();
       e.stopPropagation();
       setSpot(spotAt(e));
     },
-    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSpot(null); },
+    onDragLeave: (e) => { if (here(e) && !e.currentTarget.contains(e.relatedTarget)) setSpot(null); },
     onDropCapture: (e) => {
-      if (!nibLifted) return;
+      if (!here(e)) return;
       e.preventDefault();
       e.stopPropagation();
       const at = spotAt(e);
