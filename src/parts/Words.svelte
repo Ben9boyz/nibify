@@ -5,7 +5,7 @@
   modified Spotify.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { lineAt } from '../lib/lyrics';
   import type { Lyrics, SpotifyAdapter, Track } from '../spotify/adapter';
 
@@ -15,6 +15,7 @@
     positionMs,
     onseek,
     small = false,
+    instead,
   }: {
     spotify: SpotifyAdapter;
     track: Track | null;
@@ -23,6 +24,8 @@
     onseek: (ms: number) => void;
     /** the Now Playing panel's size */
     small?: boolean;
+    /** shown under the note when the song has no words */
+    instead?: Snippet;
   } = $props();
 
   // (asked again only when the song changes)
@@ -92,6 +95,7 @@
         <span>Just the groove. Lean back and listen.</span>
       {/if}
     </div>
+    {@render instead?.()}
   {/if}
 </div>
 

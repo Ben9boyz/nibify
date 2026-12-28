@@ -179,6 +179,17 @@ describe('the full-screen player', () => {
       expect(await words().findByText("The words didn't come through.")).toBeTruthy();
     });
 
+    it('without them, the songs of the record are there instead, the playing one marked, each plays when pressed', async () => {
+      const { spotify, stop: s } = setup({});
+      stop = s;
+      openFullScreen();
+      const list = within(await words().findByRole('list', { name: 'On this record' }));
+      expect(list.getByRole('button', { current: true }).textContent).toContain(songs[0]!.name);
+      await fireEvent.click(list.getByRole('button', { name: new RegExp(songs[1]!.name) }));
+      await waitFor(() => expect(spotify.nowPlaying().track?.uri).toBe(songs[1]!.uri));
+      await waitFor(() => expect(list.getByRole('button', { current: true }).textContent).toContain(songs[1]!.name));
+    });
+
     it('arrive however long Spotify takes to answer (the player reads Spotify again meanwhile)', async () => {
       const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED });
       stop = s;

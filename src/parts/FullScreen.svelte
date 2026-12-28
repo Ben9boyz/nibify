@@ -49,6 +49,19 @@
   const record = onRecord(spotify, () => player.now);
   const place = $derived(record.place);
 
+  /** the songs of the side that's on: beside the player when the one playing has no words */
+  const songs = $derived(place?.disc.tracks ?? []);
+  const play = (uri: string) => {
+    if (track) void spotify.playAlbum(track.album.uri, uri).then(() => player.refresh());
+  };
+  // (the playing one kept in sight on a long record)
+  let tracklist = $state<HTMLElement>();
+  const songAt = $derived(place?.index ?? -1);
+  $effect(() => {
+    const row = tracklist?.children[songAt] as HTMLElement | undefined;
+    if (row) tracklist!.scrollTo?.({ top: row.offsetTop - tracklist!.clientHeight / 2 + row.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' });
+  });
+
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   // ── the deck leans after the mouse, 10° at most; not at all when the system asks for less motion ──
@@ -197,7 +210,7 @@
                 aria-current={i === place.index ? 'true' : undefined}
                 style:--f={seg.share}
                 style:--p="{Math.round(seg.fill * 200) / 2}%"
-                onclick={() => void spotify.playAlbum(track.album.uri, seg.track.uri).then(() => player.refresh())}
+                onclick={() => play(seg.track.uri)}
                 aria-label="Play {seg.track.name}"
                 title={seg.track.name}
               ></button>
@@ -248,8 +261,19 @@
     </div>
 
     <section class="words" aria-label="Lyrics">
-      <Words {spotify} {track} positionMs={now.positionMs} onseek={seekTo} />
+      <Words {spotify} {track} positionMs={now.positionMs} onseek={seekTo} instead={songs.length > 1 ? tracks : undefined} />
     </section>
+    {#snippet tracks()}
+      <ol class="tracks" class:more={songs.length > 12} bind:this={tracklist} aria-label="On this record">
+        {#each songs as song, i (song.uri)}
+          <li>
+            <button type="button" aria-current={song.uri === track?.uri ? 'true' : undefined} onclick={() => play(song.uri)} title="Play {song.name}">
+              <span class="no">{i + 1}</span><span class="name">{song.name}</span><span class="len">{clock(song.durationMs)}</span>
+            </button>
+          </li>
+        {/each}
+      </ol>
+    {/snippet}
   </div>
 </div>
 
@@ -730,6 +754,65 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
+  }
+  /* no words: the record's own songs, as on the back of its sleeve */
+  .tracks {
+    position: relative;
+    list-style: none;
+    margin: calc(22 * var(--px)) 0 0;
+    padding: calc(10 * var(--px)) 0 0;
+    border-top: 1px solid var(--nib-line);
+    min-height: 0;
+    max-height: calc(450 * var(--px));
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  /* (more than there's room for: they fade out at the foot, and the last can be scrolled clear of it) */
+  .tracks.more {
+    padding-bottom: calc(48 * var(--px));
+    mask-image: linear-gradient(currentColor calc(100% - 56 * var(--px)), transparent);
+  }
+  .tracks::-webkit-scrollbar {
+    display: none;
+  }
+  .tracks button {
+    display: grid;
+    grid-template-columns: calc(22 * var(--px)) minmax(0, 1fr) auto;
+    gap: calc(12 * var(--px));
+    align-items: baseline;
+    width: 100%;
+    padding: calc(7 * var(--px)) calc(10 * var(--px));
+    border: 0;
+    border-radius: calc(8 * var(--px));
+    background: none;
+    color: var(--nib-muted);
+    font-size: calc(14 * var(--px));
+    text-align: left;
+  }
+  .tracks button:hover {
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+  }
+  .tracks button:focus-visible {
+    outline-offset: -2px;
+  }
+  .tracks [aria-current] {
+    color: var(--nib-ink);
+    font-weight: 700;
+  }
+  .tracks [aria-current] .no {
+    color: var(--nib-brass);
+  }
+  .tracks .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tracks :is(.no, .len) {
+    font-variant-numeric: tabular-nums;
+  }
+  .tracks .no {
+    text-align: right;
   }
   /* (after the rest, so they win) */
   @container (max-width: 1180px) {
