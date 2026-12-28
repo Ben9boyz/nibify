@@ -69,8 +69,15 @@
 
   let album = $state.raw<Album | null>(null);
   let failed = $state(false);
+  let tries = $state(0);
+  const again = () => {
+    if (!failed) return;
+    failed = false;
+    tries += 1;
+  };
   $effect(() => {
     let current = true;
+    void tries;
     readRecord(spotify, uri).then(
       (a) => {
         if (!current) return;
@@ -93,7 +100,7 @@
     const mine = uri;
     let gone = false;
     let calm: ReturnType<typeof setTimeout> | undefined;
-    const again = async () => {
+    const reread = async () => {
       forgetRecord(spotify, mine);
       const now = await readRecord(spotify, mine).catch(() => null);
       const was = album;
@@ -106,8 +113,8 @@
       calm = setTimeout(() => (added = new Set()), NEW_MS);
       album = now;
     };
-    const stop = spotify.onPlaylistChange((u) => u === mine && void again());
-    const back = () => void again();
+    const stop = spotify.onPlaylistChange((u) => u === mine && void reread());
+    const back = () => void reread();
     window.addEventListener('focus', back);
     return () => {
       gone = true;
@@ -118,6 +125,7 @@
   });
   // ── find a song in a long playlist: by its name, its artists or its album ──
   const FINDS = 15;
+  const empty = $derived(album?.songs.length === 0);
   const canFind = $derived(isList && (album?.songs.length ?? 0) > FINDS);
   let find = $state('');
   const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -293,6 +301,9 @@
   };
 </script>
 
+<!-- (the network's back: it's read by itself) -->
+<svelte:window ononline={again} />
+
 {#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
 {#snippet adder(song: { uri: string; name: string })}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
@@ -328,18 +339,20 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} · {lengthOf(total)}</p>
+      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'} {#if !empty}&nbsp;· {lengthOf(total)}{/if}</p>
     {/if}
     <div class="acts">
-      <button class="pri" type="button" onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
-      <button class="ghost" type="button" onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
+      <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
+      <button class="ghost" type="button" disabled={empty} onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
     </div>
   </header>
   <div class="body">
-    {#if album}
+    {#if empty}
+      <p class="calm">{isList ? 'No songs in here yet.' : 'No songs on this one.'}</p>
+    {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
         <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
@@ -391,7 +404,7 @@
         </div>
       {/if}
     {:else if failed}
-      <p class="calm">Couldn't read this {what} just now.</p>
+      <p class="calm">Couldn't read this {what} just now. <button class="again" type="button" onclick={again}>Try again</button></p>
     {:else}
       <!-- (where the songs will be, while Spotify is asked) -->
       <div class="wait" role="status" aria-label="Taking the record out…">
@@ -973,6 +986,24 @@
   .calm {
     color: var(--nib-muted);
     font: italic 400 15px 'Fraunces', serif;
+  }
+  .again {
+    margin-left: 6px;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    font: 600 13px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .again:hover {
+    background: var(--nib-glass2);
+  }
+  .acts button:disabled {
+    opacity: 0.45;
+    transform: none;
+    cursor: default;
   }
   .wait {
     display: grid;

@@ -80,7 +80,15 @@
     dwell = setTimeout(() => readRecord(spotify, r.uri).catch(() => {}), 90);
   };
   $effect(() => () => clearTimeout(dwell));
+  const again = () => {
+    if (!failed) return;
+    failed = false;
+    tries += 1;
+  };
 </script>
+
+<!-- (the network's back: it's read by itself) -->
+<svelte:window ononline={again} />
 
 <section class="shelf" class:sleeve={variant === 'sleeve'} aria-label="{called}, full discography">
   <button class="back" type="button" onclick={onback} aria-label="Back" title="Back (Esc)"><Icon name="back" size={17} /></button>
@@ -104,7 +112,7 @@
     </div>
   </header>
   {#if failed}
-    <p class="calm">Couldn't read this discography just now. <button class="again" type="button" onclick={() => ((failed = false), (tries += 1))}>Try again</button></p>
+    <p class="calm">Couldn't read this discography just now. <button class="again" type="button" onclick={again}>Try again</button></p>
   {:else if shelf && !shelf.releases.length}
     <p class="calm">Nothing on the shelf. Spotify lists no records of their own; their page may show where they play along.</p>
   {:else}

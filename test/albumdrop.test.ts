@@ -146,3 +146,22 @@ it("the record's name opens its page", async () => {
   expect(onclose).toHaveBeenCalledWith(true);
   await waitFor(() => expect(spotify.location()).toBe('/album/x'));
 });
+
+it("one that couldn't be read can be tried again, and is by itself once the network is back", async () => {
+  const spotify = fake();
+  const read = vi.spyOn(spotify, 'playlist').mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'));
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  await screen.findByRole('button', { name: 'Try again' });
+  await fireEvent(window, new Event('online'));
+  await screen.findByText('Song 1');
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+it('an empty playlist says so, with nothing to play', async () => {
+  render(AlbumDrop, { spotify: fake(0), uri: LIST, onclose: () => {} });
+  await screen.findByText('No songs in here yet.');
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Play playlist' }).disabled).toBe(true);
+});
