@@ -1165,7 +1165,11 @@ async function nibAlbumSongs(uri) {
     const a = (await G.Request(G.Definitions.getAlbum, { uri, locale: "", offset, limit: 50 }))?.data?.albumUnion;
     const page = a?.tracksV2 ?? a?.tracks;
     songs.push(...(page?.items || []).map((i) => i.track?.uri).filter(Boolean));
-    if (!page?.items?.length || offset + 50 >= (page.totalCount || 0)) return songs;
+    if (!page?.items?.length || offset + 50 >= (page.totalCount || 0)) {
+      // (none at all: Spotify couldn't say, or it would be told as "already in" the playlist)
+      if (!songs.length) throw new Error(tr("réponse vide"));
+      return songs;
+    }
   }
 }
 
@@ -3829,7 +3833,8 @@ function useNibHold({ away, open, back }) {
   const timer = useRef(0);
   const sprung = useRef(false);
   const top = useRef(0);
-  const leave = () => { clearTimeout(timer.current); setHeld(false); };
+  const holding = useRef(false);
+  const leave = () => { clearTimeout(timer.current); holding.current = false; setHeld(false); };
   // changes the tab, scrolled to `to` once it's tall enough; how far down it was
   const go = (change, to) => {
     let el = nav.current?.parentElement;
@@ -3881,13 +3886,17 @@ function useNibHold({ away, open, back }) {
     window.addEventListener("nibify:adding", read);
     return () => { wait(false); clearTimeout(timer.current); window.removeEventListener("nibify:adding", read); };
   }, []);
+  const begin = () => {
+    if (holding.current || !document.body.classList.contains("nib-adding")) return;
+    holding.current = true;
+    clearTimeout(timer.current);
+    setHeld(true);
+    timer.current = setTimeout(() => { leave(); setFoot(null); sprung.current = true; top.current = go(now.current.open, 0); }, NIB_HOLD);
+  };
   const hold = away ? {
-    onDragEnter: () => {
-      if (!document.body.classList.contains("nib-adding")) return;
-      clearTimeout(timer.current);
-      setHeld(true);
-      timer.current = setTimeout(() => { leave(); setFoot(null); sprung.current = true; top.current = go(now.current.open, 0); }, NIB_HOLD);
-    },
+    onDragEnter: begin,
+    // (brought here so fast that it wasn't known yet what's dragged)
+    onDragOver: begin,
     onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); },
   } : {};
   const place = foot && away && Spicetify.ReactDOM?.createPortal?.(
