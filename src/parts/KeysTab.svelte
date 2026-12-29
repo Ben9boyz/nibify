@@ -24,6 +24,13 @@
       ],
     ],
     [
+      'The library on the left',
+      [
+        [['↑', '↓'], 'From playlist to playlist'],
+        [['→', '←'], 'Into a folder and back out, in a list'],
+      ],
+    ],
+    [
       'An open playlist or album',
       [
         [FIND, 'Find a song in a long playlist'],

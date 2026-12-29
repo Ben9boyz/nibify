@@ -720,6 +720,30 @@ describe("Spotify's library, searched and flat", () => {
     expect(shown('.spotify-list')).toBe(false);
   });
 
+  it("a playlist page's own search box, of the same name, leaves the library as it is", async () => {
+    begin();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    const other = Object.assign(document.createElement('input'), { className: 'x-filterBox-filterInput', value: 'apple' });
+    document.body.append(other);
+    await fireEvent.input(other);
+    expect(names()).toHaveLength(3);
+  });
+
+  it('by the keyboard: down from the search box to the first row, into a folder and back out to it', async () => {
+    begin();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    await fireEvent.keyDown(document.querySelector('.x-filterBox-filterInput')!, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(names()[0]);
+    const folder = document.querySelector<HTMLElement>('[data-uri="spotify:user:me:folder:2"] .open')!;
+    folder.focus();
+    await fireEvent.keyDown(folder, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Back'));
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(names()[0]);
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    await waitFor(() => expect(document.activeElement?.closest('li')?.dataset.uri).toBe('spotify:user:me:folder:2'));
+  });
+
   it("Spotify's own Liked Songs and Your Episodes leave its list, in grid or list view, found by address or play button", () => {
     document.querySelector('.spotify-list ul')!.innerHTML = `
       <li class="liked-grid"><div aria-labelledby="card-title-spotify:collection:tracks-0"></div></li>

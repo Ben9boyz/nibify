@@ -1,10 +1,12 @@
 // The 2D view from the keyboard. Ctrl+F (⌘F) is its search, Down from there the covers it found, Enter the first of them.
-// The arrow keys go from cover to cover in the 2D view, and in an artist's discography: Tab stops twice at each.
+// The arrow keys go from cover to cover in the 2D view and in an artist's discography, and from row to row in nibify's
+// library: Tab stops twice at each.
 // Where each is on screen decides, so it's right however many there are to a row, with a drop-down open among them,
 // and from one shelf down to the next.
 
 const COVER = ':is(.acc-card, .acc-tile)[tabindex]';
 const RELEASE = '.shelf li .open';
+const ROW = '.nib-library-view-host li .open';
 
 interface Box {
   left: number;
@@ -66,9 +68,11 @@ export function startArrows(): () => void {
     if (!e.key.startsWith('Arrow') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     const on = e.target instanceof HTMLElement ? e.target : null;
     if (e.key === 'ArrowDown' && on?.matches('.acc-search input')) return down(e, on);
-    const kind = on?.matches(COVER) ? COVER : on?.matches(RELEASE) ? RELEASE : null;
+    const kind = on?.matches(COVER) ? COVER : on?.matches(RELEASE) ? RELEASE : on?.matches(ROW) ? ROW : null;
     if (!on || !kind) return;
-    const within = on.closest(kind === COVER ? '.acc-page' : '.shelf') ?? document;
+    // (sideways in a list: into a folder and out of it, parts/LibraryView.svelte)
+    if (kind === ROW && /Left|Right/.test(e.key) && on.closest('.lib.list')) return;
+    const within = on.closest(kind === COVER ? '.acc-page' : kind === ROW ? 'ul' : '.shelf') ?? document;
     const all = [...within.querySelectorAll<HTMLElement>(kind)].map((el) => ({ el, box: el.getBoundingClientRect() })).filter((c) => c.box.width || c.el === on);
     const to = all[toward(e.key, all.findIndex((c) => c.el === on), all.map((c) => c.box))];
     if (!to) return;

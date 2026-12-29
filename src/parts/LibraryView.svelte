@@ -19,8 +19,8 @@
 
   let { spotify, view }: { spotify: SpotifyAdapter; view: LibraryView & { collapsed?: boolean } } = $props();
 
-  /** Spotify's own search box over the library */
-  const SEARCH = '.x-filterBox-filterInput';
+  /** Spotify's own search box over the library (a playlist's page has one of the same name) */
+  const SEARCH = '#Desktop_LeftSidebar_Id .x-filterBox-filterInput';
 
   let tree = $state.raw<LibraryNode[]>([]);
   let query = $state(document.querySelector<HTMLInputElement>(SEARCH)?.value ?? '');
@@ -103,6 +103,23 @@
     if (box) box.scrollTop = top;
     if (had) root.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
   };
+  /** the keys twod/arrows.ts leaves to this: Down from the search box to the first row, and in a list, → into a folder
+   *  and ← out of the one that's open */
+  $effect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || !(e.target instanceof HTMLElement)) return;
+      const row = root.contains(e.target) ? e.target.closest('li') : null;
+      const on = row && e.target.matches('.open') ? shown.find((n) => n.uri === row.dataset.uri) : undefined;
+      if (e.key === 'ArrowDown' && (e.target.matches(SEARCH) || (e.target.matches('.back') && root.contains(e.target)))) root.querySelector<HTMLElement>('.open')?.focus();
+      else if (!grid && e.key === 'ArrowRight' && on?.kind === 'folder') open(on);
+      else if (!grid && e.key === 'ArrowLeft' && on && inFolder) back();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    document.addEventListener('keydown', keys, true);
+    return () => document.removeEventListener('keydown', keys, true);
+  });
   const back = () => {
     const from = path[path.length - 1]!;
     const { top, rows } = left.pop() ?? { top: 0, rows: 0 };
@@ -363,6 +380,10 @@
   .open:hover,
   .open:focus-visible {
     background: var(--nib-glass);
+  }
+  .open:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: -2px;
   }
   /* (a tile, as the 2D view's: no box under the hand, it straightens and lifts instead) */
   .acc-tile .open:hover,
