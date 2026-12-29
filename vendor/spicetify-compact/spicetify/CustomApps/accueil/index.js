@@ -1358,8 +1358,28 @@ function Card({ card }) {
 
 // nibify: (a card is drawn anew only when it changes: a grid that grows had every one drawn again)
 const CardKept = React.memo(Card);
+// nibify: many covers back at once (a search emptied in a big library) come in batches: what's in sight straight away, the
+// rest a few at a time behind it, so nothing stands still for them. As a page opens they're all there, as before: it may
+// have to be scrolled to where you were.
+const NIB_BATCH = 120;
+function useNibBatches(items) {
+  const [n, setN] = useState(Infinity);
+  const [was, setWas] = useState(items.length);
+  if (was !== items.length) {
+    setWas(items.length);
+    if (items.length > was + NIB_BATCH) setN(Math.max(was, NIB_BATCH));
+  }
+  useEffect(() => {
+    if (n === Infinity) return;
+    const next = setTimeout(() => setN(n + NIB_BATCH < items.length ? n + NIB_BATCH : Infinity), 30);
+    return () => clearTimeout(next);
+  }, [n, items.length]);
+  return n < items.length ? items.slice(0, n) : items;
+}
+
 function Grid({ items, box }) {
-  return h("div", { className: "acc-grid", ref: box }, items.map((c) => h(CardKept, { key: c.uri, card: c })));
+  const now = useNibBatches(items);
+  return h("div", { className: "acc-grid", ref: box }, now.map((c) => h(CardKept, { key: c.uri, card: c })));
 }
 
 // nibify: a section shows whole rows, about as many covers as its limit (12 always, with 14 to a row, left a hole though
@@ -1888,10 +1908,11 @@ function Tile({ card, showOwner }) {
 // nibify: a tile is drawn again only when its playlist changed (as CardKept), not all of them at each letter searched for
 const TileKept = React.memo(Tile);
 function Column({ id, label, items, action }) {
+  const now = useNibBatches(items);
   return h("div", { className: "acc-col" },
     h("div", { className: "acc-col-head" }, h("h2", null, label), h("span", { className: "acc-count" }, items.length), action),
     items.length
-      ? h("div", { className: "acc-tiles" }, items.map((c) => h(TileKept, { key: c.uri, card: c, plays: readSettings().showPlays, showOwner: id === "others" || (id === "all" && c.group !== "self") })))
+      ? h("div", { className: "acc-tiles" }, now.map((c) => h(TileKept, { key: c.uri, card: c, plays: readSettings().showPlays, showOwner: id === "others" || (id === "all" && c.group !== "self") })))
       : h("div", { className: "acc-sub" }, tr("Aucune playlist")));
 }
 
