@@ -95,6 +95,8 @@ export interface Album {
   songs: AlbumSong[];
   /** a playlist whose songs the listener may take out */
   editable?: boolean;
+  /** a playlist of the listener's own: its name and picture are theirs to change */
+  own?: boolean;
 }
 
 /** What Spotify says about an artist (the sidebar's About the artist). `bio` may hold Spotify's links (HTML). */

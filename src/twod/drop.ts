@@ -433,6 +433,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   const onEsc = (e: KeyboardEvent) => {
     if (open && behind(open.grid)) return;
     // (from an artist's discography, one step back first)
+    // (a window over it, Spotify's Edit details, takes it first)
+    if (e.key === 'Escape' && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
     if (e.key === 'Escape' && pulled && !e.defaultPrevented) {
       e.preventDefault();
       if (!pulled.back()) putBack();

@@ -87,7 +87,7 @@
       </div>
     {:else}
       <div class="slv"><Sleeve image={null} title="" /></div>
-      <div class="tt"><Turntable blank arm={settings.arm} armShape={settings.armShape} deck={settings.deck} label="nibify ★ pick a record ★" description="An empty turntable" /></div>
+      <div class="tt"><Turntable blank arm={settings.arm} armShape={settings.armShape} deck={settings.deck} label="pick a record ★ pick a record ★" description="An empty turntable" /></div>
     {/if}
   </div>
 </div>

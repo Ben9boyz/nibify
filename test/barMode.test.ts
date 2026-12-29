@@ -288,7 +288,7 @@ describe("the bottom bar's turntable and lock", () => {
 
   it('the lock sits after the turntable, the way you listen on its corner', () => {
     begin('original');
-    expect([...tools()!.querySelectorAll('button')].slice(0, 3).map((b) => b.getAttribute('aria-label'))).toEqual(['Full-screen turntable', 'Lock this record', 'Intentional listening']);
+    expect([...tools()!.querySelectorAll('button')].slice(0, 4).map((b) => b.getAttribute('aria-label'))).toEqual(['Start the DJ', 'Full-screen turntable', 'Lock this record', 'Intentional listening']);
     expect(tools()!.querySelector('.nib-bar-mode')!.closest('.lock')).toBeTruthy();
   });
 

@@ -33,7 +33,7 @@ const ACCUEIL_EN = {
   "De retour": "Back again",
   "Retiré de « Plus tard »": "Taken out of Later",
   "Les épingles ont changé depuis": "The pins have changed since",
-  "Accueil complet (3 emplacements, Titres likés compris) : retire une épingle d'abord": "Home is full (3 slots, Liked Songs included): unpin one first",
+  "Accueil complet (3 emplacements, Titres likés compris) : retire une épingle d'abord": "No room for more (4 pins beside Liked Songs): unpin one first",
   "Ajouté à « Plus tard »": "Added to Later",
   "{n} éléments ajoutés à « Plus tard »": "{n} items added to Later",
   "Déjà dans « Plus tard »": "Already in Later",
@@ -764,7 +764,7 @@ function accueilSetting(key, fallback) {
   }
   // Onglet Musique : 3 emplacements, Titres likés compris, donc 2 épingles au choix. Les épingles de
   // podcasts (émissions, épisodes enregistrés) vont dans l'onglet Podcasts et ne comptent pas.
-  const PIN_SLOTS = 2;
+  const PIN_SLOTS = 4; // nibify: was 2
   async function pinUri(uri) {
     const list = readPins() || [];
     const podcast = (u) => /^spotify:(show|episode):/.test(u);

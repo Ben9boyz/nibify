@@ -324,6 +324,29 @@ const EN = {
   "Mes playlists en trois colonnes : les tiennes, celles des autres, celles de Spotify. Désactivé : une seule grille.": "My playlists in three columns: yours, other people's, Spotify's. Off: a single grid.",
   "Toutes les playlists": "All playlists",
   "Chercher": "Search",
+  "Tout à plat": "All",
+  "Dossiers": "Folders",
+  "Tout, sans dossiers": "Everything in one grid, no folders",
+  "Rangé par dossier": "Sorted by folder",
+  "Hors dossier": "Not in a folder",
+  "Dans aucun dossier": "Playlists that are in no folder",
+  "Un album va avec le dossier où ses artistes sont le plus": "An album goes with the folder its artists are in most",
+  "À la racine de {name}": "Straight in {name}",
+  "{n} playlists": "{n} playlists",
+  "{n} playlist": "{n} playlist",
+  "{n} albums": "{n} albums",
+  "{n} album": "{n} album",
+  "Tout afficher ({n})": "Show all {n}",
+  "Montrer tout": "Show everything",
+  "Lâcher pour ranger ici": "Drop to put it here",
+  "Déjà dans {name}.": "Already in {name}.",
+  "Rien dans ce dossier.": "Nothing in this folder.",
+  "Podcasts & livres audio": "Podcasts & audiobooks",
+  "Ambiance · aléatoire": "Mood · shuffled",
+  "Un instant…": "One moment…",
+  "Lancer {name} en aléatoire": "Shuffle {name}",
+  "Épingler en haut": "Pin to the top",
+  "Retirer du haut": "Unpin from the top",
   "Rien ne correspond à « {q} ».": "Nothing matches “{q}”."
 };
 function tr(fr, vars) {
@@ -1091,7 +1114,7 @@ function draggedUris(dt) {
 let nibLifted = null;
 const nibUriOf = (s) => {
   const link = s.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album|artist|show)\/([A-Za-z0-9]+)/);
-  return link ? `spotify:${link[1]}:${link[2]}` : s.match(/spotify:(?:playlist|album|artist|show):[A-Za-z0-9]+|spotify:user:[^\s:]+:folder:[A-Za-z0-9]+/)?.[0] ?? null;
+  return link ? `spotify:${link[1]}:${link[2]}` : s.match(/spotify:(?:playlist|album|artist|show):[A-Za-z0-9]+|spotify:user:[^\s:]+:folder:[A-Za-z0-9]+|accueil:mood:[^\s:]+/)?.[0] ?? null;
 };
 function nibLift(dt) {
   if (!dt || dt.types.includes("application/x-accueil-pin") || draggedUris(dt).length) return null;
@@ -1625,35 +1648,124 @@ function useMoods(items, enabled) {
   return { moods, progress: enabled ? moodProgress : null, error: enabled && !idx ? moodError : null };
 }
 
-// Filtre par ambiance ; nibify : le ▶ lance en aléatoire les titres de tous les éléments affichés de cette ambiance.
-function MoodBar({ items, moods, progress, error, value, onChange }) {
-  const [busy, setBusy] = useState(null);
-  if (progress) return h("div", { className: "acc-hint" }, tr("Analyse des ambiances de ta bibliothèque… {done}/{total} playlists (une fois par semaine)", progress));
-  if (error) return h("div", { className: "acc-hint" }, tr("Ambiances indisponibles : {error}", { error }));
-  const counts = {};
-  for (const c of items) for (const m of moods[c.uri] || []) counts[m] = (counts[m] || 0) + 1;
-  const options = [...MOODS, VARIED].filter((m) => counts[m]);
-  if (!options.length) return h("div", { className: "acc-hint" }, tr("Lecture des ambiances…"));
-  const launch = async (mood) => {
-    setBusy(mood);
-    try { await playMood(mood, items.filter(byMood(mood, moods))); } catch (e) { notify(tr("Lecture impossible : ") + errMsg(e), true); }
-    setBusy(null);
-  };
-  return h(FitRow, null,
-    h("button", { key: "all", className: "acc-schip" + (value === "all" ? " is-on" : ""), onClick: () => onChange("all") }, tr("Tous"), value === "all" && h("span", { className: "acc-chip-n" }, items.length)),
-    options.map((m) => h("span", { key: m, className: "acc-schip" + (value === m ? " is-on" : "") },
-      value === m && h("button", { className: "acc-schip-play", title: tr("Lancer tout {style} en aléatoire", { style: tr(m) }), disabled: !!busy, onClick: () => launch(m) }, busy === m ? "…" : h(PlayIcon)),
-      h("button", { className: "acc-schip-label", onClick: () => onChange(m) }, tr(m), value === m && h("span", { className: "acc-chip-n" }, counts[m])))));
+// nibify: folders and moods look alike and work alike: a row of pockets, each with the covers that are in it looking out,
+// what it's called, how many it holds and the names of the first. Pressed, only what's in it shows; pressed again, all.
+// ▶ shuffles it, the pin keeps it at the top, and it can be dragged there; a playlist dropped on a folder goes into it.
+// (They were small grey chips, "Styles" and "Moods", that said nothing of what was in them.)
+const PinIcon = () => h("svg", { viewBox: "0 0 24 24", width: 15, height: 15, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5" }));
+const nibGlyph = (d, more) => h("svg", { viewBox: "0 0 24 24", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, h("path", { d }), more);
+// (each mood: its sign, and the hue its pocket is tinted with)
+const MOOD_LOOK = {
+  "Dansant": [320, "M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z"],
+  "Festif": [28, "M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"],
+  "Intense": [4, "M13 3L5 14h6l-1 7 8-11h-6z"],
+  "Feel good": [46, "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2.5v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M18.700 5.300l-1.400 1.400M6.700 17.300l-1.400 1.400"],
+  "Chill": [190, "M3 9c3-3 6-3 9 0s6 3 9 0M3 15c3-3 6-3 9 0s6 3 9 0"],
+  "Doux / Mélancolique": [225, "M12 3.500s6 6.500 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"],
+  "Acoustique": [95, "M5 19C5 10 10 5 19 5c0 9-5 14-14 14zM5 19l8-8"],
+  "Concentration": [262, "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
+};
+const MoodSign = ({ mood }) => nibGlyph(MOOD_LOOK[mood]?.[1] ?? "M6 12h.01M12 12h.01M18 12h.01");
+const FolderSign = () => nibGlyph("M3.500 18.500v-12h6l2 2.500h9v9.500z");
+const moodPin = (mood) => "accueil:mood:" + encodeURIComponent(mood);
+const moodOfPin = (uri) => (String(uri).startsWith("accueil:mood:") ? decodeURIComponent(uri.slice(13)) : null);
+// (a folder named with a picture of a folder needn't show two)
+const nibPlainName = (name) => name.replace(/^\s*(?:📁|📂|🗂️?)\s*/u, "") || name;
+const nibCount = (n, what) => (what ? tr(`{n} ${what}${n === 1 ? "" : "s"}`, { n }) : String(n));
+
+function usePinned(uri) {
+  const read = () => !!uri && !!window.AccueilCore?.readPins?.()?.includes(uri);
+  const [on, set] = useState(read);
+  useEffect(() => {
+    const again = () => set(read());
+    again();
+    window.addEventListener("accueil:pins", again);
+    return () => window.removeEventListener("accueil:pins", again);
+  }, [uri]);
+  return on;
 }
 
-// Sélecteur Styles | Ambiances, mémorisé (réglage chipAxis) et commun à tous les onglets.
+function Pocket({ label, title, sign, hue, items, what, on, onPick, onPlay, pin, take }) {
+  const [busy, setBusy] = useState(false);
+  const [over, setOver] = useState(false);
+  const pinned = usePinned(pin);
+  const covers = [];
+  for (const c of items) { if (c.img && !covers.includes(c.img)) covers.push(c.img); if (covers.length === 3) break; }
+  const start = async () => {
+    setBusy(true);
+    try { await onPlay(); } catch (e) { notify(tr("Lecture impossible : ") + errMsg(e), true); }
+    setBusy(false);
+  };
+  const drag = pin ? { draggable: true, onDragStart: (e) => { e.dataTransfer.setData("text/plain", pin); e.dataTransfer.effectAllowed = "copyMove"; } } : {};
+  const takes = () => take && nibLifted?.startsWith("spotify:playlist:");
+  const drop = take ? {
+    onDragOver: (e) => { if (!takes()) return; e.preventDefault(); if (!over) setOver(true); },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); },
+    onDrop: (e) => { if (!takes()) return; e.preventDefault(); setOver(false); take(nibLifted); },
+  } : {};
+  // (what's in it, by name, as it's pointed at)
+  const holds = items.slice(0, 8).map((c) => c.name).join(", ") + (items.length > 8 ? "…" : "");
+  return h("div", { className: "nib-pocket" + (on ? " is-on" : "") + (over ? " is-drop" : "") + (hue === undefined ? "" : " has-hue"), style: hue === undefined ? undefined : { "--nib-hue": hue }, ...drag, ...drop },
+    h("button", { type: "button", className: "nib-pocket-main", "aria-pressed": on, "aria-label": label + ", " + nibCount(items.length, what), title: (over ? tr("Lâcher pour ranger ici") : on ? tr("Montrer tout") : title) + "\n" + holds, onClick: onPick },
+      h("span", { className: "nib-pocket-art", "aria-hidden": true }, covers.map((img, i) => h("img", { ...nibCover(img), key: i, sizes: "26px", alt: "", draggable: false }))),
+      h("span", { className: "nib-pocket-sign" }, sign),
+      h("b", null, label),
+      h("small", null, items.length)),
+    h("span", { className: "nib-pocket-tools" },
+      pin && h("button", { type: "button", className: "nib-pocket-pin", "aria-pressed": pinned, title: tr(pinned ? "Retirer du haut" : "Épingler en haut"), "aria-label": tr(pinned ? "Retirer du haut" : "Épingler en haut") + " : " + label,
+        onClick: () => (pinned ? window.AccueilCore?.unpinUri?.(pin) : window.AccueilCore?.pinUri?.(pin)) }, h(PinIcon)),
+      onPlay && h("button", { type: "button", className: "nib-pocket-play" + (busy ? " is-busy" : ""), disabled: busy, title: tr("Lancer {name} en aléatoire", { name: label }), "aria-label": tr("Lancer {name} en aléatoire", { name: label }), onClick: start }, h(PlayIcon))));
+}
+
+// (one line of them, as many as there's room for; the rest when asked, or when something is dragged over "+n")
+function Shelf({ label, children }) {
+  const [all, setAll] = useState(false);
+  const [fit, setFit] = useState(Infinity);
+  const [lead, setLead] = useState(null);
+  const row = useRef(null);
+  const n = children.length;
+  const picked = children.findIndex((c) => c.props.on);
+  React.useLayoutEffect(() => {
+    const el = row.current;
+    if (!el || all) return;
+    const measure = () => {
+      const top = Math.min(...[...el.children].map((c) => c.offsetTop));
+      setFit([...el.children].filter((c) => c.offsetTop < top + 20).length);
+    };
+    measure();
+    if (typeof ResizeObserver !== "function") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [all, n, lead]);
+  // (the picked one is in sight, even if its place is further on)
+  useEffect(() => { if (!all && lead === null && picked >= fit) setLead(picked); }, [all, picked, fit]);
+  useEffect(() => { if (picked !== lead) setLead(null); }, [picked]);
+  const order = lead === null || !children[lead] ? children : [children[lead], ...children.filter((c, i) => i !== lead)];
+  const more = n - fit;
+  return h("div", { className: "nib-shelf" + (all ? " is-all" : ""), role: "group", "aria-label": label },
+    h("div", { className: "nib-shelf-row", ref: row }, order.map((c, i) => h("span", { key: c.key, className: "nib-shelf-one", inert: !all && i >= fit ? true : undefined }, c))),
+    (all || more > 0) && h("button", { type: "button", className: "nib-shelf-more", "aria-expanded": all, title: all ? undefined : tr("Tout afficher ({n})", { n }), onDragEnter: () => setAll(true), onClick: () => { setAll(!all); setLead(null); } }, all ? tr("Réduire") : "+" + more, h(ChevronIcon)));
+}
+
+function MoodShelf({ items, what, moods, progress, error, value, onChange }) {
+  if (progress) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Analyse des ambiances de ta bibliothèque… {done}/{total} playlists (une fois par semaine)", progress));
+  if (error) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Ambiances indisponibles : {error}", { error }));
+  const options = [...MOODS, VARIED].map((m) => [m, items.filter(byMood(m, moods))]).filter(([, list]) => list.length);
+  if (!options.length) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Lecture des ambiances…"));
+  return h(Shelf, { label: tr("Ambiances") }, options.map(([m, list]) => h(Pocket, { key: m, label: tr(m), what, items: list, on: value === m, hue: MOOD_LOOK[m]?.[0], sign: h(MoodSign, { mood: m }), pin: m === VARIED ? null : moodPin(m),
+    onPick: () => onChange(value === m ? "all" : m), onPlay: () => playMood(m, list) })));
+}
+
+// nibify: everything flat, by folder, or by mood: kept (chipAxis), the same in every tab.
 const AXES = [
-  { id: "styles", label: tr("Styles"), title: tr("D'après les dossiers de ta bibliothèque") },
-  { id: "moods", label: tr("Ambiances"), title: tr("D'après les caractéristiques audio de Spotify : énergie, valence (joyeux ↔ triste), dansabilité…") },
+  { id: "flat", label: tr("Tout à plat"), title: tr("Tout, sans dossiers"), sign: () => nibGlyph("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z") },
+  { id: "styles", label: tr("Dossiers"), title: tr("Rangé par dossier"), sign: FolderSign },
+  { id: "moods", label: tr("Ambiances"), title: tr("D'après les caractéristiques audio de Spotify : énergie, valence (joyeux ↔ triste), dansabilité…"), sign: () => nibGlyph(MOOD_LOOK["Chill"][1]) },
 ];
 function AxisSwitch({ axis, onChange }) {
   return h("div", { className: "acc-axis", role: "group", "aria-label": tr("Filtrer par styles ou par ambiances") },
-    AXES.map((a) => h("button", { key: a.id, className: "acc-axis-opt" + (axis === a.id ? " is-on" : ""), title: a.title, "aria-pressed": axis === a.id, onClick: () => onChange(a.id) }, a.label)));
+    AXES.map((a) => h("button", { key: a.id, className: "acc-axis-opt" + (axis === a.id ? " is-on" : ""), title: a.title, "aria-pressed": axis === a.id, onClick: () => onChange(a.id) }, h(a.sign), a.label)));
 }
 
 const ChevronIcon = () => h("svg", { viewBox: "0 0 16 16", width: 12, height: 12, fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M4 6l4 4 4-4" }));
@@ -1797,117 +1909,98 @@ function SearchAndSort({ search, setSearch, options, sort, setSort, onPick }) {
 // y compris venu d'un autre onglet.
 function useChipAxis(resetFilter) {
   const [settings, set] = useSettings();
-  const axis = settings.chipAxis === "moods" ? "moods" : "styles";
+  const axis = ["flat", "moods"].includes(settings.chipAxis) ? settings.chipAxis : "styles";
   // nibify: not as the view is drawn, only when the axis changes, so a chip kept from before stays picked
   const seen = useRef(axis);
   useEffect(() => { if (seen.current !== axis) { seen.current = axis; resetFilter(); } }, [axis]);
   return [axis, (a) => set({ chipAxis: a })];
 }
-function ChipBar({ axis, setAxis, styleBar, moodBar }) {
-  return h("div", { className: "acc-chipbar" }, h(AxisSwitch, { axis, onChange: setAxis }), h("span", { className: "acc-chipbar-sep" }), axis === "moods" ? h(MoodBar, moodBar) : h(StyleBar, styleBar));
-}
-
 // Dossiers de style de la bibliothèque, par libellé (« Électro » → dossier ELECTRO)
 let styleFoldersPromise = null;
 const getStyleFolders = () =>
   (styleFoldersPromise ||= Spicetify.Platform.RootlistAPI.getContents({}).then((t) =>
     Object.fromEntries(styleFoldersOf(t).map(({ label, folder }) => [label, folder]))));
 
-// Filtre par style ; le ▶ de chaque style lance tout le dossier correspondant en aléatoire.
-function StyleBar({ items, styles, also = {}, names, progress, value, onChange }) {
-  const [folders, setFolders] = useState({});
-  const [busy, setBusy] = useState(null);
-  useEffect(() => { getStyleFolders().then(setFolders, (e) => warn("dossiers de style", e)); }, []);
-  if (progress) return h("div", { className: "acc-hint" }, tr("Analyse des styles de ta bibliothèque… {done}/{total} playlists (une seule fois)", progress));
-  const counts = {};
-  for (const c of items) {
-    const st = styles[c.uri];
-    if (st) counts[st] = (counts[st] || 0) + 1;
-    if (also[c.uri]) counts[also[c.uri]] = (counts[also[c.uri]] || 0) + 1;
-  }
-  const options = [...names, MIXED].filter((st) => counts[st]);
-  // Aucun dossier de style dans la bibliothèque : on explique comment en avoir.
-  if (!names.length) return h("div", { className: "acc-hint" }, tr("Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style."));
-  if (!options.length) return null;
-  const launch = async (st) => {
-    setBusy(st);
-    try { await playFolder(folders[st]); } catch (e) { Spicetify.showNotification?.(tr("Lecture impossible : ") + (e?.message || e), true); }
-    setBusy(null);
-  };
-  return h(FitRow, null,
-    h("button", { key: "all", className: "acc-schip" + (value === "all" ? " is-on" : ""), onClick: () => onChange("all") }, tr("Tous"), value === "all" && h("span", { className: "acc-chip-n" }, items.length)),
-    options.map((st) => h("span", { key: st, className: "acc-schip" + (value === st ? " is-on" : "") },
-      value === st && folders[st] && h("button", { className: "acc-schip-play", title: tr("Lancer tout {style} en aléatoire", { style: tr(st) }), disabled: !!busy, onClick: () => launch(st) }, busy === st ? "…" : h(PlayIcon)),
-      h("button", { className: "acc-schip-label", onClick: () => onChange(st) }, tr(st), value === st && h("span", { className: "acc-chip-n" }, counts[st])))));
+// nibify: your folders as they are in Spotify now, each with the playlists in it (those in folders within it too), and the
+// folders within it. Read from Spotify's own list, which it has at hand: nothing to work out, and never a week old.
+const nibIn = (folder) => (folder.items || []).flatMap((i) => (i.type === "folder" ? nibIn(i) : i.type === "playlist" ? [i.uri] : []));
+const nibFolders = (tree) => (tree.items || []).filter((i) => i.type === "folder" && hasPlaylist(i)).map((folder) => ({
+  uri: folder.uri, name: nibPlainName(styleLabel(folder.name)), folder, uris: nibIn(folder),
+  subs: (folder.items || []).filter((i) => i.type === "folder" && hasPlaylist(i)).map((f) => ({ uri: f.uri, name: nibPlainName(f.name), folder: f, uris: nibIn(f) })),
+}));
+let nibFoldersRead = null;
+function useNibFolders(data) {
+  const [folders, set] = useState(nibFoldersRead);
+  useEffect(() => {
+    let alive = true, soon = 0;
+    const R = Spicetify.Platform.RootlistAPI;
+    const read = () => R.getContents({}).then((tree) => {
+      const now = nibFolders(tree);
+      const same = nibFoldersRead && JSON.stringify(now.map((f) => [f.uri, f.name, f.uris, f.subs.map((s) => [s.uri, s.name, s.uris])])) === JSON.stringify(nibFoldersRead.map((f) => [f.uri, f.name, f.uris, f.subs.map((s) => [s.uri, s.name, s.uris])]));
+      if (!same) nibFoldersRead = now;
+      if (alive) set(nibFoldersRead);
+    }, (e) => { warn("dossiers", e); if (alive) set((was) => was ?? []); });
+    const again = () => { clearTimeout(soon); soon = setTimeout(read, 150); };
+    read();
+    const told = R.getEvents?.();
+    told?.addListener?.("update", again);
+    window.addEventListener("nibify:folders", again);
+    return () => { alive = false; clearTimeout(soon); told?.removeListener?.("update", again); window.removeEventListener("nibify:folders", again); };
+  }, [data]);
+  return folders;
+}
+const NIB_LOOSE = "\u0000loose";
+
+// (a playlist dropped on a folder: moved into it, said with Undo beside it, as Tidy up does)
+async function nibFile(uri, f) {
+  if (f.uris.includes(uri)) return notify(tr("Déjà dans {name}.", { name: f.name }));
+  const told = () => window.dispatchEvent(new Event("nibify:folders"));
+  try {
+    const name = nibKeptLists.playlists.data?.find((p) => p.uri === uri)?.name ?? "Playlist";
+    const said = await nibMoving([uri]);
+    await moveToFolder(uri, f.uri);
+    restyle(uri, styleLabel(f.folder.name));
+    told();
+    said(tr("« {name} » rangée dans {label}", { name, label: f.name }), told);
+  } catch (e) { notify(tr("Rangement impossible : ") + errMsg(e), true); }
 }
 
-// Une seule ligne de chips : ce qui ne tient pas se replie derrière « +N », qui déplie la ligne.
-// « +N » passe en surbrillance si le filtre choisi est dans la partie repliée.
-function FitRow({ children }) {
-  const ref = useRef(null);
-  const [hidden, setHidden] = useState({ n: 0, on: false });
-  const told = useRef(hidden);
-  const [open, setOpen] = useState(false);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const kids = [...el.children];
-      const under = () => { const top = kids[0]?.offsetTop ?? 0; return kids.filter((k) => k.offsetTop > top + 4); };
-      // nibify: the chosen one, folded away with its ▶ and its count, comes right after the first instead
-      el.classList.remove("nib-chosen-first");
-      let off = under();
-      if (!open && off.some((k) => k.classList.contains("is-on"))) { el.classList.add("nib-chosen-first"); off = under(); }
-// (React asked only when it's another answer: asked each time, it could go round and round)
-      const on = off.some((k) => k.classList.contains("is-on"));
-      if (told.current.n !== off.length || told.current.on !== on) setHidden((told.current = { n: off.length, on }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+// The tabs' albums and sections by folder: decided by their artists (voteStyle).
+function StyleShelf({ items, what, styles, names, progress, value, onChange }) {
+  const [folders, setFolders] = useState({});
+  useEffect(() => { getStyleFolders().then(setFolders, (e) => warn("dossiers de style", e)); }, []);
+  if (progress) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Analyse des styles de ta bibliothèque… {done}/{total} playlists (une seule fois)", progress));
+  if (!names.length) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style."));
+  const options = [...names, MIXED].map((st) => [st, items.filter((c) => (styles[c.uri] ?? MIXED) === st)]).filter(([, list]) => list.length);
+  return h(Shelf, { label: tr("Dossiers") }, options.map(([st, list]) => h(Pocket, { key: st, label: nibPlainName(tr(st)), title: tr("Un album va avec le dossier où ses artistes sont le plus"), what, items: list, on: value === st, sign: h(FolderSign), pin: folders[st]?.uri,
+    onPick: () => onChange(value === st ? "all" : st), onPlay: folders[st] && (() => playFolder(folders[st])) })));
+}
+
+// nibify: what's in each folder, under the folder's name: its head folds it away (kept), and ▶ shuffles it. The first few
+// are drawn at once, the rest a moment after each other, so a big library doesn't hold the page up.
+function Groups({ groups, action, children }) {
+  const [folded, setFolded] = useState(() => new Set(lsGet("nibify:accueil-folded") || []));
+  const [up, setUp] = useState(2);
+  useEffect(() => {
+    if (up >= groups.length) return;
+    const next = setTimeout(() => setUp(up + 1), 40);
+    return () => clearTimeout(next);
+  }, [up, groups.length]);
+  const fold = (id) => { const next = new Set(folded); next.has(id) ? next.delete(id) : next.add(id); setFolded(next); lsSet("nibify:accueil-folded", [...next]); };
+  return groups.slice(0, up).map((g, i) => {
+    const shut = folded.has(g.id);
+    return h("section", { key: g.id, className: "nib-group" + (shut ? " is-shut" : "") },
+      h("div", { className: "acc-col-head" },
+        h("h2", null, h("button", { type: "button", className: "nib-group-fold", "aria-expanded": !shut, onClick: () => fold(g.id) }, h(ChevronIcon), g.label)),
+        h("span", { className: "acc-count" }, g.items.length),
+        g.folder && h("button", { type: "button", className: "nib-group-play", title: tr("Lancer {name} en aléatoire", { name: g.label }), "aria-label": tr("Lancer {name} en aléatoire", { name: g.label }), onClick: () => playFolder(g.folder).catch((e) => notify(tr("Lecture impossible : ") + errMsg(e), true)) }, h(PlayIcon)),
+        i === 0 && action),
+      !shut && children(g));
   });
-  return h(React.Fragment, null,
-    h("div", { className: "acc-styles acc-fit" + (open ? " is-open" : ""), ref }, children),
-    (hidden.n > 0 || open) && h("button", { className: "acc-more-chip" + (!open && hidden.on ? " is-on" : ""), onClick: () => setOpen(!open) }, open ? tr("Moins") : `+${hidden.n}`));
 }
 
 function Toolbar({ children }) {
   return h("div", { className: "acc-toolbar" }, children);
-}
-
-const byStyle = (style, styles, also = {}) => (c) => style === "all" || styles[c.uri] === style || also[c.uri] === style;
-
-// Sous-filtres d'un style : ses sous-dossiers (dans l'ordre de la bibliothèque), chacun avec son ▶,
-// et « Autres » pour ce qui n'est dans aucun (racine du dossier, playlists mixtes venues d'un autre style).
-const OTHER_SUB = "\u0000autres";
-const bySub = (style, sub, styles, subs) => (c) =>
-  sub === "all" || (sub === OTHER_SUB ? styles[c.uri] !== style || !subs[c.uri] : styles[c.uri] === style && subs[c.uri] === sub);
-
-function SubBar({ items, style, styles, subs, value, onChange }) {
-  const [folder, setFolder] = useState(null);
-  const [busy, setBusy] = useState(null);
-  useEffect(() => { getStyleFolders().then((f) => setFolder(f[style] || null), (e) => warn("dossiers de style", e)); }, [style]);
-  const counts = {};
-  let other = 0;
-  for (const c of items) {
-    if (styles[c.uri] === style && subs[c.uri]) counts[subs[c.uri]] = (counts[subs[c.uri]] || 0) + 1;
-    else other += 1;
-  }
-  const children = (folder?.items || []).filter((i) => i.type === "folder" && counts[i.name]);
-  if (!children.length) return null;
-  const launch = async (f) => {
-    setBusy(f.uri);
-    try { await playFolder(f); } catch (e) { notify(tr("Lecture impossible : ") + errMsg(e), true); }
-    setBusy(null);
-  };
-  const chip = (id, label, n, f) => h("span", { key: id, className: "acc-schip is-sub" + (value === id ? " is-on" : "") },
-    value === id && f && h("button", { className: "acc-schip-play", title: tr("Lancer tout {style} en aléatoire", { style: label }), disabled: !!busy, onClick: () => launch(f) }, busy === f.uri ? "…" : h(PlayIcon)),
-    h("button", { className: "acc-schip-label", onClick: () => onChange(id) }, label, value === id && h("span", { className: "acc-chip-n" }, n)));
-  return h("div", { className: "acc-styles acc-subs" },
-    h("button", { className: "acc-schip is-sub" + (value === "all" ? " is-on" : ""), onClick: () => onChange("all") }, tr("Tout {style}", { style: tr(style) })),
-    children.map((f) => chip(f.name, f.name, counts[f.name], f)),
-    other > 0 && chip(OTHER_SUB, tr("Autres"), other, null));
 }
 
 const byRecent = (a, b) => b.lastPlayedAt.localeCompare(a.lastPlayedAt);
@@ -1975,12 +2068,15 @@ function Tile({ card, showOwner }) {
 // Toutes les playlists d'un coup : les pochettes ne se chargent qu'en arrivant à l'écran (lazy).
 // nibify: a tile is drawn again only when its playlist changed (as CardKept), not all of them at each letter searched for
 const TileKept = React.memo(Tile);
-function Column({ id, label, items, action }) {
+function Tiles({ items, all }) {
   const now = useNibBatches(items);
+  return h("div", { className: "acc-tiles" }, now.map((c) => h(TileKept, { key: c.uri, card: c, plays: readSettings().showPlays, showOwner: all && c.group !== "self" })));
+}
+function Column({ id, label, items, action }) {
   return h("div", { className: "acc-col" },
     h("div", { className: "acc-col-head" }, h("h2", null, label), h("span", { className: "acc-count" }, items.length), action),
     items.length
-      ? h("div", { className: "acc-tiles" }, now.map((c) => h(TileKept, { key: c.uri, card: c, plays: readSettings().showPlays, showOwner: id === "others" || (id === "all" && c.group !== "self") })))
+      ? h(Tiles, { items, all: id === "others" || id === "all" })
       : h("div", { className: "acc-sub" }, tr("Aucune playlist")));
 }
 
@@ -2400,13 +2496,12 @@ function MyPlaylists() {
   const [sort, setSort] = useNibSort("playlists", PLAYLIST_SORTS, "top");
   const [search, setSearch] = useNibSearch("playlists");
   const [style, setStyle] = useNibKept("style:playlists", "all", true);
-  const [sub, setSub] = useNibKept("sub:playlists", "all", true);
   const [tidy, setTidy] = useState(false);
   const [settings] = useSettings();
   const columns = settings.splitPlaylists ? COLUMNS : [{ id: "all", label: tr("Toutes les playlists") }];
   const plays = usePlays();
-  const [axis, setAxis] = useChipAxis(() => { setStyle("all"); setSub("all"); });
-  const { styles, also, subs, progress, names } = useStyles(state.data);
+  const [axis, setAxis] = useChipAxis(() => setStyle("all"));
+  const folders = useNibFolders(state.data);
   const mood = useMoods(state.data, axis === "moods");
   const sorted = useMemo(() => {
     const list = withPlays(state.data || [], plays);
@@ -2416,26 +2511,45 @@ function MyPlaylists() {
     if (sort === "half") return nibHalf(list);
     return list.sort((a, b) => b.n - a.n || byRecent(a, b));
   }, [state.data, sort, plays]);
-  const inStyle = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also));
   const looked = useNibLater(search);
-  const shown = (style === "all" || axis === "moods" ? inStyle : inStyle.filter(bySub(style, sub, styles, subs))).filter(bySearch(looked));
+  // (Left halfway is a short list of its own, wherever they lie)
+  const byFolder = axis === "styles" && folders?.length > 0 && sort !== "half";
+  const mine = useMemo(() => {
+    if (!byFolder) return null;
+    const at = new Map(sorted.map((c, i) => [c.uri, i]));
+    const pick = (uris) => [...new Set(uris)].filter((u) => at.has(u)).map((u) => at.get(u)).sort((a, b) => a - b).map((i) => sorted[i]);
+    const filed = new Set(folders.flatMap((f) => f.uris));
+    const loose = sorted.filter((c) => !filed.has(c.uri));
+    return [...folders.map((f) => ({ ...f, items: pick(f.uris), parts: () => {
+      if (!f.subs.length) return [{ id: f.uri, label: f.name, folder: f.folder, items: pick(f.uris) }];
+      const deep = new Set(f.subs.flatMap((s) => s.uris));
+      return [...f.subs.map((s) => ({ id: s.uri, label: s.name, folder: s.folder, items: pick(s.uris) })), { id: f.uri + ":rest", label: tr("À la racine de {name}", { name: f.name }), items: pick(f.uris.filter((u) => !deep.has(u))) }];
+    } })), { uri: NIB_LOOSE, name: tr("Hors dossier"), items: loose, parts: () => [{ id: NIB_LOOSE, label: tr("Hors dossier"), items: loose }] }].filter((f) => f.items.length);
+  }, [byFolder, folders, sorted]);
+  const open = mine?.find((f) => f.uri === style);
+  const groups = mine && (open ? open.parts() : mine.map((f) => ({ id: f.uri, label: f.name, folder: f.folder, items: f.items })))
+    .map((g) => ({ ...g, items: g.items.filter(bySearch(looked)) })).filter((g) => g.items.length);
+  const shown = groups ? groups.flatMap((g) => g.items) : sorted.filter(axis === "moods" ? byMood(style, mood.moods) : () => true).filter(bySearch(looked));
+  const tidyUp = h("button", { className: "acc-col-action" + (tidy ? " is-on" : ""), title: tr("Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer"), onClick: () => setTidy(!tidy) }, h(WandIcon), tr("Ranger"));
   const since = plays._since ? new Date(plays._since).toLocaleDateString(LOCALE) : null;
   const sorts = PLAYLIST_SORTS.map((o) => (o.id === "top" ? { ...o, title: since ? tr("Écoutes comptées depuis le {since}, tous appareils (une écoute = un lancement), puis par écoute récente", { since }) : tr("Par écoute récente, en attendant le nombre d'écoutes") } : o));
 
   return h(Status, { state, wait: "tiles" }, () =>
     h("section", { className: "acc-section" },
       h(Toolbar, null,
-        h(ChipBar, { axis, setAxis,
-          styleBar: { items: sorted, styles, also, names, progress, value: style, onChange: (st) => { setStyle(st); setSub("all"); } },
-          moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
+        h(AxisSwitch, { axis, onChange: setAxis }),
         h(SearchAndSort, { search, setSearch, options: sorts, sort, setSort, onPick: shown.length > 1 && (() => { const one = nibPick(shown); if (one) nibPull(one.uri); }) })),
-      style !== "all" && axis === "styles" && h(SubBar, { items: inStyle, style, styles, subs, value: sub, onChange: setSub }),
+      axis === "moods" && h(MoodShelf, { items: sorted, what: "playlist", ...mood, value: style, onChange: setStyle }),
+      mine && h(Shelf, { label: tr("Dossiers") }, mine.map((f) => h(Pocket, { key: f.uri, label: f.name, title: f.uri === NIB_LOOSE ? tr("Dans aucun dossier") : f.name, what: "playlist", items: f.items, on: open === f, sign: f.folder ? h(FolderSign) : nibGlyph("M5 7h14M5 12h14M5 17h9"),
+        pin: f.folder && f.uri, take: f.folder && ((uri) => nibFile(uri, f)), onPick: () => setStyle(open === f ? "all" : f.uri), onPlay: f.folder && (() => playFolder(f.folder)) }))),
+      axis === "styles" && folders && !folders.length && h("div", { className: "acc-hint nib-shelf-hint" }, tr("Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style.")),
       tidy && h(TidyPanel, { onClose: () => setTidy(false) }),
       sort === "half" && !sorted.length ? nibNoHalf()
         : looked.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: looked.trim() })) :
+      groups ? h("div", { className: "nib-groups", key: sort + style }, h(Groups, { groups, action: tidyUp }, (g) => h(Tiles, { items: g.items, all: true }))) :
       h("div", { className: "acc-cols" },
-        columns.map((c) => h(Column, { key: c.id + sort + style + sub, id: c.id, label: c.id === "all" && sort === "half" ? NIB_HALF.label : c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
-          action: (c.id === "self" || c.id === "all") && h("button", { className: "acc-col-action" + (tidy ? " is-on" : ""), title: tr("Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer"), onClick: () => setTidy(!tidy) }, h(WandIcon), tr("Ranger")) })))));
+        columns.map((c) => h(Column, { key: c.id + sort + style, id: c.id, label: c.id === "all" && sort === "half" ? NIB_HALF.label : c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
+          action: (c.id === "self" || c.id === "all") && tidyUp })))));
 }
 
 const ALBUM_SORTS = [
@@ -2458,7 +2572,7 @@ function MyAlbums() {
   const [pull, setPull] = useState(null); // nibify: the one pulled at random
   const plays = usePlays();
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
-  const { styles, also, progress, names } = useStyles(state.data);
+  const { styles, progress, names } = useStyles(axis === "styles" ? state.data : null);
   const mood = useMoods(state.data, axis === "moods");
   const byRelease = sort.startsWith("release");
   const datesProgress = useAlbumDates(state.data, byRelease);
@@ -2478,19 +2592,24 @@ function MyAlbums() {
     return list.sort(byRecent);
   }, [state.data, sort, plays, datesProgress]);
   const looked = useNibLater(search);
-  const shown = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also)).filter(bySearch(looked));
+  const folderOf = (c) => styles[c.uri] ?? MIXED;
+  const byFolder = axis === "styles" && names.length > 0 && !progress && sort !== "half";
+  const groups = byFolder && [...names, MIXED].filter((st) => ![...names, MIXED].includes(style) || st === style)
+    .map((st) => ({ id: "albums:" + st, label: nibPlainName(tr(st)), items: sorted.filter((c) => folderOf(c) === st).filter(bySearch(looked)) })).filter((g) => g.items.length);
+  const shown = groups ? groups.flatMap((g) => g.items) : sorted.filter(axis === "moods" ? byMood(style, mood.moods) : () => true).filter(bySearch(looked));
   return h(Status, { state }, () =>
     h("section", { className: "acc-section" },
       h(Toolbar, null,
-        h(ChipBar, { axis, setAxis,
-          styleBar: { items: sorted, styles, also, names, progress, value: style, onChange: setStyle },
-          moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
+        h(AxisSwitch, { axis, onChange: setAxis }),
         h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort, onPick: shown.length > 1 && (() => setPull(nibPick(shown))) })),
+      axis === "moods" ? h(MoodShelf, { items: sorted, what: "album", ...mood, value: style, onChange: setStyle })
+        : axis === "styles" && sorted.length > 0 && sort !== "half" && h(StyleShelf, { items: sorted, what: "album", styles, names, progress, value: style, onChange: setStyle }),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
       sort === "half" && !sorted.length ? nibNoHalf()
         : looked.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: looked.trim() }))
         // nibify: said, not left blank
         : !shown.length ? h("div", { className: "acc-empty" }, tr(!sorted.length ? "Aucun album enregistré. Aime un album pour le retrouver ici." : axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici."))
+        : groups ? h("div", { className: "nib-groups", key: sort + style }, h(Groups, { groups }, (g) => h(SectionlessGrid, { items: g.items, pull })))
         : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums", pull })));
 }
 
@@ -2545,16 +2664,15 @@ function HomeSections({ facet, tab, tabs }) {
 
 function StyledSections({ sections, limit, list }) {
   const all = useMemo(() => sections.flatMap((s) => s.items), [sections]);
-  const { styles, also, progress, names } = useStyles(all);
+  const { styles, progress, names } = useStyles(all);
   const [style, setStyle] = useNibKept("style:" + list, "all", true);
   const [axis, setAxis] = useChipAxis(() => setStyle("all"));
   const mood = useMoods(all, axis === "moods");
-  const keep = axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also);
+  const keep = axis === "moods" ? byMood(style, mood.moods) : (c) => axis === "flat" || ![...names, MIXED].includes(style) || (styles[c.uri] ?? MIXED) === style;
   const filtered = sections.map((s) => ({ ...s, items: s.items.filter(keep) })).filter((s) => s.items.length);
   return h(React.Fragment, null,
-    h(Toolbar, null, h(ChipBar, { axis, setAxis,
-      styleBar: { items: all, styles, also, names, progress, value: style, onChange: setStyle },
-      moodBar: { items: all, ...mood, value: style, onChange: setStyle } })),
+    h(Toolbar, null, h(AxisSwitch, { axis, onChange: setAxis })),
+    axis === "moods" ? h(MoodShelf, { items: all, ...mood, value: style, onChange: setStyle }) : axis === "styles" && h(StyleShelf, { items: all, styles, names, progress, value: style, onChange: setStyle }),
     filtered.length ? filtered.map((s) => h(Section, { key: s.title + axis + style, title: s.title, items: s.items, limit }))
       : h("div", { className: "acc-empty" }, tr(axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici.")));
 }
@@ -2847,6 +2965,7 @@ function usePins() {
       const out = {};
       for (const uri of uris) {
         if (uri === LIKED_PIN) continue;
+        if (moodOfPin(uri)) { out[uri] = { uri, name: tr(moodOfPin(uri)), type: "mood" }; continue; }
         let it = byUri.get(uri);
         if (!it) {
           try {
@@ -2870,12 +2989,25 @@ function pinLabel(item) {
   if (core && core.normName(item.name || "") === core.normName(core.currentSeason())) return [item.name, tr("Saison en cours")];
   switch (item.type) {
     case "your-episodes": return [tr("Tes épisodes"), tr("Épisodes enregistrés")];
-    case "folder": return [item.name, tr("Dossier")];
+    case "folder": return [nibPlainName(item.name), tr("Dossier")];
+    case "mood": return [item.name, tr("Ambiance · aléatoire")];
     case "album": return [item.name, (item.artists || []).map((a) => a.name).join(", ") || "Album"];
     case "artist": return [item.name, tr("Artiste")];
     case "show": return [item.name, tr("Émission")];
     default: return [item.name, item.isOwnedBySelf ? tr("Ta playlist") : item.owner?.name || "Playlist"];
   }
+}
+
+// nibify: a mood kept at the top: all that has it now, of your playlists and albums, shuffled
+async function nibPlayMood(mood) {
+  const idx = await getMoodIndex();
+  const [lists, albums] = await Promise.all([nibKeptLists.playlists.data ?? fetchPlaylists(), nibKeptLists.albums.data ?? fetchAlbums()]);
+  const cards = [...lists, ...albums], moods = {};
+  const all = pool(cards, 6, async (c) => { moods[c.uri] = await moodOf(c, idx); });
+  // (new ones are still being listened to: with something to play it doesn't wait for the last of them)
+  await Promise.race([all, new Promise((done) => setTimeout(done, 1500))]);
+  if (!cards.some(byMood(mood, moods))) await all;
+  await playMood(mood, cards.filter(byMood(mood, moods)));
 }
 
 async function playPinned(item) {
@@ -2930,7 +3062,7 @@ function nibPin(uri, target, found) {
     return core.pinUri(uri);
   }
   core.setPins(pins.map((u) => (u === target.uri ? uri : u)));
-  core.describe(uri).then((d) => {
+  (moodOfPin(uri) ? Promise.resolve({ name: tr(moodOfPin(uri)) }) : core.describe(uri)).then((d) => {
     const text = tr("{a} remplace {b}", { a: d.name, b: target.name });
     if (!core.pinsUndo?.(pins, text)) notify(text);
   }, () => {});
@@ -2942,20 +3074,30 @@ function PinHero({ item, reorder, drag, swap }) {
   const [over, drop] = useDrop((uris) => addToPlaylist({ uri: item.uri, name: item.name }, uris));
   const img = nibImage(item.images);
   const isSeason = sub === tr("Saison en cours");
-  const open = () => (item.type === "your-episodes" ? Spicetify.Platform.History.push("/collection/your-episodes") : openUri(item.uri));
+  const mood = moodOfPin(item.uri);
+  const [busy, setBusy] = useState(false);
+  const shuffle = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await nibPlayMood(mood); } catch (e) { notify(tr("Lecture impossible : ") + errMsg(e), true); }
+    setBusy(false);
+  };
+  const open = () => (mood ? shuffle() : item.type === "your-episodes" ? Spicetify.Platform.History.push("/collection/your-episodes") : openUri(item.uri));
   const { handlers, cls: dragCls } = pinDrag(item.uri, reorder, drag, droppable ? drop : null);
-  const cls = "acc-liked" + (over || swap ? " is-drop" : "") + dragCls;
-  return withMenu(item.uri, h("div", { className: cls, "data-pin": item.uri, onClick: open, title: tr("{name} — glisser pour réorganiser", { name: item.name }), ...handlers },
-    h("div", { className: "acc-liked-art" + (isSeason ? " is-season" : "") }, img ? h("img", { ...nibCover(img), alt: "" }) : null),
+  const cls = "acc-liked" + (over || swap ? " is-drop" : "") + dragCls + (mood ? " is-mood" : "");
+  const card = h("div", { className: cls, "data-pin": item.uri, onClick: open, title: mood ? tr("Lancer {name} en aléatoire", { name: item.name }) : tr("{name} — glisser pour réorganiser", { name: item.name }), style: mood ? { "--nib-hue": MOOD_LOOK[mood]?.[0] ?? 0 } : undefined, ...handlers },
+    h("div", { className: "acc-liked-art" + (isSeason ? " is-season" : "") }, mood ? h(MoodSign, { mood }) : img ? h("img", { ...nibCover(img), alt: "" }) : item.type === "folder" ? h(FolderSign) : null),
     h("div", { className: "acc-liked-text" },
       h("div", { className: "acc-liked-title" }, title),
-      h("div", { className: "acc-sub" }, swap ? tr("Lâcher pour remplacer") : over ? tr("Lâcher pour ajouter") : sub)),
+      h("div", { className: "acc-sub" }, swap ? tr("Lâcher pour remplacer") : over ? tr("Lâcher pour ajouter") : busy ? tr("Un instant…") : sub)),
     h("button", { className: "acc-pin-x", title: tr("Retirer de l'accueil"), onClick: (e) => { e.stopPropagation(); window.AccueilCore?.unpinUri?.(item.uri); } }, "×"),
-    h("button", { className: "acc-round", title: tr("Lire"), onClick: (e) => { e.stopPropagation(); playPinned(item); } }, h(PlayIcon))));
+    h("button", { className: "acc-round" + (busy ? " is-busy" : ""), title: mood ? tr("Lancer {name} en aléatoire", { name: item.name }) : tr("Lire"), onClick: (e) => { e.stopPropagation(); mood ? shuffle() : playPinned(item); } }, h(mood ? ShuffleIcon : PlayIcon)));
+  // (Spotify has no menu for a mood)
+  return mood ? card : withMenu(item.uri, card);
 }
 
-// 3 emplacements en tout dans l'onglet Musique, Titres likés compris : 2 épingles au choix.
-const PIN_SLOTS = 2;
+// nibify: four of your own beside Liked Songs, and one free place shown at a time
+const PIN_SLOTS = 4;
 
 // Emplacement libre : carte en pointillé qui explique comment épingler.
 function PinSlot({ ready, over }) {
@@ -2968,7 +3110,7 @@ function PinSlot({ ready, over }) {
 
 function PinnedHeroes({ main }) {
   const pinned = usePins();
-  // Musique : 2 épingles au plus à côté de Titres likés ; au-delà, seules les 2 premières.
+  // Musique : PIN_SLOTS épingles au plus à côté de Titres likés.
   let kept = 0;
   const shown = (pinned || []).filter((i) => pinGroup(i) === main && (main !== "music" || i.type === "liked" || ++kept <= PIN_SLOTS));
   const [drag, setDrag] = useState(null); // { uri, target, side }
@@ -3011,7 +3153,7 @@ function PinnedHeroes({ main }) {
   }, []);
   // Musique : les places libres s'affichent en pointillé, pour montrer qu'on choisit ce qui va là.
   const free = main === "music" && pinned ? Math.max(0, PIN_SLOTS - shown.filter((i) => i.type !== "liked").length) : 0;
-  const slots = Array.from({ length: free }, (_, k) => h(PinSlot, { key: "slot" + k, ready: !!lifted, over: spot === "" && k === 0 }));
+  const slots = Array.from({ length: Math.min(1, free) }, (_, k) => h(PinSlot, { key: "slot" + k, ready: !!lifted, over: spot === "" && k === 0 }));
   const spotAt = (e) => {
     if (free || main !== "music") return "";
     const far = (el) => { const r = el.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - e.clientX); };
@@ -3969,14 +4111,25 @@ function useNibHold({ away, open, back }) {
   return { nav, held, hold, place, stay: () => { sprung.current = false; } };
 }
 
+// nibify: podcasts and audiobooks have an address of their own, /accueil/podcasts, opened by their button in Spotify's top
+// bar (src/podcasts.ts); the big Music and Podcasts tabs are gone. Under a page lying over the view it stays which it was.
+const NIB_PODCASTS = "/accueil/podcasts";
+function useNibMain(path) {
+  const was = useRef("music");
+  if (path === "/accueil") was.current = "music";
+  else if (path.startsWith(NIB_PODCASTS)) was.current = "podcasts";
+  return was.current;
+}
+
 function AccueilApp() {
   nibAsked();
-  const [main, setMain] = useState(nibTabs.main);
+  const path = usePath();
+  const main = useNibMain(path);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sub, setSub] = useState(nibTabs.sub);
   const [period, setPeriod] = useState(nibTabs.period);
   useEffect(() => {
-    const ask = () => { if (nibAsked()) { setMain(nibTabs.main); setSub(nibTabs.sub); } };
+    const ask = () => { if (nibAsked()) setSub(nibTabs.sub); };
     window.addEventListener("nibify:accueil-open", ask);
     return () => window.removeEventListener("nibify:accueil-open", ask);
   }, []);
@@ -3988,7 +4141,6 @@ function AccueilApp() {
   const tabs = mainTab.tabs;
   const tab = tabs.find((t) => t.id === sub[main]);
   useEffect(() => { fetchHome("music-chip").catch(() => {}); }, []);
-  const path = usePath();
   const later = useLater();
   const from = useRef(null);
   const spring = useNibHold({
@@ -3996,14 +4148,12 @@ function AccueilApp() {
     open: () => {
       // (from a page over the tabs, a discography or Stats: out of it, and into it again afterwards)
       const page = path === "/accueil" ? null : path;
-      from.current = { main, sub, page, left: kept.left.current };
-      setMain("music");
+      from.current = { sub, page, left: kept.left.current };
       setSub({ ...sub, music: "playlists" });
       if (page) Spicetify.Platform.History.push("/accueil");
     },
     back: () => {
       if (!from.current) return;
-      setMain(from.current.main);
       setSub(from.current.sub);
       if (from.current.page && Spicetify.Platform.History.location.pathname === "/accueil") {
         Spicetify.Platform.History.goBack();
@@ -4053,17 +4203,15 @@ function AccueilApp() {
     kept.shown && h("div", { key: "home", ...kept.props },
     h(HealthBanner),
     h(UpdateBanner),
-    h("header", { className: "acc-header" },
-      h("nav", { className: "acc-main-tabs", "aria-label": "Music or podcasts" },
-        MAIN_TABS.map((m) =>
-          h("button", { key: m.id, className: "acc-main-tab" + (main === m.id ? " is-on" : ""), onClick: () => { spring.stay(); setMain(m.id); }, ...(m.id === "music" && main !== "music" ? spring.hold : {}) }, m.label))),
-      h(PinnedHeroes, { main })),
     spring.place,
-    h("nav", { className: "acc-subnav is-tabs", ref: spring.nav },
-      // « Plus tard » n'apparaît que si la liste contient quelque chose (ou si on est dessus).
-      tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : "") + (main === "music" && t.id === "playlists" && t.id !== tab.id ? " nib-hold" + (spring.held ? " is-held" : "") : ""),
-          ...(main === "music" && t.id === "playlists" ? spring.hold : {}), onClick: () => { spring.stay(); if (t.id !== tab.id) nibShort(t.id); setSub({ ...sub, [main]: t.id }); } },
-        t.label, t.id === "later" && later.length > 0 && h("span", { className: "acc-chip-n" }, later.length))),
+    // nibify: the tabs, the pins and Stats on one line (the pins stood above, beside the big Music and Podcasts)
+    h("div", { className: "acc-subnav is-tabs", ref: spring.nav },
+      h("nav", { className: "nib-tabs", "aria-label": tr(main === "music" ? "Musique" : "Podcasts & livres audio") },
+        // « Plus tard » n'apparaît que si la liste contient quelque chose (ou si on est dessus).
+        tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : "") + (main === "music" && t.id === "playlists" && t.id !== tab.id ? " nib-hold" + (spring.held ? " is-held" : "") : ""),
+            ...(main === "music" && t.id === "playlists" ? spring.hold : {}), onClick: () => { spring.stay(); if (t.id !== tab.id) nibShort(t.id); setSub({ ...sub, [main]: t.id }); } },
+          t.label, t.id === "later" && later.length > 0 && h("span", { className: "acc-chip-n" }, later.length)))),
+      h(PinnedHeroes, { main }),
       h("span", { className: "acc-subnav-end" },
         h("button", { className: "acc-icon-btn", title: tr("Stats"), "aria-label": tr("Stats"), onClick: () => Spicetify.Platform.History.push("/accueil/stats") }, h(ChartIcon)),
         h("button", { className: "acc-icon-btn" + (settingsOpen ? " is-on" : ""), title: tr("Paramètres"), "aria-label": tr("Paramètres"), onClick: () => setSettingsOpen(!settingsOpen) }, h(SettingsIcon)))),

@@ -30,6 +30,12 @@ export function tinyCover(url: string | null | undefined): string | null {
   return album ? `${album[1]}4851${album[2]}` : null;
 }
 
+/** An album's cover as it was handed in, some 2000 pixels wide: more than Spotify itself shows. Null: not known. */
+export function hugeCover(url: string | null | undefined): string | null {
+  const album = /^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)(?:b273|1e02|4851)([0-9a-f]+)$/i.exec(url ?? '');
+  return album ? `${album[1]}82c1${album[2]}` : null;
+}
+
 /** The copy some 300 pixels wide: what the covers in the view mostly have loaded already, and plenty to read colours
  *  from. Null: its sizes aren't known. */
 export function midCover(url: string | null | undefined): string | null {

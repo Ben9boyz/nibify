@@ -89,8 +89,7 @@
       <span class="mat"></span>
       <!-- the pitch slider, the lamp and the start button, in the corners the record and the arm leave free -->
       <svg class="knobs" viewBox="-7.2 -4.4 254.4 228.8" class:lit={playing && !blank}>
-        <!-- the maker's name, and the 45's adapter in its hollow until a 45 is on (where the sleeve never covers them) -->
-        <text x="186" y="212.6" text-anchor="middle" class="name">nibify</text>
+        <!-- the 45's adapter in its hollow until a 45 is on (where the sleeve never covers it) -->
         <circle cx="180" cy="12" r="8.3" fill="rgba(0,0,0,.42)" />
         <circle cx="180" cy="12.5" r="8.3" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".6" />
         {#if size !== '45' || empty}
@@ -290,11 +289,6 @@
     fill: none;
     stroke: var(--paint);
     stroke-width: 0.7;
-  }
-  .name {
-    fill: var(--paint);
-    font: 500 8.6px 'Fraunces', serif;
-    letter-spacing: 0.2px;
   }
   .post {
     /* fixed colour: black plastic */

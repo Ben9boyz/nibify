@@ -27,11 +27,13 @@
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
   import { goOn, leftOff } from '../lib/leftOff';
-  import { tryTo } from '../lib/say';
+  import { say, tryTo } from '../lib/say';
+  import { every } from '../lib/beat';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu, within } from '../lib/menu';
   import { arranged, moveInPlaylist, outOfPlaylist } from '../lib/outOfPlaylist';
   import { pageOf } from '../lib/uri';
+  import { editDetails, showCover } from '../lib/bigCover';
   import type { Album, AlbumSong, SpotifyAdapter } from '../spotify/adapter';
   import type { Flip } from '../twod/pull';
   import Icon from './Icon.svelte';
@@ -158,9 +160,12 @@
     const stop = spotify.onPlaylistChange((u) => u === mine && void reread());
     const back = () => void reread();
     window.addEventListener('focus', back);
+    const edited = (e: Event) => (e as CustomEvent).detail === mine && void reread();
+    window.addEventListener('nibify:edited', edited);
     // (shown as it was when it was last open: what has come since glows. Read a moment ago, it isn't again)
     const behind = lastRead(spotify, mine) ? setTimeout(() => void reread(false), SETTLED_MS) : undefined;
     return () => {
+      window.removeEventListener('nibify:edited', edited);
       gone = true;
       clearTimeout(behind);
       clearTimeout(calm);
@@ -374,6 +379,19 @@
     const artist = discographyOf(uri);
     if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
     leaveFor(uri);
+  }
+  /** the cover, pressed: as on Spotify's own page, large, or your own playlist's details to change */
+  const own = $derived(isList && !!album?.own);
+  async function onCover(e: Event): Promise<void> {
+    const box = (e.currentTarget as Element).querySelector('.jacket') ?? (e.currentTarget as Element);
+    if (!own) return void (cover && showCover(cover, name, box));
+    // (what was changed there shows here as its window goes)
+    if (!(await editDetails(spotify, uri, box))) return say('Spotify didn’t open its Edit details. Try the playlist’s own page.');
+    const stop = every(() => {
+      if (document.querySelector('[role="dialog"][aria-modal="true"], .GenericModal')) return;
+      stop();
+      for (const ms of [300, 2500]) setTimeout(() => window.dispatchEvent(new CustomEvent('nibify:edited', { detail: uri })), ms);
+    }, 500);
   }
   /** (it just opens: names don't fly) */
   function leaveFor(uri: string): void {
@@ -687,26 +705,27 @@
     <button class="x flip" type="button" disabled={!ends[0]} onpointerenter={reach(-1)} onclick={() => flip.go(-1, true)} aria-label="The one before" title="The one before (←)"><Icon name="back" size={16} /></button>
     <button class="x flip next" type="button" disabled={!ends[1]} onpointerenter={reach(1)} onclick={() => flip.go(1, true)} aria-label="The next one" title="The next one (→)"><Icon name="forward" size={16} /></button>
   {/if}
-  <!-- (while it plays, a press on it goes to the song that's playing) -->
-  <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex (dragging is a shortcut to Spotify's menu; it can be pressed only as it plays) -->
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (it's a button wherever there's a cover to press) -->
   <div
     class="slv"
-    class:goes={playingAt >= 0}
+    class:goes={own || !!cover}
+    class:own
     draggable="true"
     ondragstart={drag(uri, name)}
-    role={playingAt >= 0 ? 'button' : undefined}
-    tabindex={playingAt >= 0 ? 0 : undefined}
-    aria-label={playingAt >= 0 ? 'Go to the song playing' : undefined}
-    title={playingAt >= 0 ? 'Go to the song playing' : undefined}
-    onclick={() => playingAt >= 0 && toPlaying()}
+    role="button"
+    tabindex={own || cover ? 0 : -1}
+    aria-label={own ? `Edit details of ${name}` : `Show the cover of ${name} large`}
+    title={own ? 'Edit details' : cover ? 'Show the cover large' : undefined}
+    onclick={onCover}
     onkeydown={(e) => {
-      if (playingAt < 0 || (e.key !== 'Enter' && e.key !== ' ')) return;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
       e.stopPropagation();
-      toPlaying();
+      void onCover(e);
     }}
   >
     <Sleeve image={cover} title={name} record={settings.recordPeeks} spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
+    {#if own}<span class="edits" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.500.500a2.100 2.100 0 0 1 0 3L8.500 19z" /></svg>Edit details</span>{/if}
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
   <header oncontextmenu={menu(uri)}>
@@ -723,6 +742,7 @@
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
       <button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>
       {#if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
+      {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} bind:this={field} title="Find a song (Ctrl+F or ⌘F)" onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
@@ -1828,12 +1848,35 @@
     }
   }
   .slv.goes {
-    cursor: pointer;
+    position: relative;
+    cursor: zoom-in;
     border-radius: 6px;
     transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .slv.goes:hover {
     transform: translateY(-3px);
+  }
+  .slv.own {
+    cursor: pointer;
+  }
+  .edits {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    /* fixed colour: over a cover, as Spotify's own is */
+    background: rgba(0, 0, 0, 0.55);
+    color: white;
+    font-weight: 600;
+    opacity: 0;
+    transition: opacity 0.15s;
+    pointer-events: none;
+  }
+  .slv:is(:hover, :focus-visible) > .edits {
+    opacity: 1;
   }
   .slv.goes:active {
     transform: scale(0.985);

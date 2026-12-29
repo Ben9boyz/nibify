@@ -4,12 +4,17 @@
 -->
 <script lang="ts">
   import { openFullScreen } from '../lib/fullscreen';
+  import type { SpotifyAdapter } from '../spotify/adapter';
+  import BarDj from './BarDj.svelte';
   import BarLock from './BarLock.svelte';
   import SleepButton from './SleepButton.svelte';
   import Icon from './Icon.svelte';
+
+  let { spotify }: { spotify: SpotifyAdapter } = $props();
 </script>
 
 <span class="tools">
+  <BarDj {spotify} />
   <button type="button" class="nib-bar-turntable" aria-label="Full-screen turntable" title="Full screen, with the words" onclick={() => openFullScreen()}><Icon name="turntable" size={16} /></button>
   <BarLock />
   <SleepButton />

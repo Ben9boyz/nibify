@@ -19,6 +19,8 @@ import { menuReport } from './menu';
 import { songTimes } from './songTimes';
 import { outReport } from './outOfPlaylist';
 import { undoReport } from './undo';
+import { editReport } from './bigCover';
+import { podcastsReport } from '../podcasts';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 
@@ -200,6 +202,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
+    `Edit details: ${editReport()}`,
+    `the Podcasts button: ${podcastsReport()}`,
     `last songs out of a playlist, or moved in it: ${outReport()}`,
     // (which of Spotify's menus it was, how long it took, and whether a song could be taken out by it)
     `right-clicks, oldest first (menu there/drawn): ${menuReport()}`,

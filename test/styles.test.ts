@@ -52,6 +52,8 @@ it("every --nib- name that's read is set somewhere", () => {
   const set = new Set(files.flatMap(({ s }) => [...s.matchAll(/(--nib-[\w-]+)['"`]?\s*[:,=\]]/g)].map((m) => m[1]!)));
   // (`--nib-${kind}-row`, twod/look.svelte.ts)
   for (const kind of ['playlists', 'albums']) set.add(`--nib-${kind}-row`);
+  // (a mood's own hue: the 2D view sets it on its pocket and its pin)
+  set.add('--nib-hue');
   const read = files.flatMap(({ f, s }) => [...s.matchAll(/var\(\s*(--nib-[\w-]+)\s*\)/g)].map((m) => `${m[1]} in ${f}`));
   expect(read.length).toBeGreaterThan(100);
   expect([...new Set(read)].filter((r) => !set.has(r.split(' ')[0]!))).toEqual([]);

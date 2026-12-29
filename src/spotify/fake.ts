@@ -308,7 +308,7 @@ export function createFakeSpotify(
         const at = added.get(`${uri} ${u}`);
         return { ...trackOf(u), disc: 1, n: i + 1, uid: rowsOf(uri)[i]!.uid, ...(at !== undefined ? { addedAt: at } : {}) };
       });
-      return { uri, name: p.name, artists: [], coverUrl: null, songs, editable: !p.theirs };
+      return { uri, name: p.name, artists: [], coverUrl: null, songs, editable: !p.theirs, own: !p.theirs };
     },
     async playAlbum(uri, fromSongUri, copy = 0) {
       const album = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);

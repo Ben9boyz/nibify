@@ -74,6 +74,8 @@
   // (the record before keeps its own until the new one's are read: it went grey in between, long on a slow computer)
   const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && !blank && (thumb ?? image) ? read.pal : BLANK_RECORD)))
   const plain = $derived(blank || own)
+  // (the cover is in it only where it's seen: through stained glass, on a picture disc, as the label. Hidden in every record, each
+  // was still laid out, and changed with every song)
   // (random: each album its own, always the same)
   const press = $derived<Press>(asked === 'random' ? shuffledPress(image ?? thumb ?? title) : asked)
   const halo = $derived(glow && !plain ? settings.recordGlow : 'off')
@@ -133,11 +135,11 @@
   {#if halo !== 'off'}<span class="halo" data-halo={halo}></span>{/if}
   <span class="rec">
     <span class="turn">
-      {#if !plain}<span class="art"><Cover src={image} {title} cors /></span>{/if}
+      {#if !plain && (press === 'glass' || press === 'picture')}<span class="art"><Cover src={image} {title} cors /></span>{/if}
       <span class="tint" style:background={picture ? `url("${picture}") center / 100% 100%` : undefined}></span>
       <span class="grv"></span>
       <span class="lbl">
-        {#if !plain}<span class="lart"><Cover src={image} {title} cors /></span>{/if}
+        {#if !plain && labelStyle === 'art' && press !== 'picture'}<span class="lart"><Cover src={image} {title} cors /></span>{/if}
         {#if text}
           <svg viewBox="0 0 100 100">
             <defs><path id="{id}p" d="M50 50 m-34 0 a34 34 0 1 1 68 0 a34 34 0 1 1 -68 0" /></defs>

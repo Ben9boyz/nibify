@@ -205,7 +205,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   /** (a Spotify whose playlist doesn't say whose it is: as the library has it) */
   // (all of the library is read for it, and the songs wait for the answer: kept a minute, not asked for each one opened)
   let library: { at: number; tree: Promise<any> } | null = null;
-  const mayEdit = async (uri: string): Promise<boolean> => {
+  const inLibrary = async (uri: string): Promise<any> => {
     if (!library || Date.now() - library.at > 60_000) library = { at: Date.now(), tree: Promise.resolve(safe(() => Spicetify.Platform.RootlistAPI.getContents({}), null)).catch(() => (library = null)) };
     const seek = (items: any[] = []): any => {
       for (const i of items) {
@@ -214,8 +214,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         if (inside) return inside;
       }
     };
-    const it = seek((await library.tree)?.items);
-    return !!(it && (it.isOwnedBySelf || it.isCollaborative || it.canAdd));
+    return seek((await library.tree)?.items);
   };
   const web = (method: 'get' | 'post' | 'put', path: string, body?: unknown) => Spicetify.CosmosAsync[method](`https://api.spotify.com/v1${path}`, body);
 
@@ -491,7 +490,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const read = (offset: number) => P.getContents(uri, { offset, limit: PAGE });
       const about = Promise.resolve(safe(() => P.getMetadata?.(uri), null)).catch(() => null);
       // (whichever of the two knows it is yours: the playlist itself, or your library's list. Asked while the songs are read)
-      const may = about.then((m) => !!(m?.isOwnedBySelf || m?.isCollaborative || m?.canAdd || m?.permissions?.canEditItems) || mayEdit(uri));
+      const may = about.then(async (m) => {
+        const adds = (i: any) => !!(i?.isOwnedBySelf || i?.isCollaborative || i?.canAdd);
+        if (m?.isOwnedBySelf) return { editable: true, own: true };
+        const it = adds(m) || m?.permissions?.canEditItems ? null : await inLibrary(uri);
+        return { editable: !!m?.permissions?.canEditItems || adds(m) || adds(it), own: !!it?.isOwnedBySelf };
+      });
       const t = performance.now();
       const first = await read(0);
       let items: any[] = first?.items ?? [];
@@ -505,7 +509,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       }
       const songsAt = performance.now();
       keepOrder(uri, items.map((t: any) => t?.uri));
-      const [meta, editable] = await Promise.all([about, may]);
+      const [meta, { editable, own }] = await Promise.all([about, may]);
       readHow = `${items.length} songs in ${Math.round(songsAt - t)} ms, whose it is ${Math.round(performance.now() - songsAt)} ms after`;
       return {
         uri,

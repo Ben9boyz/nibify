@@ -320,67 +320,345 @@ body.nibify :is(.acc-page, .nib-pins) {
   --acc-chip: var(--nib-glass);
   --acc-chip-hover: var(--nib-glass2);
 }
-/* The pins beside Music and Podcasts: by the room there is (the view's, not the window's), a little tighter, then on a
-   row of their own. Liked Songs has one button more than the others, and got no room for its name. */
-body.nibify .acc-page .acc-header {
+/* Spotify's menu opened out of sight for one item of it (src/lib/bigCover.ts) */
+body.nib-menu-quiet :is([data-tippy-root], #context-menu, [role='menu']) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* The tabs, the pins and Stats on one line (the pins stood above it, beside large Music and Podcasts headings): by the room
+   there is (the view's, not the window's), then the pins on a row of their own under the tabs. */
+body.nibify .acc-page .nib-home-kept {
   container-type: inline-size;
-  flex-wrap: wrap;
+}
+body.nibify .acc-page .acc-subnav.is-tabs {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px 28px;
+  min-height: 72px;
+  margin-bottom: 20px;
+}
+body.nibify .acc-page .nib-tabs {
+  align-self: stretch;
+  display: flex;
+  flex: none;
+  gap: 24px;
+}
+body.nibify .acc-page .nib-tabs > .acc-subtab {
+  align-items: center;
+  font-size: 1rem;
 }
 body.nibify .acc-page .acc-heroes {
-  flex: 1 1 400px;
+  flex: 1 1 0;
+  gap: 8px;
 }
-/* (no show pinned: the words saying how are as tall as a pin, so the tabs under them stay where they are between Music
-   and Podcasts) */
+body.nibify .acc-page .acc-heroes > :is(.acc-liked, .acc-slot) {
+  flex: 0 1 272px;
+  gap: 12px;
+  padding: 6px 8px 6px 6px;
+  border-radius: 10px;
+}
+body.nibify .acc-page .acc-heroes > .acc-slot {
+  flex-basis: 232px;
+}
+body.nibify .acc-page .acc-heroes :is(.acc-liked-art, .acc-slot-plus) {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+}
+body.nibify .acc-page .acc-heroes .acc-round {
+  width: 34px;
+  height: 34px;
+}
+body.nibify .acc-page .acc-heroes .acc-round svg {
+  width: 16px;
+  height: 16px;
+}
+body.nibify .acc-page .acc-heroes .acc-round.is-ghost {
+  margin-right: -8px;
+}
 body.nibify .acc-page .acc-pin-hint {
   box-sizing: border-box;
-  min-height: 72px;
+  max-width: 560px;
 }
-@container (max-width: 1320px) {
-  body.nibify .acc-page .acc-heroes {
-    gap: 8px;
-  }
-  body.nibify .acc-page .acc-pin-hint {
-    min-height: 68px;
-  }
-  body.nibify .acc-page .acc-heroes .acc-liked {
-    gap: 10px;
-    padding: 6px 8px 6px 6px;
-  }
-  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
-    flex: none;
-    width: 288px;
+/* (a mood or a folder kept there: its sign, on what its pocket is tinted with) */
+body.nibify :is(.acc-page, .nib-pins) .acc-liked:not(.is-mood) .acc-liked-art:has(> svg[width='16']) {
+  background: var(--nib-glass2);
+  color: var(--nib-ink);
+}
+body.nibify :is(.acc-page, .nib-pins) .acc-liked.is-mood .acc-liked-art {
+  /* fixed colour: each mood its own hue, in a light and a dark room */
+  background: linear-gradient(140deg, hsl(var(--nib-hue) 62% 58%), hsl(calc(var(--nib-hue) + 24) 58% 38%));
+  color: white;
+}
+body.nibify :is(.acc-page, .nib-pins) .acc-liked .acc-liked-art > svg[width='16'] {
+  width: 22px;
+  height: 22px;
+}
+body.nibify .acc-page .acc-round.is-busy,
+body.nibify .acc-page .nib-pocket-play.is-busy {
+  animation: nib-busy 0.7s ease-in-out infinite alternate;
+}
+@keyframes nib-busy {
+  to {
+    opacity: 0.4;
   }
 }
-@container (max-width: 1160px) {
+@container (max-width: 1500px) {
+  body.nibify .acc-page .acc-subnav.is-tabs {
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+  }
+  body.nibify .acc-page .nib-tabs > .acc-subtab {
+    padding: 14px 0 8px;
+  }
   body.nibify .acc-page .acc-heroes {
+    order: 3;
     flex: 1 0 100%;
     justify-content: flex-start;
   }
-  body.nibify .acc-page .acc-heroes .acc-liked {
+  body.nibify .acc-page .acc-heroes > :is(.acc-liked, .acc-slot) {
     flex: 1 1 0;
-  }
-  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
-    flex: 1.15 1 0;
-    width: auto;
-  }
-}
-@container (max-width: 880px) {
-  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
-    flex: none;
-    width: 268px;
+    max-width: 340px;
   }
 }
 /* (narrower still, the side panel open in a small window: on two rows, so each keeps its name and its button its place) */
-@container (max-width: 740px) {
+@container (max-width: 860px) {
   body.nibify .acc-page .acc-heroes {
     flex-wrap: wrap;
   }
-  body.nibify .acc-page .acc-heroes .acc-liked {
+  body.nibify .acc-page .acc-heroes > :is(.acc-liked, .acc-slot) {
     flex: 1 1 210px;
   }
-  body.nibify .acc-page .acc-heroes .acc-liked:last-child {
-    flex: 1 1 268px;
-    width: auto;
+}
+
+/* Folders and moods (the 2D view's Pocket): slim, one line of them: the covers in it, its name and how many. The picked one
+   is lit; ▶ and the pin come as it's pointed at. */
+body.nibify .acc-page .acc-axis {
+  height: 36px;
+  padding: 3px;
+}
+body.nibify .acc-page .acc-axis-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+}
+body.nibify .acc-page .acc-toolbar {
+  align-items: center;
+}
+.nib-shelf {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.nib-shelf-row {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  height: 38px;
+  overflow: hidden;
+}
+.nib-shelf.is-all .nib-shelf-row {
+  height: auto;
+}
+.nib-shelf-one {
+  min-width: 0;
+  max-width: 100%;
+}
+.nib-shelf-hint {
+  margin-bottom: 18px;
+}
+.nib-pocket {
+  position: relative;
+  border-radius: 19px;
+  background: var(--nib-glass);
+  transition: background 0.15s;
+}
+.nib-pocket:hover {
+  background: var(--nib-glass2);
+}
+.nib-pocket.is-on {
+  background: color-mix(in srgb, var(--nib-brass) 20%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--nib-brass);
+}
+.nib-pocket.is-drop {
+  background: color-mix(in srgb, var(--nib-brass) 34%, transparent);
+  box-shadow: inset 0 0 0 2px var(--nib-brass);
+}
+.nib-pocket-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  max-width: 260px;
+  padding: 0 14px 0 7px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--nib-ink);
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+.nib-pocket-main:focus-visible,
+.nib-pocket-tools > button:focus-visible,
+.nib-group-play:focus-visible {
+  outline: 2px solid var(--nib-ink);
+  outline-offset: -2px;
+}
+.nib-pocket-art {
+  display: flex;
+  flex: none;
+}
+.nib-pocket-art > img {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  object-fit: cover;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.nib-pocket-art > img:not(:first-child) {
+  margin-left: -12px;
+}
+.nib-pocket-sign {
+  display: grid;
+  flex: none;
+  color: var(--nib-muted);
+}
+.nib-pocket-sign > svg {
+  width: 15px;
+  height: 15px;
+}
+.nib-pocket.has-hue .nib-pocket-sign {
+  /* fixed colour: each mood its own hue, drawn towards the ink so it's seen in a light and a dark room */
+  color: color-mix(in srgb, hsl(var(--nib-hue) 75% 55%) 70%, var(--nib-ink));
+}
+.nib-pocket-main > b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nib-pocket-main > small {
+  color: var(--nib-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+/* (over the end of it, which goes soft under them: nothing beside it moves) */
+.nib-pocket-tools {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.nib-pocket:is(:hover, :focus-within) > .nib-pocket-tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+.nib-pocket:is(:hover, :focus-within) > .nib-pocket-main {
+  mask-image: linear-gradient(to left, transparent 58px, var(--nib-ink) 84px);
+}
+.nib-pocket-tools > button,
+.nib-group-play {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--nib-glass2);
+  color: var(--nib-ink);
+  cursor: pointer;
+}
+.nib-pocket-tools > .nib-pocket-pin[aria-pressed='true'] {
+  color: var(--nib-brass);
+}
+.nib-pocket-tools > .nib-pocket-play {
+  background: var(--nib-brass);
+  color: var(--nib-on-brass);
+}
+.nib-pocket-tools svg,
+.nib-group-play svg {
+  width: 14px;
+  height: 14px;
+}
+.nib-shelf-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 19px;
+  background: none;
+  color: var(--nib-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nib-shelf-more:hover {
+  color: var(--nib-ink);
+  background: var(--nib-glass);
+}
+.nib-shelf-more[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+/* what's in each, under its name */
+.nib-group + .nib-group {
+  margin-top: 24px;
+}
+.nib-group.is-shut + .nib-group {
+  margin-top: 10px;
+}
+.nib-group .acc-col-head {
+  align-items: center;
+  margin-bottom: 12px;
+}
+.nib-group-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.nib-group-fold > svg {
+  transition: transform 0.2s;
+}
+.nib-group.is-shut .nib-group-fold > svg {
+  transform: rotate(-90deg);
+}
+.nib-group-play {
+  width: 28px;
+  height: 28px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.nib-group .acc-col-head:is(:hover, :focus-within) > .nib-group-play {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nib-group-fold > svg {
+    transition: none;
+  }
+  body.nibify .acc-page .acc-round.is-busy,
+  body.nibify .acc-page .nib-pocket-play.is-busy {
+    animation: none;
   }
 }
 /* The styles or moods, and the search and sort beside them: too narrow for both, the search and sort go below. (In a
@@ -1913,6 +2191,17 @@ body.nibify.nib-bar .Root__now-playing-bar .nib-bar-tools {
   padding-right: 9px;
   box-shadow: inset -1px 0 0 var(--nib-line);
 }
+/* Spotify's DJ button, there while the DJ is on: as the others are (it was a green ring in a blue one) */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls > span > button > div {
+  display: grid;
+  place-items: center;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls > span > button > div > svg {
+  color: inherit !important;
+}
 /* (the sleep timer, set: as wide as its minutes) */
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls button.nib-sleep.on:not([data-testid='control-button-playpause']) {
   width: auto !important;
@@ -2116,6 +2405,33 @@ body.nibify .nib-library-view-host .acc-tile-name {
   display: inline-flex;
   align-items: center;
   margin-right: 8px;
+}
+/* Podcasts, beside the 3D shelf's CD (src/podcasts.ts): as large and as quiet as that one, lit where you are */
+#nibify-podcasts {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--nib-muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+#nibify-podcasts:hover,
+#nibify-podcasts[aria-current] {
+  color: var(--nib-ink);
+}
+#nibify-podcasts[aria-current] {
+  background: var(--nib-glass2);
+}
+#nibify-podcasts .icon {
+  display: grid;
+  width: 24px;
+  height: 24px;
 }
 #nibify-settings.floating {
   position: fixed;
@@ -2747,10 +3063,6 @@ body.nibify .nib-wait-place i {
     linear-gradient(var(--nib-glass2), var(--nib-glass2)) 0 0 / 108px 108px no-repeat,
     radial-gradient(circle at -4px 54px, transparent 15px, var(--nib-line) 15.5px 16.5px, transparent 17px 31px, var(--nib-line) 31.5px 32.5px, transparent 33px 41px, var(--nib-line) 41.5px 42.5px, transparent 43px 49px, color-mix(in srgb, var(--nib-ink) 45%, transparent) 49.5px 50.5px, transparent 51px) 108px 0 / 50px 108px no-repeat;
   border-radius: 6px;
-}
-/* (the head as tall without the pins as with them: it moved as you went between Music and Podcasts) */
-.acc-page .acc-header {
-  min-height: 72px;
 }
 
 /* Queue, Friend activity and the like open over the Now Playing panel, which Spotify takes away only once they're there:

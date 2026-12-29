@@ -20,7 +20,7 @@ it('an album, a playlist, an artist or a folder is something to pin; a song, or 
 it('dropped on a pin with both places taken it takes its place; else it is pinned as the right-click does; never twice', () => {
   const core = { readPins: () => ['spotify:playlist:a', 'accueil:liked', 'spotify:album:b'], setPins: vi.fn(), pinUri: vi.fn(), describe: async () => ({ name: 'New' }) };
   const notify = vi.fn();
-  const pin = new Function('window', 'notify', 'tr', `const LIKED_PIN = 'accueil:liked', PIN_SLOTS = 2; ${cut('const PIN_GROUPS', 'const TOP_RE')}
+  const pin = new Function('window', 'notify', 'tr', `const LIKED_PIN = 'accueil:liked', PIN_SLOTS = 2, moodOfPin = () => null; ${cut('const PIN_GROUPS', 'const TOP_RE')}
 ${cut('function nibPin', 'function PinHero')}\nreturn nibPin;`)({ AccueilCore: core }, notify, (s: string) => s) as (uri: string, target: unknown, found: unknown[]) => void;
   const both = [{ uri: 'spotify:playlist:a', type: 'playlist' }, { uri: 'spotify:album:b', type: 'album' }];
   pin('spotify:album:n', { uri: 'spotify:playlist:a', name: 'A' }, both);
