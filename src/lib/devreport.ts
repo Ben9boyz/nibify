@@ -222,6 +222,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last play counts: ${spotify.playedReport().streams}`,
     // (compact's own check of Spotify, ten seconds after it starts: its banner is taken out)
     `the 2D view misses in Spotify: ${(window as { AccueilCore?: { missing?: string[] } }).AccueilCore?.missing?.join(', ') || 'nothing'}`,
+    // (its lines, so it can be drawn as Spotify's before the DJ has been on)
+    `Spotify's DJ picture: ${spotify.stored('nibify:dj-icon') ?? 'not seen yet'}`,
     `keys last pressed: ${keysReport()}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
