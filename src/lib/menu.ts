@@ -7,7 +7,7 @@
 //
 // Which menu Spotify then draws is up to its version, and not each has "Remove from this playlist": where it's missing
 // from the menu of a song that may be taken out, nibify puts it there itself (`fillIn`, called by menus.ts as a menu
-// opens), as one more of that menu's own rows.
+// opens), as one more of that menu's own rows. So too "Go to album", under "Go to artist".
 import type { AlbumSong } from '../spotify/adapter';
 
 export interface Within {
@@ -18,9 +18,11 @@ export interface Within {
   artists?: { name: string; uri: string }[];
   canBeRemovedFromPlaylist: boolean;
   removePlaylistItems?: () => void;
+  /** opens its album (nibify's own item, where Spotify's menu hasn't got one) */
+  openAlbum?: () => void;
 }
 /** what Spotify's menu is told of a song in a playlist; `remove`: takes it out (not there: it may not be) */
-export function within(list: { uri: string; name: string }, song: AlbumSong, remove?: () => void): Within {
+export function within(list: { uri: string; name: string }, song: AlbumSong, remove?: () => void, openAlbum?: () => void): Within {
   let done = false;
   return {
     uid: song.uid,
@@ -31,6 +33,7 @@ export function within(list: { uri: string; name: string }, song: AlbumSong, rem
     canBeRemovedFromPlaylist: !!remove,
     // (what it hands over isn't the same in every Spotify: which song it was opened on is known here. Once a menu)
     removePlaylistItems: remove && (() => void (done || ((done = true), remove()))),
+    openAlbum: song.album.uri ? openAlbum : undefined,
   };
 }
 
@@ -53,6 +56,8 @@ export const menuReport = (): string => last;
 
 const SOON_MS = 4000;
 const REMOVES = /^(remove from (this )?playlist|fjern fra (denne )?spillelist(en|a)?)$/i;
+const TO_ARTIST = /^(go to artists?|gå til artist(en|er)?)$/i;
+const TO_ALBUM = /^(go to album|gå til album(et)?)$/i;
 const BIN = '<path d="M5.25 3v-.917C5.25.933 6.183 0 7.333 0h1.334c1.15 0 2.083.933 2.083 2.083V3h4.75v1.5h-.972l-1.257 9.544A2.25 2.25 0 0 1 11.041 16H4.96a2.25 2.25 0 0 1-2.23-1.956L1.472 4.5H.5V3zm1.5-.917V3h2.5v-.917a.583.583 0 0 0-.583-.583H7.333a.583.583 0 0 0-.583.583M2.986 4.5l1.23 9.348a.75.75 0 0 0 .744.652h6.08a.75.75 0 0 0 .744-.652l1.23-9.348z"/>';
 
 const itemsOf = (menu: Element) => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((i) => i.closest('[role="menu"]') === menu);
@@ -77,44 +82,65 @@ export function fillIn(menu: Element): void {
     last = `${song ? 'a song in a playlist' : 'another'}, menu: ${about}, there after ${Math.round(ms)} ms${how}`;
     requestAnimationFrame(() => requestAnimationFrame(() => (last += `, drawn after ${Math.round(performance.now() - at)} ms`)));
   }
-  if (current?.menu === menu && current.song.removePlaylistItems) addRemove(menu, current.song.removePlaylistItems);
-}
-
-function addRemove(menu: Element, remove: () => void): void {
-  const items = itemsOf(menu);
-  const mine = items.find((i) => i.dataset.nibRemove !== undefined);
-  const theirs = items.some((i) => i !== mine && REMOVES.test(says(i)));
-  if (theirs || mine) return void (theirs && rowOf(mine)?.remove());
+  if (current?.menu !== menu) return;
+  const { removePlaylistItems, openAlbum } = current.song;
   // (as one of its own rows: with an icon, and opening no list to the side)
-  const plain = items.filter((i) => !i.hasAttribute('aria-haspopup') && !i.hasAttribute('aria-expanded'));
-  const model = plain.find((i) => i.querySelector('svg') && !i.querySelector('img')) ?? plain[0];
-  const first = rowOf(items[0]);
-  if (!model || !first) return;
+  if (removePlaylistItems) add(menu, 'Remove from this playlist', REMOVES, removePlaylistItems, (items) => ({ after: items[0], as: items.find((i) => !opensList(i) && i.querySelector('svg') && !i.querySelector('img')) ?? items[0], icon: BIN }));
+  if (openAlbum) {
+    add(menu, 'Go to album', TO_ALBUM, openAlbum, (items) => {
+      const artist = items.find((i) => TO_ARTIST.test(says(i)));
+      return { after: artist, as: artist && opensList(artist) ? items.find((i) => !opensList(i) && !i.querySelector('svg')) : artist };
+    });
+  }
+}
+const opensList = (i: Element) => i.hasAttribute('aria-haspopup') || i.hasAttribute('aria-expanded');
+
+/** One more item, unless the menu has it: put `after` one of its own, made `as` another. Spotify's own, come later: this
+ *  one goes. */
+function add(menu: Element, text: string, theirs: RegExp, run: () => void, place: (items: HTMLElement[]) => { after?: HTMLElement; as?: HTMLElement; icon?: string }): void {
+  const items = itemsOf(menu);
+  const mine = items.find((i) => i.dataset.nibItem === text);
+  const has = items.some((i) => i.dataset.nibItem === undefined && theirs.test(says(i)));
+  if (has || mine) return void (has && rowOf(mine)?.remove());
+  const own = items.filter((i) => i.dataset.nibItem === undefined);
+  const { after, as, icon } = place(own);
+  const model = as && opensList(as) ? own.find((i) => !opensList(i)) : as;
+  if (!model || !after) return;
   const row = rowOf(model)!.cloneNode(true) as HTMLElement;
   const item = row.matches('[role="menuitem"]') ? row : row.querySelector<HTMLElement>('[role="menuitem"]')!;
-  item.dataset.nibRemove = '';
+  item.dataset.nibItem = text;
   for (const el of [row, ...row.querySelectorAll('*')]) for (const a of ['id', 'aria-label', 'aria-labelledby', 'aria-keyshortcuts', 'aria-disabled', 'disabled']) el.removeAttribute(a);
   const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
   let named = false;
   for (let t = words.nextNode() as Text | null; t; t = words.nextNode() as Text | null) {
     if (!t.data.trim()) continue;
-    t.data = named ? '' : 'Remove from this playlist';
+    t.data = named ? '' : text;
     named = true;
   }
-  const icon = item.querySelector('svg');
-  if (icon) {
-    icon.setAttribute('viewBox', '0 0 16 16');
-    icon.innerHTML = BIN;
+  const svg = item.querySelector('svg');
+  if (svg && icon) {
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.innerHTML = icon;
   }
   const act = (e: Event) => {
     e.preventDefault();
     e.stopPropagation();
-    remove();
+    run();
     closeMenu(menu);
   };
   item.addEventListener('click', act);
   item.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && act(e));
-  first.after(row);
+  rowOf(after)!.after(row);
+  requestAnimationFrame(() => intoView(menu));
+}
+
+/** Spotify put the menu where it fitted without the added rows: up a little, if its end is now below the window */
+function intoView(menu: Element): void {
+  if (!menu.isConnected) return;
+  const box = menu.closest<HTMLElement>('[data-tippy-root]') ?? (menu as HTMLElement);
+  const { top, bottom } = menu.getBoundingClientRect();
+  const over = Math.min(bottom + 8 - innerHeight, top - 8);
+  if (over > 0) box.style.translate = `0 ${(parseFloat(box.style.translate.split(' ')[1] ?? '') || 0) - over}px`;
 }
 const rowOf = (item: HTMLElement | undefined): HTMLElement | null => (item ? (item.closest('li') ?? item) : null);
 

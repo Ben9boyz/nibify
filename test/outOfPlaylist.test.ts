@@ -255,3 +255,15 @@ it('sorted by a column there is no place to drop on; refused, it goes back', asy
   await fireEvent.click(screen.getByRole('button', { name: /Title/ }));
   expect((await dragTo('One', 5 * 56)).over).toBe(false);
 });
+
+it('its album from the menu: the page opens and the record closes, as by its name', async () => {
+  const onclose = vi.fn();
+  await open();
+  cleanup();
+  render(AlbumDrop, { spotify, uri: LIST, onclose });
+  await screen.findByTitle('Play from Five');
+  await fireEvent.contextMenu(row('Three'));
+  asked[0].song.openAlbum();
+  expect(spotify.location()).toBe('/album/x');
+  expect(onclose).toHaveBeenCalledWith(true);
+});

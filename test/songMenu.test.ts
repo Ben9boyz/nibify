@@ -26,7 +26,7 @@ it('missing: it is put in as one of the menu\'s own, takes the song out and clos
   document.body.insertAdjacentHTML('beforeend', menu(item('Add to playlist', 'aria-haspopup="menu"', 'P'), item('Add to queue', 'aria-label="Add to queue"', 'Q')));
   await flush();
   expect(texts()).toEqual(['Add to playlistP', 'Remove from this playlist', 'Add to queueQ']);
-  const mine = document.querySelector<HTMLElement>('[data-nib-remove]')!;
+  const mine = document.querySelector<HTMLElement>('[data-nib-item]')!;
   expect(mine.getAttribute('aria-label')).toBeNull();
   expect(mine.querySelector('svg path')).toBeTruthy();
   mine.click();
@@ -43,7 +43,7 @@ it("Spotify has its own, or comes with it a moment later: there is one", async (
   document.querySelector('#portal ul')!.insertAdjacentHTML('beforeend', item('Remove from this playlist'));
   await flush();
   expect(texts()).toEqual(['Add to queue', 'Remove from this playlist']);
-  expect(document.querySelector('[data-nib-remove]')).toBeNull();
+  expect(document.querySelector('[data-nib-item]')).toBeNull();
 });
 
 it("not in a playlist that isn't yours, nor in the next menu that opens from elsewhere", async () => {
@@ -69,8 +69,26 @@ it('the Escape key that closes a menu left standing leaves the record open', asy
   document.body.insertAdjacentHTML('beforeend', menu(item('Add to queue')));
   await flush();
   document.querySelector('#portal ul')!.getClientRects = () => [{}] as any;
-  document.querySelector<HTMLElement>('[data-nib-remove]')!.click();
+  document.querySelector<HTMLElement>('[data-nib-item]')!.click();
   await new Promise((r) => setTimeout(r, 90));
   window.removeEventListener('keydown', on);
   expect(seen).toEqual([true]);
+});
+
+it('"Go to album" too, under "Go to artist", like it and without its shortcut; not twice', async () => {
+  const open = vi.fn();
+  const right = (uri = 'spotify:album:x') => spotifyMenu(song.uri, new MouseEvent('contextmenu', { cancelable: true }), within(list, { ...song, album: { name: 'X', uri } }, undefined, open));
+  right();
+  document.body.insertAdjacentHTML('beforeend', menu(item('Add to queue'), '<li><button role="menuitem"><span>Go to artist</span><kbd>Alt A</kbd></button></li>', item('Share')));
+  await flush();
+  expect(texts()).toEqual(['Add to queue', 'Go to artistAlt A', 'Go to album', 'Share']);
+  document.querySelector<HTMLElement>('[data-nib-item]')!.click();
+  expect(open).toHaveBeenCalledOnce();
+  for (const [uri, ...items] of [['spotify:album:x', 'Go to artist', 'Go to album'], ['', 'Go to artist'], ['spotify:album:x', 'Add to queue']] as string[][]) {
+    document.getElementById('portal')!.remove();
+    right(uri);
+    document.body.insertAdjacentHTML('beforeend', menu(...items.map((i) => item(i))));
+    await flush();
+    expect(texts()).toEqual(items);
+  }
 });

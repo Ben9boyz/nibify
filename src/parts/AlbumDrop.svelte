@@ -371,7 +371,11 @@
     unpick();
     const artist = discographyOf(uri);
     if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
-    // (it just opens: names don't fly)
+    leaveFor(uri);
+  }
+  /** (it just opens: names don't fly) */
+  function leaveFor(uri: string): void {
+    if (!hrefOf(uri)) return;
     spotify.navigate(hrefOf(uri)!);
     onclose(true);
   }
@@ -536,7 +540,7 @@
   };
   /** a right-click on one of several: Spotify's own menu is for one song only, so what can be done with them all */
   const songMenu = (song: AlbumSong) => (e: MouseEvent) => {
-    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e, isList && album ? within({ uri, name }, song, album.editable ? () => takeOut([song]) : undefined) : undefined);
+    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e, isList && album ? within({ uri, name }, song, album.editable ? () => takeOut([song]) : undefined, () => leaveFor(song.album.uri)) : undefined);
     e.preventDefault();
     e.stopPropagation();
     if (!lists) void chooseList();
