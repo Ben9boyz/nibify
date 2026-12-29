@@ -6,16 +6,12 @@
 // The same read also gives the cover blurred, as a picture (`blur`, a data: URL): the room's background, behind
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
+import { graded, type Blur, type Graded } from './grade';
 import { extremes, softened, toneFromPixels, type CoverTone } from './ground';
-import { coverHttps, midCover, pictureOf } from './imageUrl';
+import { biggerCover, coverHttps, midCover, pictureOf } from './imageUrl';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
-/** the blurred cover's size, its blur and how much of it shows: all of it, the background itself (the room's own
- *  colour veils it a little, in nibify.css) */
-const BLUR_SIZE = 120;
-const BLUR_PX = 12;
-const BLUR_ALPHA = 1;
 
 export interface Look {
   palette: Palette | null;
@@ -24,34 +20,12 @@ export interface Look {
   blur?: string | null;
   /** the lightest and darkest of that blurred cover, #rrggbb: what the room's text may lie over */
   shows?: [string, string] | null;
+  /** those two are for a dark room; what a light one has instead */
+  bright?: Graded | null;
 }
-
-/** (packed as a picture away from the main thread, which `toDataURL` would hold meanwhile) */
-async function blurOf(img: HTMLImageElement): Promise<string | null> {
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = BLUR_SIZE;
-    canvas.height = BLUR_SIZE;
-    // (kept off the graphics card: read back from there, the window stands still until the card gets to it)
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return null;
-    ctx.filter = `blur(${BLUR_PX}px) saturate(1.3)`;
-    ctx.globalAlpha = BLUR_ALPHA;
-    // (drawn a little larger, so the blur doesn't fade at the edges)
-    const over = BLUR_PX * 2;
-    ctx.drawImage(img, -over, -over, BLUR_SIZE + 2 * over, BLUR_SIZE + 2 * over);
-    const packed = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.8));
-    if (!packed) return null;
-    return await new Promise<string | null>((done) => {
-      const file = new FileReader();
-      file.onload = () => done(String(file.result));
-      file.onerror = () => done(null);
-      file.readAsDataURL(packed);
-    });
-  } catch {
-    return null;
-  }
-}
+/** What a room of this brightness has of the cover behind it. */
+export const behind = (look: Look | null, scheme: 'dark' | 'light'): { blur: string | null; shows: [string, string] | null } =>
+  scheme === 'light' && look?.bright ? { blur: look.bright.picture, shows: look.bright.shows } : { blur: look?.blur ?? null, shows: look?.shows ?? null };
 
 /** how coloured (0–1, max − min of its channels) the record's colour must be to be the room's accent too */
 const RECORD_ACCENT = 0.2;
@@ -106,6 +80,40 @@ export function coverColours(given: string): Promise<Look | null> {
   return p;
 }
 
+const from = (both: Record<'dark' | 'light', Graded>): Pick<Look, 'blur' | 'shows' | 'bright'> => ({ blur: both.dark.picture, shows: both.dark.shows, bright: both.light });
+
+/** how long a clearer picture is waited for before the room goes by the blurred one after all */
+const CLEARER_MS = 2500;
+const clearer = new Map<string, Promise<Pick<Look, 'blur' | 'shows' | 'bright'> | null>>();
+/** A cover's colours, and it blurred only so much: the larger picture is fetched for that. */
+export async function coverBehind(url: string, blur: Blur): Promise<Look | null> {
+  const look = await coverColours(url);
+  if (blur === 'deep' || !look?.blur) return look;
+  const key = `${blur} ${pictureOf(coverHttps(url) ?? url)}`;
+  let made = clearer.get(key);
+  if (!made) {
+    made = new Promise((done) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      img.onload = async () => {
+        await img.decode?.().catch(() => {});
+        const both = await graded(img, blur);
+        done(both && from(both));
+      };
+      img.onerror = () => done(null);
+      const at = coverHttps(url) ?? url;
+      img.src = (blur === 'clear' ? biggerCover(at) : midCover(at)) ?? at;
+    });
+    clearer.set(key, made);
+    void made.then((got) => got || clearer.delete(key));
+    // (each is some hundred kilobytes: the last few)
+    if (clearer.size > 16) clearer.delete(clearer.keys().next().value!);
+  }
+  const got = await Promise.race([made, new Promise<null>((done) => setTimeout(done, CLEARER_MS, null))]);
+  return got ? { ...look, ...got } : look;
+}
+
 function read(url: string, early: (look: Look) => void): Promise<Look | null> {
   return new Promise((done) => {
     const img = new Image();
@@ -125,7 +133,8 @@ function read(url: string, early: (look: Look) => void): Promise<Look | null> {
         const palette = paletteFromPixels(px);
         const look: Look = { palette, tone: accentOfRecord(toneFromPixels(px), palette), shows: extremes(softened(px, SIZE)) };
         early(look);
-        done({ ...look, blur: await blurOf(img) });
+        const both = await graded(img, 'deep');
+        done({ ...look, ...(both ? from(both) : { blur: null }) });
       } catch {
         done(null); // a tainted canvas: the host didn't allow reading it
       }

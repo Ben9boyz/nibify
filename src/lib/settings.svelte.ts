@@ -4,6 +4,7 @@
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 
+import { BLURS, type Blur } from './grade';
 import { THEME_NAMES, themeOf, type Theme } from './themes';
 export type CoverStrength = 'full' | 'faint';
 /** the room's colour: the playing album's, nibify's own (lit by the clock), Spotify's, or one you pick */
@@ -11,8 +12,8 @@ export type Background = 'album' | 'nibify' | 'spotify' | 'custom';
 /** the accent: the playing album's, Spotify's green, or one you pick */
 export type Accent = 'album' | 'spotify' | 'custom';
 export type RoomScheme = 'auto' | 'light' | 'dark';
-/** the look as one choice: everything from the album, Spotify's own, or each part set by hand ('custom') */
-export type Look = 'album' | 'spotify' | Theme | 'custom';
+/** the look as one choice: everything from the album, that through panes of glass, Spotify's own, or each part set by hand ('custom') */
+export type Look = 'album' | 'glass' | 'spotify' | Theme | 'custom';
 const HEX = /^#[0-9a-f]{6}$/i;
 const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
 /** the player (#13): nibify's sidebar; Spotify's own Now Playing panel made nibify's ('modified'); or Spotify's own,
@@ -132,6 +133,9 @@ export interface Settings {
   coverGlow: boolean;
   /** how much of it shows: all of it, the background itself, or faint, a glow over the room (as it first was) */
   coverStrength: CoverStrength;
+  /** how much the cover behind is blurred; and behind Liquid Glass, which is made for seeing it */
+  coverBlur: Blur;
+  glassBlur: Blur;
   /** light or dark is the owner's own choice, not what a look had set (saved since they were parted) */
   ownScheme: boolean;
   /** the live background: it moves while music plays (lib/dance.ts). Off unless asked for: the still one is the owner's choice */
@@ -173,6 +177,7 @@ const perRowOf = (n: unknown): number => {
 /** what each of the ready-made looks sets */
 export const LOOKS = {
   album: { background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' },
+  glass: { background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' },
   spotify: { background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false, coverStrength: 'full' },
 } as const;
 const setBy = (look: Exclude<Look, 'custom'>): Partial<Settings> => {
@@ -197,7 +202,7 @@ export function loadSettings(): Settings {
   const now = { background, accent, scheme, coverGlow, coverStrength } as const;
   // (saved before there was one choice: whichever look the parts make, else custom)
   const look: Look =
-    (['album', 'spotify', ...THEME_NAMES, 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
+    (['album', 'glass', 'spotify', ...THEME_NAMES, 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
   // (until light or dark could be chosen under every look, the look had set it)
   const chosen: RoomScheme = saved.ownScheme || look === 'custom' ? scheme : 'auto';
   return {
@@ -236,6 +241,8 @@ export function loadSettings(): Settings {
     lockAsk: 'popup',
     coverGlow,
     coverStrength,
+    coverBlur: BLURS.find((b) => b === saved.coverBlur) ?? 'deep',
+    glassBlur: BLURS.find((b) => b === saved.glassBlur) ?? 'clear',
     coverMoves: saved.coverMoves === true,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
@@ -388,6 +395,12 @@ export function setLockAsk(lockAsk: LockAsk): void {
 export function setCoverGlow(coverGlow: boolean, coverStrength: CoverStrength = settings.coverStrength): void {
   settings.coverGlow = coverGlow;
   settings.coverStrength = coverStrength;
+  save();
+}
+/** the blur of the look there is now */
+export const blurNow = (): Blur => (settings.look === 'glass' ? settings.glassBlur : settings.coverBlur);
+export function setCoverBlur(blur: Blur): void {
+  settings[settings.look === 'glass' ? 'glassBlur' : 'coverBlur'] = blur;
   save();
 }
 export function setCoverMoves(coverMoves: boolean): void {

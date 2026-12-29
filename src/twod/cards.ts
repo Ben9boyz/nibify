@@ -5,6 +5,7 @@
 
 import { timed } from '../lib/lag';
 import { isRecord } from '../lib/playRecord';
+import type { Round } from '../lib/round';
 
 const MAX_TILT = 2.5;
 const CARDS = '.acc-card[data-uri], .acc-tile[data-uri]';
@@ -49,6 +50,14 @@ export function gapsRound(cuts: readonly number[]): string {
   return `conic-gradient(${stops.join(', ')})`;
 }
 
+/** (gone through every few seconds for a hundred covers, and only the playing one's has changed) */
+const drawn = new WeakMap<Round, { line: string; gaps: string }>();
+const drawnOf = (r: Round) => {
+  let d = drawn.get(r);
+  if (!d) drawn.set(r, (d = { line: `conic-gradient(var(--nib-lit) ${roundSquare(r.far)}turn, var(--nib-dim) 0)`, gaps: r.cuts.length ? gapsRound(r.cuts) : '' }));
+  return d;
+};
+
 export interface DressedCards {
   (): void;
   /** Marks the playing card again (after a song change). */
@@ -57,16 +66,15 @@ export interface DressedCards {
 
 /** Dresses every card on the page, now and as React adds more. `playing`: the uris that count as playing (the
  *  song's album, and what it plays from). `on`: is it going (not paused); then its ▶ is a ⏸, and pressing it is `pause`.
- *  `play`: ▶ on an album or playlist (without it, the 2D view's own). `far`: how far through it you are, for the outline
- *  round its cover, `cuts` where its songs begin, for the gaps in it; `rev` changes when that does.
+ *  `play`: ▶ on an album or playlist (without it, the 2D view's own). `round`: how far through it you are, for the line
+ *  round its cover; `rev` changes when that does.
  *  Calling the result stops it. */
-export function dressCards({ playing, on = () => false, pause = () => {}, play, far = () => null, cuts = () => [], rev = () => 0 }: {
+export function dressCards({ playing, on = () => false, pause = () => {}, play, round = () => null, rev = () => 0 }: {
   playing: () => (string | null | undefined)[];
   on?: () => boolean;
   pause?: () => void;
   play?: (uri: string) => Promise<void> | void;
-  far?: (uri: string) => number | null;
-  cuts?: (uri: string) => readonly number[];
+  round?: (uri: string) => Round | null;
   rev?: () => number;
 }): DressedCards {
   /** ▶ or ⏸ (nibify.css draws it), and what it's called to a screen reader: its own words back again after */
@@ -90,17 +98,16 @@ export function dressCards({ playing, on = () => false, pause = () => {}, play, 
       const uri = card.dataset.uri;
       if (!card.style.getPropertyValue('--nib-tilt')) card.style.setProperty('--nib-tilt', `${tiltFor(uri)}deg`);
       card.classList.toggle('nib-playing', now.has(uri));
-      const got = far(uri);
-      if (got === null) {
-        if (card.dataset.nibFar) delete card.dataset.nibFar, card.style.removeProperty('--nib-far'), card.style.removeProperty('--nib-cuts');
-      } else {
-        const turn = `${roundSquare(got)}turn`;
-        if (card.style.getPropertyValue('--nib-far') !== turn) card.style.setProperty('--nib-far', turn);
-        const songs = cuts(uri);
-        const gaps = songs.length ? gapsRound(songs) : '';
-        if (card.style.getPropertyValue('--nib-cuts') !== gaps) card.style.setProperty('--nib-cuts', gaps);
-        card.dataset.nibFar = got === 1 ? 'all' : 'some';
+      const heard = round(uri);
+      if (!heard) {
+        if (card.dataset.nibFar) delete card.dataset.nibFar, card.style.removeProperty('--nib-round'), card.style.removeProperty('--nib-cuts');
+        continue;
       }
+      const { line, gaps } = drawnOf(heard);
+      if (card.style.getPropertyValue('--nib-round') !== line) card.style.setProperty('--nib-round', line);
+      if (card.style.getPropertyValue('--nib-cuts') !== gaps) card.style.setProperty('--nib-cuts', gaps);
+      const far = heard.far === 1 ? 'all' : 'some';
+      if (card.dataset.nibFar !== far) card.dataset.nibFar = far;
     }
   };
   const all = () => document.querySelectorAll<HTMLElement>(`${CARDS}, ${PINS}`);

@@ -8,20 +8,20 @@
 //    the clock) or a colour of your own, as Settings says; the accent too. Between songs the last room holds for a
 //    moment, so it never flashes
 //  - Settings can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
-import { dance, danceAt, danceTo, danceWas } from './dance';
+import { dance, danceAt, danceOf, danceTo, danceWas } from './dance';
 import { every } from './beat';
 import { flushSync, untrack } from 'svelte';
-import { coverColours, type Look } from './coverColours';
+import { behind, coverBehind, coverColours, type Look } from './coverColours';
 import { isTalk } from './talk';
 import { lookFor } from './pictures';
 import { timed } from './lag';
 import { apart, SEEN, turnText } from './textTurn';
 import { groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
-import type { Palette } from './palette';
+import type { Blur } from './grade';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
-import { settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
+import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
 import { textureOf } from './textures';
 import { themeOf, type Theme } from './themes';
 
@@ -67,6 +67,8 @@ const PLAIN = { ground: '#292420', ink: '#f3ece1', muted: '#b9ad9e' };
 const VEIL = { full: { room: 0.45, page: 0.6 }, faint: { room: 0.7, page: 0.82 } };
 /** …and on the two pieces of it that move (lib/dance.ts): thinner, so they're seen; as much as the text needs all the same */
 const DANCE_VEIL = 0.55;
+/** how much of the live picture is a stream of the cover's colours, and how much the cover itself (lib/live.ts) */
+const FLOW: Record<Blur, number> = { deep: 1, light: 0.45, clear: 0 };
 const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'full'];
 const tempos = new Map<string, number | null>();
 const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -127,11 +129,17 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
   ['amb', '--nib-amb-k'],
   ['glow', '--nib-glow-k'],
 ];
+/** A cover's colours, and it blurred as much as Settings says */
+export const coverNow = (url: string): Promise<Look | null> => {
+  const blur = untrack(blurNow);
+  return blur === 'deep' ? coverColours(url) : coverBehind(url, blur);
+};
+
 /** A record's own room, for one page of it rather than the window (the album or playlist turned over into its
  *  page, #6): every room token, the dark room Spotify's own parts want, and the sleeve's ground and ink, from its
  *  cover, held light or dark as Settings says. Set on an element, they colour only what's in it. Null: no cover
  *  colours to be read. */
-export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverColours): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
+export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverNow): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
   // (a theme goes by no cover: nothing to wait for)
   const look = themeOf(roomSettings.look) ? null : await read(image).catch(() => null);
   const tone = chosenTone(look?.tone ?? null, roomSettings);
@@ -146,11 +154,12 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   // fixed colour: white ink on the dark sleeve, as Spotify's pages are made for
   vars['--nib-sleeve-ink'] = g.scheme === 'light' ? g.ink : 'white';
   // its own cover, blurred, as the page's background (nibify.css), as the playing one is the room's
-  if (look?.blur && roomSettings.coverGlow) {
-    vars['--nib-page-cover'] = `url("${look.blur}")`;
+  const back = behind(look, g.scheme);
+  if (back.blur && roomSettings.coverGlow) {
+    vars['--nib-page-cover'] = `url("${back.blur}")`;
     // (its quiet text read where the cover shows through)
-    if (look.shows) {
-      const over = overCover(g, look.shows, veilNow().page);
+    if (back.shows) {
+      const over = overCover(g, back.shows, veilNow().page);
       vars['--nib-muted'] = over.muted;
       vars['--nib-page-veil'] = percent(over.veil);
     }
@@ -183,7 +192,7 @@ const pageRooms = new Map<string, { room: Own | null; image: string; read: Read;
 const UNREAD_MS = 10_000;
 const pageKey = (uri: string) => {
   const s = roomSettings;
-  return [uri, s.look, s.scheme, roomSettings.coverGlow, s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
+  return [uri, s.look, s.scheme, s.coverGlow, blurNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
 };
 
 /** Starts reading a record's own room from its cover (once; again if Settings changes), and returns when it's
@@ -198,7 +207,7 @@ export function warmPage(uri: string, image: string): Promise<Own | null> {
   const entry: { room: Own | null; image: string; read: Read; at: number; ready: Promise<Own | null> } = { room: null, image, read: 'reading', at: Date.now(), ready: Promise.resolve(null) };
   // (what the picture came to, for the page report: a host that doesn't allow reading it gives nothing)
   const tracked = (url: string) =>
-    coverColours(url).then((look) => {
+    coverNow(url).then((look) => {
       entry.read = !look ? 'unreadable' : look.blur ? 'blur' : 'no blur';
       return look;
     });
@@ -371,7 +380,7 @@ export function holdDark(on: boolean): void {
 
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
   const root = document.documentElement;
-  const read = opts.colours ?? coverColours;
+  const read = opts.colours ?? coverNow;
   const hour = opts.hour ?? hourNow;
   const set = (k: string, v: string) => root.style.setProperty(k, v);
 
@@ -446,10 +455,11 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       else across(change, true);
     };
     const turns = (to: CoverTone | null) => untrack(() => apart(rgbOf(inkOf(look?.tone ?? null)), rgbOf(inkOf(to))) > SEEN);
-    let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null; shows: [string, string] | null } | null>(null);
+    let look = $state.raw<Look | null>(null);
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
     $effect(() => {
       const url = cover;
+      void blurNow();
       if (!url) {
         // (no song, or one with no cover: once it's clear this isn't just the gap between songs)
         const later = setTimeout(() => {
@@ -463,7 +473,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
           // (the DJ talking between two songs, whose picture can't be read: the room stays, it went dark and back each time)
           if (!l && isTalk(spotify.nowPlaying().track)) return;
           // (another song of the same record: nothing to fade)
-          const now = () => (look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null });
+          const now = () => (look = l);
           // (nor where the room goes by no album)
           const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album');
           if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
@@ -484,7 +494,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const g = roomFor(tone, choice.scheme, choice);
       paint(g);
       // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
-      const shows = theme?.shows ?? (roomSettings.coverGlow && look?.blur ? look.shows : null);
+      const back = behind(look, g?.scheme ?? 'dark');
+      const shows = theme?.shows ?? (roomSettings.coverGlow && back.blur ? back.shows : null);
       const moving = roomSettings.coverMoves && !theme;
       const over = shows ? overCover(g ?? PLAIN, shows, veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
       if (over) {
@@ -494,6 +505,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         if (moving) set('--nib-dance-veil', percent(over.veil));
         else root.style.removeProperty('--nib-dance-veil');
       } else root.style.removeProperty('--nib-veil');
+      // (the same, moving: as much of the room's colour over it as its text needs)
+      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: over.veil, flow: FLOW[blurNow()] } : null);
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
@@ -526,12 +539,13 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
     // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
     $effect(() => {
-      const blur = roomSettings.coverGlow ? (look?.blur ?? null) : null;
+      const blur = roomSettings.coverGlow ? behind(look, roomFor(tone, choice.scheme, choice)?.scheme ?? 'dark').blur : null;
       if (theme) set('--nib-cover', theme.backdrop);
       else if (blur) set('--nib-cover', `url("${blur}")`);
       else root.style.removeProperty('--nib-cover');
       // (faint: a glow over the room, as it first was; nibify.css veils it more)
       root.dataset.nibCover = roomSettings.coverStrength;
+      root.dataset.nibLook = roomSettings.look;
       // (the search page's pills stand on a still copy of the room: it stands still there)
       if (blur && !theme && roomSettings.coverMoves) root.dataset.nibDance = searching ? 'search' : 'on';
       else delete root.dataset.nibDance;
@@ -584,5 +598,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
+    delete root.dataset.nibLook;
+    danceOf(null);
   };
 }

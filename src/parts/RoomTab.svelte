@@ -5,7 +5,8 @@
 -->
 <script lang="ts">
   import { changeRoom, setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
-  import { setCoverGlow, setCoverMoves, settings } from '../lib/settings.svelte';
+  import type { Blur } from '../lib/grade';
+  import { blurNow, setCoverBlur, setCoverGlow, setCoverMoves, settings } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import LookCards from './LookCards.svelte';
   import Switch from './Switch.svelte';
@@ -24,20 +25,26 @@
     ['light', 'Always light'],
     ['dark', 'Always dark'],
   ] as const;
-  type Blur = 'full' | 'faint' | 'none';
-  const BLURS = [
+  type Behind = 'full' | 'faint' | 'none';
+  const BEHIND = [
     ['full', 'Strong'],
     ['faint', 'Soft'],
     ['none', 'Off'],
   ] as const;
+  const CLEARER = [
+    ['deep', 'Deep'],
+    ['light', 'Less'],
+    ['clear', 'Almost none'],
+  ] as const;
+  const BLUR_SAID: Record<Blur, string> = { deep: 'Only the cover’s colours, softly.', light: 'Its shapes show through.', clear: 'You see the cover itself.' };
   const ACCENTS = [
     ['album', 'Album colour'],
     ['spotify', 'Spotify green'],
     ['custom', 'Pick…'],
   ] as const;
 
-  const blur = $derived<Blur>(settings.coverGlow ? settings.coverStrength : 'none');
-  const pickBlur = (v: Blur) => (v === 'none' ? setCoverGlow(false) : setCoverGlow(true, v));
+  const blur = $derived<Behind>(settings.coverGlow ? settings.coverStrength : 'none');
+  const pickBlur = (v: Behind) => (v === 'none' ? setCoverGlow(false) : setCoverGlow(true, v));
 </script>
 
 <section>
@@ -54,7 +61,7 @@
           {/if}
         {/snippet}
       </Chips>
-      <Chips label="Album blur behind" options={BLURS} value={blur} onpick={pickBlur} />
+      <Chips label="Album blur behind" options={BEHIND} value={blur} onpick={pickBlur} />
       <Chips label="Accent colour" options={ACCENTS} value={settings.accent} onpick={(v: Accent) => setAccent(v)} hint="Progress bar, buttons and outlines.">
         {#snippet extra()}
           {#if settings.accent === 'custom'}
@@ -65,7 +72,8 @@
     </div>
   {/if}
   {#if settings.coverGlow}
-    <Switch label="Live background" hint="The blurred album art moves slowly while music plays. Off: it stands still." on={settings.coverMoves} onflip={setCoverMoves} />
+    <Chips label="Blur" options={CLEARER} value={blurNow()} onpick={(v: Blur) => changeRoom(() => setCoverBlur(v))} hint={BLUR_SAID[blurNow()]} />
+    <Switch label="Live background" hint="The album art behind flows with the music, in the song’s own tempo. Off: it stands still." on={settings.coverMoves} onflip={setCoverMoves} />
   {/if}
 </section>
 

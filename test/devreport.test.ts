@@ -1,7 +1,7 @@
 // The whole-page report (the Report button at the top, while nibify is being made): Spotify's page as it is now, as
 // a tree, short enough to paste.
 import { drawnBy } from '../src/lib/drawnBy';
-import { startWholeReport, treeOf, wholeReport } from '../src/lib/devreport';
+import { startWholeReport, treeOf, wholeReport, nameless } from '../src/lib/devreport';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 describe('the whole-page report', () => {
@@ -97,4 +97,10 @@ describe('what is saved on this computer', () => {
     expect(said).not.toContain('nordmann');
     localStorage.clear();
   });
+});
+
+it('leaves out whose Spotify it is: the id in a link, the name on the profile button', () => {
+  document.body.insertAdjacentHTML('beforeend', '<button class="nib-top-me" aria-label="Some One"></button>');
+  expect(nameless('from spotify:user:abc123:collection, /user/abc123?x, Some One')).toBe('from spotify:user:…:collection, /user/…?x, (profile)');
+  document.querySelector('.nib-top-me')!.remove();
 });

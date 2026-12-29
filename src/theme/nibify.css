@@ -264,6 +264,18 @@ body.nibify .Root__top-container > .nib-dance {
   mask-image: radial-gradient(closest-side, var(--nib-ink) 42%, transparent);
   will-change: transform;
 }
+/* (drawn by the graphics card, once it can: src/lib/live.ts) */
+.nib-dance > canvas,
+.nib-room-was > .nib-live-was {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nib-dance[data-live] > i,
+.nib-dance:not([data-live]) > canvas {
+  display: none;
+}
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
 /* (the headings have the new colour behind them: a stripe in what's still fading) */
 .nib-was ~ * .th {
@@ -1745,35 +1757,49 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
   color: color-mix(in srgb, var(--nib-brass) 22%, var(--nib-ink));
   font-weight: 700;
 }
-/* An album or playlist you're partway through (src/lib/leftOff.ts): a fine line round its cover, filled from the top's
-   middle as far as you've got, all the way round once it's been played through, with a gap between each song and the next, as
-   full screen's bar of the record has. Quieter than the playing one's, and it
-   gives way to that */
-body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far]:not(.nib-playing)::before {
-  --line: color-mix(in srgb, var(--nib-brass) 78%, transparent);
+/* An album or playlist you're partway through (src/lib/round.ts): a line round its cover, lit from the top's middle as
+   far as you've got, with a gap between each song and the next, as full screen's bar of the record has. The playing one's is
+   thicker and in the accent's full strength, in place of its plain ring */
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far] {
+  --nib-lit: color-mix(in srgb, var(--nib-brass) 85%, transparent);
+  --nib-dim: color-mix(in srgb, var(--nib-ink) 16%, transparent);
+}
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far]::before {
+  --out: 5px;
   content: '';
   position: absolute;
   z-index: 1;
-  top: -5px;
-  left: -5px;
-  right: -5px;
+  top: calc(var(--nib-in, 0px) - var(--out));
+  left: calc(var(--nib-in, 0px) - var(--out));
+  right: calc(var(--nib-in, 0px) - var(--out));
   aspect-ratio: 1;
   box-sizing: border-box;
   padding: 2px;
   border-radius: 10px;
   pointer-events: none;
-  background: conic-gradient(var(--line) var(--nib-far), color-mix(in srgb, var(--nib-ink) 13%, transparent) 0);
+  background: var(--nib-round);
   -webkit-mask: var(--nib-cuts, linear-gradient(currentColor 0 0)) intersect, linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
   mask: var(--nib-cuts, linear-gradient(currentColor 0 0)) intersect, linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
 }
-body.nibify :is(.acc-page, .nib-library-view-host) .acc-card[data-nib-far]:not(.nib-playing)::before {
-  top: 5px;
-  left: 5px;
-  right: 5px;
+/* (a card's cover lies this far in) */
+body.nibify :is(.acc-page, .nib-library-view-host) .acc-card[data-nib-far] {
+  --nib-in: 10px;
 }
-/* (played through: closed, and calmer still) */
-body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far='all']:not(.nib-playing)::before {
-  --line: color-mix(in srgb, var(--nib-brass) 50%, transparent);
+/* (played through: closed, and calmer) */
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far='all'] {
+  --nib-lit: color-mix(in srgb, var(--nib-brass) 55%, transparent);
+}
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing[data-nib-far] {
+  --nib-lit: var(--nib-brass);
+  --nib-dim: color-mix(in srgb, var(--nib-brass) 28%, transparent);
+}
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing[data-nib-far]::before {
+  --out: 6px;
+  padding: 3.5px;
+  border-radius: 11px;
+}
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing[data-nib-far] :is(.acc-cover, .acc-tile-img) {
+  box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--nib-brass) 45%, transparent);
 }
 /* (pressed, and on its way: a long playlist is read first) */
 body.nibify :is(.acc-play, .acc-tile-play, .acc-round)[aria-busy='true'] {

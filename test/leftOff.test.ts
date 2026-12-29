@@ -1,7 +1,7 @@
 // Where you left off in an album or a playlist (src/lib/leftOff.ts), and the drop-down's Continue.
 import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { cutsIn, farIn, goOn, leftOff, onPlaces, startLeftOff } from '../src/lib/leftOff';
+import { goOn, leftOff, startLeftOff } from '../src/lib/leftOff';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import { createFakeSpotify, fakeTrack, type FakeSpotify } from '../src/spotify/fake';
 
@@ -140,33 +140,4 @@ it('Left halfway: not one hardly begun, nor one played to its end; the start of 
   spotify.next();
   listen(6000);
   expect(half()).toEqual([[MOON, 'Dust · The Fakes']]);
-});
-
-it('how far through the whole record, all of it once it is played to its end, and cleared', async () => {
-  await spotify.setShuffle(false);
-  spotify.play(sun, SUN, 1);
-  listen(25_000);
-  await vi.advanceTimersByTimeAsync(0);
-  listen(75_000);
-  // (the first song's 200 s and 100 s of the second, of 600 s)
-  expect(farIn(SUN)).toBeCloseTo(0.5, 1);
-  expect(cutsIn(SUN).length).toBeGreaterThan(0);
-  expect(cutsIn(SUN).every((c) => c > 0 && c < 1)).toBe(true);
-  const heard = vi.fn();
-  const off = onPlaces(heard);
-  spotify.next();
-  listen(196_000);
-  expect(farIn(SUN)).toBe(1);
-  expect(heard).toHaveBeenCalled();
-  window.dispatchEvent(new CustomEvent('nibify:clear-place', { detail: { uri: SUN } }));
-  expect(farIn(SUN)).toBeNull();
-  expect(localStorage.getItem('nibify:left-off-now')).toBe('{}');
-  off();
-});
-
-it('hardly begun, there is nothing to show', async () => {
-  spotify.play(moon, MOON);
-  listen(25_000);
-  await vi.advanceTimersByTimeAsync(0);
-  expect(farIn(MOON)).toBeNull();
 });

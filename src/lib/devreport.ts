@@ -30,6 +30,7 @@ import { mirrorReport } from './canvasMirror';
 import { modesReport } from './modes';
 import { filmReport } from './film';
 import { danceReport } from './dance';
+import { roundsReport } from './round';
 
 const REPORT_BUILD = 19;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while nibify runs */
@@ -139,6 +140,13 @@ function needs(spotify: SpotifyAdapter): string[] {
   }
 }
 
+/** The Report without whose it is: a profile's id (in what plays from it), and the name on the profile button. */
+export function nameless(text: string): string {
+  const out = text.replace(/(spotify:user:|\/user\/)[^\s:/"'?|,)\]]+/g, '$1…');
+  const name = document.querySelector('.nib-top-me')?.getAttribute('aria-label')?.trim();
+  return name && name.length > 2 && !/^(profile|account|profil)$/i.test(name) ? out.replaceAll(name, '(profile)') : out;
+}
+
 export function wholeReport(spotify: SpotifyAdapter): string {
   const parts: [string, string[]][] = [];
   const at = (title: string, sel: string, depth: number) => {
@@ -234,6 +242,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `Canvas in full screen: ${settings.fullCanvas}; ${mirrorReport()}`,
     `shuffle and repeat: ${modesReport(spotify.nowPlaying())}`,
     `Live background: ${danceReport()}`,
+    `lines round covers: ${roundsReport()}`,
     `Music video in full screen: ${filmReport()}`,
     `keys last pressed: ${keysReport()}`,
     ...needs(spotify),
@@ -269,7 +278,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (each part cut, rather than the last ones lost)
     text += chunk.length > BUDGET / 3 ? `${chunk.slice(0, BUDGET / 3)}\n… (cut)` : chunk;
   }
-  return text.slice(0, BUDGET);
+  return nameless(text).slice(0, BUDGET);
 }
 
 /** The Report, behind a button Settings → Help presses. */

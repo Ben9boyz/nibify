@@ -523,8 +523,8 @@ function accueilSetting(key, fallback) {
       (uris) => uris.length === 1 && PIN_TYPES.test(uris[0]) && !isPinned(uris[0]), pinIcon).register();
     new Spicetify.ContextMenu.Item(accueilT("Retirer de l'accueil"), (uris) => unpinUri(uris[0]),
       (uris) => uris.length === 1 && isPinned(uris[0]), pinIcon).register();
-    // nibify: how far you've got in it, the outline round its cover (src/lib/leftOff.ts), forgotten
-    const nibPlace = (uri) => ["nibify:left-off", "nibify:left-off-now"].some((k) => { try { return uri in JSON.parse(localStorage.getItem(k) || "{}"); } catch { return false; } });
+    // nibify: how far you've got in it, the line round its cover (src/lib/round.ts), and your place in it (leftOff.ts), forgotten
+    const nibPlace = (uri) => ["nibify:left-off", "nibify:left-off-now", "nibify:rounds", "nibify:rounds-now"].some((k) => { try { return uri in JSON.parse(localStorage.getItem(k) || "{}"); } catch { return false; } });
     new Spicetify.ContextMenu.Item(accueilT("Effacer la progression"), (uris) => window.dispatchEvent(new CustomEvent("nibify:clear-place", { detail: { uri: uris[0] } })),
       (uris) => uris.length === 1 && nibPlace(uris[0]), clock).register();
     new Spicetify.ContextMenu.Item(accueilT("Discographie complète"), (uris) => artistOf(uris[0]).then(

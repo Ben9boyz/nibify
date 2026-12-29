@@ -1,8 +1,7 @@
 // Where you left off in each album and playlist: the song and how far into it, so its drop-down can put the needle back
 // there ("Continue"). Taken down as it plays in its own order: shuffled, there's no place to go back to. Kept on this
-// computer only. How far through it that is, is the outline round its cover (twod/cards.ts).
+// computer only.
 import { every } from './beat';
-import { byDisc } from './byDisc';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 
@@ -15,10 +14,6 @@ export interface Place {
   name?: string;
   left?: number;
   moved?: boolean;
-  /** how far through all of it (0–1); 1: played to its end */
-  far?: number;
-  /** where each song but the first begins in it (0–1), for the gaps in that outline; none of a long one */
-  cuts?: number[];
 }
 const KEY = 'nibify:left-off';
 /** the one playing, by itself: it's written every few seconds, the others only as you go from one to another */
@@ -28,12 +23,8 @@ const KEPT = 300;
 const LOOK_MS = 5000;
 /** listened to for this long before its place counts: Play pressed by mistake doesn't lose the last one */
 const HEARD_MS = 20_000;
-/** with more songs than this a gap for each would leave no line */
-const MOST_CUTS = 40;
 /** nothing to go back to this near the start, or the end */
 const EDGE_MS = 30_000;
-/** its last song this near its end: it's been played through (looked at every few seconds) */
-const END_MS = 12_000;
 /** it goes on a moment before, so you hear where you are */
 const BEFORE_MS = 2000;
 
@@ -65,13 +56,6 @@ export function onPlaces(cb: () => void): Unsubscribe {
 }
 const changed = () => heeders.forEach((cb) => cb());
 
-/** How far through it you are, 0–1; null when it's hardly begun, or not known. */
-export function farIn(uri: string): number | null {
-  const p = all().get(uri);
-  return p?.far !== undefined && (p.moved || p.ms >= EDGE_MS || p.far === 1) ? p.far : null;
-}
-/** Where each of its songs but the first begins (0–1); none when it isn't known, or they're too many to tell apart. */
-export const cutsIn = (uri: string): readonly number[] => all().get(uri)?.cuts ?? [];
 /** Forgets it: as if never begun. */
 export function clearPlace(uri: string): void {
   if (!all().delete(uri)) return;
@@ -118,32 +102,6 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
   let heard = 0;
   let first: string | null = null;
   let last = Date.now();
-  /** the one playing: how much there is before each of its songs, and in all */
-  let lengths: { uri: string; before: Map<string, number>; last: string; total: number; cuts: number[] } | null = null;
-  let asked: string | null = null;
-  const measure = async (uri: string) => {
-    asked = uri;
-    const list = uri.startsWith('spotify:playlist:');
-    const songs = await (list ? spotify.playlist(uri) : spotify.album(uri)).then((a) => a.songs).catch(() => []);
-    const order = list ? songs : byDisc(songs).flatMap((d) => d.tracks);
-    if (asked !== uri || !order.length) return;
-    const before = new Map<string, number>();
-    const starts: number[] = [];
-    let total = 0;
-    for (const s of order) {
-      if (total) starts.push(total);
-      if (!before.has(s.uri)) before.set(s.uri, total);
-      total += s.durationMs;
-    }
-    lengths = { uri, before, last: order.at(-1)!.uri, total, cuts: order.length > MOST_CUTS ? [] : starts.map((ms) => Math.round((ms / total) * 1000) / 1000) };
-  };
-  const farAt = (uri: string, song: string, ms: number, left: number): number | undefined => {
-    if (lengths?.uri !== uri) return undefined;
-    const before = lengths.before.get(song);
-    if (before === undefined || !lengths.total) return undefined;
-    if (song === lengths.last && left < END_MS) return 1;
-    return Math.round(Math.min(0.99, (before + ms) / lengths.total) * 1000) / 1000;
-  };
   const look = () => {
     const now = spotify.nowPlaying();
     const uri = now.contextUri;
@@ -167,11 +125,9 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
     if (cleared === uri) heard = 0;
     cleared = null;
     heard += Math.min(since, 2 * LOOK_MS);
-    if (asked !== uri) void measure(uri);
     if (heard < HEARD_MS) return;
     const left = Math.round(now.track.durationMs - now.positionMs);
-    const far = farAt(uri, now.track.uri, now.positionMs, left);
-    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left, ...(far === undefined ? {} : { far, cuts: lengths!.cuts }), ...(first && now.track.uri !== first ? { moved: true } : {}) };
+    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left, ...(first && now.track.uri !== first ? { moved: true } : {}) };
     all().set(uri, place);
     write(NOW_KEY, [[uri, place]]);
     changed();

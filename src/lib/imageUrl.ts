@@ -42,6 +42,11 @@ export function midCover(url: string | null | undefined): string | null {
   return coverSizes(url)?.split(', ')[1]?.split(' ')[0] ?? null;
 }
 
+/** The copy some 640 pixels wide. Null: its sizes aren't known. */
+export function biggerCover(url: string | null | undefined): string | null {
+  return coverSizes(url)?.split(', ')[2]?.split(' ')[0] ?? null;
+}
+
 /** What a picture is, whichever of Spotify's sizes of it is asked for; any other address is its own. */
 export function pictureOf(url: string): string {
   const cover = /^https:\/\/i\.scdn\.co\/image\/(ab67616d0000|ab6761610000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);

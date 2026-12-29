@@ -2,7 +2,7 @@
 // pressing (coverColours.ts, pressing.ts) are there when the song changes, so the room fades at once and the record is
 // itself from its first turn, with nothing left to work out in the moment everything moves. The two next ones: skipping
 // on finds the second there too. Done when the window has nothing else to do, not while it's hidden.
-import { coverColours } from './coverColours';
+import { coverNow } from './room.svelte';
 import { coverHttps, midCover } from './imageUrl';
 import { isDrawn, pressingAhead } from './pressing';
 import { settings } from './settings.svelte';
@@ -23,7 +23,7 @@ function fetchPicture(url: string): void {
   img.src = url;
 }
 
-export function startAhead(spotify: SpotifyAdapter, { read = coverColours, waitMs = WAIT_MS } = {}): Unsubscribe {
+export function startAhead(spotify: SpotifyAdapter, { read = coverNow, waitMs = WAIT_MS } = {}): Unsubscribe {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let turns = 0;
   const had = new Set<string>();

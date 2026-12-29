@@ -24,7 +24,8 @@ import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
 import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
-import { cutsIn, farIn, onPlaces, startLeftOff } from './lib/leftOff';
+import { startLeftOff } from './lib/leftOff';
+import { onRounds, roundOf, startRounds } from './lib/round';
 import { playRecord } from './lib/playRecord';
 import { startVinylSound } from './lib/vinylSound';
 import { startHeard } from './lib/heard.svelte';
@@ -103,16 +104,16 @@ whenReady(() => {
     const now = spotify.nowPlaying();
     return [now.track?.album.uri, now.contextUri];
   };
-  let places = 0;
+  let rounds = 0;
   const cards = dressCards({
     playing: playingUris,
     on: () => !spotify.nowPlaying().paused,
     pause: () => spotify.togglePlay(),
     play: (uri) => playRecord(spotify, uri),
-    far: farIn, cuts: cutsIn,
-    rev: () => places,
+    round: roundOf,
+    rev: () => rounds,
   });
-  onPlaces(() => (places++, cards.refresh()));
+  onRounds(() => (rounds++, cards.refresh()));
   spotify.onSongChange(() => cards.refresh());
   spotify.onPlayPause(() => cards.refresh());
   every(() => cards.refresh(), 1000);
@@ -152,6 +153,7 @@ whenReady(() => {
   part('locks', () => startLocks(spotify));
   part('sleep timer', () => startSleep(spotify));
   part('where you left off', () => startLeftOff(spotify));
+  part('the line round covers', () => startRounds(spotify));
   part('songs heard', () => startHeard(spotify));
   // locking an album opens the full-screen turntable, unless Settings says it stays
   whenLocked(() => settings.lockFullScreen && openFullScreen());

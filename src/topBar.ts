@@ -57,7 +57,7 @@ export function startTopBar({ everyMs = 1000, windows = /win/i.test(navigator.pl
     seen = [...row, ...(me ? [me] : [])]
       .map((b) => {
         const r = b.getBoundingClientRect();
-        return `${(b.getAttribute('aria-label') ?? b.tagName.toLowerCase()).slice(0, 24)} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}`;
+        return `${b === me ? 'profile' : (b.getAttribute('aria-label') ?? b.tagName.toLowerCase()).slice(0, 24)} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}`;
       })
       .join(' | ');
   };

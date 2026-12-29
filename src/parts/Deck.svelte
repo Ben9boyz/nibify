@@ -71,12 +71,15 @@
   // there as its own comes out. (The one sleeve took its new size at once, and a large record slid in behind a small cover.)
   let changes = false;
   let cleared = false;
+  /** a record laid on the cleared deck has a sleeve of its own: the one there faded from the old cover, which had flown off, to the new */
+  let laid = $state(0);
   // svelte-ignore state_referenced_locally
   let was = record;
   $effect.pre(() => {
     changes = record !== was;
     // (it went while the other was on its way: nothing to wait for)
     if (changes) cleared = untrack(() => gone);
+    if (changes && cleared) laid = untrack(() => laid) + 1;
     was = record;
   });
   // (after the look above: that one still has to see it was cleared)
@@ -102,7 +105,7 @@
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
       {#key size}<div class="slv" data-size={size} class:front class:brought class:gone in:lay out:clear>
-        <Sleeve image={track.coverUrl} title={track.album.name} {size} />
+        {#key laid}<Sleeve image={track.coverUrl} title={track.album.name} {size} />{/key}
         {@render over?.()}
         {#if ontake}<button class="take" type="button" onclick={ontake} aria-label="Look at the record" title="Look at the record"></button>{/if}
       </div>{/key}

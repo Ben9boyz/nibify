@@ -71,10 +71,13 @@ it('another record set out for the deck: the one there goes at once, sleeve and 
   expect(slv().classList.contains('gone')).toBe(false);
   await rerender({ leaving: true, ready: false });
   expect(slv().classList.contains('gone')).toBe(true);
-  // (laid down, and it's this one)
+  // (laid down, and it's this one, in a sleeve of its own: the one that left doesn't show again, fading into it)
+  const before = document.querySelector('.slv .sleeve')!;
+  expect(before).toBeTruthy();
   const other = fakeTrack('Two', 'spotify:album:b');
   await rerender({ track: other, record: 'b', leaving: false, ready: true });
   await vi.waitFor(() => expect(slv().classList.contains('gone')).toBe(false));
+  expect(document.querySelector('.slv .sleeve')).not.toBe(before);
   expect(document.querySelectorAll('.plat')).toHaveLength(1);
   // (a song of the same record: it's this one that comes back)
   await rerender({ leaving: true });

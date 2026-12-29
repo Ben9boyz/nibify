@@ -1,5 +1,6 @@
 // #8: the 2D view's album cards lie tilted like records on a table; the playing one straightens, lifts and wears
 // the room's accent.
+import type { Round } from '../src/lib/round';
 import { dressCards, roundSquare, gapsRound, tiltFor } from '../src/twod/cards';
 
 const settle = () => new Promise((r) => setTimeout(r, 40));
@@ -118,12 +119,13 @@ describe('▶ on a cover, and how far you are', () => {
     // (a quarter of the way from the corner to the side's middle is less than a quarter of that angle's turn)
     expect(roundSquare(0.0625)).toBeCloseTo(Math.atan(0.5) / (2 * Math.PI), 3);
     grid('spotify:album:one');
-    let far: number | null = 0.5;
+    const round = (far: number): Round => ({ far, cuts: [] });
+    let far: Round | null = round(0.5);
     let rev = 0;
-    const cards = dressCards({ playing: () => [], far: () => far, rev: () => rev });
+    const cards = dressCards({ playing: () => [], round: () => far, rev: () => rev });
     const one = at('spotify:album:one');
-    expect([one.dataset.nibFar, one.style.getPropertyValue('--nib-far')]).toEqual(['some', '0.5turn']);
-    far = 1;
+    expect([one.dataset.nibFar, one.style.getPropertyValue('--nib-round')]).toEqual(['some', 'conic-gradient(var(--nib-lit) 0.5turn, var(--nib-dim) 0)']);
+    far = round(1);
     rev++;
     cards.refresh();
     expect(one.dataset.nibFar).toBe('all');
