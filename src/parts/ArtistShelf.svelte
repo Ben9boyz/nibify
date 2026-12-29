@@ -180,12 +180,18 @@
     border-radius: inherit;
     box-shadow: inset 0 0 0 1px var(--nib-line);
   }
+  /* (as the drop-down's own) */
   .again {
-    padding: 4px 12px;
+    margin-left: 6px;
+    padding: 6px 14px;
     border-radius: 999px;
     background: var(--nib-glass);
     color: var(--nib-ink);
-    font-weight: 600;
+    font: 600 13px 'Manrope', sans-serif;
+    font-family: 'Manrope', sans-serif !important;
+  }
+  .again:hover {
+    background: var(--nib-glass2);
   }
   /* (inside its edge, as each place draws nothing outside itself, and over the cover, which grows under the hand) */
   .playing .pic {

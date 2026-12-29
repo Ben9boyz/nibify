@@ -1588,6 +1588,8 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
     font: 600 13px 'Manrope', sans-serif;
+    /* (its line is in another type, which the 2D view's own rule has buttons take after) */
+    font-family: 'Manrope', sans-serif !important;
     cursor: pointer;
   }
   .again:hover {
