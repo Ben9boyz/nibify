@@ -403,3 +403,40 @@ describe("Spotify's black stays black", () => {
     expect(Math.max(...rgb(roomFor(tone, 'dark', s)!.ground))).toBeLessThan(0x30);
   });
 });
+
+describe('the live background', () => {
+  it('is off until asked for, moves only while music plays, and stands aside for the search page', async () => {
+    const { setCoverMoves, settings } = await import('../src/lib/settings.svelte');
+    expect(settings.coverMoves).toBe(false);
+    setCoverGlow(true);
+    const top = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'Root__top-container' }));
+    const moves: { playState: string }[] = [];
+    const real = Element.prototype.animate;
+    Element.prototype.animate = function () {
+      const m = { playState: 'idle', currentTime: 0, play: () => void (m.playState = 'running'), pause: () => void (m.playState = 'paused'), cancel() {}, finished: new Promise(() => {}) };
+      moves.push(m);
+      return m as unknown as Animation;
+    };
+    try {
+      const spotify = createFakeSpotify();
+      stop = startRoom(spotify, { colours: async () => ({ tone: NIGHT, palette: null, blur: 'data:image/webp;base64,A' }), hour: () => 13 });
+      spotify.play([withCover('a', 'cover:night')], null);
+      await settle();
+      const states = () => moves.slice(0, 2).map((m) => m.playState);
+      expect([root.dataset.nibDance, ...states()]).toEqual([undefined, 'paused', 'paused']);
+      expect(top.querySelectorAll('.nib-dance > i')).toHaveLength(2);
+      setCoverMoves(true);
+      flushSync();
+      expect([root.dataset.nibDance, ...states()]).toEqual(['on', 'running', 'running']);
+      spotify.togglePlay();
+      expect(states()).toEqual(['paused', 'paused']);
+      spotify.navigate('/search');
+      flushSync();
+      expect(root.dataset.nibDance).toBe('search');
+    } finally {
+      setCoverMoves(false);
+      Element.prototype.animate = real;
+      top.remove();
+    }
+  });
+});

@@ -7,6 +7,8 @@ if (!Element.prototype.animate) {
       cancel() {},
       pause() {},
       play() {},
+      currentTime: 0,
+      playState: 'finished',
       finished: Promise.resolve(),
     };
     queueMicrotask(() => animation.onfinish?.());

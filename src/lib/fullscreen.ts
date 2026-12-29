@@ -1,5 +1,5 @@
 // Nibify's full-screen player (#10, parts/FullScreen.svelte): opened from the sidebar's record, its ⤢ and its
-// lyrics button, and from Spotify's own full-screen buttons; Esc, ✕ or a click on the empty room closes it. It is
+// lyrics button, and from Spotify's own full-screen buttons; Esc or ✕ closes it. It is
 // mounted only while open, so it reads Spotify only then. Closing, it sinks away (`nib-leaving`, its CSS) before it
 // goes; opened again meanwhile, it goes at once. Once it covers the window, Spotify's views behind it sleep (`nib-asleep`:
 // neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes.

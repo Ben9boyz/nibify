@@ -55,15 +55,15 @@
     aspect-ratio: 9 / 16;
     width: min(56.25vh, 43%);
     transform: translate(-50%, -50%);
-    --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 4.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 10.1%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 15.8%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 20.6%, var(--nib-ink) 24%, var(--nib-ink) 76%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 79.4%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 84.2%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 89.9%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 95.2%, transparent 100%);
+    --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.6%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.5%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 8.7%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 11.4%, var(--nib-ink) 13.5%, var(--nib-ink) 86.5%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.6%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 91.3%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.5%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.4%, transparent 100%);
     --down: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.9%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 9.2%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 12.0%, var(--nib-ink) 14%, var(--nib-ink) 86%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.0%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 90.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.1%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.2%, transparent 100%);
     -webkit-mask-image: var(--across), var(--down);
     mask-image: var(--across), var(--down);
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
-  /* A vignette, as Spotify has on its own: the whole of it a little into the room, its sides and foot most, so what flashes in it
-     is no brighter than a lamp behind the record. */
+  /* The picture itself is as clear as in Spotify's own panel, and shaded as it is there: only its top, and its foot, where it
+     goes over into the room. (It was shaded all over as well, and looked washed out: the owner's picture of the two.) */
   .beside {
     left: 20.4%;
   }
@@ -73,28 +73,20 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--nib-room) 58%, transparent) 44%, color-mix(in srgb, var(--nib-room) 74%, transparent) 54%);
+    background: linear-gradient(180deg, transparent 33%, color-mix(in srgb, var(--nib-room) 40%, transparent) 40%, color-mix(in srgb, var(--nib-room) 66%, transparent) 46%, color-mix(in srgb, var(--nib-room) 80%, transparent) 56%, color-mix(in srgb, var(--nib-room) 90%, transparent) 74%);
   }
-  .room::before,
-  .room::after {
+  .room::before {
     transition: opacity 0.6s ease;
   }
   .room.quiet::before {
     opacity: 0;
-  }
-  .room.quiet::after {
-    opacity: 0.8;
   }
   .room::after,
   .beside::after {
     content: '';
     position: absolute;
     inset: 0;
-    --shade: var(--nib-room);
-    background:
-      linear-gradient(180deg, color-mix(in srgb, var(--shade) 34%, transparent), transparent 30%, transparent 42%, color-mix(in srgb, var(--shade) 72%, transparent) 72%, color-mix(in srgb, var(--shade) 92%, transparent) 90%),
-      radial-gradient(ellipse 58% 54% at 50% 44%, transparent 22%, color-mix(in srgb, var(--shade) 46%, transparent) 62%, color-mix(in srgb, var(--shade) 88%, transparent) 100%),
-      color-mix(in srgb, var(--shade) 36%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-room) 38%, transparent), transparent 22%, transparent 52%, color-mix(in srgb, var(--nib-room) 48%, transparent) 63%, color-mix(in srgb, var(--nib-room) 72%, transparent) 71%, color-mix(in srgb, var(--nib-room) 84%, transparent) 82%, color-mix(in srgb, var(--nib-room) 92%, transparent) 94%);
   }
   /* fixed colour: the light along the cover's spine and edge, as on the picture under it */
   .cover {

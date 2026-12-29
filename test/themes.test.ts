@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { composite, contrast, overCover } from '../src/lib/ground';
-import { dressIn, groundOfLook, startRoom } from '../src/lib/room.svelte';
+import { chosenTone, roomFor, roomSettings, dressIn, groundOfLook, startRoom } from '../src/lib/room.svelte';
 import { loadSettings, setLook, settings } from '../src/lib/settings.svelte';
 import { openSetup, setup, startSetup } from '../src/lib/setup.svelte';
 import { flecks, MATERIAL, MOST, TILE, tileOf } from '../src/lib/textures';
@@ -35,6 +35,15 @@ describe('themes', () => {
       expect(contrast(muted, back)).toBeGreaterThan(4.5);
     }
     expect(contrast(g.onAccent, g.accent)).toBeGreaterThan(4.5);
+  });
+
+  it.each(THEME_NAMES)('%s: Automatic is the theme as it is made', (name) => {
+    const was = roomSettings.scheme;
+    setLook(name);
+    expect(roomSettings.scheme).toBe('auto');
+    expect(roomFor(chosenTone(null, roomSettings), 'auto', roomSettings)).toEqual(groundOfLook(name));
+    setLook('album');
+    roomSettings.scheme = was;
   });
 
   it('colours the room whatever plays, is kept, and leaves nothing behind', () => {

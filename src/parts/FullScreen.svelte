@@ -2,7 +2,7 @@
   Nibify's full-screen player (#10), after nibify-old's Listening view: the whole window becomes the turntable. The
   sleeve and the record on the platter on the left, leaning after the mouse, the arm crossing the record as its side
   plays; the song, its bar, and the controls and the volume on one piece of glass in the middle, under them its record, a piece a song, and what comes next; and the words, lit line by
-  line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
+  line as they're sung, on the right. Esc or ✕ closes it (lib/fullscreen.ts).
   The record is pressed as Settings says (#11); with a lock on, its chip shows over the title and next and
   previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable;
   pressed again, it goes back beside it. Look (beside ✕, under the controls) changes the
@@ -29,6 +29,7 @@
   import { hasCanvas } from '../lib/canvases';
   import { patiently } from '../lib/patient';
   import { lookFor } from '../lib/pictures';
+  import { dance } from '../lib/dance';
   import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
   import FullCanvas from './FullCanvas.svelte';
@@ -204,13 +205,35 @@
     clearTimeout(resting);
     resting = setTimeout(() => (still = true), REST_MS);
   }
+  // (the buttons on a Canvas in the middle come up for the mouse there alone, the owner's ask: anywhere else the video stays
+  // clear, and they leave soon after the mouse does)
+  const LEFT_MS = 700;
+  let near = $state(true);
+  let leaves: ReturnType<typeof setTimeout> | undefined;
+  let inside = false;
+  function nearBy(there: boolean, ms = REST_MS): void {
+    if (!there && !inside) return;
+    inside = there;
+    if (there) near = true;
+    clearTimeout(leaves);
+    leaves = setTimeout(() => (near = false), there ? ms : LEFT_MS);
+  }
+  function overMiddle(x: number): boolean {
+    const r = np?.getBoundingClientRect();
+    return !!r && x >= r.left - 24 && x <= r.right + 24;
+  }
+  $effect(() => {
+    // (shown as a Canvas comes, then gone, wherever the mouse is)
+    if (column) untrack(() => nearBy(true));
+    return () => clearTimeout(leaves);
+  });
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
 
-  // ── leaving: Esc (before anything else in Spotify takes it), ✕, or a click on the empty room ──
+  // ── leaving: Esc (before anything else in Spotify takes it) or ✕. (A press on the empty room did too: it was hit by mistake, above the turntable) ──
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
-  const quiet = $derived(still && !tabbed && !now.paused && dragging === null && !looking);
+  const quiet = $derived((column && settings.fullCanvas === 'room' ? !near : still) && !tabbed && !now.paused && dragging === null && !looking);
   /** how far the name and the bars go down as the buttons under them leave: the room those took (measured as they go) */
   let sink = $state(0);
   $effect(() => {
@@ -273,6 +296,7 @@
     // (closed, and sinking away: the keys are Spotify's again)
     if (x?.closest('.nib-leaving')) return;
     wake();
+    nearBy(true);
     if (e.key === 'Tab') tabbing = tabbed = true;
     if (e.defaultPrevented) return;
     // (what's typed there is typed there)
@@ -318,28 +342,29 @@
   const outside = (e: MouseEvent) => {
     if (!(e.target === e.currentTarget || (e.target as Element).classList?.contains('stage'))) return;
     if (picking) picking = false;
-    else if (looking) looking = false;
-    else onclose();
+    else looking = false;
   };
 
-  // the cover, blurred, glowing behind the deck; the last song's stays until the new one is ready
+  // the cover, blurred, dancing behind it all (lib/dance.ts); or, in a room that isn't the album's, glowing behind the deck: the last song's stays until the new one is ready
   let glow = $state<string | null>(null);
   $effect(() => {
     const url = track?.coverUrl;
-    if (!url) return void (glow = null);
+    if (!url || settings.coverGlow) return void (glow = null);
     return lookFor(url, (look) => (glow = look?.blur ?? null));
   });
 </script>
 
-<!-- (the room itself is what a click closes; every part of it has its own keys, and Esc closes from anywhere) -->
+<!-- (a press on the empty room puts away what's open over it; Esc does the same from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
     tabbed = false;
     wake();
-  }} onpointerleave={() => (pointer = null)}>
+    if (column) nearBy(overMiddle(e.clientX));
+  }} onpointerleave={() => ((pointer = null), nearBy(false))}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
-  {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
+  {#if settings.coverGlow}<div class="nib-dance" class:column {@attach dance}></div>{/if}
+  {#key glow}{#if glow && !settings.coverGlow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
@@ -431,9 +456,9 @@
           {#if track && next}
             <!-- (the queue beside the record has it already: it fades away, its place kept) -->
             <button class="next" class:away={side !== 'words'} type="button" onclick={() => jump(next.uid)} title="Play it now">
-              <!-- (from the record that's on: its cover is there already) -->
+              <!-- (from the record that's on: its cover and its artist are there already, unless this song is another's, as on a collection) -->
               {#if !sameRecord}<Cover src={next.track.coverUrl} title={next.track.name} class="pic" />{/if}
-              <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
+              <span class="nt"><small>Up next</small><b>{next.track.name}</b>{#if !sameRecord || next.track.artists[0]?.name !== track.artists[0]?.name}<span>{next.track.artists.map((a) => a.name).join(', ')}</span>{/if}</span>
             </button>
           {/if}
         </div>
@@ -478,28 +503,29 @@
     container-type: inline-size;
     animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  /* (on a layer of its own: with the controls on it, the whole of it was painted again as they came and went) */
+  /* (each on a layer of its own: with the controls on it, the whole of it was painted again as they came and went) */
   .full::before {
     content: '';
     position: absolute;
     inset: 0;
-    z-index: -1;
-    background:
-      radial-gradient(120% 90% at 25% 40%, transparent, color-mix(in srgb, var(--nib-shade) 55%, transparent)),
-      var(--nib-paint, var(--nib-room));
+    z-index: -2;
+    background: var(--nib-paint, var(--nib-room));
     will-change: transform;
   }
-  /* In a dark room the record's glow lies right behind the words beside it, and lifted the ground there so far that the
-     quiet ones all but went under (1.7 to 3 to 1, measured). So a shade of the room's own colour comes up from the
-     record's edge, and the quiet text is made of the room's ink, not its grey. */
+  /* (over the moving cover: a little of the room's own colour under the words, and the corners a shade darker) */
+  .full::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--nib-room) 26%, transparent) 46%),
+      radial-gradient(120% 100% at 40% 45%, transparent 45%, color-mix(in srgb, var(--nib-shade) 40%, transparent));
+    will-change: transform;
+  }
   :global(:root:not([data-ground='light'])) .full {
     --nib-muted: color-mix(in srgb, var(--nib-ink) 80%, transparent);
-  }
-  :global(:root:not([data-ground='light'])) .full::before {
-    background:
-      linear-gradient(90deg, transparent 16%, color-mix(in srgb, var(--nib-room) 8%, transparent) 23%, color-mix(in srgb, var(--nib-room) 28%, transparent) 30%, color-mix(in srgb, var(--nib-room) 48%, transparent) 37%, color-mix(in srgb, var(--nib-room) 60%, transparent) 45%, color-mix(in srgb, var(--nib-room) 66%, transparent) 56%),
-      radial-gradient(120% 90% at 25% 40%, transparent, color-mix(in srgb, var(--nib-shade) 55%, transparent)),
-      var(--nib-paint, var(--nib-room));
   }
   :global(:root:not([data-ground='light'])) .full .glow {
     width: 56%;
@@ -556,6 +582,12 @@
     transition: opacity 0.9s;
   }
   /* (behind a Canvas, no brighter than its edges) */
+  .nib-dance {
+    transition: opacity 0.9s;
+  }
+  .nib-dance.column {
+    opacity: 0.45;
+  }
   .glow.column {
     opacity: 0.12;
   }
@@ -683,7 +715,7 @@
   }
   /* (a Canvas in the middle: the turntable on its left, the words on its right, and on its foot, where it's darkest, the name
      and the buttons. The mouse still, the buttons leave, and the name and the bars go down to its foot, so the video is what's
-     seen; it all comes up again as the mouse moves, with the records at the right edge) */
+     seen; it all comes up again as the mouse moves there; the records at the right edge, as it moves anywhere) */
   @container (min-width: 1180.02px) {
     .stage.middle {
       grid-template-columns: minmax(0, 1fr) min(calc(56.25vh * 0.86), 31%) minmax(0, 1fr);

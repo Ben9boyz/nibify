@@ -86,14 +86,13 @@ describe('the full-screen player', () => {
     expect(spotify.location()).toBe('/album/sun');
   });
 
-  it('closes with ✕, or a click on the empty room, but not a click on the song', async () => {
+  it('closes with ✕, not with a press on the song or on the empty room', async () => {
     stop = setup().stop;
     openFullScreen();
     await fireEvent.click(screen.getByRole('heading', { name: 'Morning' }));
     expect(dialog()).toBeTruthy();
     await fireEvent.click(dialog()!);
-    expect(dialog()).toBeNull();
-    openFullScreen();
+    expect(dialog()).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Close full screen' }));
     expect(dialog()).toBeNull();
   });
@@ -460,11 +459,11 @@ it('a record of two discs, in its order: every song by its number, none with a c
   expect(list.querySelector('img')).toBeNull();
 });
 
-it('in full screen’s queue a song plays on one press, and Up next has no cover when it is from the same record', async () => {
+it('in full screen’s queue a song plays on one press, and Up next is the name alone when it is from the same record', async () => {
   const s = setup({ [songs[0]!.uri]: null });
   stop = s.stop;
   openFullScreen();
-  expect(document.querySelector('.full .next')!.textContent).toContain('Noon');
+  expect(document.querySelector('.full .next')!.textContent).toMatch(/^\s*Up nextNoon$/);
   expect(document.querySelector('.full .next img, .full .next .pic')).toBeNull();
   await fireEvent.click(await screen.findByRole('button', { name: 'Queue' }));
   await fireEvent.click(await screen.findByTitle('Play Dusk'));

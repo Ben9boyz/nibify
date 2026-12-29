@@ -130,6 +130,10 @@ export interface Settings {
   coverGlow: boolean;
   /** how much of it shows: all of it, the background itself, or faint, a glow over the room (as it first was) */
   coverStrength: CoverStrength;
+  /** light or dark is the owner's own choice, not what a look had set (saved since they were parted) */
+  ownScheme: boolean;
+  /** the live background: it moves while music plays (lib/dance.ts). Off unless asked for: the still one is the owner's choice */
+  coverMoves: boolean;
   /** locking an album opens the full-screen player (#7) */
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
@@ -192,13 +196,15 @@ export function loadSettings(): Settings {
   // (saved before there was one choice: whichever look the parts make, else custom)
   const look: Look =
     (['album', 'spotify', ...THEME_NAMES, 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
+  // (until light or dark could be chosen under every look, the look had set it)
+  const chosen: RoomScheme = saved.ownScheme || look === 'custom' ? scheme : 'auto';
   return {
     look,
     background,
     backgroundColour: hexOr(saved.backgroundColour, '#2a3550'),
     accent,
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
-    scheme,
+    scheme: chosen,
     // (the one there is now, whichever was kept)
     player: 'modified',
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
@@ -227,6 +233,7 @@ export function loadSettings(): Settings {
     lockAsk: 'popup',
     coverGlow,
     coverStrength,
+    coverMoves: saved.coverMoves === true,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
     albumWithout: columnsOff(saved.albumWithout),
@@ -240,7 +247,8 @@ export function loadSettings(): Settings {
     canvasVideo: saved.canvasVideo !== false,
     panelTurntable: saved.panelTurntable !== false,
     // (a theme is as it is now, whatever it was when it was picked)
-    ...(themeOf(look) ? setBy(look as Exclude<Look, 'custom'>) : {}),
+    ...(themeOf(look) ? { ...setBy(look as Exclude<Look, 'custom'>), scheme: chosen } : {}),
+    ownScheme: true,
   };
 }
 
@@ -257,7 +265,8 @@ function save(): void {
 /** A ready-made look sets every part of it; Custom keeps the parts as they are, to be set one by one. */
 export function setLook(look: Look): void {
   settings.look = look;
-  if (look !== 'custom') Object.assign(settings, setBy(look));
+  // (light or dark is a choice of its own, kept from look to look; Automatic is what each look is by itself)
+  if (look !== 'custom') Object.assign(settings, { ...setBy(look), scheme: settings.scheme });
   save();
 }
 
@@ -372,6 +381,10 @@ export function setLockAsk(lockAsk: LockAsk): void {
 export function setCoverGlow(coverGlow: boolean, coverStrength: CoverStrength = settings.coverStrength): void {
   settings.coverGlow = coverGlow;
   settings.coverStrength = coverStrength;
+  save();
+}
+export function setCoverMoves(coverMoves: boolean): void {
+  settings.coverMoves = coverMoves;
   save();
 }
 export function setLockFullScreen(lockFullScreen: boolean): void {

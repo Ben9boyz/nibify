@@ -8,6 +8,7 @@
 //    the clock) or a colour of your own, as Settings says; the accent too. Between songs the last room holds for a
 //    moment, so it never flashes
 //  - Settings can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
+import { dance, danceTo, danceWas } from './dance';
 import { every } from './beat';
 import { flushSync, untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
@@ -165,7 +166,7 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
 let toneNow: CoverTone | null = null;
 export const HELD_KEYS = TOKENS.map(([, k]) => k);
 /** The room's colours now, held light or dark whatever the room is: for a part that lies on something else than the
- *  room (the Canvas video, lib/overCanvas.ts). */
+ *  room (the Canvas video, lib/overCanvas.ts: always dark, its text white). */
 export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
   const g = roomFor(toneNow ?? (scheme === 'dark' ? NIBIFY : null), scheme, roomSettings)!;
   return Object.fromEntries(TOKENS.map(([name, k]) => [k, g[name]]));
@@ -332,6 +333,7 @@ function fadeFrom(): void {
   was.className = 'nib-room-was';
   was.setAttribute('aria-hidden', 'true');
   was.style.background = painted;
+  danceWas(was, root);
   // (under the ones before it, at the end of the host otherwise: Spotify's own parts keep their places)
   host.insertBefore(was, others[0] ?? null);
   const gone = () => was.remove();
@@ -398,8 +400,22 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   let cover = $state<string | null>(spotify.nowPlaying().track?.coverUrl ?? null);
   const look = () => (cover = spotify.nowPlaying().track?.coverUrl ?? null);
   const offSong = spotify.onSongChange(look);
+  // (behind the window, over its still picture: lib/dance.ts)
+  let searching = $state(spotify.location().startsWith('/search'));
+  const offPage = spotify.onNavigate((to) => (searching = to.startsWith('/search')));
+  const offPlay = spotify.onPlayPause((now) => danceTo(!now.paused));
+  const floor = document.createElement('div');
+  floor.className = 'nib-dance';
+  const offDance = dance(floor);
+  const lay = () => {
+    if (!floor.isConnected) document.querySelector('.Root__top-container')?.appendChild(floor);
+  };
+  lay();
   // (hidden, the event is enough: looked at again as the window is shown)
-  const ticker = every(look, TICK_MS);
+  const ticker = every(() => {
+    look();
+    lay();
+  }, TICK_MS);
 
   const paint = timed('room colours', (g: Ground | null) => {
     // (nibify's own room, with no cover's colours, is dark)
@@ -453,7 +469,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     /** what a ready-made look paints behind the room; not a light one's while a Canvas has it dark */
     const theme = $derived.by(() => {
       const t = themeOf(roomSettings.look);
-      return t && t.scheme === choice.scheme ? t : null;
+      return t && (choice.scheme === 'auto' || t.scheme === choice.scheme) ? t : null;
     });
     $effect(() => {
       toneNow = tone;
@@ -504,6 +520,13 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       else root.style.removeProperty('--nib-cover');
       // (faint: a glow over the room, as it first was; nibify.css veils it more)
       root.dataset.nibCover = roomSettings.coverStrength;
+      // (the search page's pills stand on a still copy of the room: it stands still there)
+      if (blur && !theme && roomSettings.coverMoves) root.dataset.nibDance = searching ? 'search' : 'on';
+      else delete root.dataset.nibDance;
+    });
+    $effect(() => {
+      void roomSettings.coverMoves;
+      danceTo(!spotify.nowPlaying().paused);
     });
   });
 
@@ -511,6 +534,11 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     dim = null;
     stopEffects();
     offSong();
+    offPage();
+    offPlay();
+    offDance();
+    floor.remove();
+    delete root.dataset.nibDance;
     noted.disconnect();
     clearTimeout(looking);
     ticker();

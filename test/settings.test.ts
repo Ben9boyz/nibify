@@ -237,10 +237,12 @@ describe('the one ⚙', () => {
       await fireEvent.click(gear());
       await tab('Colours');
       await pick('Look', 'Spotify');
-      expect(saved()).toMatchObject({ look: 'spotify', background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false });
+      expect(saved()).toMatchObject({ look: 'spotify', background: 'spotify', accent: 'spotify', scheme: 'auto', coverGlow: false });
+      // (light or dark: under every look, and kept from one to the next)
+      await pick('Brightness', 'Always dark');
       expect(screen.queryByRole('radiogroup', { name: 'Background' })).toBeNull();
       await pick('Look', 'Album');
-      expect(saved()).toMatchObject({ look: 'album', background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' });
+      expect(saved()).toMatchObject({ look: 'album', background: 'album', accent: 'album', scheme: 'dark', coverGlow: true, coverStrength: 'full' });
       await pick('Look', 'Custom');
       // (Custom starts from the look you had)
       expect(saved()).toMatchObject({ look: 'custom', background: 'album' });

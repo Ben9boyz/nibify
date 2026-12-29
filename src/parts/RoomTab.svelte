@@ -1,13 +1,14 @@
 <!--
   Settings → Colours: the room's colours. One choice first (LookCards.svelte): Album (everything from the playing album),
   Spotify (its black and green), a ready-made theme (lib/themes.ts), or Custom, which alone shows the parts one by one:
-  background, brightness, the blur behind, the accent. Kept on this computer (lib/settings.svelte.ts).
+  background, the blur behind, the accent. Light or dark is there under every look. Kept on this computer (lib/settings.svelte.ts).
 -->
 <script lang="ts">
-  import { setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
-  import { setCoverGlow, settings } from '../lib/settings.svelte';
+  import { changeRoom, setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
+  import { setCoverGlow, setCoverMoves, settings } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import LookCards from './LookCards.svelte';
+  import Switch from './Switch.svelte';
 
   /** the playing record's cover */
   let { cover = null }: { cover?: string | null } = $props();
@@ -42,6 +43,7 @@
 <section>
   <h4>The room’s colours</h4>
   <LookCards {cover} />
+  <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => changeRoom(() => setRoomScheme(v))} hint={settings.scheme !== 'auto' ? '' : settings.look === 'album' ? 'Light covers give a light room, dark ones a dark room.' : 'As light or dark as its own colours.'} />
 
   {#if settings.look === 'custom'}
     <div class="custom">
@@ -52,7 +54,6 @@
           {/if}
         {/snippet}
       </Chips>
-      <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => setRoomScheme(v)} hint={settings.scheme === 'auto' ? 'Light colours give a light room, dark ones a dark room.' : ''} />
       <Chips label="Album blur behind" options={BLURS} value={blur} onpick={pickBlur} />
       <Chips label="Accent colour" options={ACCENTS} value={settings.accent} onpick={(v: Accent) => setAccent(v)} hint="Progress bar, buttons and outlines.">
         {#snippet extra()}
@@ -62,6 +63,9 @@
         {/snippet}
       </Chips>
     </div>
+  {/if}
+  {#if settings.coverGlow}
+    <Switch label="Live background" hint="The blurred album art moves slowly while music plays. Off: it stands still." on={settings.coverMoves} onflip={setCoverMoves} />
   {/if}
 </section>
 

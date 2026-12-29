@@ -230,9 +230,38 @@ body.nibify .Root__top-container::before {
   content: '';
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   background: var(--nib-paint);
+  will-change: transform;
+}
+/* the playing cover, blurred, dancing over that still picture of it (src/lib/dance.ts moves the pieces): each a round of it,
+   soft at its edges, veiled in the room's colour just as the still one is. In full screen too */
+.nib-dance {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: clip;
+  pointer-events: none;
+}
+body.nibify .Root__top-container > .nib-dance {
+  position: fixed;
+}
+:root:not([data-nib-dance]) .nib-dance,
+:root[data-nib-dance='search'] body.nibify .Root__top-container > .nib-dance {
+  display: none;
+}
+.nib-dance > i {
+  position: absolute;
+  left: calc(50% - 34vw);
+  top: calc(50% - 34vw);
+  width: 68vw;
+  height: 68vw;
+  background:
+    linear-gradient(color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent), color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent)),
+    var(--nib-cover, none) center / cover no-repeat;
+  -webkit-mask-image: radial-gradient(closest-side, var(--nib-ink) 30%, transparent);
+  mask-image: radial-gradient(closest-side, var(--nib-ink) 30%, transparent);
   will-change: transform;
 }
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
@@ -252,7 +281,7 @@ body.nibify .Root__top-container::before {
 .nib-room-was {
   position: fixed;
   inset: 0;
-  z-index: -1;
+  z-index: -2;
   pointer-events: none;
   will-change: opacity;
 }
