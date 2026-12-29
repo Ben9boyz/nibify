@@ -1,8 +1,9 @@
 <!--
   Another record without leaving full screen (parts/FullScreen.svelte): three that go with what's on (lib/vibe) look in over
   the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
-  pressed, it plays. The small crate under them brings all your albums and playlists out in a panel there, the turntable
-  still in view: latest first, with a search; one pressed plays, and they go back.
+  pressed, it plays. The small crate under them brings all your albums and playlists out, the turntable still in
+  view: a crate of large sleeves one behind another, latest first, to flip through with the wheel, the arrows or the line
+  under it, with a search. The one in front pressed plays, and they go back.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -69,19 +70,29 @@
     const all = shelf?.[kind] ?? [];
     return words.length ? all.filter((_, i) => words.every((w) => texts[i]!.includes(w))) : all;
   });
-  /** drawn a few rows at a time, more as the end comes near */
-  const STEP = 60;
-  let drawn = $state(STEP);
-  let list = $state<HTMLElement>();
+  // the crate: the one in front, some behind it with their tops showing, and the last flipped lying forward, out of sight
+  // (only these are drawn, however many there are)
+  const BEHIND = 6;
+  let front = $state(0);
+  const near = $derived(found.slice(Math.max(0, front - 2), front + BEHIND + 2).map((r, i) => ({ r, k: Math.max(0, front - 2) + i - front })));
+  const at = $derived(found[front]);
   $effect(() => {
-    void [kind, search];
-    drawn = STEP;
-    if (list) list.scrollTop = 0;
+    void [kind, search, !shelf];
+    // (what's on already isn't what you're looking for)
+    untrack(() => (front = !search && found.length > 1 && playing.includes(found[0]?.uri) ? 1 : 0));
   });
-  const more = (e: Event) => {
-    const el = e.currentTarget as HTMLElement;
-    if (drawn < found.length && el.scrollTop + el.clientHeight * 2 > el.scrollHeight) drawn += STEP;
-  };
+  const flip = (by: number) => (front = Math.max(0, Math.min(found.length - 1, front + by)));
+  let turned = 0;
+  function wheel(e: WheelEvent): void {
+    e.preventDefault();
+    // (a notch of a wheel is one; a touchpad's many small ones add up)
+    turned = Math.sign(turned) === -Math.sign(e.deltaY) ? 0 : turned;
+    turned += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+    const by = Math.trunc(turned / 80);
+    if (!by) return;
+    turned = 0;
+    flip(Math.sign(by) * Math.min(3, Math.abs(by)));
+  }
 
   function show(): void {
     open = true;
@@ -99,24 +110,18 @@
     open = false;
     void tryTo(`play ${r.name}`, spotify.playAlbum(r.uri), onplay);
   }
-  /** with the arrows from the search down among the records, about in them, and up again */
+  /** the arrows flip; in the search only those up and down, the others are for what's typed */
   function about(e: KeyboardEvent): void {
-    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
-    const inField = e.target === field;
-    if (!by || !list || e.altKey || e.ctrlKey || e.metaKey || (inField && e.key !== 'ArrowDown')) return;
-    const all = [...list.querySelectorAll<HTMLElement>('.rec')];
-    const at = all.indexOf(e.target as HTMLElement);
-    if (!inField && at < 0) return;
+    const by = { ArrowRight: 1, ArrowDown: 1, PageDown: 10, ArrowLeft: -1, ArrowUp: -1, PageUp: -10 }[e.key];
+    if (!by || e.altKey || e.ctrlKey || e.metaKey || (e.target === field && /Left|Right/.test(e.key))) return;
     e.preventDefault();
     e.stopPropagation();
-    if (inField) all[0]?.focus();
-    else if (at + by < 0) field?.focus();
-    else (all[at + by] ?? all.at(-1))?.focus();
+    flip(by);
   }
   const first = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter' || !search) return;
+    if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (found[0]) put(found[0]);
+    if (at) put(at);
     else say('Nothing by that name in your library');
   };
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -140,18 +145,25 @@
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
     </div>
     <div class="kinds" role="group" aria-label="What to choose from">
-      {#each [['albums', 'Albums'], ['playlists', 'Playlists']] as const as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => (kind = id)}>{name}{#if shelf}<small>{shelf[id].length}</small>{/if}</button>{/each}
+      {#each [['albums', 'Albums'], ['playlists', 'Playlists']] as const as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => (kind = id)}>{name}</button>{/each}
     </div>
-    <div class="list" bind:this={list} onscroll={more}>
-      {#each found.slice(0, drawn) as r (r.uri)}
-        <button class="rec" type="button" onclick={() => put(r)} title="Play {r.name}" aria-current={playing.includes(r.uri) ? 'true' : undefined}>
-          <Cover src={r.imageUrl} title={r.name} class="pic" />
-          <b>{r.name}</b><span>{r.by}</span>
-        </button>
-      {:else}
-        <p>{failed ? 'Your library couldn’t be read just now.' : !shelf ? '' : search ? `Nothing like “${search}” here.` : 'Nothing here yet.'}</p>
-      {/each}
-    </div>
+    {#if at}
+      <div class="crate" onwheel={wheel}>
+        {#each near as { r, k } (r.uri)}
+          <button class="rec" class:gone={k < 0} class:far={k > BEHIND} style:--k={k} style:z-index={50 - k} type="button" tabindex={k ? -1 : 0} onclick={() => (k ? (front += k) : put(r))} aria-hidden={k !== 0} aria-label={k ? r.name : `Play ${r.name}`} title={k ? r.name : `Play ${r.name}`}>
+            <Cover src={r.imageUrl} title={r.name} class="pic" /><i></i>
+          </button>
+        {/each}
+      </div>
+      <div class="which" aria-live="polite">
+        {#key at.uri}<div in:fade={{ duration: calm ? 0 : 160 }}><b>{at.name}</b><span>{at.by}{#if playing.includes(at.uri)}{' · on now'}{/if}</span></div>{/key}
+      </div>
+      {#if found.length > 1}
+        <div class="along" style:--part={front / (found.length - 1)}><input type="range" min="0" max={found.length - 1} step="1" bind:value={front} aria-label="Along the crate" aria-valuetext={at.name} /><small>{front + 1} of {found.length}</small></div>
+      {/if}
+    {:else}
+      <p>{failed ? 'Your library couldn’t be read just now.' : !shelf ? '' : search ? `Nothing like “${search}” here.` : 'Nothing here yet.'}</p>
+    {/if}
   </div>
 {/if}
 
@@ -302,25 +314,21 @@
     color: var(--nib-ink);
   }
   .picker {
+    /* a sleeve as large as there's room for beside the controls, and with those behind it over it */
+    --wide: clamp(290px, 28.5cqi, 700px);
+    --sleeve: min(var(--wide), calc((100vh - 340px) / 1.32), 640px);
     position: absolute;
     /* (under Spotify's own window buttons, 64 px of this corner) */
     inset: 72px 24px 24px auto;
     z-index: 6;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: 12px;
-    /* (no wider than what's beside the controls: they stay in reach) */
-    width: clamp(288px, 27cqi, 400px);
-    padding: 16px 16px 0;
-    border-radius: 22px;
-    overflow: hidden;
-    box-shadow:
-      inset 0 0 0 1px var(--nib-line),
-      0 18px 50px -12px rgba(0, 0, 0, 0.45);
-    /* (solid: covers and names read on it whatever is behind, and there's no blur to work out) */
-    background: var(--nib-panel);
+    width: var(--wide);
   }
   .top {
+    align-self: stretch;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -384,66 +392,143 @@
     background: var(--nib-cream);
     color: var(--nib-on-cream);
   }
-  .kinds small {
-    margin-left: 7px;
-    font-size: 12px;
-    font-weight: 500;
+  .crate {
+    position: relative;
+    flex: none;
+    width: var(--sleeve);
+    height: var(--sleeve);
+    /* (the tops of those behind, over the one in front) */
+    margin-top: calc(var(--sleeve) * 0.32);
+    perspective: 1500px;
   }
-  .list {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-content: start;
-    gap: 6px 0;
-    margin: 0 -8px;
-    padding: 0 0 16px;
-    overflow-y: auto;
-    scrollbar-width: none;
-  }
+  /* (only moved, dimmed and faded: nothing here is painted again as they flip) */
   .rec {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-    align-content: start;
-    padding: 8px;
+    position: absolute;
+    inset: 0;
+    padding: 0;
     border: 0;
-    border-radius: 12px;
+    border-radius: 5px;
     background: none;
-    text-align: left;
-    font-size: 12px;
+    transform-origin: 50% 100%;
+    transform: translateY(calc(var(--k) * -10%)) scale(calc(1 - var(--k) * 0.048));
+    transition:
+      transform 0.42s cubic-bezier(0.2, 0.85, 0.25, 1),
+      opacity 0.26s;
+    will-change: transform;
   }
-  .rec:hover {
-    background: var(--nib-glass);
+  .rec.gone {
+    transform: translateY(20%) rotateX(-52deg);
+    transition-duration: 0.42s, 0.18s;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .rec.far {
+    opacity: 0;
+    pointer-events: none;
   }
   .rec :global(.pic) {
     display: grid;
     width: 100%;
-    aspect-ratio: 1;
-    margin-bottom: 7px;
+    height: 100%;
     border-radius: 5px;
     object-fit: cover;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    font-size: 80px;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+      0 -2px 14px rgba(0, 0, 0, 0.28),
+      0 22px 40px -18px rgba(0, 0, 0, 0.6);
   }
-  .rec > :is(b, span:last-child) {
+  /* further back, further from the light */
+  .rec i {
+    position: absolute;
+    inset: 0;
+    border-radius: 5px;
+    background: var(--nib-sleeve-ground);
+    opacity: calc(var(--k) * 0.12);
+    transition: opacity 0.42s;
+  }
+  .rec:not([aria-hidden='true']):hover {
+    transform: translateY(-1.5%);
+  }
+  .rec[aria-hidden='true']:hover i {
+    opacity: 0;
+    transition-duration: 0.12s;
+  }
+  .which {
+    align-self: stretch;
+    margin-top: 10px;
+    text-align: center;
+  }
+  .which :is(b, span) {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .rec > b {
-    font-size: 13px;
-    font-weight: 600;
+  .which b {
+    font: 500 24px/1.3 'Fraunces', serif;
   }
-  .rec > span:last-child {
+  .which span {
     color: var(--nib-muted);
   }
-  .rec[aria-current] > b {
-    color: color-mix(in srgb, var(--nib-brass) 65%, var(--nib-ink));
+  .along {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: var(--sleeve);
+  }
+  .along small {
+    flex: none;
+    min-width: 70px;
+    color: var(--nib-muted);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .along input {
+    height: 24px;
+    margin: 0;
+    appearance: none;
+    cursor: pointer;
+  }
+  .along input::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--nib-brass) calc(var(--part) * 100%), color-mix(in srgb, var(--nib-ink) 16%, transparent) 0);
+  }
+  .along input::-webkit-slider-thumb {
+    appearance: none;
+    width: 10px;
+    height: 20px;
+    margin-top: -8px;
+    border-radius: 4px;
+    background: var(--nib-knob);
+    box-shadow:
+      0 0 0 1px var(--nib-knob-rim),
+      0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+  .along input:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
+    border-radius: 6px;
   }
   p {
-    grid-column: 1 / -1;
     margin: 24px 8px;
     color: var(--nib-muted);
+  }
+  /* (no room beside the controls: on a panel of its own over what's there; solid, with no blur to work out) */
+  @container (max-width: 1180px) {
+    .picker {
+      box-sizing: border-box;
+      --wide: clamp(300px, 34cqi, 400px);
+      --sleeve: min(calc(var(--wide) - 32px), calc((100vh - 350px) / 1.32));
+      padding: 16px;
+      border-radius: 22px;
+      background: var(--nib-panel);
+      box-shadow:
+        inset 0 0 0 1px var(--nib-line),
+        0 18px 50px -12px rgba(0, 0, 0, 0.45);
+    }
   }
   /* (narrow, the song under the turntable: beside the record, off the end of the bars) */
   @container (max-width: 760px) {
@@ -452,6 +537,8 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    .rec,
+    .rec i,
     .slip,
     .slip i,
     .says {

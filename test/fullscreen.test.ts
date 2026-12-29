@@ -158,14 +158,17 @@ describe('the full-screen player', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Find an album or a playlist' })).toBeNull());
     expect(document.querySelector('.full')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
-    // (the arrows go from the search among the records and back)
     const again = screen.getByRole('textbox', { name: 'Find an album or a playlist' });
+    // (the arrows flip through them, the wheel too; Enter would play the one in front)
+    expect(await screen.findByTitle('Play Ørsted')).toBeTruthy();
     await fireEvent.keyDown(again, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(screen.getByTitle('Play Ørsted'));
-    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(screen.getByTitle('Play Other'));
-    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
-    expect(document.activeElement).toBe(again);
+    expect(screen.getByTitle('Play Other')).toBeTruthy();
+    await fireEvent.wheel(document.querySelector('.crate')!, { deltaY: -100 });
+    expect(screen.getByTitle('Play Ørsted')).toBeTruthy();
+    // (one behind it comes to the front first)
+    await fireEvent.click(screen.getByTitle('Other'));
+    expect(plays).not.toHaveBeenCalled();
+    expect(screen.getByTitle('Play Other')).toBeTruthy();
     await fireEvent.input(again, { target: { value: 'orsted' } });
     await waitFor(() => expect(screen.queryByTitle('Play Other')).toBeNull());
     await fireEvent.click(await screen.findByTitle('Play Ørsted'));
