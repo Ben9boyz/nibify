@@ -10,7 +10,7 @@
   import { fade, fly } from 'svelte/transition';
   import { searchable, wordsOf } from '../lib/finds';
   import { say, tryTo } from '../lib/say';
-  import { known, vibeOf, type Known, type OnNow } from '../lib/vibe';
+  import { byVibe, known, vibeOf, type Known, type OnNow } from '../lib/vibe';
   import type { ShelfRecord, SpotifyAdapter } from '../spotify/adapter';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
@@ -18,10 +18,17 @@
   let { spotify, still, now, open = $bindable(false), onplay }: { spotify: SpotifyAdapter; still: boolean; /** what's on */ now: OnNow | null; open?: boolean; onplay: () => void } = $props();
 
   const playing = $derived(now?.from ?? []);
-  type Kind = 'albums' | 'playlists';
-  let shelf = $state.raw<Record<Kind, ShelfRecord[]> | null>(null);
+  const KINDS = [['albums', 'Albums'], ['playlists', 'Playlists'], ['fits', 'Fits this song']] as const;
+  type Kind = (typeof KINDS)[number][0];
+  let shelf = $state.raw<Record<'albums' | 'playlists', ShelfRecord[]> | null>(null);
   let failed = $state(false);
-  let kind = $state<Kind>('albums');
+  // (the one you had last)
+  const KEPT = 'nibify:crate';
+  let kind = $state<Kind>(untrack(() => KINDS.find(([id]) => id === spotify.stored(KEPT))?.[0] ?? 'albums'));
+  function choose(id: Kind): void {
+    kind = id;
+    spotify.store(KEPT, id);
+  }
   let search = $state('');
   let field = $state<HTMLInputElement>();
   let edge = $state<HTMLButtonElement>();
@@ -64,10 +71,16 @@
     if (!over) peeking = found3;
   });
 
-  const texts = $derived((shelf?.[kind] ?? []).map((r) => searchable(`${r.name} ${r.by}`)));
+  /** of all of them, those nearest to the song; made as it's looked at, and anew once more is known of it */
+  const FITS = 40;
+  const fits = $derived.by(() => {
+    void found3;
+    return kind === 'fits' && open && shelf && now ? byVibe(shelf, now, (told ??= known(spotify))).slice(0, FITS) : [];
+  });
+  const all = $derived(kind === 'fits' ? fits : (shelf?.[kind] ?? []));
+  const texts = $derived(all.map((r) => searchable(`${r.name} ${r.by}`)));
   const found = $derived.by(() => {
     const words = wordsOf(search);
-    const all = shelf?.[kind] ?? [];
     return words.length ? all.filter((_, i) => words.every((w) => texts[i]!.includes(w))) : all;
   });
   // the crate: the one in front, some behind it with their tops showing, and the last flipped lying forward, out of sight
@@ -145,7 +158,7 @@
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
     </div>
     <div class="kinds" role="group" aria-label="What to choose from">
-      {#each [['albums', 'Albums'], ['playlists', 'Playlists']] as const as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => (kind = id)}>{name}</button>{/each}
+      {#each KINDS as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => choose(id)}>{name}</button>{/each}
     </div>
     {#if at}
       <div class="crate" onwheel={wheel}>
@@ -380,7 +393,8 @@
     background: var(--nib-glass);
   }
   .kinds button {
-    padding: 4px 14px;
+    padding: 4px 12px;
+    white-space: nowrap;
     border: 0;
     border-radius: 999px;
     background: none;

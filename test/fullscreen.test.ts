@@ -175,6 +175,22 @@ describe('the full-screen player', () => {
     expect(plays).toHaveBeenCalledWith('spotify:album:x');
   });
 
+  it('the crate shows what fits the song too, and opens again on the kind you had last', async () => {
+    const { spotify, stop: s } = setup();
+    stop = s;
+    const rec = (id: string) => ({ uri: `spotify:album:${id}`, name: id, by: 'B', imageUrl: 'https://x/' + id });
+    vi.spyOn(spotify, 'shelf').mockResolvedValue({ albums: [rec('Calm'), rec('Loud')], playlists: [] });
+    const song = spotify.nowPlaying().track!.uri;
+    spotify.store('accueil:moods', JSON.stringify({ items: { [song]: ['Intense'], 'spotify:album:Calm': ['Chill'], 'spotify:album:Loud': ['Intense'] } }));
+    openFullScreen();
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Fits this song' }));
+    expect(await screen.findByTitle('Play Loud')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Put them back' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
+    expect(screen.getByRole('button', { name: 'Fits this song' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('sinks away before it goes, and opened again meanwhile it goes at once', async () => {
     const s = setup();
     stop = s.stop;
