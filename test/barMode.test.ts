@@ -8,6 +8,7 @@ import { startFullScreen } from '../src/lib/fullscreen';
 import { lockNow, locks, setMode, startLocks, startSheet } from '../src/lib/lock.svelte';
 import { setLockAsk } from '../src/lib/settings.svelte';
 import { settings, setPlayer, loadSettings } from '../src/lib/settings.svelte';
+import { turntable } from '../src/lib/turntableSeen.svelte';
 import { startPlayerMode } from '../src/playerMode.svelte';
 import { keepInside } from '../src/spotify/keep';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -78,7 +79,7 @@ describe('the Player setting', () => {
     expect(document.querySelector('.nib-bar-record')).toBeNull();
   });
 
-  it("original Spotify: the bar shows, the record turns in its album art's place, and nibify's tools sit in it", () => {
+  it("original Spotify: the bar shows, the record turns in its album art's place, and nibify's tools sit in it", async () => {
     const { sidebar } = begin();
     setPlayer('original');
     flushSync();
@@ -86,20 +87,38 @@ describe('the Player setting', () => {
     expect(document.body.classList.contains('nib-modified')).toBe(false);
     expect(sidebar.isConnected).toBe(false); // Spotify's own right panel
     const record = document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record');
-    expect(record?.querySelector('.vinyl.on')).toBeTruthy(); // turning
+    await waitFor(() => expect(record?.querySelector('.vinyl.on')).toBeTruthy()); // turning
+    expect(document.body.classList.contains('nib-bar-up')).toBe(true);
     expect(record?.querySelector('.jacket')).toBeTruthy(); // in its sleeve, the album art in front
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('original');
   });
 
-  it('modified Spotify: the bar and the record as in original, and the body marked for the modified panel', () => {
+  it('modified Spotify: the bar, and the body marked for the modified panel', () => {
     const { sidebar } = begin();
     setPlayer('modified');
     flushSync();
     expect(document.body.classList.contains('nib-bar')).toBe(true);
     expect(document.body.classList.contains('nib-modified')).toBe(true);
     expect(sidebar.isConnected).toBe(false);
-    expect(document.querySelector('.main-nowPlayingWidget-coverArt .nib-bar-record .vinyl.on')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('nibify:settings')!).player).toBe('modified');
+  });
+
+  it("the bar's record is out only while none turns in the panel: a Canvas there, or no panel", async () => {
+    begin();
+    setPlayer('original');
+    flushSync();
+    const vinyl = () => document.querySelector('.nib-bar-record .vinyl');
+    const up = () => document.body.classList.contains('nib-bar-up');
+    await waitFor(() => expect(vinyl()).toBeTruthy());
+    turntable.there = true;
+    await waitFor(() => expect(up()).toBe(false));
+    // (it slides in before it's gone)
+    expect(vinyl()).toBeTruthy();
+    await waitFor(() => expect(vinyl()).toBeNull());
+    expect(document.querySelector('.nib-bar-record .jacket')).toBeTruthy();
+    turntable.canvas = true;
+    await waitFor(() => expect(up() && vinyl()).toBeTruthy());
+    turntable.there = turntable.canvas = false;
   });
 
   const MODES = ['nibify', 'modified', 'original'] as const;

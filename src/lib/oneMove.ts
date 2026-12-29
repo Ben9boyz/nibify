@@ -3,6 +3,8 @@
 // they stood, and a new one isn't seen yet; then all glide to their places in one move, the new ones fading in. A card
 // that grows or goes at any other time has the ones under it glide too. Transforms only: nothing is laid out for it.
 
+import { afterLayout } from './afterLayout';
+
 const HELD = 'nib-card-held';
 const GLIDE = 'nib-card-glide';
 const MOVE: KeyframeAnimationOptions = { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)', id: GLIDE };
@@ -25,6 +27,9 @@ export function oneMove(): OneMove {
   let stood = new Map<HTMLElement, number>();
   /** … and as the hold began */
   let from: Map<HTMLElement, number> | null = null;
+  /** … let go, and off to their places from there as soon as they're measured */
+  let leaving: Map<HTMLElement, number> | null = null;
+  let later: (() => void) | null = null;
 
   /** (what's laid out as a card of its own: the wrapper round Spotify's sections isn't, nibify.css) */
   const cards = () =>
@@ -37,7 +42,12 @@ export function oneMove(): OneMove {
 
   const looked = () => {
     const now = places();
-    if (!document.hidden && column?.animate) {
+    const before = leaving;
+    leaving = null;
+    if (before) {
+      for (const el of now.keys()) clear(el);
+      if (!document.hidden && column?.animate && !calm()) move(before, now);
+    } else if (!document.hidden && column?.animate) {
       if (held) {
         from ??= stood;
         for (const [el, at] of now) {
@@ -63,33 +73,35 @@ export function oneMove(): OneMove {
   // (told after the layout and before the drawing: nothing is laid out an extra time, and no jump is seen)
   const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(looked) : null;
 
+  // (let go as the words come in, in the middle of Spotify's own changes: measured after the layout, not there and then)
   const release = () => {
     if (!held) return;
     held = false;
-    const before = from;
+    leaving = from;
     from = null;
-    if (!before) return;
-    const now = places();
-    for (const el of now.keys()) clear(el);
-    if (!document.hidden && column?.animate && !calm()) move(before, now);
-    stood = now;
+    if (leaving && column) later = afterLayout(column, looked);
   };
   return {
     watch(next) {
       if (next === column) return;
       sizes?.disconnect();
+      later?.();
       cards().forEach(clear);
       column = next;
       stood = new Map();
-      from = null;
+      from = leaving = null;
       if (next) sizes?.observe(next);
     },
     hold() {
       held = true;
+      // (the next song before the last one's were off: still held where they stood)
+      from ??= leaving;
+      leaving = null;
     },
     release,
     stop() {
       sizes?.disconnect();
+      later?.();
       cards().forEach(clear);
       column = null;
     },

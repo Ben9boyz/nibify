@@ -10,6 +10,7 @@
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes; with the mouse at rest while it plays, the controls fade away.
 -->
 <script lang="ts">
+  import { afterLayout } from '../lib/afterLayout';
   import { fade } from 'svelte/transition';
   import { onDestroy, onMount } from 'svelte';
   import { clock } from '../lib/format';
@@ -59,8 +60,9 @@
   let tracklist = $state<HTMLElement>();
   const songAt = $derived(place?.index ?? -1);
   $effect(() => {
-    const row = tracklist?.children[songAt] as HTMLElement | undefined;
-    if (row) tracklist!.scrollTo?.({ top: row.offsetTop - tracklist!.clientHeight / 2 + row.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' });
+    const list = tracklist;
+    const row = list?.children[songAt] as HTMLElement | undefined;
+    if (list && row) return afterLayout(list, () => list.scrollTo?.({ top: row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' }));
   });
 
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;

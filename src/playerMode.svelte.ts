@@ -11,6 +11,7 @@ import { mount, unmount, untrack } from 'svelte';
 import { overCanvas } from './lib/overCanvas';
 import { coverColours } from './lib/coverColours';
 import { oneMove } from './lib/oneMove';
+import { turntable } from './lib/turntableSeen.svelte';
 import { hasCanvas, noteCanvas, noteWait } from './lib/canvases';
 import { holdDark } from './lib/room.svelte';
 import { lastPicture, type LastPicture } from './lib/lastPicture';
@@ -117,6 +118,7 @@ function changePlaces(shows: boolean): void {
   const from = glides ? column.getBoundingClientRect().top : 0;
   for (const a of column?.getAnimations?.() ?? []) if (a.id === 'nib-glide' || a.id === HELD) a.cancel();
   document.body.classList.toggle('nib-np-video', shows);
+  turntable.canvas = shows;
   if (!glides) return;
   const by = from - column.getBoundingClientRect().top;
   if (Math.abs(by) > 0.5) column.animate({ transform: [`translateY(${by}px)`, 'none'] }, { ...GLIDE, id: 'nib-glide' });
@@ -314,6 +316,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
     stops.forEach((stop) => stop());
     player.stop();
     body.remove('nib-np-video', 'nib-np-wait');
+    turntable.canvas = false;
   };
 }
 

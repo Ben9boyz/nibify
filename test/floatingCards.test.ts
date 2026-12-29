@@ -29,9 +29,11 @@ describe('the floating cards', () => {
     });
   }
 
-  it("the bar's sleeve and record are Spotify's own art's size, 56 px, so they sit inside the bar (the owner's ask)", () => {
-    const host = rules.find((r) => r.sel === 'body.nibify.nib-bar .nib-bar-record-host');
-    expect(host?.body).toMatch(/height:\s*56px/);
+  it("the bar's album is Spotify's own art's size, 56 px, flat in the bar; with its record out, 68 px and up over its edge (the owner's ask)", () => {
+    const host = (sel: string) => rules.find((r) => r.sel === `body.nibify.nib-bar${sel} .nib-bar-record-host`)?.body;
+    expect(host('')).toMatch(/height:\s*68px/);
+    expect(host('')).toMatch(/transform:\s*scale\(calc\(56 \/ 68\)\)/);
+    expect(host('.nib-bar-up')).toMatch(/transform:\s*translateY\(-4px\)/);
     const art = rules.find((r) => /\.main-nowPlayingWidget-coverArt/.test(r.sel) && /width:/.test(r.body));
     expect(art?.body).toMatch(/width:\s*56px/);
     expect(art?.body).toMatch(/height:\s*56px/);

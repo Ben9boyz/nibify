@@ -1970,13 +1970,17 @@ body.nibify.nib-bar [data-nib-their-time] {
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
-/* (room beside the art for the record peeking out) */
+/* (room beside the art for the record, while it's out: parts/BarRecord) */
+body.nibify.nib-bar.nib-bar-up .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
+body.nibify.nib-bar.nib-bar-up .Root__now-playing-bar [data-testid='cover-art-button'] {
+  margin-right: 44px !important;
+}
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
   position: relative;
   width: 56px !important;
   height: 56px !important;
-  margin-right: 28px !important;
+  margin-right: 0 !important;
   overflow: visible !important;
   background: none !important;
   box-shadow: none !important;
@@ -1984,16 +1988,30 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
 body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
   opacity: 0 !important;
 }
-/* Spotify's own art's size (56 px, the owner's ask: the 76 px it was stood out of the bar), the sleeve and its
-   record, whatever box it sits in */
+/* The album: flat in the bar, Spotify's own art's size (56 px); with its record out, larger and a little up over the bar's
+   edge (68 px, the owner's picture). Drawn at the larger size and made smaller, so going from one to the other is the
+   graphics card's alone. */
 body.nibify.nib-bar .nib-bar-record-host {
   position: absolute;
   left: 0;
-  top: 50%;
-  height: 56px;
+  bottom: 0;
+  height: 68px;
   aspect-ratio: 1;
-  transform: translateY(-50%);
+  transform: scale(calc(56 / 68));
+  transform-origin: 0 100%;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   pointer-events: none;
+}
+body.nibify.nib-bar.nib-bar-up .nib-bar-record-host {
+  transform: translateY(-4px);
+}
+body.nibify.nib-bar .nib-bar-record .jacket {
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify.nib-bar .nib-bar-record-host {
+    transition: none;
+  }
 }
 
 /* The library's tiles, as compact draws the 2D view's (its rules come with its 2D view, which may not have opened):

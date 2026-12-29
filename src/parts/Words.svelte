@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import { afterLayout } from '../lib/afterLayout';
   import { lineAt } from '../lib/lyrics';
   import type { Lyrics, SpotifyAdapter, Track } from '../spotify/adapter';
   import { patiently, type Patient } from '../lib/patient';
@@ -82,11 +83,14 @@
     const i = sung;
     const el = list;
     if (!lyrics) placed = null;
-    else if (el && i < 0 && placed !== el) el.scrollTop = 0;
-    if (!el || i < 0 || Date.now() < readingUntil) return;
-    const line = el.children[i] as HTMLElement | undefined;
-    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm || placed !== el ? 'auto' : 'smooth' });
-    placed = el;
+    if (!el || (i < 0 && (!lyrics || placed === el))) return;
+    return afterLayout(el, () => {
+      if (i < 0) return void (el.scrollTop = 0);
+      if (Date.now() < readingUntil) return;
+      const line = el.children[i] as HTMLElement | undefined;
+      if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm || placed !== el ? 'auto' : 'smooth' });
+      placed = el;
+    });
   });
   const reading = () => (readingUntil = Date.now() + 4000);
   const seek = (ms: number) => {

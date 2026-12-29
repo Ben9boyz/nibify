@@ -31,6 +31,9 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/** the bar's record comes out a moment after it's clear that no turntable shows */
+const recordOut = () => waitFor(() => expect(document.querySelector('.nib-bar-record .vinyl')).toBeTruthy());
+
 describe('the record pressing', () => {
   it('is shuffled with the name round the label until chosen, and a broken setting falls back to that', () => {
     expect(loadSettings()).toMatchObject({ press: 'random', labelStyle: 'ring' });
@@ -77,9 +80,10 @@ describe('the record pressing', () => {
     expect(record().getAttribute('data-label')).toBe('art');
   });
 
-  it("presses the bottom bar's record the same way", () => {
+  it("presses the bottom bar's record the same way", async () => {
     setPress('clear');
     render(BarRecord, { spotify: playing() });
+    await recordOut();
     expect(document.querySelector('.vinyl')!.getAttribute('data-press')).toBe('clear');
   });
 
@@ -125,10 +129,11 @@ describe('the record pressing', () => {
     expect(loadSettings().randomFrom).toEqual(PRESSES);
   });
 
-  it('Shuffle: the record wears one of the ticked', () => {
+  it('Shuffle: the record wears one of the ticked', async () => {
     setRandomFrom(['swirl']);
     setPress('random');
     render(BarRecord, { spotify: playing() });
+    await recordOut();
     expect(document.querySelector('.vinyl')!.getAttribute('data-press')).toBe('swirl');
   });
 
@@ -138,6 +143,7 @@ describe('the record pressing', () => {
     const spotify = createFakeSpotify();
     spotify.play([{ ...fakeTrack('One', 'spotify:album:a'), coverUrl: 'https://i.scdn.co/image/one' }], 'spotify:album:a');
     render(BarRecord, { spotify });
+    await recordOut();
     const bar = document.querySelector('.vinyl')!;
     const drew = bar.getAttribute('data-press');
     render(SettingsButton, { spotify });
@@ -160,8 +166,9 @@ describe('the record pressing', () => {
     expect(loadSettings()).toMatchObject({ press: 'random', randomFrom: PRESSES });
   });
 
-  it('glows only when asked, never without a record on', () => {
+  it('glows only when asked, never without a record on', async () => {
     render(BarRecord, { spotify: playing() });
+    await recordOut();
     expect(document.querySelector('.halo')).toBeNull();
     setRecordGlow('soft');
     flushSync();
