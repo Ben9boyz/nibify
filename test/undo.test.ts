@@ -60,6 +60,15 @@ it('stays while the mouse is on it, one at a time, and says so when it could not
   expect(await songs(s)).toEqual([old.uri]);
 });
 
+it('is out of the way while the next song is dragged, and there again after', async () => {
+  offerUndo(fake(), { uri: LIST, uris: [NEW], from: 1, text: 'Added' });
+  const box = screen.getByRole('status');
+  await fireEvent.dragStart(document.body);
+  expect(box.className).toBe('nib-undo is-aside');
+  await fireEvent.dragEnd(document.body);
+  expect(box.className).toBe('nib-undo');
+});
+
 it('the 2D view is answered while nibify runs, and says it itself when not', () => {
   const ask = () => window.dispatchEvent(new CustomEvent('nibify:added', { cancelable: true, detail: { uri: LIST, uris: [NEW], from: 1, text: '1 track added', undo: 'Annuler' } }));
   expect(ask()).toBe(true);

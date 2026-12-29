@@ -34,9 +34,14 @@ export function offerUndo(spotify: SpotifyAdapter, added: Added): void {
   box.style.bottom = `${bar && bar.height && bar.top > innerHeight / 2 ? innerHeight - bar.top + 16 : 96}px`;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // (the next song is on its way already: out of the way of where it's dropped, there again after)
+  const aside = () => box.classList.add('is-aside');
+  const there = () => box.classList.remove('is-aside');
   const gone = () => {
     clearTimeout(timer);
     window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('dragstart', aside, true);
+    for (const over of ['dragend', 'drop']) window.removeEventListener(over, there, true);
     box.remove();
     if (put === gone) put = () => {};
   };
@@ -69,6 +74,8 @@ export function offerUndo(spotify: SpotifyAdapter, added: Added): void {
   box.addEventListener('pointerenter', () => clearTimeout(timer));
   box.addEventListener('pointerleave', () => wait(button.isConnected ? 3000 : 1500));
   window.addEventListener('keydown', onKey, true);
+  window.addEventListener('dragstart', aside, true);
+  for (const over of ['dragend', 'drop']) window.addEventListener(over, there, true);
   document.body.appendChild(box);
   put = gone;
   wait();

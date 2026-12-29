@@ -477,6 +477,10 @@ body.nibify .acc-page .nib-hold.is-held::after,
   font: 600 14px/1.3 'Manrope', sans-serif;
   animation: nib-pins-in 0.16s ease-out;
 }
+.nib-undo.is-aside {
+  opacity: 0;
+  pointer-events: none;
+}
 .nib-undo span {
   overflow: hidden;
   display: -webkit-box;
