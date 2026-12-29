@@ -231,6 +231,8 @@
     lookedAt = list.scrollTop;
     const lead = Math.abs(went) < FLUNG ? 0 : Math.sign(went) * LEAD;
     const now = Math.floor((list.scrollTop / ROW + lead) / STEP) * STEP;
+    // (held near its edge, the list scrolls under a still hand)
+    if (slot !== null) aim(overY);
     if (hold) return void (hold = { from: Math.max(0, Math.min(hold.from, now - SPARE)), to: Math.min(listed.length, Math.max(hold.to, now - SPARE + FULL)) });
     seen = now;
     // (scrolled before it has settled: the spare ones are needed now)
@@ -456,13 +458,19 @@
     e.stopPropagation();
     // (whichever Spotify's own drag allows)
     e.dataTransfer.dropEffect = /^(all|move|copyMove|linkMove|uninitialized)$/.test(e.dataTransfer.effectAllowed) ? 'move' : 'copy';
-    const at = Math.max(0, Math.min(album.songs.length, Math.round((e.clientY - rows.getBoundingClientRect().top) / ROW)));
+    aim((overY = e.clientY));
+  }
+  let overY = 0;
+  function aim(y: number): void {
+    if (!held || !rows || !album) return;
+    const at = Math.max(0, Math.min(album.songs.length, Math.round((y - rows.getBoundingClientRect().top) / ROW)));
     slot = arranged(album.songs, held, at) ? at : null;
   }
   function drop(e: DragEvent): void {
     if (!moves || !held) return;
     e.preventDefault();
     e.stopPropagation();
+    aim(e.clientY);
     const [songs, at] = [held, slot];
     held = slot = null;
     if (at !== null) void moveTo(songs, at);
@@ -720,7 +728,7 @@
     {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
+        <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragenter={over} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
           <div class="th" role="row">
             <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
             {@render heading(sort?.by === 'artist' ? 'artist' : 'title', sort?.by === 'artist' ? 'Artist' : 'Title', 'title or artist')}

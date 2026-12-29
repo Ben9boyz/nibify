@@ -195,6 +195,19 @@ it('dragged down the list it goes there, a line says where, and Undo moves it ba
   await waitFor(() => expect(shown()).toEqual(['One', 'Two', 'Three', 'Four', 'Five']));
 });
 
+it('the list scrolled under a still hand: the row that comes under it takes the drop too, and the line keeps up', async () => {
+  await open();
+  const dataTransfer = { types: [], effectAllowed: 'copyMove', dropEffect: '', setData() {}, getData: () => '', setDragImage() {} };
+  await fireEvent.dragStart(row('One'), { dataTransfer });
+  const enter = Object.assign(new Event('dragenter', { bubbles: true, cancelable: true }), { dataTransfer, clientY: 2 * 56 });
+  await fireEvent(row('Three'), enter);
+  expect(enter.defaultPrevented).toBe(true);
+  expect(document.querySelector<HTMLElement>('.here')!.style.top).toBe(`${2 * 56}px`);
+  document.querySelector('.rows')!.getBoundingClientRect = () => ({ top: -112 }) as DOMRect;
+  await fireEvent.scroll(document.querySelector('.songs')!);
+  expect(document.querySelector<HTMLElement>('.here')!.style.top).toBe(`${4 * 56}px`);
+});
+
 it('let go where it was, nothing is moved', async () => {
   await open();
   const move = vi.spyOn(spotify, 'moveInPlaylist');
