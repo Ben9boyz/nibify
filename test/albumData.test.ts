@@ -40,6 +40,16 @@ it('a playlist has them in columns, sorted by them, and each can be left out', a
   await fireEvent.click(screen.getByRole('button', { name: 'Spotify plays' }));
   expect(rows()).toEqual(['Loud 4M', 'Quiet 1M', 'Unknown ']);
   await fireEvent.click(screen.getByRole('button', { name: "The playlist's own order" }));
+  // (right-clicked, the headings say which columns there are, and stay open as they're pressed)
+  await fireEvent.contextMenu(screen.getByRole('button', { name: 'Album' }));
+  await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Album' }));
+  await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Length' }));
+  expect(heads()).toEqual(['#', 'Title', 'Date added', 'Spotify plays', 'Your plays', '']);
+  expect(screen.getByRole('menuitemcheckbox', { name: 'Album' }).getAttribute('aria-checked')).toBe('false');
+  await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Album' }));
+  await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Length' }));
+  await fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  expect(screen.queryByRole('menu')).toBeNull();
   unmount();
   for (const c of ['album', 'added', 'bar', 'streams', 'plays', 'length'] as const) flipColumn('listWithout', c);
   asked.mockClear();

@@ -39,7 +39,7 @@
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
-  import { settings, type SongColumn } from '../lib/settings.svelte';
+  import { flipColumn, LIST_COLUMNS, settings, type SongColumn } from '../lib/settings.svelte';
 
   let {
     spotify,
@@ -574,8 +574,17 @@
     return { label: `New playlist “${name}”`, icon: 'plus', run: async () => void ((await intoNewPlaylist(spotify, name, songs)) && unpick()) };
   };
   /** a menu goes on the page itself (the record would cut it off), in the record's own colours */
+  let heads = $state.raw<HTMLElement | null>(null);
+  /** the headings right-clicked: which columns are there, as in Spotify */
+  function chooseColumns(e: MouseEvent): void {
+    e.preventDefault();
+    e.stopPropagation();
+    lists = null;
+    heads = (e.target as Element).closest<HTMLElement>('[role=columnheader]') ?? (e.currentTarget as HTMLElement);
+  }
+  const columns = $derived<MenuEntry[]>(LIST_COLUMNS.map(([c, label]) => ({ label, checked: has(c), stays: true, run: () => flipColumn('listWithout', c) })));
   const onPage = (node: HTMLElement) => {
-    for (let up = toList?.parentElement ?? null; up && up !== document.body; up = up.parentElement)
+    for (let up = (heads ?? toList)?.parentElement ?? null; up && up !== document.body; up = up.parentElement)
       for (const k of up.style) if (k.startsWith('--nib-') && !node.style.getPropertyValue(k)) node.style.setProperty(k, up.style.getPropertyValue(k));
     document.body.appendChild(node);
     return { destroy: () => node.remove() };
@@ -780,7 +789,8 @@
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
         <div class="songs table" use:begin class:dated class:popular role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragenter={over} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
-          <div class="th" role="row">
+          <!-- svelte-ignore a11y_interactive_supports_focus (its own buttons take the keyboard; Settings has the same choice) -->
+          <div class="th" role="row" oncontextmenu={chooseColumns}>
             <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
             {@render heading(sort?.by === 'artist' ? 'artist' : 'title', sort?.by === 'artist' ? 'Artist' : 'Title', 'title or artist')}
             {#if has('album')}{@render heading('album', 'Album', 'album', 'alb')}{/if}
@@ -810,6 +820,7 @@
               </li>
             {/each}
           </ol>
+          {#if heads}<div use:onPage><Menu title="Columns" entries={columns} anchor={heads} onclose={() => (heads = null)} /></div>{/if}
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}

@@ -6,6 +6,8 @@
     icon?: IconName;
     /** a tick before it (the device playing now) */
     checked?: boolean;
+    /** one of several to have or leave out: the menu stays open as it's pressed */
+    stays?: boolean;
     /** a separator line goes before it */
     separated?: boolean;
     run: () => void | Promise<void>;
@@ -77,7 +79,7 @@
 
   function choose(e: MenuEntry): void {
     const run = e.run;
-    close();
+    if (!e.stays) close();
     void run();
   }
 
@@ -119,7 +121,7 @@
   {#if long}<input type="text" bind:value={typed} placeholder={find} aria-label={find} autocomplete="off" spellcheck="false" />{/if}
   {#each shown as e, i (i)}
     {#if shown === entries ? e.separated : i > 0 && i === found.length}<hr />{/if}
-    <button role={e.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" class:first={i === 0 && !!name} onclick={() => choose(e)}>
+    <button role={e.checked === undefined ? 'menuitem' : e.stays ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" class:first={i === 0 && !!name} onclick={() => choose(e)}>
       {#if e.icon}<Icon name={e.icon} size={16} />{/if}<span>{e.label}</span>{#if e.checked}<i class="on" aria-hidden="true"><Icon name="check" size={14} /></i>{/if}
     </button>
   {:else}
