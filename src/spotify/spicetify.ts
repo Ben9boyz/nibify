@@ -789,6 +789,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         if (!wrong || order.length < 2) return;
         await deal(uri, order, started ? playing()?.uri : first);
         playedHow += ', mixed by nibify instead';
+        // (and still only a few: it's Spotify's shuffle that goes round them. The list is mixed without it)
+        const list = dealt?.from;
+        await wait(700);
+        for (let i = 0; i < 10 && ours() && few(); i++) await wait(100);
+        if (!ours() || dealt?.from !== list || contextOf() !== uri || !few() || !coming().length) return;
+        await this.setShuffle(false);
+        playedHow += `, still only ${new Set(coming()).size} to come: Spotify's shuffle turned off`;
       })().catch((e) => void (playedHow += `, failed: ${e?.message ?? e}`));
     },
     async playArtist(uri, from) {

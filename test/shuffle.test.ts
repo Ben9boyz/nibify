@@ -77,18 +77,20 @@ it('songs to come that follow the record are seen; mixed ones, or too few to tel
 });
 
 /** a Spotify that plays a record its own way (`next`: what it says is to come), and a list given to it as given */
-function record(next: (songs: string[]) => string[], { starts = true } = {}) {
+function record(next: (songs: string[]) => string[], { starts = true, stuck = false } = {}) {
+  let on = true;
+  let given: string[] = [];
   const songs = Array.from({ length: 10 }, (_, i) => `spotify:track:s${i}`);
   const heard = new Set<() => void>();
   const up = (uris: string[]) => ({ nextTracks: uris.map((u, i) => ({ provider: 'context', contextTrack: { uri: u, uid: `u${i}`, metadata: { title: u } } })) });
   const S: any = {
     Player: {
       data: { context: { uri: 'spotify:album:x' }, item: { uri: songs[0] } },
-      getShuffle: () => true,
+      getShuffle: () => on,
       isPlaying: () => true,
       getRepeat: () => 0,
       addEventListener: (_: string, cb: () => void) => heard.add(cb),
-      origin: { setShuffle: async () => {} },
+      origin: { setShuffle: async (v: boolean) => ((on = v), v || (S.Queue = up(given.slice(1)))) },
       playUri: vi.fn(async (uri: string, _c: unknown, o: any) => {
         if (starts) S.Player.data = { context: { uri }, item: { uri: o.skipTo.uri } };
         S.Queue = up(next(songs));
@@ -100,9 +102,9 @@ function record(next: (songs: string[]) => string[], { starts = true } = {}) {
       History: { location: { pathname: '/' }, listen: () => () => {} },
       PlayerAPI: {
         play: vi.fn(async (c: any) => {
-          const given = c.pages[0].items.map((x: any) => x.uri);
+          given = c.pages[0].items.map((x: any) => x.uri);
           S.Player.data = { context: { uri: c.uri }, item: { uri: given[0] } };
-          S.Queue = up(given.slice(1));
+          S.Queue = up(stuck && on ? [given[1]!, given[0]!, given[1]!] : given.slice(1));
         }),
       },
     },
@@ -132,6 +134,16 @@ it.each([
   expect(a.nowPlaying().contextUri).toBe('spotify:album:x');
   await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(why));
   free();
+  delete (globalThis as any).Spicetify;
+}, 10_000);
+
+it("when Spotify's shuffle goes round a few songs of nibify's own list too, it is turned off: the list is mixed already", async () => {
+  const { S, play, a } = record((s) => [s[3]!, s[1]!, s[3]!], { stuck: true });
+  await a.playShuffled('spotify:album:x');
+  await vi.waitFor(() => expect(S.Player.getShuffle()).toBe(false), 8000);
+  expect(play).toHaveBeenCalledOnce();
+  expect(new Set(a.queue().nextFrom.map((q) => q.track.uri)).size).toBe(9);
+  await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(/shuffle turned off/));
   delete (globalThis as any).Spicetify;
 }, 10_000);
 
