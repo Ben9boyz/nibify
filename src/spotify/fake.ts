@@ -247,7 +247,8 @@ export function createFakeSpotify(
         return playQueued();
       }
       const ctx = /^ctx-(\d+)$/.exec(uid);
-      if (ctx && tracks[Number(ctx[1])]) go(Number(ctx[1]));
+      // (what's queued goes: it was before it)
+      if (ctx && tracks[Number(ctx[1])]) ((queued = []), go(Number(ctx[1])));
     },
 
     playReport() {

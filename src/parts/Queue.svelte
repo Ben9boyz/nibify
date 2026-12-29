@@ -9,6 +9,7 @@
   Rows are keyed by Spotify's uid, and every change goes by uid: the same song queued twice is two rows.
 -->
 <script lang="ts">
+  import { toFront } from '../lib/queueUp';
   import { offer } from '../lib/undo';
   import type { QueueEntry, SpotifyAdapter } from '../spotify/adapter';
   import type { LiveQueue } from '../lib/queue.svelte';
@@ -39,7 +40,25 @@
       () => (said = "Spotify didn't take that. Try again."),
     );
 
-  const jump = (e: QueueEntry) => after(spotify.jumpTo(e.uid), `Playing ${e.track.name}`);
+  /** Plays it now. The queued songs before it (all of them, for one from Next from) go with it: said, with
+   *  Undo beside it, which puts them back first in the queue; the song plays on. */
+  function jump(e: QueueEntry): void {
+    const at = queued.indexOf(e);
+    const lost = at < 0 ? [...queued] : queued.slice(0, at);
+    const back = async () => {
+      const had = new Set(spotify.queue().queued.map((q) => q.uid));
+      await spotify.addToQueue(lost.map((q) => q.track.uri));
+      if (had.size) await toFront(spotify, lost.length, had);
+      queue.refresh();
+    };
+    const text = `${lost.length === 1 ? '1 queued song' : `${lost.length} queued songs`} skipped`;
+    after(
+      spotify.jumpTo(e.uid).then(() => {
+        if (lost.length) offer({ what: `skipped ${lost.length}`, text, undone: 'Back in the queue', sorry: "Couldn't put them back", back });
+      }),
+      `Playing ${e.track.name}`,
+    );
+  }
   /** Taken out, and said with Undo beside it: they go back in, a single one to where it was. */
   function takeOut(gone: QueueEntry[], text: string): void {
     if (!gone.length) return;
@@ -130,7 +149,7 @@
       {/if}
     </div>
     {#if queued.length === 0}
-      <p class="qe">Nothing queued. Use ＋ to add the song that's playing.</p>
+      <p class="qe">Nothing queued. Drag a song here, or press ＋ on one.</p>
     {:else}
       <ol aria-label="Next in queue" bind:this={list}>
         {#each queued as e, i (e.uid)}

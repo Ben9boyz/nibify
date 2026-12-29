@@ -16,7 +16,7 @@ export async function queueUp(spotify: SpotifyAdapter, uris: string[], text: str
 }
 
 /** Spotify adds at the end, and shows it a moment later. Not all of them shown (a long queue): left where they are. */
-async function toFront(spotify: SpotifyAdapter, many: number, had: Set<string>): Promise<boolean> {
+export async function toFront(spotify: SpotifyAdapter, many: number, had: Set<string>): Promise<boolean> {
   for (let i = 0; i < 15; i++) {
     const mine = spotify.queue().queued.filter((q) => !had.has(q.uid)).map((q) => q.uid);
     if (mine.length >= many) {

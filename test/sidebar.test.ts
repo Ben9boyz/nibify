@@ -185,6 +185,26 @@ describe('the Nibify sidebar', () => {
       expect(screen.getByText('Fake Album')).toBeTruthy();
     });
 
+    it('a song further on played now skips the queued ones before it: Undo puts them back first, the song plays on', async () => {
+      const spotify = await queued('Rain', 'Snow', 'Rain');
+      await fireEvent.click(document.querySelector('ol[aria-label="Next from"] .song')!);
+      await waitFor(() => expect(screen.getByText('3 queued songs skipped')).toBeTruthy());
+      expect(spotify.nowPlaying().track!.name).toBe('Noon');
+      expect(rows()).toEqual([]);
+      await spotify.addToQueue(['spotify:track:snow']);
+      await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(rows()).toEqual(['Rain', 'Snow', 'Rain', 'Snow']));
+      expect(spotify.nowPlaying().track!.name).toBe('Noon');
+    });
+
+    it('the first queued song played now skips nothing: nothing to undo', async () => {
+      const spotify = await queued('Rain', 'Snow');
+      await fireEvent.click(document.querySelector('ol[aria-label="Next in queue"] .song')!);
+      await waitFor(() => expect(spotify.nowPlaying().track!.name).toBe('Rain'));
+      expect(rows()).toEqual(['Snow']);
+      expect(screen.queryByText(/skipped/)).toBeNull();
+    });
+
     it('says how long the queued songs last, when Spotify gives the length of each', async () => {
       const spotify = createFakeSpotify({ catalog: [fakeTrack('Rain', 'spotify:album:x', 200_000), fakeTrack('Long', 'spotify:album:x', 5_200_000), fakeTrack('Snow', 'spotify:album:x', 0)] });
       render(Sidebar, { spotify, tickMs: 10 });
