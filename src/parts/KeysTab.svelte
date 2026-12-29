@@ -1,11 +1,20 @@
 <!--
-  Settings → Keys: what the keyboard does in nibify, by place. Only to read; the keys themselves are in twod/arrows.ts,
-  twod/drop.ts, parts/AlbumDrop.svelte and parts/FullScreen.svelte.
+  Settings → Shortcuts: what can be dragged where, and what the keyboard does in nibify, by place. Only to read; the
+  keys themselves are in twod/arrows.ts, twod/drop.ts, lib/undo.ts, parts/AlbumDrop.svelte and parts/FullScreen.svelte,
+  the dragging in lib/queueDrop.ts and the 2D view.
 -->
 <script lang="ts">
   const mac = /mac/i.test(navigator.platform);
   const FIND = mac ? ['⌘', 'F'] : ['Ctrl', 'F'];
+  const UNDO = mac ? ['⌘', 'Z'] : ['Ctrl', 'Z'];
+  const DRAGS: [string, string][] = [
+    ['A song onto a playlist’s cover', 'Put in that playlist'],
+    ['A song held over My playlists', 'Takes you there, to drop it'],
+    ['A cover up to the top', 'Pinned'],
+    ['A song, a cover or a pin onto the player', 'Added to the queue'],
+  ];
   const PLACES: [string, [string[], string][]][] = [
+    ['Anywhere', [[UNDO, 'Undo, while nibify offers it; again for the one before']]],
     [
       'The 2D view',
       [
@@ -37,6 +46,17 @@
   ];
 </script>
 
+<section>
+  <h4>Dragging</h4>
+  <dl>
+    {#each DRAGS as [what, does] (what)}
+      <div>
+        <dt>{what}</dt>
+        <dd class="does">{does}</dd>
+      </div>
+    {/each}
+  </dl>
+</section>
 {#each PLACES as [place, keys] (place)}
   <section>
     <h4>{place}</h4>
@@ -72,6 +92,12 @@
     display: flex;
     flex: none;
     gap: 5px;
+  }
+  .does {
+    flex: 0 1 auto;
+    font: 500 13px/1.4 'Manrope', sans-serif;
+    color: var(--nib-muted);
+    text-align: right;
   }
   kbd {
     box-sizing: border-box;

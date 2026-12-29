@@ -48,7 +48,7 @@
     ['library', 'Library', 'crate'],
     ['2d', '2D', 'house'],
     ['3d', '3D', 'cdplayer'],
-    ['keys', 'Keys', 'keyboard'],
+    ['keys', 'Shortcuts', 'keyboard'],
   ];
   const NAMES = [
     ['under', 'Under the cover'],
@@ -82,7 +82,7 @@
     library: 'Your playlists, beside the 2D and 3D views.',
     '2d': 'The covers, and what a click on one does.',
     '3d': 'The shelf, its room and its light.',
-    keys: 'What the keyboard does, and where.',
+    keys: 'What you can drag, and what the keys do.',
   };
 
   let box = $state<HTMLElement>();

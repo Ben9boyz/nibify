@@ -44,3 +44,15 @@ describe('colours come from the room', () => {
     expect(hardColours('.x { background: color-mix(in srgb, red 80%, white); white-space: nowrap; }')).toEqual(['white']);
   });
 });
+
+// A name that isn't there draws nothing wrong anyone would notice: the line is only dropped, and what's inherited shows.
+it("every --nib- name that's read is set somewhere", () => {
+  const src = join(__dirname, '../src');
+  const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.(svelte|ts|css)$/.test(f)).map((f) => ({ f, s: readFileSync(join(src, f), 'utf8') }));
+  const set = new Set(files.flatMap(({ s }) => [...s.matchAll(/(--nib-[\w-]+)['"`]?\s*[:,=\]]/g)].map((m) => m[1]!)));
+  // (`--nib-${kind}-row`, twod/look.svelte.ts)
+  for (const kind of ['playlists', 'albums']) set.add(`--nib-${kind}-row`);
+  const read = files.flatMap(({ f, s }) => [...s.matchAll(/var\(\s*(--nib-[\w-]+)\s*\)/g)].map((m) => `${m[1]} in ${f}`));
+  expect(read.length).toBeGreaterThan(100);
+  expect([...new Set(read)].filter((r) => !set.has(r.split(' ')[0]!))).toEqual([]);
+});
