@@ -478,7 +478,7 @@
         {/if}
       </div>
       {#if track}
-        <div class="desk">
+        <div class="desk nib-lens">
           <div class="pill">
             <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
             <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
@@ -491,7 +491,7 @@
 
       <div class="below">
         <div class="foot">
-          <span class="ways">
+          <span class="ways nib-lens">
             <span class="sides" role="group" aria-label="Beside the record">
               {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id} type="button" aria-label={name} aria-pressed={side === id} title={side === id ? `Hide ${name.toLowerCase()}` : name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
             </span>
@@ -576,7 +576,9 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
+    /* (first Liquid Glass's tone, nibify.css: the words and the names lie on the art itself here) */
     background:
+      linear-gradient(var(--nib-full-tone, transparent), var(--nib-full-tone, transparent)),
       linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--nib-room) 26%, transparent) 46%),
       radial-gradient(120% 100% at 40% 45%, transparent 45%, color-mix(in srgb, var(--nib-shade) 40%, transparent));
     will-change: transform;

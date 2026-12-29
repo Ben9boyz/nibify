@@ -28,7 +28,7 @@
 <span class="tools">
 <Takanaka {spotify} />
 <button
-  class="gear"
+  class="gear nib-lens"
   type="button"
   bind:this={gear}
   onclick={() => (open = !open)}

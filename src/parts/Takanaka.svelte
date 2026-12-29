@@ -97,7 +97,7 @@
 
 <svelte:window onkeydowncapture={onkeydown} />
 
-<button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka, on a loop, without ads">TAKANAKA</button>
+<button type="button" class="taka nib-lens" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka, on a loop, without ads">TAKANAKA</button>
 {#if open}
   <!-- (the wrapper stays here while the player moves into the main view, so Svelte has its own node to remove) -->
   <span class="anchor"><div class="player" role="dialog" aria-label="Takanaka" use:inMainView>

@@ -274,7 +274,7 @@ describe('the one ⚙', () => {
       await tab('Colours');
       await pick('Look', 'Album');
       await fireEvent.keyDown(within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /Album/ }), { key: 'ArrowRight' });
-      expect(saved().look).toBe('spotify');
+      expect(saved().look).toBe('glass');
     });
 
     it('settings saved before there was one choice open on the look they make', async () => {

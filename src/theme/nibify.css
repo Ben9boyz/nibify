@@ -276,6 +276,59 @@ body.nibify .Root__top-container > .nib-dance {
 .nib-dance:not([data-live]) > canvas {
   display: none;
 }
+/* Liquid Glass (Settings → Colours; src/lib/liquid.ts lays the panes): the album art behind next to unveiled, and the
+   window's parts on clear, thick glass: the art bends at its rim, a light from the upper left runs along the edge, and
+   the glass itself carries as much of the room's colour as its text needs */
+.nib-lenses {
+  position: absolute;
+  pointer-events: none;
+}
+.nib-pane {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(165deg, color-mix(in srgb, var(--nib-shine) 13%, transparent), transparent 30%, transparent 78%, color-mix(in srgb, var(--nib-shine) 6%, transparent)),
+    color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 40%), transparent);
+  backdrop-filter: blur(3px) var(--nib-pane-tone, saturate(1.4));
+}
+.nib-pane[data-bent] {
+  backdrop-filter: blur(3px) var(--lens) var(--nib-pane-tone, saturate(1.4));
+}
+:root[data-nib-look='glass'] {
+  /* fixed colour: light on glass is white, in any room */
+  --nib-shine: white;
+  --nib-full-tone: color-mix(in srgb, var(--nib-room) 42%, transparent);
+  --nib-rim:
+    inset 1.5px 1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 62%, transparent), inset -1.5px -1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 34%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--nib-shine) 12%, transparent), inset 0 0 22px color-mix(in srgb, var(--nib-shine) 9%, transparent);
+}
+.nib-pane {
+  box-shadow:
+    var(--nib-rim),
+    0 18px 50px -18px rgba(0, 0, 0, 0.55);
+}
+/* (dark glass dims what's behind it and leaves its colour, where a tint would grey it; src/lib/room.svelte.ts GLASS) */
+:root[data-nib-look='glass'][data-ground='dark'] {
+  --nib-pane-tone: brightness(0.7) saturate(1.7);
+  --nib-full-tone: color-mix(in srgb, color-mix(in srgb, var(--nib-room) 50%, var(--nib-shadow)) 46%, transparent);
+}
+/* the small glass: the top bar's buttons and search, and full screen's rows of buttons */
+:root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round, .nib-top-me),
+:root[data-nib-look='glass'] body.nibify .Root__globalNav form,
+:root[data-nib-look='glass'] body.nibify .nib-lens:not([aria-pressed='true'], [aria-expanded='true']) {
+  background: color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent) !important;
+  backdrop-filter: blur(5px) var(--nib-pane-tone, saturate(1.4));
+  box-shadow:
+    var(--nib-rim),
+    0 8px 22px -8px rgba(0, 0, 0, 0.5) !important;
+}
+:root[data-nib-look='glass'] body.nibify .Root__globalNav form {
+  border-radius: 999px;
+}
+:root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round:hover, .nib-top-me:hover, .nib-top-round.nib-top-on) {
+  background: color-mix(in srgb, var(--nib-ink) 22%, color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent)) !important;
+}
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
 /* (the headings have the new colour behind them: a stripe in what's still fading) */
 .nib-was ~ * .th {
@@ -1748,21 +1801,31 @@ body.nibify .acc-page :is(.acc-card, .acc-tile)[data-nib-asked] :is(.acc-cover, 
   transition: none;
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
-  box-shadow:
-    0 0 0 3px var(--nib-brass),
-    0 14px 30px -12px color-mix(in srgb, var(--nib-brass) 45%, transparent);
+  /* (found at a glance among covers with lines of their own: the one that glows, still) */
+  --nib-halo: 0 0 30px 7px color-mix(in srgb, var(--nib-brass) 62%, transparent);
+  box-shadow: 0 0 0 3px var(--nib-brass), var(--nib-halo);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
   /* (it stands on the outline's own glow: the room's text with a little of the accent, not the accent on itself) */
   color: color-mix(in srgb, var(--nib-brass) 22%, var(--nib-ink));
   font-weight: 700;
 }
+/* (…and on a label of the accent, where names stand under the covers: found from across a wide window, its art left clear) */
+:root:not(.nib-names-over) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
+  width: fit-content;
+  max-width: calc(100% - 10px);
+  translate: 5px 3px;
+  border-radius: 3px;
+  color: var(--nib-on-brass);
+  background: var(--nib-brass);
+  box-shadow: 0 0 0 1px var(--nib-brass), -4px 0 0 1px var(--nib-brass), 4px 0 0 1px var(--nib-brass);
+}
 /* An album or playlist you're partway through (src/lib/round.ts): a line round its cover, lit from the top's middle as
    far as you've got, with a gap between each song and the next, as full screen's bar of the record has. The playing one's is
    thicker and in the accent's full strength, in place of its plain ring */
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far] {
-  --nib-lit: color-mix(in srgb, var(--nib-brass) 85%, transparent);
-  --nib-dim: color-mix(in srgb, var(--nib-ink) 16%, transparent);
+  --nib-lit: color-mix(in srgb, var(--nib-brass) 55%, transparent);
+  --nib-dim: color-mix(in srgb, var(--nib-ink) 11%, transparent);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far]::before {
   --out: 5px;
@@ -1787,7 +1850,7 @@ body.nibify :is(.acc-page, .nib-library-view-host) .acc-card[data-nib-far] {
 }
 /* (played through: closed, and calmer) */
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far='all'] {
-  --nib-lit: color-mix(in srgb, var(--nib-brass) 55%, transparent);
+  --nib-lit: color-mix(in srgb, var(--nib-brass) 36%, transparent);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing[data-nib-far] {
   --nib-lit: var(--nib-brass);
@@ -1799,7 +1862,7 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
   border-radius: 11px;
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing[data-nib-far] :is(.acc-cover, .acc-tile-img) {
-  box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--nib-brass) 45%, transparent);
+  box-shadow: var(--nib-halo);
 }
 /* (pressed, and on its way: a long playlist is read first) */
 body.nibify :is(.acc-play, .acc-tile-play, .acc-round)[aria-busy='true'] {
@@ -3430,4 +3493,14 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor::after {
     transition: none;
   }
+}
+
+/* Liquid Glass, over the parts' own grounds above (the parts themselves clear: the pane is their ground) */
+:root[data-nib-look='glass'] body.nibify.nib-library .Root__nav-bar,
+:root[data-nib-look='glass'] body.nibify.nib-modified .Root__right-sidebar,
+:root[data-nib-look='glass'] body.nibify.nib-bar .main-nowPlayingBar-container,
+:root[data-nib-look='glass'] body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
+  background: transparent !important;
+  outline: 0;
+  box-shadow: none;
 }

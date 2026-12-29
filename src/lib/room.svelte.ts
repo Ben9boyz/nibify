@@ -16,11 +16,12 @@ import { isTalk } from './talk';
 import { lookFor } from './pictures';
 import { timed } from './lag';
 import { apart, SEEN, turnText } from './textTurn';
-import { groundFor, overCover, type CoverTone, type Ground } from './ground';
+import { composite, groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Blur } from './grade';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
+import { layGlass } from './liquid';
 import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
 import { textureOf } from './textures';
 import { themeOf, type Theme } from './themes';
@@ -69,6 +70,10 @@ const VEIL = { full: { room: 0.45, page: 0.6 }, faint: { room: 0.7, page: 0.82 }
 const DANCE_VEIL = 0.55;
 /** how much of the live picture is a stream of the cover's colours, and how much the cover itself (lib/live.ts) */
 const FLOW: Record<Blur, number> = { deep: 1, light: 0.45, clear: 0 };
+/** Liquid Glass: next to none on the room, where only the glass itself lies; its panes carry what the text needs (at least) */
+const GLASS_VEIL = { room: 0.04, pane: { dark: 0.12, light: 0.34 } };
+/** dark glass dims what's behind it this much (nibify.css --nib-pane-tone) */
+const GLASS_DIMS = 0.7;
 const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'full'];
 const tempos = new Map<string, number | null>();
 const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -497,16 +502,20 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const back = behind(look, g?.scheme ?? 'dark');
       const shows = theme?.shows ?? (roomSettings.coverGlow && back.blur ? back.shows : null);
       const moving = roomSettings.coverMoves && !theme;
-      const over = shows ? overCover(g ?? PLAIN, shows, veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
+      const glass = roomSettings.look === 'glass';
+      const dark = g?.scheme !== 'light';
+      const over = shows ? overCover(g ?? PLAIN, glass && dark ? shows.map((c) => composite('#000000', 1 - GLASS_DIMS, c)) : shows, glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
+      if (glass) set('--nib-pane-veil', percent(over?.veil ?? GLASS_VEIL.pane.light));
+      else root.style.removeProperty('--nib-pane-veil');
       if (over) {
         set('--nib-muted', over.muted);
         // (the still one under them more than it was, so they stand out from it)
-        set('--nib-veil', percent(moving ? Math.max(over.veil, veilNow().room + 0.12) : over.veil));
-        if (moving) set('--nib-dance-veil', percent(over.veil));
+        set('--nib-veil', percent(glass ? GLASS_VEIL.room : moving ? Math.max(over.veil, veilNow().room + 0.12) : over.veil));
+        if (moving && !glass) set('--nib-dance-veil', percent(over.veil));
         else root.style.removeProperty('--nib-dance-veil');
       } else root.style.removeProperty('--nib-veil');
       // (the same, moving: as much of the room's colour over it as its text needs)
-      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: over.veil, flow: FLOW[blurNow()] } : null);
+      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: glass ? GLASS_VEIL.room : over.veil, flow: FLOW[blurNow()] } : null);
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
@@ -520,6 +529,10 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       void pageKey('');
       if (first) first = false;
       else redress();
+    });
+    // Liquid Glass: the window's parts on panes of it
+    $effect(() => {
+      if (roomSettings.look === 'glass') return untrack(() => layGlass());
     });
     // what a theme is made of: paper, wood, metal
     $effect(() => {
@@ -598,6 +611,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
+    root.style.removeProperty('--nib-pane-veil');
     delete root.dataset.nibLook;
     danceOf(null);
   };

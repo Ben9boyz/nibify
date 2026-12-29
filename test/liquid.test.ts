@@ -1,0 +1,22 @@
+// Liquid Glass: the panes under the window's parts (src/lib/liquid.ts).
+import { bends, inside, layGlass } from '../src/lib/liquid';
+
+it('bends at the rim only, inward from whichever side is near', () => {
+  expect(inside(0, 50, 200, 100, 18)).toEqual({ deep: 0, nx: 1, ny: 0 });
+  expect(inside(199, 50, 200, 100, 18)).toMatchObject({ deep: 1, nx: -1 });
+  expect(inside(100, 98, 200, 100, 18)).toMatchObject({ deep: 2, ny: -1 });
+  // (round at the corner: the corner itself is outside)
+  expect(inside(0, 0, 200, 100, 18).deep).toBeLessThan(0);
+  expect(bends(0)).toBe(1);
+  expect(bends(40)).toBe(0);
+});
+
+it('a pane under each part there is, and none left once the look is another', () => {
+  document.body.className = 'nibify nib-bar';
+  document.body.innerHTML = '<div class="Root__top-container"><div class="Root__main-view"></div><div class="Root__right-sidebar"></div><aside data-testid="now-playing-bar"></aside></div>';
+  const off = layGlass();
+  expect(document.querySelectorAll('.Root__top-container > .nib-pane')).toHaveLength(3);
+  expect(document.querySelectorAll('.nib-lenses filter')).toHaveLength(3);
+  off();
+  expect(document.querySelectorAll('.nib-pane, .nib-lenses')).toHaveLength(0);
+});

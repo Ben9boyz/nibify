@@ -50,7 +50,7 @@
 <section>
   <h4>The room’s colours</h4>
   <LookCards {cover} />
-  <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => changeRoom(() => setRoomScheme(v))} hint={settings.scheme !== 'auto' ? '' : settings.look === 'album' ? 'Light covers give a light room, dark ones a dark room.' : 'As light or dark as its own colours.'} />
+  <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => changeRoom(() => setRoomScheme(v))} hint={settings.scheme !== 'auto' ? '' : settings.look === 'album' || settings.look === 'glass' ? 'Light covers give a light room, dark ones a dark room.' : 'As light or dark as its own colours.'} />
 
   {#if settings.look === 'custom'}
     <div class="custom">

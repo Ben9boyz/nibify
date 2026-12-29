@@ -161,3 +161,21 @@ it("Shuffle that Spotify does well is left to it, and the Report says what playe
   expect(play).not.toHaveBeenCalled();
   delete (globalThis as any).Spicetify;
 });
+
+it('Play leaves Shuffle as it was: Spotify turning it on with the record is put back, a press of your own is not', async () => {
+  const { S, a, songs } = record((s) => s.slice(1));
+  await a.setShuffle(false);
+  const plays = S.Player.playUri.getMockImplementation();
+  S.Player.playUri.mockImplementation(async (...args: any[]) => {
+    await plays(...args);
+    setTimeout(() => void S.Player.origin.setShuffle(true), 150);
+  });
+  await a.playAlbum('spotify:album:x', songs[0]);
+  await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(/Spotify turned shuffle on with it, put back/), 2000);
+  await vi.waitFor(() => expect(S.Player.getShuffle()).toBe(false));
+  await a.playAlbum('spotify:album:x', songs[0]);
+  document.dispatchEvent(new Event('pointerdown'));
+  await new Promise((r) => setTimeout(r, 500));
+  expect(S.Player.getShuffle()).toBe(true);
+  delete (globalThis as any).Spicetify;
+});

@@ -313,7 +313,7 @@ describe("Spotify's library, made iTunes-style", () => {
     flushSync();
     expect(shown('button.view .e-101111-text')).toBe(false);
     expect(shown('button.view .e-101111-button__icon-wrapper')).toBe(true);
-    const ground = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('.Root__nav-bar') && /background/.test(r.body));
+    const ground = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('.Root__nav-bar') && !r.sel.includes('data-nib-look') && /background/.test(r.body));
     expect(ground?.body).toMatch(/var\(--nib-card\)/);
   });
 

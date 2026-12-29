@@ -258,6 +258,26 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   };
   /** (for the Report) */
   let playedHow = '(none yet)';
+  /** how often it was asked for from here */
+  let shuffleAsked = 0;
+  /** Play starts a record with Shuffle as it was: Spotify can turn it on by itself with the record, as it was the last time
+   *  that one played. Put back as it was, unless something else was pressed since. */
+  const keepShuffle = (was: boolean, mine: number) => {
+    const asked = shuffleAsked;
+    let looks = 0;
+    // (Shuffle pressed in Spotify's own bar meanwhile is yours)
+    let yours = false;
+    document.addEventListener('pointerdown', () => (yours = true), { capture: true, once: true });
+    const look = () => {
+      if (yours || mine !== pressed || asked !== shuffleAsked) return;
+      if (safe(() => Player.getShuffle(), was) !== was) {
+        playedHow += `; Spotify turned shuffle ${was ? 'off' : 'on'} with it, put back`;
+        return void adapter.setShuffle(was).catch(() => {});
+      }
+      if (++looks < 20) setTimeout(look, 100);
+    };
+    look();
+  };
   /** what became of the last Shuffle, and the press it was: kept when a song is pressed after */
   let shuffledHow = '';
   let followed = 0;
@@ -348,6 +368,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     previous: () => Player.back(),
     seek: (ms) => Player.seek(ms),
     async setShuffle(on) {
+      shuffleAsked++;
       if (safe(() => Player.getShuffle(), !on) === on) return;
       // (Player.setShuffle gives nothing to wait for; PlayerAPI's own, which it calls, does)
       const own = Player.origin;
@@ -832,6 +853,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       };
     },
     async playAlbum(uri, fromSongUri, copy = 0) {
+      const shuffle = safe(() => Player.getShuffle(), false);
       let skipTo: { uri: string; index?: number } | undefined;
       if (fromSongUri) {
         skipTo = { uri: fromSongUri };
@@ -847,11 +869,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         const before = playing()?.uri;
         playedHow = `place ${index}${remembered ? ' (remembered)' : ''} in ${uri.split(':')[1]}`;
         await Player.playUri(uri, {}, { skipTo });
+        if (followed !== mine) keepShuffle(shuffle, mine);
         void rightSong(uri, fromSongUri, copy, index, before, () => mine === pressed).catch(() => {});
         return;
       }
-      pressed++;
+      const mine = ++pressed;
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
+      if (followed !== mine) keepShuffle(shuffle, mine);
     },
     async playShuffled(uri) {
       // (refused on Spotify's own radio: on once the list plays, below)

@@ -4,7 +4,7 @@
   The room fades over to the one picked.
 -->
 <script lang="ts">
-  import { coverColours } from '../lib/coverColours';
+  import { behind, coverColours } from '../lib/coverColours';
   import { groundFor, type Ground } from '../lib/ground';
   import { changeRoom, groundOfLook, SPOTIFY_BLACK } from '../lib/room.svelte';
   import { setLook, settings, type Look } from '../lib/settings.svelte';
@@ -16,21 +16,25 @@
 
   const CARDS = $derived<[Look, string, string][]>([
     ['album', 'Album', 'Follows the album playing'],
+    ['glass', 'Liquid Glass', 'Clear glass over the art'],
     ['spotify', 'Spotify', 'Spotify’s black and green'],
     ...THEME_NAMES.map((t) => [t, THEMES[t].name, THEMES[t].said] as [Look, string, string]),
     ...(custom ? [['custom', 'Custom', 'Choose each part yourself'] as [Look, string, string]] : []),
   ]);
   /** Album's own colours, whatever the look now: the room its cover gives */
   let album = $state.raw<Ground | null>(null);
+  /** …and its cover blurred, as that room has it */
+  let soft = $state.raw<string | null>(null);
   $effect(() => {
     const url = cover;
     let on = true;
-    if (url) void coverColours(url).then((l) => on && (album = groundFor(l?.tone ?? null)), () => {});
+    if (url) void coverColours(url).then((l) => on && ((album = groundFor(l?.tone ?? null)), (soft = behind(l, album?.scheme ?? 'dark').blur)), () => {});
     return () => (on = false);
   });
+  const ofAlbum = (l: Look) => l === 'album' || l === 'glass';
   /** the window's colours in a look */
   const inks = (g: Ground | null) => (g ? `--g:${g.ground};--s:${g.surface};--i:${g.ink};--a:${g.accent};` : '');
-  const paint = (l: Look) => inks(l === 'album' ? album : groundOfLook(l)) + (l === 'album' ? (cover ? `--b:url("${cover}")` : '') : l === 'spotify' ? `--b:linear-gradient(${SPOTIFY_BLACK},${SPOTIFY_BLACK})` : themeOf(l) ? `--b:${themeOf(l)!.backdrop}` : '');
+  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : l === 'spotify' ? `--b:linear-gradient(${SPOTIFY_BLACK},${SPOTIFY_BLACK})` : themeOf(l) ? `--b:${themeOf(l)!.backdrop}` : '');
 
   /** each theme's texture, drawn one at a time after the cards are there */
   let textures = $state<Partial<Record<Look, string>>>({});
@@ -64,7 +68,7 @@
 <div class="cards" role="radiogroup" aria-label="Look" bind:this={cards}>
   {#each CARDS as [l, name, said] (l)}
     <button type="button" role="radio" class="card" aria-checked={settings.look === l} tabindex={stop === l ? 0 : -1} onclick={() => pick(l)} {onkeydown}>
-      <span class="swatch" class:wheel={l === 'custom'} style="{paint(l)};--t:{textures[l] ?? 'none'}" aria-hidden="true">
+      <span class="swatch" class:wheel={l === 'custom'} class:clear={l === 'glass'} class:soft={l === 'album'} style="{paint(l)};--t:{textures[l] ?? 'none'}" aria-hidden="true">
         {#if l !== 'custom'}
           <span class="list"><i></i><i></i><i></i><i></i></span>
           <span class="covers"><i></i><i></i><i></i></span>
@@ -142,6 +146,32 @@
       var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat,
       var(--g);
     box-shadow: inset 0 0 0 1px var(--nib-line);
+  }
+  /* (Album's cover blurred, as the room has it; Liquid Glass's as it is, under panes with a lit rim) */
+  .swatch.soft {
+    background: var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat, var(--g);
+  }
+  .swatch > span {
+    position: relative;
+  }
+  .swatch.clear {
+    background:
+      linear-gradient(color-mix(in srgb, var(--g) 8%, transparent), color-mix(in srgb, var(--g) 8%, transparent)),
+      var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat,
+      var(--g);
+  }
+  .swatch.clear > span {
+    padding: 8px 6px;
+    border-radius: 7px;
+    background: color-mix(in srgb, var(--g) 34%, transparent);
+    backdrop-filter: blur(2px) saturate(1.5);
+    box-shadow:
+      inset 1px 1px 0 rgba(255, 255, 255, 0.55),
+      inset -1px -1px 0 rgba(255, 255, 255, 0.22),
+      0 4px 10px rgba(0, 0, 0, 0.3);
+  }
+  .swatch.clear > .bar {
+    padding: 0 8px;
   }
   .swatch.wheel {
     background: conic-gradient(from 30deg, var(--nib-brass), var(--nib-amb), var(--nib-glass2), var(--nib-brass));
