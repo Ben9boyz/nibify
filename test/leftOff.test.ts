@@ -1,7 +1,7 @@
 // Where you left off in an album or a playlist (src/lib/leftOff.ts), and the drop-down's Continue.
 import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { farIn, goOn, leftOff, onPlaces, startLeftOff } from '../src/lib/leftOff';
+import { cutsIn, farIn, goOn, leftOff, onPlaces, startLeftOff } from '../src/lib/leftOff';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import { createFakeSpotify, fakeTrack, type FakeSpotify } from '../src/spotify/fake';
 
@@ -150,6 +150,8 @@ it('how far through the whole record, all of it once it is played to its end, an
   listen(75_000);
   // (the first song's 200 s and 100 s of the second, of 600 s)
   expect(farIn(SUN)).toBeCloseTo(0.5, 1);
+  expect(cutsIn(SUN).length).toBeGreaterThan(0);
+  expect(cutsIn(SUN).every((c) => c > 0 && c < 1)).toBe(true);
   const heard = vi.fn();
   const off = onPlaces(heard);
   spotify.next();

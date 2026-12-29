@@ -24,7 +24,7 @@ import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
 import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
-import { farIn, onPlaces, startLeftOff } from './lib/leftOff';
+import { cutsIn, farIn, onPlaces, startLeftOff } from './lib/leftOff';
 import { playRecord } from './lib/playRecord';
 import { startVinylSound } from './lib/vinylSound';
 import { startHeard } from './lib/heard.svelte';
@@ -107,7 +107,7 @@ whenReady(() => {
     on: () => !spotify.nowPlaying().paused,
     pause: () => spotify.togglePlay(),
     play: (uri) => playRecord(spotify, uri),
-    far: farIn,
+    far: farIn, cuts: cutsIn,
     rev: () => places,
   });
   onPlaces(() => (places++, cards.refresh()));

@@ -1679,7 +1679,8 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
   font-weight: 700;
 }
 /* An album or playlist you're partway through (src/lib/leftOff.ts): a fine line round its cover, filled from the top's
-   middle as far as you've got, all the way round once it's been played through. Quieter than the playing one's, and it
+   middle as far as you've got, all the way round once it's been played through, with a gap between each song and the next, as
+   full screen's bar of the record has. Quieter than the playing one's, and it
    gives way to that */
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far]:not(.nib-playing)::before {
   --line: color-mix(in srgb, var(--nib-brass) 78%, transparent);
@@ -1695,8 +1696,8 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[dat
   border-radius: 10px;
   pointer-events: none;
   background: conic-gradient(var(--line) var(--nib-far), color-mix(in srgb, var(--nib-ink) 13%, transparent) 0);
-  -webkit-mask: linear-gradient(var(--nib-ink) 0 0) content-box exclude, linear-gradient(var(--nib-ink) 0 0);
-  mask: linear-gradient(var(--nib-ink) 0 0) content-box exclude, linear-gradient(var(--nib-ink) 0 0);
+  -webkit-mask: var(--nib-cuts, linear-gradient(currentColor 0 0)) intersect, linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
+  mask: var(--nib-cuts, linear-gradient(currentColor 0 0)) intersect, linear-gradient(currentColor 0 0) content-box exclude, linear-gradient(currentColor 0 0);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) .acc-card[data-nib-far]:not(.nib-playing)::before {
   top: 5px;

@@ -29,7 +29,7 @@
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
-  import { clearPlace, goOn, leftOff, onPlaces } from '../lib/leftOff';
+  import { goOn, leftOff, onPlaces } from '../lib/leftOff';
   import { playRecord } from '../lib/playRecord';
   import { say, tryTo } from '../lib/say';
   import { every } from '../lib/beat';
@@ -753,14 +753,8 @@
   const begins = () => {
     void playRecord(spotify, uri, player.refresh);
   };
-  /** the line under the buttons: paused in this one, its song goes on; else where you left off in it */
-  const stopped = $derived(
-    playsThis && !going && player.now.track
-      ? { name: player.now.track.name, ms: player.now.positionMs, on: toggle }
-      : left
-        ? { name: order[left.index]!.name, ms: left.ms, on: goBack }
-        : null,
-  );
+  /** that button: paused in this one, its song goes on; else where you left off in it */
+  const resumes = $derived(playsThis && !going && player.now.track ? player.now.track.name : null);
   /** the song it stands at, marked in the list */
   const stoppedAt = $derived(left ? order[left.index] : null);
 </script>
@@ -826,17 +820,13 @@
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
       {#if !single}<button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>{/if}
+      {#if resumes}<button class="ghost" type="button" onclick={toggle} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
+      {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} bind:this={field} title="Find a song (Ctrl+F or ⌘F)" onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
     </div>
-    {#if stopped}
-      <p class="stopped">
-        <button type="button" onclick={stopped.on} aria-label="Continue: {stopped.name}" title="Go on from {clock(stopped.ms)}"><i></i>Continue: <b>{short(stopped.name, 34)}</b> <span>{clock(stopped.ms)}</span></button>
-        {#if left}<button class="off" type="button" onclick={() => clearPlace(uri)} aria-label="Clear progress" title="Clear progress"><Icon name="x" size={13} /></button>{/if}
-      </p>
-    {/if}
   </header>
   <div class="body">
     {#if empty}
@@ -1175,55 +1165,12 @@
     outline: 2px solid var(--nib-brass);
     outline-offset: 2px;
   }
-  /* where you stopped: a quiet line, not one more button beside Play */
-  .stopped {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    margin: 10px 0 0 -8px;
-    min-width: 0;
-  }
-  .stopped button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    min-height: 28px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: 999px;
-    background: none;
-    color: var(--nib-muted);
-    font: 500 13px 'Manrope', sans-serif;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .stopped button:hover {
-    background: var(--nib-glass);
-    color: var(--nib-ink);
-  }
-  .stopped b {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-weight: 600;
-    color: var(--nib-ink);
-  }
-  .stopped span {
-    font-variant-numeric: tabular-nums;
-  }
-  .stopped i,
   .goon i {
     flex: none;
     width: 8px;
     height: 10px;
     background: var(--nib-brass);
     clip-path: polygon(0 0, 100% 50%, 0 100%);
-  }
-  .stopped .off {
-    width: 28px;
-    padding: 0;
-    justify-content: center;
-    opacity: 0.7;
   }
   .pri {
     background: var(--nib-brass);

@@ -32,6 +32,23 @@ export function roundSquare(far: number): number {
   return Math.round((side / 4 + Math.atan(along - side * 2) / (2 * Math.PI)) * 10000) / 10000;
 }
 
+/** how wide the gap between two songs is, of the whole way round */
+const GAP = 0.0075;
+/** The outline's gaps, one where each song begins (`cuts`, 0–1) and one at the top, as a CSS picture to mask it with. */
+export function gapsRound(cuts: readonly number[]): string {
+  const [on, off] = ['currentColor', 'transparent'];
+  const at = (far: number) => `${roundSquare(far)}turn`;
+  const stops = [`${off} ${at(GAP / 2)}`];
+  let from = GAP / 2;
+  for (const c of [...cuts, 1]) {
+    // (a song too short to be seen between its gaps)
+    if (c - GAP / 2 <= from) continue;
+    stops.push(`${on} ${at(from)} ${at(c - GAP / 2)}`, `${off} ${at(c - GAP / 2)} ${at(Math.min(1, c + GAP / 2))}`);
+    from = c + GAP / 2;
+  }
+  return `conic-gradient(${stops.join(', ')})`;
+}
+
 export interface DressedCards {
   (): void;
   /** Marks the playing card again (after a song change). */
@@ -41,14 +58,15 @@ export interface DressedCards {
 /** Dresses every card on the page, now and as React adds more. `playing`: the uris that count as playing (the
  *  song's album, and what it plays from). `on`: is it going (not paused); then its ▶ is a ⏸, and pressing it is `pause`.
  *  `play`: ▶ on an album or playlist (without it, the 2D view's own). `far`: how far through it you are, for the outline
- *  round its cover; `rev` changes when that does.
+ *  round its cover, `cuts` where its songs begin, for the gaps in it; `rev` changes when that does.
  *  Calling the result stops it. */
-export function dressCards({ playing, on = () => false, pause = () => {}, play, far = () => null, rev = () => 0 }: {
+export function dressCards({ playing, on = () => false, pause = () => {}, play, far = () => null, cuts = () => [], rev = () => 0 }: {
   playing: () => (string | null | undefined)[];
   on?: () => boolean;
   pause?: () => void;
   play?: (uri: string) => Promise<void> | void;
   far?: (uri: string) => number | null;
+  cuts?: (uri: string) => readonly number[];
   rev?: () => number;
 }): DressedCards {
   /** ▶ or ⏸ (nibify.css draws it), and what it's called to a screen reader: its own words back again after */
@@ -74,10 +92,13 @@ export function dressCards({ playing, on = () => false, pause = () => {}, play, 
       card.classList.toggle('nib-playing', now.has(uri));
       const got = far(uri);
       if (got === null) {
-        if (card.dataset.nibFar) delete card.dataset.nibFar, card.style.removeProperty('--nib-far');
+        if (card.dataset.nibFar) delete card.dataset.nibFar, card.style.removeProperty('--nib-far'), card.style.removeProperty('--nib-cuts');
       } else {
         const turn = `${roundSquare(got)}turn`;
         if (card.style.getPropertyValue('--nib-far') !== turn) card.style.setProperty('--nib-far', turn);
+        const songs = cuts(uri);
+        const gaps = songs.length ? gapsRound(songs) : '';
+        if (card.style.getPropertyValue('--nib-cuts') !== gaps) card.style.setProperty('--nib-cuts', gaps);
         card.dataset.nibFar = got === 1 ? 'all' : 'some';
       }
     }

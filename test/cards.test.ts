@@ -1,6 +1,6 @@
 // #8: the 2D view's album cards lie tilted like records on a table; the playing one straightens, lifts and wears
 // the room's accent.
-import { dressCards, roundSquare, tiltFor } from '../src/twod/cards';
+import { dressCards, roundSquare, gapsRound, tiltFor } from '../src/twod/cards';
 
 const settle = () => new Promise((r) => setTimeout(r, 40));
 
@@ -92,6 +92,13 @@ describe('the cards', () => {
 });
 
 describe('▶ on a cover, and how far you are', () => {
+  it('has a gap where each song begins, and none for one too short to be seen', () => {
+    const gaps = (cuts: number[]) => gapsRound(cuts).match(/transparent/g)!.length;
+    expect(gaps([])).toBe(2); // (either side of the top)
+    expect(gaps([0.25, 0.5])).toBe(4);
+    expect(gaps([0.25, 0.2505, 0.5])).toBe(4);
+  });
+
   it('▶ on an album or playlist is nibify’s own Play, not the page’s, which goes on where Spotify was', async () => {
     grid('spotify:album:one', 'spotify:artist:two');
     const theirs = vi.fn();
