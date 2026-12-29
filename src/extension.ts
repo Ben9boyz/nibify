@@ -42,6 +42,7 @@ import Sidebar from './parts/Sidebar.svelte';
 import { startPlayerMode } from './playerMode.svelte';
 import { startDrawnSlowly } from './lib/drawnSlowly';
 import { startLibrary } from './library.svelte';
+import { startSetup } from './lib/setup.svelte';
 import { startSettingsButton } from './settingsButton';
 import { startPodcasts } from './podcasts';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
@@ -165,6 +166,8 @@ whenReady(() => {
   });
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   part('settings button', () => startSettingsButton(spotify));
+  // what can be changed, step by step, the first time it starts
+  part('setup', () => startSetup(spotify));
   part('podcasts button', () => startPodcasts(spotify));
   if (failed.length) toast(`nibify: couldn't start ${failed.join(', ')}. The rest works. Tell Claude.`);
 });

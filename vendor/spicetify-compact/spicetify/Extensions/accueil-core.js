@@ -278,12 +278,8 @@ function accueilSetting(key, fallback) {
     const missing = missingOf(FEATURES);
     window.AccueilCore.missing = missing;
     window.dispatchEvent(new Event("accueil:health"));
-    if (!missing.length) return;
-    console.warn("[accueil] fonctions touchées par un changement d'API Spotify :", missing.join(", "));
-    const key = `${P().version || "?"}|${missing.join(",")}`;
-    if (Spicetify.LocalStorage.get("accueil:health") === key) return;
-    Spicetify.LocalStorage.set("accueil:health", key);
-    Spicetify.showNotification?.(accueilT("Thème Compact : Spotify a changé des API internes ({list})", { list: missing.join(", ") }), true);
+    // nibify: said in the console and in nibify's Report, not in a notice
+    if (missing.length) console.warn("[accueil] fonctions touchées par un changement d'API Spotify :", missing.join(", "));
   }, 10000);
 
   // ---------- 6. écouter plus tard, discographie ----------
@@ -810,41 +806,8 @@ function accueilSetting(key, fallback) {
       .catch(warn("épingles"));
   }
 
-  // ---------- 9. avis de mise à jour ----------
-  // Ne lit que version.json (rien n'est téléchargé ni exécuté) ; l'accueil affiche un bandeau si la
-  // version publiée est plus récente. Lu au démarrage puis toutes les 6 h tant que Spotify reste
-  // ouvert ; la dernière réponse (accueil:update) ne sert que de secours : affichée dès le démarrage,
-  // en attendant GitHub, et gardée s'il ne répond pas. (Avant 1.4.1, gardée 24 h sans relire : une
-  // version publiée entre-temps restait invisible jusqu'au lendemain.)
-  const VERSION_URL = "https://raw.githubusercontent.com/Simon-Gaspar/spicetify-compact/main/version.json";
-  const newer = (a, b) => {
-    const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
-    for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0); }
-    return false;
-  };
-  const publishUpdate = (latest) => {
-    window.AccueilCore.update = { current: ACCUEIL_VERSION, latest, available: !!latest?.version && newer(latest.version, ACCUEIL_VERSION) };
-    window.dispatchEvent(new Event("accueil:update"));
-  };
-  const UPDATE_EVERY = 6 * 3600 * 1000;
-  // Réglage « Avis de mise à jour » désactivé : rien n'est lu (relu à chaque passage).
-  const checkUpdate = async () => {
-    if (!accueilSetting("updateCheck", true)) return;
-    try {
-      const r = await fetch(VERSION_URL, { cache: "no-store" });
-      if (!r.ok) return;
-      const latest = await r.json();
-      Spicetify.LocalStorage.set("accueil:update", JSON.stringify({ at: Date.now(), latest }));
-      publishUpdate(latest);
-    } catch (e) { warn("mise à jour")(e); }
-  };
-  if (accueilSetting("updateCheck", true)) {
-    let cached = null;
-    try { cached = JSON.parse(Spicetify.LocalStorage.get("accueil:update") || "null"); } catch {}
-    if (cached?.latest) publishUpdate(cached.latest);
-  }
-  checkUpdate();
-  setInterval(checkUpdate, UPDATE_EVERY);
+  // nibify: 9, the check for a newer compact, is taken out (it asked GitHub every six hours, and updating from there would
+  // put compact back over nibify)
 
   // ---------- 10. statistiques d'écoute ----------
   // Une écoute = un passage sur un titre ou un épisode, avec le temps réellement écouté (pauses

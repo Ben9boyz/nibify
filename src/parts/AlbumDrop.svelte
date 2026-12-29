@@ -887,6 +887,7 @@
     padding: 30px 32px 26px 30px;
     border-radius: 20px;
     background:
+      var(--nib-texture, none),
       var(--wall),
       var(--nib-page-cover, none) center / cover no-repeat,
       var(--nib-panel);

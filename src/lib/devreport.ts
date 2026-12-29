@@ -219,6 +219,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last song pressed: ${spotify.playedReport().pressed}`,
     `last playlist read: ${spotify.playedReport().read}`,
     `last play counts: ${spotify.playedReport().streams}`,
+    // (compact's own check of Spotify, ten seconds after it starts: its banner is taken out)
+    `the 2D view misses in Spotify: ${(window as { AccueilCore?: { missing?: string[] } }).AccueilCore?.missing?.join(', ') || 'nothing'}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     // (a record's own colours, taken out: its cover has to be readable, not only shown)

@@ -22,7 +22,7 @@ export interface Choice<K extends string> {
 
 const TWOD_KEY = 'accueil:settings';
 /** compact's SETTINGS_DEFAULTS (index.js) */
-export const TWOD_DEFAULTS = { splitPlaylists: false, showPlays: true, showSidebar: false, seasons: true, updateCheck: true, recordPlays: true, chipAxis: 'styles' };
+export const TWOD_DEFAULTS = { splitPlaylists: false, showPlays: true, showSidebar: false, seasons: true, recordPlays: true, chipAxis: 'styles' };
 export type TwoD = typeof TWOD_DEFAULTS & Record<string, unknown>;
 type TwoDSwitch = 'splitPlaylists' | 'showPlays' | 'recordPlays' | 'seasons';
 

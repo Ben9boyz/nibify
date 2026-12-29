@@ -4,6 +4,7 @@
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 
+import { THEME_NAMES, themeOf, type Theme } from './themes';
 export type CoverStrength = 'full' | 'faint';
 /** the room's colour: the playing album's, nibify's own (lit by the clock), Spotify's, or one you pick */
 export type Background = 'album' | 'nibify' | 'spotify' | 'custom';
@@ -11,7 +12,7 @@ export type Background = 'album' | 'nibify' | 'spotify' | 'custom';
 export type Accent = 'album' | 'spotify' | 'custom';
 export type RoomScheme = 'auto' | 'light' | 'dark';
 /** the look as one choice: everything from the album, Spotify's own, or each part set by hand ('custom') */
-export type Look = 'album' | 'spotify' | 'custom';
+export type Look = 'album' | 'spotify' | Theme | 'custom';
 const HEX = /^#[0-9a-f]{6}$/i;
 const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' && HEX.test(v) ? v.toLowerCase() : fallback);
 /** the player (#13): nibify's sidebar; Spotify's own Now Playing panel made nibify's ('modified'); or Spotify's own,
@@ -23,6 +24,12 @@ const playerOf = (v: unknown): PlayerPlace => (v === 'bar' ? 'original' : v === 
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
+export const ALBUM_OPENS: readonly (readonly [AlbumOpens, string])[] = [['drop', 'Drop-down'], ['pull', 'Spotify’s page'], ['sleeve', 'Nibify’s sleeve']];
+export const ALBUM_OPENS_SAID: Record<AlbumOpens, string> = {
+  drop: 'Its songs open under its row.',
+  pull: 'Spotify’s own page fills the view.',
+  sleeve: 'The cover turns over to its songs and fills the view.',
+};
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
 /** the record's pressing (nibify-old's Vinyl `press`): coloured by the playing record, except black */
@@ -144,11 +151,15 @@ const perRowOf = (n: unknown): number => {
   return !Number.isFinite(v) || v <= 0 ? 0 : Math.max(PER_ROW.min, Math.min(PER_ROW.max, v));
 };
 
-/** what each of the two ready-made looks sets */
+/** what each of the ready-made looks sets */
 export const LOOKS = {
   album: { background: 'album', accent: 'album', scheme: 'auto', coverGlow: true, coverStrength: 'full' },
   spotify: { background: 'spotify', accent: 'spotify', scheme: 'dark', coverGlow: false, coverStrength: 'full' },
 } as const;
+const setBy = (look: Exclude<Look, 'custom'>): Partial<Settings> => {
+  const t = themeOf(look);
+  return t ? { background: 'custom', backgroundColour: t.ground, accent: 'custom', accentColour: t.accent, scheme: t.scheme, coverGlow: false, coverStrength: 'full' } : LOOKS[look as keyof typeof LOOKS];
+};
 
 export function loadSettings(): Settings {
   let saved: Partial<Settings> = {};
@@ -167,7 +178,7 @@ export function loadSettings(): Settings {
   const now = { background, accent, scheme, coverGlow, coverStrength } as const;
   // (saved before there was one choice: whichever look the parts make, else custom)
   const look: Look =
-    (['album', 'spotify', 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
+    (['album', 'spotify', ...THEME_NAMES, 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
   return {
     look,
     background,
@@ -213,6 +224,8 @@ export function loadSettings(): Settings {
     sleeveOver: saved.sleeveOver !== false,
     canvasVideo: saved.canvasVideo !== false,
     panelTurntable: saved.panelTurntable !== false,
+    // (a theme is as it is now, whatever it was when it was picked)
+    ...(themeOf(look) ? setBy(look as Exclude<Look, 'custom'>) : {}),
   };
 }
 
@@ -226,10 +239,10 @@ function save(): void {
   }
 }
 
-/** Album or Spotify set every part of the look; Custom keeps the parts as they are, to be set one by one. */
+/** A ready-made look sets every part of it; Custom keeps the parts as they are, to be set one by one. */
 export function setLook(look: Look): void {
   settings.look = look;
-  if (look !== 'custom') Object.assign(settings, LOOKS[look]);
+  if (look !== 'custom') Object.assign(settings, setBy(look));
   save();
 }
 

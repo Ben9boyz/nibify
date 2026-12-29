@@ -93,7 +93,7 @@ describe('the one ⚙', () => {
     await tab('Player');
     expect(headings()).toEqual(['The player', 'The panel on the right', 'How you listen']);
     await tab('Help');
-    expect(headings()).toEqual(['If something’s wrong', 'Shortcuts']);
+    expect(headings()).toEqual(['If something’s wrong', 'Start over', 'Shortcuts']);
   });
 
   /** the heading a setting (found by its name) sits under, on the tab open */

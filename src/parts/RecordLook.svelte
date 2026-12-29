@@ -35,7 +35,7 @@
   import Vinyl from './Vinyl.svelte';
 
   /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
-  let { cover = null, previewed = false }: { cover?: string | null; /** the turntable is shown above, with the record's own pressing (TurntablePreview) */ previewed?: boolean } = $props();
+  let { cover = null, previewed = false, brief = false }: { cover?: string | null; /** the turntable is shown above, with the record's own pressing (TurntablePreview) */ previewed?: boolean; /** just the main choices (Setup.svelte) */ brief?: boolean } = $props();
 
   const WITH_RANDOM = [...PRESSINGS, ['random', 'Shuffle']] as const;
   const LABEL_STYLES = [
@@ -92,54 +92,65 @@
 
 {#snippet disc(v: Press)}<span class="disc" aria-hidden="true"><Vinyl image={cover} press={v} labelStyle={settings.labelStyle} glow={false} /></span>{/snippet}
 
-<section>
-  <h4>The record</h4>
-  <Chips label="Pressing" options={WITH_RANDOM} value={settings.press} onpick={(v: Press | 'random') => setPress(v)} hint={settings.press === 'random' ? 'Each album gets its own pressing, and keeps it.' : 'In the album’s colours, except Black. No two albums’ records are alike.'}>
-    {#snippet before(v: Press | 'random')}
-      {#if v === 'random'}
-        <span class="disc dice" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M3 17h3.2c1.6 0 3-.8 3.9-2.1l3.8-5.8C14.8 7.8 16.2 7 17.8 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5" /></svg></span>
-      {:else}{@render disc(v)}{/if}
-    {/snippet}
-  </Chips>
-  {#if settings.press === 'random'}
-    {#if cover && !previewed}<ThisRecord {cover} options={PRESSINGS} {disc} />{/if}
-    <RandomFrom options={PRESSINGS} {disc} />
-  {/if}
-  <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} />
-</section>
+{#snippet theRecord()}
+  <section>
+    <h4>The record</h4>
+    <Chips label="Pressing" options={WITH_RANDOM} value={settings.press} onpick={(v: Press | 'random') => setPress(v)} hint={settings.press === 'random' ? 'Each album gets its own pressing, and keeps it.' : 'In the album’s colours, except Black. No two albums’ records are alike.'}>
+      {#snippet before(v: Press | 'random')}
+        {#if v === 'random'}
+          <span class="disc dice" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M3 17h3.2c1.6 0 3-.8 3.9-2.1l3.8-5.8C14.8 7.8 16.2 7 17.8 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5" /></svg></span>
+        {:else}{@render disc(v)}{/if}
+      {/snippet}
+    </Chips>
+    {#if settings.press === 'random' && !brief}
+      {#if cover && !previewed}<ThisRecord {cover} options={PRESSINGS} {disc} />{/if}
+      <RandomFrom options={PRESSINGS} {disc} />
+    {/if}
+    {#if !brief}<Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} />{/if}
+  </section>
+{/snippet}
+{#snippet theSound()}
+  <section>
+    <h4>The sound</h4>
+    <Chips label="Vinyl sound" options={SOUNDS} value={settings.vinylSound} onpick={(v: VinylSound) => setVinylSound(v)} hint={settings.vinylSound === 'off' ? 'Crackle and hiss over the music, as from a record.' : 'As loud as Spotify is. The music itself isn’t changed.'} />
+  </section>
+{/snippet}
+{#snippet theTurntable()}
+  <section>
+    <h4>The turntable</h4>
+    <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveOver ? 'front' as const : 'back' as const} onpick={(v) => setSleeveOver(v === 'front')} />
+    <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)}>
+      {#snippet before(v: Arm)}
+        <svg class="arm" data-arm={v} viewBox="0 0 58 40" aria-hidden="true">
+          <path d={TUBE} class="edge" /><path d={TUBE} class="tube" /><path d={TUBE} class="light" />
+          <circle cx="47" cy="12" r="7" class="edge" /><circle cx="47" cy="12" r="4.4" class="cap" />
+          <path d="M11 30.4 L6 33.4" class="head" />
+        </svg>
+      {/snippet}
+    </Chips>
+    <Chips label="Arm shape" options={SHAPES} value={settings.armShape} onpick={(v: ArmShape) => setArmShape(v)} />
+    <Chips label="Base" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)}>
+      {#snippet before(v: Deck)}
+        <span class="base" aria-hidden="true">{#if v !== 'none'}<Plinth deck={v} small />{/if}<span class="platter"></span></span>
+      {/snippet}
+    </Chips>
+  </section>
+{/snippet}
 
-<section>
-  <h4>The sound</h4>
-  <Chips label="Vinyl sound" options={SOUNDS} value={settings.vinylSound} onpick={(v: VinylSound) => setVinylSound(v)} hint={settings.vinylSound === 'off' ? 'Crackle and hiss over the music, as from a record.' : 'As loud as Spotify is. The music itself isn’t changed.'} />
-</section>
-
-<section>
-  <h4>The turntable</h4>
-  <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveOver ? 'front' as const : 'back' as const} onpick={(v) => setSleeveOver(v === 'front')} />
-  <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)}>
-    {#snippet before(v: Arm)}
-      <svg class="arm" data-arm={v} viewBox="0 0 58 40" aria-hidden="true">
-        <path d={TUBE} class="edge" /><path d={TUBE} class="tube" /><path d={TUBE} class="light" />
-        <circle cx="47" cy="12" r="7" class="edge" /><circle cx="47" cy="12" r="4.4" class="cap" />
-        <path d="M11 30.4 L6 33.4" class="head" />
-      </svg>
-    {/snippet}
-  </Chips>
-  <Chips label="Arm shape" options={SHAPES} value={settings.armShape} onpick={(v: ArmShape) => setArmShape(v)} />
-  <Chips label="Base" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)}>
-    {#snippet before(v: Deck)}
-      <span class="base" aria-hidden="true">{#if v !== 'none'}<Plinth deck={v} small />{/if}<span class="platter"></span></span>
-    {/snippet}
-  </Chips>
-</section>
-
-<section class="bare">
-  <More label="More">
-    <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
-    <Chips label="Singles" options={SINGLES} value={settings.singles45 ? '45' as const : 'lp' as const} onpick={(v) => setSingles45(v === '45')} hint="A record of up to three songs." />
-    <Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
-  </More>
-</section>
+<!-- (the setup starts with the turntable itself, and leaves the finer choices to Settings) -->
+{#if brief}{@render theTurntable()}{/if}
+{@render theRecord()}
+{@render theSound()}
+{#if !brief}
+  {@render theTurntable()}
+  <section class="bare">
+    <More label="More">
+      <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
+      <Chips label="Singles" options={SINGLES} value={settings.singles45 ? '45' as const : 'lp' as const} onpick={(v) => setSingles45(v === '45')} hint="A record of up to three songs." />
+      <Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
+    </More>
+  </section>
+{/if}
 
 <style>
   .disc {

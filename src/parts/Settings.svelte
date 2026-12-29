@@ -29,7 +29,7 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import KeysTab from './KeysTab.svelte';
@@ -38,6 +38,7 @@
   import PlayerTab from './PlayerTab.svelte';
   import RecordLook from './RecordLook.svelte';
   import RoomTab from './RoomTab.svelte';
+  import SettingCards from './SettingCards.svelte';
   import TurntablePreview from './TurntablePreview.svelte';
   import Switch from './Switch.svelte';
   import Ticks from './Ticks.svelte';
@@ -61,16 +62,6 @@
     ['under', 'Under the cover'],
     ['hover', 'On hover'],
   ] as const;
-  const OPENS = [
-    ['drop', 'Drop-down'],
-    ['pull', 'Spotify’s page'],
-    ['sleeve', 'Nibify’s sleeve'],
-  ] as const;
-  const OPENS_SAID: Record<AlbumOpens, string> = {
-    drop: 'Its songs open under its row.',
-    pull: 'Spotify’s own page fills the view.',
-    sleeve: 'The cover turns over to its songs and fills the view.',
-  };
   // (asked when the panel has opened: the first time takes a moment)
   let slowly = $state(false);
   $effect(() => {
@@ -173,9 +164,9 @@
   {/snippet}
   <div class="body" role="tabpanel" id="nib-sidepanel" aria-labelledby="nib-side-{side}">
     {#key side}
-      <div class="groove">
+      <SettingCards>
         {#if side === 'room'}
-          <RoomTab />
+          <RoomTab cover={on} />
         {:else if side === 'player'}
           <PlayerTab />
         {:else if side === 'record'}
@@ -196,7 +187,7 @@
           </section>
           <section>
             <h4>Opening an album</h4>
-            <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={OPENS_SAID[settings.albumOpens]} />
+            <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]} />
             {#if settings.albumOpens !== 'pull'}
               <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
             {/if}
@@ -244,7 +235,7 @@
             <button type="button" class="more" onclick={everythingElse}><span>Language, diagnostics…</span><Icon name="forward" size={16} /></button>
           </section>
         {/if}
-      </div>
+      </SettingCards>
     {/key}
   </div>
 </div>
@@ -255,7 +246,7 @@
     display: grid;
     grid-template: 'head head' auto 'sides body' minmax(0, 1fr) 'slowly body' auto / 244px minmax(0, 1fr);
     height: 100%;
-    background: var(--nib-panel);
+    background: var(--nib-texture, none), var(--nib-panel);
     color: var(--nib-ink);
     font: 16px/1.4 'Manrope', sans-serif;
     /* (what a setting does: smaller than its name, and as easy to read) */
@@ -360,58 +351,6 @@
     container: setting / inline-size;
     scrollbar-width: thin;
     scrollbar-color: var(--nib-glass2) transparent;
-  }
-  .groove {
-    display: flex;
-    flex-direction: column;
-    animation: drop 0.25s ease-out;
-  }
-  @keyframes drop {
-    from {
-      opacity: 0;
-    }
-  }
-  /* each heading, and its settings in a card, a hairline between them */
-  .groove :global(section) {
-    display: flex;
-    flex-direction: column;
-    padding-top: 30px;
-  }
-  .groove :global(section:first-child) {
-    padding-top: 2px;
-  }
-  .groove :global(section > :not(h4)) {
-    padding: 18px 22px;
-    border: 0 solid var(--nib-line);
-    border-width: 0 1px 1px;
-    background: color-mix(in srgb, var(--nib-ink) 3%, transparent);
-  }
-  .groove :global(section > :nth-child(2)) {
-    border-top-width: 1px;
-    border-radius: 14px 14px 0 0;
-  }
-  .groove :global(section > :last-child) {
-    border-radius: 0 0 14px 14px;
-  }
-  .groove :global(section > :nth-child(2):last-child) {
-    border-radius: 14px;
-  }
-  /* (a card with no heading over it) */
-  .groove :global(.bare > :first-child) {
-    border-top-width: 1px;
-    border-radius: 14px 14px 0 0;
-  }
-  .groove :global(.bare > :nth-child(2)) {
-    border-top-width: 0;
-    border-radius: 0;
-  }
-  .groove :global(.bare > :only-child) {
-    border-radius: 14px;
-  }
-  .groove :global(h4) {
-    margin: 0 0 12px 2px;
-    color: var(--nib-ink);
-    font: 500 23px/1.2 'Fraunces', serif;
   }
   .field,
   .wallpick {
@@ -634,9 +573,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .groove {
-      animation: none;
-    }
     .needle {
       transition: none;
     }

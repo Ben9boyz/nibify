@@ -19,7 +19,9 @@ import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
-import { settings as roomSettings, type Settings, type RoomScheme } from './settings.svelte';
+import { settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
+import { textureOf } from './textures';
+import { themeOf, type Theme } from './themes';
 
 export { loadSettings, settings as roomSettings, setBackground, setAccent, setRoomScheme } from './settings.svelte';
 export type { Background, Accent, RoomScheme } from './settings.svelte';
@@ -89,6 +91,12 @@ export function accentOnNibify(s: Choice): { accent: string; onAccent: string } 
   return { accent: g.accent, onAccent: g.onAccent };
 }
 
+/** The room a ready-made look gives, for a picture of it; null for Album and Custom, which have none of their own. */
+export function groundOfLook(look: RoomLook): Ground | null {
+  const t = themeOf(look);
+  return t ? groundFor({ main: t.ground, accent: t.accent, light: t.scheme === 'light' ? Math.max(lightness(t.ground), LIGHT_COVER) : Math.min(lightness(t.ground), LIGHT_COVER - 0.01) }) : look === 'spotify' ? groundFor(SPOTIFY_DARK) : null;
+}
+
 const EVERY_MS = 5 * 60_000;
 /** how long the last record's room stays when Spotify reports no cover (it does, for a moment, between songs) */
 const HOLD_MS = 1500;
@@ -119,7 +127,8 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
  *  cover, held light or dark as Settings says. Set on an element, they colour only what's in it. Null: no cover
  *  colours to be read. */
 export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverColours): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
-  const look = await read(image).catch(() => null);
+  // (a theme goes by no cover: nothing to wait for)
+  const look = themeOf(roomSettings.look) ? null : await read(image).catch(() => null);
   const tone = chosenTone(look?.tone ?? null, roomSettings);
   const g = tone && roomFor(tone, roomSettings.scheme, roomSettings);
   const dark = tone && roomFor(tone, 'dark', roomSettings);
@@ -140,6 +149,13 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
       vars['--nib-muted'] = over.muted;
       vars['--nib-page-veil'] = percent(over.veil);
     }
+  }
+  const theme = themeOf(roomSettings.look);
+  if (theme) {
+    const over = overCover(g, theme.shows, veilNow().page);
+    vars['--nib-page-cover'] = theme.backdrop;
+    vars['--nib-muted'] = over.muted;
+    vars['--nib-page-veil'] = percent(over.veil);
   }
   return { scheme: g.scheme, vars };
 }
@@ -162,7 +178,7 @@ const pageRooms = new Map<string, { room: Own | null; image: string; read: Read;
 const UNREAD_MS = 10_000;
 const pageKey = (uri: string) => {
   const s = roomSettings;
-  return [uri, s.scheme, roomSettings.coverGlow, s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
+  return [uri, s.look, s.scheme, roomSettings.coverGlow, s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
 };
 
 /** Starts reading a record's own room from its cover (once; again if Settings changes), and returns when it's
@@ -216,11 +232,22 @@ export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars:
   if (own.vars['--nib-page-cover']) el.dataset.nibPicture = '';
   else delete el.dataset.nibPicture;
 }
+/** the records open now, and whose they are */
+const dressed = new Map<HTMLElement, { uri: string; coverUrl: string }>();
+/** The look changed: the open records change with it (they kept the one they were opened in). */
+function redress(): void {
+  for (const [el, { uri, coverUrl }] of dressed) {
+    if (!el.isConnected) dressed.delete(el);
+    else void warmPage(uri, coverUrl).then((room) => room && el.isConnected && dressed.get(el)?.uri === uri && paintOwn(el, pageRoomNow(uri) ?? room));
+  }
+}
 /** how long a record's colours take to come up when they were read after it was seen */
 const COME_MS = 260;
 /** A record in its own cover's colours: at once when they're known or read before it's first drawn. Later, what it was
  *  painted with fades off the new ones, under what's written on it (snapped to them, it flashed). */
 export function dressIn(el: HTMLElement, uri: string, coverUrl: string | null): void {
+  for (const was of dressed.keys()) if (!was.isConnected) dressed.delete(was);
+  if (coverUrl) dressed.set(el, { uri, coverUrl });
   const known = pageRoomNow(uri);
   paintOwn(el, known);
   if (!coverUrl) return;
@@ -264,7 +291,7 @@ export function roomReport(): Record<string, unknown> {
   const root = document.documentElement;
   const bg = getComputedStyle(document.body).backgroundImage;
   return {
-    settings: { background: roomSettings.background, accent: roomSettings.accent, scheme: roomSettings.scheme, coverGlow: roomSettings.coverGlow },
+    settings: { look: roomSettings.look, background: roomSettings.background, accent: roomSettings.accent, scheme: roomSettings.scheme, coverGlow: roomSettings.coverGlow },
     seen,
     ground: root.dataset.ground ?? null,
     accent: root.style.getPropertyValue('--nib-brass') || null,
@@ -319,6 +346,9 @@ function across(change: () => void, text: boolean): void {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) return change();
   turnText(() => flushSync(change), FADE_MS, FADE_EASE);
 }
+
+/** The room changed in Settings: faded over to, as from song to song. */
+export const changeRoom = (change: () => void): void => across(change, true);
 
 /** `#rrggbb` as the browser would write it */
 const rgbOf = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
@@ -407,7 +437,9 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         (l) => {
           // (another song of the same record: nothing to fade)
           const now = () => (look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null });
-          if ((l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
+          // (nor where the room goes by no album)
+          const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album');
+          if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
           else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
         },
@@ -415,12 +447,18 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       );
     });
     const tone = $derived(chosenTone(look?.tone ?? null, choice));
+    /** what a ready-made look paints behind the room; not a light one's while a Canvas has it dark */
+    const theme = $derived.by(() => {
+      const t = themeOf(roomSettings.look);
+      return t && t.scheme === choice.scheme ? t : null;
+    });
     $effect(() => {
       toneNow = tone;
       const g = roomFor(tone, choice.scheme, choice);
       paint(g);
       // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
-      const over = roomSettings.coverGlow && look?.blur && look.shows ? overCover(g ?? PLAIN, look.shows, veilNow().room) : null;
+      const shows = theme?.shows ?? (roomSettings.coverGlow && look?.blur ? look.shows : null);
+      const over = shows ? overCover(g ?? PLAIN, shows, veilNow().room) : null;
       if (over) {
         set('--nib-muted', over.muted);
         set('--nib-veil', percent(over.veil));
@@ -431,6 +469,19 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         set('--nib-brass', own.accent);
         set('--nib-on-brass', own.onAccent);
       }
+    });
+    // the records that are open, as Settings changes the look
+    let first = true;
+    $effect(() => {
+      void pageKey('');
+      if (first) first = false;
+      else redress();
+    });
+    // what a theme is made of: paper, wood, metal
+    $effect(() => {
+      const texture = themeOf(roomSettings.look) ? textureOf(roomSettings.look as Theme) : 'none';
+      if (texture === 'none') root.style.removeProperty('--nib-texture');
+      else set('--nib-texture', texture);
     });
     // Spotify's own panels (its right panel, beside the bottom bar) are made for dark, with white text and dark
     // pictures: they get the record's room held dark, whatever Settings says (the clock's dark room otherwise)
@@ -445,7 +496,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
     $effect(() => {
       const blur = roomSettings.coverGlow ? (look?.blur ?? null) : null;
-      if (blur) set('--nib-cover', `url("${blur}")`);
+      if (theme) set('--nib-cover', theme.backdrop);
+      else if (blur) set('--nib-cover', `url("${blur}")`);
       else root.style.removeProperty('--nib-cover');
       // (faint: a glow over the room, as it first was; nibify.css veils it more)
       root.dataset.nibCover = roomSettings.coverStrength;
@@ -463,7 +515,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-veil', '--nib-muted']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
   };

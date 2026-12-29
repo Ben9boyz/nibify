@@ -5,6 +5,7 @@
   the dragging in lib/queueDrop.ts and the 2D view.
 -->
 <script lang="ts">
+  import { openSetup } from '../lib/setup.svelte';
   import More from './More.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
@@ -86,6 +87,14 @@
       <button type="button" onclick={go}>{name}</button>
     </div>
   {/each}
+</section>
+
+<section>
+  <h4>Start over</h4>
+  <div class="report">
+    <span class="what">The setup from the first start<small>Colours, Home, the turntable and the player, step by step.</small></span>
+    <button type="button" onclick={() => (onclose(), openSetup())}>Open it</button>
+  </div>
 </section>
 
 <section>

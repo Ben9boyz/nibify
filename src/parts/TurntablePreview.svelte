@@ -78,7 +78,7 @@
     margin: 0 -4px;
     padding: 10px 26px 24px 26px;
     /* (the choices go away under it, softly) */
-    background: linear-gradient(var(--nib-panel) calc(100% - 18px), transparent);
+    background: var(--nib-texture, none), linear-gradient(var(--nib-panel) calc(100% - 18px), transparent);
   }
   .deckbox {
     padding: 6px 0;

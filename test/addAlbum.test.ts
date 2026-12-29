@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const code = readFileSync('vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js', 'utf8');
 const from = code.indexOf('async function nibAlbumSongs');
-const text = code.slice(from, code.indexOf('// API internes manquantes (vérifiées par accueil-core.js) : un', from));
+const text = code.slice(from, code.indexOf('// nibify: no banners telling to update compact', from));
 
 function make(album: unknown, had: string[] = []) {
   const said: string[] = [];

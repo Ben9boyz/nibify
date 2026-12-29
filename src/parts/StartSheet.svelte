@@ -170,7 +170,7 @@
     padding: 30px;
     overflow: auto;
     border-radius: 24px;
-    background: var(--nib-raised);
+    background: var(--nib-texture, none), var(--nib-raised);
     color: var(--nib-ink);
     /* fixed colour: a shadow */
     box-shadow:

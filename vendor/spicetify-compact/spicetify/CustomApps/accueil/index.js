@@ -413,7 +413,7 @@ function lsSet(key, value) {
 const SETTINGS_KEY = "accueil:settings";
 // chipAxis : sélecteur Styles | Ambiances des barres de chips (pas dans le panneau, il se règle sur place).
 // nibify: splitPlaylists off until chosen (src/lib/views.ts TWOD_DEFAULTS, the same)
-const SETTINGS_DEFAULTS = { splitPlaylists: false, showPlays: true, showSidebar: false, seasons: true, updateCheck: true, recordPlays: true, chipAxis: "styles" };
+const SETTINGS_DEFAULTS = { splitPlaylists: false, showPlays: true, showSidebar: false, seasons: true, recordPlays: true, chipAxis: "styles" };
 const SETTINGS = [
   { section: "Affichage", items: [
     { key: "splitPlaylists", label: "Séparer les playlists par propriétaire", desc: "Mes playlists en trois colonnes : les tiennes, celles des autres, celles de Spotify. Désactivé : une seule grille." },
@@ -422,7 +422,6 @@ const SETTINGS = [
   ] },
   { section: "Automatismes", items: [
     { key: "seasons", label: "Saisons automatiques", desc: "Crée et épingle la playlist de la nouvelle saison, et range la précédente dans SAISONS (si ce dossier existe)." }, // core
-    { key: "updateCheck", label: "Avis de mise à jour", desc: "Au démarrage de Spotify puis toutes les 6 h, regarde si une nouvelle version du thème est sortie (lit seulement version.json sur GitHub)." }, // core
   ] },
 ];
 const readSettings = () => ({ ...SETTINGS_DEFAULTS, ...(lsGet(SETTINGS_KEY) || {}) });
@@ -1254,46 +1253,8 @@ async function addToPlaylist(pl, uris) {
   }
 }
 
-// ---------- santé ----------
-// API internes manquantes (vérifiées par accueil-core.js) : une mise à jour de Spotify les a
-// renommées ou retirées, certaines fonctions ne marchent plus.
-function HealthBanner() {
-  const [missing, setMissing] = useState(() => window.AccueilCore?.missing || []);
-  useEffect(() => {
-    const refresh = () => setMissing(window.AccueilCore?.missing || []);
-    window.addEventListener("accueil:health", refresh);
-    return () => window.removeEventListener("accueil:health", refresh);
-  }, []);
-  if (!missing.length) return null;
-  return h("div", { className: "acc-alert" },
-    h("strong", null, tr("Spotify a changé une partie de ses API internes.")),
-    tr(" Certaines fonctions peuvent ne plus marcher ({list}). Mets à jour le thème depuis ", { list: missing.join(", ") }),
-    h("a", { href: "https://github.com/Simon-Gaspar/spicetify-compact" }, "github.com/Simon-Gaspar/spicetify-compact"),
-    tr(", ou attends une mise à jour de Spicetify."));
-}
-
-// Avis de mise à jour (vérifié par l'extension) : masquable pour la version annoncée.
-function UpdateBanner() {
-  const read = () => window.AccueilCore?.update || null;
-  const [update, setUpdate] = useState(read);
-  const [hidden, setHidden] = useState(() => lsGet("accueil:update-dismissed"));
-  useEffect(() => {
-    const refresh = () => setUpdate(read());
-    window.addEventListener("accueil:update", refresh);
-    return () => window.removeEventListener("accueil:update", refresh);
-  }, []);
-  if (!update?.available || hidden === update.latest.version) return null;
-  const dismiss = () => { lsSet("accueil:update-dismissed", update.latest.version); setHidden(update.latest.version); };
-  const notes = update.latest.notes?.[LANG] || update.latest.notes?.en || "";
-  return h("div", { className: "acc-alert acc-update" },
-    h("strong", null, tr("Nouvelle version du thème : {latest}", { latest: update.latest.version })),
-    tr(" (installée : {current}). ", { current: update.current }),
-    notes && h("span", null, notes + " "),
-    tr("Récupère la dernière version sur "),
-    h("a", { href: LANG === "fr" ? "https://github.com/Simon-Gaspar/spicetify-compact/blob/main/README.fr.md#mettre-à-jour" : "https://github.com/Simon-Gaspar/spicetify-compact#update" }, "GitHub"),
-    tr(" et relance le script d'installation. "),
-    h("button", { className: "acc-link", onClick: dismiss }, tr("Plus tard")));
-}
+// nibify: no banners telling to update compact from its own repository (HealthBanner, UpdateBanner taken out): that would
+// put it back over nibify. What's missing in Spotify is in nibify's Report (src/lib/devreport.ts)
 
 // ---------- composants ----------
 
@@ -4234,8 +4195,6 @@ function AccueilApp() {
     h(NibifyMenuHost),
     over,
     kept.shown && h("div", { key: "home", ...kept.props },
-    h(HealthBanner),
-    h(UpdateBanner),
     spring.place,
     // nibify: the tabs, the pins and Stats on one line (the pins stood above, beside the big Music and Podcasts)
     h("div", { className: "acc-subnav is-tabs", ref: spring.nav },
@@ -4434,8 +4393,6 @@ header[data-testid="topbar"] { display: none !important; }
 .acc-slot:hover { border-color: color-mix(in srgb, var(--nib-ink, #fff) 45%, transparent); color: var(--acc-text); }
 .acc-slot-plus { width: 56px; height: 56px; flex: none; border-radius: 4px; display: grid; place-items: center; border: 1.5px dashed color-mix(in srgb, var(--nib-ink, #fff) 22%, transparent); font-size: 1.5rem; font-weight: 300; }
 .acc-slot .acc-liked-title { color: inherit; }
-.acc-update { background: rgba(30,215,96,.12); color: #c9f5da; }
-.acc-update a { color: inherit; }
 .acc-pin-hint { display: flex; align-items: center; max-width: 320px; padding: 10px 14px; border: 1px dashed color-mix(in srgb, var(--nib-ink, #fff) 20%, transparent); border-radius: 8px; color: var(--acc-sub); font-size: .8125rem; }
 /* Une seule ligne, toujours : 3 cartes (2 épingles + Titres likés), qui rétrécissent au besoin. */
 .acc-heroes { display: flex; gap: 12px; flex-wrap: nowrap; justify-content: flex-end; flex: 1 1 auto; min-width: 0; }

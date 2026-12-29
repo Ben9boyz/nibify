@@ -16,6 +16,7 @@ import { startMarks } from '../../src/lib/marks';
 import { startPageRooms } from '../../src/lib/pageRoom';
 import { startLibrary } from '../../src/library.svelte';
 import { startDrawnSlowly } from '../../src/lib/drawnSlowly';
+import { startSetup, openSetup } from '../../src/lib/setup.svelte';
 import { startSettingsButton } from '../../src/settingsButton';
 import * as settings from '../../src/lib/settings.svelte';
 import { startPlayerMode } from '../../src/playerMode.svelte';
@@ -172,6 +173,9 @@ if (q.has('canvas')) {
   const run = setInterval(draw, 50);
   setTimeout(() => { clearInterval(run); rec.stop(); }, 700);
 }
+if (!q.has('setup')) localStorage.setItem('nibify:setup', '1');
+startSetup(spotify);
+(window as unknown as { openSetup: () => void }).openSetup = openSetup;
 startSleep(spotify);
 startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {} });
 const host = document.createElement('div');
