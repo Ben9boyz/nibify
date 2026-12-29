@@ -2326,27 +2326,11 @@ body.nibify :is(.nib-sleeve .Root__main-view, .Root__main-view.nib-page-still) .
     animation: none;
   }
 }
-/* the title, set in Fraunces; the cover, a record sleeve lying a little crooked, its record peeking out */
+/* the title, set in Fraunces (the cover is Spotify's own) */
 body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHeader-title h1) {
   font-family: 'Fraunces', serif !important;
   font-weight: 500 !important;
   letter-spacing: -0.02em !important;
-}
-/* the cover: nibify's own sleeve with its record (src/parts/PageSleeve.svelte), over Spotify's picture, which stays
-   underneath unseen so a flying cover still lands on its spot */
-body.nibify .Root__main-view .nib-has-sleeve {
-  position: relative;
-  overflow: visible !important;
-  background: none !important;
-  box-shadow: none !important;
-}
-body.nibify .Root__main-view .nib-has-sleeve > :not(.nib-page-sleeve) {
-  opacity: 0 !important;
-}
-body.nibify .Root__main-view .nib-page-sleeve {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
 }
 /* Spotify's green ▶ in the room's accent */
 body.nibify .Root__main-view .encore-bright-accent-set {

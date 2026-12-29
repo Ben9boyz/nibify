@@ -61,7 +61,7 @@ const seen = new WeakMap<Element, { light: boolean; cls: string | null; style: s
 const note = (el: Element, light: boolean) => void seen.set(el, { light, cls: el.getAttribute('class'), style: el.getAttribute('style') });
 /** the parts of a page that are pictures (images, and backgrounds with one), whatever their size */
 const pictured = new WeakMap<Element, Set<Element>>();
-const OURS = '.nib-page-sleeve, .nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]';
+const OURS = '.nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]';
 
 /**
  * One pass over Spotify's page (the `.main-view-container` in the sleeve): marks what it finds (see above), and takes

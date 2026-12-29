@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { setAlbumOpens } from '../src/lib/settings.svelte';
 import { startSleeve } from '../src/lib/sleeve';
 import { HOME_LANDED } from '../src/lib/fly';
-import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+import { createFakeSpotify } from '../src/spotify/fake';
 
 // (Spotify's pages float only when an album opens in Spotify's sleeve; test/goingBack.test.ts has the others)
 beforeEach(() => setAlbumOpens('pull'));
@@ -50,22 +50,14 @@ describe('the sleeve', () => {
     expect(spotify.location()).toBe('/accueil');
   });
 
-  it("dresses an album's cover as nibify's sleeve with its record, turning while it plays", async () => {
+  it("leaves an album's and a playlist's cover as Spotify's own", async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startSleeve(spotify, { everyMs: 5 });
     spotify.navigate('/album/a');
-    document.querySelector('.Root__main-view')!.innerHTML =
-      '<div class="main-entityHeader-imageContainer"><img data-testid="entity-image" src="pic:a"></div><span data-testid="entityTitle"><h1>Grace</h1></span>';
+    const header = '<div class="main-entityHeader-imageContainer"><img data-testid="entity-image" src="pic:a"></div>';
+    document.querySelector('.Root__main-view')!.innerHTML = header;
     await new Promise((r) => setTimeout(r, 30));
-    const dressed = document.querySelector('.main-entityHeader-imageContainer.nib-has-sleeve .nib-page-sleeve');
-    expect(dressed?.querySelector('.jacket')).toBeTruthy();
-    expect(dressed?.querySelector('.vinyl')).toBeTruthy();
-    expect(dressed?.querySelector('.vinyl.on')).toBeNull();
-    spotify.play([{ ...fakeTrack('Mojo Pin', 'spotify:album:a') }], 'spotify:album:a');
-    await new Promise((r) => setTimeout(r, 800));
-    expect(dressed?.querySelector('.vinyl.on')).toBeTruthy();
-    spotify.navigate('/search');
-    expect(document.querySelector('.nib-page-sleeve')).toBeNull();
+    expect(document.querySelector('.main-entityHeader-imageContainer')!.outerHTML).toBe(header);
   });
 
   it('floats only when pulled out of the 2D view: opened from search or on start, the page fills its whole space', () => {

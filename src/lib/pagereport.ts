@@ -140,7 +140,7 @@ function ownPage(spotify: SpotifyAdapter, main: HTMLElement, page: Element | nul
   let n = 0;
   const top = main.getBoundingClientRect().top;
   for (const el of main.querySelectorAll<HTMLElement>('*')) {
-    if (n > 12 || el.closest('.nib-home-under, .nib-page-still, .nib-page-sleeve')) continue;
+    if (n > 12 || el.closest('.nib-home-under, .nib-page-still')) continue;
     const s = getComputedStyle(el);
     const pic = el.tagName === 'IMG' || /url\(/.test(s.backgroundImage);
     const r = el.getBoundingClientRect();

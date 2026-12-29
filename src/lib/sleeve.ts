@@ -1,14 +1,12 @@
 // Spotify's own album, playlist and artist pages, in a floating sleeve over the room, as nibify's own pulled-out
 // sleeve was: the body class nib-sleeve (the look is in nibify.css), and a ✕ in its corner. ✕ and Esc close it,
-// which is Spotify's own Back, so it goes back to where it opened from, the 2D view or anywhere else. On an album
-// or a playlist, the header's cover becomes nibify's own sleeve with its record (parts/PageSleeve.svelte).
+// which is Spotify's own Back, so it goes back to where it opened from, the 2D view or anywhere else. The
+// header's cover is Spotify's own, as it is.
 // Opened from the 2D view, the 2D view stays underneath as you left it (Spotify swaps it out, so a still copy of it,
 // taken as you leave), a little dimmed; a click on it closes the sleeve, as nibify's own did. Only when an album opens
 // in Spotify's sleeve (settings pagesFloat); otherwise pages fill the main view.
 import { every } from './beat';
 import { typedIn } from './focus';
-import { mount, unmount } from 'svelte';
-import PageSleeve from '../parts/PageSleeve.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { keepInside } from '../spotify/keep';
 import { HOME_LANDED, LANDING, holdPage } from './fly';
@@ -46,8 +44,8 @@ function headerSrc(): string | null {
   const photo = document.querySelector<HTMLImageElement>('.Root__main-view .under-main-view img');
   if (photo?.currentSrc && !photo.currentSrc.startsWith('data:')) return photo.currentSrc;
   for (const sel of LANDING.cover) {
-    const el = [...document.querySelectorAll(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still, .nib-page-sleeve'));
-    const img = el && (el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector<HTMLImageElement>('img:not(.nib-page-sleeve img)'));
+    const el = [...document.querySelectorAll(`.Root__main-view ${sel}`)].find((e) => !e.closest('.nib-home-under, .nib-page-still'));
+    const img = el && (el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector<HTMLImageElement>('img'));
     const src = img?.currentSrc || img?.getAttribute('src');
     if (src && !src.startsWith('data:')) return src;
   }
@@ -89,31 +87,6 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
   };
   const titleNow = () => document.querySelector(`.Root__main-view :is(${LANDING.name.join(', ')})`)?.textContent?.trim() ?? '';
-
-  // the header's cover, dressed as nibify's sleeve; looked for again as React draws the page
-  let dressed: { spot: Element; host: HTMLElement; app: ReturnType<typeof mount>; image: string | null } | null = null;
-  const undress = () => {
-    if (!dressed) return;
-    void unmount(dressed.app);
-    dressed.host.remove();
-    dressed.spot.classList.remove('nib-has-sleeve');
-    dressed = null;
-  };
-  const dress = () => {
-    const [, kind, id] = spotify.location().match(/^\/(album|playlist)\/([^/?#]+)/) ?? [];
-    const cover = kind ? LANDING.cover.map((s) => document.querySelector(`.Root__main-view ${s}`)).find(Boolean) : null;
-    const spot = cover?.tagName === 'IMG' ? cover.parentElement : cover;
-    if (dressed && (dressed.spot !== spot || !dressed.host.isConnected)) undress();
-    if (!spot || dressed) return;
-    const img = spot.querySelector('img') ?? (cover as HTMLImageElement | null);
-    const image = coverHttps(img?.currentSrc || img?.getAttribute('src'));
-    const title = document.querySelector(`.Root__main-view :is(${LANDING.name.join(', ')})`)?.textContent?.trim() ?? '';
-    const host = document.createElement('span');
-    host.className = 'nib-page-sleeve';
-    spot.classList.add('nib-has-sleeve');
-    spot.appendChild(host);
-    dressed = { spot, host, image, app: mount(PageSleeve, { target: host, props: { spotify, uri: `spotify:${kind}:${id}`, image, title } }) };
-  };
 
   // the album, playlist or artist turned over into its page has its own picture's colours, not the playing record's: its room
   // tokens are put on the page and its top bar (dark ink on a light one), and taken off again when it goes
@@ -170,7 +143,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     });
   });
   drawn.observe(document.body, { childList: true, subtree: true });
-  const dressTimer = every(() => {
+  const lookTimer = every(() => {
     // (nobody's looking: it's all looked at again within a moment of coming back)
     if (document.hidden) return;
     // (the open page's name, for the arrow on the page after it)
@@ -179,7 +152,6 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
       const t = titleNow();
       if (t) here.title = t;
     }
-    dress();
     if (document.body.classList.contains('nib-sleeve')) markSleeveParts();
     paintPage();
   }, everyMs);
@@ -305,7 +277,6 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     // (the page you were on keeps its name as it was drawn)
     const left = trail.at(-1);
     if (left && left.path === was && !left.title) left.title = titleNow();
-    undress();
     if (!PAGES.test(path)) trail = [];
     // pulled out of the 2D view: a sleeve of its own (only when an album opens in Spotify's sleeve: with the drop-down
     // or nibify's own sleeve, and in Lite mode, Spotify's page fills its space, #16, #24)
@@ -337,7 +308,6 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
       keepBack();
       keepBack = null;
     }
-    if (on) dress();
   };
   const onEsc = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented || !document.body.classList.contains('nib-sleeve')) return;
@@ -354,8 +324,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     drawn.disconnect();
     document.removeEventListener('scroll', onScroll, { capture: true });
     cancelAnimationFrame(frame);
-    dressTimer();
-    undress();
+    lookTimer();
     window.removeEventListener('keydown', onEsc);
     keep?.();
     keepBack?.();
