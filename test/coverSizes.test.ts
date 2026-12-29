@@ -9,7 +9,7 @@ import Cover from '../src/parts/Cover.svelte';
 const id = '0123456789abcdef01234567';
 const album = `https://i.scdn.co/image/ab67616d0000b273${id}`;
 const start = accueil.indexOf('function nibSizes');
-const { nibSizes, nibCover } = new Function(`${accueil.slice(start, accueil.indexOf('function Card(', start))}; return { nibSizes, nibCover };`)();
+const { nibSizes, nibCover, nibImage } = new Function(`${accueil.slice(start, accueil.indexOf('function Card(', start))}; return { nibSizes, nibCover, nibImage };`)();
 
 describe('smaller covers', () => {
   it('knows an album’s, an artist’s and a mosaic’s sizes, and leaves others alone; the 2D view the same', () => {
@@ -18,6 +18,19 @@ describe('smaller covers', () => {
     for (const url of [album, ...others]) expect(nibSizes(url)).toBe(coverSizes(url));
     expect(others.map((u) => !!coverSizes(u))).toEqual([true, true, false, false, false, false]);
     expect(nibCover(`spotify:image:ab67616d0000b273${id}`)).toMatchObject({ src: album, srcSet: coverSizes(album), loading: 'lazy' });
+  });
+
+  it('a cover you uploaded: by the names Spotify gives its sizes, and as it was where it gives none', () => {
+    const at = (size: string) => `spotify:image:ab67706c0000${size}${id}`;
+    const listed = [{ url: at('aaaa'), label: 'large' }, { url: at('bbbb'), label: 'standard' }];
+    expect(nibImage(listed)).toBe(at('aaaa'));
+    expect(nibCover(at('aaaa')).srcSet).toBe(`https://i.scdn.co/image/ab67706c0000bbbb${id} 300w, https://i.scdn.co/image/ab67706c0000aaaa${id} 640w`);
+    for (const only of [[{ url: at('cccc') }], [{ url: at('cccc'), label: 'large' }, { url: at('cccc'), label: 'standard' }]]) {
+      expect(nibImage(only)).toBe(at('cccc'));
+      expect(nibCover(at('cccc'))).toMatchObject({ src: at('cccc') });
+      expect(nibCover(at('cccc')).srcSet).toBeUndefined();
+    }
+    expect(nibImage(undefined)).toBeNull();
   });
 
   it('falls back to the whole picture when a small one fails', async () => {

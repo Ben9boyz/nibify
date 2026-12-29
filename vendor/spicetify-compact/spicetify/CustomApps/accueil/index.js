@@ -966,7 +966,7 @@ async function fetchPlaylists() {
     .map((i) => ({
       uri: i.uri,
       name: i.name,
-      img: i.images?.[0]?.url || null,
+      img: nibImage(i.images),
       baseSub: i.isOwnedBySelf ? tr("Toi") : i.owner?.name || i.madeForName || "Playlist",
       takes: !!(i.isOwnedBySelf || i.isCollaborative || i.canAdd), // nibify: songs can be put in it (a shared one of someone else's too)
       group: i.isOwnedBySelf ? "self" : i.owner?.uri === "spotify:user:spotify" ? "spotify" : "others",
@@ -981,7 +981,7 @@ async function fetchAlbums() {
     .filter((i) => i.type === "album")
     .map((i) => {
       const artist = (i.artists || []).map((a) => a.name).join(", ");
-      return { uri: i.uri, name: i.name, img: i.images?.[0]?.url || null, baseSub: artist, artist, artistUris: (i.artists || []).map((a) => a.uri), lastPlayedAt: i.lastPlayedAt || "", addedAt: i.addedAt || "" };
+      return { uri: i.uri, name: i.name, img: nibImage(i.images), baseSub: artist, artist, artistUris: (i.artists || []).map((a) => a.uri), lastPlayedAt: i.lastPlayedAt || "", addedAt: i.addedAt || "" };
     });
 }
 
@@ -1371,9 +1371,21 @@ function nibSizes(url) {
   if (mosaic) return [60, 300, 640].map((w) => `https://mosaic.scdn.co/${w}/${mosaic[1]} ${w}w`).join(", ");
   return null;
 }
+// nibify: a cover you uploaded yourself doesn't say its sizes in its address, but Spotify lists them with a name each
+// (standard, large): noted here as one is picked, by the address the rest goes by
+const nibNamed = new Map();
+const nibHttps = (url) => String(url).replace(/^spotify:image:/, "https://i.scdn.co/image/");
+function nibImage(images) {
+  const url = images?.[0]?.url || null;
+  if (!url || nibNamed.has(url) || nibSizes(nibHttps(url))) return url;
+  const named = (...names) => names.map((n) => images.find((i) => i.label === n)?.url).find(Boolean);
+  const [standard, large] = [named("standard"), named("large", "xlarge")];
+  if (standard && large && standard !== large) nibNamed.set(url, `${nibHttps(standard)} 300w, ${nibHttps(large)} 640w`);
+  return url;
+}
 function nibCover(url) {
   const https = String(url).replace(/^spotify:image:/, "https://i.scdn.co/image/").replace(/^spotify:mosaic:(.*)$/, (_, ids) => "https://mosaic.scdn.co/640/" + ids.split(":").join(""));
-  const sizes = nibSizes(https);
+  const sizes = nibSizes(https) ?? nibNamed.get(url);
   if (!sizes) return { src: url, loading: "lazy", decoding: "async" };
   // (loading first: "auto" sizes need it)
   return { loading: "lazy", decoding: "async", sizes: "auto, 300px", srcSet: sizes, src: https, onError: (e) => { const i = e.currentTarget; if (i.srcset) { i.removeAttribute("srcset"); i.removeAttribute("sizes"); } } };
@@ -2181,7 +2193,7 @@ async function analyzeLibrary(onProgress) {
   const dormant = playlists
     .filter((i) => i.lastPlayedAt && Date.parse(i.lastPlayedAt) < yearAgo && !skip.has(i.uri) && !pins.has(i.uri))
     .map((i) => ({ uri: i.uri, name: i.name, last: i.lastPlayedAt }));
-  const images = Object.fromEntries(playlists.map((i) => [i.uri, i.images?.[0]?.url || null]));
+  const images = Object.fromEntries(playlists.map((i) => [i.uri, nibImage(i.images)]));
   // Les playlists qu'on propose de changer de style restent hors des sous-dossiers de leur dossier actuel.
   const moving = new Set(misplaced.map((x) => x.uri));
   const { newSubs, joins } = refineFolders(folders, Object.fromEntries(Object.entries(where).filter(([u]) => !moving.has(u))), artistsOf, artistNames);
@@ -2914,7 +2926,7 @@ function PinHero({ item, reorder, drag, swap }) {
   const [title, sub] = pinLabel(item);
   const droppable = item.type === "playlist" && item.isOwnedBySelf;
   const [over, drop] = useDrop((uris) => addToPlaylist({ uri: item.uri, name: item.name }, uris));
-  const img = item.images?.[0]?.url;
+  const img = nibImage(item.images);
   const isSeason = sub === tr("Saison en cours");
   const open = () => (item.type === "your-episodes" ? Spicetify.Platform.History.push("/collection/your-episodes") : openUri(item.uri));
   const { handlers, cls: dragCls } = pinDrag(item.uri, reorder, drag, droppable ? drop : null);
@@ -3025,7 +3037,7 @@ function PinnedHeroes({ main }) {
 async function fetchAudiobooks() {
   const all = await nibAllPages((offset, limit) => Spicetify.Platform.LibraryAPI.getContents({ filters: ["4"], limit, offset }));
   return all.filter((i) => i.type === "audiobook").map((i) => ({
-    uri: i.uri, name: i.name, img: i.images?.[0]?.url || null,
+    uri: i.uri, name: i.name, img: nibImage(i.images),
     sub: (i.authors || []).map((a) => a.name).join(", ") || tr("Livre audio"),
   }));
 }

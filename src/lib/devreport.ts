@@ -25,6 +25,20 @@ function pinned(): string {
 }
 /** How full Spotify's storage is (when it's full, pins and settings stop being saved without a word), and what of
  *  nibify's takes the most. Of the rest only the size: Spotify's names for things can hold who you are. */
+/** The 2D view's covers: how many of each kind and size are loaded, and how large they're shown (a kind is the start of a
+ *  picture's address, the same for everyone's; which picture it is isn't said). */
+export function coversLoaded(): string {
+  const kinds = new Map<string, number>();
+  for (const img of document.querySelectorAll<HTMLImageElement>('.acc-tile-img img, .acc-cover img')) {
+    const from = img.currentSrc || img.src;
+    const kind = /(ab67[0-9a-f]{12})[0-9a-f]{24}/i.exec(from)?.[1] ?? /mosaic[.:](?:scdn\.co\/(\d+))?/i.exec(from)?.[0] ?? 'other';
+    const how = !img.naturalWidth ? 'not loaded' : img.srcset ? 'the size for it' : `${img.naturalWidth} px`;
+    const line = `${kind} ${how}, shown at ${Math.round(img.clientWidth / 10) * 10}`;
+    kinds.set(line, (kinds.get(line) ?? 0) + 1);
+  }
+  return [...kinds].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${n} × ${k}`).join(' | ') || 'none here';
+}
+
 export function savedHere(store: Storage = localStorage): string {
   try {
     let all = 0;
@@ -188,6 +202,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     // (a record's own colours, taken out: its cover has to be readable, not only shown)
     `last cover's colours: ${colourReport()}`,
+    `covers in the 2D view: ${coversLoaded()}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,
     // (a mood's or style's ▶ in the 2D view: did Spotify take the songs given?)
     `last mix: ${JSON.stringify((window as unknown as { nibLastMix?: unknown }).nibLastMix) ?? 'none'}`,
