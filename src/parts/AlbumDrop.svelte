@@ -377,6 +377,8 @@
   const dated = $derived(has('added') && !!album?.songs.some((x) => x.addedAt));
   /** those with the song looked for */
   const inView = $derived(isList || !found ? discs : discs.map((d) => ({ ...d, tracks: d.tracks.filter((s) => found.includes(s)) })).filter((d) => d.tracks.length));
+  /** one song, in the sleeve: it's all about the cover and the name */
+  const single = $derived(variant === 'sleeve' && !isList && album?.songs.length === 1);
   const headed = $derived(discHeadings(discs));
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
   const playingSong = $derived(player.now.track?.uri ?? null);
@@ -771,7 +773,7 @@
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
-<section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:picking={several} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
+<section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:single class:picking={several} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back to the discography (Esc)"><Icon name="crate" size={17} /></button>{/if}
   {#if flip}
@@ -812,8 +814,8 @@
       <p class="meta" aria-hidden="true">&nbsp;<i class="line" style:width="11em"></i></p>
     {/if}
     <div class="acts">
-      <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : `Play ${what}`}</button>
-      <button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>
+      <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
+      {#if !single}<button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>{/if}
       {#if resumes}<button class="ghost" type="button" onclick={toggle} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
       {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
@@ -864,7 +866,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" use:begin class:long={album.songs.length > LONG}>
+        <div class="songs" use:begin class:long={album.songs.length > LONG} class:discs={inView.length > 1}>
           {#each inView as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
@@ -1249,6 +1251,23 @@
   }
   .songs.long .dh {
     grid-column: 1 / -1;
+  }
+  /* a record of several discs: a column for each, side by side (a third under the first) */
+  @container (min-width: 640px) {
+    .songs.discs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-content: start;
+      column-gap: 32px;
+    }
+    .songs.discs .disc {
+      display: block;
+    }
+  }
+  @container (min-width: 1240px) {
+    .songs.discs {
+      column-gap: 64px;
+    }
   }
   /* just added to the open playlist */
   .song.new {
@@ -1927,7 +1946,7 @@
   .drop.sleeve {
     /* (…and a little more of it under the cover, where the name and the buttons are read) */
     --wall: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--nib-panel) 42%, transparent) 60%), linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 48%, transparent) 0, color-mix(in srgb, var(--nib-panel) 76%, transparent) 22%, var(--nib-panel) 36%);
-    grid-template: 'slv songs' auto 'head songs' minmax(0, 1fr) / minmax(260px, 30%) minmax(0, 1fr);
+    grid-template: 'slv songs' auto 'head songs' minmax(0, 1fr) / minmax(260px, 34%) minmax(0, 1fr);
     column-gap: clamp(48px, 6%, 96px);
     height: 100%;
     max-height: none;
@@ -1963,7 +1982,7 @@
   }
   .drop.sleeve .slv {
     /* (never so tall that its name has no room under it) */
-    width: min(88%, 42vh);
+    width: min(88%, 48vh);
   }
   /* an album's songs in one column here: there's the height for them */
   .drop.sleeve .songs:not(.table, .long) {
@@ -1972,6 +1991,70 @@
   .drop.sleeve .songs:not(.table) .song {
     min-height: 48px;
     font-size: 15px;
+  }
+  /* (a tall window: everything in it a size up, so an album's songs fill it) */
+  @media (min-height: 1100px) {
+    @container nib-sleeve (min-width: 1200px) {
+      .drop.sleeve {
+        padding: 60px 56px 40px 64px;
+      }
+      .drop.sleeve h3 {
+        font-size: 60px;
+      }
+      .drop.sleeve .by {
+        margin-top: 10px;
+        font-size: 21px;
+      }
+      .drop.sleeve .meta {
+        margin-top: 8px;
+        font-size: 15px;
+      }
+      .drop.sleeve .acts > button {
+        min-height: 46px;
+        padding: 0 24px;
+        font-size: 16px;
+      }
+      .drop.sleeve .songs:not(.table, .long) .song {
+        min-height: 64px;
+        grid-template-columns: 34px minmax(0, 1fr);
+        font-size: 19px;
+      }
+      .drop.sleeve .songs:not(.table) .dh {
+        font-size: 20px;
+      }
+    }
+  }
+  /* a single: the cover large, and beside it, at its middle, the name, the buttons and its one song */
+  @container nib-sleeve (min-width: 621px) {
+    .drop.sleeve.single {
+      --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 34%, transparent) 0, color-mix(in srgb, var(--nib-panel) 62%, transparent) 46%, color-mix(in srgb, var(--nib-panel) 84%, transparent) 62%);
+      grid-template: 'slv head' minmax(0, 1fr) 'slv songs' minmax(0, 0.8fr) / minmax(0, 48%) minmax(0, 1fr);
+    }
+    .drop.sleeve.single .slv {
+      align-self: center;
+      justify-self: center;
+      width: min(84%, 66vh);
+    }
+    .drop.sleeve.single header {
+      align-self: end;
+      margin: 0;
+    }
+    .drop.sleeve.single h3 {
+      font-size: clamp(34px, 6cqi, 88px);
+    }
+    .drop.sleeve.single .by {
+      margin-top: 14px;
+      font-size: 22px;
+    }
+    .drop.sleeve.single .meta {
+      margin-top: 8px;
+      font-size: 15px;
+    }
+    .drop.sleeve.single .body {
+      padding-top: 28px;
+      margin-left: -12px;
+      max-width: 720px;
+    }
   }
   /* a short window: a smaller cover and closer rows, so everything under it fits */
   @media (max-height: 780px) {

@@ -100,8 +100,9 @@ whenReady(() => {
     const now = spotify.nowPlaying();
     return [now.track?.album.uri, now.contextUri];
   };
-  const cards = dressCards({ playing: playingUris });
+  const cards = dressCards({ playing: playingUris, on: () => !spotify.nowPlaying().paused, pause: () => spotify.togglePlay() });
   spotify.onSongChange(() => cards.refresh());
+  spotify.onPlayPause(() => cards.refresh());
   every(() => cards.refresh(), 1000);
   // a click on an album card opens its songs under its row (#9)
   part('2D drop-down', () => startDrops(spotify));

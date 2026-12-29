@@ -362,7 +362,6 @@
     <div class="np" bind:this={np} class:idle={!track} style:--sink={sink}>
       <div class="above">
         <div class="head">
-          {#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}
           <h1 title={track?.name}>{track ? track.name : 'The platter is empty.'}</h1>
         </div>
         {#if track}
@@ -392,7 +391,9 @@
               }} />
           </span>
           <!-- (the DJ talking has no length: nothing to follow or to wind to) -->
-          <span class="times" class:mute={!track.durationMs} aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
+          <span class="times"><span class:mute={!track.durationMs} aria-hidden="true">{clock(at)}</span>
+            {#if isOn(locks.lock, locks.now)}<span class="lk" title="Locked to what’s playing. Its time left"><Icon name="lock" size={12} />{chipText(locks.lock, locks.now)}</span>{/if}
+            <span class:mute={!track.durationMs} aria-hidden="true">{clock(track.durationMs)}</span></span>
         {:else}
           <p class="by">Pick a record and it will spin here.</p>
         {/if}
@@ -738,14 +739,12 @@
       }
     }
   }
+  /* (between the two times, on a line that's there anyway) */
   .lk {
-    align-self: flex-start;
-    padding: calc(3 * var(--px)) calc(10 * var(--px));
-    border: 1px solid var(--nib-brass);
-    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: calc(6 * var(--px));
     color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
-    font: 700 calc(12 * var(--px))/1.4 'Manrope', sans-serif;
-    font-variant-numeric: tabular-nums;
   }
   h1 {
     font: 500 var(--title)/1.04 'Fraunces', serif;

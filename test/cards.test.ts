@@ -67,4 +67,26 @@ describe('the cards', () => {
     expect(at('spotify:playlist:p').classList.contains('nib-playing')).toBe(true);
     dressed();
   });
+
+  it('while its record is on, ▶ is ⏸ and pauses; paused, it is ▶ again and plays as before', () => {
+    grid('spotify:album:one', 'spotify:album:two');
+    let started = 0;
+    for (const c of document.querySelectorAll('.acc-card')) {
+      const b = c.appendChild(Object.assign(document.createElement('button'), { className: 'acc-play' }));
+      b.setAttribute('aria-label', 'Play it');
+      b.addEventListener('click', () => started++);
+    }
+    const [one, two] = [...document.querySelectorAll<HTMLElement>('.acc-play')];
+    let on = true;
+    const dressed = dressCards({ playing: () => ['spotify:album:one'], on: () => on, pause: () => (on = false) });
+    expect([one!.getAttribute('aria-label'), two!.getAttribute('aria-label')]).toEqual(['Pause', 'Play it']);
+    one!.click();
+    expect([on, started]).toEqual([false, 0]);
+    dressed.refresh();
+    expect(one!.getAttribute('aria-label')).toBe('Play it');
+    one!.click();
+    two!.click();
+    expect(started).toBe(2);
+    dressed();
+  });
 });

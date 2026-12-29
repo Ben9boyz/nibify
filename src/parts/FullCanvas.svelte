@@ -67,8 +67,20 @@
   .beside {
     left: 20.4%;
   }
+  /* (under the name and the buttons while they're up: a white Canvas took the white name with it) */
+  .room::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--nib-room) 58%, transparent) 44%, color-mix(in srgb, var(--nib-room) 74%, transparent) 54%);
+  }
+  .room::before,
   .room::after {
     transition: opacity 0.6s ease;
+  }
+  .room.quiet::before {
+    opacity: 0;
   }
   .room.quiet::after {
     opacity: 0.8;

@@ -1653,6 +1653,20 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
 body.nibify .acc-page .acc-cover .acc-play {
   inset: auto 8px 8px auto !important;
 }
+/* (its record is on: ⏸, src/twod/cards.ts) */
+body.nibify .nib-on :is(.acc-play, .acc-tile-play, .acc-round:not(.is-ghost)) > svg {
+  display: none;
+}
+body.nibify .nib-on :is(.acc-play, .acc-tile-play, .acc-round:not(.is-ghost))::before {
+  content: '';
+  width: 13px;
+  height: 15px;
+  background: linear-gradient(90deg, currentColor 36%, transparent 36% 64%, currentColor 64%);
+}
+body.nibify .nib-on .acc-tile-play::before {
+  width: 10px;
+  height: 12px;
+}
 /* Every cover costs a little at each step of a scroll, in sight or not, which hundreds of them add up to: a ▶ that
    isn't shown isn't drawn either (still reached with Tab from its cover), and a picture that has just loaded has only
    its own cover laid out again, not the whole page */

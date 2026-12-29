@@ -21,10 +21,10 @@ const MS = 760;
 /** going home is quicker than coming out */
 const HOME_MS = 560;
 const INSET = 12;
-/** no wider than this, in the middle of the view: past it a song's name and its length lie too far apart */
-const WIDEST = 1440;
-/** nor taller than this: on a large screen an album's few songs left half of it empty */
-const TALLEST = 920;
+/** the whole view, near enough; on a very large screen no wider or taller than this, in the middle of it: past it a song's
+ *  name and its length lie too far apart */
+const WIDEST = 1960;
+const TALLEST = 1280;
 /** each phase eases on its own: out of the slot gently, then the turn */
 const LIFT = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
 const TURN = 'cubic-bezier(0.5, 0, 0.2, 1)';

@@ -39,12 +39,14 @@ const songs = (n: number, uri: string, list: boolean) =>
     n: k + 1,
     addedAt: list ? Date.now() - k * 86_400_000 : undefined,
   }));
-const albums = Array.from({ length: 60 }, (_, i) => ({ uri: `spotify:album:a${i}`, name: i % 2 ? `Album ${i}` : 'Fake Harbour Lights', artists: [artist('Sea Band')], coverUrl: covers[i]!, songs: songs(12, `spotify:album:a${i}`, false) }));
+const albums = Array.from({ length: 60 }, (_, i) => ({ uri: `spotify:album:a${i}`, name: i % 2 ? `Album ${i}` : 'Fake Harbour Lights', artists: [artist('Sea Band')], coverUrl: covers[i]!, songs: songs(i === 2 ? 1 : i === 3 ? 28 : i === 4 ? 46 : 12, `spotify:album:a${i}`, false).map((s, k) => ((i === 3 || i === 4) && k > 15 ? { ...s, disc: 2, n: k - 15 } : s)) }));
 const listUri = 'spotify:playlist:p';
 const spotify = createFakeSpotify({ start: '/accueil', albums, playlists: [{ uri: listUri, name: 'In a sea mood', songs: songs(+(q.get('n') ?? 300), listUri, true) as never }] });
 setAlbumOpens(q.get('opens') === 'sleeve' ? 'sleeve' : 'drop');
 const cards = Array.from({ length: 60 }, (_, i) => `<div class="acc-card" tabindex="0" data-uri="${i === 9 ? listUri : `spotify:album:a${i}`}"><div class="acc-cover"><img style="width:100%;display:block" src="${covers[i]}"></div><div class="acc-name">${i === 9 ? 'In a sea mood' : `Album ${i}`}</div></div>`).join('');
 document.body.innerHTML = `<div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;height:100vh"><div class="Root__main-view" style="position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:40px 24px"><div class="acc-grid" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px">${cards}</div></div></div></div></div><div></div></div>`;
-dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri] });
+const dressed = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri], on: () => !spotify.nowPlaying().paused, pause: () => spotify.togglePlay() });
+spotify.onPlayPause(() => dressed.refresh());
+spotify.onSongChange(() => dressed.refresh());
 startDrops(spotify);
 Object.assign(window, { spotify, open: (i: number) => document.querySelectorAll<HTMLElement>('.acc-card')[i]!.click() });
