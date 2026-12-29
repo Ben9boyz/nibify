@@ -186,3 +186,20 @@ it('Ctrl+F finds a song in it, Enter plays the first found, and the arrow keys g
   await fireEvent.keyDown(field, { key: 'Enter' });
   expect(play).toHaveBeenCalledWith(LIST, song(27).uri);
 });
+
+it('an open playlist read again twice at once ends on the newer answer, whichever comes last', async () => {
+  const spotify = fake();
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  await screen.findByText('Song 3');
+  const real = await spotify.playlist(LIST);
+  const answers: ((n: number) => void)[] = [];
+  vi.spyOn(spotify, 'playlist').mockImplementation(() => new Promise((r) => answers.push((n) => r({ ...real, songs: [...real.songs, ...Array.from({ length: n }, (_, i) => song(4 + i))] }))));
+  window.dispatchEvent(new Event('focus'));
+  window.dispatchEvent(new Event('focus'));
+  await waitFor(() => expect(answers).toHaveLength(2));
+  answers[1]!(2);
+  await screen.findByText('Song 5');
+  answers[0]!(1);
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByText('Song 5')).not.toBeNull();
+});

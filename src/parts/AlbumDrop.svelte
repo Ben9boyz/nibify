@@ -108,11 +108,16 @@
     const mine = uri;
     let gone = false;
     let calm: ReturnType<typeof setTimeout> | undefined;
+    // (several at once, songs added one after another: an older answer that comes last isn't taken)
+    let asked = 0;
+    let taken = 0;
     const reread = async () => {
+      const n = ++asked;
       forgetRecord(spotify, mine);
       const now = await readRecord(spotify, mine).catch(() => null);
       const was = album;
-      if (gone || !now || !was) return;
+      if (gone || !now || !was || n < taken) return;
+      taken = n;
       const id = (a: Album) => a.name + a.coverUrl + a.songs.map((s) => s.uri).join();
       if (id(now) === id(was)) return;
       const had = new Set(was.songs.map((s) => s.uri));

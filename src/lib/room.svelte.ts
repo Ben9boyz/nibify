@@ -292,7 +292,9 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     root.dataset.light = phase;
   };
   const shown = () => {
-    if (document.visibilityState === 'visible') day();
+    if (document.visibilityState !== 'visible') return;
+    day();
+    look();
   };
   day();
   const noted = new MutationObserver(notePaint);
@@ -308,7 +310,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   let cover = $state<string | null>(spotify.nowPlaying().track?.coverUrl ?? null);
   const look = () => (cover = spotify.nowPlaying().track?.coverUrl ?? null);
   const offSong = spotify.onSongChange(look);
-  const ticker = setInterval(look, TICK_MS);
+  // (hidden, the event is enough: looked at again as the window is shown)
+  const ticker = setInterval(() => document.hidden || look(), TICK_MS);
 
   const paint = timed('room colours', (g: Ground | null) => {
     if (!g) {
