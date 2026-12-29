@@ -314,9 +314,18 @@ body.nibify .acc-page .acc-header {
 body.nibify .acc-page .acc-heroes {
   flex: 1 1 400px;
 }
+/* (no show pinned: the words saying how are as tall as a pin, so the tabs under them stay where they are between Music
+   and Podcasts) */
+body.nibify .acc-page .acc-pin-hint {
+  box-sizing: border-box;
+  min-height: 72px;
+}
 @container (max-width: 1320px) {
   body.nibify .acc-page .acc-heroes {
     gap: 8px;
+  }
+  body.nibify .acc-page .acc-pin-hint {
+    min-height: 68px;
   }
   body.nibify .acc-page .acc-heroes .acc-liked {
     gap: 10px;

@@ -89,9 +89,13 @@
   };
   /** where each folder's list above was left: how far down, and how many rows reach there */
   let left: { top: number; rows: number }[] = [];
-  /** draws the level it's now in, `top` down, the keyboard on `sel` (it was on a row that's gone) */
-  const show = async (top: number, rows: number, sel: string) => {
-    const had = root.contains(document.activeElement);
+  /** goes to the level at `to`, `top` down, the keyboard on `sel` (it was on a row that goes) */
+  const show = async (to: typeof path, top: number, rows: number, sel: string) => {
+    const on = document.activeElement;
+    const had = on instanceof HTMLElement && root.contains(on);
+    // (let go first: a row taken out with the keyboard still on it has the browser style the whole list again, halfway)
+    if (had) on.blur();
+    path = to;
     upto = Math.max(FIRST, rows);
     await tick();
     const box = scroller();
@@ -101,8 +105,7 @@
   const back = () => {
     const from = path[path.length - 1]!;
     const { top, rows } = left.pop() ?? { top: 0, rows: 0 };
-    path = path.slice(0, -1);
-    void show(top, rows, `[data-uri="${CSS.escape(from.uri)}"] .open`);
+    void show(path.slice(0, -1), top, rows, `[data-uri="${CSS.escape(from.uri)}"] .open`);
   };
   const open = (n: LibraryNode) => {
     if (n.kind === 'folder') {
@@ -110,8 +113,7 @@
       const list = root.querySelector('ul')!.scrollHeight;
       const top = box?.scrollTop ?? 0;
       left.push({ top, rows: box && list ? Math.ceil(((top + box.clientHeight) / list) * drawn.length) : 0 });
-      path = [...path, { uri: n.uri, name: n.name }];
-      void show(0, 0, '.back');
+      void show([...path, { uri: n.uri, name: n.name }], 0, 0, '.back');
       return;
     }
     const page = pageOf(n.uri);
@@ -235,42 +237,45 @@
       <h3>{path[path.length - 1]!.name}</h3>
     </div>
   {/if}
-  <ul aria-label="Playlists" class:acc-tiles={tiled}>
-    {#each drawn as n (n.uri)}
-      <li
-        class="item"
-        class:acc-tile={tiled}
-        data-uri={n.uri}
-        class:drop={over === n.uri}
-        draggable="true"
-        ondragstart={(e) => dragStart(e, n)}
-        ondragend={() => ((lifted = null), (over = null))}
-        oncontextmenu={(e) => menu(e, n)}
-        ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
-        <button type="button" class="open" aria-label={n.name} title={n.name} onclick={() => open(n)}>
-          {#if covers}
-            {#if tiled}<span class="acc-tile-img">{@render coverOf(n)}</span>{:else}{@render coverOf(n)}{/if}
+  <!-- (another folder: a list of its own, so the one left goes in one piece, not a thousand rows one by one) -->
+  {#key inFolder ? path[path.length - 1]!.uri : ''}
+    <ul aria-label="Playlists" class:acc-tiles={tiled}>
+      {#each drawn as n (n.uri)}
+        <li
+          class="item"
+          class:acc-tile={tiled}
+          data-uri={n.uri}
+          class:drop={over === n.uri}
+          draggable="true"
+          ondragstart={(e) => dragStart(e, n)}
+          ondragend={() => ((lifted = null), (over = null))}
+          oncontextmenu={(e) => menu(e, n)}
+          ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
+          <button type="button" class="open" aria-label={n.name} title={n.name} onclick={() => open(n)}>
+            {#if covers}
+              {#if tiled}<span class="acc-tile-img">{@render coverOf(n)}</span>{:else}{@render coverOf(n)}{/if}
+            {/if}
+            {#if names}
+              <span class="text">
+                <span class="name" class:acc-tile-name={tiled}>{n.name}</span>
+                {#if n.kind === 'folder'}
+                  <span class="sub" class:gone={tiled}>{folderSummary(n)}</span>
+                {:else if !(view.compact && !grid)}
+                  <!-- (a compact list leaves it out: the name gets the row, the owner's ask) -->
+                  <span class="sub" class:gone={tiled}>Playlist · {n.owner}</span>
+                {/if}
+              </span>
+            {/if}
+            {#if n.kind === 'folder' && !grid && !view.collapsed}<span class="chev" aria-hidden="true"><Icon name="forward" size={12} /></span>{/if}
+          </button>
+          {#if n.kind === 'playlist' && covers && !view.compact && !view.collapsed}
+            <button type="button" class="play" class:acc-tile-play={tiled} aria-label={`Play ${n.name}`} title="Play" onclick={(e) => play(e, n.uri)}><Icon name="play" size={grid ? 14 : 12} /></button>
           {/if}
-          {#if names}
-            <span class="text">
-              <span class="name" class:acc-tile-name={tiled}>{n.name}</span>
-              {#if n.kind === 'folder'}
-                <span class="sub" class:gone={tiled}>{folderSummary(n)}</span>
-              {:else if !(view.compact && !grid)}
-                <!-- (a compact list leaves it out: the name gets the row, the owner's ask) -->
-                <span class="sub" class:gone={tiled}>Playlist · {n.owner}</span>
-              {/if}
-            </span>
-          {/if}
-          {#if n.kind === 'folder' && !grid && !view.collapsed}<span class="chev" aria-hidden="true"><Icon name="forward" size={12} /></span>{/if}
-        </button>
-        {#if n.kind === 'playlist' && covers && !view.compact && !view.collapsed}
-          <button type="button" class="play" class:acc-tile-play={tiled} aria-label={`Play ${n.name}`} title="Play" onclick={(e) => play(e, n.uri)}><Icon name="play" size={grid ? 14 : 12} /></button>
-        {/if}
-        {#if n.pinned}<span class="pin" title="Pinned"><Icon name="pin" size={10} /></span>{/if}
-      </li>
-    {/each}
-  </ul>
+          {#if n.pinned}<span class="pin" title="Pinned"><Icon name="pin" size={10} /></span>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/key}
   {#if said}<p class="said" role="status">{said}</p>{/if}
 </div>
 
