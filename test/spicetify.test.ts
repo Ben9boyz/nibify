@@ -333,6 +333,44 @@ describe('the Spicetify adapter', () => {
     expect(list.songs.map((t) => [t.name, t.album.name, t.coverUrl, t.n, t.disc])).toEqual([['Highway', 'Roads', 'https://i.scdn.co/image/r', 1, 1]]);
   });
 
+  it('plays a playlist from a song at the place Spotify has it, local files and episodes counted, without reading it again', async () => {
+    const { calls } = stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    s.Player.playUri = (...args: unknown[]) => void calls.push(['playUri', ...args]);
+    const uris = ['spotify:track:1', 'spotify:local:a:b:mine:200', 'spotify:episode:e', 'spotify:track:2'];
+    const getContents = vi.fn(async () => ({ items: uris.map((uri) => ({ uri, name: uri })), totalLength: 4 }));
+    s.Platform.PlaylistAPI = { getContents };
+    const spotify = createSpicetifyAdapter();
+    expect((await spotify.playlist('spotify:playlist:p')).songs.map((t) => t.uri)).toEqual(['spotify:track:1', 'spotify:track:2']);
+    await spotify.playAlbum('spotify:playlist:p', 'spotify:track:2');
+    expect(calls).toContainEqual(['playUri', 'spotify:playlist:p', {}, { skipTo: { uri: 'spotify:track:2', index: 3 } }]);
+    expect(getContents).toHaveBeenCalledTimes(1);
+    // (a song it didn't have as it was read: read again)
+    uris.unshift('spotify:track:new');
+    await spotify.playAlbum('spotify:playlist:p', 'spotify:track:new');
+    expect(calls).toContainEqual(['playUri', 'spotify:playlist:p', {}, { skipTo: { uri: 'spotify:track:new', index: 0 } }]);
+    expect(getContents).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([true, false])('reads a very long playlist whole, in order (it says how many: %s)', async (says) => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    const all = Array.from({ length: 3210 }, (_, i) => ({ uri: `spotify:track:${i}`, name: `${i}` }));
+    let now = 0;
+    let most = 0;
+    s.Platform.PlaylistAPI = {
+      getContents: async (_: string, { offset, limit }: any) => {
+        most = Math.max(most, ++now);
+        await new Promise((r) => setTimeout(r, offset === 500 ? 5 : 1));
+        now--;
+        return { items: all.slice(offset, offset + limit), ...(says ? { totalLength: all.length } : {}) };
+      },
+    };
+    const { songs } = await createSpicetifyAdapter().playlist('spotify:playlist:long');
+    expect(songs.map((t) => t.uri)).toEqual(all.map((t) => t.uri));
+    expect(most).toBe(says ? 6 : 1);
+  });
+
   it("reads the library's folders and playlists as a tree, pins from the library itself, podcasts left out (#20)", async () => {
     stubSpicetify();
     const S = (globalThis as any).Spicetify;

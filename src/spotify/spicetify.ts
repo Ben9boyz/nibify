@@ -108,6 +108,20 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   const Player = Spicetify.Player;
   const History = Spicetify.Platform.History;
   const lyricsSeen = new Map<string, Lyrics | null>();
+  // The songs of the records read last, each in Spotify's own order with all it counts (local files and episodes too):
+  // a song pressed plays at once, its place known, not after the whole playlist is read again
+  const orders = new Map<string, { at: number; uris: string[] }>();
+  const ORDER_MS = 10 * 60_000;
+  const keepOrder = (uri: string, uris: string[]) => {
+    orders.delete(uri);
+    orders.set(uri, { at: Date.now(), uris });
+    if (orders.size > 12) orders.delete(orders.keys().next().value!);
+  };
+  /** where a song is in a record read lately; -1 when it isn't known */
+  const placeIn = (uri: string, song: string): number => {
+    const known = orders.get(uri);
+    return known && Date.now() - known.at < ORDER_MS ? known.uris.indexOf(song) : -1;
+  };
 
   // Where the playing song is: Player.data.item, but Spicetify sets Player.data only after its first look at the
   // player (null until then, and after some updates), and older Spicetify calls it `track`. So look in every place.
@@ -413,19 +427,28 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       };
       const album = (await viaGraphQL().catch(() => null)) ?? (await viaWebApi().catch(() => null));
       if (!album) throw new Error(`Spotify gave no songs for ${uri}`);
+      keepOrder(uri, [...album.songs].sort((a, b) => a.disc - b.disc || a.n - b.n).map((s) => s.uri));
       return album;
     },
-    // A playlist's songs: PlaylistAPI, as the 2D view reads them (it can hold hundreds: read in pages, 2000 at most).
-    // Its name and picture from getMetadata, where there is one.
+    // A playlist's songs: PlaylistAPI, as the 2D view reads them (it can hold ten thousand: read in pages, those after
+    // the first all at once). Its name and picture from getMetadata, where there is one.
     async playlist(uri): Promise<Album> {
       const P = Spicetify.Platform.PlaylistAPI;
-      let items: any[] = [];
-      for (let offset = 0; offset < 2000; offset += 500) {
-        const page = (await P.getContents(uri, { offset, limit: 500 }))?.items ?? [];
-        items = items.concat(page);
-        if (page.length < 500) break;
+      const PAGE = 500;
+      const read = (offset: number) => P.getContents(uri, { offset, limit: PAGE });
+      const about = Promise.resolve(safe(() => P.getMetadata?.(uri), null)).catch(() => null);
+      const first = await read(0);
+      let items: any[] = first?.items ?? [];
+      if (items.length >= PAGE && first.totalLength > items.length) {
+        const rest: Promise<any>[] = [];
+        for (let offset = PAGE; offset < first.totalLength; offset += PAGE) rest.push(read(offset));
+        items = items.concat(...(await Promise.all(rest)).map((r) => r?.items ?? []));
+      } else if (items.length === PAGE && first.totalLength === undefined) {
+        // (it doesn't say how many there are: on until a page isn't full)
+        for (let page = items; page.length === PAGE && items.length < 10_000; items = items.concat(page)) page = (await read(items.length))?.items ?? [];
       }
-      const meta = await Promise.resolve(P.getMetadata?.(uri)).catch(() => null);
+      keepOrder(uri, items.map((t: any) => t?.uri));
+      const meta = await about;
       return {
         uri,
         name: meta?.name ?? '',
@@ -568,14 +591,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       let skipTo: { uri: string; index?: number } | undefined;
       if (fromSongUri) {
         skipTo = { uri: fromSongUri };
-        try {
-          const record = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);
-          const songs = uri.startsWith('spotify:playlist:') ? record.songs : [...record.songs].sort((a, b) => a.disc - b.disc || a.n - b.n);
-          const index = songs.findIndex((t) => t.uri === fromSongUri);
-          if (index >= 0) skipTo.index = index;
-        } catch {
-          // (the record couldn't be read: the uri alone)
+        let index = placeIn(uri, fromSongUri);
+        if (index < 0) {
+          // (reading it takes its order down; when it can't be read: the uri alone)
+          await (uri.startsWith('spotify:playlist:') ? this.playlist(uri) : this.album(uri)).catch(() => {});
+          index = placeIn(uri, fromSongUri);
         }
+        if (index >= 0) skipTo.index = index;
       }
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
     },
