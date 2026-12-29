@@ -100,3 +100,26 @@ it("an artist can't go in, and it says what can; a picture from elsewhere is lef
   expect(await screen.findByText('Songs, albums and playlists can go in the queue')).toBeTruthy();
   expect(names()).toEqual([]);
 });
+
+it("the player's own song, let go on it by a slip, isn't queued; the next drag is", async () => {
+  const { inside, outside, names } = begin();
+  const dt = drag({ 'text/uri-list': 'https://open.spotify.com/track/three' });
+  await fireEvent.dragStart(inside, { dataTransfer: dt });
+  expect(await fireEvent.dragOver(inside, { dataTransfer: dt })).toBe(true);
+  expect(place()).toBeNull();
+  await fireEvent.drop(inside, { dataTransfer: dt });
+  await fireEvent.dragEnd(inside);
+  await fireEvent.dragStart(outside, { dataTransfer: dt });
+  await fireEvent.drop(inside, { dataTransfer: dt });
+  await waitFor(() => expect(names()).toEqual(['three']));
+});
+
+it("a playlist slow to read is said to be on its way", async () => {
+  const { spotify, inside, names } = begin();
+  const read = spotify.playlist.bind(spotify);
+  vi.spyOn(spotify, 'playlist').mockImplementation(async (u) => (await new Promise((r) => setTimeout(r, 500)), read(u)));
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/uri-list': 'https://open.spotify.com/playlist/p' }) });
+  expect(await screen.findByText('Adding to the queue…')).toBeTruthy();
+  expect(await screen.findByText('2 songs added to the queue')).toBeTruthy();
+  expect(names()).toEqual(['x', 'y']);
+});

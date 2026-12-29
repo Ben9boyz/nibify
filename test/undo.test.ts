@@ -152,3 +152,23 @@ it('an error stands over the box, not on it; a new box takes the place of an old
   say('Oh no');
   expect(document.querySelector('.nib-say')!.classList.contains('over')).toBe(true);
 });
+
+it("one that fails takes those before it along, not what was done meanwhile", async () => {
+  document.body.innerHTML = '';
+  const older = vi.fn();
+  const newer = vi.fn();
+  let fail = () => {};
+  offer({ text: 'Older', back: older });
+  offer({ text: 'Failing', back: () => new Promise((_, no) => (fail = () => no(new Error('no')))) });
+  const press = () => document.querySelector<HTMLElement>('.nib-undo button')!.click();
+  press();
+  offer({ text: 'Newer', back: newer });
+  fail();
+  await new Promise((r) => setTimeout(r, 1200));
+  expect(document.querySelector('.nib-undo span')!.textContent).toBe('Newer');
+  press();
+  await new Promise((r) => setTimeout(r, 0));
+  press();
+  expect(newer).toHaveBeenCalledTimes(1);
+  expect(older).not.toHaveBeenCalled();
+});

@@ -47,7 +47,10 @@ export function offer(added: Undoable): void {
   if (added.back) stack.push(added);
   if (stack.length > MOST) stack.shift();
   last = `${added.what ?? '?'}: ${added.back ? 'offered' : 'nothing to undo'}`;
-  (shown ??= open()).show(added);
+  shown ??= open();
+  // (put aside for a drag that never said it was over: what was dragged is gone)
+  shown.box.classList.remove('is-aside');
+  shown.show(added);
 }
 
 function open(): NonNullable<typeof shown> {
@@ -87,6 +90,7 @@ function open(): NonNullable<typeof shown> {
     for (; asked && stack.length; asked--) {
       const a = stack.pop()!;
       const what = a.what ?? '?';
+      const before = stack.length;
       clearTimeout(timer);
       clearTimeout(next);
       button.hidden = true;
@@ -98,7 +102,7 @@ function open(): NonNullable<typeof shown> {
         last = `${what}: failed, ${String((e as Error)?.message ?? e).slice(0, 120)}`;
         text.textContent = a.sorry ?? "Couldn't undo it";
         // (the ones before it were from before it: no longer to be trusted)
-        stack = [];
+        stack = stack.slice(before);
       }
       button.hidden = true;
     }

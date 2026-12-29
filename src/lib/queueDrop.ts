@@ -16,6 +16,8 @@ const LIKED = /accueil:liked|collection[:/]tracks/;
 const LIKED_MOST = 100;
 /** no word of the drag for so long: it's over (what's dragged may be gone, and then nothing says so) */
 const QUIET_MS = 900;
+/** said to be on its way when it takes longer than this */
+const SLOW_MS = 350;
 
 /** The songs in what was dropped, in order: an album's disc by disc, a playlist's as it is. */
 async function songsIn(spotify: SpotifyAdapter, held: DataTransfer): Promise<string[]> {
@@ -33,6 +35,8 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
   let place: HTMLElement | null = null;
   let on: Element | null = null;
   let quiet: ReturnType<typeof setTimeout> | undefined;
+  /** lifted from the player itself (Spotify's bar lets its song be dragged): let go there by a slip, it's not queued */
+  let own = false;
 
   const over = () => {
     clearTimeout(quiet);
@@ -51,11 +55,17 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     document.body.appendChild(place);
   };
   const takes = (e: DragEvent) => {
+    if (own) return false;
     const types = e.dataTransfer?.types ?? [];
     return TELLING.some((t) => types.includes(t));
   };
   const playerAt = (e: Event) => (e.target instanceof Element ? e.target.closest(PLAYER) : null);
 
+  const dragstart = (e: DragEvent) => void (own = !!playerAt(e));
+  const dragend = () => {
+    own = false;
+    over();
+  };
   const dragover = (e: DragEvent) => {
     if (!takes(e)) return;
     clearTimeout(quiet);
@@ -83,6 +93,8 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     const said = [PIN_DRAG, ...DRAG_TYPES].map((t) => e.dataTransfer!.getData(t)).join(' ');
     const spotifys = /spotify:|accueil:|open\.spotify\.com/.test(said);
     const known = /(track|episode|album|playlist)[/:]/.test(said) || LIKED.test(said);
+    // (a long playlist takes a moment to read)
+    const slow = setTimeout(() => offer({ what: 'queueing', text: 'Adding to the queue…' }), SLOW_MS);
     try {
       const uris = await asked;
       if (!uris.length) {
@@ -94,15 +106,19 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
       await queueUp(spotify, uris, text);
     } catch {
       offer({ what: 'queued', text: "Couldn't add that to the queue" });
+    } finally {
+      clearTimeout(slow);
     }
   };
   window.addEventListener('dragover', dragover, true);
   window.addEventListener('drop', drop, true);
-  window.addEventListener('dragend', over, true);
+  window.addEventListener('dragstart', dragstart, true);
+  window.addEventListener('dragend', dragend, true);
   return () => {
     over();
     window.removeEventListener('dragover', dragover, true);
     window.removeEventListener('drop', drop, true);
-    window.removeEventListener('dragend', over, true);
+    window.removeEventListener('dragstart', dragstart, true);
+    window.removeEventListener('dragend', dragend, true);
   };
 }
