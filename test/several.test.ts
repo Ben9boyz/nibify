@@ -158,3 +158,34 @@ it('they stay picked as the playlist changes under them: a song more, one of the
   await waitFor(() => expect(screen.queryByTitle('Play from Three')).toBeNull());
   expect(picked()).toEqual(['Two', 'One', 'Five']);
 });
+
+it('Shift nearer again lets go of what lies past it, and keeps those picked before', async () => {
+  await fireEvent.click(row('One'), { metaKey: true });
+  await fireEvent.click(row('Three'), { metaKey: true });
+  await fireEvent.click(row('Five'), { shiftKey: true });
+  expect(picked()).toEqual(['One', 'Three', 'Four', 'Five']);
+  await fireEvent.click(row('Four'), { shiftKey: true });
+  expect(picked()).toEqual(['One', 'Three', 'Four']);
+  // (and to the other side of where it began)
+  await fireEvent.click(row('Two'), { shiftKey: true });
+  expect(picked()).toEqual(['One', 'Two', 'Three']);
+});
+
+it('Shift and the arrows pick from the song you are on, further and back', async () => {
+  row('Two').focus();
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key, shiftKey: true });
+  await press('ArrowDown');
+  expect(picked()).toEqual(['Two', 'Three']);
+  expect(document.activeElement).toBe(row('Three'));
+  await press('ArrowDown');
+  expect(picked()).toEqual(['Two', 'Three', 'Four']);
+  await press('ArrowUp');
+  expect(picked()).toEqual(['Two', 'Three']);
+  await press('ArrowUp');
+  await press('ArrowUp');
+  expect(picked()).toEqual(['One', 'Two']);
+  // (no further than the first)
+  await press('ArrowUp');
+  expect(picked()).toEqual(['One', 'Two']);
+  expect(document.activeElement).toBe(row('One'));
+});

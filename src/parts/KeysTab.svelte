@@ -40,6 +40,7 @@
         [['Enter'], 'Play the song you’re on, or the first one found'],
         [[mac ? '⌘' : 'Ctrl', 'Click'], 'Pick several songs'],
         [['Shift', 'Click'], 'Pick all the songs as far as there'],
+        [['Shift', '↑', '↓'], 'Pick more or fewer, from the song you’re on'],
         [ALL, 'Pick them all, once you’ve picked one'],
         [['Esc'], 'Let go of them; back, or close it'],
       ],

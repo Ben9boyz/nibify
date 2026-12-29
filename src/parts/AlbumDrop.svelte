@@ -321,11 +321,13 @@
   // record's order ──
   let picked = $state.raw<ReadonlySet<AlbumSong>>(new Set());
   let anchor: AlbumSong | null = null;
+  let before: ReadonlySet<AlbumSong> = new Set();
   const picks = (e: MouseEvent | KeyboardEvent) => e.metaKey || e.ctrlKey || e.shiftKey;
   /** as they're listed */
   const inOrder = $derived(isList ? listed : order);
   const unpick = () => {
     anchor = null;
+    before = new Set();
     lists = null;
     if (picked.size) picked = new Set();
   };
@@ -343,6 +345,7 @@
     const there = new Map(copies(now));
     const next = new Map(copies(was).map(([k, s]) => [s, there.get(k)]));
     picked = new Set([...picked].map((s) => next.get(s)).filter((s) => !!s));
+    before = picked;
     anchor = (anchor && next.get(anchor)) ?? null;
     if (!picked.size) unpick();
   }
@@ -351,16 +354,17 @@
     void uri;
     untrack(unpick);
   });
+  /** all from where it began as far as `song`, with those picked before: nearer again, fewer */
+  function pickTo(song: AlbumSong): void {
+    const [from, to] = [inOrder.indexOf(anchor!), inOrder.indexOf(song)];
+    picked = new Set([...before, ...inOrder.slice(Math.min(from, to), Math.max(from, to) + 1)]);
+  }
   function pick(e: MouseEvent | KeyboardEvent, song: AlbumSong): void {
+    if (e.shiftKey && anchor && inOrder.includes(anchor)) return pickTo(song);
     const now = new Set(picked);
-    const from = e.shiftKey && anchor ? inOrder.indexOf(anchor) : -1;
-    const to = inOrder.indexOf(song);
-    if (from >= 0) for (const s of inOrder.slice(Math.min(from, to), Math.max(from, to) + 1)) now.add(s);
-    else {
-      if (!now.delete(song)) now.add(song);
-      anchor = song;
-    }
-    picked = now;
+    if (!now.delete(song)) now.add(song);
+    anchor = song;
+    picked = before = now;
   }
   const press = (e: MouseEvent, song: AlbumSong) => {
     if (picks(e)) return pick(e, song);
@@ -420,13 +424,22 @@
   };
   const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
   function rowKey(e: KeyboardEvent, song: AlbumSong): void {
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.altKey) {
       // (to the next song, from anywhere on this one; up from the first is the search)
       const row = e.currentTarget as HTMLElement;
       const songs = [...row.closest('.songs')!.querySelectorAll<HTMLElement>('.song')];
       e.preventDefault();
       e.stopPropagation();
       const to = songs.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1);
+      if (e.shiftKey) {
+        // (…picking as it goes, from the one it began on)
+        const next = inOrder[inOrder.indexOf(song) + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (!next || !songs[to]) return;
+        if (!anchor || !inOrder.includes(anchor)) [anchor, before] = [song, picked];
+        pickTo(next);
+        songs[to].focus();
+        return;
+      }
       (to < 0 ? field : songs[to])?.focus();
       return;
     }
@@ -449,7 +462,8 @@
     if (e.key.toLowerCase() === 'a' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && picked.size && !lists && !typedIn(e.target)) {
       e.preventDefault();
       e.stopPropagation();
-      picked = new Set(inOrder);
+      picked = before = new Set(inOrder);
+      anchor = null;
       return;
     }
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
