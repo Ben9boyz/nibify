@@ -128,6 +128,7 @@ describe('the Nibify sidebar', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Add Morning to…' }));
       await fireEvent.click(await screen.findByRole('menuitem', { name: 'Add to queue' }));
       await waitFor(() => expect(spotify.queue().queued.map((e) => e.track.name)).toEqual(['Morning']));
+      expect(await screen.findByText('Morning added to the queue')).toBeTruthy();
       await fireEvent.click(screen.getByRole('button', { name: 'Add Morning to…' }));
       await fireEvent.click(await screen.findByRole('menuitem', { name: 'Road trip' }));
       await waitFor(() => expect(spotify.playlistUris('spotify:playlist:road')).toEqual([songs[0]!.uri]));

@@ -51,6 +51,7 @@ export function offer(added: Undoable): void {
 }
 
 function open(): NonNullable<typeof shown> {
+  document.querySelector('.nib-say')?.remove(); // (the same place, and older news)
   const box = document.createElement('div');
   box.className = 'nib-undo';
   box.setAttribute('role', 'status');

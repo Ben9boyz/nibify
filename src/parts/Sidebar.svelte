@@ -20,6 +20,7 @@
   import { createQueue } from '../lib/queue.svelte';
   import { flyTo } from '../lib/fly';
   import { openFullScreen } from '../lib/fullscreen';
+  import { queueUp } from '../lib/queueUp';
   import { offerUndo } from '../lib/undo';
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
@@ -112,7 +113,7 @@
     const t = track;
     if (!t) return;
     if (menu?.anchor === anchor) return void (menu = null);
-    const toQueue: MenuEntry = { label: 'Add to queue', icon: 'queue', run: () => tried(spotify.addToQueue([t.uri]), `${t.name} added to the queue`) };
+    const toQueue: MenuEntry = { label: 'Add to queue', icon: 'queue', run: () => void queueUp(spotify, [t.uri], `${t.name} added to the queue`).then(queue.refresh, () => say("Spotify didn't take that. Try again.")) };
     menu = { title: `Add ${t.name} to…`, entries: [toQueue], anchor };
     const lists = await spotify.playlists().catch(() => []);
     if (menu?.anchor !== anchor) return;

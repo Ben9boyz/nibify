@@ -3,6 +3,7 @@
 // letting go does. Said with Undo beside it afterwards (undo.ts).
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { DRAG_TYPES, dropped } from './drop';
+import { queueUp } from './queueUp';
 import { offer } from './undo';
 
 const PLAYER = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"], #nibify-sidebar';
@@ -82,7 +83,6 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     const said = [PIN_DRAG, ...DRAG_TYPES].map((t) => e.dataTransfer!.getData(t)).join(' ');
     const spotifys = /spotify:|accueil:|open\.spotify\.com/.test(said);
     const known = /(track|episode|album|playlist)[/:]/.test(said) || LIKED.test(said);
-    const had = new Set(spotify.queue().queued.map((q) => q.uid));
     try {
       const uris = await asked;
       if (!uris.length) {
@@ -90,9 +90,8 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
         if (spotifys) offer({ what: 'queued 0', text: known ? 'No songs in that to queue' : 'Songs, albums and playlists can go in the queue' });
         return;
       }
-      await spotify.addToQueue(uris);
       const text = LIKED.test(said) && uris.length > 1 ? `Your ${uris.length} newest liked songs added to the queue` : uris.length === 1 ? 'Added to the queue' : `${uris.length} songs added to the queue`;
-      offer({ what: `queued ${uris.length}`, text, undone: 'Taken out of the queue again', sorry: "They're no longer in the queue", back: () => takeOut(spotify, new Set(uris), had) });
+      await queueUp(spotify, uris, text);
     } catch {
       offer({ what: 'queued', text: "Couldn't add that to the queue" });
     }
@@ -106,16 +105,4 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     window.removeEventListener('drop', drop, true);
     window.removeEventListener('dragend', over, true);
   };
-}
-
-/** Spotify shows only the beginning of a long queue: what's taken out makes room for the rest to show. */
-async function takeOut(spotify: SpotifyAdapter, uris: Set<string>, had: Set<string>): Promise<void> {
-  const mine = () => spotify.queue().queued.filter((q) => !had.has(q.uid) && uris.has(q.track.uri));
-  let found = mine();
-  if (!found.length) throw new Error('none of them there');
-  for (let i = 0; found.length && i < 40; i++) {
-    await spotify.removeFromQueue(found.map((q) => q.uid));
-    await new Promise((r) => setTimeout(r, 120));
-    found = mine();
-  }
 }

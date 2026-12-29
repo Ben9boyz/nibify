@@ -20,6 +20,7 @@
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
+  import { queueUp } from '../lib/queueUp';
   import { tryTo } from '../lib/say';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu } from '../lib/menu';
@@ -237,9 +238,9 @@
   let queued = $state<string | null>(null);
   let queuedTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(queuedTimer));
-  function enqueue(e: MouseEvent, song: { uri: string }): void {
+  function enqueue(e: MouseEvent, song: { uri: string; name: string }): void {
     e.stopPropagation();
-    void tryTo('add it to the queue', spotify.addToQueue([song.uri]), () => {
+    void tryTo('add it to the queue', queueUp(spotify, [song.uri], `${song.name} added to the queue`), () => {
       queued = song.uri;
       clearTimeout(queuedTimer);
       queuedTimer = setTimeout(() => (queued = null), 1600);

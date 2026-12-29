@@ -33,6 +33,17 @@ it('songs go in, and out again by Undo; what was queued stays', async () => {
   await waitFor(() => expect(names()).toEqual(['one']));
 });
 
+it('undone, only as many are taken out as went in, the last ones', async () => {
+  const { spotify, inside, names } = begin();
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/x-spotify-tracks': 'spotify:track:one' }) });
+  await screen.findByText('Added to the queue');
+  await spotify.addToQueue(['spotify:track:two', 'spotify:track:one']);
+  await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(names()).toEqual(['one', 'two']));
+  await new Promise((r) => setTimeout(r, 160));
+  expect(names()).toEqual(['one', 'two']);
+});
+
 it('an album goes in disc by disc, a playlist as it is', async () => {
   const { inside, names } = begin();
   await fireEvent.drop(inside, { dataTransfer: drag({ 'text/uri-list': 'https://open.spotify.com/album/two' }) });

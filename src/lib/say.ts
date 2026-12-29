@@ -20,6 +20,8 @@ export function say(text: string): void {
   }
   const el = line;
   el.classList.remove('gone');
+  // (Undo's box stands in the same place: over it, not on it)
+  el.classList.toggle('over', !!document.querySelector('.nib-undo'));
   el.textContent = text;
   timer = setTimeout(() => {
     el.classList.add('gone');

@@ -1,4 +1,5 @@
 // Undo beside what was just put in a playlist (src/lib/undo.ts), and what it may take out (spicetify.ts, takeBack).
+import { say } from '../src/lib/say';
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { offer, offerUndo, startUndo, undoReport } from '../src/lib/undo';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -141,4 +142,13 @@ describe("in Spotify's own playlist", () => {
     expect(await s.addToPlaylist(LIST, [NEW])).toBeNull();
     await waitFor(() => expect(api.add).toHaveBeenCalled());
   });
+});
+
+it('an error stands over the box, not on it; a new box takes the place of an older error', () => {
+  document.body.innerHTML = '';
+  say('Older');
+  offer({ text: 'Done', back: () => {} });
+  expect(document.querySelector('.nib-say')).toBeNull();
+  say('Oh no');
+  expect(document.querySelector('.nib-say')!.classList.contains('over')).toBe(true);
 });

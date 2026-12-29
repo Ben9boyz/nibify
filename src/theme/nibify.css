@@ -2302,6 +2302,9 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
   transition: opacity 0.24s;
   animation: nib-say 0.24s;
 }
+.nib-say.over {
+  bottom: 164px;
+}
 .nib-say.gone {
   opacity: 0;
 }
