@@ -26,6 +26,7 @@ const ACCUEIL_EN = {
   "Retirer de « Plus tard »": "Remove from Later",
   "Épingler sur l'accueil": "Pin to home",
   "Retirer de l'accueil": "Unpin from home",
+  "Effacer la progression": "Clear progress",
   "Discographie complète": "Full discography",
   "Épinglé sur l'accueil": "Pinned to home",
   "Retiré de l'accueil": "Taken off home",
@@ -522,6 +523,10 @@ function accueilSetting(key, fallback) {
       (uris) => uris.length === 1 && PIN_TYPES.test(uris[0]) && !isPinned(uris[0]), pinIcon).register();
     new Spicetify.ContextMenu.Item(accueilT("Retirer de l'accueil"), (uris) => unpinUri(uris[0]),
       (uris) => uris.length === 1 && isPinned(uris[0]), pinIcon).register();
+    // nibify: how far you've got in it, the outline round its cover (src/lib/leftOff.ts), forgotten
+    const nibPlace = (uri) => ["nibify:left-off", "nibify:left-off-now"].some((k) => { try { return uri in JSON.parse(localStorage.getItem(k) || "{}"); } catch { return false; } });
+    new Spicetify.ContextMenu.Item(accueilT("Effacer la progression"), (uris) => window.dispatchEvent(new CustomEvent("nibify:clear-place", { detail: { uri: uris[0] } })),
+      (uris) => uris.length === 1 && nibPlace(uris[0]), clock).register();
     new Spicetify.ContextMenu.Item(accueilT("Discographie complète"), (uris) => artistOf(uris[0]).then(
       // nibify: a drop-down or sleeve it was asked from opens it inside itself (src/twod/drop.ts), and stays open
       (id) => { if (window.dispatchEvent(new CustomEvent("nibify:discography", { cancelable: true, detail: { uri: `spotify:artist:${id}` } }))) History.push(`/accueil/discographie/${id}`); },

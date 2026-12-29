@@ -1,6 +1,6 @@
 // #8: the 2D view's album cards lie tilted like records on a table; the playing one straightens, lifts and wears
 // the room's accent.
-import { dressCards, tiltFor } from '../src/twod/cards';
+import { dressCards, roundSquare, tiltFor } from '../src/twod/cards';
 
 const settle = () => new Promise((r) => setTimeout(r, 40));
 
@@ -88,5 +88,42 @@ describe('the cards', () => {
     two!.click();
     expect(started).toBe(2);
     dressed();
+  });
+});
+
+describe('▶ on a cover, and how far you are', () => {
+  it('▶ on an album or playlist is nibify’s own Play, not the page’s, which goes on where Spotify was', async () => {
+    grid('spotify:album:one', 'spotify:artist:two');
+    const theirs = vi.fn();
+    for (const c of document.querySelectorAll('.acc-card')) c.append(Object.assign(document.createElement('button'), { className: 'acc-play', onclick: theirs }));
+    const play = vi.fn(async () => {});
+    const stop = dressCards({ playing: () => [], play });
+    document.querySelectorAll<HTMLElement>('.acc-play')[0]!.click();
+    expect(play).toHaveBeenCalledWith('spotify:album:one');
+    expect(theirs).not.toHaveBeenCalled();
+    document.querySelectorAll<HTMLElement>('.acc-play')[1]!.click();
+    expect(theirs).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('the outline: evenly round the square, closed at the end, gone when cleared', () => {
+    expect([0, 0.125, 0.25, 0.5, 0.75, 1].map(roundSquare)).toEqual([0, 0.125, 0.25, 0.5, 0.75, 1]);
+    // (a quarter of the way from the corner to the side's middle is less than a quarter of that angle's turn)
+    expect(roundSquare(0.0625)).toBeCloseTo(Math.atan(0.5) / (2 * Math.PI), 3);
+    grid('spotify:album:one');
+    let far: number | null = 0.5;
+    let rev = 0;
+    const cards = dressCards({ playing: () => [], far: () => far, rev: () => rev });
+    const one = at('spotify:album:one');
+    expect([one.dataset.nibFar, one.style.getPropertyValue('--nib-far')]).toEqual(['some', '0.5turn']);
+    far = 1;
+    rev++;
+    cards.refresh();
+    expect(one.dataset.nibFar).toBe('all');
+    far = null;
+    rev++;
+    cards.refresh();
+    expect(one.dataset.nibFar).toBeUndefined();
+    cards();
   });
 });

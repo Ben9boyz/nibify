@@ -1678,6 +1678,46 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
   color: color-mix(in srgb, var(--nib-brass) 22%, var(--nib-ink));
   font-weight: 700;
 }
+/* An album or playlist you're partway through (src/lib/leftOff.ts): a fine line round its cover, filled from the top's
+   middle as far as you've got, all the way round once it's been played through. Quieter than the playing one's, and it
+   gives way to that */
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far]:not(.nib-playing)::before {
+  --line: color-mix(in srgb, var(--nib-brass) 78%, transparent);
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  left: -5px;
+  right: -5px;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: 10px;
+  pointer-events: none;
+  background: conic-gradient(var(--line) var(--nib-far), color-mix(in srgb, var(--nib-ink) 13%, transparent) 0);
+  -webkit-mask: linear-gradient(var(--nib-ink) 0 0) content-box exclude, linear-gradient(var(--nib-ink) 0 0);
+  mask: linear-gradient(var(--nib-ink) 0 0) content-box exclude, linear-gradient(var(--nib-ink) 0 0);
+}
+body.nibify :is(.acc-page, .nib-library-view-host) .acc-card[data-nib-far]:not(.nib-playing)::before {
+  top: 5px;
+  left: 5px;
+  right: 5px;
+}
+/* (played through: closed, and calmer still) */
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far='all']:not(.nib-playing)::before {
+  --line: color-mix(in srgb, var(--nib-brass) 50%, transparent);
+}
+/* (pressed, and on its way: a long playlist is read first) */
+body.nibify :is(.acc-play, .acc-tile-play, .acc-round)[aria-busy='true'] {
+  opacity: 1 !important;
+  visibility: visible !important;
+  animation: nib-asked 0.7s ease-in-out infinite alternate;
+}
+@keyframes nib-asked {
+  to {
+    scale: 0.9;
+  }
+}
 /* ▶ at the bottom right of the cover, rising into place under the hand, as Spotify's own */
 body.nibify .acc-page .acc-cover .acc-play {
   inset: auto 8px 8px auto !important;

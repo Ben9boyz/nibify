@@ -66,6 +66,21 @@ describe('a music video in full screen', () => {
     expect(film()).toBeNull();
   });
 
+  it('between two videos the screen is held for the next one', async () => {
+    const v = video('.VideoPlayer__container');
+    openFullScreen();
+    await waitFor(() => expect(film()).toBeTruthy());
+    v.remove();
+    await waitFor(() => expect(film()!.classList.contains('gap')).toBe(true));
+    const next = video('.VideoPlayer__container');
+    await waitFor(() => expect(next.classList.contains('nib-film')).toBe(true));
+    expect(film()!.classList.contains('gap')).toBe(false);
+    expect(v.classList.contains('nib-film')).toBe(false);
+    // (none came: back to the record)
+    next.remove();
+    await waitFor(() => expect(film()).toBeNull(), { timeout: 2500 });
+  });
+
   it('no button for a song without one', () => {
     document.querySelector('.nib-np-switch')!.remove();
     openFullScreen();

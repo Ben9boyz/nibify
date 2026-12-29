@@ -4,6 +4,7 @@
 // little; the hovered, focused or playing one straightens and lifts, and the playing one wears the room's accent.
 
 import { timed } from '../lib/lag';
+import { isRecord } from '../lib/playRecord';
 
 const MAX_TILT = 2.5;
 const CARDS = '.acc-card[data-uri], .acc-tile[data-uri]';
@@ -23,6 +24,14 @@ export function tiltFor(uri: string): number {
   return Math.round((unit * 2 - 1) * MAX_TILT * 10) / 10;
 }
 
+/** Where on a square's edge `far` of the way round is, clockwise from the top's middle, as the angle seen from its centre:
+ *  a sweep at an even angle would run slow at the corners and quick along the sides. In turns, 0–1. */
+export function roundSquare(far: number): number {
+  const along = Math.max(0, Math.min(1, far)) * 8; // eight half sides
+  const side = Math.floor((along + 1) / 2); // 0 top, 1 right, 2 foot, 3 left, 4 top again
+  return Math.round((side / 4 + Math.atan(along - side * 2) / (2 * Math.PI)) * 10000) / 10000;
+}
+
 export interface DressedCards {
   (): void;
   /** Marks the playing card again (after a song change). */
@@ -31,8 +40,17 @@ export interface DressedCards {
 
 /** Dresses every card on the page, now and as React adds more. `playing`: the uris that count as playing (the
  *  song's album, and what it plays from). `on`: is it going (not paused); then its ▶ is a ⏸, and pressing it is `pause`.
+ *  `play`: ▶ on an album or playlist (without it, the 2D view's own). `far`: how far through it you are, for the outline
+ *  round its cover; `rev` changes when that does.
  *  Calling the result stops it. */
-export function dressCards({ playing, on = () => false, pause = () => {} }: { playing: () => (string | null | undefined)[]; on?: () => boolean; pause?: () => void }): DressedCards {
+export function dressCards({ playing, on = () => false, pause = () => {}, play, far = () => null, rev = () => 0 }: {
+  playing: () => (string | null | undefined)[];
+  on?: () => boolean;
+  pause?: () => void;
+  play?: (uri: string) => Promise<void> | void;
+  far?: (uri: string) => number | null;
+  rev?: () => number;
+}): DressedCards {
   /** ▶ or ⏸ (nibify.css draws it), and what it's called to a screen reader: its own words back again after */
   const sign = (card: HTMLElement, going: boolean) => {
     if (card.classList.contains('nib-on') === going) return;
@@ -54,6 +72,14 @@ export function dressCards({ playing, on = () => false, pause = () => {} }: { pl
       const uri = card.dataset.uri;
       if (!card.style.getPropertyValue('--nib-tilt')) card.style.setProperty('--nib-tilt', `${tiltFor(uri)}deg`);
       card.classList.toggle('nib-playing', now.has(uri));
+      const got = far(uri);
+      if (got === null) {
+        if (card.dataset.nibFar) delete card.dataset.nibFar, card.style.removeProperty('--nib-far');
+      } else {
+        const turn = `${roundSquare(got)}turn`;
+        if (card.style.getPropertyValue('--nib-far') !== turn) card.style.setProperty('--nib-far', turn);
+        card.dataset.nibFar = got === 1 ? 'all' : 'some';
+      }
     }
   };
   const all = () => document.querySelectorAll<HTMLElement>(`${CARDS}, ${PINS}`);
@@ -68,10 +94,18 @@ export function dressCards({ playing, on = () => false, pause = () => {} }: { pl
   // (before the 2D view's own: it would start the record over)
   const press = (e: Event) => {
     const button = (e.target as Element | null)?.closest?.(PLAY);
-    if (!button?.closest('.nib-on')) return;
+    const card = button?.closest<HTMLElement>(`${CARDS}, ${PINS}`);
+    if (!button || !card) return;
+    const uri = card.dataset.uri ?? card.dataset.pin;
+    const going = card.classList.contains('nib-on');
+    if (!going && !(play && isRecord(uri))) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    pause();
+    if (going) return pause();
+    // (a long playlist is read first: the button shows it was heard)
+    if (button.hasAttribute('aria-busy')) return;
+    button.setAttribute('aria-busy', 'true');
+    void Promise.resolve(play!(uri!)).finally(() => button.removeAttribute('aria-busy'));
   };
   document.addEventListener('click', press, true);
   const stop = (() => {
@@ -84,7 +118,7 @@ export function dressCards({ playing, on = () => false, pause = () => {} }: { pl
   let same = 0;
   stop.refresh = timed('2D: covers', () => {
     if (document.hidden) return;
-    const now = `${playing().join()} ${on()}`;
+    const now = `${playing().join()} ${on()} ${rev()}`;
     if (now === last && ++same < 10) return;
     last = now;
     same = 0;

@@ -1,7 +1,8 @@
 // Where you left off in each album and playlist: the song and how far into it, so its drop-down can put the needle back
 // there ("Continue"). Taken down as it plays in its own order: shuffled, there's no place to go back to. Kept on this
-// computer only.
+// computer only. How far through it that is, is the outline round its cover (twod/cards.ts).
 import { every } from './beat';
+import { byDisc } from './byDisc';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 
@@ -14,6 +15,8 @@ export interface Place {
   name?: string;
   left?: number;
   moved?: boolean;
+  /** how far through all of it (0–1); 1: played to its end */
+  far?: number;
 }
 const KEY = 'nibify:left-off';
 /** the one playing, by itself: it's written every few seconds, the others only as you go from one to another */
@@ -25,6 +28,8 @@ const LOOK_MS = 5000;
 const HEARD_MS = 20_000;
 /** nothing to go back to this near the start, or the end */
 const EDGE_MS = 30_000;
+/** its last song this near its end: it's been played through (looked at every few seconds) */
+const END_MS = 12_000;
 /** it goes on a moment before, so you hear where you are */
 const BEFORE_MS = 2000;
 
@@ -47,6 +52,30 @@ function write(key: string, all: Iterable<[string, Place]>): void {
   }
 }
 const all = (): Map<string, Place> => (places ??= new Map([...read(KEY), ...read(NOW_KEY)].filter((e): e is [string, Place] => isPlace(e[1]))));
+
+const heeders = new Set<() => void>();
+/** called when a place has changed or been cleared */
+export function onPlaces(cb: () => void): Unsubscribe {
+  heeders.add(cb);
+  return () => heeders.delete(cb);
+}
+const changed = () => heeders.forEach((cb) => cb());
+
+/** How far through it you are, 0–1; null when it's hardly begun, or not known. */
+export function farIn(uri: string): number | null {
+  const p = all().get(uri);
+  return p?.far !== undefined && (p.moved || p.ms >= EDGE_MS || p.far === 1) ? p.far : null;
+}
+/** Forgets it: as if never begun. */
+export function clearPlace(uri: string): void {
+  if (!all().delete(uri)) return;
+  write(KEY, all());
+  write(NOW_KEY, []);
+  cleared = uri;
+  changed();
+}
+/** cleared just now: while it plays on, it begins anew (heard for a while first) */
+let cleared: string | null = null;
 
 const kept = (uri: string | null): uri is string => !!uri && /^spotify:(album|playlist):/.test(uri);
 
@@ -83,6 +112,30 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
   let heard = 0;
   let first: string | null = null;
   let last = Date.now();
+  /** the one playing: how much there is before each of its songs, and in all */
+  let lengths: { uri: string; before: Map<string, number>; last: string; total: number } | null = null;
+  let asked: string | null = null;
+  const measure = async (uri: string) => {
+    asked = uri;
+    const list = uri.startsWith('spotify:playlist:');
+    const songs = await (list ? spotify.playlist(uri) : spotify.album(uri)).then((a) => a.songs).catch(() => []);
+    const order = list ? songs : byDisc(songs).flatMap((d) => d.tracks);
+    if (asked !== uri || !order.length) return;
+    const before = new Map<string, number>();
+    let total = 0;
+    for (const s of order) {
+      if (!before.has(s.uri)) before.set(s.uri, total);
+      total += s.durationMs;
+    }
+    lengths = { uri, before, last: order.at(-1)!.uri, total };
+  };
+  const farAt = (uri: string, song: string, ms: number, left: number): number | undefined => {
+    if (lengths?.uri !== uri) return undefined;
+    const before = lengths.before.get(song);
+    if (before === undefined || !lengths.total) return undefined;
+    if (song === lengths.last && left < END_MS) return 1;
+    return Math.round(Math.min(0.99, (before + ms) / lengths.total) * 1000) / 1000;
+  };
   const look = () => {
     const now = spotify.nowPlaying();
     const uri = now.contextUri;
@@ -103,17 +156,30 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
     if (!kept(uri) || !now.track || now.paused || now.shuffle) return;
     // (a song you queued in between isn't a place on the record)
     if (uri.startsWith('spotify:album:') && now.track.album.uri !== uri) return;
+    if (cleared === uri) heard = 0;
+    cleared = null;
     heard += Math.min(since, 2 * LOOK_MS);
+    if (asked !== uri) void measure(uri);
     if (heard < HEARD_MS) return;
-    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left: Math.round(now.track.durationMs - now.positionMs), ...(first && now.track.uri !== first ? { moved: true } : {}) };
+    const left = Math.round(now.track.durationMs - now.positionMs);
+    const far = farAt(uri, now.track.uri, now.positionMs, left);
+    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left, ...(far === undefined ? {} : { far }), ...(first && now.track.uri !== first ? { moved: true } : {}) };
     all().set(uri, place);
     write(NOW_KEY, [[uri, place]]);
+    changed();
   };
+  // (Spotify's own right-click menu: its item is the 2D view's, Extensions/accueil-core.js)
+  const clear = (e: Event) => {
+    const uri = (e as CustomEvent<{ uri?: string }>).detail?.uri;
+    if (uri) clearPlace(uri);
+  };
+  window.addEventListener('nibify:clear-place', clear);
   look();
   const timer = every(timed('where you left off', look), LOOK_MS, { unseen: true });
   const off = spotify.onSongChange(look);
   return () => {
     timer();
     off();
+    window.removeEventListener('nibify:clear-place', clear);
   };
 }

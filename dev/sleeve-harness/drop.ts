@@ -1,5 +1,7 @@
 // The 2D view's drop-down and nibify's own sleeve (src/twod/drop.ts, src/twod/pull.ts) on a stand-in grid, for looks
 // and timings: drop.html?opens=drop|sleeve&n=<playlist songs>. Shots and frame times: drop.cjs.
+import { farIn } from '../../src/lib/leftOff';
+import { playRecord } from '../../src/lib/playRecord';
 import fonts from '../../src/theme/fonts.css?inline';
 import compact from '../../vendor/spicetify-compact/spicetify/Themes/Compact/user.css?inline';
 import theme from '../../src/theme/nibify.css?inline';
@@ -45,7 +47,7 @@ const spotify = createFakeSpotify({ start: '/accueil', albums, playlists: [{ uri
 setAlbumOpens(q.get('opens') === 'sleeve' ? 'sleeve' : 'drop');
 const cards = Array.from({ length: 60 }, (_, i) => `<div class="acc-card" tabindex="0" data-uri="${i === 9 ? listUri : `spotify:album:a${i}`}"><div class="acc-cover"><img style="width:100%;display:block" src="${covers[i]}"></div><div class="acc-name">${i === 9 ? 'In a sea mood' : `Album ${i}`}</div></div>`).join('');
 document.body.innerHTML = `<div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;height:100vh"><div class="Root__main-view" style="position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:40px 24px"><div class="acc-grid" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px">${cards}</div></div></div></div></div><div></div></div>`;
-const dressed = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri], on: () => !spotify.nowPlaying().paused, pause: () => spotify.togglePlay() });
+const dressed = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri], on: () => !spotify.nowPlaying().paused, pause: () => spotify.togglePlay(), play: (u) => playRecord(spotify, u), far: farIn });
 spotify.onPlayPause(() => dressed.refresh());
 spotify.onSongChange(() => dressed.refresh());
 startDrops(spotify);

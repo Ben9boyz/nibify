@@ -285,13 +285,23 @@
   let hasFilm = $state(false);
   /** put away for this song, the video going on */
   let backFrom = $state<string | null>(null);
+  let between = $state(false);
+  let lastFilm = 0;
   const lookFilm = () => {
-    film = track ? filmOn(track.isVideo) : null;
+    const found = track ? filmOn(track.isVideo) : null;
+    // (from one video to another Spotify has none for a moment: the screen is held for it, not given back to the record)
+    if (found) lastFilm = Date.now();
+    else if (watching && Date.now() - lastFilm < (track?.isVideo ? 5000 : 1200)) {
+      film = null;
+      return void (between = true);
+    }
+    between = false;
+    film = found;
     hasFilm = !!film || !!filmSwitch();
   };
-  onDestroy(every(lookFilm, 400));
+  onDestroy(every(lookFilm, 250));
   onMount(lookFilm);
-  const watching = $derived(!!film && !!track && backFrom !== track.uri);
+  const watching = $derived((!!film || between) && !!track && backFrom !== track.uri);
   function toFilm(): void {
     backFrom = null;
     if (!film) filmSwitch()?.click();
@@ -411,8 +421,8 @@
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
   {#if settings.coverGlow}<div class="nib-dance" class:column {@attach dance}></div>{/if}
   {#key glow}{#if glow && !settings.coverGlow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
-  {#if watching && film && track}
-    {#key film}<Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>{/key}
+  {#if watching && track}
+    <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
   {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} bind:shows={canvasOn} />{/if}
   {#if looking}

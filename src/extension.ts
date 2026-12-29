@@ -24,7 +24,8 @@ import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
 import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
-import { startLeftOff } from './lib/leftOff';
+import { farIn, onPlaces, startLeftOff } from './lib/leftOff';
+import { playRecord } from './lib/playRecord';
 import { startVinylSound } from './lib/vinylSound';
 import { startHeard } from './lib/heard.svelte';
 import { startPictures } from './lib/pictures';
@@ -100,7 +101,16 @@ whenReady(() => {
     const now = spotify.nowPlaying();
     return [now.track?.album.uri, now.contextUri];
   };
-  const cards = dressCards({ playing: playingUris, on: () => !spotify.nowPlaying().paused, pause: () => spotify.togglePlay() });
+  let places = 0;
+  const cards = dressCards({
+    playing: playingUris,
+    on: () => !spotify.nowPlaying().paused,
+    pause: () => spotify.togglePlay(),
+    play: (uri) => playRecord(spotify, uri),
+    far: farIn,
+    rev: () => places,
+  });
+  onPlaces(() => (places++, cards.refresh()));
   spotify.onSongChange(() => cards.refresh());
   spotify.onPlayPause(() => cards.refresh());
   every(() => cards.refresh(), 1000);

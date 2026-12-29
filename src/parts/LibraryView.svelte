@@ -7,6 +7,7 @@
   dragged onto a folder moves into it. Right-click opens Spotify's own menu, and a row dragged out is Spotify's own drag.
 -->
 <script lang="ts">
+  import { playRecord } from '../lib/playRecord';
   import { canTake, dropped } from '../lib/drop';
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
   import { coverSizes } from '../lib/imageUrl';
@@ -213,7 +214,7 @@
 
   const play = (e: MouseEvent, uri: string) => {
     e.stopPropagation();
-    void spotify.playAlbum(uri);
+    void playRecord(spotify, uri);
   };
 </script>
 

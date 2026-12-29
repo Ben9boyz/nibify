@@ -1,24 +1,38 @@
 <!--
   A song's music video over nibify's full screen (lib/film.ts lifts Spotify's own): it alone, black round it. The mouse moving,
   or the music paused, brings up the song's name, its bar, play, and the one way out: the video
-  off, back to the song and its record (Esc too).
+  off, back to the song and its record (Esc too). Between two videos (`video` null) it stays, black, till the next is there.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { every } from '../lib/beat';
   import { liftFilm } from '../lib/film';
   import { heldRoom } from '../lib/room.svelte';
   import Icon from './Icon.svelte';
 
-  let { video, name, by, paused, bar, onplay, onoff }: { video: HTMLVideoElement; name: string; by: string; paused: boolean; /** the song's own bar and times */ bar: Snippet; onplay: () => void; /** the video off, back to the song and its record */ onoff: () => void } = $props();
+  let { video, name, by, paused, bar, onplay, onoff }: { video: HTMLVideoElement | null; name: string; by: string; paused: boolean; /** the song's own bar and times */ bar: Snippet; onplay: () => void; /** the video off, back to the song and its record */ onoff: () => void } = $props();
 
   let over = $state<HTMLElement>();
   $effect(() => {
-    const down = liftFilm(video);
-    // (over the video, which came to the top just now)
+    const v = video;
+    if (!v) return void onTop();
+    let down = liftFilm(v);
+    onTop();
+    // (moved to another place in its window by Spotify, it's no longer on top, and is lifted again)
+    const again = every(() => {
+      if (!v.isConnected || !v.showPopover || v.matches(':popover-open')) return;
+      down();
+      down = liftFilm(v);
+      onTop();
+    }, 250);
+    return () => (again(), down());
+  });
+  /** over the video, which came to the top just now */
+  function onTop(): void {
+    if (over?.matches(':popover-open')) over.hidePopover();
     over?.showPopover?.();
     over?.focus({ preventScroll: true });
-    return down;
-  });
+  }
 
   const REST_MS = 1800;
   let up = $state(true);
@@ -40,7 +54,7 @@
 <svelte:window onkeydowncapture={wake} />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="film" class:up={up || paused} popover="manual" role="group" aria-label="Music video" tabindex="-1" style={held} bind:this={over} onpointermove={wake} onpointerdown={wake}>
+<div class="film" class:up={up || paused || !video} class:gap={!video} popover="manual" role="group" aria-label="Music video" tabindex="-1" style={held} bind:this={over} onpointermove={wake} onpointerdown={wake}>
   <div class="ways">
     <button type="button" onclick={onoff} title="Turn the video off (Esc)"><Icon name="turntable" size={18} />Back to the record</button>
   </div>
@@ -67,6 +81,10 @@
     color: var(--nib-ink);
     font: calc(16 * var(--px))/1.5 'Manrope', system-ui, sans-serif;
     cursor: none;
+  }
+  .film.gap {
+    /* fixed colour: the ground round a video, black as in a cinema */
+    background: #000;
   }
   .film.up {
     cursor: default;

@@ -29,7 +29,8 @@
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
-  import { goOn, leftOff } from '../lib/leftOff';
+  import { clearPlace, goOn, leftOff, onPlaces } from '../lib/leftOff';
+  import { playRecord } from '../lib/playRecord';
   import { say, tryTo } from '../lib/say';
   import { every } from '../lib/beat';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
@@ -387,7 +388,9 @@
   const going = $derived(playsThis && !player.now.paused);
   /** where you left off in it, while something else plays (or nothing): in the order it plays in */
   const order = $derived(isList ? (album?.songs ?? []) : discs.flatMap((d) => d.tracks));
-  const left = $derived(playsThis ? null : leftOff(uri, order));
+  let places = $state(0);
+  $effect(() => onPlaces(() => places++));
+  const left = $derived((void places, playsThis ? null : leftOff(uri, order)));
   const total = $derived(album?.songs.reduce((sum, s) => sum + s.durationMs, 0) ?? 0);
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
@@ -748,11 +751,18 @@
   };
   /** Play: always from its start, or in any order while Spotify's shuffle is on. Where you were has a button of its own */
   const begins = () => {
-    if (player.now.shuffle && order.length > 1) return shufflePlay();
-    play(order[0]);
+    void playRecord(spotify, uri, player.refresh);
   };
-  /** that button: paused in this one, its song goes on; else where you left off in it */
-  const resumes = $derived(playsThis && !going && player.now.track ? player.now.track.name : null);
+  /** the line under the buttons: paused in this one, its song goes on; else where you left off in it */
+  const stopped = $derived(
+    playsThis && !going && player.now.track
+      ? { name: player.now.track.name, ms: player.now.positionMs, on: toggle }
+      : left
+        ? { name: order[left.index]!.name, ms: left.ms, on: goBack }
+        : null,
+  );
+  /** the song it stands at, marked in the list */
+  const stoppedAt = $derived(left ? order[left.index] : null);
 </script>
 
 <!-- (the network's back: it's read by itself) -->
@@ -770,7 +780,7 @@
 {#snippet figure(n: number | undefined)}<span class="all" title={n ? `Played ${full(n)} times on Spotify` : undefined}>{n ? compact(n) : ''}</span>{/snippet}
 {#snippet adder(song: AlbumSong)}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
-{#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
+{#snippet number(song: AlbumSong)}{#if song === stoppedAt}<span class="n on"><button class="goon" type="button" onclick={(e) => (e.stopPropagation(), goBack())} onkeydown={(e) => e.stopPropagation()} aria-label="Go on from here, {clock(left!.ms)}" title="You stopped here, at {clock(left!.ms)}: go on" style:--at="{Math.min(1, left!.ms / song.durationMs)}turn"><i></i></button></span>{:else}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/if}{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
 <section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:single class:picking={several} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
@@ -816,13 +826,17 @@
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
       {#if !single}<button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>{/if}
-      {#if resumes}<button class="ghost" type="button" onclick={toggle} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
-      {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} bind:this={field} title="Find a song (Ctrl+F or ⌘F)" onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}
     </div>
+    {#if stopped}
+      <p class="stopped">
+        <button type="button" onclick={stopped.on} aria-label="Continue: {stopped.name}" title="Go on from {clock(stopped.ms)}"><i></i>Continue: <b>{short(stopped.name, 34)}</b> <span>{clock(stopped.ms)}</span></button>
+        {#if left}<button class="off" type="button" onclick={() => clearPlace(uri)} aria-label="Clear progress" title="Clear progress"><Icon name="x" size={13} /></button>{/if}
+      </p>
+    {/if}
   </header>
   <div class="body">
     {#if empty}
@@ -1161,6 +1175,56 @@
     outline: 2px solid var(--nib-brass);
     outline-offset: 2px;
   }
+  /* where you stopped: a quiet line, not one more button beside Play */
+  .stopped {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin: 10px 0 0 -8px;
+    min-width: 0;
+  }
+  .stopped button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--nib-muted);
+    font: 500 13px 'Manrope', sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .stopped button:hover {
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+  }
+  .stopped b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--nib-ink);
+  }
+  .stopped span {
+    font-variant-numeric: tabular-nums;
+  }
+  .stopped i,
+  .goon i {
+    flex: none;
+    width: 8px;
+    height: 10px;
+    background: var(--nib-brass);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  .stopped .off {
+    width: 28px;
+    padding: 0;
+    justify-content: center;
+    opacity: 0.7;
+  }
   .pri {
     background: var(--nib-brass);
     color: var(--nib-on-brass);
@@ -1460,6 +1524,35 @@
     text-align: right;
     color: var(--nib-muted);
     font-variant-numeric: tabular-nums;
+  }
+  /* the song you stopped at: ▶ in a ring filled as far as you got in it. Pressed, it goes on from there */
+  .goon {
+    position: absolute;
+    right: -7px;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 0 0 0 2px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+  }
+  .goon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(var(--nib-brass) var(--at), color-mix(in srgb, var(--nib-ink) 18%, transparent) 0);
+    -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), var(--nib-ink) calc(100% - 2px));
+    mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), var(--nib-ink) calc(100% - 2px));
+  }
+  .goon:hover {
+    background: color-mix(in srgb, var(--nib-brass) 18%, transparent);
   }
   /* the number gives way to ▶ */
   .song:is(:hover, :focus-visible) .n:not(.on) {
