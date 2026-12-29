@@ -1378,7 +1378,6 @@
     padding: 8px 0;
     border-radius: 10px;
     background: color-mix(in srgb, var(--nib-ink) 9%, transparent) content-box;
-    clip-path: inset(8px 0 round 2px);
   }
   .known i {
     display: block;
