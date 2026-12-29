@@ -153,7 +153,7 @@ it("the 2D view opens Spotify's song menu with all of it", () => {
   const TrackMenu = () => null;
   const h = (type: any, props: any, ...children: any[]) => ({ type, props, children });
   const menu = (badMenus: Set<string>) =>
-    new Function('h', 'Spicetify', 'badMenus', 'window', 'MenuGuard', 'FALLBACK_MENUS', `${body}; return ItemMenu`)(h, { ReactComponent: { TrackMenu } }, badMenus, {}, 'guard', { track: 'TrackMenu' });
+    new Function('h', 'Spicetify', 'badMenus', 'window', 'MenuGuard', 'FALLBACK_MENUS', 'useRef', `${body}; return ItemMenu`)(h, { ReactComponent: { TrackMenu } }, badMenus, {}, 'guard', { track: 'TrackMenu' }, (current: unknown) => ({ current }));
   const extra = { contextUri: LIST, uid: 'u1', canBeRemovedFromPlaylist: true, removePlaylistItems: () => {} };
   const made = menu(new Set())({ type: 'track', uri: 'spotify:track:a', extra });
   expect(made.children[0].type).toBe(TrackMenu);

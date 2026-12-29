@@ -1294,6 +1294,7 @@ function withMenu(uri, el, extra = {}) {
 // kind (album, artist, song); for a playlist, Spotify's own playlist menu (Spicetify's PlaylistMenu is the
 // add-to-playlist button, no menu at all). Inside MenuGuard: a menu that can't draw is no menu rather than a crash.
 function ItemMenu({ type, uri, extra }) {
+  const chosen = useRef(null);
   const RC = Spicetify.ReactComponent;
   // (a song in a playlist open in Nibify: Spotify's song menu itself, told which playlist and row, so "Remove from
   // this playlist" is there)
@@ -1303,7 +1304,10 @@ function ItemMenu({ type, uri, extra }) {
     return h(MenuGuard, { kind: "song", or: () => h(ItemMenu, { type, uri, extra }) }, h(RC.TrackMenu, { uri, ...extra }));
   }
   const failed = badMenus.has("song") ? ", its song menu failed" : extra.contextUri && !RC.TrackMenu ? ", no song menu" : "";
-  const dispatcher = !badMenus.has("dispatcher") && window.AccueilCore?.findItemMenu?.();
+  // (an album, an artist and a song have another menu to fall back on: not waited for long. Chosen once, as it opens:
+  // found later, it doesn't take the place of the one that's open)
+  chosen.current ??= { menu: window.AccueilCore?.findItemMenu?.(RC[FALLBACK_MENUS[type]] ? 40 : Infinity) };
+  const dispatcher = !badMenus.has("dispatcher") && chosen.current.menu;
   window.nibMenuUsed = (dispatcher ? "the library's" : "Spicetify's") + failed;
   if (dispatcher) return h(MenuGuard, { kind: "dispatcher" }, h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } }));
   if (RC[FALLBACK_MENUS[type]]) return h(RC[FALLBACK_MENUS[type]], { uri });

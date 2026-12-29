@@ -596,9 +596,10 @@ function accueilSetting(key, fallback) {
       }
       return false;
     });
-  function findItemMenu() {
+  // (`ms`: no longer than that, where there's another menu to open meanwhile; it goes on from there the next time)
+  function findItemMenu(ms = Infinity) {
     if (itemMenu) return itemMenu;
-    try { lookForItemMenu(); } catch (e) { warn("menus")(e); }
+    try { if (!lookForItemMenu(performance.now() + ms)) return null; } catch (e) { warn("menus")(e); }
     if (!itemMenu && !findItemMenu.warned) { findItemMenu.warned = true; console.warn("[accueil] menu clic droit natif introuvable, menus de secours"); }
     return itemMenu ?? null;
   }
@@ -652,13 +653,14 @@ function accueilSetting(key, fallback) {
   }
   // (the first round, a few ms at a time while nothing else is going on, so the first right-click is quick too)
   const idle = window.requestIdleCallback ?? ((f) => setTimeout(() => f({ timeRemaining: () => 6 }), 50));
+  // (a moment of its own every second even so: with a record turning and a video there may be no idle time at all)
   const lookAhead = () => idle((d) => {
     try {
-      const until = performance.now() + Math.min(8, d.timeRemaining());
+      const until = performance.now() + (d.didTimeout ? 6 : Math.min(8, d.timeRemaining()));
       if ((itemMenu || lookForItemMenu(until)) && (itemMenu || lookForPlaylistMenus(until))) return;
       lookAhead();
     } catch (e) { warn("menus")(e); }
-  });
+  }, { timeout: 1000 });
   setTimeout(lookAhead, 3000);
 
   // nibify: when a playlist's right-click finds no menu, a short report of what this Spotify has that looks like its
