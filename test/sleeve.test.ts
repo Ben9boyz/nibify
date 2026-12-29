@@ -191,6 +191,19 @@ describe('the 2D view underneath', () => {
     await waitFor(() => expect(under()).toBeNull());
   });
 
+  it('scrolled or pressed at home, it goes as soon as the 2D view is drawn; a view with nothing to show counts', async () => {
+    twoD();
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    document.querySelector('.Root__main-view .main-view-container')!.innerHTML = '<p>Loading…</p>';
+    spotify.navigate('/accueil');
+    dispatchEvent(new Event('wheel'));
+    expect(under()!.classList.contains('gone')).toBe(false);
+    document.querySelector('.Root__main-view .main-view-container')!.innerHTML = '<div class="acc-page"><div class="acc-empty">Nothing here</div></div>';
+    await waitFor(() => expect(under()?.classList.contains('gone')).toBe(true), { timeout: 300 });
+  });
+
   it('going anywhere else, it goes at once', () => {
     twoD();
     const spotify = createFakeSpotify({ start: '/accueil' });

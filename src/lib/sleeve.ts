@@ -207,7 +207,21 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     host.classList.remove('dim');
     let home = false;
     let drawn = false;
-    const realCovers = () => [...document.querySelectorAll('.acc-card[data-uri], .acc-tile[data-uri]')].some((c) => !c.closest('.nib-home-under'));
+    // (or it says there's nothing to show: no covers will come)
+    const realCovers = () => [...document.querySelectorAll('.acc-card[data-uri], .acc-tile[data-uri], .acc-empty')].some((c) => !c.closest('.nib-home-under'));
+    // scrolled or pressed already: that's done to the real one, which mustn't stay behind its picture
+    let asked = false;
+    // (the browser has scrolled by the time the wheel is heard: the real one isn't put back where the copy is then)
+    let scrolled = false;
+    const HANDS = ['wheel', 'pointerdown', 'keydown'] as const;
+    const hand = (e: Event) => {
+      if (drawn && e.type === 'wheel') scrolled = true;
+      // (the record on its way home, a moment: it lands first. The wheel often still turns from the page left)
+      if (document.querySelector('.nib-flight')) return;
+      asked = true;
+      if (drawn) go();
+    };
+    for (const h of HANDS) addEventListener(h, hand, { capture: true, passive: true });
     // (once: a late check, from the wait for a 2D view that came home without its record, must not match it again
     // after the copy has gone)
     let went = false;
@@ -217,17 +231,19 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
       clearTimeout(cap);
       watch.disconnect();
       removeEventListener(HOME_LANDED, landed);
-      u.match();
+      for (const h of HANDS) removeEventListener(h, hand, { capture: true });
+      if (!scrolled) u.match();
       host.classList.add('gone');
       setTimeout(u.keep, 260);
     };
     const check = () => {
       if (!drawn && realCovers()) {
         drawn = true;
+        u.match();
         // (no record coming home, as after a page opened from a name: a moment for the 2D view to settle)
         setTimeout(() => (home = true) && check(), 900);
       }
-      if (drawn && home) go();
+      if (drawn && (home || asked)) go();
     };
     const landed = () => {
       home = true;
