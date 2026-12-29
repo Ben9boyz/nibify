@@ -4,7 +4,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { loadSettings, setLockAsk, setLockPlaylists, setStartMode } from '../src/lib/settings.svelte';
 import { startSheet } from '../src/lib/lock.svelte';
-import { isLocked, lockNow, locks, setMode, startLocks } from '../src/lib/lock.svelte';
+import { isLocked, lockNow, locks, setMode, startLocks, wantsShuffle } from '../src/lib/lock.svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
 import { createFakeSpotify, fakeTrack, type FakeSpotify } from '../src/spotify/fake';
@@ -164,6 +164,42 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
     await waitFor(() => expect(song()).toBe('Moon one'));
     expect(isLocked()).toBe(false);
+  });
+
+  it('Shuffle pressed for a record: the pop-up starts at Shuffle, whatever was picked last', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    wantsShuffle('spotify:album:moon');
+    await spotify.playAlbum('spotify:album:moon');
+    const sheet = await screen.findByRole('dialog', { name: 'Start Fake Album' });
+    expect(within(sheet).getByRole('button', { name: /Shuffle/ }).getAttribute('aria-pressed')).toBe('true');
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+    await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, contextUri: 'spotify:album:moon' }));
+  });
+
+  it('Intentional is turned off in the pop-up itself: Start just plays, and nothing asks after', async () => {
+    playing();
+    off = startSheet();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null;
+    spotify.playFromSpotify(moon, 'spotify:album:moon');
+    const sheet = await screen.findByRole('dialog', { name: 'Start Fake Album' });
+    const mode = within(sheet).getByRole('switch', { name: /Intentional listening/ });
+    expect(mode.getAttribute('aria-checked')).toBe('true');
+    await fireEvent.click(mode);
+    expect(locks.mode).toBe('free');
+    expect(screen.getByRole('dialog')).toBe(sheet);
+    await fireEvent.click(within(sheet).getByRole('button', { name: /Start/ }));
+    await waitFor(() => expect(song()).toBe('Moon one'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(isLocked()).toBe(false);
+    expect(locks.mode).toBe('free');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(spotify.playFromSpotify(moon, 'spotify:album:moon')).toBe(true);
   });
 
   it('asks once: no lock question after the record is locked from the pop-up, even when Spotify was slow to change over', async () => {

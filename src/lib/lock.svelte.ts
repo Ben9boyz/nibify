@@ -159,8 +159,9 @@ export function deny(): void {
   say(denyText(locks.lock));
 }
 
-/** Intentional or Free. Free isn't taken while a lock holds. Returns whether it changed. */
-export function setMode(mode: ListenMode): boolean {
+/** Intentional or Free. Free isn't taken while a lock holds. Returns whether it changed. `keepSheet`: said in the pop-up
+ *  itself, which stays open. */
+export function setMode(mode: ListenMode, keepSheet = false): boolean {
   if (mode === locks.mode) return true;
   if (mode === 'free' && isLocked()) {
     deny();
@@ -170,9 +171,8 @@ export function setMode(mode: ListenMode): boolean {
   asked = null;
   if (mode === 'free') {
     locks.ask = null;
-    locks.sheet = null;
-  }
-  else check();
+    if (!keepSheet) locks.sheet = null;
+  } else if (!keepSheet) check();
   return true;
 }
 
@@ -241,6 +241,11 @@ async function lockAlbum(uri: string, at: Seen | null, choice: Exclude<LockChoic
   return true;
 }
 
+let shuffled = { uri: '', at: 0 };
+/** Shuffle was pressed for this record: asked how to hear it, the pop-up starts at Shuffle (it said "In order", and
+ *  turned shuffle off again). */
+export const wantsShuffle = (uri: string): void => void (shuffled = { uri, at: Date.now() });
+
 /** Opens the pop-up start question for an album (its details asked of Spotify first). */
 async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | null): Promise<void> {
   const s = spotify;
@@ -251,7 +256,9 @@ async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | nul
   if (late()) return;
   const album = await recordOf(s, uri).catch(() => null);
   if (!album || spotify !== s || late()) return;
-  const { choice, remembered } = lastChoice();
+  const { choice: usual, remembered } = lastChoice();
+  const choice = mode === 'start' && shuffled.uri === uri && Date.now() - shuffled.at < 5000 ? { ...usual, order: 'shuffle' as const } : usual;
+  shuffled = { uri: '', at: 0 };
   locks.ask = null;
   locks.sheet = {
     mode,
@@ -288,6 +295,9 @@ export async function goSheet(): Promise<void> {
   const sh = locks.sheet;
   if (!s || !sh) return;
   locks.sheet = null;
+  // (Intentional turned off in the pop-up itself: it just plays. A lock asked for from the bottom bar is another matter)
+  const free = locks.mode === 'free';
+  const justPlay = sh.mode === 'start' && free;
   try {
     localStorage.setItem(CHOICE_KEY, JSON.stringify(sh.choice));
   } catch {
@@ -300,10 +310,9 @@ export async function goSheet(): Promise<void> {
     asked = sh.uri;
     await tryTo('play that', playRecord(s, sh.uri, sh.songUri ?? undefined));
   }
-  if (lock === 'off') return;
+  if (lock === 'off' || justPlay) return;
   // (asked in Free, from the bottom bar: a lock holds only in Intentional, so it switches there, without asking again
   // about the record it locks; and back to Free when the lock doesn't take)
-  const free = locks.mode === 'free';
   if (free) {
     asked = sh.uri;
     locks.mode = 'intentional';

@@ -3,23 +3,33 @@
   draft's .modal and .sheet). Pressing play on an album in Intentional asks first: how to hear it (in order or
   shuffled) and whether to lock it (no lock, the whole album, or for a while); Start plays it so. When an album
   started without asking (a button the guard didn't catch), it asks the lock half alone, the record playing on.
+  Its last switch turns Intentional off, there and then: Start just plays it, and nothing is asked any more.
   Enter starts, Esc or a click outside is Not now. The rules are in lib/lock.ts, the asking in lib/lock.svelte.ts.
   Shown only while Tune the room → Lock is asked says As you press play.
 -->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import Icon from './Icon.svelte';
   import Sleeve from './Sleeve.svelte';
-  import { closeSheet, goSheet, locks } from '../lib/lock.svelte';
+  import { closeSheet, goSheet, locks, setMode } from '../lib/lock.svelte';
+  import { settings } from '../lib/settings.svelte';
   import type { LockChoice, Minutes, Order } from '../lib/lock';
   import type { IconName } from '../lib/icons';
 
   let box = $state<HTMLElement>();
   let before: Element | null = null;
   const open = $derived(locks.sheet);
+  const on = $derived(locks.mode === 'intentional');
+  /** the switch is there when it's Intentional that asks: not for a lock asked for from the bottom bar in Free */
+  let asks = $state(false);
+  const turn = () => {
+    // (about locking what plays already: nothing left to ask, so it closes)
+    setMode(on ? 'free' : 'intentional', open?.mode === 'start');
+  };
 
   $effect(() => {
     if (!open) return;
+    asks = untrack(() => on);
     before = document.activeElement;
     void tick().then(() => box?.querySelector<HTMLElement>('.btn.pri')?.focus());
     return () => {
@@ -54,7 +64,7 @@
       e.preventDefault();
       e.stopPropagation();
       closeSheet();
-    } else if (e.key === 'Enter' && box?.contains(e.target as Node) && !(e.target instanceof Element && e.target.closest('.seg, .skip, [data-m="close"]'))) {
+    } else if (e.key === 'Enter' && box?.contains(e.target as Node) && !(e.target instanceof Element && e.target.closest('.seg, .skip, .mode, [data-m="close"]'))) {
       e.preventDefault();
       void goSheet();
     } else if (e.key === 'Tab' && box) {
@@ -92,7 +102,7 @@
       </div>
       {#if !lockOnly}
         <div>
-          <p class="ol" id="sheet-order">How do you want to hear it?</p>
+          <p class="ol"><span id="sheet-order">How do you want to hear it?</span><span class="mem">{open.remembered ? 'Same as last time' : 'First time: these are the defaults'}</span></p>
           <div class="seg" role="group" aria-labelledby="sheet-order">
             {#each ORDERS as [v, label, icon] (v)}
               <button type="button" aria-pressed={open.choice.order === v} onclick={() => (open.choice.order = v)}><Icon name={icon} size={16} />{label}</button>
@@ -100,7 +110,7 @@
           </div>
         </div>
       {/if}
-      <div>
+      <div class="lk" class:off={!on && asks} inert={!on && asks}>
         <p class="ol" id="sheet-lock">{lockOnly ? 'Stay with it for' : 'Lock'}</p>
         <div class="seg" role="group" aria-labelledby="sheet-lock">
           {#each locksFor(lockOnly, what) as [v, label, icon] (v)}
@@ -120,14 +130,19 @@
           {/if}
         </div>
       </div>
-      <button class="skip" type="button" role="switch" aria-checked={open.choice.skip} disabled={open.choice.lock === 'off'} onclick={() => (open.choice.skip = !open.choice.skip)}>
+      <button class="skip" type="button" role="switch" aria-checked={open.choice.skip} disabled={open.choice.lock === 'off' || (!on && asks)} onclick={() => (open.choice.skip = !open.choice.skip)}>
         <span><b>Let me skip inside the {what}</b><small>{open.choice.skip ? 'Skip and seek freely, but nothing else plays.' : 'No skipping. You can still queue what comes next.'}</small></span>
         <i aria-hidden="true"></i>
       </button>
       <div class="sh-foot">
-        <span class="mem">{lockOnly ? '' : open.remembered ? 'Same as last time' : 'First time: these are the defaults'}</span>
+        <!-- (quiet, in the corner: it's not one of the choices for this record) -->
+        <span class="left">
+          {#if asks}
+            <button class="mode" type="button" role="switch" aria-checked={on} aria-label="Intentional listening" title={on ? 'Turn Intentional off: play without being asked' : settings.startMode === 'intentional' ? 'Off until Spotify starts again: nothing asks or locks' : 'Off: nothing asks or locks'} onclick={turn}><i aria-hidden="true"></i>{on ? 'Intentional' : 'Intentional off'}</button>
+          {/if}
+        </span>
         <button class="btn" type="button" data-m="close" onclick={closeSheet}>Not now</button>
-        <button class="btn pri" type="button" onclick={() => void goSheet()}><Icon name={open.choice.lock === 'off' ? 'play' : 'lock'} size={15} />{lockOnly ? 'Lock it' : 'Start'}</button>
+        <button class="btn pri" type="button" onclick={() => void goSheet()}><Icon name={open.choice.lock === 'off' || (!on && asks) ? 'play' : 'lock'} size={15} />{lockOnly ? 'Lock it' : 'Start'}</button>
       </div>
     </div>
   </div>
@@ -278,6 +293,12 @@
     opacity: 0.35;
     cursor: default;
   }
+  .lk {
+    transition: opacity 0.18s;
+  }
+  .lk.off {
+    opacity: 0.35;
+  }
   .skip b {
     display: block;
     font-weight: 700;
@@ -321,11 +342,56 @@
     align-items: center;
     gap: 6px;
   }
+  .ol:has(.mem) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 12px;
+  }
   .mem {
-    flex: 1;
-    min-width: 8em;
+    font-weight: 500;
     font-size: 13px;
     color: var(--nib-muted);
+  }
+  .left {
+    flex: 1;
+  }
+  .mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 36px;
+    padding: 0 8px 0 0;
+    border-radius: 10px;
+    color: var(--nib-muted);
+    font-weight: 500;
+    font-size: 13px;
+    transition: color 0.18s;
+  }
+  .mode:hover {
+    color: var(--nib-ink);
+  }
+  .mode i {
+    position: relative;
+    width: 26px;
+    height: 16px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  .mode i::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    transition: transform 0.2s ease;
+  }
+  .mode[aria-checked='true'] i::after {
+    transform: translateX(10px);
   }
   .btn {
     display: inline-flex;
@@ -350,12 +416,26 @@
   .btn.pri:active {
     transform: scale(0.97);
   }
+  @media (max-height: 700px) {
+    .sheet {
+      gap: 14px;
+      padding: 20px 26px;
+    }
+    .sh-top {
+      grid-template-columns: 84px minmax(0, 1fr);
+      gap: 40px;
+    }
+    h3 {
+      font-size: 24px;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .modal,
     .sheet {
       animation: none;
     }
     .btn.pri,
+    .mode i::after,
     .skip i::after {
       transition: none;
     }

@@ -8,6 +8,7 @@
   button to the one playing. Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
+  import { wantsShuffle } from '../lib/lock.svelte';
   import { patiently, type Patient } from '../lib/patient';
   import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
@@ -337,7 +338,7 @@
   }
   const shufflePlay = () => {
     // (on first, then played: at the same moment, it began in its own order)
-    void tryTo(`shuffle this ${what}`, spotify.setShuffle(true).then(() => spotify.playAlbum(uri)), player.refresh);
+    void tryTo(`shuffle this ${what}`, spotify.setShuffle(true).then(() => (wantsShuffle(uri), spotify.playAlbum(uri))), player.refresh);
   };
   const play = (from?: string) => void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from), player.refresh);
   const toggle = () => {
