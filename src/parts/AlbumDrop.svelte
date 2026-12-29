@@ -16,7 +16,7 @@
   import Cover from './Cover.svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
-  import { addedWhen, clock, lengthOf } from '../lib/format';
+  import { addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
@@ -240,7 +240,7 @@
   onDestroy(() => clearTimeout(queuedTimer));
   function enqueue(e: MouseEvent, song: { uri: string; name: string }): void {
     e.stopPropagation();
-    void tryTo('add it to the queue', queueUp(spotify, [song.uri], `${song.name} added to the queue`), () => {
+    void tryTo('add it to the queue', queueUp(spotify, [song.uri], `${short(song.name)} added to the queue`), () => {
       queued = song.uri;
       clearTimeout(queuedTimer);
       queuedTimer = setTimeout(() => (queued = null), 1600);

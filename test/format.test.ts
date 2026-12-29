@@ -1,4 +1,4 @@
-import { addedWhen, clock, lengthOf } from '../src/lib/format';
+import { addedWhen, clock, lengthOf, short } from '../src/lib/format';
 
 it('clock', () => {
   expect(clock(187000)).toBe('3:07');
@@ -31,4 +31,12 @@ describe("a record's length", () => {
   ])('%i → %s', (ms, said) => {
     expect(lengthOf(ms)).toBe(said);
   });
+});
+
+it("a very long name in a sentence is cut at a word, its bracket first; a short one is left as it is", () => {
+  expect(short('Halogen (Live)')).toBe('Halogen (Live)');
+  expect(short('A Room with No Corners (Remastered 2017, Live at the Royal Albert Hall)')).toBe('A Room with No Corners');
+  expect(short('Concerto for Two Violins, Strings and Continuo in D Minor, BWV 1043: II. Largo')).toBe('Concerto for Two Violins, Strings and Continuo…');
+  expect(short("(I Don't Believe) " + 'a word or two and '.repeat(4))).toMatch(/^\(I Don't Believe\) a word.*…$/);
+  expect(short('x'.repeat(80))).toBe(`${'x'.repeat(48)}…`);
 });

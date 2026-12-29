@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import { clock } from '../lib/format';
+  import { clock, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
   import { flyTo } from '../lib/fly';
@@ -113,7 +113,7 @@
     const t = track;
     if (!t) return;
     if (menu?.anchor === anchor) return void (menu = null);
-    const toQueue: MenuEntry = { label: 'Add to queue', icon: 'queue', run: () => void queueUp(spotify, [t.uri], `${t.name} added to the queue`).then(queue.refresh, () => say("Spotify didn't take that. Try again.")) };
+    const toQueue: MenuEntry = { label: 'Add to queue', icon: 'queue', run: () => void queueUp(spotify, [t.uri], `${short(t.name)} added to the queue`).then(queue.refresh, () => say("Spotify didn't take that. Try again.")) };
     menu = { title: `Add ${t.name} to…`, entries: [toQueue], anchor };
     const lists = await spotify.playlists().catch(() => []);
     if (menu?.anchor !== anchor) return;

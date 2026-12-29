@@ -25,3 +25,13 @@ export function addedWhen(at: number, now = Date.now()): string {
   const d = new Date(at);
   return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
 }
+
+/** A name in the middle of a sentence, so a very long one never pushes out what the sentence says: whole words, then …
+ *  (a bracket's worth at the end of a title goes first: "Largo (Remastered 2017)") */
+export function short(name: string, most = 48): string {
+  if (name.length <= most) return name;
+  const bare = name.replace(/\s*[([].*$/, '');
+  if (bare && bare.length <= most) return bare;
+  const cut = (bare || name).slice(0, most);
+  return `${cut.replace(/\s+\S*$/, '').replace(/[\s,:;.\-–]+$/, '') || cut}…`;
+}

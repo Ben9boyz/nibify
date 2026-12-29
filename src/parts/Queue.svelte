@@ -12,7 +12,7 @@
   import { offer } from '../lib/undo';
   import type { QueueEntry, SpotifyAdapter } from '../spotify/adapter';
   import type { LiveQueue } from '../lib/queue.svelte';
-  import { lengthOf } from '../lib/format';
+  import { lengthOf, short } from '../lib/format';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
 
@@ -64,10 +64,10 @@
       ),
     );
   }
-  const remove = (e: QueueEntry) => takeOut([e], `${e.track.name} taken out of the queue`);
+  const remove = (e: QueueEntry) => takeOut([e], `${short(e.track.name)} taken out of the queue`);
   const move = (e: QueueEntry, to: number) => {
     if (to < 0 || to >= queued.length) return;
-    after(spotify.moveInQueue(e.uid, to), `${e.track.name} moved to ${to + 1} of ${queued.length}`);
+    after(spotify.moveInQueue(e.uid, to), `${short(e.track.name)} moved to ${to + 1} of ${queued.length}`);
   };
   const clear = () => takeOut([...queued], queued.length === 1 ? 'Queue cleared' : `Queue cleared, ${queued.length} songs`);
 

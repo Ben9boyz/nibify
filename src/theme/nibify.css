@@ -517,7 +517,9 @@ img[data-nib-failed] {
   left: 50%;
   translate: -50%;
   box-sizing: border-box;
-  max-width: calc(100vw - 32px);
+  /* (its own width: from the middle, the browser would only give it half the window) */
+  width: max-content;
+  max-width: min(720px, calc(100vw - 32px));
   display: flex;
   align-items: center;
   gap: 18px;
