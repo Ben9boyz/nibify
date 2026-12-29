@@ -74,19 +74,33 @@ const pickerLabel = () =>
 /** Spotify's picker and whether its library is collapsed, read again as they change. Collapsed, Spotify draws no
  *  picker: the view chosen stays. */
 function watchView(view: Shown, everyMs: number): Unsubscribe {
+  // (it changes width as it collapses: seen at once, not at the next look)
+  let nav: Element | null = null;
+  const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => read());
   const read = () => {
     const collapsed = !!document.querySelector('.main-yourLibraryX-headerIsCollapsed');
     if (collapsed !== view.collapsed) view.collapsed = collapsed;
+    const now = document.querySelector(LIBRARY);
+    if (now !== nav) {
+      resized?.disconnect();
+      if (now) resized?.observe(now);
+      nav = now;
+    }
+    const head = document.querySelector('.nib-library-head-host');
+    if (head && head.classList.contains('nib-library-shut') !== collapsed) head.classList.toggle('nib-library-shut', collapsed);
     const label = pickerLabel();
     if (!label) return;
-    const now = libraryView(label);
-    if (now.layout !== view.layout) view.layout = now.layout;
-    if (now.compact !== view.compact) view.compact = now.compact;
-    if (now.sort !== view.sort) view.sort = now.sort;
+    const as = libraryView(label);
+    if (as.layout !== view.layout) view.layout = as.layout;
+    if (as.compact !== view.compact) view.compact = as.compact;
+    if (as.sort !== view.sort) view.sort = as.sort;
   };
   read();
   const timer = setInterval(timed('library: reading', read), everyMs);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    resized?.disconnect();
+  };
 }
 
 export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {

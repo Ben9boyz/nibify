@@ -444,6 +444,36 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(tiles()).toEqual(['Rain', 'Moods', 'Dust']);
   });
 
+  it('a long library draws its first rows at once and the rest right after; Back returns to where you were, on the folder', async () => {
+    pick('Recents, Default list view');
+    setLibrary(true);
+    const many: LibraryNode[] = Array.from({ length: 300 }, (_, i) => ({ kind: 'playlist', uri: `spotify:playlist:m${i}`, name: `List ${i}`, pinned: false, owner: 'Me', imageUrl: null }));
+    many[200] = { kind: 'folder', uri: 'spotify:user:me:folder:deep', name: 'Deep', pinned: false, items: [{ kind: 'playlist', uri: 'spotify:playlist:in', name: 'Inside', pinned: false, owner: 'Me', imageUrl: null }] };
+    stop = startLibrary(createFakeSpotify({ library: many }), { everyMs: 50 });
+    flushSync();
+    // (waitFor moves the clock on, so more may be there already: a few of them, not all)
+    await vi.waitFor(() => expect(grid()?.children.length).toBeGreaterThan(0), { interval: 1 });
+    expect(grid()!.children.length).toBeLessThan(300);
+    vi.advanceTimersByTime(400);
+    flushSync();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(300));
+
+    const box = document.querySelector<HTMLElement>('.nib-library-view-host')!.parentElement!;
+    box.style.overflowY = 'auto';
+    Object.defineProperty(box, 'clientHeight', { value: 500, configurable: true });
+    Object.defineProperty(grid()!, 'scrollHeight', { value: 15000, configurable: true });
+    box.scrollTop = 9800;
+    const deep = within(grid()!).getByRole('button', { name: 'Deep' });
+    deep.focus();
+    await fireEvent.click(deep);
+    await vi.waitFor(() => expect(box.scrollTop).toBe(0));
+    expect(tiles()).toEqual(['Inside']);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Back');
+    await fireEvent.click(document.activeElement!);
+    await vi.waitFor(() => expect(box.scrollTop).toBe(9800));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Deep');
+  });
+
   it("collapsed (Spotify's own state), covers only, in whichever view", async () => {
     beginGrid('Recents, Compact list view');
     await vi.waitFor(() => expect(tiles()).toHaveLength(3));
@@ -454,6 +484,8 @@ describe("Spotify's library, made iTunes-style", () => {
     flushSync();
     expect(grid()!.querySelectorAll('.cover')).toHaveLength(3);
     expect(grid()!.querySelector('.name')).toBeNull();
+    // (nibify's head over it too, marked: no :has on Spotify's library)
+    expect(document.querySelector('.nib-library-head-host')!.classList.contains('nib-library-shut')).toBe(true);
   });
 
   it("collapsed, Your Library, Create and Back sit close, centred, and wear the head's icon chips (the owner's ask)", async () => {

@@ -268,6 +268,8 @@ function pageStill(): { el: HTMLElement; width: number; height: number; place: (
   }
   still.removeAttribute('id');
   still.classList.add('nib-page-still');
+  // (its page in its own cover's room: nibify.css. Marked once, not asked with :has, lib/marks.ts)
+  still.classList.toggle('nib-own-room', !!still.querySelector('[data-nib-page]'));
   still.inert = true;
   Object.assign(still.style, { left: `${mainBox.left - box.left}px`, top: `${mainBox.top - box.top}px`, width: `${mainBox.width}px`, height: `${mainBox.height}px` });
   const el = document.createElement('div');

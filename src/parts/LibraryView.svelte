@@ -12,6 +12,7 @@
   import { coverSizes } from '../lib/imageUrl';
   import { settings } from '../lib/settings.svelte';
   import { pageOf } from '../lib/uri';
+  import { tick } from 'svelte';
   import type { LibraryNode, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
 
@@ -51,7 +52,10 @@
   $effect(() => {
     const typed = (e: Event) => {
       const t = e.target as Element | null;
-      if (t instanceof HTMLInputElement && t.matches(SEARCH)) query = t.value;
+      if (t instanceof HTMLInputElement && t.matches(SEARCH) && t.value !== query) {
+        query = t.value;
+        upto = FIRST;
+      }
     };
     document.addEventListener('input', typed, true);
     return () => document.removeEventListener('input', typed, true);
@@ -59,6 +63,15 @@
 
   const inFolder = $derived(settings.folders && !query.trim() && path.length > 0);
   const shown = $derived(libraryLevel(tree, { folders: settings.folders, at: inFolder ? path.map((f) => f.uri) : [], sort: view.sort, query }));
+  /** so many rows at once, the rest a few at a time right after: a library of a thousand opened with a pause */
+  const FIRST = 80;
+  let upto = $state(FIRST);
+  const drawn = $derived(shown.length > upto ? shown.slice(0, upto) : shown);
+  $effect(() => {
+    if (shown.length <= upto) return;
+    const timer = setTimeout(() => (upto += FIRST), 16);
+    return () => clearTimeout(timer);
+  });
   const grid = $derived(view.layout === 'grid');
   /** a compact list has no covers, a compact grid no names (as Spotify's); collapsed, covers only */
   const covers = $derived(!!view.collapsed || grid || !view.compact);
@@ -67,9 +80,38 @@
    *  and nibify.css's one set of rules dresses both; a tile shows its name only, as the 2D view's do */
   const tiled = $derived(grid && !view.collapsed);
 
+  let root: HTMLElement;
+  /** what the library scrolls in (Spotify's own) */
+  const scroller = () => {
+    let el = root.parentElement;
+    while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    return el;
+  };
+  /** where each folder's list above was left: how far down, and how many rows reach there */
+  let left: { top: number; rows: number }[] = [];
+  /** draws the level it's now in, `top` down, the keyboard on `sel` (it was on a row that's gone) */
+  const show = async (top: number, rows: number, sel: string) => {
+    const had = root.contains(document.activeElement);
+    upto = Math.max(FIRST, rows);
+    await tick();
+    const box = scroller();
+    if (box) box.scrollTop = top;
+    if (had) root.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+  };
+  const back = () => {
+    const from = path[path.length - 1]!;
+    const { top, rows } = left.pop() ?? { top: 0, rows: 0 };
+    path = path.slice(0, -1);
+    void show(top, rows, `[data-uri="${CSS.escape(from.uri)}"] .open`);
+  };
   const open = (n: LibraryNode) => {
     if (n.kind === 'folder') {
+      const box = scroller();
+      const list = root.querySelector('ul')!.scrollHeight;
+      const top = box?.scrollTop ?? 0;
+      left.push({ top, rows: box && list ? Math.ceil(((top + box.clientHeight) / list) * drawn.length) : 0 });
       path = [...path, { uri: n.uri, name: n.name }];
+      void show(0, 0, '.back');
       return;
     }
     const page = pageOf(n.uri);
@@ -186,15 +228,15 @@
   {/if}
 {/snippet}
 
-<div class="lib" class:grid class:list={!grid} class:compact={view.compact} class:collapsed={view.collapsed}>
+<div class="lib" bind:this={root} class:grid class:list={!grid} class:compact={view.compact} class:collapsed={view.collapsed}>
   {#if inFolder}
     <div class="folder-head">
-      <button type="button" class="back" aria-label="Back" title="Back" onclick={() => (path = path.slice(0, -1))}><Icon name="back" size={14} /></button>
+      <button type="button" class="back" aria-label="Back" title="Back" onclick={back}><Icon name="back" size={14} /></button>
       <h3>{path[path.length - 1]!.name}</h3>
     </div>
   {/if}
   <ul aria-label="Playlists" class:acc-tiles={tiled}>
-    {#each shown as n (n.uri)}
+    {#each drawn as n (n.uri)}
       <li
         class="item"
         class:acc-tile={tiled}

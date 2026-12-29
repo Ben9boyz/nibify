@@ -105,21 +105,22 @@
     height: 1px;
     background: var(--nib-line);
   }
-  /* Spotify's library collapsed: icons only */
-  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .nib-playlists-head {
+  /* Spotify's library collapsed: icons only (marked by src/library.svelte.ts: asked with :has, every change in the
+     library had all of it styled again) */
+  :global(.nib-library-shut) .nib-playlists-head {
     display: none;
   }
-  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .nib-library-head {
+  :global(.nib-library-shut) .nib-library-head {
     border-bottom-color: var(--nib-line);
   }
-  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .nib-library-head {
+  :global(.nib-library-shut) .nib-library-head {
     margin: 8px 4px 0;
   }
-  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .row {
+  :global(.nib-library-shut) .row {
     justify-content: center;
     padding: 6px 0;
   }
-  :global(.Root__nav-bar:has(.main-yourLibraryX-headerIsCollapsed)) .label {
+  :global(.nib-library-shut) .label {
     display: none;
   }
 </style>

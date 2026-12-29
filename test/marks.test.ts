@@ -1,6 +1,6 @@
 // What nibify.css once asked with :has(…), marked on the elements instead (marks.ts): a :has on the main view had the
 // browser look at it again on every change Spotify made, which froze a slow computer's window (the Lag comparison).
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { refreshMarks, startMarks } from '../src/lib/marks';
 import { waitFor } from '@testing-library/svelte';
@@ -46,9 +46,13 @@ describe('the marks', () => {
     expect(document.querySelector('.nib-acc, .nib-entity')).toBeNull();
   });
 
-  it("leaves nibify.css no :has on the main view, its pages or the whole page", () => {
-    const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
-    expect(css).not.toMatch(/(Root__main-view|main-view-container|html)(:not\([^)]*)?:has\(/);
-    expect(css).not.toContain(':has(.acc-page)');
+  it('leaves no :has on the main view, its pages, the library or the whole page, in the theme or in any part', () => {
+    const parts = readdirSync(join(__dirname, '../src/parts'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.svelte')).map((f) => join(__dirname, '../src/parts', f));
+    for (const file of [join(__dirname, '../src/theme/nibify.css'), ...parts]) {
+      const css = readFileSync(file, 'utf8').replace(/\/\*[^]*?\*\//g, '');
+      // (anywhere on the element itself, in a :not( ) too)
+      expect(css, file).not.toMatch(/(Root__main-view|main-view-container|Root__nav-bar|html)[^\s,{>+~]*:has\(/);
+      expect(css, file).not.toContain(':has(.acc-page)');
+    }
   });
 });
