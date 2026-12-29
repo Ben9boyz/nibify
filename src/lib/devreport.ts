@@ -6,6 +6,7 @@
 // hides it. Pictures by their host only.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
+import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 
@@ -140,6 +141,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last drag: ${lastDrag}`,
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
+    `last undo: ${undoReport()}`,
+    `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,
     // (a mood's or style's ▶ in the 2D view: did Spotify take the songs given?)
     `last mix: ${JSON.stringify((window as unknown as { nibLastMix?: unknown }).nibLastMix) ?? 'none'}`,

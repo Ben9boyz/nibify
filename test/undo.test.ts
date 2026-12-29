@@ -1,6 +1,6 @@
 // Undo beside what was just put in a playlist (src/lib/undo.ts), and what it may take out (spicetify.ts, takeBack).
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { offerUndo, startUndo } from '../src/lib/undo';
+import { offerUndo, startUndo, undoReport } from '../src/lib/undo';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 import { createSpicetifyAdapter } from '../src/spotify/spicetify';
 
@@ -57,6 +57,7 @@ it('stays while the mouse is on it, one at a time, and says so when it could not
   vi.useRealTimers();
   await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(await screen.findByText("Couldn't take it out again")).toBeTruthy();
+  expect(undoReport()).toBe('songs: failed, not there');
   expect(await songs(s)).toEqual([old.uri]);
 });
 

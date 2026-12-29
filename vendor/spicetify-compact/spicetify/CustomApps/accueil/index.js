@@ -2079,7 +2079,7 @@ async function nibMoving(uris) {
   const styles = lsGet(STYLE_KEY), tidy = lsGet(TIDY_KEY);
   return (text, after) => {
     if (!places || window.dispatchEvent(new CustomEvent("nibify:undo", { cancelable: true, detail: {
-      text, undo: tr("Annuler"), undone: tr("Remis en place"), sorry: tr("Impossible de tout remettre en place"),
+      what: "tidying " + uris.length, text, undo: tr("Annuler"), undone: tr("Remis en place"), sorry: tr("Impossible de tout remettre en place"),
       back: async () => {
         try { await places(); } finally { styleFoldersPromise = styleIndexPromise = null; lsSet(STYLE_KEY, styles); }
         lsSet(TIDY_KEY, tidy);

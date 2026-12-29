@@ -18,20 +18,28 @@ export interface Added extends Words {
   from: number;
 }
 export interface Undoable extends Words {
+  /** what it's of, for the Report */
+  what?: string;
   /** puts it back; throws when it can't be any more */
   back(): unknown;
 }
+
+/** how the last one went, for the Report (no names) */
+let last = '';
+export const undoReport = (): string => last || '(none yet)';
 
 const SHOWN_MS = 7000;
 let put = () => {};
 
 /** Songs just put in a playlist. */
 export const offerUndo = (spotify: SpotifyAdapter, a: Added): void =>
-  offer({ undone: 'Taken out again', sorry: "Couldn't take it out again", ...a, back: () => spotify.takeBack(a.uri, a.uris, a.from) });
+  offer({ what: 'songs', undone: 'Taken out again', sorry: "Couldn't take it out again", ...a, back: () => spotify.takeBack(a.uri, a.uris, a.from) });
 
 /** Says it, with Undo beside it, in place of the last one. */
 export function offer(added: Undoable): void {
   put();
+  const what = added.what ?? '?';
+  last = `${what}: offered`;
   const box = document.createElement('div');
   box.className = 'nib-undo';
   box.setAttribute('role', 'status');
@@ -66,8 +74,10 @@ export function offer(added: Undoable): void {
     button.remove();
     try {
       await added.back();
+      last = `${what}: undone`;
       text.textContent = added.undone ?? 'Undone';
-    } catch {
+    } catch (e) {
+      last = `${what}: failed, ${String((e as Error)?.message ?? e).slice(0, 120)}`;
       text.textContent = added.sorry ?? "Couldn't undo it";
     }
     if (box.isConnected) wait(3000);

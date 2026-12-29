@@ -776,7 +776,7 @@ function accueilSetting(key, fallback) {
   function pinsUndo(was, text) {
     const left = JSON.stringify(readPins());
     return !window.dispatchEvent(new CustomEvent("nibify:undo", { cancelable: true, detail: {
-      text, undo: accueilT("Annuler"), undone: accueilT("De retour"), sorry: accueilT("Les épingles ont changé depuis"),
+      what: "pins", text, undo: accueilT("Annuler"), undone: accueilT("De retour"), sorry: accueilT("Les épingles ont changé depuis"),
       back: () => { if (JSON.stringify(readPins()) !== left) throw new Error("the pins have changed"); writePins(was); },
     } }));
   }

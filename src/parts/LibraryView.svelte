@@ -174,7 +174,7 @@
         reloads++;
         const text = `Moved ${moving.name} to ${n.name}`;
         if (!back) return say(text);
-        offer({ text, undone: 'Back where it was', sorry: "Couldn't move it back", back: () => back().finally(() => reloads++) });
+        offer({ what: 'a library move', text, undone: 'Back where it was', sorry: "Couldn't move it back", back: () => back().finally(() => reloads++) });
       } catch {
         say(`Couldn't move ${moving.name}`);
       }

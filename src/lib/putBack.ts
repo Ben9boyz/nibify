@@ -40,14 +40,18 @@ export async function rememberPlaces(R: Rootlist, uris: string[]): Promise<() =>
   const places = [...uris].sort((a, b) => all.indexOf(a) - all.indexOf(b)).map((u) => placeOf(tree, u)).filter((p): p is Place => !!p);
   return async () => {
     let lost = 0;
-    for (const p of places) if (!(await putBack(R, p))) lost++;
+    // (the library as the last look at it found it: a big one isn't read more than once a move)
+    let now = (await R.getContents({})).items ?? [];
+    for (const p of places) {
+      const r = await putBack(R, p, now);
+      now = r.now;
+      if (!r.there) lost++;
+    }
     if (lost) throw new Error(`${lost} couldn't be put back`);
   };
 }
 
-async function putBack(R: Rootlist, { uri, folder, before, after }: Place): Promise<boolean> {
-  const where = async (u: string) => placeOf((await R.getContents({})).items ?? [], u);
-  const tree = (await R.getContents({})).items ?? [];
+async function putBack(R: Rootlist, { uri, folder, before, after }: Place, tree: Row[]): Promise<{ there: boolean; now: Row[] }> {
   const still = (r: Row | undefined): r is Row => !!r && r.uri !== uri && placeOf(tree, r.uri)?.folder === folder;
   // (after a folder is inside it, for Spotify: only after a playlist does it stay beside it)
   const beside = (r: Row | undefined): r is Row => still(r) && r.type !== 'folder';
@@ -62,11 +66,13 @@ async function putBack(R: Rootlist, { uri, folder, before, after }: Place): Prom
   const near = [...before].reverse().find(beside) ?? after.find(beside);
   if (near) ways.push({ after: { uri: near.uri } });
   ways.push(folder ? { after: { uri: folder } } : { after: 'end' });
+  let now = tree;
   for (const way of ways) {
     await R.move([{ uri }], way);
-    if ((await where(uri))?.folder === folder) return true;
+    now = (await R.getContents({})).items ?? [];
+    if (placeOf(now, uri)?.folder === folder) return { there: true, now };
   }
-  return false;
+  return { there: false, now };
 }
 
 /** The 2D view asks, as it's about to move some ('nibify:moving'): `detail.back` is what puts them back. */
