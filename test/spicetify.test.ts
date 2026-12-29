@@ -275,6 +275,8 @@ describe('the Spicetify adapter', () => {
           data: {
             albumUnion: {
               name: 'Loveworm',
+              date: { isoString: '2019-04-26T00:00:00Z', precision: 'DAY' },
+              label: 'Dirty Hit',
               artists: { items: [{ uri: 'spotify:artist:b', profile: { name: 'beabadoobee' } }] },
               coverArt: { sources: [{ url: 'https://i.scdn.co/image/small', width: 64 }, { url: 'https://i.scdn.co/image/big', width: 640 }] },
               discs: { items: [{ number: 1, tracks: { totalCount: 2 } }, { number: 2, tracks: { totalCount: 1 } }] },
@@ -289,6 +291,7 @@ describe('the Spicetify adapter', () => {
     expect(album.songs.map((t) => [t.streams, t.explicit])).toEqual([[undefined, undefined], [84104223, true], [undefined, undefined]]);
     expect(asked[0]).toEqual([{ name: 'getAlbum' }, 'spotify:album:lw', 0]);
     expect(album.name).toBe('Loveworm');
+    expect([album.date, album.label]).toEqual(['2019-04-26', 'Dirty Hit']);
     expect(album.coverUrl).toBe('https://i.scdn.co/image/big');
     expect(album.artists[0]!.name).toBe('beabadoobee');
     expect(album.songs.map((t) => [t.name, t.disc, t.n, t.durationMs])).toEqual([['One', 1, 1, 1000], ['Two', 1, 2, 2000], ['Three', 2, 1, 1000]]);

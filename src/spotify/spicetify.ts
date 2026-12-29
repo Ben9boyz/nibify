@@ -45,6 +45,11 @@ export function spicetifyReady(): boolean {
   return !!(s?.Player?.addEventListener && s.Platform?.History);
 }
 
+/** When an album came out and on which label, where Spotify says: no more of the date than it knows. */
+function outOf(date: unknown, precision: string, label: unknown): { date?: string; label?: string } {
+  const known = /^\d{4}/.test(String(date ?? '')) ? String(date).slice(0, { year: 4, month: 7 }[precision.toLowerCase()] ?? 10) : '';
+  return { ...(known ? { date: known } : {}), ...(typeof label === 'string' && label ? { label } : {}) };
+}
 /** (Spotify hands covers over as spotify: addresses; src/lib/imageUrl.ts gives their https form) */
 export { coverHttps };
 /** Do these songs to come follow one another as they do in the record? Told by the first five; no when there are too few. */
@@ -514,6 +519,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           name: a.name ?? '',
           artists: artists(a),
           coverUrl,
+          ...outOf(a.date?.isoString, a.date?.precision ?? 'DAY', a.label),
           songs: items.map((it: any, i: number) => {
             const t = it.track ?? it;
             return {
@@ -547,6 +553,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           name: a?.name ?? '',
           artists: artists(a),
           coverUrl,
+          ...outOf(a?.release_date, a?.release_date_precision ?? 'day', a?.label),
           songs: items.map((t: any, i: number) => ({
             uri: t.uri,
             name: t.name ?? '',

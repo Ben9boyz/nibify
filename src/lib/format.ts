@@ -17,6 +17,12 @@ const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFracti
 export const compact = (n: number): string => COMPACT.format(n);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** When an album came out: 2021, Mar 2021 or Mar 4, 2021, by how much of it is known ("2021-03-04") */
+export function outOn(date: string): string {
+  const [y, m, d] = date.split('-');
+  const month = m && MONTHS[Number(m) - 1];
+  return month ? `${month} ${d ? `${Number(d)}, ` : ''}${y}` : y!;
+}
 /** A playlist song's Date added, as Spotify says it: "3 days ago" for the last four weeks, then "Mar 4, 2024". */
 export function addedWhen(at: number, now = Date.now()): string {
   const ago = Math.max(0, now - at);

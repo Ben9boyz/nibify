@@ -1,4 +1,4 @@
-import { addedWhen, clock, lengthOf, short } from '../src/lib/format';
+import { addedWhen, clock, lengthOf, short, outOn } from '../src/lib/format';
 
 it('clock', () => {
   expect(clock(187000)).toBe('3:07');
@@ -39,4 +39,8 @@ it("a very long name in a sentence is cut at a word, its bracket first; a short 
   expect(short('Concerto for Two Violins, Strings and Continuo in D Minor, BWV 1043: II. Largo')).toBe('Concerto for Two Violins, Strings and Continuo…');
   expect(short("(I Don't Believe) " + 'a word or two and '.repeat(4))).toMatch(/^\(I Don't Believe\) a word.*…$/);
   expect(short('x'.repeat(80))).toBe(`${'x'.repeat(48)}…`);
+});
+
+it('says when an album came out, as much of it as is known', () => {
+  expect(['2021', '2021-03', '2021-03-04'].map(outOn)).toEqual(['2021', 'Mar 2021', 'Mar 4, 2021']);
 });

@@ -96,6 +96,9 @@ export interface Album {
   artists: Artist[];
   coverUrl: string | null;
   songs: AlbumSong[];
+  /** an album: when it came out, as much of it as is known (2021, 2021-03 or 2021-03-04), and who put it out */
+  date?: string;
+  label?: string;
   /** a playlist whose songs the listener may take out */
   editable?: boolean;
   /** a playlist of the listener's own: its name and picture are theirs to change */

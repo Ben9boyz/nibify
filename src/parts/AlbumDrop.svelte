@@ -21,7 +21,7 @@
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
   import { pointedAt, pointedAway } from '../lib/pointed';
-  import { compact, addedWhen, clock, lengthOf, short } from '../lib/format';
+  import { compact, outOn, addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
@@ -350,6 +350,7 @@
   const counted = $derived(!!album?.songs.some((x) => plays.get(x.uri)));
   /** an album's songs next to its most played one, by everyone */
   const loudest = $derived(Math.max(0, ...(isList ? [] : (album?.songs ?? []).map((s) => s.streams ?? 0))));
+  const streams = $derived(isList ? 0 : (album?.songs ?? []).reduce((sum, s) => sum + (s.streams ?? 0), 0));
   const heard = $derived(counted ? playsOf(album!.songs, plays) : null);
   /** a playlist whose songs say when they were added gets the Date added column */
   const dated = $derived(!!album?.songs.some((x) => x.addedAt));
@@ -737,7 +738,7 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by" class:came>{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta" class:came>{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
+      <p class="meta" class:came>{#if album.date}<span title="Out {outOn(album.date)}{album.label ? `, on ${album.label}` : ''}">{album.date.slice(0, 4)}</span>&nbsp;· {/if}{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'}{isList ? '' : ' by you'}</span>{/if}{#if streams}<span class="more">&nbsp;· {compact(streams)} on Spotify</span>{/if}{#if album.label}<span class="more">&nbsp;· {album.label}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
     {:else if !failed}
       <!-- (their lines kept free, so the buttons under them stay where they are as the songs come) -->
       <p class="by" aria-hidden="true">&nbsp;<i class="line" style:width="8em"></i></p>
@@ -1009,6 +1010,15 @@
     color: var(--nib-muted);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
+  }
+  /* (where it's one line whatever's in it: the buttons under it don't move as it comes) */
+  .more {
+    display: none;
+  }
+  @container nib-drop (min-width: 1100px) {
+    .drop:not(.sleeve) .more {
+      display: inline;
+    }
   }
   .twice {
     margin: 0;
