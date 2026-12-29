@@ -298,6 +298,19 @@ describe("the bar's line", () => {
     await fireEvent.pointerOver(document.querySelector('p')!);
     expect(document.querySelector('.nib-seek-time')).toBeNull();
   });
+
+  it('the next song starting while you point: its own time, at the same place', async () => {
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    document.body.innerHTML = '<div class="Root__now-playing-bar"><div data-testid="playback-progressbar"></div></div>';
+    const line = document.querySelector('[data-testid="playback-progressbar"]')!;
+    line.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, width: 100, height: 4 }) as DOMRect;
+    stop = startSeekTime(spotify);
+    fireEvent(line, new MouseEvent('pointerover', { bubbles: true, clientX: 50 }));
+    expect(document.querySelector('.nib-seek-time')?.textContent).toBe('0:50');
+    spotify.play(songs, 'spotify:album:sun', 1);
+    expect(document.querySelector('.nib-seek-time')?.textContent).toBe('2:30');
+  });
 });
 
 describe('the live player', () => {

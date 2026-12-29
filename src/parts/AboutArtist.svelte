@@ -12,21 +12,43 @@
   const photos = $derived(info.gallery?.length ? info.gallery : info.imageUrl ? [info.imageUrl] : []);
   let at = $state(0);
   const n = (v: number) => v.toLocaleString('en-US');
+  const step = (by: number) => (at = (at + by + photos.length) % photos.length);
+  // (the ones either side fetched as this one shows, so a step is there at once)
+  $effect(() => {
+    if (photos.length > 1) for (const by of [1, photos.length - 1]) new Image().src = photos[(at + by) % photos.length]!;
+  });
+
+  let pop = $state<HTMLElement>();
 
   /** (to <body>, out of the sidebar) */
   function onBody(node: HTMLElement) {
+    const before = document.activeElement;
     document.body.appendChild(node);
-    node.focus();
-    return { destroy: () => node.remove() };
+    pop?.focus();
+    return {
+      destroy() {
+        // (back to what opened it, unless something else has it by now)
+        const now = document.activeElement;
+        if ((!now || now === document.body || node.contains(now)) && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+        node.remove();
+      },
+    };
   }
 
   $effect(() => {
-    // (Esc closes this alone, not the page in the sleeve behind it)
+    // (its keys are its own: not the page's in the sleeve behind it)
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') onclose();
+      else if (photos.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) step(e.key === 'ArrowRight' ? 1 : -1);
+      else if (e.key === 'Tab' && pop) {
+        // (kept inside it while it's open)
+        const stops = [...pop.querySelectorAll('button')];
+        const i = stops.indexOf(document.activeElement as HTMLButtonElement);
+        stops[(i + (e.shiftKey ? (i < 0 ? 0 : -1) : 1) + stops.length) % stops.length]?.focus();
+      } else return;
       e.preventDefault();
       e.stopPropagation();
-      onclose();
     };
     addEventListener('keydown', onKey, true);
     return () => removeEventListener('keydown', onKey, true);
@@ -35,7 +57,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="veil" use:onBody onclick={(e) => e.target === e.currentTarget && onclose()}>
-  <div class="pop" role="dialog" aria-modal="true" aria-label={`About ${info.name}`} tabindex="-1">
+  <div class="pop" role="dialog" aria-modal="true" aria-label={`About ${info.name}`} tabindex="-1" bind:this={pop}>
     <button class="x" type="button" aria-label="Close" onclick={onclose}>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
@@ -43,12 +65,13 @@
       <div class="photo">
         <img src={photos[at]} alt="" />
         {#if photos.length > 1}
-          <button class="step prev" type="button" aria-label="Previous photo" onclick={() => (at = (at - 1 + photos.length) % photos.length)}>
+          <button class="step prev" type="button" aria-label="Previous photo" onclick={() => step(-1)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
           </button>
-          <button class="step next" type="button" aria-label="Next photo" onclick={() => (at = (at + 1) % photos.length)}>
+          <button class="step next" type="button" aria-label="Next photo" onclick={() => step(1)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
           </button>
+          <span class="count">{at + 1} / {photos.length}</span>
         {/if}
       </div>
     {/if}
@@ -92,9 +115,10 @@
     animation: rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .x {
-    position: absolute;
+    /* (there however far down the story you are) */
+    position: sticky;
     top: 14px;
-    right: 14px;
+    margin: 14px 14px -48px auto;
     z-index: 2;
     width: 34px;
     height: 34px;
@@ -109,6 +133,9 @@
   .photo {
     position: relative;
     aspect-ratio: 16 / 10;
+    /* (in a low window, room for the words too) */
+    width: 100%;
+    max-height: 48vh;
     background: var(--nib-glass);
   }
   .photo img {
@@ -130,6 +157,17 @@
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     cursor: pointer;
+  }
+  .count {
+    position: absolute;
+    right: 14px;
+    bottom: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    color: var(--nib-ink);
+    background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
+    font: 600 12px 'Manrope', sans-serif;
+    font-variant-numeric: tabular-nums;
   }
   .prev {
     left: 14px;

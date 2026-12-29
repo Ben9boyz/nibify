@@ -15,6 +15,7 @@ export function startSeekTime(spotify: SpotifyAdapter): Unsubscribe {
   bubble.setAttribute('aria-hidden', 'true');
   let line: Element | null = null;
   let length = 0;
+  let at = 0;
   const hide = () => {
     line = null;
     bubble.remove();
@@ -22,8 +23,9 @@ export function startSeekTime(spotify: SpotifyAdapter): Unsubscribe {
   const onMove = (e: PointerEvent) => {
     if (!line) return;
     if (!line.isConnected) return hide();
+    at = e.clientX;
     const box = line.getBoundingClientRect();
-    bubble.textContent = clock(timeAt(e.clientX, box, length));
+    bubble.textContent = clock(timeAt(at, box, length));
     bubble.style.left = `${Math.min(box.right, Math.max(box.left, e.clientX))}px`;
     bubble.style.top = `${box.top}px`;
   };
@@ -38,6 +40,13 @@ export function startSeekTime(spotify: SpotifyAdapter): Unsubscribe {
     document.body.appendChild(bubble);
     onMove(e);
   };
+  // (the next song may start while you point: another length, the same place)
+  const offSong = spotify.onSongChange(() => {
+    if (!line) return;
+    length = spotify.nowPlaying().track?.durationMs ?? 0;
+    if (length) bubble.textContent = clock(timeAt(at, line.getBoundingClientRect(), length));
+    else hide();
+  });
   const onUp = (e: PointerEvent) => line && !line.contains(e.target as Node) && hide();
   document.addEventListener('pointerover', onOver, { passive: true });
   document.addEventListener('pointermove', onMove, { passive: true });
@@ -45,6 +54,7 @@ export function startSeekTime(spotify: SpotifyAdapter): Unsubscribe {
   document.documentElement.addEventListener('pointerleave', hide);
   return () => {
     hide();
+    offSong();
     document.removeEventListener('pointerover', onOver);
     document.removeEventListener('pointermove', onMove);
     document.removeEventListener('pointerup', onUp);

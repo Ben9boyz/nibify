@@ -1,5 +1,6 @@
 // The sidebar's "About the artist" (src/parts/ArtistCard.svelte): read once, and asked for again when it couldn't be.
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import AboutArtist from '../src/parts/AboutArtist.svelte';
 import ArtistCard from '../src/parts/ArtistCard.svelte';
 import { createFakeSpotify } from '../src/spotify/fake';
 
@@ -48,4 +49,29 @@ it('is asked for at once when the network is back', async () => {
   window.dispatchEvent(new Event('online'));
   await vi.advanceTimersByTimeAsync(10);
   expect(screen.getByText('Band a')).toBeTruthy();
+});
+
+it('its pop-up: photos by the arrow keys, Tab stays in it, and closed the focus goes back', async () => {
+  document.body.insertAdjacentHTML('beforeend', '<button id="opener">About</button>');
+  const opener = document.getElementById('opener')!;
+  opener.focus();
+  const onclose = vi.fn();
+  const { unmount } = render(AboutArtist, { info: { ...info(A), gallery: ['p1', 'p2', 'p3'] }, bio: 'Story', onclose, onopen: () => {} });
+  const photo = () => document.querySelector('.photo img')!.getAttribute('src');
+  const pop = screen.getByRole('dialog');
+  expect(document.activeElement).toBe(pop);
+  await fireEvent.keyDown(pop, { key: 'ArrowLeft' });
+  expect(photo()).toBe('p3');
+  await fireEvent.keyDown(pop, { key: 'ArrowRight' });
+  expect(photo()).toBe('p1');
+  expect(screen.getByText('1 / 3')).toBeTruthy();
+  await fireEvent.keyDown(pop, { key: 'Tab', shiftKey: true });
+  expect(document.activeElement).toBe(screen.getByText('Band a'));
+  await fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(onclose).toHaveBeenCalledOnce();
+  unmount();
+  expect(document.activeElement).toBe(opener);
+  opener.remove();
 });
