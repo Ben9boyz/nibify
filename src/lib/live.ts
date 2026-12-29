@@ -96,12 +96,16 @@ export interface Moment {
   t: number;
   /** under way: a new album's light comes up; at rest it's there at once */
   going: boolean;
+  /** where the pointer is, from the window's middle: -1 to 1 either way */
+  lean?: readonly [number, number];
 }
 export interface Painter {
   readonly canvas: HTMLCanvasElement;
   /** what it shows from the next picture on; resolves when that's ready to be drawn */
   show(scene: Scene): Promise<void>;
   draw(now: Moment): void;
+  /** too much for this card: fewer pixels from now on. False when it's as small as it gets */
+  less(): boolean;
   ready(): boolean;
   stop(): void;
 }
@@ -109,8 +113,10 @@ export interface Painter {
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
 /** how slowly a theme's light turns to the next album's, seconds */
 const LIGHT_S = 0.9;
-/** how large it is drawn, at most: a stream has nothing finer to show, water has */
-const WIDE = ({ flow, theme }: Scene) => (theme ? 1600 : flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
+/** how far the pointer has the nearest stars lean, of the window's height: some 4 pixels */
+const LEAN = 0.003;
+/** how large it is drawn, at most: a stream has nothing finer to show, water has; stars are drawn pixel for pixel */
+const WIDE = ({ flow, theme }: Scene) => (theme === 'starlight' ? 3840 : theme ? 1600 : flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
 
 /** Draws into `floor`. Null where the graphics card can't (the pieces of lib/dance.ts move instead). */
 export function painter(floor: HTMLElement, lost: () => void): Painter | null {
@@ -128,9 +134,12 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
   let asked = 0;
   let pictured = '';
   let box = { w: 0, h: 0 };
+  /** of the size it's drawn at, for a card that can't keep up */
+  let share = 1;
   const fit = () => {
     if (!now || !box.w) return;
-    const wide = Math.min(box.w, WIDE(now));
+    const real = now.theme === 'starlight' ? box.w * (devicePixelRatio || 1) : box.w;
+    const wide = Math.round(Math.min(real, WIDE(now) * share));
     const high = Math.max(1, Math.round((wide * box.h) / box.w));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
   };
@@ -150,6 +159,12 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
 
   const self: Painter = {
     canvas,
+    less() {
+      if (!now || canvas.width < 1000) return false;
+      share = (canvas.width * 0.75) / WIDE(now);
+      fit();
+      return true;
+    },
     ready: () => !!now && canvas.width > 1,
     async show(scene) {
       const mine = ++asked;
@@ -192,6 +207,7 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
         gl.uniform3fv(place('one'), light.slice(0, 3));
         gl.uniform3fv(place('two'), light.slice(3, 6));
         gl.uniform1f(place('much'), light[6]!);
+        gl.uniform2f(place('lean'), (at.lean?.[0] ?? 0) * LEAN, (at.lean?.[1] ?? 0) * LEAN);
       }
       gl.uniform3f(place('room'), ...rgb(now.room));
       gl.uniform1f(place('veil'), now.veil);

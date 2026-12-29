@@ -69,15 +69,34 @@ let way = 0;
 let frame = 0;
 let then = 0;
 const EASE_S = 0.7;
-const moment = (): Moment => ({ t: time, going: way > 0 });
+/** where the pointer is, and where the sky has got to on its way there: so slowly that it's hardly seen */
+const LEAN_S = 1.6;
+let pointer: [number, number] = [0, 0];
+let lean: [number, number] = [0, 0];
+const point = (e: PointerEvent) => (pointer = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2]);
+const moment = (): Moment => ({ t: time, going: way > 0, lean });
+/** how long the last pictures took, all together: a card that can't keep up is asked for fewer pixels */
+const TIMED = 45;
+const SLOW_MS = 52;
+let timedOver = 0;
+let count = 0;
+function keepUp(gap: number, paint: Painter): void {
+  timedOver += Math.min(gap, 200);
+  if (++count < TIMED) return;
+  if (timedOver / count > SLOW_MS) paint.less();
+  timedOver = count = 0;
+}
 const step = timed('live background', (now: number): boolean => {
   const top = floors.at(-1)?.paint;
   const to = scene && top && music && !still() ? 1 : 0;
+  if (top && way > 0.9 && !document.hidden) keepUp(now - then, top);
   const gap = Math.min(0.1, (now - then) / 1000);
   then = now;
   way += (to - way) * (1 - Math.exp(-gap / EASE_S));
   if (!to && way < 0.01) way = 0;
   time += gap * rate() * way;
+  const k = 1 - Math.exp(-gap / LEAN_S);
+  lean = [lean[0] + (pointer[0] - lean[0]) * k, lean[1] + (pointer[1] - lean[1]) * k];
   // (the search page has the still one behind it)
   if (top?.ready() && !(floors.length === 1 && document.documentElement.dataset.nibDance === 'search')) top.draw(moment());
   return !!to || way > 0;
@@ -118,6 +137,9 @@ function live(floor: Floor): void {
 export function danceOf(to: Scene | null): void {
   if (JSON.stringify(to) === JSON.stringify(scene)) return;
   scene = to;
+  // (only the stars lean: nothing listens otherwise)
+  if (to?.theme === 'starlight') addEventListener('pointermove', point, { passive: true });
+  else removeEventListener('pointermove', point), (pointer = [0, 0]);
   floors.forEach(live);
   each();
 }

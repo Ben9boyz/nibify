@@ -43,8 +43,8 @@ const PAINTED: Record<Painted, ThemeLook> = {
     name: 'Starlight',
     said: 'A sky full of stars',
     scheme: 'dark',
-    dark: { ground: '#14152c', accent: '#dfe2f2', backdrop: lit('#1d1a38', '#15203e', '#0c0d1d', '#05050d'), shows: ['#414365', '#05050d'] },
-    light: { ground: '#eceaf6', accent: '#4c4a63', backdrop: lit('#f8f7fc', '#dcdaf2', '#f3f1fa', '#e9eaf5'), shows: ['#f6f5fb', '#c5b6da'] },
+    dark: { ground: '#111116', accent: '#dfe2f2', backdrop: lit('#1d1a38', '#15203e', '#0c0d1d', '#05050d'), shows: ['#5c5c70', '#081018'] },
+    light: { ground: '#f1f0f4', accent: '#4c4a63', backdrop: lit('#f8f7fc', '#dcdaf2', '#f3f1fa', '#e9eaf5'), shows: ['#f6f5fb', '#c5b6da'] },
   },
   forest: {
     name: 'Forest',

@@ -37,6 +37,13 @@ describe('a theme', () => {
     for (const [, rule] of skins.matchAll(/\.main-nowPlayingBar-container[^{]*\{([^}]*)\}/g)) expect(rule).not.toMatch(/--nib-aura/);
   });
 
+  it('Starlight’s stars are drawn to the pixel, and lean with the pointer by a few pixels at the very most', () => {
+    expect(SCENES.starlight).toMatch(/core \+ 0\.5 \* px/);
+    const live = readFileSync('src/lib/live.ts', 'utf8');
+    expect(live).toMatch(/theme === 'starlight' \? box\.w \* \(devicePixelRatio/);
+    expect(Number(live.match(/const LEAN = ([\d.]+)/)![1]) * 1394).toBeLessThan(5);
+  });
+
   it('and no two have the same lettering', () => {
     const fonts = Object.keys(SCENES).map((n) => block(n).match(/--nib-display: ([^;]*)/)?.[1]);
     expect(new Set(fonts).size).toBe(fonts.length);

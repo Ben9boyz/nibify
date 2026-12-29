@@ -123,7 +123,7 @@ let lit = $state.raw<{ of: Version; url: string } | null>(null);
 /** Paints one, as large as the screen. */
 function paintScene(theme: Painted, scheme: 'light' | 'dark', aura: Aura | null = null): Promise<string | null> {
   const [w, h] = [screen.width || 1920, screen.height || 1080];
-  const wide = Math.min(2560, Math.max(1280, Math.round(w * (devicePixelRatio || 1))));
+  const wide = Math.min(theme === 'starlight' ? 3840 : 2560, Math.max(1280, Math.round(w * (devicePixelRatio || 1))));
   return sceneOf(theme, scheme, wide, Math.round(wide * Math.min(0.75, Math.max(0.4, h / w))), aura).then((url) => {
     if (url && !aura && scenes[`${theme} ${scheme}`] !== url) scenes = { ...scenes, [`${theme} ${scheme}`]: url };
     return url;
