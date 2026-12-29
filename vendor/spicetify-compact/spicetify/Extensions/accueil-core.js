@@ -343,10 +343,16 @@ function accueilSetting(key, fallback) {
   };
   const inLater = (uri) => readLater().some((i) => i.uri === uri);
 
+  // nibify: a record it shuffled itself plays from a made-up address (src/spotify/spicetify.ts, `deal`): the record's own
+  const nibRecordFor = (uri) => {
+    if (!uri?.includes(":folder:")) return uri;
+    try { const d = JSON.parse(sessionStorage.getItem("nibify:dealt")); return d?.from === uri ? d.uri : uri; } catch { return uri; }
+  };
+
   // Marque « écouté » ce qui passe en lecture (le titre, ou l'album / la playlist lancés).
   Spicetify.Player.addEventListener("songchange", () => {
     const d = Spicetify.Player.data;
-    const hits = [d?.item?.uri, d?.context?.uri].filter(Boolean);
+    const hits = [d?.item?.uri, nibRecordFor(d?.context?.uri)].filter(Boolean);
     const list = readLater();
     if (!list.some((i) => hits.includes(i.uri) && !i.played)) return;
     writeLater(list.map((i) => (hits.includes(i.uri) ? { ...i, played: Date.now() } : i)));
@@ -912,7 +918,7 @@ function accueilSetting(key, fallback) {
       d: it.duration?.milliseconds ?? (Number(m.duration) || 0),
       a: artists.map((a) => a.uri || ""), an: artists.length ? artists.map((a) => a.name) : [m.artist_name || show?.name || ""].filter(Boolean),
       al: it.album?.uri || show?.uri || m.album_uri || "", aln: it.album?.name || show?.name || m.album_title || "",
-      img, c: ctx.metadata?.["reporting.uri"] || ctx.uri || "", cn: ctx.metadata?.context_description || "",
+      img, c: ctx.metadata?.["reporting.uri"] || nibRecordFor(ctx.uri) || "", cn: ctx.metadata?.context_description || "",
     };
   };
   let cur = null; // { ...nowPlaying(), acc, since }

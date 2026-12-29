@@ -132,6 +132,11 @@ it.each([
   expect(given[0]).toBe(S.Player.playUri.mock.calls[0][2].skipTo.uri);
   expect(given[0]).not.toBe(songs[0]);
   expect(a.nowPlaying().contextUri).toBe('spotify:album:x');
+  // (and so do the play history and Listen later)
+  const core = readFileSync('vendor/spicetify-compact/spicetify/Extensions/accueil-core.js', 'utf8');
+  const recordFor = new Function(`${core.slice(core.indexOf('const nibRecordFor'), core.indexOf('// Marque « écouté »'))}; return nibRecordFor;`)();
+  expect(recordFor(S.Player.data.context.uri)).toBe('spotify:album:x');
+  expect(recordFor('spotify:user:me:folder:0')).toBe('spotify:user:me:folder:0');
   await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(why));
   free();
   delete (globalThis as any).Spicetify;
