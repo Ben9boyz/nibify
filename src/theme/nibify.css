@@ -2357,13 +2357,15 @@ body.nibify .Root__main-view .main-view-container[data-nib-page] {
   --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
   --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 4%, transparent);
 }
-body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
+body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-picture] :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
   border: 1px solid var(--nib-page-edge) !important;
   background-color: var(--nib-page-pane) !important;
 }
-body.nibify .Root__main-view .main-view-container[data-nib-page]:is([style*='--nib-page-cover']) :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {
+body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-picture] :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {
   border-color: var(--nib-page-edge) !important;
 }
+/* (`data-nib-picture`, src/lib/room.svelte.ts, not "its style says so": asked of the style, each step of a scroll or a glide
+   anywhere had every card under it styled again) */
 /* the title, set in Fraunces (the cover is Spotify's own) */
 body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHeader-title h1) {
   font-family: 'Fraunces', serif !important;

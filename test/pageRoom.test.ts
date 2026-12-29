@@ -18,6 +18,7 @@ describe("a record's page in its own colours", () => {
     const page = document.querySelector<HTMLElement>('.main-view-container')!;
     expect(page.dataset.nibPage).toBe('light');
     expect(page.style.getPropertyValue('--nib-page-cover')).toContain('data:image');
+    expect(page.hasAttribute('data-nib-picture')).toBe(true);
     // (the bar with the page's name, beside the page, in the same room)
     const bar = document.querySelector<HTMLElement>('.main-topBar-container')!;
     expect(bar.dataset.nibPage).toBe('light');

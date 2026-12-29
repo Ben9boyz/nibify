@@ -206,11 +206,15 @@ export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars:
     for (const k of OWN_KEYS) el.style.removeProperty(k);
     el.style.removeProperty('color-scheme');
     delete el.dataset.nibPage;
+    delete el.dataset.nibPicture;
     return;
   }
   for (const [k, v] of Object.entries(own.vars)) el.style.setProperty(k, v);
   el.style.colorScheme = own.scheme;
   el.dataset.nibPage = own.scheme;
+  // (it has its picture behind it: the theme goes by this)
+  if (own.vars['--nib-page-cover']) el.dataset.nibPicture = '';
+  else delete el.dataset.nibPicture;
 }
 /** how long a record's colours take to come up when they were read after it was seen */
 const COME_MS = 260;

@@ -18,14 +18,16 @@ body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [data-encore-id="list
 }
 
 /* Vignettes 48 → 36 px (taille posée en style inline) */
-body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [data-encore-id="listRow"] [style*="width: 48px"] {
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
+/* nibify: by their place in the row, no larger than that, not by what their style says: asked of the style, each step of
+   a scroll or a glide, anywhere, had every icon under it styled again */
+body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] :is(.e-101111-legacy-list-row__header-side, .e-101111-legacy-list-row__header-side-flex) :is(div, span, img) {
+  min-width: 0 !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
 }
-body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] [data-encore-id="listRow"] [style*="width: 48px"] svg {
-  width: 18px !important;
-  height: 18px !important;
+body.acc-compact-rows #Desktop_LeftSidebar_Id [role="row"] :is(.e-101111-legacy-list-row__header-side, .e-101111-legacy-list-row__header-side-flex) svg {
+  max-width: 18px !important;
+  max-height: 18px !important;
 }
 
 /* Texte : titre 14 px, sous-titre 12 px */

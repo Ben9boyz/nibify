@@ -25,6 +25,15 @@ it('has no rule that makes every class change dear', () => {
   expect(dear).toEqual([]);
 });
 
+// The same of the style (`[style*='…'] .card`): every step of a scroll or a glide is a change of one, and all it could mean under
+// that was styled again. 6 ms a step on a page of 600 covers.
+it('asks no style what it says for something inside it', () => {
+  const dear = [...files('src'), ...files('vendor/spicetify-compact/spicetify')]
+    .filter((f) => /\.css$/.test(f) || f.endsWith('accueil/index.js'))
+    .flatMap((f) => [...readFileSync(f, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/\[style[*^$|~]?=[^\]]*\]\)*[^,{}()'"`\n]*?\s*[\s>+~]\s*[.:#[\w*][^,{}\n]*/g)].map((m) => `${f}: ${m[0]}`));
+  expect(dear).toEqual([]);
+});
+
 // Lines, frames and chips in see-through white are gone in a light room: the room's own ink instead
 // (color-mix(in srgb, var(--nib-ink) 8%, transparent)).
 it("has no see-through white in the 2D view's own styles", () => {

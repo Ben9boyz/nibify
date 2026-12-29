@@ -36,6 +36,7 @@ Each change is marked `nibify:` in the code.
 | labels | `spicetify/CustomApps/accueil/index.js` | the Music / Podcasts tabs are named for screen readers, and Stats' headings are h2 (their place in the page's order). |
 | where it's scrolled | `spicetify/CustomApps/accueil/index.js` | `nibOnScroll`: the places kept for going back are read right after the browser has laid the page out, not in the middle of a change (it held up a record opening). |
 | compact rows | `spicetify/Themes/Compact/user.css` | the play button's place in a row is found by its full class name, not a part of it: that made every class change in Spotify restyle all that lay under it. |
+| compact rows, their pictures | `spicetify/Themes/Compact/user.css` | a row's picture and icon are kept small by their place in the row, not found by "48px" in their style: that made every step of a scroll or a glide in Spotify restyle all the icons under it. |
 | not played lately | `spicetify/CustomApps/accueil/index.js` | a sort in My playlists and My albums (`NIB_LEFT`, `nibLeft`): the ones left longest first, with the month each was last played. |
 | albums looked up once | `spicetify/CustomApps/accueil/index.js` | an album asked for by the sort by release and by the moods at once is looked up once (`albumAsked`). |
 | whole rows | `spicetify/CustomApps/accueil/index.js` | a section of Mixes for me, Discover or Podcasts shows whole rows of covers, not always 12 (`useNibRows`). |
