@@ -4,7 +4,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { loadSettings, setLockAsk, setLockPlaylists, setStartMode } from '../src/lib/settings.svelte';
 import { startSheet } from '../src/lib/lock.svelte';
-import { isLocked, lockNow, locks, setMode, startLocks, wantsShuffle } from '../src/lib/lock.svelte';
+import { isLocked, lockNow, lockedStep, locks, setMode, startLocks, wantsShuffle } from '../src/lib/lock.svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
 import { createFakeSpotify, fakeTrack, type FakeSpotify } from '../src/spotify/fake';
@@ -584,5 +584,45 @@ describe('a playlist, when Settings → Player says playlists can be locked', ()
     const q = await screen.findByRole('group', { name: 'Lock Night mix?' });
     await fireEvent.click(within(q).getByRole('button', { name: 'Whole playlist' }));
     await waitFor(() => expect(locks.lock?.uri).toBe('spotify:playlist:mix'));
+  });
+});
+
+describe('a locked record on Shuffle', () => {
+  const shuffled = async () => {
+    playing();
+    skipsAllowed();
+    await spotify.setShuffle(true);
+    spotify.play([record[2]!, record[0]!, record[1]!], 'spotify:album:sun');
+    setMode('intentional');
+    expect(await lockNow('album')).toBe(true);
+    expect(locks.lock!.endsAt - Date.now()).toBeGreaterThan(300_000);
+  };
+  const ends = async () => {
+    spotify.playTo(spotify.nowPlaying().track!.durationMs - 100);
+    await new Promise((r) => setTimeout(r, 40));
+    spotify.songEnds();
+    await new Promise((r) => setTimeout(r, 40));
+  };
+
+  it('plays on after the song listed last, and is over once every song has played', async () => {
+    await shuffled();
+    await ends();
+    expect([song(), isLocked(), spotify.nowPlaying().paused]).toEqual(['One', true, false]);
+    await ends();
+    expect([song(), isLocked()]).toEqual(['Two', true]);
+    await ends();
+    expect(isLocked()).toBe(false);
+  });
+
+  it("next is Spotify's own until every song has had its turn", async () => {
+    await shuffled();
+    expect(lockedStep('next')).toBe(false);
+    spotify.next();
+    await new Promise((r) => setTimeout(r, 40));
+    expect([song(), isLocked()]).toEqual(['One', true]);
+    spotify.next();
+    await new Promise((r) => setTimeout(r, 40));
+    expect(lockedStep('next')).toBe(true);
+    expect(isLocked()).toBe(false);
   });
 });

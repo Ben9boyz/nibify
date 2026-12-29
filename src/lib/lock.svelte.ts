@@ -8,7 +8,7 @@
 // steers another one (Spotify Connect). Watching is the fallback, and it lets another device's changes be.
 import { every } from './beat';
 import { roomReport } from './room.svelte';
-import { DEFAULTS, MINUTES, canSkip, isOn, reached, seen, videoOf, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
+import { allBegun, DEFAULTS, MINUTES, canSkip, isOn, reached, seen, videoOf, lockKind, lockSeconds, msFrom, readLock, step, writeLock, hold, denyText, type Lock, type LockChoice, type Minutes, type Seen, type Source, type StartChoice } from './lock';
 import { settings, type ListenMode } from './settings.svelte';
 import { mount, unmount } from 'svelte';
 import StartSheet from '../parts/StartSheet.svelte';
@@ -85,6 +85,8 @@ let songs: { uri: string; ms: number; name: string }[] = [];
 /** what Spotify told of the record's songs' music videos (song uri → its video's id or uri) */
 let videoLinks = new Map<string, string>();
 let last: Seen | null = null;
+/** the locked record's songs that have played since it was locked: shuffled, it's over when all of them have */
+let begun = new Set<string>();
 /** a correction on its way: the moves it makes aren't judged */
 let busy = false;
 /** the lock's last moves of the music, and what it saw then (for the lock report) */
@@ -151,6 +153,7 @@ function set(lock: Lock | null): void {
     songs = [];
     videoLinks = new Map();
     last = null;
+    begun = new Set();
   }
 }
 
@@ -232,12 +235,13 @@ async function lockAlbum(uri: string, at: Seen | null, choice: Exclude<LockChoic
   if (!s || !record || !list?.length || isLocked()) return false;
   const name = record.name;
   const source = sourceOf(uri);
-  // (a shuffled playlist plays its songs in no order we know: the whole of it is what's left)
-  const left = source === 'playlist' && s.nowPlaying().shuffle ? msFrom(list) : msFrom(list, at?.uri) - (at ? Math.min(at.positionMs, at.durationMs) : 0);
+  // (shuffled, its songs come in no order we know: the whole of it is what's left)
+  const left = s.nowPlaying().shuffle ? msFrom(list) : msFrom(list, at?.uri) - (at ? Math.min(at.positionMs, at.durationMs) : 0);
   const seconds = lockSeconds({ lock: choice, mins }, source, left);
   songs = list;
   locks.ask = null;
   last = at ?? { uri: list[0]!.uri, positionMs: 0, durationMs: list[0]!.ms };
+  begun = new Set([last.uri]);
   const from = Date.now();
   set({ from, endsAt: from + seconds * 1000, kind: lockKind(choice, source)!, uri, skip });
   say(choice === 'time' ? `${name}. Locked for ${mins} min.` : `${name}. Locked to the end.`);
@@ -354,8 +358,13 @@ export function lockedStep(dir: 'next' | 'previous'): boolean {
     return true;
   }
   const now = s.nowPlaying();
-  // (a shuffled playlist: Spotify's own next and previous, which stay inside it; the lock still holds to it)
-  if (lock.kind === 'CD' && now.shuffle) return false;
+  // (shuffled: Spotify's own next and previous, which stay inside it; the lock still holds to it, and it's over when
+  // every song has had its turn)
+  if (now.shuffle) {
+    if (dir === 'previous' || !allBegun(songs.map((t) => t.uri), begun, now.track?.uri)) return false;
+    over();
+    return true;
+  }
   const to = step(
     songs.map((t) => t.uri),
     now.track?.uri ?? null,
@@ -418,8 +427,9 @@ function check(): void {
   // (a song's music video, Spotify's "Switch to video", is that song: the lock holds to it as the song)
   const video = now.track ? videoOf(songs, now.track, videoLinks) : null;
   const song = video ?? now.track?.uri ?? null;
-  const h = hold(uris, { uri: song, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now);
+  const h = hold(uris, { uri: song, here: s.playingHere(), positionMs: now.positionMs }, last, lock.skip !== false, locks.now, now.shuffle ? begun : null);
   if (h.do === 'none') {
+    if (song && uris.includes(song)) begun.add(song);
     if (now.track && song && uris.includes(song)) last = seen(last, { uri: song, positionMs: now.positionMs, durationMs: now.track.durationMs, seenAt: locks.now, playing: !now.paused });
     return;
   }
@@ -486,6 +496,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     songs = [];
     videoLinks = new Map();
     last = null;
+    begun = new Set();
     busy = false;
     moves = [];
   };

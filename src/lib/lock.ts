@@ -215,6 +215,9 @@ export interface Playing {
   positionMs?: number;
 }
 
+/** Has every song of a shuffled record had its turn, with `uri` now playing? */
+export const allBegun = (songs: readonly string[], begun: ReadonlySet<string>, uri?: string | null): boolean => songs.every((u) => u === uri || begun.has(u));
+
 /** what to do about it: nothing; go back into the record, at this song and place; or the record is over */
 export type Hold = { do: 'none' } | { do: 'back'; uri: string; ms: number } | { do: 'end' };
 
@@ -226,28 +229,30 @@ export const CROSSFADE_MS = 15000;
 /** The music moved: does the lock let it? `songs`: the locked record's songs, in order; `last`: the last of them seen
  *  playing. Anything that isn't the record, started on this computer, goes back to the record where it was; after
  *  the record's last song, heard to its end, the record is over; after another song heard to its end, the next one.
- *  With skipping not allowed (`skip` false), moving to another song of the record early goes back too. Another device is let be. */
-export function hold(songs: readonly string[], playing: Playing, last: Seen | null, skip = true, now = last?.seenAt ?? 0): Hold {
+ *  With skipping not allowed (`skip` false), moving to another song of the record early goes back too. Another device is let be.
+ *  Shuffled, given the songs `begun` under the lock: any song may follow any other, and the record is over once all of
+ *  them have played, whichever comes last. */
+export function hold(songs: readonly string[], playing: Playing, last: Seen | null, skip = true, now = last?.seenAt ?? 0, begun: ReadonlySet<string> | null = null): Hold {
   if (!songs.length) return { do: 'none' };
   const heard = !!last && reached(last, now) >= last.durationMs - END_MS;
   // the last song heard to its end, and the music has moved off it: the record is over, whatever comes next (repeat
   // starting the record again, the last song starting over, Spotify stopping, another device)
-  const finale = heard && last.uri === songs[songs.length - 1];
+  const finale = heard && (begun ? allBegun(songs, begun, last.uri) : last.uri === songs[songs.length - 1]);
   const stillOnIt = playing.uri === last?.uri && (playing.positionMs ?? Infinity) >= last.positionMs;
   if (finale && !stillOnIt) return { do: 'end' };
   // a song heard to its end and Spotify back at the record's first song: only the record's end does that (repeat),
   // even when Spotify's last playable song isn't the last one the album lists
-  if (heard && playing.here && playing.uri === songs[0] && songs.indexOf(last.uri) > 0) return { do: 'end' };
+  if (!begun && heard && playing.here && playing.uri === songs[0] && songs.indexOf(last.uri) > 0) return { do: 'end' };
   if (!playing.here || !playing.uri) return { do: 'none' };
   if (songs.includes(playing.uri)) {
     // with skipping not allowed, another song of the record before this one was heard out is a skip: back to it
     // (the very next song, a crossfade early, is the record playing on: refused, it would loop back for ever)
-    const fadedOn = !!last && playing.uri === songs[songs.indexOf(last.uri) + 1] && reached(last, now) >= last.durationMs - CROSSFADE_MS;
+    const fadedOn = !!last && (!!begun || playing.uri === songs[songs.indexOf(last.uri) + 1]) && reached(last, now) >= last.durationMs - CROSSFADE_MS;
     if (!skip && last && playing.uri !== last.uri && !heard && !fadedOn) return { do: 'back', uri: last.uri, ms: last.positionMs };
     return { do: 'none' };
   }
   // (a song heard to its end goes on to the next, else a queued stray would bring it back for ever)
-  const next = heard ? songs[songs.indexOf(last.uri) + 1] : undefined;
+  const next = !heard ? undefined : begun ? songs.find((u) => u !== last.uri && !begun.has(u)) : songs[songs.indexOf(last.uri) + 1];
   if (heard && songs.includes(last.uri)) return next ? { do: 'back', uri: next, ms: 0 } : { do: 'end' };
   return { do: 'back', uri: last?.uri ?? songs[0]!, ms: last?.positionMs ?? 0 };
 }
