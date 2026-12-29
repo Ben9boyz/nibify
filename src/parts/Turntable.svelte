@@ -126,15 +126,17 @@
   const out3 = (t: number) => 1 - (1 - t) ** 3
   const both = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2)
   /** how far to the left the sleeve is, in the platter's widths */
-  const SLEEVE = $derived(size === '45' ? -58 : -51)
-  const between = (t: number, u: number) =>
-    home === 'sleeve' ? `transform: ${HEIGHT} translateX(${u * SLEEVE}%)` : `opacity: ${Math.min(1, t * 1.8)}; transform: ${HEIGHT} translate(${u * 5}%, ${u * -16}%) scale(${1 + u * 0.13})`
-  const put = (node: Element): TransitionConfig => (calm(node) ? { duration: 0 } : { delay: 660, duration: 560, easing: out3, css: between })
+  // (by the record itself: the one going may be of another size than the one coming)
+  const between = (node: Element) => {
+    const sleeve = node.querySelector('.puck') ? -58 : -51
+    return (t: number, u: number) => (home === 'sleeve' ? `transform: ${HEIGHT} translateX(${u * sleeve}%)` : `opacity: ${Math.min(1, t * 1.8)}; transform: ${HEIGHT} translate(${u * 5}%, ${u * -16}%) scale(${1 + u * 0.13})`)
+  }
+  const put = (node: Element): TransitionConfig => (calm(node) ? { duration: 0 } : { delay: 660, duration: 560, easing: out3, css: between(node) })
   const take = (node: Element): TransitionConfig => {
     if (calm(node)) return { duration: 0 }
     // (nobody puts a turning record away)
     coast(node.querySelector('.turn'), 0, 420)
-    return { delay: 240, duration: 440, easing: both, css: between }
+    return { delay: 240, duration: 440, easing: both, css: between(node) }
   }
 </script>
 

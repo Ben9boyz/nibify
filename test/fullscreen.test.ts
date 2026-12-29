@@ -1,6 +1,7 @@
 // Nibify's full-screen player (#10) against the fake Spotify: how it opens and closes, the turntable, and the words.
+import Deck from '../src/parts/Deck.svelte';
 import { flushSync } from 'svelte';
-import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { lineAt } from '../src/lib/lyrics';
 import { loadSettings, setArm, setDeck, setSleeveOver, settings } from '../src/lib/settings.svelte';
@@ -468,4 +469,19 @@ it('in full screen’s queue a song plays on one press, and Up next is the name 
   await fireEvent.click(await screen.findByRole('button', { name: 'Queue' }));
   await fireEvent.click(await screen.findByTitle('Play Dusk'));
   await waitFor(() => expect(s.spotify.nowPlaying().track?.name).toBe('Dusk'));
+});
+
+describe('a record brought over to the deck', () => {
+  it('is waited for: what lies there stays till the next one is ready', async () => {
+    const [a, b] = ['a', 'b'].map((id) => ({ ...fakeTrack(id, `spotify:album:${id}`, 100_000), coverUrl: `https://x/${id}.jpg` }));
+    const props = { track: a!, paused: false, record: 'a 1', ready: true };
+    const { container, rerender } = render(Deck, props);
+    const shown = () => container.querySelector('.slv .jacket img')?.getAttribute('src');
+    expect(shown()).toBe(a!.coverUrl);
+    await rerender({ track: b!, record: 'b 1', ready: false });
+    await new Promise((r) => setTimeout(r, 60));
+    expect(shown()).toBe(a!.coverUrl);
+    await rerender({ ready: true });
+    await waitFor(() => expect(shown()).toBe(b!.coverUrl));
+  });
 });

@@ -37,7 +37,7 @@
     pointer = { x: e.clientX, y: e.clientY };
   }} onpointerleave={() => (pointer = null)}>
   {#if settings.panelTurntable}
-    <Deck bind:el={deck} track={player.now.track} paused={player.now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} />
+    <Deck bind:el={deck} track={player.now.track} paused={player.now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!settings.singles45 || record.known} {tilt} />
   {:else}
     {@const track = player.now.track}
     <!-- (Settings → Player → Turntable off: the album and its record, as the bottom bar has them) -->

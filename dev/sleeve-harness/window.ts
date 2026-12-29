@@ -70,7 +70,8 @@ const artist = (n: string) => ({ name: n, uri: `spotify:artist:${n.toLowerCase()
 const albums = covers.map((coverUrl, i) => {
   const uri = `spotify:album:a${i}`;
   const name = TITLES[i % 6]!;
-  const songs = NAMES.map((n, k) => ({ ...fakeTrack(`${n} ${i || ''}`.trim(), uri, 150_000 + ((k * 37) % 120) * 1000), name: n, artists: [artist('Sea Band')], album: { name, uri }, coverUrl, disc: 1, n: k + 1 }));
+  // (?singles: two of them are)
+  const songs = (q.has('singles') && (i === 1 || i === 13) ? NAMES.slice(0, 3) : NAMES).map((n, k) => ({ ...fakeTrack(`${n} ${i || ''}`.trim(), uri, 150_000 + ((k * 37) % 120) * 1000), name: n, artists: [artist('Sea Band')], album: { name, uri }, coverUrl, disc: 1, n: k + 1 }));
   return { uri, name, artists: [artist('Sea Band')], coverUrl, songs };
 });
 const WORDS = ['Paper lanterns on the water', 'Drifting out beyond the pier', 'You said you’d wait until September', 'September came, and you’re not here', '', 'Oh, the harbour lights are burning', 'Low and gold along the bay', 'Every ship that’s homeward turning', 'Turns a little more away'];

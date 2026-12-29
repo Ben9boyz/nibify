@@ -1,6 +1,6 @@
 // A song's music video in nibify's full screen: Spotify's own video, lifted over everything, and put back.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { filmOn } from '../src/lib/film';
+import { filmOn, filmReport, songSwitch, turnFilmOff } from '../src/lib/film';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -40,7 +40,7 @@ describe('a music video in full screen', () => {
     expect(filmOn()).toBe(v);
   });
 
-  it('takes the window as full screen opens; Esc is back to the record, and the button brings it again', async () => {
+  it('takes the window as full screen opens; Esc turns it off and is back to the record', async () => {
     const v = video('.VideoPlayer__container');
     openFullScreen();
     await waitFor(() => expect(film()).toBeTruthy());
@@ -52,9 +52,7 @@ describe('a music video in full screen', () => {
     expect(v.classList.contains('nib-film')).toBe(false);
     expect(v.hasAttribute('popover')).toBe(false);
     expect(screen.getByRole('dialog', { name: 'Now playing' })).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Music video' }));
-    expect(film()).toBeTruthy();
-    expect(pressed).not.toHaveBeenCalled();
+    expect(pressed).toHaveBeenCalledTimes(1);
   });
 
   it('is asked for, and turned off, with Spotify’s own switch', async () => {
@@ -63,7 +61,7 @@ describe('a music video in full screen', () => {
     expect(pressed).toHaveBeenCalledTimes(1);
     video('.VideoPlayer__container');
     await waitFor(() => expect(film()).toBeTruthy());
-    await fireEvent.click(screen.getByRole('button', { name: /Turn off video/, hidden: true }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to the record', hidden: true }));
     expect(pressed).toHaveBeenCalledTimes(2);
     expect(film()).toBeNull();
   });
@@ -72,5 +70,26 @@ describe('a music video in full screen', () => {
     document.querySelector('.nib-np-switch')!.remove();
     openFullScreen();
     expect(screen.queryByRole('button', { name: 'Music video' })).toBeNull();
+  });
+
+  it('Spotify’s way back is found by what it’s called, wherever it is', async () => {
+    document.querySelector('.nib-np-switch')!.remove();
+    document.querySelector('.Root__main-view')!.insertAdjacentHTML('beforeend', '<button aria-label="Full screen video"></button><button aria-label="Switch to audio"></button>');
+    const v = video('.VideoPlayer__container');
+    songSwitch()!.addEventListener('click', () => (pressed(), v.remove()));
+    expect(await turnFilmOff(spotify, 100)).toBe(true);
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(filmReport()).toContain('Switch to audio');
+  });
+
+  it('with no switch of Spotify’s: the song it stands for is played, from where the video was', async () => {
+    document.querySelector('.nib-np-switch')!.remove();
+    const album = { uri: 'spotify:album:sun', name: 'Sun', artists: [], coverUrl: null, songs: song } as never;
+    spotify = createFakeSpotify({ albums: [album] });
+    spotify.play([{ ...song[1]!, uri: 'spotify:track:film', name: 'Noon (Official Video)', isVideo: true }], 'spotify:album:sun');
+    spotify.seek(40_000);
+    video('.VideoPlayer__container');
+    expect(await turnFilmOff(spotify, 100)).toBe(true);
+    expect([spotify.nowPlaying().track?.uri, spotify.nowPlaying().positionMs]).toEqual([song[1]!.uri, 40_000]);
   });
 });

@@ -1,7 +1,7 @@
 <!--
   A song's music video over nibify's full screen (lib/film.ts lifts Spotify's own): it alone, black round it. The mouse moving,
-  or the music paused, brings up the song's name, its bar, play, and the ways back: to the record, the video still on; the video
-  off, only the song again; and out of full screen.
+  or the music paused, brings up the song's name, its bar, play, and the one way out: the video
+  off, back to the song and its record (Esc too).
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
@@ -9,7 +9,7 @@
   import { heldRoom } from '../lib/room.svelte';
   import Icon from './Icon.svelte';
 
-  let { video, name, by, paused, bar, onplay, onback, onoff, onclose }: { video: HTMLVideoElement; name: string; by: string; paused: boolean; /** the song's own bar and times */ bar: Snippet; onplay: () => void; /** to the record, the video going on */ onback: () => void; /** the video off (none: Spotify's switch isn't there) */ onoff?: () => void; onclose: () => void } = $props();
+  let { video, name, by, paused, bar, onplay, onoff }: { video: HTMLVideoElement; name: string; by: string; paused: boolean; /** the song's own bar and times */ bar: Snippet; onplay: () => void; /** the video off, back to the song and its record */ onoff: () => void } = $props();
 
   let over = $state<HTMLElement>();
   $effect(() => {
@@ -42,9 +42,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="film" class:up={up || paused} popover="manual" role="group" aria-label="Music video" tabindex="-1" style={held} bind:this={over} onpointermove={wake} onpointerdown={wake}>
   <div class="ways">
-    <button type="button" onclick={onback} title="The video goes on under it (Esc)"><Icon name="turntable" size={18} />Show the record</button>
-    {#if onoff}<button type="button" onclick={onoff} title="Only the song, no video"><Icon name="vol" size={18} />Turn off video</button>{/if}
-    <button class="x" type="button" onclick={onclose} aria-label="Close full screen" title="Close full screen"><Icon name="x" size={18} /></button>
+    <button type="button" onclick={onoff} title="Turn the video off (Esc)"><Icon name="turntable" size={18} />Back to the record</button>
   </div>
   <div class="foot">
     <button class="play" type="button" onclick={onplay} aria-label={paused ? 'Play' : 'Pause'}><Icon name={paused ? 'play' : 'pause'} size={24} /></button>
@@ -120,11 +118,6 @@
   }
   .ways button:hover {
     background: var(--nib-raised);
-  }
-  .ways .x {
-    width: calc(44 * var(--px));
-    padding: 0;
-    justify-content: center;
   }
   .foot {
     bottom: 0;

@@ -7,13 +7,13 @@
   the one that plays by the time it's gone from sight.
 -->
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { along } from '../lib/along';
   import { twice } from '../lib/twice';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { keepInside, stepInto } from '../lib/focus';
   import { clock, compact, lengthOf, outOn } from '../lib/format';
-  import { hugeCover } from '../lib/imageUrl';
+  import { hugeCover, pictureOf } from '../lib/imageUrl';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { settings } from '../lib/settings.svelte';
   import type { Album, NowPlaying, ShelfRecord, Track } from '../spotify/adapter';
@@ -29,6 +29,9 @@
     now,
     from,
     onto,
+    shows,
+    songs,
+    oncarry,
     onplay,
     ontoggle,
     onback,
@@ -43,8 +46,14 @@
     now: NowPlaying;
     /** the sleeve it comes from and goes back to */
     from: () => Element | null | undefined;
-    /** another record: the sleeve on the deck, where it goes when it's begun */
-    onto?: () => Element | null | undefined;
+    /** another record: the place on the deck where it goes when it's begun, for a record of so many songs */
+    onto?: (songs?: number) => Element | null | undefined;
+    /** the cover on the deck now */
+    shows?: () => string | undefined;
+    /** how many songs the playing one's record has, once known */
+    songs?: number;
+    /** it's on its way over (true), and laid down */
+    oncarry?: (on: boolean) => void;
     /** a song pressed twice, or none: the whole record */
     onplay: (uri?: string) => void;
     ontoggle: () => void;
@@ -86,9 +95,9 @@
   const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
   const calm = () => !front?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** where that sleeve is, as a move of the front from its own place */
-  const placeOf = (el: Element | null | undefined): string | null => {
+  const placeOf = (el: Element | null | undefined, own: Element | undefined = front): string | null => {
     const a = el?.getBoundingClientRect();
-    const b = front?.getBoundingClientRect();
+    const b = own?.getBoundingClientRect();
     return a?.width && b?.width ? `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` : null;
   };
   let going = $state(false);
@@ -101,32 +110,47 @@
     const run = front!.animate([{ transform: 'none' }, { transform: to }], { duration: 420, delay: 90, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' });
     run.onfinish = run.oncancel = onback;
   }
-  // ── begun: over to the deck, and there it lies on the old sleeve until that has become this one ──
+  // ── begun: over to the deck, whose own sleeve and record stay as they are till it's laid down; then they become this one,
+  // and it goes. Out of a playlist comes the album its song is on, and that is what's left lying there. ──
   const LANDS_MS = 720;
   const TURNED_MS = 2600;
+  const OUT_MS = 1050;
   let landing = $state(false);
+  /** the album that comes out of a playlist's sleeve */
+  let inner = $state.raw<{ src: string; title: string } | null>(null);
+  let card = $state<HTMLElement>();
+  const same = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && pictureOf(a) === pictureOf(b);
   function begin(uri?: string): void {
     if (going) return;
+    const was = track?.uri;
+    const deck = onto?.(isList ? undefined : album?.songs.length);
+    // (told first: the deck waits for it from the start)
+    if (deck) oncarry?.(true);
     onplay(uri);
-    const deck = onto?.();
     if (!deck) return;
     going = landing = true;
     const to = calm() ? null : placeOf(deck);
-    const was = track?.uri;
-    const picture = () => deck.querySelector('img')?.src;
-    const before = picture();
-    const done = () => {
-      if (!front?.animate) return onback();
-      const off = front.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+    const until = (is: () => boolean, then: () => void) => {
+      const t = performance.now();
+      const look = () => (is() || performance.now() - t > TURNED_MS || !el ? then() : void setTimeout(look, 40));
+      look();
+    };
+    const away = (what: Element | undefined) => {
+      if (!what?.animate) return onback();
+      const off = what.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
       off.onfinish = off.oncancel = onback;
     };
-    const t = performance.now();
-    const look = () => {
-      const on = track?.uri !== was && (picture() !== before || rec.imageUrl === before);
-      if (!on && performance.now() - t < TURNED_MS) return void setTimeout(look, 60);
-      done();
+    /** the deck has it too, under this one */
+    const there = () => same(shows?.(), track?.coverUrl);
+    const laid = () => {
+      if (!isList || !to) {
+        oncarry?.(false);
+        return until(() => track?.uri !== was && there(), () => away(front));
+      }
+      // (its record's size is waited for, so the album is laid down where the deck will have it)
+      until(() => track?.uri !== was && songs !== undefined, () => void comeOut(to, there, away));
     };
-    if (!to) return look();
+    if (!to) return laid();
     // (up a little and round as it goes, as a hand would carry it)
     const [x, y, k] = /translate\((.+)px, (.+)px\) scale\((.+)\)/.exec(to)!.slice(1).map(Number) as [number, number, number];
     const mid = `translate(${x * 0.55}px, ${y * 0.45 - 60}px) scale(${1 + (k - 1) * 0.62}) rotate(-5deg)`;
@@ -138,7 +162,30 @@
       ],
       { duration: LANDS_MS, delay: 110, fill: 'both' },
     );
-    run.onfinish = run.oncancel = look;
+    run.onfinish = run.oncancel = laid;
+  }
+  /** the song's album, up out of the playlist's sleeve and down onto the deck as that one is taken away */
+  async function comeOut(from: string, there: () => boolean, away: (what: Element | undefined) => void): Promise<void> {
+    const src = track?.coverUrl;
+    if (!src || same(src, rec.imageUrl)) {
+      oncarry?.(false);
+      return void setTimeout(() => away(front), there() ? 0 : 400);
+    }
+    inner = { src, title: track!.album.name };
+    await tick();
+    await card?.querySelector('img')?.decode?.().catch(() => {});
+    const down = placeOf(onto?.(songs), card) ?? from;
+    if (!card || !front) return onback();
+    card.style.visibility = 'visible';
+    const up = `translateY(${-0.52 * front.getBoundingClientRect().height}px) ${from} rotate(1.5deg)`;
+    card.animate([{ transform: from, easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }, { transform: up, offset: 0.5, easing: 'cubic-bezier(0.5, 0, 0.2, 1)' }, { transform: down }], { duration: OUT_MS, fill: 'both' }).onfinish = () => {
+      oncarry?.(false);
+      const t = performance.now();
+      const look = () => (there() || performance.now() - t > TURNED_MS ? away(card) : void setTimeout(look, 40));
+      look();
+    };
+    const off = `translate(${-0.16 * front.getBoundingClientRect().width}px, ${0.1 * front.getBoundingClientRect().height}px) ${from} rotate(-4deg)`;
+    front.animate([{ transform: from, opacity: 1, easing: 'cubic-bezier(0.5, 0, 0.6, 1)' }, { transform: off, opacity: 0 }], { duration: OUT_MS * 0.42, delay: OUT_MS * 0.46, fill: 'both' });
   }
   onMount(() => {
     const start = calm() ? null : placeOf(from());
@@ -208,6 +255,7 @@
         {/if}
       </footer>
     </section>
+    {#if inner}<div class="front card" bind:this={card} aria-hidden="true"><Cover src={inner.src} title={inner.title} cors /></div>{/if}
     <button class="front" type="button" bind:this={front} onclick={back} aria-label="Put the record back" title="Put it back (Esc)">
       <Cover src={rec.imageUrl} title={rec.name} cors fades />
       {#if huge && huge !== rec.imageUrl}{#key huge}<img src={huge} alt="" class:sharp={sharp === huge} onload={() => (sharp = huge)} />{/key}{/if}
@@ -265,6 +313,12 @@
     overflow: hidden;
     transform-origin: 0 0;
     box-shadow: 0 calc(3 * var(--u)) calc(7 * var(--u)) calc(-3 * var(--u)) rgba(0, 0, 0, 0.6);
+  }
+  /* (an album out of a playlist: only its own shadow on it, no fold) */
+  .card {
+    /* (till it's on its way) */
+    visibility: hidden;
+    border-radius: 3px;
   }
   .front :global(:is(img, .cover)) {
     width: 100%;

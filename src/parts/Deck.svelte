@@ -7,6 +7,8 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { cubicOut } from 'svelte/easing';
+  import type { TransitionConfig } from 'svelte/transition';
   import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
   import { heldRecord } from '../lib/heldRecord.svelte';
@@ -26,6 +28,8 @@
     el = $bindable(),
     over,
     ontake,
+    ready = true,
+    brought = false,
   }: {
     track: Track | null;
     paused: boolean;
@@ -42,14 +46,33 @@
     over?: Snippet;
     /** the sleeve pressed (full screen: it's taken up to look at) */
     ontake?: () => void;
+    /** the next record can come on (its size is known, and nobody is carrying it over): till then the one before stays */
+    ready?: boolean;
+    /** its sleeve is laid down by hand (parts/HeldSleeve): it lies there already as the record comes on */
+    brought?: boolean;
   } = $props();
 
   // (another record comes on once its cover is there: sleeve, record and room at one moment)
-  const held = heldRecord(() => ({ track: playing, record: nextRecord, size: nextSize, gaps: nextGaps }));
+  const held = heldRecord(() => ({ track: playing, record: nextRecord, size: nextSize, gaps: nextGaps }), undefined, () => ready);
   const track = $derived(held.on.track);
   const record = $derived(held.on.record);
   const size = $derived(held.on.size);
   const gaps = $derived(held.on.gaps);
+
+  // ── an LP's sleeve gives way to a 45's, or the other way round: the old one waits for its record, then goes; the new one is
+  // there as its own comes out. (The one sleeve took its new size at once, and a large record slid in behind a small cover.)
+  let changes = false;
+  // svelte-ignore state_referenced_locally
+  let was = record;
+  $effect.pre(() => {
+    changes = record !== was;
+    was = record;
+  });
+  const still = (node: Element) => !changes || !!node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const place = () => (settings.sleeveOver ? 'translate3d(8%, -2%, 60px) scale(1.04)' : '');
+  const lay = (node: Element): TransitionConfig => (still(node) || brought ? { duration: 0 } : { delay: 460, duration: 360, easing: cubicOut, css: (t, u) => `opacity: ${t}; transform: ${place()} translateX(${u * -14}%)` });
+  // (behind the new one, and still over the record going into it)
+  const clear = (node: Element): TransitionConfig => (still(node) ? { duration: 0 } : { delay: 690, duration: 280, easing: cubicOut, css: (t, u) => `opacity: ${t}; transform: ${place()} translateZ(-20px) translateX(${u * -14}%)` });
 
   const artist = $derived(track?.artists[0] ?? null);
   const front = $derived(settings.sleeveOver);
@@ -59,11 +82,13 @@
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
-      <div class="slv" data-size={size} class:front>
+      {#key size}<div class="slv" data-size={size} class:front in:lay out:clear>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
         {@render over?.()}
         {#if ontake}<button class="take" type="button" onclick={ontake} aria-label="Look at the record" title="Look at the record"></button>{/if}
-      </div>
+      </div>{/key}
+      <!-- (where the next one will lie, whatever its size: one carried over is laid there) -->
+      {#if ontake}{#each ['lp', '45'] as s (s)}<i class="slv spot" data-size={s} class:front aria-hidden="true"></i>{/each}{/if}
       <div class="tt">
         <Turntable
           image={track.coverUrl}
@@ -115,6 +140,11 @@
     width: 62%;
     z-index: 2;
     transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .spot {
+    visibility: hidden;
+    pointer-events: none;
+    aspect-ratio: 1;
   }
   .take {
     position: absolute;

@@ -16,7 +16,7 @@
   import { byDisc } from '../lib/byDisc';
   import { clock } from '../lib/format';
   import { say, tryTo } from '../lib/say';
-  import { onRecord } from '../lib/onRecord.svelte';
+  import { isSingle, onRecord } from '../lib/onRecord.svelte';
   import { wasHeard } from '../lib/heard.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
@@ -30,7 +30,8 @@
   import { patiently } from '../lib/patient';
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
-  import { filmOn, filmSwitch } from '../lib/film';
+  import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
+  import { filmOn, filmSwitch, turnFilmOff } from '../lib/film';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
   import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
@@ -131,8 +132,13 @@
   let pointer = $state<{ x: number; y: number } | null>(null);
   let box = { left: 0, top: 0, width: 0, height: 0 };
   const measure = () => deck && (box = deck.getBoundingClientRect());
+  /** the sleeve is taken up, to look at (parts/HeldSleeve) */
+  let holding = $state(false);
+  /** …or it's another record, from the right (parts/RecordPicker): where it was taken from, and its songs once they're read */
+  let other = $state.raw<{ rec: ShelfRecord; from: Element | null } | null>(null);
   const tilt: Tilt = $derived(
-    calm
+    // (flat while a record is carried over to it: it's laid where it lies)
+    calm || (holding && !!other)
       ? tiltFor(null, box, 0)
       : settings.tiltMode === 'static'
         ? { x: 0, y: 0, sheen: -30, live: false }
@@ -244,10 +250,6 @@
   });
   /** another record is being chosen (parts/RecordPicker) */
   let picking = $state(false);
-  /** the sleeve is taken up, to look at (parts/HeldSleeve) */
-  let holding = $state(false);
-  /** …or it's another record, from the right (parts/RecordPicker): where it was taken from, and its songs once they're read */
-  let other = $state.raw<{ rec: ShelfRecord; from: Element | null } | null>(null);
   let itsSongs = $state.raw<Album | null>(null);
   let unread = $state(false);
   $effect(() => {
@@ -257,7 +259,11 @@
     if (!uri) return;
     return patiently(() => (uri.includes(':playlist:') ? spotify.playlist(uri) : spotify.album(uri)), { got: (a) => ((itsSongs = a), (unread = false)), failed: () => (unread = true) }).stop;
   });
-  const sleeveOn = () => deck?.querySelector('.slv .jacket');
+  const sleeveOn = () => deck?.querySelector('.slv:not(.spot, [inert]) .jacket');
+  /** a record's place on the deck, by how many songs are on it (not known: as large as the one that's there) */
+  const spotFor = (songs?: number) => deck?.querySelector(`.spot[data-size='${songs === undefined ? deck.querySelector<HTMLElement>('.slv:not(.spot, [inert])')?.dataset.size : settings.singles45 && isSingle(songs) ? '45' : 'lp'}']`);
+  /** another record is on its way over to the deck: what's there stays till it's laid down */
+  let carried = $state(false);
   function hold(rec: ShelfRecord, from: Element | null): void {
     looking = false;
     // (the one on the deck: taken up from there)
@@ -272,7 +278,8 @@
     picking = false;
     void tryTo(`play ${rec.name}`, mixed ? spotify.playShuffled(rec.uri) : spotify.playAlbum(rec.uri, uri ?? itsSongs?.songs[0]?.uri), () => (player.refresh(), queue.refresh()));
   }
-  // ── the song's music video, when one is on: it takes the whole window; Esc is back to the record ──
+  const title = $derived(titleOf(track?.name ?? 'The platter is empty.'));
+  // ── the song's music video, when one is on: it takes the whole window; Esc turns it off ──
   let film = $state.raw<HTMLVideoElement | null>(null);
   /** the song has one, by Spotify's own switch */
   let hasFilm = $state(false);
@@ -290,12 +297,13 @@
     if (!film) filmSwitch()?.click();
   }
   function filmOff(): void {
+    // (the record is there at once, whatever Spotify takes to do it)
     backFrom = track?.uri ?? null;
-    filmSwitch()?.click();
+    void turnFilmOff(spotify).then(() => (player.refresh(), queue.refresh()));
   }
   let held = $state<{ back(): void }>();
   const putBack = () => {
-    holding = false;
+    holding = carried = false;
     const was = other?.from?.closest('button');
     other = null;
     void tick().then(() => (picking && was?.isConnected ? was : deck?.querySelector<HTMLElement>('.take'))?.focus({ preventScroll: true }));
@@ -351,7 +359,7 @@
     e.preventDefault();
     e.stopPropagation();
     // (Esc closes what's open over it first)
-    if (watching) backFrom = track!.uri;
+    if (watching) filmOff();
     else if (held) held.back();
     else if (picking) picking = false;
     else if (looking) looking = false;
@@ -404,7 +412,7 @@
   {#if settings.coverGlow}<div class="nib-dance" class:column {@attach dance}></div>{/if}
   {#key glow}{#if glow && !settings.coverGlow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if watching && film && track}
-    {#key film}<Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onback={() => (backFrom = track.uri)} onoff={filmSwitch() ? filmOff : undefined} {onclose}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>{/key}
+    {#key film}<Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>{/key}
   {/if}
   {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} bind:shows={canvasOn} />{/if}
   {#if looking}
@@ -416,22 +424,22 @@
   <RecordPicker {spotify} still={still && !picking} now={track ? { uri: track.uri, artists: track.artists.map((a) => a.name), from: [now.contextUri, track.album.uri] } : null} bind:open={picking} onhold={hold} away={holding} />
 
   {#if holding && other}
-    <HeldSleeve bind:this={held} rec={other.rec} album={itsSongs} {unread} {track} {now} from={() => other?.from} onto={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
+    <HeldSleeve bind:this={held} rec={other.rec} album={itsSongs} {unread} {track} {now} from={() => other?.from} onto={spotFor} shows={() => sleeveOn()?.querySelector('img')?.src} songs={record.known ? record.album?.songs.length : undefined} oncarry={(on) => (carried = on)} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {:else if holding && track}
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
   <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:quiet inert={holding}>
-    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
+    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
     <div class="np" bind:this={np} class:idle={!track} style:--sink={sink}>
       <div class="above">
         <div class="head">
-          <h1 title={track?.name}>{track ? track.name : 'The platter is empty.'}</h1>
+          <h1 title={track?.name} style:--fit={sizeOf(title.name)}>{track ? title.name : 'The platter is empty.'}{#if title.hung}<small>&nbsp;{title.hung}</small>{/if}</h1>
         </div>
         {#if track}
-          <p class="by" title={[track.artists.map((a) => a.name).join(', '), track.album.name].filter(Boolean).join(' · ')}>{track.artists.map((a) => a.name).join(', ')}{#if track.album.name}<span>&nbsp;· {track.album.name}</span>{/if}</p>
+          <p class="by" title={[track.artists.map((a) => a.name).join(', '), track.album.name].filter(Boolean).join(' · ')}>{byLine(track.artists.map((a) => a.name), title.guests)}{#if track.album.name && !sameName(track.album.name, track.name)}<span>&nbsp;· {track.album.name}</span>{/if}</p>
 
           {#if place}
             <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
@@ -811,20 +819,25 @@
     color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
   }
   h1 {
-    font: 500 var(--title)/1.04 'Fraunces', serif;
+    font: 500 calc(var(--title) * var(--fit, 1))/1.06 'Fraunces', serif;
     letter-spacing: -0.02em;
     margin: 0;
     overflow-wrap: anywhere;
     text-wrap: balance;
-    /* (a very long name: four lines at most) */
+    /* (a long name is set smaller, lib/title.ts, and takes three lines at most) */
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     overflow: hidden;
     padding-bottom: 0.1em;
     /* (a layer of its own: in a light room Chromium filled whole tiles round it with its ink) */
     will-change: transform;
+  }
+  h1 small {
+    font: italic 400 max(0.36em, calc(19 * var(--px)))/1 'Fraunces', serif;
+    letter-spacing: 0;
+    color: var(--nib-muted);
   }
   .by {
     font: italic 400 calc(20 * var(--px))/1.3 'Fraunces', serif;

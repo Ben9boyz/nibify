@@ -1841,20 +1841,24 @@ body.nibify.nib-modified .nib-np-info {
   order: 0;
 }
 /* (Spotify's Switch to video: right under the video, as Spotify has it, in the room's colours) */
-body.nibify.nib-modified .nib-np-column > .nib-np-switch {
+/* (.nib-np-film: nibify's own Turn off video, there while Spotify shows no way back) */
+body.nibify.nib-modified .nib-np-column > :is(.nib-np-switch, .nib-np-film) {
   order: -1;
 }
-body.nibify.nib-modified .nib-np-switch button {
+.nib-np-film:not(:has(button)) {
+  display: none;
+}
+body.nibify.nib-modified :is(.nib-np-switch, .nib-np-film) button {
   background: color-mix(in srgb, var(--nib-panel) 78%, transparent) !important;
   color: var(--nib-ink) !important;
   outline: 1px solid var(--nib-line);
   outline-offset: -1px;
   transition: background-color 140ms;
 }
-body.nibify.nib-modified .nib-np-switch button:hover {
+body.nibify.nib-modified :is(.nib-np-switch, .nib-np-film) button:hover {
   background: var(--nib-raised) !important;
 }
-body.nibify.nib-modified .nib-np-switch button :is(span, svg) {
+body.nibify.nib-modified :is(.nib-np-switch, .nib-np-film) button :is(span, svg) {
   color: inherit !important;
   fill: currentColor !important;
 }

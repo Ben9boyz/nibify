@@ -21,6 +21,7 @@ import { settings } from './lib/settings.svelte';
 import BarRecord from './parts/BarRecord.svelte';
 import BarTools from './parts/BarTools.svelte';
 import NowPlayingDeck from './parts/NowPlayingDeck.svelte';
+import NowPlayingFilm from './parts/NowPlayingFilm.svelte';
 import NowPlayingWords from './parts/NowPlayingWords.svelte';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepBeforeOrFirst, keepInside } from './spotify/keep';
@@ -90,7 +91,7 @@ export function markNowPlaying(): Element | null {
     // the title row: the song's name, just before the sections; what comes before it is Spotify's Switch to video row
     const info = column.querySelector(':scope > .main-nowPlayingView-contextItemInfo') ?? kids.slice(0, at).reverse().find((k) => k.querySelector('a, .main-trackInfo-overlay'));
     mark(info, 'nib-np-info');
-    if (info) for (const k of kids.slice(0, kids.indexOf(info))) mark(k, 'nib-np-switch');
+    if (info) for (const k of kids.slice(0, kids.indexOf(info))) if (!k.classList.contains('nib-np-film')) mark(k, 'nib-np-switch');
     for (const k of kids.slice(at + 1)) mark(k, 'nib-np-queue');
   }
   return widget ?? null;
@@ -147,6 +148,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   const stops = [
     { Part: NowPlayingDeck, cls: 'nib-np-deck-host', spot: WIDGET, first: true },
     { Part: NowPlayingWords, cls: 'nib-np-words-host', spot: LYRICS, first: false },
+    { Part: NowPlayingFilm, cls: 'nib-np-film', spot: `${NOW_PLAYING} .nib-np-column`, first: true },
   ].map(({ Part, cls, spot, first }) => {
     const host = document.createElement('div');
     host.className = cls;

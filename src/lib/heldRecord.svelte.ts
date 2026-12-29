@@ -9,6 +9,8 @@ import type { Track } from '../spotify/adapter';
 
 /** a cover that takes longer than this comes when it comes */
 export const HELD_MS = 900;
+/** … nor does it wait longer than this for the rest (`ready`): how large it is, or the sleeve still in the air */
+const READY_MS = 1800;
 /** Spotify says "nothing playing" for a moment between two songs */
 const GAP_MS = 700;
 
@@ -19,8 +21,8 @@ async function drawable(url: string): Promise<void> {
   await img.decode();
 }
 
-/** `now` as it is, but for another record: that one from when it's ready. */
-export function heldRecord<T extends { track: Track | null }>(now: () => T, image: (t: T) => string | null | undefined = (t) => t.track?.coverUrl): { readonly on: T } {
+/** `now` as it is, but for another record: that one from when it's ready (its cover, and `ready` where that's given). */
+export function heldRecord<T extends { track: Track | null }>(now: () => T, image: (t: T) => string | null | undefined = (t) => t.track?.coverUrl, ready: () => boolean = () => true): { readonly on: T } {
   const pictures = (t: T) => {
     const url = image(t);
     return url ? pictureOf(url) : (t.track?.album.uri ?? null);
@@ -28,8 +30,16 @@ export function heldRecord<T extends { track: Track | null }>(now: () => T, imag
   let on = $state.raw(untrack(now));
   const next = $derived(now());
   const same = $derived(pictures(next) === pictures(on));
+  let overdue = $state(false);
+  const waits = $derived(!same && !ready() && !overdue);
+  $effect(() => {
+    if (same) return void (overdue = false);
+    const late = setTimeout(() => (overdue = true), READY_MS);
+    return () => clearTimeout(late);
+  });
   $effect(() => {
     const to = next;
+    if (waits) return;
     if (same || typeof Image.prototype.decode !== 'function' || document.hidden) {
       on = to;
       return;
