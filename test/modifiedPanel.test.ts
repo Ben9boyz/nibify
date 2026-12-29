@@ -457,16 +457,21 @@ describe("the modified panel's look (the theme, read as text)", () => {
   });
 
   it("hides Spotify's Canvas only visually under the turntable, never unmounting it", () => {
-    const under = rule("body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last)");
+    const under = rule("body.nibify.nib-modified [data-nib-np='widget']:not([data-nib-shows~='video']) > :not(.nib-np-deck-host, .nib-np-last)");
     expect(under).toMatch(/opacity:\s*0/);
     expect(under).not.toMatch(/display:\s*none/);
   });
 
   it('finds the cover-or-Canvas area by an attribute, as React wipes the class on a scroll (Report 9)', () => {
-    expect(css).toContain("body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] {");
+    expect(css).toContain("body.nibify.nib-modified [data-nib-np='widget']:not([data-nib-shows~='video']) {");
   });
 
   // (measured: a :has(> …) asked of every part of the panel had any change anywhere on the page cost 3 to 5 ms)
+  // (as a class of the page, each Canvas that came or went had every element of the window styled anew)
+  it("goes by what the area itself says it shows, never by a class of the page", () => {
+    expect(css.replace(/\/\*[^]*?\*\//g, '')).not.toMatch(/nib-np-(video|wait)/);
+  });
+
   it('asks no :has of just any part of the panel', () => {
     const rules = css.replace(/\/\*[^]*?\*\//g, '');
     expect(rules).not.toMatch(/:has\([^)]*nib-np-/);

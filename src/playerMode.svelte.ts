@@ -42,6 +42,14 @@ const NOW_PLAYING = '.Root__right-sidebar';
 const WIDGET = `${NOW_PLAYING} .nib-np-widget`;
 const LYRICS = `${NOW_PLAYING} [data-testid="lyrics-npv-section"]`;
 
+/** What the cover-or-Canvas area shows, written on it too for the theme to go by (`data-nib-shows`): from the page's own
+ *  classes, every element of the window was styled anew each time a Canvas came, went or was waited for, in the middle
+ *  of the song change. */
+function markShown(widget: Element | null): void {
+  const on = ['video', 'wait'].filter((what) => document.body.classList.contains(`nib-np-${what}`)).join(' ');
+  if (widget && (widget.getAttribute('data-nib-shows') ?? '') !== on) widget.setAttribute('data-nib-shows', on);
+}
+
 /** Marks the panel's parts with nibify's own classes, for the theme and the parts to find. Spicetify's readable class
  *  names (main-nowPlayingView-…) are there on Windows but not on the Mac (the owner's Mac Report: the same Spotify
  *  1.3.13, its hashed names only), so each part is found by its place, from what both have: the cover slot's test id
@@ -68,6 +76,7 @@ export function markNowPlaying(): Element | null {
     for (const old of side.querySelectorAll('[data-nib-np]')) old.removeAttribute('data-nib-np');
     widget.setAttribute('data-nib-np', 'widget');
   }
+  markShown(widget);
   mark(widget?.parentElement, 'nib-np-panel');
   // (the panel's own head, what's playing from, over the top of it all)
   const view = side.querySelector('aside')?.firstElementChild;
@@ -118,6 +127,7 @@ function changePlaces(shows: boolean): void {
   const from = glides ? column.getBoundingClientRect().top : 0;
   for (const a of column?.getAnimations?.() ?? []) if (a.id === 'nib-glide' || a.id === HELD) a.cancel();
   document.body.classList.toggle('nib-np-video', shows);
+  markShown(document.querySelector(WIDGET));
   turntable.canvas = shows;
   if (!glides) return;
   const by = from - column.getBoundingClientRect().top;
@@ -227,6 +237,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
         const left = last && !ready() ? Math.max(coming, song.since + SETTLE_MS - Date.now()) : coming;
         if (left > 0) {
           body.add('nib-np-wait');
+          markShown(widget);
           clearTimeout(waits);
           waits = setTimeout(video, left);
           return;
@@ -242,6 +253,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
       if (back) song.src = '';
       lostAt = 0;
       body.remove('nib-np-wait');
+      markShown(widget);
       const shows = !!shown;
       // (another Canvas in its place: the name may stand elsewhere under this one)
       if (body.contains('nib-np-video') !== shows || back) changePlaces(shows);
@@ -316,6 +328,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
     stops.forEach((stop) => stop());
     player.stop();
     body.remove('nib-np-video', 'nib-np-wait');
+    markShown(document.querySelector(WIDGET));
     turntable.canvas = false;
   };
 }

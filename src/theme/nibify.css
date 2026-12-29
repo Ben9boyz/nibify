@@ -1855,17 +1855,17 @@ body.nibify.nib-modified .Root__right-sidebar [data-nib-over]:is(.nib-np-info, .
 
 /* the top of the panel: the full-screen turntable (src/parts/NowPlayingDeck.svelte) on the room, where Spotify's
    cover or Canvas was. Spotify's own stays mounted underneath, invisible and untouchable, so its Canvas keeps playing
-   for the 3D TV corner. While a Canvas plays and Settings → Player lets it (body.nib-np-video), the video shows as
+   for the 3D TV corner. While a Canvas plays and Settings → Player lets it (data-nib-shows), the video shows as
    Spotify has it, and the turntable steps aside. The area is found by an attribute, not a class: React
    rewrites its class as the panel scrolls, wiping a mark there until the next tick (the owner's Report 9). (Never by
    :has(> the turntable): asked of every part of the panel, it had any change anywhere on the page, a word of the
    lyrics or a song scrolling in, cost 3 to 5 ms of restyling instead of a fiftieth of that.) */
-body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] {
+body.nibify.nib-modified [data-nib-np='widget']:not([data-nib-shows~='video']) {
   position: relative !important;
   height: auto !important;
   aspect-ratio: auto !important;
 }
-body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last) {
+body.nibify.nib-modified [data-nib-np='widget']:not([data-nib-shows~='video']) > :not(.nib-np-deck-host, .nib-np-last) {
   position: absolute !important;
   inset: 0;
   opacity: 0 !important;
@@ -1889,7 +1889,7 @@ body.nibify.nib-modified .nib-np-deck-host {
     scale 0.52s cubic-bezier(0.22, 0.8, 0.24, 1),
     display 0.52s allow-discrete;
 }
-body.nibify.nib-modified.nib-np-video .nib-np-deck-host {
+body.nibify.nib-modified [data-nib-shows~='video'] .nib-np-deck-host {
   position: absolute;
   inset: 0 0 auto;
   display: none;
@@ -1904,12 +1904,12 @@ body.nibify.nib-modified .nib-np-last {
   overflow: hidden;
   pointer-events: none;
 }
-body.nibify.nib-modified.nib-np-wait [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last) {
+body.nibify.nib-modified [data-nib-np='widget'][data-nib-shows~='wait'] > :not(.nib-np-deck-host, .nib-np-last) {
   opacity: 0;
   transition-duration: 0.12s;
 }
 @starting-style {
-  body.nibify.nib-modified:not(.nib-np-video) .nib-np-deck-host {
+  body.nibify.nib-modified :not([data-nib-shows~='video']) > .nib-np-deck-host {
     opacity: 0;
     scale: 0.95;
   }
