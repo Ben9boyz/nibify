@@ -162,6 +162,8 @@
     margin: 0 0 0.55em;
     color: var(--nib-ink);
     white-space: pre-wrap;
+    /* (a long line in even halves, not with its last word alone underneath) */
+    text-wrap-style: balance;
   }
   .synced li {
     /* (opacity, not colour: the graphics card fades it, nothing is drawn again.
