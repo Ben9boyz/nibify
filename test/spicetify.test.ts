@@ -360,6 +360,48 @@ describe('the Spicetify adapter', () => {
     expect(getContents).toHaveBeenCalledTimes(3);
   });
 
+  it('a playlist changed elsewhere since it was read: the wrong song starting is put right, once', async () => {
+    stubSpicetify();
+    const S = (globalThis as any).Spicetify;
+    const LIST = 'spotify:playlist:moved';
+    let uris = ['a', 'b', 'c', 'd'].map((x) => `spotify:track:${x}`);
+    const getContents = vi.fn(async () => ({ items: uris.map((uri) => ({ uri, name: uri })), totalLength: uris.length }));
+    S.Platform.PlaylistAPI = { getContents };
+    const plays: number[] = [];
+    let relinked: string | null = null;
+    // (Spotify goes by the place)
+    S.Player.playUri = async (uri: string, _: unknown, { skipTo }: any) => {
+      plays.push(skipTo.index);
+      setTimeout(() => (S.Player.data = { item: { uri: relinked ?? uris[skipTo.index] }, context: { uri } }), 50);
+    };
+    const wait = () => new Promise((r) => setTimeout(r, 450));
+    const spotify = createSpicetifyAdapter();
+    await spotify.playlist(LIST);
+    await spotify.playAlbum(LIST, 'spotify:track:c');
+    await wait();
+    expect(plays).toEqual([2]); // (nothing had moved: played once, read once)
+    expect(getContents).toHaveBeenCalledTimes(1);
+    uris = ['spotify:track:new', ...uris];
+    // (its old place holds the song that's playing already: nothing seems to start)
+    await spotify.playAlbum(LIST, 'spotify:track:d');
+    await new Promise((r) => setTimeout(r, 1800));
+    expect(plays.slice(-2)).toEqual([3, 4]);
+    expect(S.Player.data.item.uri).toBe('spotify:track:d');
+    uris = uris.slice(1);
+    await spotify.playlist(LIST);
+    uris = ['spotify:track:new', ...uris];
+    await spotify.playAlbum(LIST, 'spotify:track:b');
+    await wait();
+    expect(plays.slice(-2)).toEqual([1, 2]);
+    expect(S.Player.data.item.uri).toBe('spotify:track:b');
+    // (the same song by another of its addresses isn't another song)
+    relinked = 'spotify:track:c-too';
+    const n = plays.length;
+    await spotify.playAlbum(LIST, 'spotify:track:c');
+    await wait();
+    expect(plays.length).toBe(n + 1);
+  });
+
   it.each([true, false])('reads a very long playlist whole, in order (it says how many: %s)', async (says) => {
     stubSpicetify();
     const s = (globalThis as any).Spicetify;

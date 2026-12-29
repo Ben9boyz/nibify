@@ -152,6 +152,25 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     }
     return null;
   };
+  /** counts the records played from here: a later press ends the looking after an earlier one */
+  let pressed = 0;
+  // A song played by the place it had as its playlist was last read: changed since on another device, that place may be
+  // another song's. When it isn't the one that starts, the playlist is read again, and played from where the
+  // song is now; only when it has moved, so nothing is ever started twice in vain.
+  const rightSong = async (uri: string, song: string, copy: number, index: number, before: string | undefined, still: () => boolean): Promise<void> => {
+    if (!uri.startsWith('spotify:playlist:') || before === song) return;
+    let now = before;
+    for (let i = 0; i < 15 && still() && now === before; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      now = playing()?.uri;
+    }
+    // (nothing new started: its old place may hold the song that was playing already)
+    if (!still() || !now || now === song || contextOf() !== uri) return;
+    orders.delete(uri);
+    await adapter.playlist(uri);
+    const at = placeIn(uri, song, copy);
+    if (still() && at >= 0 && at !== index) await Player.playUri(uri, {}, { skipTo: { uri: song, index: at } });
+  };
   const nowPlaying = (): NowPlaying => ({
     track: withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0)),
     contextUri: contextOf(),
@@ -174,7 +193,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     return () => Player.removeEventListener(event, handler);
   };
 
-  return {
+  const adapter: SpotifyAdapter = {
     nowPlaying,
     onSongChange: listen('songchange'),
     onPlayPause: listen('onplaypause'),
@@ -596,13 +615,22 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (fromSongUri) {
         skipTo = { uri: fromSongUri };
         let index = placeIn(uri, fromSongUri, copy);
+        const remembered = index >= 0;
         if (index < 0) {
           // (reading it takes its order down; when it can't be read: the uri alone)
           await (uri.startsWith('spotify:playlist:') ? this.playlist(uri) : this.album(uri)).catch(() => {});
           index = placeIn(uri, fromSongUri, copy);
         }
         if (index >= 0) skipTo.index = index;
+        if (remembered) {
+          const mine = ++pressed;
+          const before = playing()?.uri;
+          await Player.playUri(uri, {}, { skipTo });
+          void rightSong(uri, fromSongUri, copy, index, before, () => mine === pressed).catch(() => {});
+          return;
+        }
       }
+      pressed++;
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
     },
     async playlists(): Promise<PlaylistRef[]> {
@@ -908,6 +936,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       }
     },
   };
+  return adapter;
 }
 
 /** Spotify's color-lyrics answer, as nibify's lyrics: line-synced or not, blank lines kept as pauses. */
