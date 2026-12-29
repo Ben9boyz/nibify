@@ -37,6 +37,7 @@
       [
         [FIND, 'Find a song in a long playlist'],
         [['↑', '↓'], 'From song to song'],
+        [['←', '→'], 'Flip to the cover before or after it'],
         [['Enter'], 'Play the song you’re on, or the first one found'],
         [[mac ? '⌘' : 'Ctrl', 'Click'], 'Pick several songs'],
         [['Shift', 'Click'], 'Pick all the songs as far as there'],

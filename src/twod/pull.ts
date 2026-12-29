@@ -12,6 +12,11 @@ import type { SpotifyAdapter } from '../spotify/adapter';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
 import { keepInside, stepInto } from '../lib/focus';
 
+interface Shown {
+  name: string;
+  coverUrl: string | null;
+}
+
 const MS = 760;
 /** going home is quicker than coming out */
 const HOME_MS = 560;
@@ -31,9 +36,20 @@ interface Box {
   height: number;
 }
 
+/** the covers beside the open record: is there one that way, open it (`button`: pressed on its button, which keeps the
+ *  focus), read it ahead */
+export interface Flip {
+  can(way: -1 | 1): boolean;
+  go(way: -1 | 1, button?: boolean): void;
+  ahead(way: -1 | 1): void;
+}
+
 export interface Pulled {
+  /** the record that's out, and its card: another once you've flipped on */
   readonly uri: string;
   readonly card: HTMLElement;
+  /** Another card's record in its place, coming in from that side; false while it's still on its way out or home. */
+  swap(card: HTMLElement, shown: Shown, way: -1 | 1): boolean;
   /** One step back inside it, from an artist's discography; false when it's at the record itself. */
   back(): boolean;
   /** Opens an artist's discography in it. */
@@ -83,30 +99,39 @@ export function frames(from: Box, to: Box): Keyframe[] {
   ];
 }
 
-export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: { name: string; coverUrl: string | null }; start?: number; onclose: (leaving?: boolean) => void }): Pulled {
-  const { spotify, card, uri, shown, start, onclose } = opts;
-  const cover = card.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
+export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: Shown; start?: number; flip?: Flip; onclose: (leaving?: boolean) => void }): Pulled {
+  const { spotify, start, flip, onclose } = opts;
+  let { card, uri } = opts;
+  const coverOf = (c: HTMLElement) => c.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
+  let cover = coverOf(card);
 
   const box = document.createElement('div');
   box.className = 'nib-pull';
   box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-label', shown.name || 'Album');
   const front = document.createElement('div');
   front.className = 'nib-pull-front';
-  if (shown.coverUrl) front.style.backgroundImage = `url("${shown.coverUrl}")`;
-  const back = document.createElement('div');
-  back.className = 'nib-pull-back';
-  box.append(front, back);
+  box.append(front);
   const dim = document.createElement('div');
   dim.className = 'nib-pull-dim';
   dim.addEventListener('click', () => onclose());
   document.body.append(dim, box);
-  const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, onclose } });
-  // its own cover's colours, not the playing record's (dark ink on a light one)
-  if (shown.coverUrl) {
-    paintOwn(box, pageRoomNow(uri));
-    void warmPage(uri, shown.coverUrl).then((room) => box.isConnected && paintOwn(box, room));
-  }
+  /** a record on its back, in its own cover's colours, not the playing record's (dark ink on a light one) */
+  const putIn = (shown: Shown, start = 0) => {
+    box.setAttribute('aria-label', shown.name || 'Album');
+    front.style.backgroundImage = shown.coverUrl ? `url("${shown.coverUrl}")` : '';
+    const back = document.createElement('div');
+    back.className = 'nib-pull-back';
+    if (shown.coverUrl) {
+      paintOwn(back, pageRoomNow(uri));
+      void warmPage(uri, shown.coverUrl).then((room) => back.isConnected && paintOwn(back, room));
+    }
+    box.append(back);
+    const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, flip, onclose } });
+    return { back, app, off: () => (void unmount(app), back.remove()) };
+  };
+  let record = putIn(opts.shown, start);
+  /** those flipped away from, still on their way off */
+  const going = new Set<{ off(): void }>();
 
   // (the covers behind it can't be seen: the keyboard goes with the record)
   const letTab = keepInside(box);
@@ -163,10 +188,34 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
 
   let closing: Promise<void> | null = null;
   return {
-    uri,
-    card,
-    back: () => app.back(),
-    artist: (uri) => app.artist(uri),
+    get uri() {
+      return uri;
+    },
+    get card() {
+      return card;
+    },
+    back: () => record.app.back(),
+    artist: (uri) => record.app.artist(uri),
+    swap(next, shown, way) {
+      if (closing || !box.classList.contains('out')) return false;
+      // (it goes home to the new one's slot, so that's the empty one now, and in sight)
+      if (cover) cover.style.visibility = '';
+      card = next;
+      uri = next.dataset.uri!;
+      cover = coverOf(card);
+      if (cover) cover.style.visibility = 'hidden';
+      card.scrollIntoView?.({ block: 'nearest' });
+      const was = record;
+      record = putIn(shown);
+      if (reduced()) return was.off(), true;
+      was.back.classList.add('leaving');
+      going.add(was);
+      const gone = () => going.delete(was) && was.off();
+      // (the new one solid almost at once, over the old: two half seen through each other can't be read)
+      was.back.animate([{ opacity: 1 }, { opacity: 0, translate: `${way * -28}px` }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.then(gone, gone);
+      record.back.animate([{ opacity: 0, translate: `${way * 44}px` }, { opacity: 1, offset: 0.25 }, { opacity: 1, translate: '0px' }], { duration: 340, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+      return true;
+    },
     close(leaving = false) {
       if (closing) return closing;
       letGo();
@@ -178,7 +227,8 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       for (const press of PRESSES) box.addEventListener(press, stopped, true);
       if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       const done = () => {
-        void unmount(app);
+        for (const r of [record, ...going]) r.off();
+        going.clear();
         box.remove();
         dim.remove();
         if (cover) cover.style.visibility = '';

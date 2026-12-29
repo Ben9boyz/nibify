@@ -34,7 +34,7 @@ export function toward(key: string, at: number, boxes: Box[]): number {
   return best;
 }
 
-const inSight = (el: HTMLElement) => el.checkVisibility?.() !== false && !el.closest('.nib-home-copy, [inert]');
+export const inSight = (el: HTMLElement) => el.checkVisibility?.() !== false && !el.closest('.nib-home-copy, [inert]');
 
 export function startArrows(): () => void {
   // (an open playlist's own search comes first: parts/AlbumDrop.svelte hears the keys before this does)

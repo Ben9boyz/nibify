@@ -14,9 +14,10 @@ import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { readRecord } from '../lib/records';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
-import { stepInto } from '../lib/focus';
+import { stepInto, typedIn } from '../lib/focus';
 import { slider } from './slide';
-import { pullOut, type Pulled } from './pull';
+import { inSight } from './arrows';
+import { pullOut, type Flip, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
 /** The grid row (1-based) the drop-down takes: the one under the row card `index` (from 0) is on. */
@@ -64,6 +65,11 @@ const GAP = 16;
 const MIN_HEIGHT = 240;
 /** pointed at this long, a card's record is read ahead */
 const DWELL_MS = 90;
+/** flipped to one: the one after it is read ahead once this one has come in */
+const AHEAD_MS = 260;
+const REPEAT_MS = 220;
+/** what has the keys to itself while it's open */
+const BUSY = '[role="menu"], [aria-modal="true"], #nibify-settings-panel, #nibify-full:not(.nib-leaving)';
 
 /** In a small window: how far to scroll the page so the drop-down shows (0: it already does), and how tall it may be
  *  (the whole view, less a gap at each end; then its songs scroll inside it). `drop` and `view` are on screen. */
@@ -204,6 +210,65 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     e.preventDefault();
     stack.artist(uri);
   };
+  /** the cover before or after the open one, as they lie in the view (the same record twice over is one) */
+  const beside = (way: -1 | 1): HTMLElement | undefined => {
+    const out = pulled ?? open;
+    if (!out) return undefined;
+    const page = out.card.closest('.acc-page') ?? document;
+    const all = [...page.querySelectorAll<HTMLElement>(ALBUM_CARD)].filter(inSight);
+    // (React may have drawn its card anew)
+    let i = all.includes(out.card) ? all.indexOf(out.card) : all.findIndex((c) => c.dataset.uri === out.uri);
+    if (i < 0) return undefined;
+    do i += way;
+    while (all[i]?.dataset.uri === out.uri);
+    return all[i];
+  };
+  const readAhead = (card: HTMLElement) => {
+    const { uri } = card.dataset;
+    if (!uri) return;
+    readRecord(spotify, uri).catch(() => {});
+    const { coverUrl } = shownOf(card);
+    if (coverUrl) void warmPage(uri, coverUrl);
+  };
+  let nextOne: ReturnType<typeof setTimeout> | undefined;
+  /** Like records in a crate: the next cover's record in the place of this one. */
+  const flip: Flip = {
+    can: (way) => !!beside(way),
+    ahead: (way) => {
+      const card = beside(way);
+      if (card) readAhead(card);
+    },
+    go(way, button = false) {
+      const card = beside(way);
+      if (!card) return;
+      if (pulled) {
+        if (!pulled.swap(card, shownOf(card), way)) return;
+      } else toggle(card);
+      const panel = pulled ? document.querySelector<HTMLElement>('.nib-pull') : open?.host;
+      const pressed = button ? panel?.querySelector<HTMLButtonElement>(`${pulled ? '.nib-pull-back:not(.leaving) ' : ''}.flip${way > 0 ? '.next' : ':not(.next)'}:not(:disabled)`) : null;
+      if (pressed) pressed.focus({ preventScroll: true });
+      else if (panel) stepInto(panel);
+      // (you're likely to go on the same way)
+      clearTimeout(nextOne);
+      nextOne = setTimeout(() => flip.ahead(way), AHEAD_MS);
+    },
+  };
+  let flipped = 0;
+  const onFlip = (e: KeyboardEvent) => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+    const host = pulled ? document.querySelector<HTMLElement>('.nib-pull') : open && !behind(open.grid) ? open.host : null;
+    if (!host || typedIn(e.target)) return;
+    // (an artist's discography over it has covers of its own to go through; a menu or a dialog has its own keys)
+    if (host.querySelector('.stack.deep') || document.querySelector(BUSY)) return;
+    const on = e.target instanceof HTMLElement ? e.target : null;
+    if (on && on !== document.body && on !== open?.card && on !== pulled?.card && !host.contains(on)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // (held down: no quicker than they can be seen)
+    if (e.repeat && performance.now() - flipped < REPEAT_MS) return;
+    flipped = performance.now();
+    flip.go(e.key === 'ArrowRight' ? 1 : -1);
+  };
   const slide = slider(() => (open ? open.host : null));
   const place = (counted?: number) => {
     if (!open) return;
@@ -269,7 +334,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     }
     if (opens === 'sleeve') {
       close(false);
-      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, onclose: putBack });
+      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, flip, onclose: putBack });
       return;
     }
     if (opens === 'pull') {
@@ -316,6 +381,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
         uri,
         shown,
         start,
+        flip,
         onclose: (leaving) => close(!leaving, !leaving),
         onfill: () => (settle = opening ? null : slide(grid)),
         onready: () => {
@@ -390,11 +456,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     clearTimeout(dwell);
     dwell = setTimeout(() => {
       const opens = albumOpensNow();
-      const { uri } = card.dataset;
-      if (!uri || !card.isConnected || (opens !== 'drop' && opens !== 'sleeve')) return;
-      readRecord(spotify, uri).catch(() => {});
-      const { coverUrl } = shownOf(card);
-      if (coverUrl) void warmPage(uri, coverUrl);
+      if (card.isConnected && (opens === 'drop' || opens === 'sleeve')) readAhead(card);
     }, DWELL_MS);
   };
   const onOut = () => clearTimeout(dwell);
@@ -407,6 +469,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('keydown', onEsc);
+  // (first: on the open one's own cover the arrows would go from cover to cover, arrows.ts)
+  window.addEventListener('keydown', onFlip, true);
   // (another height: it's never taller than the view, its songs scroll. Once the window is let be: all of it is styled again)
   let sizing: ReturnType<typeof setTimeout> | undefined;
   const resized = () => {
@@ -436,6 +500,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keydown', onEsc);
+    window.removeEventListener('keydown', onFlip, true);
+    clearTimeout(nextOne);
     window.removeEventListener('resize', resized);
   };
 }

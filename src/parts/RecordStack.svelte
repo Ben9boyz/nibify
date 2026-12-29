@@ -8,6 +8,7 @@
   import { onDestroy, tick } from 'svelte';
   import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
+  import type { Flip } from '../twod/pull';
   import AlbumDrop from './AlbumDrop.svelte';
   import ArtistShelf from './ArtistShelf.svelte';
 
@@ -24,6 +25,7 @@
     onready,
     variant = 'drop',
     start = 0,
+    flip,
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -36,6 +38,8 @@
     variant?: 'drop' | 'sleeve';
     /** how far the record's songs are scrolled from the start (twod/drop.ts, back from a page) */
     start?: number;
+    /** to the cover before (-1) or after (1) this one, in what's open now (twod/drop.ts) */
+    flip?: Flip;
   } = $props();
 
   interface Sheet {
@@ -126,6 +130,7 @@
           {onready}
           start={i ? 0 : start}
           onback={i ? back : undefined}
+          flip={i ? undefined : flip}
           onartist={(uri, name) => void open('artist', uri, { name, coverUrl: null })}
         />
       {:else}

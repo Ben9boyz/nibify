@@ -12,7 +12,7 @@
   import { patiently, type Patient } from '../lib/patient';
   import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
-  import { onDestroy, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Cover from './Cover.svelte';
   import { typedIn } from '../lib/focus';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -30,6 +30,7 @@
   import { spotifyMenu } from '../lib/menu';
   import { pageOf } from '../lib/uri';
   import type { Album, AlbumSong, SpotifyAdapter } from '../spotify/adapter';
+  import type { Flip } from '../twod/pull';
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
@@ -45,6 +46,7 @@
     onartist,
     onback,
     start = 0,
+    flip,
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -63,7 +65,18 @@
     onback?: () => void;
     /** its songs scrolled this far from the start: it was open so when you left for a page */
     start?: number;
+    /** to the cover before (-1) or after (1) this one */
+    flip?: Flip;
   } = $props();
+
+  /** whether there's a cover before and after this one (asked once it's in its place, and as they're pointed at) */
+  let ends = $state([true, true]);
+  const lookBeside = () => flip && (ends = [flip.can(-1), flip.can(1)]);
+  onMount(() => void tick().then(lookBeside));
+  const reach = (way: -1 | 1) => () => {
+    lookBeside();
+    flip?.ahead(way);
+  };
 
   const isList = $derived(uri.startsWith('spotify:playlist:'));
   const what = $derived(isList ? 'playlist' : 'album');
@@ -532,6 +545,10 @@
 <section class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back (Esc)"><Icon name="back" size={17} /></button>{/if}
+  {#if flip}
+    <button class="x flip" type="button" disabled={!ends[0]} onpointerenter={reach(-1)} onclick={() => flip.go(-1, true)} aria-label="The one before" title="The one before (←)"><Icon name="back" size={16} /></button>
+    <button class="x flip next" type="button" disabled={!ends[1]} onpointerenter={reach(1)} onclick={() => flip.go(1, true)} aria-label="The next one" title="The next one (→)"><Icon name="forward" size={16} /></button>
+  {/if}
   <!-- (while it plays, a press on it goes to the song that's playing) -->
   <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex (dragging is a shortcut to Spotify's menu; it can be pressed only as it plays) -->
   <div
@@ -739,6 +756,28 @@
   }
   .back:hover {
     transform: translateX(-2px);
+  }
+  /* (quieter than the ×: no ground until they're pointed at) */
+  .flip {
+    right: 92px;
+    background: none;
+    color: var(--nib-muted);
+  }
+  .flip.next {
+    right: 56px;
+  }
+  .flip:hover {
+    color: var(--nib-ink);
+    transform: translateX(-2px);
+  }
+  .flip.next:hover {
+    transform: translateX(2px);
+  }
+  .flip:disabled {
+    background: none;
+    transform: none;
+    opacity: 0.3;
+    cursor: default;
   }
   /* opened from an artist's discography: laid over it, so no notch and nothing unfolding */
   .drop.nested {
@@ -1470,6 +1509,10 @@
   .drop.sleeve::before {
     display: none;
   }
+  /* (a long name ends before the buttons by the ×) */
+  .drop:not(.sleeve) .flip ~ header h3 {
+    padding-right: 72px;
+  }
   .drop.sleeve header {
     margin: 32px 0 0;
     padding: 0;
@@ -1546,8 +1589,12 @@
     .drop:not(.sleeve) header {
       padding-right: 0;
     }
-    .drop:not(.sleeve) h3 {
+    .drop:not(.sleeve) .slv ~ header h3 {
       padding-right: 48px;
+    }
+    /* (no room for them beside the name: the arrow keys do it) */
+    .flip {
+      display: none;
     }
     .drop:not(.sleeve) .find {
       flex: 1 1 210px;
@@ -1570,6 +1617,9 @@
     }
     .drop.sleeve h3 {
       padding-right: 48px;
+    }
+    .flip {
+      display: none;
     }
     .drop.sleeve .find {
       flex: 1 1 210px;
