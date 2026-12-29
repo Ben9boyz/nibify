@@ -1,4 +1,5 @@
 // Where you left off in an album or a playlist (src/lib/leftOff.ts), and the drop-down's Continue.
+import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { goOn, leftOff, startLeftOff } from '../src/lib/leftOff';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
@@ -110,4 +111,33 @@ it("the drop-down offers it while it isn't playing, and pressed it plays on", as
   await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ contextUri: SUN }));
   await waitFor(() => expect(screen.queryByText(/Continue/)).toBeNull());
   expect(spotify.nowPlaying().positionMs).toBeGreaterThan(50_000);
+});
+
+// "Left halfway", in the 2D view's sort menus (nibHalf in the vendored accueil/index.js), reads what's kept here.
+const code = readFileSync('vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js', 'utf8');
+const { nibHalf } = new Function(`${code.slice(code.indexOf('const NIB_EDGE'), code.indexOf('const nibNoHalf'))} return { nibHalf };`)() as any;
+const cards = [{ uri: MOON, sub: 'The Fakes' }, { uri: 'spotify:album:never', sub: 'x' }, { uri: SUN, sub: 'The Fakes' }];
+const half = () => nibHalf(cards).map((c: any) => [c.uri, c.sub]);
+
+it('Left halfway: the ones stopped partway through, the latest first', () => {
+  expect(half()).toEqual([]);
+  spotify.play(moon, MOON, 0);
+  listen(60_000);
+  spotify.play(sun, SUN, 1);
+  listen(60_000);
+  expect(half()).toEqual([[SUN, 'Two · The Fakes'], [MOON, 'Crater · The Fakes']]);
+});
+
+it('Left halfway: not one hardly begun, nor one played to its end; the start of a later song counts', () => {
+  spotify.play(sun, SUN, 0);
+  listen(26_000);
+  expect(half()).toEqual([]);
+  spotify.play(sun, SUN, 2);
+  listen(194_000);
+  expect(half()).toEqual([]);
+  spotify.play(moon, MOON, 0);
+  listen(60_000);
+  spotify.next();
+  listen(6000);
+  expect(half()).toEqual([[MOON, 'Dust · The Fakes']]);
 });

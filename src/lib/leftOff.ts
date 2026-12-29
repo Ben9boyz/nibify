@@ -9,6 +9,10 @@ export interface Place {
   ms: number;
   /** when you were there (ms since 1970) */
   at: number;
+  /** for the 2D view's "Left halfway": the song's name, how much of it was left, and that it isn't the one begun with */
+  name?: string;
+  left?: number;
+  moved?: boolean;
 }
 const KEY = 'nibify:left-off';
 /** the one playing, by itself: it's written every few seconds, the others only as you go from one to another */
@@ -76,6 +80,7 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
   places = null;
   let on: string | null = null;
   let heard = 0;
+  let first: string | null = null;
   let last = Date.now();
   const look = () => {
     const now = spotify.nowPlaying();
@@ -91,6 +96,7 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
       }
       on = uri;
       heard = 0;
+      first = now.track?.uri ?? null;
       return;
     }
     if (!kept(uri) || !now.track || now.paused || now.shuffle) return;
@@ -98,7 +104,7 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
     if (uri.startsWith('spotify:album:') && now.track.album.uri !== uri) return;
     heard += Math.min(since, 2 * LOOK_MS);
     if (heard < HEARD_MS) return;
-    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now() };
+    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left: Math.round(now.track.durationMs - now.positionMs), ...(first && now.track.uri !== first ? { moved: true } : {}) };
     all().set(uri, place);
     write(NOW_KEY, [[uri, place]]);
   };

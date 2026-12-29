@@ -184,6 +184,9 @@ const EN = {
   "Plus écoutées": "Most played",
   "Récentes": "Recent",
   "Pas écoutés depuis longtemps": "Not played lately",
+  "En cours": "Left halfway",
+  "Ceux que tu as laissés en route, le dernier d'abord ; ouvre-en un pour reprendre": "The ones you stopped partway through, the latest first; open one to continue",
+  "Rien en cours. Ce que tu écoutes dans l'ordre et laisses en route se retrouve ici.": "Nothing left halfway. What you play in order and stop partway through shows up here.",
   "Ceux que tu n'as pas écoutés depuis le plus longtemps d'abord": "The ones you haven't played for longest first",
   "Plus écoutés": "Most played",
   "Récents": "Recent",
@@ -1617,7 +1620,7 @@ function SortMenu({ options, value, onChange }) {
 function useNibSort(list, options, first) {
   const key = "nibify:accueil-sort:" + list;
   const [sort, set] = useState(() => { const v = lsGet(key); return options.some((o) => o.id === v) ? v : first; });
-  return [sort, (v) => { lsSet(key, v); set(v); }];
+  return [sort, (v) => { if (!options.find((o) => o.id === v)?.brief) lsSet(key, v); set(v); }];
 }
 // (the search, kept while Spotify runs; the style or mood chip picked, kept in Spotify's storage like the sort)
 function useNibKept(key, first, lasting = false) {
@@ -1826,6 +1829,21 @@ const nibLeft = (list) => list
   .map((c) => { const at = Date.parse(c.lastPlayedAt); return { ...c, when: at > 0 ? nibMonth.format(at) : "" }; })
   .sort((a, b) => (!a.when) - (!b.when) || a.lastPlayedAt.localeCompare(b.lastPlayedAt) || byName(a, b));
 
+// nibify: only the ones you stopped partway through, from the places Nibify keeps (src/lib/leftOff.ts), whose drop-down
+// has Continue. Not those hardly begun or played to their end. It's a look, not a choice to keep: the next time the page
+// is opened it's in the order it had before, or your records would seem gone.
+const NIB_HALF = { id: "half", brief: true, label: tr("En cours"), title: tr("Ceux que tu as laissés en route, le dernier d'abord ; ouvre-en un pour reprendre") };
+const NIB_EDGE = 30000, NIB_ENDED = 12000;
+function nibPlaces() {
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } };
+  return { ...read("nibify:left-off"), ...read("nibify:left-off-now") };
+}
+const nibHalf = (list, places = nibPlaces()) => list
+  .filter((c) => { const p = places[c.uri]; return p?.at > 0 && (p.ms >= NIB_EDGE || p.moved) && !(p.left < NIB_ENDED); })
+  .map((c) => { const p = places[c.uri]; return p.name ? { ...c, sub: p.name + " · " + c.sub } : c; })
+  .sort((a, b) => places[b.uri].at - places[a.uri].at);
+const nibNoHalf = () => h("div", { className: "acc-empty" }, tr("Rien en cours. Ce que tu écoutes dans l'ordre et laisses en route se retrouve ici."));
+
 function Sorts({ options, value, onChange }) {
   return h("div", { className: "acc-sorts" },
     options.map((o) => h("button", { key: o.id, className: "acc-sort" + (value === o.id ? " is-on" : ""), title: o.title, onClick: () => onChange(o.id) }, o.label)));
@@ -1835,6 +1853,7 @@ const PLAYLIST_SORTS = [
   { id: "top", label: tr("Plus écoutées") },
   { id: "recent", label: tr("Récentes") },
   NIB_LEFT,
+  NIB_HALF,
   { id: "az", label: "A → Z" },
 ];
 const COLUMNS = [
@@ -2300,6 +2319,7 @@ function MyPlaylists() {
     if (sort === "az") return list.sort(byName);
     if (sort === "recent") return list.sort(byRecent);
     if (sort === "left") return nibLeft(list);
+    if (sort === "half") return nibHalf(list);
     return list.sort((a, b) => b.n - a.n || byRecent(a, b));
   }, [state.data, sort, plays]);
   const inStyle = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also));
@@ -2316,9 +2336,10 @@ function MyPlaylists() {
         h(SearchAndSort, { search, setSearch, options: sorts, sort, setSort, onPick: shown.length > 1 && (() => { const one = nibPick(shown); if (one) nibPull(one.uri); }) })),
       style !== "all" && axis === "styles" && h(SubBar, { items: inStyle, style, styles, subs, value: sub, onChange: setSub }),
       tidy && h(TidyPanel, { onClose: () => setTidy(false) }),
-      search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })) :
+      sort === "half" && !sorted.length ? nibNoHalf()
+        : search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })) :
       h("div", { className: "acc-cols" },
-        columns.map((c) => h(Column, { key: c.id + sort + style + sub, id: c.id, label: c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
+        columns.map((c) => h(Column, { key: c.id + sort + style + sub, id: c.id, label: c.id === "all" && sort === "half" ? NIB_HALF.label : c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
           action: (c.id === "self" || c.id === "all") && h("button", { className: "acc-col-action" + (tidy ? " is-on" : ""), title: tr("Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer"), onClick: () => setTidy(!tidy) }, h(WandIcon), tr("Ranger")) })))));
 }
 
@@ -2326,6 +2347,7 @@ const ALBUM_SORTS = [
   { id: "top", label: tr("Plus écoutés") },
   { id: "recent", label: tr("Récents") },
   NIB_LEFT,
+  NIB_HALF,
   { id: "added", label: tr("Ajoutés") },
   { id: "az", label: "A → Z" },
   { id: "artist", label: tr("Artiste") },
@@ -2354,6 +2376,7 @@ function MyAlbums() {
     }
     if (sort === "top") return list.sort((a, b) => b.n - a.n || byRecent(a, b));
     if (sort === "added") return list.sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+    if (sort === "half") return nibHalf(list);
     if (sort === "left") return nibLeft(list).map((a) => (a.when ? { ...a, sub: a.when + " · " + a.sub } : a));
     if (sort === "az") return list.sort(byName);
     if (sort === "artist") return list.sort((a, b) => a.artist.localeCompare(b.artist, "fr", { sensitivity: "base" }) || byName(a, b));
@@ -2368,7 +2391,8 @@ function MyAlbums() {
           moodBar: { items: sorted, ...mood, value: style, onChange: setStyle } }),
         h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort, onPick: shown.length > 1 && (() => setPull(nibPick(shown))) })),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
-      search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
+      sort === "half" && !sorted.length ? nibNoHalf()
+        : search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
         // nibify: said, not left blank
         : !shown.length ? h("div", { className: "acc-empty" }, tr(!sorted.length ? "Aucun album enregistré. Aime un album pour le retrouver ici." : axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici."))
         : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums", pull })));
