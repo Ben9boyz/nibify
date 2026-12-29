@@ -419,6 +419,24 @@ describe('the record in your hands (HeldSleeve)', () => {
     await waitFor(() => expect(dialog()).toBeNull());
   });
 
+  it('one press selects a song, up and down go on from it, the volume left alone, and two play', async () => {
+    const s = setup();
+    stop = s.stop;
+    const loud = vi.spyOn(s.spotify, 'setVolume');
+    openFullScreen();
+    await press();
+    const back = within(sleeve()!);
+    const dusk = await back.findByRole('button', { name: 'Play Dusk' });
+    await fireEvent.click(dusk, { detail: 1 });
+    expect(document.activeElement).toBe(dusk);
+    await fireEvent.keyDown(dusk, { key: 'ArrowUp' });
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/Morning|Noon/);
+    expect(loud).not.toHaveBeenCalled();
+    expect(back.queryByRole('button', { name: 'Pause Dusk' })).toBeNull();
+    await fireEvent.click(dusk, { detail: 2 });
+    await waitFor(() => expect(back.getByRole('button', { name: 'Pause Dusk' })).toBeTruthy());
+  });
+
   it('a press on the front puts it back too', async () => {
     const s = setup();
     stop = s.stop;

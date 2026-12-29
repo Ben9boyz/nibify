@@ -11,7 +11,7 @@ const PICTURE_MS = 30;
 /** the panel is looked in this often */
 const LOOK_MS = 200;
 /** a song whose Canvas is the very one before it: shown again after this */
-const SAME_MS = 2500;
+const SAME_MS = 1300;
 /** no video in the panel by now: from its address */
 const OWN_MS = 1200;
 const WIDEST = 900;
@@ -35,11 +35,8 @@ const clipOf = (v: HTMLVideoElement): string => {
   return named.get(v.srcObject)!;
 };
 
-/** `spill`: a second, tiny one, drawn from the first: stretched wide it's the picture's colours alone, as light on a wall. */
-export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) => void, spill?: HTMLCanvasElement): Mirror {
+export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) => void): Mirror {
   const g = node.getContext('2d');
-  const light = spill?.getContext('2d');
-  if (light) light.imageSmoothingQuality = 'high';
   let track: Track | null = null;
   let since = 0;
   let before = '';
@@ -96,7 +93,6 @@ export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) =
     if (node.width !== w || node.height !== h) Object.assign(node, { width: w, height: h });
     try {
       g.drawImage(video, 0, 0, w, h);
-      light?.drawImage(node, 0, 0, spill!.width, spill!.height);
     } catch {
       return show(false);
     }

@@ -76,8 +76,9 @@
   };
   // one list as long as it reads well, then two side by side, printed as large as they fill the back (a guest takes a line more)
   const lines = $derived(shown.reduce((sum, s) => sum + (guests(s.artists) ? 1.45 : 1), 0) + (headed ? discs.length * 1.5 : 0));
-  const two = $derived(lines > 13);
-  const size = $derived(Math.min(two ? 2.3 : 2.75, Math.max(1.75, 27.5 / Math.max(1, two ? lines / 2 : lines))));
+  // (more than two columns hold: one after all, as any list that's scrolled, not a hundred down and then up again)
+  const two = $derived(lines > 13 && lines <= 40);
+  const size = $derived(Math.min(two ? 2.3 : 2.75, Math.max(1.75, 27.5 / Math.max(1, two ? lines / 2 : lines > 40 ? 12 : lines))));
   const huge = $derived(hugeCover(rec.imageUrl));
   let sharp = $state<string | null>(null);
 
@@ -173,7 +174,7 @@
           <h2 title={rec.name}>{rec.name}</h2>
           <p class="by" title={by}>{by}</p>
         </div>
-        {#if onto && !its}<button class="begin" type="button" onclick={() => begin()} aria-label="Play {rec.name}" title={now.shuffle ? 'Play it, in any order: Shuffle is on' : 'Play it'}><Icon name="play" size={20} /></button>{/if}
+        {#if onto && !its && !(album && !count)}<button class="begin" type="button" onclick={() => begin()} aria-label="Play {rec.name}" title={now.shuffle ? 'Play it, in any order: Shuffle is on' : 'Play it'}><Icon name="play" size={20} /></button>{/if}
       </header>
       <div class="songs" class:two style:--size={size.toFixed(2)} bind:this={list}>
         {#each discs as disc (disc.number)}
@@ -194,11 +195,12 @@
           </ol>
         {/each}
         {#if count > shown.length}<p class="more">and {(count - shown.length).toLocaleString('en')} more</p>{/if}
+        {#if album && !count}<p class="more">Nothing in it yet.</p>{/if}
         {#if unread}<p class="more" role="status">Its songs couldn’t be read just now.</p>{/if}
       </div>
       <footer>
         {#if album}
-          <span>{count} {count === 1 ? 'song' : 'songs'} · {lengthOf(total)}</span>
+          <span>{count.toLocaleString('en')} {count === 1 ? 'song' : 'songs'} · {lengthOf(total)}</span>
           {#if heard}<span title={heard.most && count > 1 ? `Most played: ${heard.most}` : undefined}>{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'} by you</span>{/if}
           {#if streams}<span>{compact(streams)} on Spotify</span>{/if}
           {#if album.date}<span>Out {outOn(album.date)}</span>{/if}
@@ -258,7 +260,7 @@
     height: var(--s);
     padding: 0;
     border: 0;
-    background: none;
+    background: var(--nib-panel);
     border-radius: 3px 0 0 3px;
     overflow: hidden;
     transform-origin: 0 0;
@@ -269,6 +271,15 @@
     height: 100%;
     object-fit: cover;
     display: block;
+  }
+  /* (no picture: its first letter, as large as one) */
+  .front :global(.nocover) {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    font: 500 calc(34 * var(--u)) / 1 'Fraunces', serif;
+    color: color-mix(in srgb, var(--nib-ink) 60%, transparent);
   }
   .front > img {
     position: absolute;

@@ -10,11 +10,10 @@
   let { track, paused, on, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'cover'; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
-  let spill = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
   $effect(() => {
     if (!node) return;
-    const m = (mirror = mirrorCanvas(node, (s) => (shows = s), spill));
+    const m = (mirror = mirrorCanvas(node, (s) => (shows = s)));
     return () => {
       m.stop();
       mirror = null;
@@ -24,7 +23,6 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-{#if on === 'room'}<div class="canvas spill" class:shows aria-hidden="true"><canvas bind:this={spill} width="9" height="16"></canvas></div>{/if}
 <div class="canvas {on}" class:shows aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
@@ -46,25 +44,9 @@
     height: 100%;
     object-fit: cover;
   }
-  /* its colours, spilled into the room round it */
-  .spill {
-    inset: 0 auto 0 0;
-    width: 56%;
-    --across: linear-gradient(90deg, color-mix(in srgb, var(--nib-ink) 40%, transparent), var(--nib-ink) 24%, var(--nib-ink) 54%, color-mix(in srgb, var(--nib-ink) 58%, transparent) 70%, color-mix(in srgb, var(--nib-ink) 18%, transparent) 86%, transparent);
-    --down: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 30%, transparent), var(--nib-ink) 30%, var(--nib-ink) 66%, color-mix(in srgb, var(--nib-ink) 20%, transparent));
-    -webkit-mask-image: var(--across), var(--down);
-    mask-image: var(--across), var(--down);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
-  }
-  .spill canvas {
-    object-fit: fill;
-  }
-  .spill.shows {
-    opacity: 0.6;
-  }
   /* The whole tall picture, as high as the window, behind the record and clear of the words beside it. It has no edge anywhere:
-     eased away to nothing on every side, it melts into the room. */
+     eased away to nothing on every side, it melts into the room. (Its colours aren't spilled round it: stretched from a few
+     pixels, they twinkled with every picture.) */
   .room {
     top: 50%;
     left: 20.4%;

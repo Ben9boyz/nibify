@@ -135,7 +135,9 @@
 
   // ── a Canvas behind it: the left side is the video's, and turntable, name and buttons stand in one column beside it.
   // From one song with a Canvas to the next it stays so while the next one's is on its way ──
-  const NONE_MS = 3000;
+  // (one comes within 1.4 s of the song, in the owner's Reports; a song known to have none isn't waited for)
+  const NONE_MS = 1700;
+  const songOn = $derived(track?.uri);
   let canvasOn = $state(false);
   let column = $state(false);
   let deckcell = $state<HTMLElement>();
@@ -152,14 +154,13 @@
       if (!el.animate || !a.width || !b.width) return;
       // (the words keep their size on the way, the turntable grows into its new one)
       const k = el === np ? 1 : a.width / b.width;
-      el.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 900, easing: 'cubic-bezier(0.3, 0.7, 0.1, 1)' });
+      el.animate([{ transformOrigin: '0 0', transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${k})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.2, 1)' });
     });
   }
   $effect(() => {
     if (canvasOn) return untrack(() => void toColumn(true));
-    if (settings.fullCanvas !== 'room' || !track) return untrack(() => void toColumn(false));
-    void track.uri;
-    const sure = setTimeout(() => void toColumn(false), untrack(() => hasCanvas(track)) === false ? 700 : NONE_MS);
+    if (settings.fullCanvas !== 'room' || !songOn) return untrack(() => void toColumn(false));
+    const sure = setTimeout(() => void toColumn(false), untrack(() => hasCanvas(track)) === false ? 0 : NONE_MS);
     return () => clearTimeout(sure);
   });
 
@@ -270,6 +271,16 @@
       const on = e.target as Element | null;
       if (e.key.startsWith('Arrow') && on?.closest?.('input, .lookpanel')) return;
       if (e.key === ' ' && tabbing && on?.closest?.('button')) return;
+      // (on a song in a list, up and down go from song to song, as in Spotify)
+      const songs = e.key === 'ArrowUp' || e.key === 'ArrowDown' ? on?.closest?.('.held .songs, .tracks') : null;
+      if (songs && on?.matches('button')) {
+        const all = [...songs.querySelectorAll<HTMLElement>('li > button')];
+        const to = all[all.indexOf(on as HTMLElement) + (e.key === 'ArrowDown' ? 1 : -1)];
+        e.preventDefault();
+        e.stopPropagation();
+        to?.focus();
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat && !e.key.startsWith('Arrow')) return;
