@@ -1,7 +1,7 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
 import { every } from '../lib/beat';
 import { rememberPlaces } from '../lib/putBack';
-import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, PopularSong, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -47,10 +47,43 @@ export function spicetifyReady(): boolean {
 
 /** (Spotify hands covers over as spotify: addresses; src/lib/imageUrl.ts gives their https form) */
 export { coverHttps };
+/** Do these songs to come follow one another as they do in the record? Told by the first five; no when there are too few. */
+export function inItsOrder(coming: readonly string[], order: readonly string[]): boolean {
+  const next = coming.slice(0, 5);
+  if (next.length < 4) return false;
+  const at = order.indexOf(next[0]!);
+  return at >= 0 && next.every((u, i) => order[at + i] === u);
+}
+/** An artist's most played songs, as their own page's Popular has them (queryArtistOverview). */
+export function popularOf(a: any): PopularSong[] {
+  return (a?.discography?.topTracks?.items ?? [])
+    .map((i: any) => i?.track ?? i)
+    .filter((t: any) => t?.uri && t.name)
+    .map((t: any): PopularSong => {
+      const album = t.albumOfTrack ?? t.album;
+      return {
+        uri: t.uri,
+        name: t.name,
+        artists: (t.artists?.items ?? []).map((r: any) => ({ name: r?.profile?.name ?? '', uri: r?.uri ?? '' })),
+        albumUri: album?.uri ?? '',
+        coverUrl: coverHttps(biggest(album?.coverArt?.sources)),
+        durationMs: t.duration?.totalMilliseconds ?? 0,
+        plays: Number(t.playcount) || null,
+      };
+    });
+}
+/** Their popular releases that are albums: they come the most listened to first. Among the albums alone, if Spotify
+ *  tells those apart. */
+export function topAlbumsOf(a: any): string[] {
+  const d = a?.discography;
+  const all = [...(d?.popularReleasesAlbums?.items ?? []), ...(d?.popularReleases?.items ?? [])].map((i: any) => i?.releases?.items?.[0] ?? i);
+  const uris = all.filter((r) => r?.type === 'ALBUM').map((r) => r.uri ?? (r.id ? `spotify:album:${r.id}` : ''));
+  return [...new Set<string>(uris.filter(Boolean))];
+}
 /** The largest of a picture's copies: by how wide each is said to be, else by its name, else the first. */
 const SIZES = ['small', 'standard', 'large', 'xlarge'];
 export function biggest(sources: readonly any[] | null | undefined): string | null {
-  const wide = (s: any) => s?.width ?? SIZES.indexOf(s?.label) + 1;
+  const wide = (s: any) => s?.width ?? s?.maxWidth ?? SIZES.indexOf(s?.label) + 1;
   return [...(sources ?? [])].sort((x, y) => wide(y) - wide(x))[0]?.url ?? null;
 }
 
@@ -369,6 +402,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           followers: a.stats?.followers ?? null,
           worldRank: a.stats?.worldRank || null,
           gallery: (a.visuals?.gallery?.items ?? []).map((i: any) => coverHttps(biggest(i?.sources))).filter(Boolean),
+          bannerUrl: coverHttps(biggest(a.headerImage?.data?.sources) ?? biggest(a.visuals?.headerImage?.sources)),
+          popular: safe(() => popularOf(a), []),
+          topAlbums: safe(() => topAlbumsOf(a), []),
         };
       };
       const viaWebApi = async (): Promise<ArtistInfo | null> => {
@@ -411,7 +447,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           songs: r.tracks?.totalCount ?? 0,
         }));
       const artist = await about;
-      return { uri, name: artist?.name ?? '', imageUrl: artist?.imageUrl ?? null, releases };
+      const { monthlyListeners, bannerUrl, popular, topAlbums } = artist ?? {};
+      return { uri, name: artist?.name ?? '', imageUrl: artist?.imageUrl ?? null, releases, monthlyListeners, bannerUrl, popular, topAlbums };
     },
     // #9. An album with its songs' disc and number. First Spotify's own GraphQL (getAlbum, as the 2D view reads
     // everything), then the Web API through CosmosAsync, which Spotify may refuse; an empty answer is a failure.
@@ -677,6 +714,49 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       }
       pressed++;
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
+    },
+    async playShuffled(uri) {
+      await this.setShuffle(true);
+      if (!orders.has(uri)) await (uri.startsWith('spotify:playlist:') ? this.playlist(uri) : this.album(uri)).catch(() => {});
+      const order = orders.get(uri)?.uris ?? [];
+      const others = order.filter((u) => u !== playing()?.uri);
+      const first = others[Math.floor(Math.random() * others.length)];
+      // (from one of its songs: with none said, Spotify began some at their first, shuffle on or not)
+      await this.playAlbum(uri, first);
+      const mine = pressed;
+      void (async () => {
+        const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+        const still = () => mine === pressed && contextOf() === uri;
+        for (let i = 0; i < 20 && !(still() && (!first || playing()?.uri === first)); i++) await wait(100);
+        if (!still()) return void (playedHow += '; shuffle: not playing yet, left as it was');
+        const kept = safe(() => Player.getShuffle(), true);
+        if (!kept) await this.setShuffle(true);
+        // (the songs to come are there a moment after the first)
+        await wait(500);
+        const mixed = !inItsOrder(queue().nextFrom.map((q) => q.track.uri), order);
+        playedHow += `; shuffle: ${kept ? 'kept on' : 'TURNED OFF by Spotify, on again'}, ${mixed ? 'songs mixed' : 'songs IN ORDER, shuffled again'}`;
+        if (mixed || !still()) return;
+        await this.setShuffle(false);
+        await this.setShuffle(true);
+      })().catch(() => {});
+    },
+    async playArtist(uri, from) {
+      const mine = ++pressed;
+      const before = playing()?.uri;
+      playedHow = from ? 'a popular song in artist' : 'artist';
+      await Player.playUri(uri, {}, from ? { skipTo: { uri: from.uri } } : {});
+      if (!from || before === from.uri) return;
+      // (an artist whose songs Spotify starts elsewhere in: that one is played from its own album instead)
+      void (async () => {
+        let now = before;
+        for (let i = 0; i < 15 && now === before; i++) {
+          await new Promise((r) => setTimeout(r, 100));
+          if (mine !== pressed) return;
+          now = playing()?.uri;
+        }
+        playedHow += now === from.uri ? ', started' : now === before ? ', nothing new started' : ', ANOTHER song started: played from its album';
+        if (now && now !== before && now !== from.uri && contextOf() === uri && from.albumUri) await adapter.playAlbum(from.albumUri, from.uri);
+      })().catch(() => {});
     },
     async playlists(): Promise<PlaylistRef[]> {
       const rootlist = Spicetify.Platform?.RootlistAPI;

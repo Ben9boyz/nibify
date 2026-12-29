@@ -102,6 +102,20 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     await waitFor(() => expect(document.activeElement).toBe(name));
   });
 
+  it('shows their popular songs, which play from them, their top albums, and the banner', async () => {
+    const song = Y.songs[0]!;
+    const top = { uri: song.uri, name: song.name, artists: [band], albumUri: Y.uri, coverUrl: null, durationMs: 90_000, plays: 1_234_567 };
+    vi.spyOn(spotify, 'discography').mockResolvedValue({ ...band, imageUrl: null, releases: [release(X, 'album'), release(Y, 'single')], monthlyListeners: 42_000, bannerUrl: 'https://x/banner', popular: [top], topAlbums: [X.uri, 'spotify:album:gone'] });
+    const plays = vi.spyOn(spotify, 'playArtist').mockResolvedValue();
+    await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
+    expect(await screen.findByText('42,000 monthly listeners · 2 releases')).toBeTruthy();
+    expect(document.querySelector('.banner')?.getAttribute('src')).toBe('https://x/banner');
+    expect(screen.getByText('1,234,567')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Top albums' }).querySelectorAll('[data-record]').length).toBe(1);
+    await fireEvent.click(screen.getByTitle('Play Pier one'));
+    expect(plays).toHaveBeenCalledWith(band.uri, expect.objectContaining({ uri: song.uri, albumUri: Y.uri }));
+  });
+
   it('a record opens from it, and Esc goes back one at a time, then closes', async () => {
     await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
     await fireEvent.click(await screen.findByTitle('Pier'));

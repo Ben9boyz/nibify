@@ -335,6 +335,12 @@ describe('the Spicetify adapter', () => {
               avatarImage: { sources: [{ url: 'https://i.scdn.co/image/s', width: 160 }, { url: 'https://i.scdn.co/image/l', width: 640 }] },
               gallery: { items: [{ sources: [{ url: 'https://i.scdn.co/image/g1', width: 960 }] }, { sources: [{ url: 'spotify:image:ab12', width: 960 }] }] },
             },
+            headerImage: { data: { sources: [{ url: 'https://i.scdn.co/image/h', maxWidth: 1000 }, { url: 'https://i.scdn.co/image/H', maxWidth: 2660 }] } },
+            discography: {
+              topTracks: { items: [{ uid: 'u', track: { uri: 'spotify:track:t', name: 'Coffee', playcount: '1234567', duration: { totalMilliseconds: 90000 }, artists: { items: [{ uri: 'spotify:artist:b', profile: { name: 'beabadoobee' } }] }, albumOfTrack: { uri: 'spotify:album:a', coverArt: { sources: [{ url: 'https://i.scdn.co/image/c', width: 300 }] } } } }, { track: null }] },
+              popularReleasesAlbums: { items: [{ id: 's', type: 'SINGLE' }, { id: 'a', uri: 'spotify:album:a', type: 'ALBUM' }, { id: 'b', type: 'ALBUM' }] },
+              popularReleases: { items: [{ releases: { items: [{ id: 'a', type: 'ALBUM' }] } }] },
+            },
           },
         },
       }),
@@ -348,6 +354,9 @@ describe('the Spicetify adapter', () => {
       followers: 7,
       worldRank: 394,
       gallery: ['https://i.scdn.co/image/g1', 'https://i.scdn.co/image/ab12'],
+      bannerUrl: 'https://i.scdn.co/image/H',
+      popular: [{ uri: 'spotify:track:t', name: 'Coffee', artists: [{ name: 'beabadoobee', uri: 'spotify:artist:b' }], albumUri: 'spotify:album:a', coverUrl: 'https://i.scdn.co/image/c', durationMs: 90000, plays: 1234567 }],
+      topAlbums: ['spotify:album:a', 'spotify:album:b'],
     });
     s.GraphQL = undefined;
     s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };

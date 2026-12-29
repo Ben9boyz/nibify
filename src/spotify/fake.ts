@@ -317,6 +317,16 @@ export function createFakeSpotify(
       const places = ordered.flatMap((t, i) => (t.uri === fromSongUri ? [i] : []));
       this.play(ordered, uri, places[copy] ?? places[0] ?? 0);
     },
+    async playShuffled(uri) {
+      await this.setShuffle(true);
+      await this.playAlbum(uri);
+    },
+    async playArtist(uri, from) {
+      const songs = (opts.discographies?.find((d) => d.uri === uri)?.popular ?? []).map((s) => trackOf(s.uri));
+      if (!songs.length) throw new Error(`no songs of ${uri}`);
+      if (!allowed(uri, from?.uri ?? null)) return;
+      this.play(songs, uri, Math.max(0, songs.findIndex((s) => s.uri === from?.uri)));
+    },
     async playlists(): Promise<PlaylistRef[]> {
       return [...playlists].map(([uri, p]) => ({ uri, name: p.name }));
     },

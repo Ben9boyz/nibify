@@ -1,6 +1,6 @@
 // Shuffle: a mood's ▶ in the 2D view (vendor accueil), and Spotify's own shuffle on before what it's for plays.
 import { readFileSync } from 'node:fs';
-import { createSpicetifyAdapter } from '../src/spotify/spicetify';
+import { createSpicetifyAdapter, inItsOrder } from '../src/spotify/spicetify';
 
 const code = readFileSync('vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js', 'utf8');
 const cut = (a: string, b: string) => code.slice(code.indexOf(a), code.indexOf(b, code.indexOf(a)));
@@ -65,5 +65,44 @@ it('the adapter says shuffle is on only once it is', async () => {
   expect(s.shuffle).toBe(true);
   await a.playAlbum('spotify:playlist:a');
   expect(s.startedShuffled).toBe(true);
+  delete (globalThis as any).Spicetify;
+});
+
+it('songs to come that follow the record are seen; mixed ones, or too few to tell, are not', () => {
+  const order = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  expect(inItsOrder(['c', 'd', 'e', 'f', 'g'], order)).toBe(true);
+  expect(inItsOrder(['c', 'd', 'e', 'f'], order)).toBe(true);
+  expect(inItsOrder(['c', 'd', 'a', 'f', 'g'], order)).toBe(false);
+  expect(inItsOrder(['g', 'h'], order)).toBe(false);
+});
+
+it("Shuffle on a record starts at one of its songs, and is turned on again when Spotify drops it or keeps the order", async () => {
+  const songs = Array.from({ length: 10 }, (_, i) => `spotify:track:s${i}`);
+  const turns: boolean[] = [];
+  let on = false;
+  const S: any = {
+    Player: {
+      data: { context: { uri: 'spotify:album:before' }, item: { uri: 'spotify:track:before' } },
+      getShuffle: () => on,
+      isPlaying: () => true,
+      origin: { setShuffle: async (v: boolean) => void (turns.push(v), (on = v)) },
+      playUri: vi.fn(async (uri: string, _c: unknown, o: any) => {
+        // (another record: its shuffle is gone, and what's to come is in the record's order)
+        on = false;
+        S.Player.data = { context: { uri }, item: { uri: o.skipTo.uri } };
+        S.Queue = { nextTracks: songs.slice(1, 7).map((u, i) => ({ provider: 'context', contextTrack: { uri: u, uid: `u${i}`, metadata: { title: u } } })) };
+      }),
+    },
+    Platform: { History: { location: { pathname: '/' }, listen: () => () => {} } },
+    Queue: { nextTracks: [] },
+    GraphQL: { Definitions: { getAlbum: {} }, Request: async () => ({ data: { albumUnion: { name: 'X', tracksV2: { totalCount: 10, items: songs.map((uri, i) => ({ track: { uri, name: uri, trackNumber: i + 1, discNumber: 1 } })) } } } }) },
+  };
+  (globalThis as any).Spicetify = S;
+  const a = createSpicetifyAdapter();
+  await a.playShuffled('spotify:album:x');
+  expect(songs).toContain(S.Player.playUri.mock.calls[0][2].skipTo.uri);
+  await vi.waitFor(() => expect(turns).toEqual([true, true, false, true]), 4000);
+  expect(on).toBe(true);
+  expect(a.playedReport().pressed).toMatch(/TURNED OFF by Spotify, on again, songs IN ORDER, shuffled again/);
   delete (globalThis as any).Spicetify;
 });

@@ -110,6 +110,21 @@ export interface ArtistInfo {
   followers?: number | null;
   worldRank?: number | null;
   gallery?: string[];
+  /** the wide picture over their page, when they've put one there */
+  bannerUrl?: string | null;
+  popular?: PopularSong[];
+  /** the albums of theirs that are listened to the most now, the most first */
+  topAlbums?: string[];
+}
+/** One of an artist's most played songs; `plays`: in all of Spotify, where it says. */
+export interface PopularSong {
+  uri: string;
+  name: string;
+  artists: Artist[];
+  albumUri: string;
+  coverUrl: string | null;
+  durationMs: number;
+  plays: number | null;
 }
 
 /** Everything an artist has put out, newest first. */
@@ -118,6 +133,11 @@ export interface Discography {
   name: string;
   imageUrl: string | null;
   releases: Release[];
+  /** what the artist's own page shows besides, where Spotify says (as ArtistInfo has it) */
+  monthlyListeners?: number | null;
+  bannerUrl?: string | null;
+  popular?: PopularSong[];
+  topAlbums?: string[];
 }
 export interface Release {
   uri: string;
@@ -259,6 +279,11 @@ export interface SpotifyAdapter {
   /** Plays an album or a playlist, from its first song or from `fromSongUri`; when that song is in it more than once,
    *  from its first or from the one with `copy` of it before it. */
   playAlbum(uri: string, fromSongUri?: string, copy?: number): Promise<void>;
+  /** Plays an album or a playlist by Spotify's own shuffle, from any song of it. Seen to once it plays: Spotify can turn
+   *  its shuffle off again, or keep the songs in their order, as it starts another record. */
+  playShuffled(uri: string): Promise<void>;
+  /** Plays an artist, what's listened to the most first, or from one of those songs on, as their own page does. */
+  playArtist(uri: string, from?: Pick<PopularSong, 'uri' | 'albumUri'>): Promise<void>;
   // navigation inside Spotify
   location(): string;
   navigate(path: string): void;

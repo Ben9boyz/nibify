@@ -97,6 +97,10 @@ function playRecord(s: SpotifyAdapter, uri: string, from?: string): Promise<void
   own++;
   return s.playAlbum(uri, from).finally(() => own--);
 }
+function shuffleRecord(s: SpotifyAdapter, uri: string): Promise<void> {
+  own++;
+  return s.playShuffled(uri).finally(() => own--);
+}
 
 /** Asked before every play started on this computer: with a lock on, only the record plays. A song of the record
  *  started from elsewhere (its artist's page, search) plays from the record instead; anything else is refused. */
@@ -263,14 +267,16 @@ async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | nul
     return tryTo('play that', playRecord(s, uri, songUri ?? undefined));
   }
   const { choice: usual, remembered } = lastChoice();
-  const choice = mode === 'start' && shuffled.uri === uri && Date.now() - shuffled.at < 5000 ? { ...usual, order: 'shuffle' as const } : usual;
+  const byShuffle = mode === 'start' && shuffled.uri === uri && Date.now() - shuffled.at < 5000;
+  const choice = byShuffle ? { ...usual, order: 'shuffle' as const } : usual;
   shuffled = { uri: '', at: 0 };
   locks.ask = null;
   locks.sheet = {
     mode,
     uri,
     source: sourceOf(uri),
-    songUri,
+    // (Shuffle began at any song: not one that was asked for)
+    songUri: byShuffle ? null : songUri,
     name: album.name,
     byline: album.artists.map((a) => a.name).join(', '),
     image: album.coverUrl,
@@ -312,11 +318,11 @@ export async function goSheet(): Promise<void> {
   const { order, lock, mins } = sh.choice;
   if (sh.mode === 'start') {
     // (first, then played, or it starts in the order it was in)
-    await s.setShuffle(order === 'shuffle').catch(() => {});
+    if (order !== 'shuffle' || sh.songUri) await s.setShuffle(order === 'shuffle').catch(() => {});
     const from = lockableNow(s.nowPlaying());
     leaving = from === sh.uri ? null : from;
     asked = sh.uri;
-    await tryTo('play that', playRecord(s, sh.uri, sh.songUri ?? undefined));
+    await tryTo('play that', order === 'shuffle' && !sh.songUri ? shuffleRecord(s, sh.uri) : playRecord(s, sh.uri, sh.songUri ?? undefined));
   }
   if (lock === 'off' || justPlay) return;
   // (asked in Free, from the bottom bar: a lock holds only in Intentional, so it switches there, without asking again

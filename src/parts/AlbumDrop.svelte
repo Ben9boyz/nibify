@@ -667,8 +667,8 @@
     row.querySelector<HTMLElement>('.song')?.focus({ preventScroll: true });
   }
   const shufflePlay = () => {
-    // (on first, then played: at the same moment, it began in its own order)
-    void tryTo(`shuffle this ${what}`, spotify.setShuffle(true).then(() => (wantsShuffle(uri), spotify.playAlbum(uri))), player.refresh);
+    wantsShuffle(uri);
+    void tryTo(`shuffle this ${what}`, spotify.playShuffled(uri), player.refresh);
   };
   const play = (from?: AlbumSong) => {
     // (in a playlist twice: from the one that was pressed)

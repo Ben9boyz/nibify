@@ -45,6 +45,23 @@ const cover = (i: number) => {
   g.fill();
   return c.toDataURL();
 };
+/** a wide picture, light and dark in it, as an artist's own */
+const banner = () => {
+  const c = Object.assign(document.createElement('canvas'), { width: 2000, height: 860 });
+  const g = c.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, 860);
+  for (const [at, col] of [[0, '#20304f'], [0.45, '#e79a6b'], [0.6, '#fbe6c4'], [0.61, '#23405c'], [1, '#0a1624']] as const) sky.addColorStop(at, col);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 2000, 860);
+  g.fillStyle = '#121a28';
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    g.arc(820 + i * 130, 300 + (i % 2) * 24, 40, 0, 7);
+    g.fill();
+    g.fillRect(780 + i * 130, 335 + (i % 2) * 24, 80, 260);
+  }
+  return c.toDataURL('image/jpeg');
+};
 const covers = Array.from({ length: 24 }, (_, i) => cover(i));
 const NAMES = ['Paper Lanterns', 'Slow Harbour', 'The Long Way Round', 'Glasshouse', 'Nine Lives in Neon', 'Ferry Lights', 'Undertow', 'Soft Machines', 'Winter Coat', 'A Room with No Corners', 'Halogen', 'Goodnight, Avenue'];
 const TITLES = ['Harbour Lights', 'Second Summer', 'The Glass Hour', 'Low Tide', 'Paper Moons', 'Northbound'];
@@ -68,7 +85,7 @@ const spotify = createFakeSpotify({
   library,
   playlists: [{ uri: 'spotify:playlist:p0', name: 'In a sea mood', songs: albums.flatMap((a) => a.songs).slice(0, 200).map((s, k) => ({ ...s, addedAt: Date.now() - k * 86_400_000 })) }],
   lyrics: Object.fromEntries(albums[0]!.songs.map((s) => [s.uri, lyrics])),
-  discographies: [{ ...artist('Sea Band'), imageUrl: covers[3]!, releases: albums.map((a, i) => ({ uri: a.uri, name: a.name, coverUrl: a.coverUrl, kind: (['album', 'single', 'ep', 'single', 'compilation'] as const)[i % 5]!, date: `${2026 - i}-05-07`, songs: 12 })) }],
+  discographies: [{ ...artist('Sea Band'), imageUrl: covers[3]!, monthlyListeners: 1_234_567, bannerUrl: q.has('nobanner') ? null : banner(), topAlbums: [0, 5, 10, 15].map((i) => albums[i]!.uri), popular: albums.slice(0, 10).map((a, i) => ({ uri: a.songs[i]!.uri, name: a.songs[i]!.name, artists: a.artists, albumUri: a.uri, coverUrl: a.coverUrl, durationMs: a.songs[i]!.durationMs, plays: Math.round(312_345_678 / (i + 1.3)) })), releases: albums.map((a, i) => ({ uri: a.uri, name: a.name, coverUrl: a.coverUrl, kind: (['album', 'single', 'ep', 'single', 'compilation'] as const)[i % 5]!, date: `${2026 - i}-05-07`, songs: 12 })) }],
   artists: [{ ...artist('Sea Band'), imageUrl: covers[3]!, monthlyListeners: 1_234_567, bio: 'Four friends from a harbour town, recording between ferry shifts since 2011.', followers: 420_000 }],
 });
 const wide = q.has('wide');
