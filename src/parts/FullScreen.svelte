@@ -703,8 +703,9 @@
   }
   /* the controls, on a piece of glass */
   .desk {
-    padding: calc(12 * var(--px)) calc(16 * var(--px));
-    border-radius: calc(28 * var(--px));
+    /* (its ends in line with those of the row under it) */
+    padding: calc(6 * var(--px)) calc(14 * var(--px));
+    border-radius: 999px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
     box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
@@ -732,14 +733,14 @@
   }
   .cb.big {
     /* the play knob: dark in a dark room, cream in a light one (nibify.css --nib-knob) */
-    width: calc(54 * var(--px));
-    height: calc(54 * var(--px));
+    width: calc(44 * var(--px));
+    height: calc(44 * var(--px));
     background: var(--nib-knob);
     color: var(--nib-on-knob);
     box-shadow:
       0 0 0 1px var(--nib-knob-rim),
-      0 calc(8 * var(--px)) calc(22 * var(--px)) calc(-6 * var(--px)) rgba(0, 0, 0, 0.8),
-      0 0 calc(26 * var(--px)) calc(-6 * var(--px)) color-mix(in srgb, var(--nib-amb) 60%, transparent);
+      0 calc(6 * var(--px)) calc(16 * var(--px)) calc(-6 * var(--px)) rgba(0, 0, 0, 0.7),
+      0 0 calc(20 * var(--px)) calc(-6 * var(--px)) color-mix(in srgb, var(--nib-amb) 45%, transparent);
   }
   .cb.sm {
     width: calc(36 * var(--px));
@@ -776,7 +777,7 @@
     --i: 20;
   }
   .cb.big {
-    --i: 22;
+    --i: 18;
   }
   /* what plays after this one; pressed, it plays now */
   .next {
