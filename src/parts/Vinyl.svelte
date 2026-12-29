@@ -199,6 +199,10 @@
       animation-timing-function: steps(54);
     }
   }
+  /* (no graphics card in use, lib/lite: 60 a second couldn't be held in a large full screen, and an even 30 is 15% less work there) */
+  :global(body.nib-drawn-slowly) .on .turn {
+    animation-timing-function: steps(54);
+  }
   /* Lite mode: the turning is all that has the window drawn 60 times a second while music plays (half a processor core
      with no graphics card, 2% without it), so the records stand still. Full screen is there to be looked at: it turns, in
      30 steps a second */

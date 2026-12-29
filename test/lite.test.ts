@@ -25,6 +25,23 @@ describe('the Lite mode switch', () => {
     expect(loadSettings().lite).toBe(true);
   });
 
+  it('marks a Spotify the processor draws, a while after the start, and one the graphics card draws never', async () => {
+    vi.useFakeTimers();
+    for (const slow of [true, false]) {
+      vi.resetModules();
+      vi.doMock('../src/lib/drawnBy', () => ({ drawnSlowly: () => slow }));
+      const stop = (await import('../src/lib/lite.svelte')).startLite();
+      vi.advanceTimersByTime(5000);
+      expect(document.body.classList.contains('nib-drawn-slowly')).toBe(false);
+      vi.advanceTimersByTime(10_000);
+      expect(document.body.classList.contains('nib-drawn-slowly')).toBe(slow);
+      stop();
+      expect(document.body.classList.contains('nib-drawn-slowly')).toBe(false);
+    }
+    vi.doUnmock('../src/lib/drawnBy');
+    vi.useRealTimers();
+  });
+
   it('marks the body while it is on, and leaves no mark when stopped', () => {
     const stop = startLite();
     flushSync();
@@ -113,6 +130,7 @@ describe('the styles under Lite mode', () => {
     const css = (f: string) => sheets.find((x) => x.file === f)!.css;
     expect(css('Vinyl.svelte')).toMatch(/:global\(body\.nib-lite\) \.on \.turn \{\s*animation-play-state: paused/);
     expect(css('Vinyl.svelte')).toMatch(/:global\(body\.nib-lite #nibify-full\) \.on \.turn \{\s*animation-play-state: running;\s*animation-timing-function: steps\(54\)/);
+    expect(css('Vinyl.svelte')).toMatch(/:global\(body\.nib-drawn-slowly\) \.on \.turn \{\s*animation-timing-function: steps\(54\)/);
     expect(css('Words.svelte')).toMatch(/:global\(body\.nib-lite\) \.synced li \{\s*transition: none/);
   });
 
