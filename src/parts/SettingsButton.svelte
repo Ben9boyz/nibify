@@ -80,7 +80,7 @@
     z-index: 1000;
     width: min(900px, calc(100vw - 24px));
     /* (the same height on every side, so nothing jumps) */
-    height: min(880px, calc(100vh - 72px));
+    height: min(1120px, calc(100vh - 72px));
     border-radius: 16px;
     overflow: hidden;
     box-shadow:

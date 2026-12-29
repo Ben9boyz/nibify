@@ -428,12 +428,14 @@
   }
   .x.small {
     position: static;
-    width: auto;
-    height: auto;
-    margin-left: 12px;
-    padding: 3px 9px;
+    /* (round and large enough to hit; the line it stands on stays as low as its words) */
+    box-sizing: border-box;
+    flex: none;
+    width: calc(34 * var(--px));
+    height: calc(34 * var(--px));
+    margin: -6px 0 -6px 10px;
+    padding: 0;
     border: 1px solid var(--nib-brass);
-    border-radius: 999px;
     background: none;
     backdrop-filter: none;
     color: var(--nib-brass);
