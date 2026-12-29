@@ -200,36 +200,44 @@
     <div class="deckcell"><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} {tilt} /></div>
 
     <div class="np">
-      <div class="k"><span class="lbl">{kicker}</span>{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}<span class="spacer"></span><button class="x small look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button><button class="x small" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button></div>
-      {#if track}
-        <h1 title={track.name}>{track.name}</h1>
-        <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
+      <div class="above">
+        <div class="head">
+          <div class="k"><span class="lbl">{kicker}</span>{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}<span class="spacer"></span><button class="x small look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button><button class="x small" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button></div>
+          <h1 title={track?.name}>{track ? track.name : 'The platter is empty.'}</h1>
+        </div>
+        {#if track}
+          <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
 
-        {#if place}
-          <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
-            {#each place.segments as seg, i (i)}
-              <button
-                type="button"
-                aria-current={i === place.index ? 'true' : undefined}
-                style:--f={seg.share}
-                style:--p="{Math.round(seg.fill * 200) / 2}%"
-                onclick={() => play(seg.track.uri)}
-                aria-label="Play {seg.track.name}"
-                title={seg.track.name}
-              ></button>
-            {/each}
-          </div>
+          {#if place}
+            <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
+              {#each place.segments as seg, i (i)}
+                <button
+                  type="button"
+                  aria-current={i === place.index ? 'true' : undefined}
+                  style:--f={seg.share}
+                  style:--p="{Math.round(seg.fill * 200) / 2}%"
+                  onclick={() => play(seg.track.uri)}
+                  aria-label="Play {seg.track.name}"
+                  title={seg.track.name}
+                ></button>
+              {/each}
+            </div>
+          {/if}
+
+          <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
+            <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
+              onchange={(e) => {
+                seekTo(valueOf(e));
+                dragging = null;
+              }} />
+          </span>
+          <span class="times" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
+
+        {:else}
+          <p class="by">Pick a record and it will spin here.</p>
         {/if}
-
-        <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
-          <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
-            onchange={(e) => {
-              seekTo(valueOf(e));
-              dragging = null;
-            }} />
-        </span>
-        <span class="times" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
-
+      </div>
+      {#if track}
         <div class="pill">
           <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
           <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
@@ -240,26 +248,25 @@
           <button class="cb sm" class:liked={now.liked} type="button" onclick={like} aria-label={now.liked ? 'In Liked Songs' : 'Like'} aria-pressed={now.liked} title={now.liked ? 'Take it out of Liked Songs (L)' : 'Put it in Liked Songs (L)'}><Icon name={now.liked ? 'hearted' : 'heart'} size={18} /></button>
         </div>
 
-        <div class="row">
-          {#if leftOn}<span class="meta">{leftOn}</span>{/if}
-          <span class="vol" style:--done="{volume}%">
-            <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
-            <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
-                loudness(valueOf(e) / 100);
-                player.refresh();
-              }} />
-          </span>
-        </div>
+        <div class="below">
+          <div class="row">
+            {#if leftOn}<span class="meta">{leftOn}</span>{/if}
+            <span class="vol" style:--done="{volume}%">
+              <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
+              <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
+                  loudness(valueOf(e) / 100);
+                  player.refresh();
+                }} />
+            </span>
+          </div>
 
-        {#if next}
-          <button class="next" type="button" onclick={() => void tryTo('play that song', spotify.jumpTo(next.uid), () => (player.refresh(), queue.refresh()))} title="Play it now">
-            <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
-            <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
-          </button>
-        {/if}
-      {:else}
-        <h1>The platter is empty.</h1>
-        <p class="by">Pick a record and it will spin here.</p>
+          {#if next}
+            <button class="next" type="button" onclick={() => void tryTo('play that song', spotify.jumpTo(next.uid), () => (player.refresh(), queue.refresh()))} title="Play it now">
+              <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
+              <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
+            </button>
+          {/if}
+        </div>
       {/if}
     </div>
 
@@ -478,6 +485,43 @@
     gap: calc(14 * var(--px));
     min-width: 0;
   }
+  /* The bar and the buttons stay at one height from song to song (and ⏭ under the mouse): a longer name grows upwards
+     from them, and what's under them hangs down. */
+  .above,
+  .below,
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+  }
+  @container (min-width: 1180.02px) {
+    .np {
+      align-self: stretch;
+    }
+    .above {
+      flex: 1.4 0 0;
+      justify-content: flex-end;
+    }
+    .below {
+      flex: 1 0 0;
+    }
+    /* (nothing on: in the middle) */
+    .above:last-child {
+      justify-content: center;
+    }
+  }
+  .head {
+    --title: clamp(32px, 3.6cqi, calc(58 * var(--px)));
+    justify-content: flex-end;
+  }
+  /* (narrower, with the words under it: room for a name of two lines) */
+  @media (min-height: 721px) {
+    @container (max-width: 1180px) {
+      .head {
+        min-height: calc(18 * var(--px) + 8px + 14 * var(--px) + 2.18 * var(--title));
+      }
+    }
+  }
   .k {
     font: 700 calc(12 * var(--px))/1.4 'Manrope', sans-serif;
     letter-spacing: 0.22em;
@@ -502,7 +546,7 @@
     font-variant-numeric: tabular-nums;
   }
   h1 {
-    font: 500 clamp(32px, 3.6cqi, calc(58 * var(--px)))/1.04 'Fraunces', serif;
+    font: 500 var(--title)/1.04 'Fraunces', serif;
     letter-spacing: -0.02em;
     margin: 0;
     overflow-wrap: anywhere;
