@@ -95,3 +95,10 @@ it('the sleeve is flat once it has turned over', () => {
   expect(theme).toMatch(/\n\.nib-pull\.out \{[^}]*transform-style: flat;/);
   expect(theme).toMatch(/\n\.nib-pull\.out \.nib-pull-back \{[^}]*backface-visibility: visible;/);
 });
+
+// (one set of drawings: a mask can only be written out in the theme)
+it("the bar's shuffle, back, forward, repeat and speaker are full screen's own icons", async () => {
+  const { ICONS } = await import('../src/lib/icons');
+  const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replaceAll('%3C', '<').replaceAll('%3E', '>');
+  for (const name of ['shuffle', 'prev', 'next', 'repeat', 'vol', 'mute'] as const) expect(css).toContain(ICONS[name].replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"').replaceAll('"', "'"));
+});

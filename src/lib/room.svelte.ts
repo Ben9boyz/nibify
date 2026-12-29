@@ -13,7 +13,7 @@ import { flushSync, untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
 import { lookFor } from './pictures';
 import { timed } from './lag';
-import { turnText } from './textTurn';
+import { apart, SEEN, turnText } from './textTurn';
 import { groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
@@ -306,13 +306,18 @@ function fadeFrom(): void {
   was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: FADE_EASE, fill: 'forwards' }).finished.then(gone, gone);
 }
 
-/** The room changed to another record's, faded across: the background, and the text in sight with it (textTurn.ts). */
-function across(change: () => void): void {
+/** The room changed to another record's, faded across: the background, and the text in sight with it (textTurn.ts), if
+ *  `text` has it change to see: from one dark record to another it hardly does, and finding it all took 40 to 75 ms of
+ *  every such change (the owner's Report). */
+function across(change: () => void, text: boolean): void {
   if (document.hidden || document.documentElement.classList.contains('nib-lite')) return change();
   fadeFrom();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) return change();
   turnText(() => flushSync(change), FADE_MS, FADE_EASE);
 }
+
+/** `#rrggbb` as the browser would write it */
+const rgbOf = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
   const root = document.documentElement;
@@ -363,6 +368,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   });
 
   const stopEffects = $effect.root(() => {
+    const inkOf = (tone: CoverTone | null) => (roomFor(chosenTone(tone, roomSettings), roomSettings.scheme, roomSettings) ?? PLAIN).ink;
+    const turns = (to: CoverTone | null) => untrack(() => apart(rgbOf(inkOf(look?.tone ?? null)), rgbOf(inkOf(to))) > SEEN);
     let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null; shows: [string, string] | null } | null>(null);
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
     $effect(() => {
@@ -370,7 +377,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       if (!url) {
         // (no song, or one with no cover: once it's clear this isn't just the gap between songs)
         const later = setTimeout(() => {
-          if (look) across(() => (look = null));
+          if (look) across(() => (look = null), turns(null));
         }, HOLD_MS);
         return () => clearTimeout(later);
       }
@@ -379,7 +386,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         (l) => {
           // (another song of the same record: nothing to fade)
           const now = () => (look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null });
-          if ((l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now);
+          if ((l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
           else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
         },

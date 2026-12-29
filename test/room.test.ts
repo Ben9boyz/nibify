@@ -82,6 +82,30 @@ describe('the room', () => {
     expect(root.style.getPropertyValue('--nib-cover')).toBe('url("data:image/webp;base64,AAAA")');
   });
 
+  // (finding the text in sight took 40 to 75 ms of every new record, the owner's Report, though it hardly changed)
+  it('looks for the text to fade only where the ink changes: not from one dark record to another', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    const looks = vi.spyOn(document, 'createTreeWalker');
+    const spotify = createFakeSpotify();
+    const tones: Record<string, CoverTone> = { night: NIGHT, dusk: { main: '#1c1420', accent: '#8040a0', light: 0.1 }, cream: CREAM };
+    stop = startRoom(spotify, { colours: async (url) => ({ tone: tones[url]!, palette: null, blur: `data:image/webp;base64,${url}` }), hour: () => 13 });
+    const play = async (cover: string) => {
+      spotify.play([withCover(cover, cover)], null);
+      await settle();
+      vi.advanceTimersByTime(0);
+      await settle();
+    };
+    await play('night');
+    looks.mockClear();
+    await play('dusk');
+    expect(root.style.getPropertyValue('--nib-cover')).toContain('dusk');
+    expect(looks).not.toHaveBeenCalled();
+    await play('cream');
+    expect(looks).toHaveBeenCalled();
+    looks.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
   it("takes a light cover's colour: a light room, dark text", async () => {
     const spotify = begin();
     spotify.play([withCover('Rumours', 'cover:cream')], null);

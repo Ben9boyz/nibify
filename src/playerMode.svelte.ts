@@ -210,6 +210,20 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
     void unmount(toolsApp);
   });
   parts.push(startSeekTime(spotify));
+  // (the speaker's icon, off or not: nibify.css draws it)
+  const speaker = () => {
+    const bar = document.querySelector<HTMLElement>(`:is(${BAR}) .main-nowPlayingBar-volumeBar`);
+    if (!bar) return;
+    const { volume, muted } = spotify.nowPlaying();
+    const is = muted || !volume ? 'off' : 'on';
+    if (bar.dataset.nibVol !== is) bar.dataset.nibVol = is;
+  };
+  speaker();
+  const offSpeaker = every(timed('player: speaker', speaker), Math.min(everyMs, 250));
+  parts.push(() => {
+    offSpeaker();
+    document.querySelector<HTMLElement>('[data-nib-vol]')?.removeAttribute('data-nib-vol');
+  });
   if (modified) parts.push(startModified(spotify, everyMs));
   return () => {
     parts.forEach((stop) => stop());

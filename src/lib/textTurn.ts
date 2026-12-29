@@ -6,7 +6,7 @@
 /** more than this in sight (a long list of small text): the rest simply change */
 const MOST = 500;
 /** a change too small to see is made at once: how far apart two colours are, of 765 */
-const SEEN = 60;
+export const SEEN = 60;
 const ID = 'nib-turn';
 
 let last = '';
