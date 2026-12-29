@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { narrowReport, startNarrow, subject } from '../src/lib/narrow';
+import { fewer, narrowReport, startNarrow, subject } from '../src/lib/narrow';
 
 const sheet = (css: string) => {
   const style = document.createElement('style');
@@ -23,10 +23,23 @@ describe("where the room's colours are said on Spotify's pages", () => {
     const ours = sheet(OURS);
     stop = startNarrow();
     vi.advanceTimersByTime(3000);
-    expect(said(ours)).toContain('body.nibify .page :where(.page, .encore-base-set, .loud, .room, [class*=');
+    expect(said(ours)).toContain('body.nibify .page :where(.page, .encore-base-set, .loud, .room, .encore-bright-accent-set, [data-nib-own], :is(');
     expect(said(ours)).toContain('> *):not(:where(');
     expect(said(ours)).not.toContain('.plain');
     expect(narrowReport()).toBe('4 places, 3 strong');
+  });
+
+  // (measured: asked of the style, each step of a scroll or a glide had all that's in it styled again, 6 ms instead of 0.1)
+  it('asks nothing of the style or the class as text; what has a colour in its own style is marked', () => {
+    document.body.innerHTML = '<i style="--text-base: red"></i><b style="top: 0"></b>';
+    sheet('.x[class*="y"] { --text-base: #fff } .z[style*="q"] .w { --nib-ink: #fff }');
+    const ours = sheet(OURS);
+    stop = startNarrow();
+    vi.advanceTimersByTime(3000);
+    expect(said(ours)).toContain('.x');
+    expect(said(ours)).not.toMatch(/\[(style|class)/);
+    expect(document.querySelectorAll('[data-nib-own]')).toHaveLength(1);
+    expect(subject('.a [style*="b"]')).toBeUndefined();
   });
 
   it('a stylesheet that comes later is read too', async () => {
@@ -46,6 +59,10 @@ describe("where the room's colours are said on Spotify's pages", () => {
     vi.advanceTimersByTime(3000);
     expect(said(ours)).toBe(was);
     expect(narrowReport()).toMatch(/^everywhere/);
+  });
+
+  it('says the places in as few words as cover them', () => {
+    expect(fewer(['.a', '.a.b', '.c.d', 'button.c', '.encore-dark-theme.encore-base-set', '.encore-x-set', '[data-x="1"]', '[data-x="1"].q', '.a-b', ':is(.a, .z)'])).toEqual(['.a', '.c.d', 'button.c', '.encore-base-set', '.encore-x-set', '[data-x="1"]', '.a-b', ':is(.a, .z)']);
   });
 
   it('knows whom a selector is for', () => {

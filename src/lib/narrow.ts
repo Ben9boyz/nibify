@@ -8,7 +8,9 @@ import { rulesIn } from './sets';
 
 /** a wide rule's part: ours, for everything in something (but Spotify's coloured sets) */
 const WIDE = /^(?=.*body\.nibify)(.* )(?:\*$|\*?(?=:not\(:where\(:is\(\.encore-bright-accent-set))/;
-const LOOK_MS = 2000;
+const LOOK_MS = 1000;
+/** on an element with such a variable in its own style (marked, as a selector may not ask for that: see `subject`) */
+const OWN = 'data-nib-own';
 /** a rule with no more than this many classes, attributes and states never wins over ours */
 const WEAK = 1;
 
@@ -55,8 +57,18 @@ export function subject(selector: string): string | null | undefined {
   if (/::|:(?:before|after)\b/.test(last)) return null;
   let bare = without(without(last, ':not('), ':has(');
   bare = bare.replace(/:(?:hover|active|focus(?:-visible|-within)?|enabled|disabled|checked|first-child|last-child)(?![\w-(])/g, '');
+  // (asked of the style or the class as text, each change of either anywhere had all inside it styled again: 6 ms, not 0.1)
+  bare = bare.replace(/\[(?:style|class)[^\]]*\]/g, '');
   if (/^(?::root|html|body|:host)/.test(bare)) return null;
   return bare.replace(/^\*/, '') || undefined;
+}
+
+const pieces = (compound: string): string[] => compound.match(/(?:^|(?<=[\])\w-])|(?=[.#[:]))(?:[.#]?[\w-]+|\[[^\]]*\]|:[\w-]+(?:\(.*\))?)/g) ?? [compound];
+/** The same places or more, said in fewer: each is tried on every element there. Spotify's sets by their name
+ *  alone, and none that another covers (`.a.b` where there's `.a`). */
+export function fewer(places: Iterable<string>): string[] {
+  const all = [...new Set([...places].map((p) => /^[^:(]*(\.encore-[\w-]+-set)(?![\w-])/.exec(p)?.[1] ?? p))].map((p) => ({ p, of: new Set(pieces(p)) }));
+  return all.filter(({ of }, i) => !all.some((o, j) => i !== j && (o.of.size < of.size || (o.of.size === of.size && j < i)) && [...o.of].every((x) => of.has(x)))).map(({ p }) => p);
 }
 
 interface Found {
@@ -111,14 +123,20 @@ export function startNarrow(): () => void {
     for (const [rule, was] of ours) if (rule.selectorText !== was) rule.selectorText = was;
   };
   const narrow = () => {
-    const at = [...found.at];
-    const inside = [...found.strong, ...['--text-', '--background-', '--essential-', '--decorative-'].map((n) => `[style*="${n}"]`)];
     // (a coloured set: left out by some of the rules, not by others)
-    const where = `:where(${[...at, '[class*="-set"]', '[style*="--nib-"]', `:is(${inside.join(', ')}) > *`].join(', ')})`;
+    const sets = [...ours.values()].flatMap((was) => was.match(/\.encore-[\w-]+-set(?![\w-])/g) ?? []);
+    const own = `[${OWN}]`;
+    const where = `:where(${[...fewer([...found.at, ...sets, own]), `:is(${[...fewer(found.strong), own].join(', ')}) > *`].join(', ')})`;
     for (const [rule, was] of ours) rule.selectorText = cut(was, /,/).map((part) => part.replace(WIDE, (_, before: string) => `${before}${where}`)).join(', ');
     const [first] = ours.keys();
-    if (first && !first.selectorText.includes(':is([style') && !first.selectorText.includes('> *')) return widen('not taken');
+    if (first && !first.selectorText.includes(OWN)) return widen('not taken');
     state = `${found.at.size} places, ${found.strong.size} strong`;
+  };
+  /** marks those with a variable in their own style */
+  const mark = () => {
+    if (document.hidden) return;
+    const says = [...new Set([...names].map((name) => name.replace(/^(--[a-z]+-).*/, '$1')))].map((start) => `[style*="${start}"]:not([${OWN}])`).join(', ');
+    for (const el of document.body.querySelectorAll<HTMLElement>(says)) if ([...names].some((name) => el.style.getPropertyValue(name))) el.setAttribute(OWN, '');
   };
   /** the stylesheets not read yet, or added to since */
   function* look(): Generator<undefined, void> {
@@ -135,6 +153,7 @@ export function startNarrow(): () => void {
       const why = yield* read(rules, [...names], ours, found);
       if (why) return widen(why);
     }
+    mark();
     if (state === '(not yet)' || found.at.size + found.strong.size !== before) narrow();
   }
   /** our own wide rules, first */
