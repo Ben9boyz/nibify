@@ -381,14 +381,14 @@
     border-width: 0 1px 1px;
     background: color-mix(in srgb, var(--nib-ink) 3%, transparent);
   }
-  .groove :global(section > h4 + *) {
+  .groove :global(section > :nth-child(2)) {
     border-top-width: 1px;
     border-radius: 14px 14px 0 0;
   }
   .groove :global(section > :last-child) {
     border-radius: 0 0 14px 14px;
   }
-  .groove :global(section > h4 + :last-child) {
+  .groove :global(section > :nth-child(2):last-child) {
     border-radius: 14px;
   }
   .groove :global(h4) {

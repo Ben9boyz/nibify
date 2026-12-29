@@ -75,3 +75,16 @@ it('what is small and moves all the time does it in steps', () => {
   expect(small).toMatch(/\.halo \{\s*animation-timing-function: steps\(/);
   expect(readFileSync(join(PARTS, 'AlbumDrop.svelte'), 'utf8')).toMatch(/animation: eq [\d.]+s steps\(/);
 });
+
+// `span ~ span` and the like, with only a tag before the ~ or +: the browser rechecks all that comes after whatever is
+// put in, anywhere in Spotify (scrolling a playlist in the drop-down restyled every song in it, for a label elsewhere)
+it('no rule goes by a sibling named only by its tag', () => {
+  const bare = /(?:^|[\s>+~(,])(?:\*|[a-z][a-z0-9]*)\s*[~+]\s*(?![\d.])[a-z.*:#[]/;
+  expect(bare.test('.x > span ~ span')).toBe(true);
+  expect(bare.test('.x > .y ~ span')).toBe(false);
+  const theme = readFileSync(join(PARTS, '../theme/nibify.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = (css: string) => [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1]!.trim()).filter((r) => !r.startsWith('@') && bare.test(r));
+  // (a part's own names get a class from Svelte: only what it says :global of goes by its tag)
+  const inParts = parts.flatMap((p) => rules(p.css.replace(/\/\*[\s\S]*?\*\//g, ''))).filter((r) => r.includes(':global'));
+  expect([...rules(theme), ...inParts]).toEqual([]);
+});

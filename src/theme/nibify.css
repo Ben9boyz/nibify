@@ -918,7 +918,7 @@ body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsColl
   height: 16px !important;
   margin: 0 !important;
 }
-body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed button[aria-label='Open Your Library'] > span ~ span:not(.e-101111-visually-hidden):not([class*='visually-hidden']):not(#nibify-none) {
+body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed button[aria-label='Open Your Library'] > span:not(:first-of-type):not(.e-101111-visually-hidden):not([class*='visually-hidden']):not(#nibify-none) {
   display: none !important;
 }
 body.nibify.nib-library .main-yourLibraryX-header.main-yourLibraryX-headerIsCollapsed :is(button[aria-label='Open Your Library'], button[aria-label='Create']):hover {
@@ -2572,7 +2572,7 @@ body.nibify .nib-wait .acc-disco-head u {
   height: 40px;
   border-radius: 10px;
 }
-body.nibify .nib-wait .acc-disco-head u + u {
+body.nibify .nib-wait .acc-disco-head u:not(:first-of-type) {
   width: 120px;
   height: 14px;
   margin-top: 12px;

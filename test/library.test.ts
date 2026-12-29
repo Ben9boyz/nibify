@@ -507,7 +507,7 @@ describe("Spotify's library, made iTunes-style", () => {
     expect(icon.body).toMatch(/top:\s*50%/);
     expect(icon.body).toMatch(/translate:\s*-50% -50%/);
     expect(chip.body).toMatch(/position:\s*relative/);
-    const swap = collapsed.find((r) => r.sel.includes('Open Your Library') && /> span ~ span/.test(r.sel))!;
+    const swap = collapsed.find((r) => r.sel.includes('Open Your Library') && /> span:not\(:first-of-type\)/.test(r.sel))!;
     expect(swap.body).toMatch(/display:\s*none/);
     await fireEvent.click(within(grid()!).getByRole('button', { name: 'Moods' }));
     document.querySelector('.main-yourLibraryX-header')!.classList.add('main-yourLibraryX-headerIsCollapsed');
