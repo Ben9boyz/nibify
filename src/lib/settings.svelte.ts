@@ -134,7 +134,7 @@ export interface Settings {
   libraryDynamic: boolean;
   /** the deck's tilt mode: follow the mouse, or stay static */
   tiltMode: TiltMode;
-  /** the sleeve sits over the record on the turntable (a press on it moves it for that record alone: Deck.svelte) */
+  /** the sleeve sits over the record on the turntable, or beside it */
   sleeveOver: boolean;
   /** modified Spotify: a song's Canvas video plays at the top of Spotify's Now Playing panel in place of the
    *  turntable; off, the turntable is always there (#19, the owner's ask) */

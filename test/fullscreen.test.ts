@@ -1,4 +1,5 @@
 // Nibify's full-screen player (#10) against the fake Spotify: how it opens and closes, the turntable, and the words.
+import { flushSync } from 'svelte';
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { lineAt } from '../src/lib/lyrics';
@@ -332,22 +333,22 @@ describe('the record and the player, changed in full screen', () => {
     setDeck('none');
   });
 
-  it('pressing the sleeve brings it in front of the turntable; pressed again, it goes back; there is one record, on the platter', async () => {
+  it('the sleeve lies where Settings says, and a press on it moves nothing; there is one record, on the platter', async () => {
     const was = settings.sleeveOver;
     setSleeveOver(false);
     const s = setup();
     stop = s.stop;
     openFullScreen();
-    const sleeve = await screen.findByRole('button', { name: 'Bring the sleeve in front of the turntable' });
-    expect(sleeve.querySelector('.vinyl')).toBeNull();
+    await waitFor(() => expect(document.querySelector('.full .slv')).toBeTruthy());
+    const sleeve = document.querySelector('.full .slv')!;
+    expect(sleeve.closest('button')).toBeNull();
     await fireEvent.click(sleeve);
-    expect(sleeve.getAttribute('aria-pressed')).toBe('true');
-    expect(sleeve.classList.contains('front')).toBe(true);
+    expect(sleeve.classList.contains('front')).toBe(false);
     expect(document.querySelectorAll('.full .vinyl')).toHaveLength(1);
     expect(dialog()).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Put the sleeve back beside the turntable' }));
-    expect(sleeve.classList.contains('front')).toBe(false);
-    expect(document.querySelector('.full .plat')).toBeTruthy();
+    setSleeveOver(true);
+    flushSync();
+    expect(sleeve.classList.contains('front')).toBe(true);
     setSleeveOver(was);
   });
 });

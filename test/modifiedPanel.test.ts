@@ -115,14 +115,14 @@ describe("modified Spotify's Now Playing panel", () => {
     expect(deck()?.querySelector('.tt .vinyl.on')).toBeTruthy();
   });
 
-  it('a click on the turntable, or on the album with Turntable off, opens full screen; the sleeve keeps its own press', async () => {
+  it('a click on the turntable, its sleeve too, or on the album with Turntable off, opens full screen', async () => {
     setPlayer('modified');
     const spotify = begin();
     const offFull = startFullScreen(spotify, { tickMs: 10 });
     try {
       await fireEvent.click(deck()!.querySelector('.slv')!);
-      expect(document.querySelector('#nibify-full')).toBeNull();
-      await fireEvent.click(deck()!.querySelector('.slv')!); // (and back)
+      await waitFor(() => expect(document.querySelector('#nibify-full')).toBeTruthy());
+      closeFull();
       await fireEvent.click(deck()!.querySelector('.tt')!);
       await waitFor(() => expect(document.querySelector('#nibify-full')).toBeTruthy());
       closeFull();
@@ -330,15 +330,8 @@ describe("modified Spotify's Now Playing panel", () => {
     await waitFor(() => expect(panelWords()?.querySelector('li button')).toBeTruthy());
     await fireEvent.click(panelWords()!.querySelector('li:nth-child(2) button')!);
     expect(spotifys).not.toHaveBeenCalled();
-    // (and nibify's own handlers still act: the line seeks, the sleeve moved)
+    // (and nibify's own handlers still act: the line seeks; the sleeve stays where Settings has it)
     expect(spotify.nowPlaying().positionMs).toBe(10_000);
-    expect(sleeve().classList.contains('front')).toBe(false);
-    // (for this record alone: the next starts with its sleeve over the record again, and so does this one next time)
-    const other = { ...fakeTrack('Elsewhere'), album: { ...fakeTrack('Elsewhere').album, uri: 'spotify:album:elsewhere' } };
-    spotify.play([other], 'spotify:album:elsewhere');
-    await waitFor(() => expect(sleeve().classList.contains('front')).toBe(true));
-    spotify.play(songs, null);
-    await new Promise((r) => setTimeout(r, 60));
     expect(sleeve().classList.contains('front')).toBe(true);
     expect(loadSettings().sleeveOver).toBe(true);
   });

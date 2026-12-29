@@ -30,10 +30,9 @@
   const tilt: Tilt = $derived(calm || settings.tiltMode === 'static' ? { x: 0, y: 0, sheen: -30, live: false } : tiltFor(pointer, box, 6));
 </script>
 
-<!-- a click on the turntable or the album opens full screen (the sleeve beside the turntable keeps its own press;
-     the album is a button for the keys) -->
+<!-- a click anywhere on it opens full screen (the album is a button for the keys) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="nib-np-deck" role="presentation" bind:this={whole} title="Full screen, with the words" onclick={(e) => !(e.target as Element).closest('.slv') && openFullScreen()} onpointerenter={measure} onpointermove={(e) => {
+<div class="nib-np-deck" role="presentation" bind:this={whole} title="Full screen, with the words" onclick={() => openFullScreen()} onpointerenter={measure} onpointermove={(e) => {
     measure();
     pointer = { x: e.clientX, y: e.clientY };
   }} onpointerleave={() => (pointer = null)}>

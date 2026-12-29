@@ -1,15 +1,10 @@
 <!--
   nibify-old's deck: the sleeve leaning on the turntable, the record on the platter and the arm crossing it as its
   side plays, the whole rig tilting as `tilt` says. The sleeve lies over the record, or beside it, as Settings →
-  Record says; pressing it moves it to the other, for that record: the next one starts as set. The record stays on the
+  Turntable says, and nowhere else: it isn't a button. The record stays on the
   platter, so the sleeve is drawn empty. The full-screen player's deck, and the
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
-<script lang="ts" module>
-  /** the album whose sleeve was moved by hand (in the panel and full screen alike) */
-  const moved = $state({ album: '', over: true });
-</script>
-
 <script lang="ts">
   import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
@@ -50,27 +45,16 @@
   const gaps = $derived(held.on.gaps);
 
   const artist = $derived(track?.artists[0] ?? null);
-  const album = $derived(track?.album.uri || track?.album.name || '');
-  /** by hand, since Settings last said where it goes */
-  const byHand = $derived(!!album && moved.album === album && moved.over === settings.sleeveOver);
-  const front = $derived(settings.sleeveOver !== byHand);
-  function move(): void {
-    moved.album = byHand ? '' : album;
-    moved.over = settings.sleeveOver;
-  }
-  $effect(() => {
-    // (another record on: this one starts as set too, when it's played again)
-    if (album && moved.album && moved.album !== album) moved.album = '';
-  });
+  const front = $derived(settings.sleeveOver);
   const label = $derived(`${artist?.name ?? ''} ★ ${track?.album.name ?? ''} ★`);
 </script>
 
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
-      <button class="slv" data-size={size} class:front type="button" onclick={move} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+      <div class="slv" data-size={size} class:front>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
-      </button>
+      </div>
       <div class="tt">
         <Turntable
           image={track.coverUrl}
@@ -121,18 +105,7 @@
     top: 6%;
     width: 62%;
     z-index: 2;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
     transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .slv:focus-visible {
-    outline: 2px solid var(--nib-brass);
-    outline-offset: 4px;
   }
   /* fixed colour: the shadow its edge throws on the record beside it */
   .slv :global(.jacket) {
@@ -151,7 +124,7 @@
   .slv[data-size='45'] :global(.sleeve) {
     --lp: calc(100% * 12 / 7);
   }
-  /* pressed: the sleeve comes in front of the turntable, over its record */
+  /* Settings → Turntable → Sleeve, Over the record: it comes in front of the turntable, over its record */
   .slv.front {
     z-index: 4;
     transform: translate3d(8%, -2%, 60px) scale(1.04);
