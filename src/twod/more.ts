@@ -4,21 +4,33 @@
 // what it says, so once for each button stopped at 144 covers, with the rest out of reach.
 import { timed } from '../lib/lag';
 const AHEAD = 1200;
+// Putting them in takes a few frames, which shows only while the page moves: so as soon as you stand still, the next
+// ones come from further off, and scrolling on finds them there.
+const AHEAD_STILL = 4000;
+const STILL_MS = 200;
 
 export function startAutoMore({ everyMs = 300 } = {}): () => void {
   let pressed: { b: Element; said: string | null } | null = null;
-  const check = () => {
+  let moved = 0;
+  const check = (ahead: number) => {
     // (the real one: not the still copy of the 2D view lying under a sleeve)
     const b = [...document.querySelectorAll<HTMLButtonElement>('.acc-more > button')].find((x) => !x.closest('.nib-home-under'));
     if (pressed && (pressed.b !== b || pressed.said !== b.textContent)) pressed = null;
-    if (!b || pressed || b.getBoundingClientRect().top > innerHeight + AHEAD) return;
+    if (!b || pressed || b.getBoundingClientRect().top > innerHeight + ahead) return;
     pressed = { b, said: b.textContent };
     b.click();
   };
-  const timer = setInterval(timed('2D: loading more', check), everyMs);
-  document.addEventListener('scroll', check, { capture: true, passive: true });
+  const onscroll = () => {
+    moved = performance.now();
+    check(AHEAD);
+  };
+  const ontime = () => {
+    if (!document.hidden) check(performance.now() - moved > STILL_MS ? AHEAD_STILL : AHEAD);
+  };
+  const timer = setInterval(timed('2D: loading more', ontime), everyMs);
+  document.addEventListener('scroll', onscroll, { capture: true, passive: true });
   return () => {
     clearInterval(timer);
-    document.removeEventListener('scroll', check, { capture: true });
+    document.removeEventListener('scroll', onscroll, { capture: true });
   };
 }

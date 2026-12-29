@@ -29,6 +29,19 @@ describe('loading more as you scroll', () => {
     expect(clicked).not.toHaveBeenCalled();
   });
 
+  it('loads from further off while you stand still, not while the page moves', async () => {
+    const clicked = more(innerHeight + 3000);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+    stop = startAutoMore({ everyMs: 5 });
+    document.dispatchEvent(new Event('scroll'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(clicked).not.toHaveBeenCalled();
+    now.mockReturnValue(10_300);
+    await new Promise((r) => setTimeout(r, 20));
+    now.mockRestore();
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
   it('goes on to the last cover, though it stays the same button', async () => {
     const clicked = more(0);
     const b = document.querySelector('button')!;

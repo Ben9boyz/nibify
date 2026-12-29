@@ -7,8 +7,9 @@ import { timed } from '../lib/lag';
 
 const MAX_TILT = 2.5;
 const CARDS = '.acc-card[data-uri], .acc-tile[data-uri]';
-/** did this change put a card on the page */
-const bringsCard = (c: MutationRecord) => [...c.addedNodes].some((n) => n instanceof Element && (n.matches(CARDS) || !!n.querySelector(CARDS)));
+/** the cards this change put on the page */
+const broughtBy = (c: MutationRecord): HTMLElement[] =>
+  [...c.addedNodes].flatMap((n) => (!(n instanceof HTMLElement) ? [] : n.matches(CARDS) ? [n] : [...n.querySelectorAll<HTMLElement>(CARDS)]));
 
 /** An album's tilt in degrees, from its uri: the same every time it's drawn, between −2.5 and 2.5. */
 export function tiltFor(uri: string): number {
@@ -27,26 +28,23 @@ export interface DressedCards {
 /** Dresses every card on the page, now and as React adds more. `playing`: the uris that count as playing (the
  *  song's album, and what it plays from). Calling the result stops it. */
 export function dressCards({ playing }: { playing: () => (string | null | undefined)[] }): DressedCards {
-  const dress = (root: ParentNode) => {
+  const dress = (cards: Iterable<HTMLElement>) => {
     const now = new Set(playing().filter(Boolean));
-    for (const card of root.querySelectorAll<HTMLElement>(CARDS)) {
+    for (const card of cards) {
       const uri = card.dataset.uri!;
       if (!card.style.getPropertyValue('--nib-tilt')) card.style.setProperty('--nib-tilt', `${tiltFor(uri)}deg`);
       card.classList.toggle('nib-playing', now.has(uri));
     }
   };
-  // (Spotify's page changes all the time: only for new cards, once a frame at most)
-  let queued = false;
+  const all = () => document.querySelectorAll<HTMLElement>(CARDS);
+  // (Spotify's page changes all the time: only the new cards, and at once: a frame later the browser had worked out
+  // how they look, and did it all over again for their tilt)
   const seen = new MutationObserver((changes) => {
-    if (queued || !changes.some(bringsCard)) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      dress(document);
-    });
+    const cards = changes.flatMap(broughtBy);
+    if (cards.length) dress(cards);
   });
   seen.observe(document.body, { childList: true, subtree: true });
-  dress(document);
+  dress(all());
   const stop = (() => seen.disconnect()) as DressedCards;
   // (asked every second: the covers are gone through when what plays has changed, and now and then in case React has
   // drawn one's classes afresh)
@@ -58,7 +56,7 @@ export function dressCards({ playing }: { playing: () => (string | null | undefi
     if (now === last && ++same < 10) return;
     last = now;
     same = 0;
-    dress(document);
+    dress(all());
   });
   return stop;
 }
