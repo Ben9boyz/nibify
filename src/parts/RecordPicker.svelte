@@ -1,9 +1,9 @@
 <!--
   Another record without leaving full screen (parts/FullScreen.svelte): three that go with what's on (lib/vibe) look in over
   the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
-  pressed, it plays. The small crate under them brings all your albums and playlists out, the turntable still in
+  pressed, it's taken up, to look at and to play. The small crate under them brings all your albums and playlists out, the turntable still in
   view: a crate of large sleeves one behind another, latest first, to flip through with the wheel, the arrows or the line
-  under it, with a search. The one in front pressed plays, and they go back;
+  under it, with a search. The one in front pressed is taken up, and put back there;
   its Play next puts it after the song that's on, and you can go on looking.
 -->
 <script lang="ts">
@@ -17,7 +17,7 @@
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
 
-  let { spotify, still, now, open = $bindable(false), onplay }: { spotify: SpotifyAdapter; still: boolean; /** what's on */ now: OnNow | null; open?: boolean; onplay: () => void } = $props();
+  let { spotify, still, now, open = $bindable(false), away = false, onhold }: { spotify: SpotifyAdapter; still: boolean; /** what's on */ now: OnNow | null; open?: boolean; /** one of them is in your hands */ away?: boolean; /** one pressed: taken up from that sleeve (parts/HeldSleeve) */ onhold: (r: ShelfRecord, from: Element | null) => void } = $props();
 
   const playing = $derived(now?.from ?? []);
   const KINDS = [['fits', 'Fits this song'], ['albums', 'Albums'], ['playlists', 'Playlists']] as const;
@@ -125,10 +125,11 @@
       edge?.focus({ preventScroll: true });
     };
   });
-  function put(r: ShelfRecord): void {
-    open = false;
-    void tryTo(`play ${r.name}`, spotify.playAlbum(r.uri), onplay);
-  }
+  const take = (r: ShelfRecord) => (e: Event) => {
+    const el = e.currentTarget as Element;
+    const its = el.matches('input') ? el.closest('.picker')?.querySelector(`.rec[tabindex='0']`) : el;
+    onhold(r, its?.querySelector('.pic') ?? null);
+  };
   /** After the song that's on, before what's queued already: an album in its order, or shuffled where Shuffle is on, as
    *  it would play. No more of a long playlist than Spotify shows of its queue. */
   const NEXT_MOST = 80;
@@ -164,15 +165,15 @@
     if (e.key !== 'Enter') return;
     e.preventDefault();
     if (at && e.shiftKey) void next(at);
-    else if (at) put(at);
+    else if (at) take(at)(e);
     else say('Nothing by that name in your library');
   };
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 </script>
 
-<div class="edge" class:away={still || open} role="group" aria-label="Goes with this" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}>
+<div class="edge" class:away={still || open || away} inert={away} role="group" aria-label="Goes with this" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}>
   {#each peeking as r (r.uri)}
-    <button class="peek" type="button" onclick={() => put(r)} aria-label="Play {r.name}" in:fade={{ duration: calm ? 0 : 500 }}>
+    <button class="peek" type="button" onclick={take(r)} aria-label="Look at {r.name}" in:fade={{ duration: calm ? 0 : 500 }}>
       <span class="slip"><i></i><Cover src={r.imageUrl} title={r.name} class="pic" /></span>
       <span class="says" aria-hidden="true"><b>{r.name}</b>{r.by}</span>
     </button>
@@ -182,7 +183,7 @@
 
 {#if open}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="picker" role="group" aria-label="Choose another record" onkeydown={about} transition:fly={{ x: 40, duration: calm ? 0 : 240 }}>
+  <div class="picker" inert={away} role="group" aria-label="Choose another record" onkeydown={about} transition:fly={{ x: 40, duration: calm ? 0 : 240 }}>
     <div class="top">
       <label><Icon name="search" size={16} /><input type="text" bind:this={field} bind:value={search} onkeydown={first} placeholder="Find a record" aria-label="Find an album or a playlist" spellcheck="false" autocomplete="off" /></label>
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
@@ -193,7 +194,7 @@
     {#if at}
       <div class="crate" onwheel={wheel}>
         {#each near as { r, k } (r.uri)}
-          <button class="rec" class:gone={k < 0} class:far={k > BEHIND} style:--k={k} style:z-index={50 - k} type="button" tabindex={k ? -1 : 0} onclick={() => (k ? (front += k) : put(r))} aria-hidden={k !== 0} aria-label={k ? r.name : `Play ${r.name}`} title={k ? r.name : `Play ${r.name}`}>
+          <button class="rec" class:gone={k < 0} class:far={k > BEHIND} style:--k={k} style:z-index={50 - k} type="button" tabindex={k ? -1 : 0} onclick={(e) => (k ? (front += k) : take(r)(e))} aria-hidden={k !== 0} aria-label={k ? r.name : `Look at ${r.name}`} title={k ? r.name : `Look at ${r.name}`}>
             <Cover src={r.imageUrl} title={r.name} class="pic" /><i></i>
           </button>
         {/each}

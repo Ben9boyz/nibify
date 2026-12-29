@@ -67,7 +67,7 @@
      eased away to nothing on every side, it melts into the room. */
   .room {
     top: 50%;
-    left: 22.6%;
+    left: 20.4%;
     /* (every Canvas is 9 by 16) */
     aspect-ratio: 9 / 16;
     width: min(56.25vh, 43%);

@@ -3,6 +3,8 @@
   and folds open. The front on the left; on the right the back, in the room's colours (the cover's own): what it's called and
   who by, its songs side by side with the needle's place under the one that plays, and the small print at the foot. A song pressed
   once is selected, twice it plays. Esc, the front or the room round it puts it back.
+  Another record, taken from the right, has a Play of its own; begun, it folds shut and flies over to the deck, where it's
+  the one that plays by the time it's gone from sight.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -14,28 +16,37 @@
   import { hugeCover } from '../lib/imageUrl';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { settings } from '../lib/settings.svelte';
-  import type { Album, NowPlaying, Track } from '../spotify/adapter';
+  import type { Album, NowPlaying, ShelfRecord, Track } from '../spotify/adapter';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
   import Vinyl from './Vinyl.svelte';
 
   let {
+    rec,
     track,
     album,
+    unread = false,
     now,
     from,
+    onto,
     onplay,
     ontoggle,
     onback,
   }: {
-    track: Track;
-    /** its record, once Spotify has given it */
+    /** the one in your hands: the playing song's own, or another */
+    rec: ShelfRecord;
+    track: Track | null;
+    /** its songs, once Spotify has given them */
     album: Album | null;
+    /** …which it hasn't, so far */
+    unread?: boolean;
     now: NowPlaying;
-    /** the sleeve on the deck, which it comes from and goes back to */
+    /** the sleeve it comes from and goes back to */
     from: () => Element | null | undefined;
-    /** a song pressed */
-    onplay: (uri: string) => void;
+    /** another record: the sleeve on the deck, where it goes when it's begun */
+    onto?: () => Element | null | undefined;
+    /** a song pressed twice, or none: the whole record */
+    onplay: (uri?: string) => void;
     ontoggle: () => void;
     onback: () => void;
   } = $props();
@@ -44,32 +55,38 @@
   let front = $state<HTMLElement>();
   let list = $state<HTMLElement>();
 
-  const by = $derived((album?.artists.length ? album.artists : track.artists).map((a) => a.name).join(', '));
-  const discs = $derived(album ? byDisc(album.songs) : []);
+  const isList = $derived(rec.uri.includes(':playlist:'));
+  const by = $derived(!isList && album?.artists.length ? album.artists.map((a) => a.name).join(', ') : rec.by);
+  /** it's what plays: a song from it is the one that's on */
+  const its = $derived(isList ? now.contextUri === rec.uri : track?.album.uri === rec.uri);
+  /** (a playlist can have thousands: as many as anyone reads on a sleeve) */
+  const MOST = 300;
+  const shown = $derived(isList ? (album?.songs ?? []).slice(0, MOST).map((s, i) => ({ ...s, disc: 1, n: i + 1 })) : (album?.songs ?? []));
+  const discs = $derived(album ? byDisc(shown) : []);
   const headed = $derived(discHeadings(discs));
   const count = $derived(album?.songs.length ?? 0);
-  const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
+  const total = $derived((album?.songs ?? []).reduce((sum, s) => sum + s.durationMs, 0));
   const streams = $derived((album?.songs ?? []).reduce((sum, s) => sum + (s.streams ?? 0), 0));
   let plays = $state.raw<PlayCounts>(new Map());
   const heard = $derived(album?.songs.some((s) => plays.get(s.uri)) ? playsOf(album.songs, plays) : null);
   /** who else is on a song, beside whose record it is */
   const guests = (artists: { name: string }[]) => {
-    const theirs = new Set((album?.artists ?? []).map((a) => a.name));
+    const theirs = new Set(isList ? [] : (album?.artists ?? []).map((a) => a.name));
     return artists.filter((a) => !theirs.has(a.name)).map((a) => a.name).join(', ');
   };
   // one list as long as it reads well, then two side by side, printed as large as they fill the back (a guest takes a line more)
-  const lines = $derived((album?.songs ?? []).reduce((sum, s) => sum + (guests(s.artists) ? 1.45 : 1), 0) + (headed ? discs.length * 1.5 : 0));
+  const lines = $derived(shown.reduce((sum, s) => sum + (guests(s.artists) ? 1.45 : 1), 0) + (headed ? discs.length * 1.5 : 0));
   const two = $derived(lines > 13);
   const size = $derived(Math.min(two ? 2.3 : 2.75, Math.max(1.75, 27.5 / Math.max(1, two ? lines / 2 : lines))));
-  const huge = $derived(hugeCover(track.coverUrl));
+  const huge = $derived(hugeCover(rec.imageUrl));
   let sharp = $state<string | null>(null);
 
   // ── up from the deck, and back to it ──
   const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
   const calm = () => !front?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  /** where the deck's sleeve is, as a move of the front from its own place */
-  const atDeck = (): string | null => {
-    const a = from()?.getBoundingClientRect();
+  /** where that sleeve is, as a move of the front from its own place */
+  const placeOf = (el: Element | null | undefined): string | null => {
+    const a = el?.getBoundingClientRect();
     const b = front?.getBoundingClientRect();
     return a?.width && b?.width ? `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` : null;
   };
@@ -77,14 +94,53 @@
   export function back(): void {
     if (going) return;
     going = true;
-    const to = calm() ? null : atDeck();
+    const to = calm() ? null : placeOf(from());
     if (!to) return onback();
     // (folded shut first: the back is off by the time it lands)
     const run = front!.animate([{ transform: 'none' }, { transform: to }], { duration: 420, delay: 90, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' });
     run.onfinish = run.oncancel = onback;
   }
+  // ── begun: over to the deck, and there it lies on the old sleeve until that has become this one ──
+  const LANDS_MS = 720;
+  const TURNED_MS = 2600;
+  let landing = $state(false);
+  function begin(uri?: string): void {
+    if (going) return;
+    onplay(uri);
+    const deck = onto?.();
+    if (!deck) return;
+    going = landing = true;
+    const to = calm() ? null : placeOf(deck);
+    const was = track?.uri;
+    const picture = () => deck.querySelector('img')?.src;
+    const before = picture();
+    const done = () => {
+      if (!front?.animate) return onback();
+      const off = front.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
+      off.onfinish = off.oncancel = onback;
+    };
+    const t = performance.now();
+    const look = () => {
+      const on = track?.uri !== was && (picture() !== before || rec.imageUrl === before);
+      if (!on && performance.now() - t < TURNED_MS) return void setTimeout(look, 60);
+      done();
+    };
+    if (!to) return look();
+    // (up a little and round as it goes, as a hand would carry it)
+    const [x, y, k] = /translate\((.+)px, (.+)px\) scale\((.+)\)/.exec(to)!.slice(1).map(Number) as [number, number, number];
+    const mid = `translate(${x * 0.55}px, ${y * 0.45 - 60}px) scale(${1 + (k - 1) * 0.62}) rotate(-5deg)`;
+    const run = front!.animate(
+      [
+        { transform: 'none', easing: 'cubic-bezier(0.45, 0, 0.7, 0.6)' },
+        { transform: mid, offset: 0.5, easing: 'cubic-bezier(0.3, 0.45, 0.2, 1)' },
+        { transform: to },
+      ],
+      { duration: LANDS_MS, delay: 110, fill: 'both' },
+    );
+    run.onfinish = run.oncancel = look;
+  }
   onMount(() => {
-    const start = calm() ? null : atDeck();
+    const start = calm() ? null : placeOf(from());
     if (start) front!.animate([{ transform: start }, { transform: 'none' }], { duration: 560, easing: EASE });
     stepInto(el!);
     const free = keepInside(el!);
@@ -94,7 +150,7 @@
   });
   // (the playing song in sight, on a long record: the list alone is moved)
   $effect(() => {
-    void track.uri;
+    void track?.uri;
     const row = list?.querySelector<HTMLElement>('[aria-current]');
     if (!row || !list || list.scrollHeight <= list.clientHeight) return;
     const d = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
@@ -106,36 +162,39 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (Esc and the button do the same) -->
-<div class="held" class:going role="group" aria-label="{track.album.name}, the record" bind:this={el} onclick={around}>
+<div class="held" class:going class:landing role="group" aria-label="{rec.name}, the record" bind:this={el} onclick={around}>
   <div class="veil"></div>
   <div class="fold">
-    <span class="disc"><Vinyl image={track.coverUrl} title={track.album.name} label="{by} ★ {track.album.name} ★" press={settings.press} labelStyle={settings.labelStyle} spinning={!now.paused} glow={false} /></span>
+    <span class="disc"><Vinyl image={rec.imageUrl} title={rec.name} label="{by} ★ {rec.name} ★" press={settings.press} labelStyle={settings.labelStyle} spinning={its && !now.paused} glow={false} /></span>
     <section class="back" aria-label="The back of the sleeve">
       <header>
-        <span class="small"><Cover src={track.coverUrl} title={track.album.name} /></span>
+        <span class="small"><Cover src={rec.imageUrl} title={rec.name} /></span>
         <div class="who">
-          <h2 title={track.album.name}>{track.album.name}</h2>
+          <h2 title={rec.name}>{rec.name}</h2>
           <p class="by" title={by}>{by}</p>
         </div>
+        {#if onto && !its}<button class="begin" type="button" onclick={() => begin()} aria-label="Play {rec.name}" title={now.shuffle ? 'Play it, in any order: Shuffle is on' : 'Play it'}><Icon name="play" size={20} /></button>{/if}
       </header>
       <div class="songs" class:two style:--size={size.toFixed(2)} bind:this={list}>
         {#each discs as disc (disc.number)}
           {#if headed}<h3>Disc {disc.number}<span>{lengthOf(disc.ms)}</span></h3>{/if}
           <ol aria-label={headed ? `Disc ${disc.number}` : 'Songs'}>
             {#each disc.tracks as song (song.uri + song.n)}
-              {@const on = song.uri === track.uri}
+              {@const on = its && song.uri === track?.uri}
               {@const feat = guests(song.artists)}
               <li>
-                <button type="button" aria-current={on ? 'true' : undefined} aria-label={on ? (now.paused ? `Go on with ${song.name}` : `Pause ${song.name}`) : `Play ${song.name}`} title="Play {song.name}" onclick={twice(() => (on ? ontoggle() : onplay(song.uri)))}>
+                <button type="button" aria-current={on ? 'true' : undefined} aria-label={on ? (now.paused ? `Go on with ${song.name}` : `Pause ${song.name}`) : `Play ${song.name}`} title="Play {song.name}" onclick={twice(() => (on ? ontoggle() : begin(song.uri)))}>
                   <span class="n">{#if on}<Icon name={now.paused ? 'play' : 'pause'} size={13} />{:else}{song.n}{/if}</span>
                   <span class="name">{song.name}{#if feat}<small>{feat}</small>{/if}</span>
                   <span class="len">{clock(song.durationMs)}</span>
-                  {#if on}<i use:along={{ positionMs: now.positionMs, durationMs: track.durationMs, paused: now.paused }}></i>{/if}
+                  {#if on}<i use:along={{ positionMs: now.positionMs, durationMs: song.durationMs, paused: now.paused }}></i>{/if}
                 </button>
               </li>
             {/each}
           </ol>
         {/each}
+        {#if count > shown.length}<p class="more">and {(count - shown.length).toLocaleString('en')} more</p>{/if}
+        {#if unread}<p class="more" role="status">Its songs couldn’t be read just now.</p>{/if}
       </div>
       <footer>
         {#if album}
@@ -148,8 +207,8 @@
       </footer>
     </section>
     <button class="front" type="button" bind:this={front} onclick={back} aria-label="Put the record back" title="Put it back (Esc)">
-      <Cover src={track.coverUrl} title={track.album.name} cors fades />
-      {#if huge && huge !== track.coverUrl}{#key huge}<img src={huge} alt="" class:sharp={sharp === huge} onload={() => (sharp = huge)} />{/key}{/if}
+      <Cover src={rec.imageUrl} title={rec.name} cors fades />
+      {#if huge && huge !== rec.imageUrl}{#key huge}<img src={huge} alt="" class:sharp={sharp === huge} onload={() => (sharp = huge)} />{/key}{/if}
     </button>
   </div>
 </div>
@@ -273,6 +332,35 @@
       transform: rotateY(-90deg);
     }
   }
+  .begin {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: max(44px, calc(8.4 * var(--u)));
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--nib-brass);
+    color: var(--nib-on-brass);
+    transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .begin:hover {
+    transform: scale(1.05);
+  }
+  .begin:focus-visible {
+    outline: 2px solid var(--nib-ink);
+    outline-offset: 3px;
+  }
+  .begin :global(svg) {
+    width: 44%;
+    height: 44%;
+  }
+  .more {
+    margin: 1em calc(1.6 * var(--u));
+    font-size: max(13px, calc(1.8 * var(--u)));
+    color: color-mix(in srgb, var(--nib-ink) 72%, transparent);
+  }
   .small {
     display: none;
   }
@@ -351,6 +439,7 @@
     border-radius: 7px;
     background: none;
     text-align: left;
+    cursor: default;
     font-size: var(--row);
     line-height: 1.32;
   }

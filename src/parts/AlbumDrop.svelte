@@ -1308,7 +1308,8 @@
     color: var(--nib-ink);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    /* (the plain arrow, as Spotify's own rows have) */
+    cursor: default;
     break-inside: avoid;
     overflow: hidden;
     /* (pressed twice, its words aren't to be marked) */

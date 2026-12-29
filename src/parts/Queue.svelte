@@ -350,7 +350,7 @@
     background: none;
     color: var(--nib-ink);
     text-align: left;
-    cursor: pointer;
+    cursor: default;
   }
   .song:focus:not(:focus-visible) {
     border-radius: 6px;

@@ -124,11 +124,8 @@
     border: 0;
     border-radius: 3px;
     background: transparent;
-    transition: background 0.25s;
-  }
-  .take:hover {
-    /* fixed colour: a little more light on the card */
-    background: linear-gradient(125deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 60%);
+    /* (all that says it can be pressed: a light on it was too much) */
+    cursor: pointer;
   }
   /* fixed colour: the shadow its edge throws on the record beside it */
   .slv :global(.jacket) {

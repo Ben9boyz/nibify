@@ -148,6 +148,8 @@ describe('the full-screen player', () => {
     stop = s;
     vi.spyOn(spotify, 'shelf').mockResolvedValue({ albums: [{ uri: 'spotify:album:x', name: 'Ørsted', by: 'Åse', imageUrl: null }, { uri: 'spotify:album:y', name: 'Other', by: 'B', imageUrl: null }], playlists: [] });
     const plays = vi.spyOn(spotify, 'playAlbum').mockResolvedValue();
+    vi.spyOn(spotify, 'album').mockResolvedValue({ uri: 'spotify:album:x', name: 'Ørsted', artists: [], coverUrl: null, songs: [{ uri: 'spotify:track:one', name: 'One', disc: 1, n: 1, durationMs: 1000, artists: [], album: { uri: 'spotify:album:x', name: 'Ørsted' } }] } as never);
+    await spotify.setShuffle(false);
     const toggles = vi.spyOn(spotify, 'togglePlay');
     openFullScreen();
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
@@ -160,20 +162,29 @@ describe('the full-screen player', () => {
     expect(document.querySelector('.full')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
     const again = screen.getByRole('textbox', { name: 'Find an album or a playlist' });
-    // (the arrows flip through them, the wheel too; Enter would play the one in front)
-    expect(await screen.findByTitle('Play Ørsted')).toBeTruthy();
+    // (the arrows flip through them, the wheel too; Enter would take up the one in front)
+    expect(await screen.findByTitle('Look at Ørsted')).toBeTruthy();
     await fireEvent.keyDown(again, { key: 'ArrowDown' });
-    expect(screen.getByTitle('Play Other')).toBeTruthy();
+    expect(screen.getByTitle('Look at Other')).toBeTruthy();
     await fireEvent.wheel(document.querySelector('.crate')!, { deltaY: -100 });
-    expect(screen.getByTitle('Play Ørsted')).toBeTruthy();
+    expect(screen.getByTitle('Look at Ørsted')).toBeTruthy();
     // (one behind it comes to the front first)
     await fireEvent.click(screen.getByTitle('Other'));
     expect(plays).not.toHaveBeenCalled();
-    expect(screen.getByTitle('Play Other')).toBeTruthy();
+    expect(screen.getByTitle('Look at Other')).toBeTruthy();
     await fireEvent.input(again, { target: { value: 'orsted' } });
-    await waitFor(() => expect(screen.queryByTitle('Play Other')).toBeNull());
-    await fireEvent.click(await screen.findByTitle('Play Ørsted'));
-    expect(plays).toHaveBeenCalledWith('spotify:album:x');
+    await waitFor(() => expect(screen.queryByTitle('Look at Other')).toBeNull());
+    await fireEvent.click(await screen.findByTitle('Look at Ørsted'));
+    // (in your hands: its songs, and nothing played yet; put back, the crate is as it was)
+    const held = await screen.findByRole('group', { name: 'Ørsted, the record' });
+    expect(await within(held).findByTitle('Play One')).toBeTruthy();
+    expect(plays).not.toHaveBeenCalled();
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Ørsted, the record' })).toBeNull());
+    await fireEvent.click(await screen.findByTitle('Look at Ørsted'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Play Ørsted' }));
+    expect(plays).toHaveBeenCalledWith('spotify:album:x', 'spotify:track:one');
+    expect(screen.queryByTitle('Look at Ørsted')).toBeNull();
   });
 
   it('the crate opens on what fits the song each time, and a search from there looks through everything', async () => {
@@ -187,9 +198,9 @@ describe('the full-screen player', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
     const fits = () => screen.getByRole('button', { name: 'Fits this song' }).getAttribute('aria-pressed');
     expect(fits()).toBe('true');
-    expect(await screen.findByTitle('Play Loud')).toBeTruthy();
+    expect(await screen.findByTitle('Look at Loud')).toBeTruthy();
     await fireEvent.input(screen.getByRole('textbox', { name: 'Find an album or a playlist' }), { target: { value: 'calm' } });
-    expect(await screen.findByTitle('Play Calm')).toBeTruthy();
+    expect(await screen.findByTitle('Look at Calm')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
     expect(fits()).toBe('false');
     await fireEvent.click(screen.getByRole('button', { name: 'Put them back' }));

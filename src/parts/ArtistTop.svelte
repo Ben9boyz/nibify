@@ -228,6 +228,7 @@
     padding: 0 6px 0 10px;
     border-radius: 10px;
     text-align: left;
+    cursor: default;
   }
   .go :global(.small) {
     display: grid;
