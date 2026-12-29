@@ -10,7 +10,7 @@ import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 let opener: (() => void) | null = null;
 
 /** Spotify's views that sleep behind it: those the window's own grid gives their size */
-const BEHIND = '.Root__main-view, .Root__right-sidebar, .Root__nav-bar, .Root__now-playing-bar, .Root__globalNav';
+const BEHIND = '.Root__main-view, .Root__right-sidebar, .Root__nav-bar, .Root__now-playing-bar, .Root__globalNav, .Root__top-bar';
 
 /** Puts them to sleep, each held at the size it has; what it returns wakes them. */
 function sleepBehind(): () => void {

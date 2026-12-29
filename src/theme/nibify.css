@@ -1826,18 +1826,11 @@ body.nibify.nib-modified .nib-np-words-host {
   padding: 0 16px 12px;
 }
 
-/* under the full-screen player nothing shows, so nothing is drawn: Spotify is put out of sight once it has opened (its
-   music, its Canvas and its place on the page stay as they are), and nibify's records there stop turning */
-/* behind the full-screen player, once it covers them (src/lib/fullscreen.ts) */
+/* behind the full-screen player, once it covers them (src/lib/fullscreen.ts): neither styled nor drawn, and nothing in
+   them moves. (By this alone: hidden with `visibility` as well, or anything else that's inherited, every element of
+   the window was styled anew as it opened and again as it closed.) */
 body.nibify .nib-asleep {
   content-visibility: hidden;
-}
-body.nibify.nib-full :is(#main, .Root) {
-  visibility: hidden;
-  transition: visibility 0s 0.6s;
-}
-body.nibify.nib-full :is(#main, .Root) :is(.vinyl, .vinyl *, .eq i) {
-  animation-play-state: paused !important;
 }
 
 /* over a playing Canvas (src/lib/overCanvas.ts): text and cards in the room's colours held light or dark by what the
