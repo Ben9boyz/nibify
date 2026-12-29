@@ -6,6 +6,7 @@
 // hides it. Pictures by their host only.
 import { drawnBy } from './drawnBy';
 import { videoReport } from './restVideo';
+import { seekTimeReport } from './seekTime';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
 import { textTurned } from './textTurn';
@@ -203,6 +204,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `text to the new room: ${textTurned()}`,
     `the window stood still:\n  ${freezes()}`,
     `canvas video: ${videoReport()}`,
+    `Spotify's own time over the song's line: ${seekTimeReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,
     `last playlist read: ${spotify.playedReport().read}`,

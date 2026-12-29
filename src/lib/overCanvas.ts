@@ -11,7 +11,7 @@ export type Brightness = (from: number, to: number) => number | null;
 
 const PANEL = '.Root__right-sidebar';
 /** cards: a surface of their own, so one lying half off the video takes the video's side whole */
-const CARDS = `${PANEL} :is(.nib-np-sections > *, .nib-np-queue section)`;
+const CARDS = `${PANEL} :is(.nib-np-sections > *, .nib-np-queue section, .nib-np-switch)`;
 const TEXTS = `${PANEL} :is(.nib-np-info, .main-nowPlayingView-headerContainerV2, .nib-np-top)`;
 const CARD_SHARE = 0.08;
 const TEXT_SHARE = 0.5;

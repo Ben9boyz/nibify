@@ -307,6 +307,30 @@ describe("the bar's line", () => {
     expect(document.querySelector('.nib-seek-time')).toBeNull();
   });
 
+  it("hides Spotify's own time over the line, drawn somewhere outside the bar, and lets go of it after", async () => {
+    vi.useRealTimers();
+    document.body.innerHTML =
+      '<div class="Root"><div class="Root__now-playing-bar"><i data-testid="playback-position">0:46</i><div data-testid="playback-progressbar"></div></div><b id="far">1:21</b></div><p></p>';
+    const at = (el: Element, left: number, top: number, width: number, height: number) => (el.getBoundingClientRect = () => new DOMRect(left, top, width, height));
+    const line = document.querySelector('[data-testid="playback-progressbar"]')!;
+    at(line, 0, 100, 600, 12);
+    at(document.querySelector('i')!, 0, 90, 50, 17);
+    at(document.querySelector('#far')!, 300, 10, 40, 17);
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:sun');
+    stop = startSeekTime(spotify);
+    await fireEvent.pointerOver(line);
+    document.body.insertAdjacentHTML('beforeend', '<div id="layer"><div id="tip"><span>1:21</span></div></div>');
+    const [layer, tip, text] = ['#layer', '#tip', '#tip span'].map((s) => document.querySelector<HTMLElement>(s)!);
+    at(layer!, 0, 0, 900, 700);
+    at(tip!, 290, 70, 44, 25);
+    at(text!, 296, 74, 30, 17);
+    await waitFor(() => expect(tip!.dataset.nibTheirTime).toBe(''));
+    expect(document.querySelectorAll('[data-nib-their-time]')).toHaveLength(1);
+    await fireEvent.pointerOver(document.querySelector('p')!);
+    await waitFor(() => expect(tip!.dataset.nibTheirTime).toBeUndefined());
+  });
+
   it('the next song starting while you point: its own time, at the same place', async () => {
     const spotify = createFakeSpotify();
     spotify.play(songs, 'spotify:album:sun');

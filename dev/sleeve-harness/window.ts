@@ -146,7 +146,8 @@ if (q.has('canvas')) {
   };
   document.querySelector('[data-testid="cover-art-slot"]')!.outerHTML = `<div class="main-nowPlayingView-canvasContainer" style="position:relative;height:388px"><div class="main-nowPlayingView-canvasVisualEnhancement" style="position:absolute;left:-16px;top:-64px;width:420px;height:752px"><div style="height:100%;position:relative"><div style="height:100%"><video muted loop style="width:100%;height:747px;object-fit:cover"></video></div><div style="position:absolute;inset:0">${kind === 'bright' || kind === 'half' ? '' : '<div style="position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 30%)"></div>'}<div style="position:absolute;inset:0;background:linear-gradient(to top, rgba(0,0,0,.15) 0%, rgba(0,0,0,0) 40%)"></div></div></div></div></div>`;
   const panel = document.querySelector<HTMLElement>('.main-nowPlayingView-nowPlayingWidget')!;
-  panel.style.paddingTop = '64px';
+  // (Spotify's Switch to video, before the song's name)
+  panel.nextElementSibling!.insertAdjacentHTML('afterbegin', '<div class="zSYd" style="height:32px"><button style="height:32px;border:0;border-radius:16px;padding:0 16px;background:#343434;color:#fff;font:700 13px Manrope"><span>Switch to video</span></button></div>');
   panel.closest('aside')!.firstElementChild!.insertAdjacentHTML('afterbegin', '<div style="position:absolute;z-index:3;padding:20px 16px;font:700 16px Manrope;color:var(--text-base)"><a style="color:var(--text-base)">Beatopia</a></div>');
   (panel.nextElementSibling as HTMLElement).style.position = 'relative';
   (document.querySelector('#right') as HTMLElement).style.overflow = 'auto';

@@ -1422,6 +1422,24 @@ body.nibify.nib-modified :is(.nib-np-sections, .nib-np-column) > * {
 body.nibify.nib-modified .nib-np-info {
   order: 0;
 }
+/* (Spotify's Switch to video: right under the video, as Spotify has it, in the room's colours) */
+body.nibify.nib-modified .nib-np-column > .nib-np-switch {
+  order: -1;
+}
+body.nibify.nib-modified .nib-np-switch button {
+  background: color-mix(in srgb, var(--nib-panel) 78%, transparent) !important;
+  color: var(--nib-ink) !important;
+  outline: 1px solid var(--nib-line);
+  outline-offset: -1px;
+  transition: background-color 140ms;
+}
+body.nibify.nib-modified .nib-np-switch button:hover {
+  background: var(--nib-raised) !important;
+}
+body.nibify.nib-modified .nib-np-switch button :is(span, svg) {
+  color: inherit !important;
+  fill: currentColor !important;
+}
 body.nibify.nib-modified .nib-np-sections > [data-testid='lyrics-npv-section'] {
   order: 1;
 }
@@ -1505,8 +1523,42 @@ body.nibify.nib-modified .nib-np-deck-host {
   position: relative;
   z-index: 1;
 }
+/* the two change places (playerMode.svelte.ts): each fades across the other, the turntable drawing back a little, and it
+   takes no room once the video has the place */
+body.nibify.nib-modified [data-nib-np='widget'] {
+  position: relative;
+}
+body.nibify.nib-modified [data-nib-np='widget'] > :not(.nib-np-deck-host) {
+  transition: opacity 0.5s ease;
+}
+body.nibify.nib-modified .nib-np-deck-host {
+  transition:
+    opacity 0.42s ease,
+    scale 0.52s cubic-bezier(0.22, 0.8, 0.24, 1),
+    display 0.52s allow-discrete;
+}
 body.nibify.nib-modified.nib-np-video .nib-np-deck-host {
+  position: absolute;
+  inset: 0 0 auto;
   display: none;
+  opacity: 0;
+  scale: 0.95;
+  pointer-events: none;
+}
+body.nibify.nib-modified.nib-np-wait [data-nib-np='widget'] > :not(.nib-np-deck-host) {
+  opacity: 0;
+  transition-duration: 0.12s;
+}
+@starting-style {
+  body.nibify.nib-modified:not(.nib-np-video) .nib-np-deck-host {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify.nib-modified [data-nib-np='widget'] > * {
+    transition: none !important;
+  }
 }
 
 /* Spotify's controls in the bottom bar, in the Nibify sidebar's style (src/parts/Sidebar.svelte): the play button a
@@ -1812,7 +1864,10 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container']:hover .nib-bar-record .sleeve {
   --out: 0.58 !important;
 }
-/* where in the song a click on the line lands (src/lib/seekTime.ts) */
+/* where in the song a click on the line lands (src/lib/seekTime.ts), in place of Spotify's own */
+body.nibify.nib-bar [data-nib-their-time] {
+  visibility: hidden !important;
+}
 .nib-seek-time {
   position: fixed;
   z-index: 1001;

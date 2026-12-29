@@ -60,6 +60,11 @@ const deck = () => document.querySelector('.main-nowPlayingView-nowPlayingWidget
 const panelWords = () => document.querySelector('[data-testid="lyrics-npv-section"] > .nib-np-words-host');
 const showsVideo = () => document.body.classList.contains('nib-np-video');
 
+// (jsdom loads no video: how far each has come, as it would say)
+let loaded = 4;
+Object.defineProperty(HTMLMediaElement.prototype, 'readyState', { configurable: true, get: () => loaded });
+beforeEach(() => void (loaded = 4));
+
 describe("modified Spotify's Now Playing panel", () => {
   let stop = () => {};
   beforeEach(() => {
@@ -154,6 +159,50 @@ describe("modified Spotify's Now Playing panel", () => {
     vi.advanceTimersByTime(60);
     expect(showsVideo()).toBe(true);
     expect(deck()).toBeTruthy(); // back in the new area, hidden by the theme
+  });
+
+  // (the owner's screenshot: an empty black box, till the video had come)
+  it('a Canvas on its way: the turntable stays until it has a picture, then gives way at once', () => {
+    setPlayer('modified');
+    loaded = 0;
+    begin({ canvas: true });
+    vi.advanceTimersByTime(2000);
+    expect(showsVideo()).toBe(false);
+    loaded = 2;
+    const v = document.querySelector('.main-nowPlayingView-nowPlayingWidget video')!;
+    v.dispatchEvent(new Event('loadeddata'));
+    expect(showsVideo()).toBe(true);
+    loaded = 1; // (its loop starting over)
+    vi.advanceTimersByTime(1000);
+    expect(showsVideo()).toBe(true);
+    expect(document.body.classList.contains('nib-np-wait')).toBe(false);
+  });
+
+  it("the next song's Canvas gets a moment to come before the turntable is back meanwhile", () => {
+    setPlayer('modified');
+    begin({ canvas: true });
+    expect(showsVideo()).toBe(true);
+    const waits = () => document.body.classList.contains('nib-np-wait');
+    const next = () => (document.querySelector('.main-nowPlayingView-nowPlayingWidget')!.outerHTML = widget(true));
+    loaded = 0;
+    next();
+    vi.advanceTimersByTime(60);
+    expect([showsVideo(), waits()]).toEqual([true, true]);
+    loaded = 4;
+    document.querySelector('.main-nowPlayingView-nowPlayingWidget video')!.dispatchEvent(new Event('loadeddata'));
+    expect([showsVideo(), waits()]).toEqual([true, false]);
+    loaded = 0;
+    next();
+    vi.advanceTimersByTime(500);
+    expect([showsVideo(), waits()]).toEqual([false, false]);
+  });
+
+  it("Spotify's Switch to video stays right under the video, over the song's name", () => {
+    setPlayer('modified');
+    begin({ canvas: true });
+    document.querySelector('.abo3')!.insertAdjacentHTML('afterbegin', '<div class="zSYd"><button aria-label="Switch to video"></button></div>');
+    vi.advanceTimersByTime(60);
+    expect(document.querySelector('.zSYd')!.classList.contains('nib-np-switch')).toBe(true);
   });
 
   it('the turntable comes back when React replaces the panel', () => {

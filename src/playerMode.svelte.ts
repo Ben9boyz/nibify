@@ -72,8 +72,10 @@ export function markNowPlaying(): Element | null {
     mark(column, 'nib-np-column');
     const kids = [...column.children];
     const at = kids.indexOf(sections);
-    // the title row: the song's name, just before the sections (Spotify's Switch to video row may come first)
-    mark(column.querySelector(':scope > .main-nowPlayingView-contextItemInfo') ?? kids.slice(0, at).reverse().find((k) => k.querySelector('a, .main-trackInfo-overlay')), 'nib-np-info');
+    // the title row: the song's name, just before the sections; what comes before it is Spotify's Switch to video row
+    const info = column.querySelector(':scope > .main-nowPlayingView-contextItemInfo') ?? kids.slice(0, at).reverse().find((k) => k.querySelector('a, .main-trackInfo-overlay'));
+    mark(info, 'nib-np-info');
+    if (info) for (const k of kids.slice(0, kids.indexOf(info))) mark(k, 'nib-np-switch');
     for (const k of kids.slice(at + 1)) mark(k, 'nib-np-queue');
   }
   return widget ?? null;
@@ -84,6 +86,23 @@ export function markNowPlaying(): Element | null {
 export function canvasPlaying(): boolean {
   const video = markNowPlaying()?.querySelector<HTMLVideoElement>('video');
   return !!video && !video.error && !!(video.getAttribute('src') || video.querySelector('source[src]'));
+}
+
+/** a Canvas following another is given this long to show, before the turntable comes back meanwhile */
+const NEXT_CANVAS_MS = 300;
+const GLIDE = { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' };
+
+/** The turntable and the Canvas change places: they fade across each other (nibify.css), and the song's name and all
+ *  that's under it glide to where they now belong, from wherever they are just then. */
+function changePlaces(shows: boolean): void {
+  const column = document.querySelector<HTMLElement>(`${NOW_PLAYING} .nib-np-column`);
+  const glides = column?.animate && !document.hidden && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const from = glides ? column.getBoundingClientRect().top : 0;
+  if (glides) for (const a of column.getAnimations?.() ?? []) if (a.id === 'nib-glide') a.cancel();
+  document.body.classList.toggle('nib-np-video', shows);
+  if (!glides) return;
+  const by = from - column.getBoundingClientRect().top;
+  if (Math.abs(by) > 0.5) column.animate({ transform: [`translateY(${by}px)`, 'none'] }, { ...GLIDE, id: 'nib-glide' });
 }
 
 /** modified Spotify's own parts in Spotify's Now Playing panel, kept there as React redraws it */
@@ -109,21 +128,53 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   // the Canvas or the turntable: read on a light timer (Spotify swaps its video as songs change), never as a
   // dependency of the mode itself
   const over = overCanvas();
+  const body = document.body.classList;
+  // the video shown, and what it plays: till it has a picture there's only an empty box (the owner's screenshot), so the
+  // turntable stays until then. Once shown it stays, whatever it says of itself: a loop starting over has none for a moment
+  let shown: { el: HTMLVideoElement; src: string } | null = null;
+  let waits: ReturnType<typeof setTimeout> | undefined;
+  let waited = false;
   const video = () =>
     untrack(() => {
-      const shows = settings.canvasVideo && canvasPlaying();
-      document.body.classList.toggle('nib-np-video', shows);
+      const el = settings.canvasVideo && canvasPlaying() ? markNowPlaying()!.querySelector('video')! : null;
+      const src = el ? el.currentSrc || el.src : '';
+      if (el && (el.readyState >= 2 || (shown?.el === el && shown.src === src))) shown = { el, src };
+      else {
+        // (the next song's Canvas, on its way: not the turntable in between, unless it takes a while)
+        if (el && shown && !waited) {
+          body.add('nib-np-wait');
+          waits ??= setTimeout(() => {
+            waits = undefined;
+            waited = true;
+            video();
+          }, NEXT_CANVAS_MS);
+          return;
+        }
+        shown = null;
+      }
+      clearTimeout(waits);
+      waits = undefined;
+      waited = false;
+      body.remove('nib-np-wait');
+      const shows = !!shown;
+      if (body.contains('nib-np-video') !== shows) changePlaces(shows);
       // (its text coloured by the video behind it; nobody sees it in a hidden window or under full screen)
       if (!document.hidden && !document.body.classList.contains('nib-full')) over.look(shows ? (markNowPlaying()?.querySelector('video') ?? null) : null);
     });
   video();
   const timer = every(timed('player: video', video), everyMs);
+  // (and the moment a video there has a picture, or starts on another)
+  const onVideo = (e: Event) => e.target instanceof HTMLVideoElement && e.target.closest(NOW_PLAYING) && video();
+  const said = ['loadstart', 'loadeddata', 'error'] as const;
+  for (const type of said) document.addEventListener(type, onVideo, true);
   return () => {
     timer();
+    clearTimeout(waits);
+    for (const type of said) document.removeEventListener(type, onVideo, true);
     over.stop();
     stops.forEach((stop) => stop());
     player.stop();
-    document.body.classList.remove('nib-np-video');
+    body.remove('nib-np-video', 'nib-np-wait');
   };
 }
 
