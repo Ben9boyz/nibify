@@ -66,9 +66,9 @@ describe('the full-screen player', () => {
       vi.spyOn(s.spotify, 'album').mockRejectedValueOnce(new Error('offline'));
       openFullScreen();
       await vi.advanceTimersByTimeAsync(1000);
-      expect(screen.queryByText(/^1 of 3/)).toBeNull();
+      expect(screen.queryByTitle('Play Dusk')).toBeNull();
       await vi.advanceTimersByTimeAsync(4000);
-      expect(screen.getByText(/^1 of 3/)).toBeTruthy();
+      expect(screen.getByTitle('Play Dusk')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -108,24 +108,24 @@ describe('the full-screen player', () => {
     expect(document.activeElement).toBe(before);
   });
 
-  it('places the song on its record: the arm crosses it, and its songs are a bar to drop the needle on', async () => {
+  it('places the song on its record: the arm crosses it, and with no words its songs are there to drop the needle on; no counting beside them', async () => {
     const { spotify, stop: s } = setup({}, 1);
     stop = s;
     spotify.seek(150_000);
     openFullScreen();
     // Morning done (100 s) + half of Noon (150 s) of 500 s: halfway across, 12° + 0.5 × 18°
     await waitFor(() => expect(document.querySelector('.full .arm')?.getAttribute('data-angle')).toBe('21'));
-    expect(screen.getByText('2 of 3 · 4 min left on this record')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Play Dusk' }));
+    expect(screen.queryByText(/of 3|left on this|now spinning/i)).toBeNull();
+    await fireEvent.click(await screen.findByTitle('Play Dusk'));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
   });
 
-  it("plays the song's record from a song on the bar, even while something else (a playlist) plays", async () => {
+  it("plays the song's record from a song in its list, even while something else (a playlist) plays", async () => {
     const spotify = createFakeSpotify();
     spotify.play(songs, 'spotify:playlist:mix');
     stop = startFullScreen(spotify, { tickMs: 10 });
     openFullScreen();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Play Dusk' }));
+    await fireEvent.click(await screen.findByTitle('Play Dusk'));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
     expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
   });
@@ -217,7 +217,8 @@ describe('the full-screen player', () => {
       };
       openFullScreen();
       expect(await words().findByText('Here comes the light', {}, { timeout: 1000 })).toBeTruthy();
-      expect(await screen.findByRole('button', { name: 'Play Dusk' }, { timeout: 1000 })).toBeTruthy();
+      // (and its record is read: the needle is on it)
+      await waitFor(() => expect(document.querySelector('.full .arm')?.getAttribute('data-angle')).toBe('12'));
     });
 
     it('come with the next song', async () => {

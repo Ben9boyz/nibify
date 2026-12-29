@@ -1,13 +1,13 @@
 <!--
   Nibify's full-screen player (#10), after nibify-old's Listening view: the whole window becomes the turntable. The
   sleeve and the record on the platter on the left, leaning after the mouse, the arm crossing the record as its side
-  plays; the song, where it sits on its record, the controls and the volume in the middle; and the words, lit line by
+  plays; the song, its bar, and the controls and the volume on one piece of glass in the middle; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
-  The record is pressed as Settings says (#11); with a lock on, its chip shows by the kicker and next and
+  The record is pressed as Settings says (#11); with a lock on, its chip shows over the title and next and
   previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable;
-  pressed again, it goes back beside it. Look (beside ✕) changes the
+  pressed again, it goes back beside it. Look (beside ✕, in the corner) changes the
   record and the player here, as Settings → Record does. Everything grows with the window. Space plays and pauses, ← →
-  wind 5 s, ↑ ↓ turn the volume, M mutes, L likes; with the mouse at rest while it plays, the controls fade away.
+  wind 5 s, ↑ ↓ turn the volume, M mutes, L likes. The controls stay where they are; only the pointer goes, at rest.
 -->
 <script lang="ts">
   import { afterLayout } from '../lib/afterLayout';
@@ -103,7 +103,7 @@
     spotify.setVolume(Math.min(1, Math.max(0, v)));
   };
 
-  // ── at rest: the mouse still for a while as the music plays, the controls and the pointer fade away ──
+  // ── at rest: the mouse still for a while as the music plays, the pointer goes (the controls went too: they stay now) ──
   const REST_MS = 4000;
   let still = $state(false);
   let resting: ReturnType<typeof setTimeout> | undefined;
@@ -113,9 +113,6 @@
     resting = setTimeout(() => (still = true), REST_MS);
   }
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
-
-  const kicker = $derived(!track ? 'Nothing playing' : now.paused ? 'Resting on the platter' : place && place.discs > 1 ? `Now spinning · disc ${place.disc.number}` : 'Now spinning');
-  const leftOn = $derived(place ? `${place.index + 1} of ${place.count} · ${Math.max(1, Math.round(place.leftMs / 60_000))} min left on this ${place.discs > 1 ? 'disc' : 'record'}` : '');
 
   // ── leaving: Esc (before anything else in Spotify takes it), ✕, or a click on the empty room ──
   let x = $state<HTMLButtonElement>();
@@ -194,33 +191,22 @@
     </div>
   {/if}
 
+  <div class="corner">
+    <button class="x" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
+    <button class="x" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
+  </div>
+
   <div class="stage">
     <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} {tilt} /></div>
 
     <div class="np">
       <div class="above">
         <div class="head">
-          <div class="k"><span class="lbl">{kicker}</span>{#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}<span class="spacer"></span><button class="x small look" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button><button class="x small" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button></div>
+          {#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}
           <h1 title={track?.name}>{track ? track.name : 'The platter is empty.'}</h1>
         </div>
         {#if track}
           <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span>&nbsp;· {track.album.name}</span></p>
-
-          {#if place}
-            <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
-              {#each place.segments as seg, i (i)}
-                <button
-                  type="button"
-                  aria-current={i === place.index ? 'true' : undefined}
-                  style:--f={seg.share}
-                  style:--p="{Math.round(seg.fill * 200) / 2}%"
-                  onclick={() => play(seg.track.uri)}
-                  aria-label="Play {seg.track.name}"
-                  title={seg.track.name}
-                ></button>
-              {/each}
-            </div>
-          {/if}
 
           <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
             <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
@@ -236,28 +222,26 @@
         {/if}
       </div>
       {#if track}
+        <div class="desk">
         <div class="pill">
           <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
           <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
           <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
           <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
           <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
-          <span class="cut" aria-hidden="true"></span>
           <button class="cb sm" class:liked={now.liked} type="button" onclick={like} aria-label={now.liked ? 'In Liked Songs' : 'Like'} aria-pressed={now.liked} title={now.liked ? 'Take it out of Liked Songs (L)' : 'Put it in Liked Songs (L)'}><Icon name={now.liked ? 'hearted' : 'heart'} size={18} /></button>
         </div>
 
-        <div class="below">
-          <div class="row">
-            {#if leftOn}<span class="meta">{leftOn}</span>{/if}
-            <span class="vol" style:--part={volume / 100}>
-              <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
-              <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
-                  loudness(valueOf(e) / 100);
-                  player.refresh();
-                }} />
-            </span>
-          </div>
+        <span class="vol" style:--part={volume / 100}>
+          <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
+          <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
+              loudness(valueOf(e) / 100);
+              player.refresh();
+            }} />
+        </span>
+        </div>
 
+        <div class="below">
           {#if next}
             <button class="next" type="button" onclick={() => void tryTo('play that song', spotify.jumpTo(next.uid), () => (player.refresh(), queue.refresh()))} title="Play it now">
               <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
@@ -374,23 +358,24 @@
     opacity: 0.34;
     pointer-events: none;
   }
-  .x.small.look {
-    margin-left: 8px;
-  }
-  .x.small.look.on {
-    background: var(--nib-cream);
-    color: var(--nib-on-cream);
-    border-color: var(--nib-cream);
+  /* in the corner, clear of the window's own buttons above it */
+  .corner {
+    position: absolute;
+    top: 44px;
+    right: 24px;
+    z-index: 6;
+    display: flex;
+    gap: 10px;
   }
   .lookpanel {
     position: absolute;
     /* (to the right, clear of the record: you see it change) */
-    top: 72px;
+    top: 100px;
     right: 24px;
     z-index: 5;
     box-sizing: border-box;
     width: min(480px, calc(100% - 48px));
-    max-height: calc(100% - 96px);
+    max-height: calc(100% - 124px);
     overflow: auto;
     padding: 14px 16px;
     border-radius: 14px;
@@ -413,43 +398,24 @@
     font: 500 19px/1.2 'Fraunces', serif;
   }
   .x {
-    position: absolute;
-    top: 22px;
-    right: 22px;
-    z-index: 2;
     width: 40px;
     height: 40px;
+    padding: 0;
     border: 0;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: var(--nib-glass);
+    /* (solid enough to stand over the words that go by under it) */
+    background: color-mix(in srgb, var(--nib-panel) 82%, transparent);
     color: var(--nib-ink);
-    backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 0 1px var(--nib-line);
   }
   .x:hover {
-    background: color-mix(in srgb, var(--nib-ink) 16%, transparent);
+    background: color-mix(in srgb, var(--nib-ink) 16%, var(--nib-panel));
   }
-  .x.small {
-    position: static;
-    /* (round and large enough to hit; the line it stands on stays as low as its words) */
-    box-sizing: border-box;
-    flex: none;
-    width: calc(34 * var(--px));
-    height: calc(34 * var(--px));
-    margin: -6px 0 -6px 10px;
-    padding: 0;
-    border: 1px solid var(--nib-brass);
-    background: none;
-    backdrop-filter: none;
-    color: var(--nib-brass);
-    font-size: 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .x.small:hover {
-    background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
+  .x.on {
+    background: var(--nib-cream);
+    color: var(--nib-on-cream);
   }
 
   /* three parts side by side on a wide screen; the words go under the song on a narrower one */
@@ -459,7 +425,7 @@
     position: relative;
     height: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr) minmax(0, 0.95fr);
     grid-template-areas: 'deck np words';
     gap: clamp(20px, 3vw, 92px);
     align-items: center;
@@ -479,7 +445,7 @@
     animation: settle 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
     grid-area: deck;
     width: 100%;
-    max-width: calc(700 * var(--px));
+    max-width: calc(800 * var(--px));
     justify-self: center;
   }
 
@@ -505,7 +471,7 @@
       align-self: stretch;
     }
     .above {
-      flex: 1.4 0 0;
+      flex: 1.25 0 0;
       justify-content: flex-end;
     }
     .below {
@@ -524,31 +490,17 @@
   @media (min-height: 721px) {
     @container (max-width: 1180px) {
       .head {
-        min-height: calc(18 * var(--px) + 8px + 14 * var(--px) + 2.18 * var(--title));
+        min-height: calc(2.18 * var(--title));
       }
     }
   }
-  .k {
-    font: 700 calc(12 * var(--px))/1.4 'Manrope', sans-serif;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    /* (small, over the cover: nearer the ink) */
-    color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
-    display: flex;
-    align-items: center;
-    gap: calc(8 * var(--px));
-    width: 100%;
-  }
-  .spacer {
-    flex: 1;
-  }
   .lk {
-    margin-left: calc(12 * var(--px));
-    padding: calc(3 * var(--px)) calc(9 * var(--px));
+    align-self: flex-start;
+    padding: calc(3 * var(--px)) calc(10 * var(--px));
     border: 1px solid var(--nib-brass);
     border-radius: 999px;
-    letter-spacing: 0.06em;
-    text-transform: none;
+    color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
+    font: 700 calc(12 * var(--px))/1.4 'Manrope', sans-serif;
     font-variant-numeric: tabular-nums;
   }
   h1 {
@@ -578,39 +530,6 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-  }
-  /* the record (this disc), one segment per song, filled as it plays; each drops the needle on its song */
-  .segs {
-    display: flex;
-    gap: calc(3 * var(--px));
-    margin: calc(-9 * var(--px)) 0;
-  }
-  .segs button {
-    position: relative;
-    flex: var(--f);
-    min-width: calc(6 * var(--px));
-    height: calc(24 * var(--px));
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .segs button::before {
-    content: '';
-    position: absolute;
-    inset: calc(9 * var(--px)) 0;
-    border-radius: calc(3 * var(--px));
-    background: linear-gradient(90deg, var(--nib-brass) var(--p), color-mix(in srgb, var(--nib-ink) 13%, transparent) var(--p));
-    transition: inset 120ms;
-  }
-  .segs.many {
-    gap: 1px;
-  }
-  .segs.many button {
-    min-width: 1px;
-  }
-  .segs button:hover::before,
-  .segs button:focus-visible::before {
-    inset: calc(7 * var(--px)) 0;
   }
   /* the seek bar, and the volume over it */
   .bar,
@@ -686,16 +605,20 @@
     font-variant-numeric: tabular-nums;
     margin-top: calc(-10 * var(--px));
   }
-  .pill {
-    display: flex;
-    align-items: center;
-    gap: calc(6 * var(--px));
-    align-self: flex-start;
-    padding: calc(8 * var(--px)) calc(12 * var(--px));
-    border-radius: 999px;
+  /* the controls and the volume on one piece of glass, as wide as the bar over them */
+  .desk {
+    display: grid;
+    gap: calc(8 * var(--px));
+    padding: calc(12 * var(--px)) calc(16 * var(--px)) calc(10 * var(--px));
+    border-radius: calc(28 * var(--px));
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
     box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
+  }
+  .pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
   .cb {
     width: calc(42 * var(--px));
@@ -760,12 +683,6 @@
   .cb.big {
     --i: 22;
   }
-  .cut {
-    width: 1px;
-    height: calc(20 * var(--px));
-    margin: 0 calc(4 * var(--px));
-    background: var(--nib-line);
-  }
   .cb.liked {
     color: var(--nib-brass);
   }
@@ -815,48 +732,19 @@
   .nt small {
     font-size: calc(11.5 * var(--px));
   }
-  /* at rest: the song, its bar and the words stay; what's there to press fades until the mouse moves */
-  .pill,
-  .row,
-  .next,
-  .k button,
-  .segs {
-    transition: opacity 0.6s;
-  }
+  /* (the pointer, at rest) */
   .rest {
     cursor: none;
   }
-  .rest :is(.pill, .row, .next, .segs, .k button) {
-    opacity: 0;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: calc(10 * var(--px)) calc(18 * var(--px));
-    align-items: center;
-  }
-  .meta {
-    font-size: calc(13 * var(--px));
-    color: var(--nib-muted);
-  }
   .vol {
-    flex: 1 1 calc(150 * var(--px));
-    max-width: calc(240 * var(--px));
     display: flex;
     align-items: center;
-    gap: calc(6 * var(--px));
-    box-sizing: border-box;
-    padding: calc(2 * var(--px)) calc(16 * var(--px)) calc(2 * var(--px)) calc(4 * var(--px));
-    border-radius: 999px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 8%, transparent),
-      0 10px 20px -12px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
+    gap: calc(8 * var(--px));
+    padding-right: calc(10 * var(--px));
   }
 
   /* the words: a column that fades out at its ends, the sung line large and bright, the ones gone by dimmer */
   /* (what moves with the time, on layers of their own: the whole room behind them was painted again with it) */
-  .segs,
   .bar,
   .times {
     will-change: transform;
@@ -941,6 +829,10 @@
     }
     .deckcell {
       align-self: center;
+    }
+    /* (the corner's buttons stand over it here) */
+    .head {
+      padding-right: 84px;
     }
   }
   /* (a low window, wide enough: the words beside the controls after all, there's no room under them) */
