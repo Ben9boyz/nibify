@@ -131,12 +131,17 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     void box.animate(frames(from, to), { duration: MS }).finished.then(settle, settle);
   }
 
-  // (the window changes size: it keeps filling the view)
+  // (the window changes size, or the view alone, as Spotify's right panel or the library opens: it keeps filling it)
   const resized = () => {
-    to = target();
+    const now = target();
+    if ((Object.keys(now) as (keyof Box)[]).every((k) => now[k] === to[k])) return;
+    to = now;
     lay();
   };
   window.addEventListener('resize', resized);
+  const view = document.querySelector('.Root__main-view');
+  const sized = view && typeof ResizeObserver === 'function' ? new ResizeObserver(resized) : null;
+  if (view) sized?.observe(view);
 
   // Something dragged out of it (a song, the record): it steps aside so the playlists and pins behind can be reached,
   // and comes back once it's let go. (After the drag has begun: the browser gives one up whose page changes under it.)
@@ -167,6 +172,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       letGo();
       letTab();
       window.removeEventListener('resize', resized);
+      sized?.disconnect();
       // (nothing in it can be pressed on its way home. Stopped at its edge, not `inert`: that's handed down to every song
       // in it, all styled again before it could move)
       for (const press of PRESSES) box.addEventListener(press, stopped, true);

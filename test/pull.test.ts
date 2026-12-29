@@ -55,6 +55,26 @@ describe('an album pulled out', () => {
     expect([box.style.left, box.style.top, box.style.width, box.style.height]).toEqual(['12px', '76px', '876px', '676px']);
   });
 
+  it("fills the view still when Spotify's right panel opens beside it, the window as it was", async () => {
+    let width = 900;
+    const sized = new Map<Element, () => void>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(public cb: () => void) {}
+      observe(el: Element) { sized.set(el, this.cb); }
+      disconnect() {}
+    });
+    try {
+      const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+      main.getBoundingClientRect = () => ({ left: 0, top: 64, width, height: 700 }) as DOMRect;
+      await fireEvent.click(card());
+      width = 540;
+      sized.get(main)!();
+      expect(pulled()!.style.width).toBe('516px');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('goes back into its slot on Esc or ×, and the focus with it', async () => {
     await fireEvent.click(card());
     await settle();

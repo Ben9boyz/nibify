@@ -402,7 +402,16 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('keydown', onEsc);
-  const resized = () => place();
+  // (another height: it's never taller than the view, its songs scroll. Once the window is let be: all of it is styled again)
+  let sizing: ReturnType<typeof setTimeout> | undefined;
+  const resized = () => {
+    place();
+    clearTimeout(sizing);
+    sizing = setTimeout(() => {
+      if (!open || behind(open.grid)) return;
+      tallest(open.host, fitDrop({ top: 0, height: 0 }, { top: 0, height: open.scroller.getBoundingClientRect().height }).maxHeight);
+    }, 120);
+  };
   window.addEventListener('resize', resized);
   return () => {
     close(false);
@@ -410,6 +419,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     pulled = null;
     clearTimeout(dwell);
     clearTimeout(finding);
+    clearTimeout(sizing);
     offNav();
     window.removeEventListener('nibify:spring', onSpring);
     document.removeEventListener('contextmenu', onReach, true);
