@@ -1,6 +1,6 @@
 // Songs, an album or a playlist dropped on the player go into the queue: on Spotify's bar at the bottom, or on nibify's
 // sidebar. While something that can go there is dragged the player has a line round it; held over it, it says what
-// letting go does. Said with Undo beside it afterwards (undo.ts).
+// letting go does; with songs queued already it has two halves, before them and after. Said with Undo beside it afterwards (undo.ts).
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { DRAG_TYPES, dropped } from './drop';
 import { queueUp } from './queueUp';
@@ -43,6 +43,11 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     place?.remove();
     place = on = null;
   };
+  /** the half of the player that plays next is under the pointer: the left one, or the upper one of the tall sidebar */
+  const atNext = (e: DragEvent) => {
+    const r = place?.classList.contains('has-halves') && place.getBoundingClientRect();
+    return !!r && (r.width > r.height ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2);
+  };
   /** the line round the player, once a drag */
   const show = () => {
     const player = [...document.querySelectorAll<HTMLElement>(PLAYER)].find((el) => el.offsetWidth && el.offsetHeight);
@@ -50,7 +55,10 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     const r = player.getBoundingClientRect();
     place = document.createElement('div');
     place.className = 'nib-to-queue';
-    place.append(Object.assign(document.createElement('span'), { textContent: 'Drop to add to the queue' }));
+    const halves = !!spotify.queue().queued.length;
+    place.classList.toggle('has-halves', halves);
+    place.classList.toggle('is-tall', r.height >= r.width);
+    for (const says of halves ? ['Play next', 'Add to the queue'] : ['Drop to add to the queue']) place.append(Object.assign(document.createElement('span'), { textContent: says }));
     Object.assign(place.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
     document.body.appendChild(place);
   };
@@ -77,6 +85,8 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
       place?.classList.toggle('is-over', !!at);
     }
     if (!at) return;
+    const next = atNext(e);
+    if (next !== place?.classList.contains('is-next')) place?.classList.toggle('is-next', next);
     e.preventDefault();
     e.stopPropagation();
     // (a pin may only be moved, says the 2D view: it stays where it is all the same)
@@ -84,6 +94,7 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
   };
   const drop = async (e: DragEvent) => {
     const here = takes(e) && playerAt(e);
+    const next = atNext(e);
     over();
     if (!here) return;
     e.preventDefault();
@@ -103,7 +114,7 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
         return;
       }
       const text = LIKED.test(said) && uris.length > 1 ? `Your ${uris.length} newest liked songs added to the queue` : uris.length === 1 ? 'Added to the queue' : `${uris.length} songs added to the queue`;
-      await queueUp(spotify, uris, text);
+      await queueUp(spotify, uris, text, next ? (uris.length === 1 ? 'Plays next' : `${uris.length} songs play next`) : undefined);
     } catch {
       offer({ what: 'queued', text: "Couldn't add that to the queue" });
     } finally {

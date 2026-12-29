@@ -185,12 +185,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     },
     async moveInQueue(uid, to) {
       const list = queue().queued;
-      const e = list.find((x) => x.uid === uid);
-      const rest = list.filter((x) => x.uid !== uid);
-      if (!e || !rest.length) return;
+      const uids = new Set([uid].flat());
+      const moved = list.filter((x) => uids.has(x.uid));
+      const rest = list.filter((x) => !uids.has(x.uid));
+      if (!moved.length || !rest.length) return;
       const at = Math.max(0, Math.min(to, rest.length));
       const where = at < rest.length ? { before: ref(rest[at]!) } : { after: ref(rest[rest.length - 1]!) };
-      await Spicetify.Platform.PlayerAPI.reorderQueue([ref(e)], where);
+      await Spicetify.Platform.PlayerAPI.reorderQueue(moved.map(ref), where);
     },
     async jumpTo(uid) {
       // Everything ahead of it leaves the queue; then it is next.

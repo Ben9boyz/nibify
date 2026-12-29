@@ -234,11 +234,9 @@ export function createFakeSpotify(
       emitQueue();
     },
     async moveInQueue(uid, to) {
-      const from = queued.findIndex((e) => e.uid === uid);
-      if (from < 0) return;
-      const list = [...queued];
-      const [entry] = list.splice(from, 1);
-      list.splice(Math.max(0, Math.min(to, list.length)), 0, entry!);
+      const uids = new Set([uid].flat());
+      const list = queued.filter((e) => !uids.has(e.uid));
+      list.splice(Math.max(0, Math.min(to, list.length)), 0, ...queued.filter((e) => uids.has(e.uid)));
       queued = list;
       emitQueue();
     },

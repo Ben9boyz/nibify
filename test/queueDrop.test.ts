@@ -123,3 +123,39 @@ it("a playlist slow to read is said to be on its way", async () => {
   expect(await screen.findByText('2 songs added to the queue')).toBeTruthy();
   expect(names()).toEqual(['x', 'y']);
 });
+
+describe('with songs queued already', () => {
+  const across = (el: Element, x: number, held: Record<string, string>) => {
+    const at = (type: string) => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 40 });
+      Object.defineProperty(e, 'dataTransfer', { value: drag(held) });
+      return e;
+    };
+    el.dispatchEvent(at('dragover'));
+    place()!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 80 }) as DOMRect;
+    el.dispatchEvent(at('dragover'));
+    const next = place()!.classList.contains('is-next');
+    el.dispatchEvent(at('drop'));
+    return next;
+  };
+
+  it('the left half plays next, in order; the right half queues after them; Undo leaves what was there', async () => {
+    const { spotify, inside, names } = begin();
+    await spotify.addToQueue(['spotify:track:one', 'spotify:track:two']);
+    expect(across(inside, 100, { 'text/x-spotify-tracks': 'spotify:track:p\nspotify:track:q' })).toBe(true);
+    expect(await screen.findByText('2 songs play next')).toBeTruthy();
+    expect(names()).toEqual(['p', 'q', 'one', 'two']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(names()).toEqual(['one', 'two']));
+    expect(across(inside, 900, { 'text/x-spotify-tracks': 'spotify:track:p' })).toBe(false);
+    await waitFor(() => expect(names()).toEqual(['one', 'two', 'p']));
+  });
+
+  it("couldn't be put first: said to be at the end", async () => {
+    const { spotify, inside } = begin();
+    await spotify.addToQueue(['spotify:track:one']);
+    vi.spyOn(spotify, 'moveInQueue').mockRejectedValue(new Error('no'));
+    across(inside, 100, { 'text/x-spotify-tracks': 'spotify:track:p' });
+    expect(await screen.findByText('Added to the queue, at the end')).toBeTruthy();
+  });
+});

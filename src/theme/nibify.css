@@ -481,6 +481,30 @@ body.nibify .acc-page .nib-hold.is-held::after,
 .nib-to-queue.is-over span {
   opacity: 1;
 }
+/* (songs queued already: before them, or after) */
+.nib-to-queue.has-halves {
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  place-items: stretch;
+}
+.nib-to-queue.has-halves.is-tall {
+  grid-auto-flow: row;
+  grid-auto-rows: 1fr;
+}
+.nib-to-queue.has-halves span {
+  display: grid;
+  place-items: center;
+  margin: 6px;
+  border-radius: 9px;
+}
+.nib-to-queue.has-halves.is-over span {
+  color: var(--nib-muted);
+}
+.nib-to-queue.has-halves.is-over.is-next span:first-child,
+.nib-to-queue.has-halves.is-over:not(.is-next) span:last-child {
+  background: color-mix(in srgb, var(--nib-brass) 22%, transparent);
+  color: var(--nib-ink);
+}
 /* a cover that couldn't be loaded (src/lib/pictures.ts asks again): its plain place, not the browser's torn picture */
 img[data-nib-failed] {
   content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E");

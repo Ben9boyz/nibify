@@ -11,7 +11,7 @@
     ['A song onto a playlist’s cover', 'Put in that playlist'],
     ['A song held over My playlists', 'Takes you there, to drop it'],
     ['A cover up to the top', 'Pinned'],
-    ['A song, a cover or a pin onto the player', 'Added to the queue'],
+    ['A song, a cover or a pin onto the player', 'Added to the queue, or played next'],
   ];
   const PLACES: [string, [string[], string][]][] = [
     ['Anywhere', [[UNDO, 'Undo, while nibify offers it; again for the one before']]],

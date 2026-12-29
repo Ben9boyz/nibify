@@ -161,8 +161,8 @@ export interface SpotifyAdapter {
   addToQueue(uris: string[]): Promise<void>;
   /** One, or several at once. */
   removeFromQueue(uid: string | string[]): Promise<void>;
-  /** Moves a queued song to place `to` in Next in queue. */
-  moveInQueue(uid: string, to: number): Promise<void>;
+  /** Moves a queued song to place `to` in Next in queue, or several, kept in the order they're queued in. */
+  moveInQueue(uid: string | string[], to: number): Promise<void>;
   /** Plays a song from the queue (or from Next from) now; the songs before it are skipped. */
   jumpTo(uid: string): Promise<void>;
   // elsewhere in Spotify

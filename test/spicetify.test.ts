@@ -159,6 +159,8 @@ describe('the Spicetify adapter', () => {
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u3' }], { before: { uri: 'spotify:track:a', uid: 'u1' } }]);
     await spotify.moveInQueue('u1', 5);
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u1' }], { after: { uri: 'spotify:track:a', uid: 'u3' } }]);
+    await spotify.moveInQueue(['u3', 'u2'], 0);
+    expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:b', uid: 'u2' }, { uri: 'spotify:track:a', uid: 'u3' }], { before: { uri: 'spotify:track:a', uid: 'u1' } }]);
     // several at once, in one call; none of them there, none
     const before = calls.length;
     await spotify.removeFromQueue(['u1', 'u3', 'gone']);

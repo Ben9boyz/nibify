@@ -2,11 +2,27 @@
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { offer } from './undo';
 
-/** Throws when Spotify refuses. */
-export async function queueUp(spotify: SpotifyAdapter, uris: string[], text: string): Promise<void> {
+/** Throws when Spotify refuses. `next`: before what's queued already, and what to say then. */
+export async function queueUp(spotify: SpotifyAdapter, uris: string[], text: string, next?: string): Promise<void> {
   const had = new Set(spotify.queue().queued.map((q) => q.uid));
   await spotify.addToQueue(uris);
+  if (next && had.size) text = (await toFront(spotify, uris.length, had)) ? next : `${text}, at the end`;
   offer({ what: `queued ${uris.length}`, text, undone: 'Taken out of the queue again', sorry: "They're no longer in the queue", back: () => takeOut(spotify, uris, had) });
+}
+
+/** Spotify adds at the end, and shows it a moment later. Not all of them shown (a long queue): left where they are. */
+async function toFront(spotify: SpotifyAdapter, many: number, had: Set<string>): Promise<boolean> {
+  for (let i = 0; i < 15; i++) {
+    const mine = spotify.queue().queued.filter((q) => !had.has(q.uid)).map((q) => q.uid);
+    if (mine.length >= many) {
+      return spotify.moveInQueue(mine.slice(-many), 0).then(
+        () => true,
+        () => false,
+      );
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
 }
 
 /** Takes out as many of each song as were put in, the last ones first, and none that were there before. Spotify shows
