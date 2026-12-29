@@ -262,6 +262,29 @@ describe('the Spicetify adapter', () => {
     expect(calls).toContainEqual(['playUri', 'spotify:album:dbl', {}, { skipTo: { uri: 'spotify:track:2', index: 1 } }]);
   });
 
+  it("finds how much a playlist's songs are played: from Spotify's playlist request where it has one, else from their albums", async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    const songs = ['1', '2', '3'].map((n) => ({ uri: `spotify:track:${n}`, album: { uri: `spotify:album:${n === '3' ? 'b' : 'a'}` } }));
+    const asked: string[] = [];
+    const G = (list: boolean) => ({
+      Definitions: { getAlbum: 'album', ...(list ? { fetchPlaylist: 'list' } : {}) },
+      Request: async (def: string, vars: any) => {
+        asked.push(vars.uri);
+        if (def === 'list') return { data: { playlistV2: { content: { items: [{ itemV2: { data: { uri: 'spotify:track:1', playcount: '10' } } }, { itemV2: { data: { uri: 'spotify:track:2', playcount: '20' } } }] } } } };
+        if (vars.uri === 'spotify:album:b') throw new Error('gone');
+        return { data: { albumUnion: { tracksV2: { items: [{ track: { uri: 'spotify:track:1', playcount: '10' } }, { track: { uri: 'spotify:track:2', playcount: '20' } }] } } } };
+      },
+    });
+    for (const list of [true, false]) {
+      asked.length = 0;
+      s.GraphQL = G(list);
+      const spotify = createSpicetifyAdapter();
+      expect([...(await spotify.playlistStreams('spotify:playlist:p', songs))]).toEqual([['spotify:track:1', 10], ['spotify:track:2', 20]]);
+      expect(asked).toEqual(list ? ['spotify:playlist:p', 'spotify:album:b'] : ['spotify:album:a', 'spotify:album:b']);
+    }
+  });
+
   it("reads an album through Spotify's own GraphQL first (getAlbum), its discs from the album when songs don't say", async () => {
     stubSpicetify();
     const s = (globalThis as any).Spicetify;

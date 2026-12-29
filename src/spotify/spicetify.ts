@@ -245,6 +245,10 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   /** (for the Report) */
   let playedHow = '(none yet)';
   let readHow = '(none yet)';
+  /** how the last playlist's play counts were found, for the report */
+  let streamsHow = '(not asked)';
+  /** the counts found so far: a playlist opened again has them at once */
+  const streamsOf = new Map<string, number>();
   /** counts the records played from here: a later press ends the looking after an earlier one */
   let pressed = 0;
   // A song played by the place it had as its playlist was last read: changed since on another device, that place may be
@@ -618,10 +622,56 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             disc: 1,
             n: i + 1,
             ...addedOf(t),
+            ...(t.isExplicit ? { explicit: true } : {}),
             ...(t.uid ? { uid: t.uid } : {}),
           })),
         editable,
       };
+    },
+    // Spotify's playlists come without how much their songs are played. Its own requests may tell (their names aren't
+    // sure from one version to the next, so what comes back is read wherever it is); else the songs' albums do, as they
+    // do for an album opened here.
+    async playlistStreams(uri, songs) {
+      const G = Spicetify.GraphQL;
+      const locale = safe(() => Spicetify.Locale.getLocale(), '') ?? '';
+      const missing = () => songs.filter((s) => s.uri.startsWith('spotify:track:') && !streamsOf.has(s.uri));
+      const keep = (t: any) => {
+        const uri = t?.uri ?? t?._uri;
+        if (uri && Number(t.playcount) > 0) streamsOf.set(uri, Number(t.playcount));
+      };
+      /** a few at a time; one that fails is only its own songs without */
+      const each = async <T>(of: T[], ask: (x: T) => Promise<void>) => {
+        const left = [...of];
+        await Promise.all(Array.from({ length: 4 }, async () => {
+          for (let x = left.shift(); x !== undefined; x = left.shift()) await ask(x).catch(() => {});
+        }));
+      };
+      const how: string[] = [];
+      for (const name of ['fetchPlaylist', 'fetchPlaylistContents']) {
+        const def = safe(() => G.Definitions[name], null);
+        if (!def || !missing().length) continue;
+        const PAGE = 100;
+        const read = async (offset: number) => {
+          const items = (await G.Request(def, { uri, offset, limit: PAGE, enableWatchFeedEntrypoint: false }))?.data?.playlistV2?.content?.items ?? [];
+          for (const it of items) keep(it?.itemV2?.data ?? it?.item?.data);
+        };
+        const before = missing().length;
+        await read(0).catch(() => {});
+        // (nothing in the first of them: nor in the rest)
+        if (missing().length < before) await each(Array.from({ length: Math.ceil(songs.length / PAGE) - 1 }, (_, i) => (i + 1) * PAGE), read);
+        how.push(`${name} ${before - missing().length}`);
+      }
+      const albums = [...new Set(missing().map((s) => s.album.uri).filter((a) => a.startsWith('spotify:album:')))].slice(0, 120);
+      if (albums.length && G?.Definitions?.getAlbum) {
+        const before = missing().length;
+        await each(albums, async (album) => {
+          const a = (await G.Request(G.Definitions.getAlbum, { uri: album, locale, offset: 0, limit: 50 }))?.data?.albumUnion;
+          for (const it of (a?.tracksV2 ?? a?.tracks)?.items ?? []) keep(it?.track);
+        });
+        how.push(`${albums.length} albums ${before - missing().length}`);
+      }
+      streamsHow = `${how.join(', ') || 'known already'}, ${missing().length} of ${songs.length} without`;
+      return new Map(songs.flatMap((s) => (streamsOf.has(s.uri) ? [[s.uri, streamsOf.get(s.uri)!] as const] : [])));
     },
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the
     // song's place in the record as well as its uri (as spotify-reimagined's playFrom gives it); the uri alone can
@@ -651,7 +701,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }, null),
       };
     },
-    playedReport: () => ({ pressed: playedHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}` : ''), read: readHow }),
+    playedReport: () => ({ pressed: playedHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}` : ''), read: readHow, streams: streamsHow }),
     needsReport() {
       const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
       const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);

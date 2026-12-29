@@ -40,7 +40,7 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 const RESTART_AFTER_MS = 3_000;
 
 export function createFakeSpotify(
-  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; discographies?: Discography[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'>; library?: LibraryNode[] } = {},
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; discographies?: Discography[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'>; library?: LibraryNode[]; streams?: Record<string, number> } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const copied: string[] = [];
@@ -309,6 +309,9 @@ export function createFakeSpotify(
         return { ...trackOf(u), disc: 1, n: i + 1, uid: rowsOf(uri)[i]!.uid, ...(at !== undefined ? { addedAt: at } : {}) };
       });
       return { uri, name: p.name, artists: [], coverUrl: null, songs, editable: !p.theirs, own: !p.theirs };
+    },
+    async playlistStreams(_uri, songs) {
+      return new Map(songs.flatMap((s) => (opts.streams?.[s.uri] ? [[s.uri, opts.streams[s.uri]!] as const] : [])));
     },
     async playAlbum(uri, fromSongUri, copy = 0) {
       const album = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);

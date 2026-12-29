@@ -1,7 +1,8 @@
 // What an open album tells of each song (src/parts/AlbumDrop.svelte): how much it's played, by everyone and by you, and its guests.
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import { setPlaysSource } from '../src/lib/plays';
+import { flipColumn } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 it('names a guest once and never the artist, and says how much each song is played', async () => {
@@ -22,4 +23,28 @@ it('names a guest once and never the artist, and says how much each song is play
   const said = [...document.querySelectorAll('.song')].map((r) => [r.querySelector('.a')?.textContent ?? '', r.querySelector('.all')?.textContent, !!r.querySelector('.e'), r.querySelector<HTMLElement>('.known i')!.style.width]);
   expect(said.map((s) => s.slice(0, 3))).toEqual([['', '84.1M', true], ['with Guest Star', '8.4M', false], ['', '', false], ['with Ada, Bo, Cy, Dee, Eve', '', false]]);
   expect(said.map((s) => Math.round(parseFloat(s[3] as string)))).toEqual([100, 10, 0, 0]);
+});
+
+it('a playlist has them in columns, sorted by them, and each can be left out', async () => {
+  const uri = 'spotify:playlist:mix';
+  const songs = ['Quiet', 'Loud', 'Unknown'].map((name) => ({ ...fakeTrack(name, 'spotify:album:sun', 100_000), addedAt: 1 }));
+  setPlaysSource(async () => [{ u: songs[0]!.uri }]);
+  const spotify = createFakeSpotify({ playlists: [{ uri, name: 'Mix', songs }], streams: { [songs[0]!.uri]: 1_000_000, [songs[1]!.uri]: 4_000_000 } });
+  const asked = vi.spyOn(spotify, 'playlistStreams');
+  const open = () => render(AlbumDrop, { spotify, uri, shown: { name: 'Mix', coverUrl: null }, onclose: () => {} } as never);
+  const heads = () => [...document.querySelectorAll('.th [role=columnheader]')].map((h) => h.textContent!.trim());
+  const rows = () => [...document.querySelectorAll('.song')].map((r) => `${r.querySelector('.nm')!.textContent} ${r.querySelector('.st')?.textContent}`);
+  const { unmount } = open();
+  await vi.waitFor(() => expect(rows()).toEqual(['Quiet 1M', 'Loud 4M', 'Unknown ']));
+  expect(heads()).toEqual(['#', 'Title', 'Album', 'Date added', 'Spotify plays', 'Your plays', '']);
+  await fireEvent.click(screen.getByRole('button', { name: 'Spotify plays' }));
+  expect(rows()).toEqual(['Loud 4M', 'Quiet 1M', 'Unknown ']);
+  await fireEvent.click(screen.getByRole('button', { name: "The playlist's own order" }));
+  unmount();
+  for (const c of ['album', 'added', 'bar', 'streams', 'plays', 'length'] as const) flipColumn('listWithout', c);
+  asked.mockClear();
+  open();
+  await vi.waitFor(() => expect(rows()).toHaveLength(3));
+  expect(heads()).toEqual(['#', 'Title', '']);
+  expect(asked).not.toHaveBeenCalled();
 });

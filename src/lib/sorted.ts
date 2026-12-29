@@ -1,7 +1,7 @@
 // A playlist's songs by one of its columns, in the drop-down and nibify's sleeve. Only how they're shown: the playlist
 // itself is left as it is, and plays in its own order.
 
-export type Column = 'title' | 'artist' | 'album' | 'added' | 'plays' | 'length';
+export type Column = 'title' | 'artist' | 'album' | 'added' | 'streams' | 'plays' | 'length';
 export interface Sort {
   by: Column;
   /** the other way round from how the column first sorts */
@@ -26,14 +26,14 @@ export function nextSort(now: Sort | null, by: Column): Sort | null {
 
 /** which way it runs, for a screen reader and the little arrow: names and lengths from the first and shortest, dates
  *  and plays from the newest and most */
-export const runs = ({ by, back }: Sort): 'ascending' | 'descending' => ((by === 'added' || by === 'plays') !== back ? 'descending' : 'ascending');
+export const runs = ({ by, back }: Sort): 'ascending' | 'descending' => ((by === 'added' || by === 'plays' || by === 'streams') !== back ? 'descending' : 'ascending');
 
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 const who = (s: Song) => s.artists.map((a) => a.name).join(', ');
 
 /** songs the same in that column keep the playlist's order */
-export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: ReadonlyMap<string, number>): S[] {
+export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: ReadonlyMap<string, number>, streams: ReadonlyMap<string, number> = new Map()): S[] {
   if (!sort) return songs;
   const compare: Record<Column, (a: S, b: S) => number> = {
     title: (a, b) => names.compare(a.name, b.name),
@@ -41,6 +41,7 @@ export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: Rea
     artist: (a, b) => names.compare(who(a), who(b)) || names.compare(a.album.name, b.album.name),
     album: (a, b) => names.compare(a.album.name, b.album.name),
     added: (a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0),
+    streams: (a, b) => (streams.get(a.uri) ?? 0) - (streams.get(b.uri) ?? 0),
     plays: (a, b) => (plays.get(a.uri) ?? 0) - (plays.get(b.uri) ?? 0),
     length: (a, b) => a.durationMs - b.durationMs,
   };
@@ -53,7 +54,7 @@ export function sorted<S extends Song>(songs: S[], sort: Sort | null, plays: Rea
 const KEY = 'nibify:sorts';
 /** plenty of playlists to remember; the one sorted longest ago goes first */
 const KEPT = 300;
-const COLUMNS: Column[] = ['title', 'artist', 'album', 'added', 'plays', 'length'];
+const COLUMNS: Column[] = ['title', 'artist', 'album', 'added', 'streams', 'plays', 'length'];
 
 function kept(): Record<string, Sort> {
   try {

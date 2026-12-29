@@ -57,6 +57,13 @@ export type TiltMode = 'mouse' | 'static';
 export type LockAsk = 'popup' | 'after';
 /** covers to a row in the 2D view: 0 is as many as fit (compact's own), else 3–10 */
 export const PER_ROW = { min: 3, max: 20 };
+/** what a song tells in an open record, besides its name: each can be left out (Settings → 2D → Columns) */
+export const ALBUM_COLUMNS = [['bar', 'Popularity bar'], ['streams', 'Spotify plays'], ['plays', 'Your plays'], ['length', 'Length']] as const;
+export const LIST_COLUMNS = [['album', 'Album'], ['added', 'Date added'], ...ALBUM_COLUMNS] as const;
+export type SongColumn = (typeof LIST_COLUMNS)[number][0];
+/** (saved is what's left out, so a column that comes later is there) */
+const columnsOff = (saved: unknown): SongColumn[] => (Array.isArray(saved) ? LIST_COLUMNS.map(([c]) => c).filter((c) => saved.includes(c)) : []);
+
 export interface Settings {
   look: Look;
   background: Background;
@@ -103,6 +110,9 @@ export interface Settings {
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
   lockPlaylists: boolean;
+  /** the columns left out of an open album, and of an open playlist */
+  albumWithout: SongColumn[];
+  listWithout: SongColumn[];
   /** the record looks a little way out of the cover in the drop-down and nibify's own sleeve */
   recordPeeks: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
@@ -188,6 +198,8 @@ export function loadSettings(): Settings {
     coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
+    albumWithout: columnsOff(saved.albumWithout),
+    listWithout: columnsOff(saved.listWithout),
     recordPeeks: saved.recordPeeks === true,
     library: saved.library === true,
     folders: saved.folders !== false,
@@ -237,6 +249,10 @@ export function setPlayer(player: PlayerPlace): void {
 }
 export function setRecordPeeks(recordPeeks: boolean): void {
   settings.recordPeeks = recordPeeks;
+  save();
+}
+export function flipColumn(of: 'albumWithout' | 'listWithout', column: SongColumn): void {
+  settings[of] = settings[of].includes(column) ? settings[of].filter((c) => c !== column) : [...settings[of], column];
   save();
 }
 export function setAlbumOpens(albumOpens: AlbumOpens): void {

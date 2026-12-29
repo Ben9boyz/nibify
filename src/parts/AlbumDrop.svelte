@@ -39,7 +39,7 @@
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
-  import { settings } from '../lib/settings.svelte';
+  import { settings, type SongColumn } from '../lib/settings.svelte';
 
   let {
     spotify,
@@ -203,10 +203,24 @@
   // your plays of each song (the 2D view's play log): in all under the name, and a playlist you've played from gets the
   // Plays column
   let plays = $state.raw<PlayCounts>(new Map());
+  // how much everyone plays a playlist's songs: asked for once they're there, and only if the column is wanted
+  let streamed = $state.raw<ReadonlyMap<string, number>>(new Map());
+  let asking = $state(true);
+  $effect(() => {
+    if (!isList || !album?.songs.length || !(has('streams') || has('bar'))) return;
+    let current = true;
+    spotify
+      .playlistStreams(uri, album.songs)
+      .then((found) => current && (streamed = found))
+      .catch(() => {})
+      .finally(() => current && (asking = false));
+    return () => (current = false);
+  });
+  const has = (column: SongColumn) => !settings[isList ? 'listWithout' : 'albumWithout'].includes(column);
   // ── by a column: its heading is pressed ──
   // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
   let sort = $state.raw<Sort | null>(sortOf(uri));
-  const listed = $derived(sorted(found ?? album?.songs ?? [], sort, plays));
+  const listed = $derived(sorted(found ?? album?.songs ?? [], sort, plays, streamed));
   function sortBy(by: Column | null): void {
     sort = by && nextSort(sort, by);
     keepSort(uri, sort);
@@ -349,11 +363,13 @@
   });
   const counted = $derived(!!album?.songs.some((x) => plays.get(x.uri)));
   /** an album's songs next to its most played one, by everyone */
-  const loudest = $derived(Math.max(0, ...(isList ? [] : (album?.songs ?? []).map((s) => s.streams ?? 0))));
+  const loudest = $derived((isList ? [...streamed.values()] : (album?.songs ?? []).map((s) => s.streams ?? 0)).reduce((most, n) => Math.max(most, n), 0));
+  /** the playlist's column for them stands there while they're asked for, so nothing moves as they come */
+  const popular = $derived((has('streams') || has('bar')) && (asking || !!loudest));
   const streams = $derived(isList ? 0 : (album?.songs ?? []).reduce((sum, s) => sum + (s.streams ?? 0), 0));
   const heard = $derived(counted ? playsOf(album!.songs, plays) : null);
   /** a playlist whose songs say when they were added gets the Date added column */
-  const dated = $derived(!!album?.songs.some((x) => x.addedAt));
+  const dated = $derived(has('added') && !!album?.songs.some((x) => x.addedAt));
   const headed = $derived(discHeadings(discs));
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
   const playingSong = $derived(player.now.track?.uri ?? null);
@@ -699,6 +715,9 @@
     <button class="col" class:on={sort?.by === by} type="button" onclick={() => sortBy(by)} aria-label={text || 'Duration'} title="Sort by {called}">{#if text}{text}{:else}<Icon name="clock" size={15} />{/if}{#if sort?.by === by}<i class="way" class:down={runs(sort) === 'descending'}></i>{/if}</button>
   </span>
 {/snippet}
+{#snippet explicit(song: AlbumSong)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{/snippet}
+{#snippet popularity(n: number | undefined)}<span class="known" aria-hidden="true" title={!n ? undefined : n === loudest ? `The most played song in this ${what}` : `Played ${Math.max(1, Math.round((n / loudest) * 100))}% as much as this ${what}’s most played song`}><i style:width="{n ? Math.max(3, (n / loudest) * 100) : 0}%"></i></span>{/snippet}
+{#snippet figure(n: number | undefined)}<span class="all" title={n ? `Played ${n.toLocaleString('en')} times on Spotify` : undefined}>{n ? compact(n) : ''}</span>{/snippet}
 {#snippet adder(song: AlbumSong)}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
@@ -738,7 +757,7 @@
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by" class:came>{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta" class:came>{#if album.date}<span title="Out {outOn(album.date)}{album.label ? `, on ${album.label}` : ''}">{album.date.slice(0, 4)}</span>&nbsp;·{' '}{/if}{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'}{isList ? '' : ' by you'}</span>{/if}{#if streams}<span class="more">&nbsp;· {compact(streams)} on Spotify</span>{/if}{#if album.label}<span class="more">&nbsp;· {album.label}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
+      <p class="meta" class:came>{#if album.date}<span title="Out {outOn(album.date)}{album.label ? `, on ${album.label}` : ''}">{album.date.slice(0, 4)}</span>&nbsp;·{' '}{/if}{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'} by you</span>{/if}{#if streams}<span class="more">&nbsp;· {compact(streams)} on Spotify</span>{/if}{#if album.label}<span class="more">&nbsp;· {album.label}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
     {:else if !failed}
       <!-- (their lines kept free, so the buttons under them stay where they are as the songs come) -->
       <p class="by" aria-hidden="true">&nbsp;<i class="line" style:width="8em"></i></p>
@@ -760,14 +779,15 @@
     {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragenter={over} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
+        <div class="songs table" use:begin class:dated class:popular role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragenter={over} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
           <div class="th" role="row">
             <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
             {@render heading(sort?.by === 'artist' ? 'artist' : 'title', sort?.by === 'artist' ? 'Artist' : 'Title', 'title or artist')}
-            {@render heading('album', 'Album', 'album', 'alb')}
+            {#if has('album')}{@render heading('album', 'Album', 'album', 'alb')}{/if}
             {#if dated}{@render heading('added', 'Date added', 'date added', 'when')}{/if}
-            {#if counted}{@render heading('plays', 'Plays', 'your plays', 'pl')}{/if}
-            {@render heading('length', '', 'length', 'd')}
+            {#if popular}{@render heading('streams', 'Spotify plays', 'how much everyone plays it', 'st')}{/if}
+            {#if counted && has('plays')}{@render heading('plays', 'Your plays', 'your plays', 'pl')}{/if}
+            {#if has('length')}{@render heading('length', '', 'length', 'd')}{:else}<span class="d" role="columnheader" aria-label="Queue"></span>{/if}
           </div>
           <!-- (as tall as all its songs from the start, so the scrollbar doesn't shift as they're put in) -->
           <ol class="rows" bind:this={rows} style:min-height="{listed.length * ROW}px" style:padding-top="{from * ROW}px">
@@ -779,12 +799,13 @@
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
                     {#if song.coverUrl}{@const tiny = tinyCover(song.coverUrl)}{#if tiny}<img class="cover" src={tiny} data-fine={FINE ? '' : undefined} sizes="42px" loading="lazy" decoding="async" alt="" draggable="false" onerror={(e) => whole(e, song)} />{:else}<Cover src={song.coverUrl} title={song.name} />{/if}{:else}<span class="ph" aria-hidden="true"></span>{/if}
-                    <span class="t"><span class="nm">{@render link(song.uri, song.name)}</span><small class="a">{@render artistLinks(song.artists)}</small></span>
+                    <span class="t"><span class="nm">{@render link(song.uri, song.name)}{@render explicit(song)}</span><small class="a" title={song.artists.length > 2 ? song.artists.map((a) => a.name).join(', ') : undefined}>{@render artistLinks(song.artists)}</small></span>
                   </span>
-                  <span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>
+                  {#if has('album')}<span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>{/if}
                   {#if dated}<span class="when">{song.addedAt ? addedWhen(song.addedAt) : ''}</span>{/if}
-                  {#if counted}<span class="pl">{plays.get(song.uri)?.toLocaleString('en') ?? ''}</span>{/if}
-                  <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
+                  {#if popular}{@const n = streamed.get(song.uri)}<span class="st">{#if has('bar')}{@render popularity(n)}{/if}{#if has('streams')}{@render figure(n)}{/if}</span>{/if}
+                  {#if counted && has('plays')}<span class="pl">{plays.get(song.uri)?.toLocaleString('en') ?? ''}</span>{/if}
+                  <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
                 </div>
               </li>
             {/each}
@@ -792,7 +813,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" use:begin class:known-too={!!loudest} class:mine-too={counted} class:long={album.songs.length > LONG}>
+        <div class="songs" use:begin class:long={album.songs.length > LONG}>
           {#each discs as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
@@ -800,13 +821,10 @@
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
-                    <span class="t" class:crew={featured(song).length > 2}>{@render link(song.uri, song.name)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
-                    {#if loudest}
-                      <span class="known" aria-hidden="true" title={!song.streams ? undefined : song.streams === loudest ? 'The most played song on this album' : `Played ${Math.max(1, Math.round((song.streams / loudest) * 100))}% as much as this album’s most played song`}><i style:width="{song.streams ? Math.max(3, (song.streams / loudest) * 100) : 0}%"></i></span>
-                      <span class="all" title={song.streams ? `Played ${song.streams.toLocaleString('en')} times on Spotify` : undefined}>{song.streams ? compact(song.streams) : ''}</span>
-                    {/if}
-                    {#if counted}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${plays.get(song.uri)!.toLocaleString('en')} times`}` : undefined}>{plays.get(song.uri) ? `You ${plays.get(song.uri)!.toLocaleString('en')}×` : ''}</span>{/if}
-                    <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
+                    <span class="t" class:crew={featured(song).length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
+                    {#if loudest}{#if has('bar')}{@render popularity(song.streams)}{/if}{#if has('streams')}{@render figure(song.streams)}{/if}{/if}
+                    {#if counted && has('plays')}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${plays.get(song.uri)!.toLocaleString('en')} times`}` : undefined}>{plays.get(song.uri) ? `You ${plays.get(song.uri)!.toLocaleString('en')}×` : ''}</span>{/if}
+                    <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
                   </div>
                 </li>
               {/each}
@@ -1221,7 +1239,10 @@
   .song {
     position: relative;
     display: grid;
-    grid-template-columns: 26px minmax(0, 1fr) auto;
+    /* (what it tells besides stands in columns of their own widths, as many as there are) */
+    grid-template-columns: 26px minmax(0, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: auto;
     align-items: center;
     gap: 12px;
     width: 100%;
@@ -1408,23 +1429,23 @@
     text-decoration: none;
     vertical-align: 1px;
   }
+  .all {
+    width: 52px;
+  }
+  .mine {
+    width: 72px;
+  }
+  .known {
+    width: 110px;
+  }
   @container (min-width: 860px) {
-    .known-too .song {
-      grid-template-columns: 26px minmax(0, 1fr) 52px auto;
-    }
     .all {
       display: block;
     }
   }
   @container (min-width: 1240px) {
-    .known-too .song {
-      grid-template-columns: 26px minmax(0, 1fr) clamp(60px, 7cqw, 150px) 52px auto;
-    }
-    .mine-too .song {
-      grid-template-columns: 26px minmax(0, 1fr) 72px auto;
-    }
-    .known-too.mine-too .song {
-      grid-template-columns: 26px minmax(0, 1fr) clamp(60px, 7cqw, 150px) 52px 72px auto;
+    .known {
+      width: clamp(60px, 7cqw, 150px);
     }
     :is(.known, .mine) {
       display: block;
@@ -1432,15 +1453,6 @@
   }
   /* (the sleeve's one column has the room sooner) */
   @container (min-width: 700px) {
-    .sleeve .known-too:not(.long) .song {
-      grid-template-columns: 26px minmax(0, 1fr) 110px 52px auto;
-    }
-    .sleeve .mine-too:not(.long) .song {
-      grid-template-columns: 26px minmax(0, 1fr) 72px auto;
-    }
-    .sleeve .known-too.mine-too:not(.long) .song {
-      grid-template-columns: 26px minmax(0, 1fr) 110px 52px 72px auto;
-    }
     .sleeve .songs:not(.long, .table) :is(.known, .all, .mine) {
       display: block;
     }
@@ -1508,16 +1520,6 @@
     position: relative;
     columns: auto;
     container-type: inline-size;
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 84px;
-  }
-  .songs.table.dated {
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 84px;
-  }
-  .songs.table.counted {
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) 64px 84px;
-  }
-  .songs.table.dated.counted {
-    --cols: 34px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1.7fr) 64px 84px;
   }
   /* your plays: right-aligned figures, as Spotify's album pages count them */
   .pl {
@@ -1529,10 +1531,44 @@
   }
   .th,
   .table .song {
-    display: grid;
-    grid-template-columns: var(--cols);
+    display: flex;
     gap: 16px;
     align-items: center;
+  }
+  /* (each its own width, so whichever are left out or step aside, the others share the room) */
+  :is(.th, .table .song) > span {
+    flex: 4 1 0;
+    min-width: 0;
+  }
+  :is(.th, .table .song) > .n {
+    flex: 0 0 34px;
+  }
+  :is(.th, .table .song) > .alb {
+    flex-grow: 3;
+  }
+  :is(.th, .table .song) > .when {
+    flex-grow: 1.7;
+  }
+  :is(.th, .table .song) > :is(.st, .pl, .d) {
+    flex: 0 0 var(--w, 84px);
+  }
+  .st {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    color: var(--nib-muted);
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .st .all {
+    display: block;
+  }
+  /* (the bar without its figure: it has the figure's room) */
+  .st .known:only-child {
+    display: block;
+    flex: 1;
+    width: auto;
   }
   .th {
     position: sticky;
@@ -1657,26 +1693,51 @@
     text-align: right;
   }
   /* (too narrow for the album beside the date: the date is read whole) */
-  @container (max-width: 700px) {
-    .songs.table.dated {
-      --cols: 34px minmax(0, 1fr) 104px 84px;
+  @container (min-width: 1040px) {
+    .st {
+      --w: 190px;
     }
-    .songs.table.dated.counted {
-      --cols: 34px minmax(0, 1fr) 104px 64px 84px;
+    .st .known {
+      display: block;
+      flex: 1;
+      width: auto;
     }
-    .dated .alb {
+  }
+  /* (the names get what room there is before the rest) */
+  @container (max-width: 960px) {
+    .table .d {
+      --w: 56px;
+    }
+    .pl {
+      --w: 74px;
+    }
+    :is(.th, .table .song) > .alb {
+      flex-grow: 1.8;
+    }
+    :is(.th, .table .song) > .when {
+      flex: 0 0 92px;
+    }
+  }
+  @container (max-width: 820px) {
+    .dated.popular .alb {
       display: none;
     }
   }
-  @container (max-width: 560px) {
-    .th,
-    .table .song {
-      grid-template-columns: 34px minmax(0, 1fr) 56px;
-    }
-    .alb,
-    .when,
-    .pl {
+  @container (max-width: 700px) {
+    .dated .alb,
+    .st {
       display: none;
+    }
+    :is(.th, .table .song) > .when {
+      flex: 0 0 104px;
+    }
+  }
+  @container (max-width: 560px) {
+    :is(.alb, .when, .pl) {
+      display: none;
+    }
+    .table .d {
+      --w: 56px;
     }
   }
   /* the playing song's little equaliser (still when paused) */

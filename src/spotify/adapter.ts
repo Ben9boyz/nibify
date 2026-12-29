@@ -276,6 +276,8 @@ export interface SpotifyAdapter {
   album(uri: string): Promise<Album>;
   /** A playlist's songs, in the same shape (one disc, numbered in order; each song keeps its own album and cover). */
   playlist(uri: string): Promise<Album>;
+  /** how many times each song of a playlist is played by everyone, by the song's uri: as many as Spotify tells of */
+  playlistStreams(uri: string, songs: readonly { uri: string; album: { uri: string } }[]): Promise<Map<string, number>>;
   /** Every play started on this computer (Spotify's own buttons, the 2D view, playAlbum) is asked of `allow` first;
    *  refused, it doesn't play at all. Another device's plays aren't seen. */
   guardPlays(allow: (play: PlayRequest) => boolean): Unsubscribe;

@@ -29,7 +29,7 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import KeysTab from './KeysTab.svelte';
@@ -40,6 +40,7 @@
   import RoomTab from './RoomTab.svelte';
   import TurntablePreview from './TurntablePreview.svelte';
   import Switch from './Switch.svelte';
+  import Ticks from './Ticks.svelte';
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
@@ -199,6 +200,11 @@
             {#if settings.albumOpens !== 'pull'}
               <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
             {/if}
+          </section>
+          <section>
+            <h4>Columns</h4>
+            <Ticks label="Songs on an album" options={ALBUM_COLUMNS} off={settings.albumWithout} onflip={(c) => flipColumn('albumWithout', c)} />
+            <Ticks label="Songs in a playlist" options={LIST_COLUMNS} off={settings.listWithout} onflip={(c) => flipColumn('listWithout', c)} />
           </section>
           <LibraryTab />
           <section class="bare">
