@@ -12,7 +12,8 @@
 <script lang="ts">
   import { afterLayout } from '../lib/afterLayout';
   import { fade } from 'svelte/transition';
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { byDisc } from '../lib/byDisc';
   import { clock } from '../lib/format';
   import { say, tryTo } from '../lib/say';
   import { onRecord } from '../lib/onRecord.svelte';
@@ -32,6 +33,7 @@
   import Words from './Words.svelte';
   import Chips from './Chips.svelte';
   import RecordLook from './RecordLook.svelte';
+  import HeldSleeve from './HeldSleeve.svelte';
   import RecordPicker from './RecordPicker.svelte';
 
   let { spotify, tickMs = 250, onclose }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void } = $props();
@@ -81,6 +83,8 @@
     track: { uri: string; name: string; artists: { name: string }[]; durationMs: number; coverUrl?: string | null };
     /** its number on the record; without one, its cover is shown */
     no?: number;
+    /** the first of this disc, on a record of more than one */
+    disc?: number;
     now?: boolean;
     past?: boolean;
     go: () => void;
@@ -95,10 +99,12 @@
     const entry = (e: { uid: string; track: Row['track'] }, i: number): Row => ({ key: `${e.uid} ${i}`, track: e.track, go: () => jump(e.uid) });
     const mine = queue.now.queued.map(entry);
     if (!inOrder) return [{ key: 'now', track, now: true, go: () => {} }, ...mine, ...queue.now.nextFrom.slice(0, MOST).map((e, i) => entry(e, mine.length + i))];
-    const all = songs.map((s, i): Row => ({ key: s.uri, track: s, no: i + 1, now: i === songAt, past: i < songAt, go: () => play(s.uri) }));
-    // (the record's other discs, after this one)
-    const later = queue.now.nextFrom.filter((e) => e.track.album.uri === now.contextUri && !songs.some((s) => s.uri === e.track.uri)).map((e, i) => entry(e, mine.length + i));
-    return [...all.slice(0, songAt + 1), ...mine, ...all.slice(songAt + 1), ...later];
+    // (all its discs, each song by its own number: the other discs' came from the queue, with covers where these have numbers)
+    const all = byDisc(record.album?.songs ?? songs);
+    const every = all.flatMap((d) => d.tracks.map((s, i) => ({ s, disc: all.length > 1 && i === 0 ? d.number : undefined })));
+    const on = every.findIndex(({ s }) => s.uri === track.uri);
+    const line = every.map(({ s, disc }, i): Row => ({ key: `${s.uri} ${s.disc} ${s.n}`, track: s, no: s.n, disc, now: i === on, past: i < on, go: () => play(s.uri) }));
+    return [...line.slice(0, on + 1), ...mine, ...line.slice(on + 1)];
   });
   const jump = (uid: string) => void tryTo('play that song', spotify.jumpTo(uid), () => (player.refresh(), queue.refresh()));
 
@@ -168,6 +174,16 @@
   let looking = $state(false);
   /** another record is being chosen (parts/RecordPicker) */
   let picking = $state(false);
+  /** the sleeve is taken up, to look at (parts/HeldSleeve) */
+  let holding = $state(false);
+  let held = $state<{ back(): void }>();
+  const putBack = () => {
+    holding = false;
+    void tick().then(() => deck?.querySelector<HTMLElement>('.take')?.focus({ preventScroll: true }));
+  };
+  $effect(() => {
+    if (!track) holding = false;
+  });
   /** the song's Canvas plays behind it all: the song's name and its buttons make room for it, down at the foot */
   let film = $state(false);
   /** Tab was used: the focus is where you put it, so Space presses that button, as anywhere */
@@ -207,7 +223,8 @@
     e.preventDefault();
     e.stopPropagation();
     // (Esc closes what's open over it first)
-    if (picking) picking = false;
+    if (held) held.back();
+    else if (picking) picking = false;
     else if (looking) looking = false;
     else onclose();
   };
@@ -251,8 +268,12 @@
 
   <RecordPicker {spotify} still={still && !picking} now={track ? { uri: track.uri, artists: track.artists.map((a) => a.name), from: [now.contextUri, track.album.uri] } : null} bind:open={picking} onplay={() => (player.refresh(), queue.refresh())} />
 
-  <div class="stage">
-    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} /></div>
+  {#if holding && track}
+    <HeldSleeve bind:this={held} {track} album={record.album} {now} from={() => deck?.querySelector('.slv .jacket')} onplay={(uri) => track && void tryTo('play that', spotify.playAlbum(track.album.uri, uri), player.refresh)} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
+  {/if}
+
+  <div class="stage" inert={holding}>
+    <div class="deckcell" class:lifted={holding} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
     <div class="np" class:idle={!track}>
@@ -343,8 +364,9 @@
     </div>
     {#snippet line()}
       <ol class="tracks" class:more={rows.length > 9} bind:this={tracklist} aria-label={inOrder ? 'On this record' : 'Now and next'}>
-        {#each rows as { key, track: t, no, now: on, past, go } (key)}
+        {#each rows as { key, track: t, no, disc, now: on, past, go } (key)}
           <li class:past>
+            {#if disc}<span class="disc">Disc {disc}</span>{/if}
             <button type="button" aria-current={on ? 'true' : undefined} onclick={go} title={on && no === undefined ? undefined : `Play ${t.name}`}>
               {#if no !== undefined}<span class="no">{no}</span>{:else}<Cover src={t.coverUrl} title={t.name} class="pic" />{/if}
               <span class="name">{t.name}{#if no === undefined}<small>{t.artists.map((a) => a.name).join(', ')}</small>{/if}</span><span class="len">{t.durationMs ? clock(t.durationMs) : ''}</span>
@@ -499,6 +521,10 @@
   .deckcell.plinth {
     /* (its body reaches out past the record: not up to the words beside it) */
     padding-right: 4%;
+  }
+  /* (its sleeve is in your hands) */
+  .lifted :global(.slv) {
+    visibility: hidden;
   }
   .deckcell {
     animation: settle 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -992,6 +1018,12 @@
     margin: calc(-3 * var(--px)) 0;
     border-radius: calc(5 * var(--px));
     object-fit: cover;
+  }
+  .tracks .disc {
+    display: block;
+    padding: calc(12 * var(--px)) calc(14 * var(--px)) calc(4 * var(--px)) calc(13 * var(--px));
+    color: var(--nib-muted);
+    font: italic 400 calc(16 * var(--px)) / 1.3 'Fraunces', serif;
   }
   .tracks small {
     display: block;

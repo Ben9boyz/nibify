@@ -387,3 +387,46 @@ it("Spotify's views behind it sleep once it covers them, and wake as it closes",
   await new Promise((r) => setTimeout(r, 20));
   expect(view.classList.contains('nib-asleep')).toBe(false);
 });
+
+describe('the record in your hands (HeldSleeve)', () => {
+  const press = async () => fireEvent.click(await screen.findByRole('button', { name: 'Look at the record' }));
+  const sleeve = () => screen.queryByRole('group', { name: /, the record$/ });
+
+  it('the sleeve pressed opens it: its songs, each plays; Esc puts it back and full screen stays', async () => {
+    const s = setup();
+    stop = s.stop;
+    openFullScreen();
+    await press();
+    const back = within(sleeve()!);
+    expect((await back.findByRole('button', { name: 'Pause Morning' })).getAttribute('aria-current')).toBe('true');
+    await fireEvent.click(back.getByRole('button', { name: 'Play Dusk' }));
+    await waitFor(() => expect(back.getByRole('button', { name: 'Pause Dusk' })).toBeTruthy());
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(sleeve()).toBeNull());
+    expect(dialog()).toBeTruthy();
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(dialog()).toBeNull());
+  });
+
+  it('a press on the front puts it back too', async () => {
+    const s = setup();
+    stop = s.stop;
+    openFullScreen();
+    await press();
+    await fireEvent.click(within(sleeve()!).getByRole('button', { name: 'Put the record back' }));
+    await waitFor(() => expect(sleeve()).toBeNull());
+  });
+});
+
+it('a record of two discs, in its order: every song by its number, none with a cover, the second disc named', async () => {
+  const s = setup({ [songs[0]!.uri]: null });
+  stop = s.stop;
+  const album = await s.spotify.album('spotify:album:sun');
+  s.spotify.album = async () => ({ ...album, songs: album.songs.map((x, i) => ({ ...x, disc: i < 2 ? 1 : 2, n: i < 2 ? i + 1 : 1 })) });
+  openFullScreen();
+  await fireEvent.click(await screen.findByRole('button', { name: 'Queue' }));
+  const list = await screen.findByRole('list', { name: 'On this record' });
+  expect([...list.querySelectorAll('.no')].map((x) => x.textContent)).toEqual(['1', '2', '1']);
+  expect([...list.querySelectorAll('.disc')].map((x) => x.textContent)).toEqual(['Disc 1', 'Disc 2']);
+  expect(list.querySelector('img')).toBeNull();
+});

@@ -1,7 +1,7 @@
 <!--
   nibify-old's deck: the sleeve leaning on the turntable, the record on the platter and the arm crossing it as its
   side plays, the whole rig tilting as `tilt` says. The sleeve lies over the record, or beside it, as Settings →
-  Turntable says, and nowhere else: it isn't a button. The record stays on the
+  Turntable says, and nowhere else; with `ontake` it can be pressed. The record stays on the
   platter, so the sleeve is drawn empty. The full-screen player's deck, and the
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
@@ -25,6 +25,7 @@
     tilt = { x: 0, y: 0, sheen: -30, live: false },
     el = $bindable(),
     over,
+    ontake,
   }: {
     track: Track | null;
     paused: boolean;
@@ -39,6 +40,8 @@
     el?: HTMLElement;
     /** laid on the sleeve's front (full screen: the song's Canvas) */
     over?: Snippet;
+    /** the sleeve pressed (full screen: it's taken up to look at) */
+    ontake?: () => void;
   } = $props();
 
   // (another record comes on once its cover is there: sleeve, record and room at one moment)
@@ -59,6 +62,7 @@
       <div class="slv" data-size={size} class:front>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
         {@render over?.()}
+        {#if ontake}<button class="take" type="button" onclick={ontake} aria-label="Look at the record" title="Look at the record"></button>{/if}
       </div>
       <div class="tt">
         <Turntable
@@ -111,6 +115,20 @@
     width: 62%;
     z-index: 2;
     transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .take {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    transition: background 0.25s;
+  }
+  .take:hover {
+    /* fixed colour: a little more light on the card */
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 60%);
   }
   /* fixed colour: the shadow its edge throws on the record beside it */
   .slv :global(.jacket) {

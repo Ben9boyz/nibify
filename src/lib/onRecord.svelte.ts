@@ -7,6 +7,8 @@ import type { Album, NowPlaying, SpotifyAdapter, Track } from '../spotify/adapte
 import { untrack } from 'svelte';
 
 export interface OnRecord {
+  /** the whole record, once Spotify has given it */
+  readonly album: Album | null;
   readonly place: PlaceOnRecord<Album['songs'][number]> | null;
   /** how far the needle has crossed the record, 0–1, or null when not known */
   readonly needle: number | null;
@@ -43,6 +45,9 @@ export function onRecord(spotify: SpotifyAdapter, now: () => NowPlaying): OnReco
   const single = $derived(!!album && album.uri === track?.album.uri && album.songs.length > 0 && album.songs.length <= SINGLE_SONGS);
   const onDeck = $derived(track ? `${track.album.uri} ${place?.disc.number ?? 1}` : '');
   return {
+    get album() {
+      return album && album.uri === track?.album.uri ? album : null;
+    },
     get place() {
       return place;
     },
