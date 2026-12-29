@@ -221,6 +221,8 @@ export interface SpotifyAdapter {
   jumpTo(uid: string): Promise<void>;
   // elsewhere in Spotify
   devices(): Promise<Device[]>;
+  /** the sound comes out of this computer, not another of the listener's devices (yes, when Spotify doesn't say) */
+  playsHere(): boolean;
   /** Whether the music plays on this computer, not on another device (a phone, a speaker): a lock holds only here. */
   playingHere(): boolean;
   /** The device the music plays on when it isn't this computer (Spotify's "Playing on …"), else null. */

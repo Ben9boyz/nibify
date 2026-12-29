@@ -384,6 +384,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       Player.next();
     },
 
+    playsHere: () => safe(() => Spicetify.Platform?.ConnectAPI?.state?.activeDevice?.isLocal, true) !== false,
     async devices(): Promise<Device[]> {
       const connect = Spicetify.Platform?.ConnectAPI;
       const list: any[] = connect?.state?.devices ?? (await web('get', '/me/player/devices'))?.devices ?? [];

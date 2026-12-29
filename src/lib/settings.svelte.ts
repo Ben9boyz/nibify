@@ -64,6 +64,8 @@ export type SongColumn = (typeof LIST_COLUMNS)[number][0];
 /** (saved is what's left out, so a column that comes later is there) */
 const columnsOff = (saved: unknown): SongColumn[] => (Array.isArray(saved) ? LIST_COLUMNS.map(([c]) => c).filter((c) => saved.includes(c)) : []);
 
+export type VinylSound = 'off' | 'soft' | 'worn';
+
 export interface Settings {
   look: Look;
   background: Background;
@@ -94,6 +96,8 @@ export interface Settings {
   pressFor: Record<string, Press>;
   labelStyle: LabelStyle;
   recordGlow: RecordGlow;
+  /** a record's own sound over the music (lib/vinylSound) */
+  vinylSound: VinylSound;
   /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
   singles45: boolean;
   arm: Arm;
@@ -186,6 +190,7 @@ export function loadSettings(): Settings {
     pressesKnown: PRESSES.length,
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
+    vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,
     arm: ARMS.find((a) => a === saved.arm) ?? 'brass',
@@ -302,6 +307,10 @@ export function setRandomFrom(presses: readonly Press[]): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setVinylSound(vinylSound: VinylSound): void {
+  settings.vinylSound = vinylSound;
   save();
 }
 export function setRecordGlow(recordGlow: RecordGlow): void {

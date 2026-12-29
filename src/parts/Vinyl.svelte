@@ -8,11 +8,13 @@
   // It fills its box's width. `spinning` turns it (it stops where it is when it stops); with reduced motion it
   // never turns. Without a `palette` it reads the cover's colours itself. `blank` is the empty platter's black record;
   // `own` is nibify's own (the logo's): black with a brass label.
+  import { untrack } from 'svelte'
   import Cover from './Cover.svelte'
   import { coverDyes } from '../lib/coverColours'
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { lookFor } from '../lib/pictures'
   import { pictureOf } from '../lib/imageUrl'
+  import { coast } from '../lib/coast'
   import type { DiscSize } from '../lib/discs'
   import { isDrawn, pressingPicture, wearPicture } from '../lib/pressing'
   import { shuffledPress } from '../lib/shuffled'
@@ -31,6 +33,8 @@
     press: asked = 'glass',
     labelStyle = 'ring',
     glow = true,
+    bands,
+    heavy = false,
   }: {
     image?: string | null
     /** a small copy of the cover to read its colours from (the cover itself when not given) */
@@ -49,6 +53,10 @@
     press?: Press | 'random'
     labelStyle?: 'ring' | 'art'
     glow?: boolean
+    /** the gaps between its songs, where they are on this very record (lib/discs' bandsOf); the usual few when not given */
+    bands?: string
+    /** on a turntable: it comes up to speed and turns on a little as it's stopped, its light never quite still */
+    heavy?: boolean
   } = $props()
 
   // the cover's colours, when the caller has none to give (the answer for an older cover is dropped)
@@ -113,6 +121,25 @@
 
   $effect(() => (picture ? wearPicture(picture) : undefined))
 
+  /** it still turns: playing, or coming to a stop */
+  // svelte-ignore state_referenced_locally (how it starts)
+  let turning = $state(spinning)
+  // svelte-ignore state_referenced_locally
+  let was = spinning
+  $effect(() => {
+    const on = spinning
+    if (!heavy || on === was) return void (turning = was = on)
+    was = on
+    const turn = el?.querySelector('.turn')
+    if (on) {
+      // (from standing still, or from as slow as it had got)
+      const slow = untrack(() => turning) ? undefined : 0.05
+      turning = true
+      return coast(turn, 1, 900, slow)
+    }
+    return coast(turn, 0, 800, undefined, () => (turning = false))
+  })
+
   const text = $derived(label.toUpperCase())
   const fontSize = $derived(Math.min(9.4, 190 / Math.max(1, text.length) / 0.72).toFixed(2))
   const id = $props.id()
@@ -121,7 +148,8 @@
 <span
   class="vinyl"
   bind:this={el}
-  class:on={spinning}
+  class:on={heavy ? turning : spinning}
+  class:heavy
   data-size={size}
   data-press={plain ? 'black' : press}
   data-own={own || undefined}
@@ -129,6 +157,7 @@
   style:--v0={colours[0]}
   style:--v1={colours[1]}
   style:--v2={colours[2]}
+  style:--bands={bands}
   aria-hidden="true"
 >
   <span class="shd"></span>
@@ -256,6 +285,8 @@
     border-radius: 50%;
     /* (the smooth gaps between songs, a hair of light on each one's edge, and the grooves) */
     background:
+      var(
+        --bands,
       radial-gradient(
         circle closest-side,
         transparent 66.4%,
@@ -271,7 +302,7 @@
         rgba(0, 0, 0, 0.22) 90.8% 91.3%,
         rgba(255, 255, 255, 0.12) 91.6%,
         transparent 92%
-      ),
+      )),
       repeating-radial-gradient(circle closest-side, transparent 0 1.6px, rgba(0, 0, 0, 0.13) 2.1px 2.5px, rgba(255, 255, 255, 0.035) 2.9px, transparent 3.3px);
     -webkit-mask: radial-gradient(circle closest-side, transparent 0 calc(112% - 2 * var(--lbl)), #000 calc(113% - 2 * var(--lbl)) 97%, transparent 98%);
     mask: radial-gradient(circle closest-side, transparent 0 calc(112% - 2 * var(--lbl)), #000 calc(113% - 2 * var(--lbl)) 97%, transparent 98%);
@@ -328,6 +359,18 @@
     );
     -webkit-mask: radial-gradient(circle closest-side, transparent 0 56%, #000 58% 99%, transparent 100%);
     mask: radial-gradient(circle closest-side, transparent 0 56%, #000 58% 99%, transparent 100%);
+  }
+  /* (a record is never quite flat: once a turn, the light on it leans a little and comes back) */
+  .heavy.on .sheen {
+    animation: lean 1.8s ease-in-out infinite;
+  }
+  :global(body.nib-drawn-slowly) .heavy.on .sheen {
+    animation: none;
+  }
+  @keyframes lean {
+    50% {
+      transform: rotate(2.2deg);
+    }
   }
   .rim {
     position: absolute;
@@ -398,7 +441,7 @@
   }
   .vinyl[data-press='black'] .grv {
     background:
-      radial-gradient(circle closest-side, transparent 66.4%, rgba(0, 0, 0, 0.6) 66.8% 67.3%, rgba(255, 255, 255, 0.13) 67.6%, transparent 68% 74.9%, rgba(0, 0, 0, 0.6) 75.3% 75.8%, rgba(255, 255, 255, 0.13) 76.1%, transparent 76.5% 81.9%, rgba(0, 0, 0, 0.6) 82.3% 82.8%, rgba(255, 255, 255, 0.13) 83.1%, transparent 83.5% 90.4%, rgba(0, 0, 0, 0.6) 90.8% 91.3%, rgba(255, 255, 255, 0.13) 91.6%, transparent 92%),
+      var(--bands, radial-gradient(circle closest-side, transparent 66.4%, rgba(0, 0, 0, 0.6) 66.8% 67.3%, rgba(255, 255, 255, 0.13) 67.6%, transparent 68% 74.9%, rgba(0, 0, 0, 0.6) 75.3% 75.8%, rgba(255, 255, 255, 0.13) 76.1%, transparent 76.5% 81.9%, rgba(0, 0, 0, 0.6) 82.3% 82.8%, rgba(255, 255, 255, 0.13) 83.1%, transparent 83.5% 90.4%, rgba(0, 0, 0, 0.6) 90.8% 91.3%, rgba(255, 255, 255, 0.13) 91.6%, transparent 92%)),
       repeating-radial-gradient(circle closest-side, transparent 0 1.4px, rgba(255, 255, 255, 0.075) 2px 2.4px, transparent 3.1px);
   }
   .vinyl[data-press='translucent'] .tint {
@@ -475,6 +518,7 @@
   /* reduced motion: the record stands still */
   @media (prefers-reduced-motion: reduce) {
     .turn,
+    .heavy.on .sheen,
     .on .halo {
       animation: none;
     }

@@ -26,6 +26,7 @@ import { startUndo } from './lib/undo';
 import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
 import { startLeftOff } from './lib/leftOff';
+import { startVinylSound } from './lib/vinylSound';
 import { startHeard } from './lib/heard.svelte';
 import { startPictures } from './lib/pictures';
 import { startSets } from './lib/sets';
@@ -89,6 +90,8 @@ whenReady(() => {
   part('undo', () => startUndo(spotify));
   part('dropped on the player', () => startQueueDrop(spotify));
   part('playlists put back', () => startPlaces((uris) => spotify.rememberPlaces(uris)));
+  // a record's own sound over the music, when Settings says so
+  part('vinyl sound', () => startVinylSound(spotify));
   // the records in fewer steps where no graphics card draws them
   part('Records drawn slowly', () => startDrawnSlowly());
   // Spotify's library on the left, iTunes-style, when Settings says so (#15)

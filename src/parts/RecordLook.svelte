@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-  import { setArm, setArmShape, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, settings, type Arm, type ArmShape, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
+  import { setArm, setArmShape, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
   import Plinth from './Plinth.svelte';
@@ -46,6 +46,11 @@
     ['off', 'Off'],
     ['soft', 'Soft'],
     ['strong', 'Strong'],
+  ] as const;
+  const SOUNDS = [
+    ['off', 'Off'],
+    ['soft', 'Well kept'],
+    ['worn', 'Well worn'],
   ] as const;
   const ARMS = [
     ['brass', 'Brass'],
@@ -101,6 +106,11 @@
     <RandomFrom options={PRESSINGS} {disc} />
   {/if}
   <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} />
+</section>
+
+<section>
+  <h4>The sound</h4>
+  <Chips label="Vinyl sound" options={SOUNDS} value={settings.vinylSound} onpick={(v: VinylSound) => setVinylSound(v)} hint={settings.vinylSound === 'off' ? 'Crackle and hiss over the music, as from a record.' : 'As loud as Spotify is. The music itself isn’t changed.'} />
 </section>
 
 <section>

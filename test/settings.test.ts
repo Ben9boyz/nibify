@@ -87,7 +87,7 @@ describe('the one ⚙', () => {
     await tab('Home');
     expect(headings()).toEqual(['Covers', 'Opening an album', 'Columns', 'Library on the left']);
     await tab('Turntable');
-    expect(headings()).toEqual(['The record', 'The turntable']);
+    expect(headings()).toEqual(['The record', 'The sound', 'The turntable']);
     await tab('Colours');
     expect(headings()).toEqual(['The room’s colours']);
     await tab('Player');

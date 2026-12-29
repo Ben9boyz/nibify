@@ -17,3 +17,19 @@ export function armAngle(needle: number | null, playing: boolean, size: DiscSize
   const [outer, inner] = GROOVES[size];
   return outer + (inner - outer) * Math.max(0, Math.min(1, needle ?? 0));
 }
+
+/** Where the stylus is, from the record's middle (1: an LP's edge), with the arm at `angle`: the turntable's drawing
+ *  (parts/Turntable: the arm turns round 215,25, its needle at 201.5,190.1 at rest, the platter's middle at 110,110). */
+export function grooveAt(angle: number): number {
+  const a = (angle * Math.PI) / 180;
+  const [dx, dy] = [201.5 - 215, 190.1 - 25];
+  return Math.hypot(215 + dx * Math.cos(a) - dy * Math.sin(a) - 110, 25 + dx * Math.sin(a) + dy * Math.cos(a) - 110) / 100;
+}
+
+/** The smooth gaps between a record's songs, as a background: each where the needle is as the next song starts.
+ *  `gaps`: how much of the record has played at each, 0 to 1. */
+export function bandsOf(gaps: readonly number[], size: DiscSize): string {
+  const stops = gaps.map((g) => (grooveAt(armAngle(g, true, size)) / (size === '45' ? SINGLE_SCALE : 1)) * 100).sort((a, b) => a - b);
+  const at = (n: number) => `${n.toFixed(2)}%`;
+  return `radial-gradient(circle closest-side, transparent 0 ${stops.map((r) => `${at(r - 0.75)}, rgba(0, 0, 0, 0.3) ${at(r - 0.4)} ${at(r + 0.35)}, rgba(255, 255, 255, 0.16) ${at(r + 0.6)}, transparent ${at(r + 0.95)}`).join(' ')}${stops.length ? '' : '100%'})`;
+}

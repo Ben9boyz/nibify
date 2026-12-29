@@ -54,7 +54,7 @@
 
 <div class="preview" role="group" aria-label="Preview" onpointermove={follow} onpointerleave={() => (pointer = null)}>
   <div class="deckbox" class:plinth={settings.deck !== 'none'}>
-    <Deck bind:el={deck} {track} paused={false} needle={record.needle ?? ARM} record="{record.onDeck || 'blank'}{small ? ' 45' : ''}" size={small ? '45' : 'lp'} {tilt} />
+    <Deck bind:el={deck} {track} paused={false} needle={record.needle ?? ARM} record="{record.onDeck || 'blank'}{small ? ' 45' : ''}" size={small ? '45' : 'lp'} gaps={record.gaps} {tilt} />
   </div>
   <div class="about">
     <span class="album">{track.album.name}</span>

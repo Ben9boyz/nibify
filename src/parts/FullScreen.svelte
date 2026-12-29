@@ -246,7 +246,7 @@
   <RecordPicker {spotify} still={still && !picking} now={track ? { uri: track.uri, artists: track.artists.map((a) => a.name), from: [now.contextUri, track.album.uri] } : null} bind:open={picking} onplay={() => (player.refresh(), queue.refresh())} />
 
   <div class="stage">
-    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} {tilt} /></div>
+    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} /></div>
 
     <div class="np" class:idle={!track}>
       <div class="above">

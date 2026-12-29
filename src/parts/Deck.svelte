@@ -25,6 +25,7 @@
     needle = null,
     record: nextRecord = '',
     size: nextSize = 'lp',
+    gaps: nextGaps = '',
     tilt = { x: 0, y: 0, sheen: -30, live: false },
     el = $bindable(),
   }: {
@@ -35,15 +36,18 @@
     record?: string;
     /** a single as a 45, in its own small sleeve */
     size?: DiscSize;
+    /** where the record's songs change (onRecord's `gaps`) */
+    gaps?: string;
     tilt?: Tilt;
     el?: HTMLElement;
   } = $props();
 
   // (another record comes on once its cover is there: sleeve, record and room at one moment)
-  const held = heldRecord(() => ({ track: playing, record: nextRecord, size: nextSize }));
+  const held = heldRecord(() => ({ track: playing, record: nextRecord, size: nextSize, gaps: nextGaps }));
   const track = $derived(held.on.track);
   const record = $derived(held.on.record);
   const size = $derived(held.on.size);
+  const gaps = $derived(held.on.gaps);
 
   const artist = $derived(track?.artists[0] ?? null);
   const album = $derived(track?.album.uri || track?.album.name || '');
@@ -82,6 +86,8 @@
           {needle}
           {record}
           {size}
+          {gaps}
+          home={front ? 'sleeve' : 'hand'}
           description={paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
         />
       </div>

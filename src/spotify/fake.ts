@@ -285,6 +285,7 @@ export function createFakeSpotify(
     playingHere() {
       return devices.find((d) => d.active)?.id === 'pc';
     },
+    playsHere: () => true,
     async devices() {
       return devices.map((d) => ({ ...d }));
     },
