@@ -1291,6 +1291,23 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
 body.nibify .acc-page .acc-cover .acc-play {
   inset: auto 8px 8px auto !important;
 }
+/* Every cover costs a little at each step of a scroll, in sight or not, which hundreds of them add up to: a ▶ that
+   isn't shown isn't drawn either (still reached with Tab from its cover), and a picture that has just loaded has only
+   its own cover laid out again, not the whole page */
+body.nibify .acc-page :is(.acc-play, .acc-tile-play) {
+  visibility: hidden;
+  transition:
+    opacity 0.15s,
+    transform 0.15s,
+    visibility 0s 0.15s;
+}
+body.nibify .acc-page :is(.acc-card, .acc-tile):is(:hover, :focus-within) :is(.acc-play, .acc-tile-play) {
+  visibility: visible;
+  transition-delay: 0s;
+}
+body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
+  contain: size layout;
+}
 @media (prefers-reduced-motion: reduce) {
   body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
     transition: none;
