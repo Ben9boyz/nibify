@@ -58,19 +58,11 @@
     if (track) void tryTo('play that song', spotify.playAlbum(track.album.uri, uri), player.refresh);
   };
   // (the playing one kept in sight on a long record)
-  let tracklist = $state<HTMLElement>();
   const songAt = $derived(place?.index ?? -1);
-  $effect(() => {
-    const list = tracklist;
-    const row = list?.children[songAt] as HTMLElement | undefined;
-    if (list && row) return afterLayout(list, () => list.scrollTo?.({ top: row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' }));
-  });
-
-  // ── the right-hand side: the words, the record's songs, or what's coming; as you left it ──
-  type Side = 'words' | 'album' | 'queue';
+  // ── the right-hand side: the words, or the queue; as you left it ──
+  type Side = 'words' | 'queue';
   const SIDES: [Side, string][] = [
     ['words', 'Lyrics'],
-    ['album', 'Album'],
     ['queue', 'Queue'],
   ];
   const SIDE_KEY = 'nibify:full-side';
@@ -81,10 +73,39 @@
     spotify.store(SIDE_KEY, to);
   };
   const MOST = 60;
-  const coming = $derived([...queue.now.queued, ...queue.now.nextFrom].slice(0, MOST));
+  interface Row {
+    key: string;
+    track: { uri: string; name: string; artists: { name: string }[]; durationMs: number; coverUrl?: string | null };
+    /** its number on the record; without one, its cover is shown */
+    no?: number;
+    now?: boolean;
+    past?: boolean;
+    go: () => void;
+  }
+  /** A record played in its order is its own queue: all its songs, with those you queued after the one playing. Anything else
+   *  (a playlist, shuffled, a queued song from elsewhere): the one playing and what comes after it. */
+  const inOrder = $derived(!!track && !now.shuffle && songs.length > 0 && now.contextUri === track.album.uri && songAt >= 0);
+  const rows = $derived.by((): Row[] => {
+    if (!track) return [];
+    const entry = (e: { uid: string; track: Row['track'] }, i: number): Row => ({ key: `${e.uid} ${i}`, track: e.track, go: () => jump(e.uid) });
+    const mine = queue.now.queued.map(entry);
+    if (!inOrder) return [{ key: 'now', track, now: true, go: () => {} }, ...mine, ...queue.now.nextFrom.slice(0, MOST).map((e, i) => entry(e, mine.length + i))];
+    const all = songs.map((s, i): Row => ({ key: s.uri, track: s, no: i + 1, now: i === songAt, past: i < songAt, go: () => play(s.uri) }));
+    // (the record's other discs, after this one)
+    const later = queue.now.nextFrom.filter((e) => e.track.album.uri === now.contextUri && !songs.some((s) => s.uri === e.track.uri)).map((e, i) => entry(e, mine.length + i));
+    return [...all.slice(0, songAt + 1), ...mine, ...all.slice(songAt + 1), ...later];
+  });
   const jump = (uid: string) => void tryTo('play that song', spotify.jumpTo(uid), () => (player.refresh(), queue.refresh()));
 
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  let tracklist = $state<HTMLElement>();
+  const rowAt = $derived(rows.findIndex((x) => x.now));
+  $effect(() => {
+    const list = tracklist;
+    const row = list?.children[rowAt] as HTMLElement | undefined;
+    if (list && row) return afterLayout(list, () => list.scrollTo?.({ top: row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' }));
+  });
+
 
   // ── the deck leans after the mouse, 10° at most; not at all when the system asks for less motion ──
   let deck = $state<HTMLElement>();
@@ -296,30 +317,23 @@
       </div>
     </div>
 
-    <div class="side">
+    <div class="side" class:under={picking}>
       <div class="sides" role="group" aria-label="Beside the record">
         {#each SIDES as [id, name] (id)}<button type="button" aria-pressed={side === id} onclick={() => turnTo(id)}>{name}</button>{/each}
       </div>
-      <section class="words" class:lists={side !== 'words'} aria-label={side === 'words' ? 'Lyrics' : side === 'album' ? 'The record' : 'Queue'}>
+      <section class="words" class:lists={side !== 'words'} aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
         {#if side === 'words'}
-          <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={songs.length > 1 ? tracks : undefined} />
-        {:else if side === 'album'}
-          {#if songs.length}{@render tracks()}{:else}<p class="none">{track ? 'The record’s songs are on their way.' : 'No record on.'}</p>{/if}
-        {:else if coming.length}
-          <ol class="tracks coming" class:more={coming.length > 8} aria-label="Coming up">
-            {#each coming as { uid, track: t }, i (uid + i)}
-              <li><button type="button" onclick={() => jump(uid)} title="Play {t.name}"><Cover src={t.coverUrl} title={t.name} class="pic" /><span class="name">{t.name}<small>{t.artists.map((a) => a.name).join(', ')}</small></span><span class="len">{clock(t.durationMs)}</span></button></li>
-            {/each}
-          </ol>
-        {:else}<p class="none">Nothing after this one.</p>{/if}
+          <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={rows.length > 1 ? line : undefined} />
+        {:else if rows.length}{@render line()}{:else}<p class="none">Nothing on.</p>{/if}
       </section>
     </div>
-    {#snippet tracks()}
-      <ol class="tracks" class:more={songs.length > 12} bind:this={tracklist} aria-label="On this record">
-        {#each songs as song, i (song.uri)}
-          <li>
-            <button type="button" aria-current={song.uri === track?.uri ? 'true' : undefined} onclick={() => play(song.uri)} title="Play {song.name}">
-              <span class="no">{i + 1}</span><span class="name">{song.name}</span><span class="len">{clock(song.durationMs)}</span>
+    {#snippet line()}
+      <ol class="tracks" class:more={rows.length > 9} bind:this={tracklist} aria-label={inOrder ? 'On this record' : 'Now and next'}>
+        {#each rows as { key, track: t, no, now: on, past, go } (key)}
+          <li class:past>
+            <button type="button" aria-current={on ? 'true' : undefined} onclick={go} title={on && no === undefined ? undefined : `Play ${t.name}`}>
+              {#if no !== undefined}<span class="no">{no}</span>{:else}<Cover src={t.coverUrl} title={t.name} class="pic" />{/if}
+              <span class="name">{t.name}{#if no === undefined}<small>{t.artists.map((a) => a.name).join(', ')}</small>{/if}</span><span class="len">{clock(t.durationMs)}</span>
             </button>
           </li>
         {/each}
@@ -840,32 +854,48 @@
     flex-direction: column;
     gap: calc(12 * var(--px));
   }
-  /* what's there: the words, the record, the queue */
+  /* (records are being chosen over it: it isn't seen cut in half beside them) */
+  .side {
+    transition:
+      opacity 0.2s,
+      visibility 0.2s;
+  }
+  .side.under {
+    opacity: 0;
+    visibility: hidden;
+  }
+  /* what's there, the words or the queue: said as a heading is, not one more pill of buttons */
   .sides {
     flex: none;
-    align-self: flex-start;
     display: flex;
-    gap: calc(2 * var(--px));
-    padding: calc(3 * var(--px));
-    border-radius: 999px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
-    border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
+    gap: calc(22 * var(--px));
+    padding-left: calc(12 * var(--px));
   }
   .sides button {
-    padding: calc(4 * var(--px)) calc(13 * var(--px));
+    position: relative;
+    padding: calc(4 * var(--px)) 0 calc(9 * var(--px));
     border: 0;
-    border-radius: 999px;
     background: none;
     color: var(--nib-muted);
-    font-size: calc(12.5 * var(--px));
-    font-weight: 600;
+    font: 500 calc(21 * var(--px)) / 1.2 'Fraunces', serif;
+    transition: color 0.2s;
   }
-  .sides button:hover {
+  .sides button::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(3 * var(--px));
+    border-radius: 9px;
+    background: var(--nib-brass);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+  }
+  .sides button:is(:hover, [aria-pressed='true']) {
     color: var(--nib-ink);
   }
-  .sides button[aria-pressed='true'] {
-    background: var(--nib-glass2);
-    color: var(--nib-ink);
+  .sides button[aria-pressed='true']::after {
+    transform: none;
   }
   .none {
     margin: 0;
@@ -909,42 +939,38 @@
     border: 0;
     max-height: 100%;
   }
-  .tracks.coming button {
-    grid-template-columns: calc(40 * var(--px)) minmax(0, 1fr) auto;
-    align-items: center;
-    padding-block: calc(5 * var(--px));
-    color: var(--nib-ink);
-  }
-  .coming :global(.pic) {
-    width: calc(40 * var(--px));
-    height: calc(40 * var(--px));
+  .tracks :global(.pic) {
+    display: grid;
+    width: calc(38 * var(--px));
+    height: calc(38 * var(--px));
+    margin: calc(-3 * var(--px)) 0;
     border-radius: calc(5 * var(--px));
     object-fit: cover;
   }
-  .coming :is(small, .len) {
-    color: var(--nib-muted);
-  }
-  .coming small {
+  .tracks small {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+    color: var(--nib-muted);
     font-size: calc(12.5 * var(--px));
+    font-weight: 500;
   }
   .tracks::-webkit-scrollbar {
     display: none;
   }
   .tracks button {
     display: grid;
-    grid-template-columns: calc(22 * var(--px)) minmax(0, 1fr) auto;
+    grid-template-columns: calc(38 * var(--px)) minmax(0, 1fr) auto;
     gap: calc(12 * var(--px));
-    align-items: baseline;
+    align-items: center;
     width: 100%;
-    padding: calc(7 * var(--px)) calc(10 * var(--px));
+    min-height: calc(42 * var(--px));
+    padding: calc(6 * var(--px)) calc(14 * var(--px)) calc(6 * var(--px)) calc(6 * var(--px));
     border: 0;
-    border-radius: calc(8 * var(--px));
+    border-radius: calc(12 * var(--px));
     background: none;
-    color: var(--nib-muted);
-    font-size: calc(14 * var(--px));
+    color: var(--nib-ink);
+    font-size: calc(15 * var(--px));
     text-align: left;
   }
   .tracks button:hover {
@@ -954,9 +980,13 @@
   .tracks button:focus-visible {
     outline-offset: -2px;
   }
+  /* the one playing, on a piece of the controls' glass; those before it have had their turn */
   .tracks [aria-current] {
-    color: var(--nib-ink);
     font-weight: 700;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 13%, transparent), color-mix(in srgb, var(--nib-ink) 7%, transparent));
+  }
+  .tracks .past button {
+    color: var(--nib-muted);
   }
   .tracks [aria-current] .no {
     color: color-mix(in srgb, var(--nib-brass) 60%, var(--nib-ink));
@@ -967,10 +997,12 @@
     white-space: nowrap;
   }
   .tracks :is(.no, .len) {
+    color: var(--nib-muted);
+    font-size: calc(13.5 * var(--px));
     font-variant-numeric: tabular-nums;
   }
   .tracks .no {
-    text-align: right;
+    text-align: center;
   }
   /* (after the rest, so they win) */
   @container (max-width: 1180px) {

@@ -2191,6 +2191,22 @@ body.nibify.nib-bar .Root__now-playing-bar .nib-bar-tools {
   padding-right: 9px;
   box-shadow: inset -1px 0 0 var(--nib-line);
 }
+/* a narrow window: the bar's buttons lay over next, repeat and play. First go the two with another way in (the DJ, from
+   Spotify's own pages; full screen, from the cover at the left), then the moon while no timer runs, and the volume is shorter. */
+@media (max-width: 1090px) {
+  body.nibify.nib-bar .Root__now-playing-bar .nib-bar-tools.nib-bar-tools button:is(.nib-bar-dj, .nib-bar-turntable):not(#nibify-none) {
+    display: none !important;
+  }
+}
+@media (max-width: 960px) {
+  body.nibify.nib-bar .Root__now-playing-bar .nib-bar-tools.nib-bar-tools button.nib-sleep:not(.on, #nibify-none) {
+    display: none !important;
+  }
+  body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar.main-nowPlayingBar-volumeBar {
+    min-width: 96px;
+    max-width: 96px;
+  }
+}
 /* Spotify's DJ button, there while the DJ is on: as the others are (it was a green ring in a blue one) */
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls > span > button > div {
   display: grid;
@@ -2276,6 +2292,18 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
 }
 body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
   opacity: 0 !important;
+}
+/* (Spotify's boxes round the art are its 56 pixels high, and one of them cut the album's and the record's tops off as they
+   stood up out of the bar: seen in the owner's picture. The song's name beside it keeps its own edge.) */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-left,
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-left > div,
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-left [data-testid='now-playing-widget-v2'],
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container'],
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container'] > div,
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container'] [data-testid='cover-drop-target'] {
+  overflow: visible !important;
+  contain: none !important;
+  clip-path: none !important;
 }
 /* The album: flat in the bar, Spotify's own art's size (56 px); with its record out, larger and a little up over the bar's
    edge (68 px, the owner's picture). Drawn at the larger size and made smaller, so going from one to the other is the

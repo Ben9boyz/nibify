@@ -1,7 +1,7 @@
 <!--
   Another record without leaving full screen (parts/FullScreen.svelte): three sleeves look in over the window's right edge as
-  the mouse moves, and go again with it at rest. Pressed, your albums and playlists come out from there, latest first, with
-  a search; one pressed plays, and they go back.
+  the mouse moves, and go again with it at rest. Pressed, your albums and playlists come out in a small panel
+  there, the turntable still in view: latest first, with a search; one pressed plays, and they go back.
 -->
 <script lang="ts">
   import { fly } from 'svelte/transition';
@@ -83,7 +83,7 @@
 </button>
 
 {#if open}
-  <div class="picker" role="group" aria-label="Choose another record" transition:fly={{ x: 80, duration: calm ? 0 : 240 }}>
+  <div class="picker" role="group" aria-label="Choose another record" transition:fly={{ x: 40, duration: calm ? 0 : 240 }}>
     <div class="top">
       <label><Icon name="search" size={16} /><input type="text" bind:this={field} bind:value={search} onkeydown={first} placeholder="Find a record" aria-label="Find an album or a playlist" spellcheck="false" autocomplete="off" /></label>
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
@@ -120,67 +120,78 @@
     right: 0;
     z-index: 4;
     display: grid;
-    gap: 10px;
+    gap: 6px;
+    opacity: 0.55;
     /* (more to press than is seen) */
-    padding: 24px 0 24px 22px;
+    padding: 28px 0 28px 26px;
     border: 0;
     background: none;
     transform: translateY(-50%);
     transition: opacity 0.45s;
+  }
+  .edge:is(:hover, :focus-visible) {
+    opacity: 1;
+    transition-duration: 0.15s;
   }
   .edge.away:not(:focus-visible) {
     opacity: 0;
   }
   .peek {
     display: block;
-    width: 28px;
-    height: 76px;
+    width: 11px;
+    height: 44px;
     transition: width 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
   }
   .peek :global(.pic) {
     display: grid;
-    width: 76px;
-    height: 76px;
-    border-radius: 5px;
+    width: 44px;
+    height: 44px;
+    border-radius: 4px;
     object-fit: cover;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
   }
   .edge:hover .peek,
   .edge:focus-visible .peek {
-    width: 52px;
+    width: 36px;
   }
   .peek.plain {
     display: grid;
     place-items: center;
-    width: 40px;
-    border-radius: 12px 0 0 12px;
+    width: 30px;
+    border-radius: 10px 0 0 10px;
     background: var(--nib-glass2);
     color: var(--nib-ink);
   }
   .picker {
     position: absolute;
-    inset: 0 0 0 auto;
+    inset: 24px 24px 24px auto;
     z-index: 6;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    width: min(560px, 94%);
-    padding: 44px 24px 0;
+    gap: 12px;
+    width: min(400px, calc(100% - 48px));
+    padding: 16px 16px 0;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow:
+      inset 0 0 0 1px var(--nib-line),
+      0 18px 50px -12px rgba(0, 0, 0, 0.45);
     /* (solid: covers and names read on it whatever is behind, and there's no blur to work out) */
     background: var(--nib-panel);
-    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.4);
   }
   .top {
     display: flex;
-    gap: 12px;
+    align-items: center;
+    gap: 8px;
   }
   label {
     flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 10px;
-    height: 44px;
-    padding: 0 16px;
+    height: 38px;
+    padding: 0 14px;
     border-radius: 999px;
     background: var(--nib-glass);
     color: var(--nib-muted);
@@ -203,8 +214,8 @@
   .close {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 38px;
+    height: 38px;
     padding: 0;
     border: 0;
     border-radius: 50%;
@@ -212,19 +223,20 @@
   }
   .kinds {
     display: flex;
-    gap: 4px;
+    flex: none;
     align-self: flex-start;
-    padding: 4px;
+    gap: 2px;
+    padding: 3px;
     border-radius: 999px;
     background: var(--nib-glass);
   }
   .kinds button {
-    padding: 5px 16px;
+    padding: 4px 14px;
     border: 0;
     border-radius: 999px;
     background: none;
     color: var(--nib-muted);
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
   }
   .kinds button[aria-pressed='true'] {
@@ -240,11 +252,11 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-content: start;
-    gap: 18px 12px;
+    gap: 6px 0;
     margin: 0 -8px;
-    padding: 0 0 32px;
+    padding: 0 0 16px;
     overflow-y: auto;
     scrollbar-width: none;
   }
@@ -258,7 +270,7 @@
     border-radius: 12px;
     background: none;
     text-align: left;
-    font-size: 13px;
+    font-size: 12px;
   }
   .rec:hover {
     background: var(--nib-glass);
@@ -278,7 +290,7 @@
     white-space: nowrap;
   }
   .rec > b {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
   }
   .rec > span:last-child {

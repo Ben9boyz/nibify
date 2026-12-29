@@ -66,9 +66,9 @@ describe('the full-screen player', () => {
       vi.spyOn(s.spotify, 'album').mockRejectedValueOnce(new Error('offline'));
       openFullScreen();
       await vi.advanceTimersByTimeAsync(1000);
-      expect(screen.queryByTitle('Play Dusk')).toBeNull();
+      expect(document.querySelector('.full .segs')).toBeNull();
       await vi.advanceTimersByTimeAsync(4000);
-      expect(screen.getByTitle('Play Dusk')).toBeTruthy();
+      expect(document.querySelector('.full .segs')).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }
@@ -120,26 +120,24 @@ describe('the full-screen player', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
   });
 
-  it("plays the song's record from a song in its list, even while something else (a playlist) plays", async () => {
+  it("while a playlist plays, its queue is there, and a song pressed plays on in the playlist", async () => {
     const spotify = createFakeSpotify();
     spotify.play(songs, 'spotify:playlist:mix');
     stop = startFullScreen(spotify, { tickMs: 10 });
     openFullScreen();
     await fireEvent.click(await screen.findByTitle('Play Dusk'));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
-    expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
+    expect(spotify.nowPlaying().contextUri).toBe('spotify:playlist:mix');
   });
 
-  it("beside the record: the words, its songs or the queue, as you left it", async () => {
+  it("beside the record: the words, or the queue (a record in its order: all its songs), as you left it", async () => {
     const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED });
     stop = s;
     openFullScreen();
     expect(await screen.findByText('Here comes the light')).toBeTruthy();
-    await fireEvent.click(screen.getByRole('button', { name: 'Album' }));
-    expect(screen.getByRole('list', { name: 'On this record' })).toBeTruthy();
-    expect(screen.queryByText('Here comes the light')).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
-    await fireEvent.click(within(screen.getByRole('list', { name: 'Coming up' })).getByTitle('Play Dusk'));
+    expect(screen.queryByText('Here comes the light')).toBeNull();
+    await fireEvent.click(within(await screen.findByRole('list', { name: /^(On this record|Now and next)$/ })).getByTitle('Play Dusk'));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
     expect(spotify.stored('nibify:full-side')).toBe('queue');
   });
