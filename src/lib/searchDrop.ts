@@ -50,13 +50,14 @@ export function startSearchDrop(): Unsubscribe {
   let marked: HTMLElement | null = null;
   const look = timed('search drop-down', () => {
     const drop = field && dropUnder(field);
-    if (drop === marked && (!drop || drop.classList.contains('nib-search-drop'))) return;
-    // (closing, it fades out as it was: only another one takes the mark from it)
-    if (drop && marked !== drop) marked?.classList.remove('nib-search-drop');
     if (!drop) return;
-    // (the sheets it lies on inside, one shorter than its rows: the whole of it is one now)
+    // (closing, it fades out as it was: only another one takes the mark from it)
+    if (marked !== drop) marked?.classList.remove('nib-search-drop');
+    // (the sheets it lies on inside, one shorter than its rows: the whole of it is one now. Asked each time: Spotify draws them
+    // again as you type, their marks gone)
     const width = drop.clientWidth * 0.9;
-    for (const el of drop.querySelectorAll<HTMLElement>(':scope > div, :scope > div > div, :scope > div > div > div')) if (el.clientWidth >= width && el.clientHeight > 150) el.classList.add('nib-search-in');
+    for (const el of drop.querySelectorAll<HTMLElement>(':scope > div, :scope > div > div, :scope > div > div > div'))
+      if (!el.classList.contains('nib-search-in') && el.clientWidth >= width && el.clientHeight > 150) el.classList.add('nib-search-in');
     drop.classList.add('nib-search-drop');
     marked = drop;
   });

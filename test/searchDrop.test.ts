@@ -44,6 +44,18 @@ describe('what drops down under the search', () => {
     await vi.waitFor(() => expect(at('all').classList.contains('nib-search-drop')).toBe(true));
   });
 
+  it("keeps the shorter sheet inside it clear as Spotify draws it again while you type", async () => {
+    const at = open();
+    for (const id of ['all', 'sheet']) Object.defineProperties(at(id), { clientWidth: { value: 530 }, clientHeight: { value: 398 } });
+    document.elementFromPoint = () => at('row');
+    stop = startSearchDrop();
+    document.querySelector('input')!.focus();
+    expect(at('sheet').classList.contains('nib-search-in')).toBe(true);
+    at('sheet').className = '';
+    at('row').append('Pix');
+    await vi.waitFor(() => expect(at('sheet').classList.contains('nib-search-in')).toBe(true));
+  });
+
   it('has the Report and Lag buttons step aside while the field is typed in', () => {
     const at = open();
     document.elementFromPoint = () => null;
