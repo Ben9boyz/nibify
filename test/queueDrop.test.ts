@@ -54,14 +54,22 @@ it("anywhere else it's left alone, and so is a row of the queue being moved", as
   expect(names()).toEqual([]);
 });
 
-it('a pin of the 2D view goes in too; Liked Songs and artists there do not, and it says so', async () => {
+it('a pin of the 2D view goes in too; an artist there does not, and it says so', async () => {
   const { inside, names } = begin();
   const pin = (uri: string) => ({ dataTransfer: drag({ 'application/x-accueil-pin': uri }) });
   await fireEvent.drop(inside, pin('spotify:playlist:p'));
   await waitFor(() => expect(names()).toEqual(['x', 'y']));
-  await fireEvent.drop(inside, pin('accueil:liked'));
+  await fireEvent.drop(inside, pin('spotify:artist:z'));
   expect(await screen.findByText('Songs, albums and playlists can go in the queue')).toBeTruthy();
   expect(names()).toEqual(['x', 'y']);
+});
+
+it('of Liked Songs the newest hundred go in, newest first', async () => {
+  const { spotify, inside, names } = begin();
+  for (let i = 0; i < 130; i++) await spotify.setLiked(`spotify:track:n${i}`, true);
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'application/x-accueil-pin': 'accueil:liked' }) });
+  expect(await screen.findByText('Your 100 newest liked songs added to the queue')).toBeTruthy();
+  expect([names()[0], names()[99], names().length]).toEqual(['n129', 'n30', 100]);
 });
 
 it('says so when Spotify refuses, with nothing to undo', async () => {

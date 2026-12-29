@@ -10,6 +10,9 @@ const PLAYER = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"], #
 /** a pin of the 2D view, on its way along the others or down here: its address, alone */
 const PIN_DRAG = 'application/x-accueil-pin';
 const TELLING = [...DRAG_TYPES.filter((t) => t !== 'text/plain'), PIN_DRAG];
+/** Liked Songs, as the 2D view's pin and as Spotify's own row carry it; thousands of songs, often: the newest go in */
+const LIKED = /accueil:liked|collection[:/]tracks/;
+const LIKED_MOST = 100;
 /** no word of the drag for so long: it's over (what's dragged may be gone, and then nothing says so) */
 const QUIET_MS = 900;
 
@@ -17,6 +20,7 @@ const QUIET_MS = 900;
 async function songsIn(spotify: SpotifyAdapter, held: DataTransfer): Promise<string[]> {
   const pin = held.getData(PIN_DRAG);
   const dt = pin ? { getData: (t: string) => (t === 'text/plain' ? pin : '') } : held;
+  if (LIKED.test([dt.getData('text/uri-list'), dt.getData('text/plain')].join(' '))) return spotify.newestLiked(LIKED_MOST);
   const { songs, albums } = dropped(dt);
   const lists = [...new Set([dt.getData('text/uri-list'), dt.getData('text/plain')].join(' ').match(/playlist[/:][A-Za-z0-9]+/g) ?? [])].map((p) => `spotify:playlist:${p.slice(9)}`);
   const inAlbums = Promise.all(albums.map((a) => spotify.album(a).then((x) => [...x.songs].sort((p, q) => p.disc - q.disc || p.n - q.n).map((t) => t.uri))));
@@ -77,7 +81,7 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     const asked = songsIn(spotify, e.dataTransfer!);
     const said = [PIN_DRAG, ...DRAG_TYPES].map((t) => e.dataTransfer!.getData(t)).join(' ');
     const spotifys = /spotify:|accueil:|open\.spotify\.com/.test(said);
-    const known = /(track|episode|album|playlist)[/:]/.test(said);
+    const known = /(track|episode|album|playlist)[/:]/.test(said) || LIKED.test(said);
     const had = new Set(spotify.queue().queued.map((q) => q.uid));
     try {
       const uris = await asked;
@@ -87,7 +91,7 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
         return;
       }
       await spotify.addToQueue(uris);
-      const text = uris.length === 1 ? 'Added to the queue' : `${uris.length} songs added to the queue`;
+      const text = LIKED.test(said) && uris.length > 1 ? `Your ${uris.length} newest liked songs added to the queue` : uris.length === 1 ? 'Added to the queue' : `${uris.length} songs added to the queue`;
       offer({ what: `queued ${uris.length}`, text, undone: 'Taken out of the queue again', sorry: "They're no longer in the queue", back: () => takeOut(spotify, new Set(uris), had) });
     } catch {
       offer({ what: 'queued', text: "Couldn't add that to the queue" });

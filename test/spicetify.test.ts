@@ -127,6 +127,15 @@ describe('the Spicetify adapter', () => {
     expect(q.nextFrom.map((e) => e.track.name)).toEqual(['B', 'C']);
   });
 
+  it('gives the songs liked last, newest first, without what no longer plays', async () => {
+    stubSpicetify();
+    const song = (n: string, day: number, more = {}) => ({ uri: `spotify:track:${n}`, addedAt: `2026-01-0${day}T00:00:00Z`, ...more });
+    const getTracks = vi.fn(async () => ({ items: [song('old', 1), song('new', 3), song('gone', 4, { isPlayable: false }), song('mid', 2), { uri: 'spotify:local:x' }] }));
+    (globalThis as Record<string, any>).Spicetify.Platform.LibraryAPI = { getTracks };
+    expect(await createSpicetifyAdapter().newestLiked(2)).toEqual(['spotify:track:new', 'spotify:track:mid']);
+    expect(getTracks).toHaveBeenCalledWith(expect.objectContaining({ limit: 2, offset: 0 }));
+  });
+
   it('jumps by taking everything ahead out of the queue, then skipping', async () => {
     const { calls } = stubSpicetify();
     const S = (globalThis as Record<string, any>).Spicetify;

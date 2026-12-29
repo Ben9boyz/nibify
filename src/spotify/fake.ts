@@ -221,6 +221,7 @@ export function createFakeSpotify(
       if (on) liked.add(uri);
       else liked.delete(uri);
     },
+    newestLiked: async (most) => [...liked].reverse().slice(0, most),
 
     queue,
     onQueueChange: (cb) => on(listeners.queue, cb),

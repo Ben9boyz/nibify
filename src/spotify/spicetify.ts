@@ -156,6 +156,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (library?.add) return void (await (on ? library.add({ uris: [uri] }) : library.remove({ uris: [uri] })));
       if (playing()?.uri === uri && safe(() => Player.getHeart(), false) !== on) Player.toggleHeart();
     },
+    async newestLiked(most) {
+      const got = await Spicetify.Platform.LibraryAPI.getTracks({ limit: most, offset: 0, sort: { field: 'ADDED_AT', order: 'DESC' } });
+      // (and by their dates here too, should Spotify not mind the order asked for)
+      const at = (i: any) => new Date(i?.addedAt ?? 0).getTime() || 0;
+      const songs = (got?.items ?? []).filter((i: any) => /^spotify:track:/.test(i?.uri ?? '') && i.isPlayable !== false);
+      return songs.sort((a: any, b: any) => at(b) - at(a)).slice(0, most).map((i: any) => i.uri);
+    },
 
     queue,
     onQueueChange(cb) {

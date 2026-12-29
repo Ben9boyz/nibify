@@ -153,6 +153,8 @@ export interface SpotifyAdapter {
   toggleMute(): void;
   /** ♥: puts the song in Liked Songs, or takes it out. */
   setLiked(uri: string, on: boolean): Promise<void>;
+  /** The songs put in Liked Songs last, newest first: `most` of them at most. */
+  newestLiked(most: number): Promise<string[]>;
   // the queue
   queue(): Queue;
   onQueueChange(cb: (queue: Queue) => void): Unsubscribe;
