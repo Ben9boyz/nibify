@@ -116,6 +116,8 @@ export interface Settings {
   labelStyle: LabelStyle;
   recordGlow: RecordGlow;
   fullCanvas: FullCanvas;
+  /** the buttons over a Canvas in the middle come up at the foot of the video, not where they are without one */
+  canvasLow: boolean;
   /** a record's own sound over the music (lib/vinylSound) */
   vinylSound: VinylSound;
   /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
@@ -222,6 +224,7 @@ export function loadSettings(): Settings {
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     fullCanvas: saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
+    canvasLow: saved.canvasLow === true,
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,
@@ -344,6 +347,10 @@ export function setRandomFrom(presses: readonly Press[]): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setCanvasLow(canvasLow: boolean): void {
+  settings.canvasLow = canvasLow;
   save();
 }
 export function setFullCanvas(fullCanvas: FullCanvas): void {

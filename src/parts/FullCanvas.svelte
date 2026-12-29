@@ -7,7 +7,7 @@
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, quiet = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, quiet = false, low = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
@@ -23,7 +23,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on}" class:shows class:quiet aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on}" class:shows class:quiet class:low aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -74,6 +74,9 @@
     inset: 0;
     z-index: 1;
     background: linear-gradient(180deg, transparent 8%, color-mix(in srgb, var(--nib-room) 22%, transparent) 16%, color-mix(in srgb, var(--nib-room) 52%, transparent) 24%, color-mix(in srgb, var(--nib-room) 68%, transparent) 31%, color-mix(in srgb, var(--nib-room) 76%, transparent) 40%, color-mix(in srgb, var(--nib-room) 76%, transparent) 66%, color-mix(in srgb, var(--nib-room) 60%, transparent) 80%, color-mix(in srgb, var(--nib-room) 60%, transparent));
+  }
+  .room.low::before {
+    background: linear-gradient(180deg, transparent 33%, color-mix(in srgb, var(--nib-room) 40%, transparent) 40%, color-mix(in srgb, var(--nib-room) 66%, transparent) 46%, color-mix(in srgb, var(--nib-room) 80%, transparent) 56%, color-mix(in srgb, var(--nib-room) 90%, transparent) 74%);
   }
   .room::before {
     transition: opacity 0.6s ease;

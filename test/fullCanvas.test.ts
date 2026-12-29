@@ -1,7 +1,7 @@
 // A song's Canvas in nibify's full screen (src/lib/canvasMirror.ts, src/parts/FullCanvas.svelte).
 import { render, waitFor } from '@testing-library/svelte';
 import FullCanvas from '../src/parts/FullCanvas.svelte';
-import { loadSettings, setFullCanvas } from '../src/lib/settings.svelte';
+import { loadSettings, setCanvasLow, setFullCanvas } from '../src/lib/settings.svelte';
 import { fakeTrack } from '../src/spotify/fake';
 
 const draws = vi.fn();
@@ -55,4 +55,8 @@ it('is a choice, behind the record at first, and kept', () => {
   setFullCanvas('cover');
   expect(loadSettings().fullCanvas).toBe('cover');
   setFullCanvas('room');
+  expect(loadSettings().canvasLow).toBe(false);
+  setCanvasLow(true);
+  expect(loadSettings().canvasLow).toBe(true);
+  setCanvasLow(false);
 });
