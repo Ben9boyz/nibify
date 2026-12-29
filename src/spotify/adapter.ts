@@ -21,6 +21,8 @@ export interface Track {
   videoLink?: string;
   /** Spotify says it has a Canvas (not said: not known) */
   hasCanvas?: true;
+  /** … and where it lies */
+  canvasUrl?: string;
 }
 
 export interface NowPlaying {

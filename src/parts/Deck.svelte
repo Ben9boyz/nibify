@@ -6,6 +6,7 @@
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
   import { heldRecord } from '../lib/heldRecord.svelte';
@@ -23,6 +24,7 @@
     gaps: nextGaps = '',
     tilt = { x: 0, y: 0, sheen: -30, live: false },
     el = $bindable(),
+    over,
   }: {
     track: Track | null;
     paused: boolean;
@@ -35,6 +37,8 @@
     gaps?: string;
     tilt?: Tilt;
     el?: HTMLElement;
+    /** laid on the sleeve's front (full screen: the song's Canvas) */
+    over?: Snippet;
   } = $props();
 
   // (another record comes on once its cover is there: sleeve, record and room at one moment)
@@ -54,6 +58,7 @@
     {#if track}
       <div class="slv" data-size={size} class:front>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
+        {@render over?.()}
       </div>
       <div class="tt">
         <Turntable

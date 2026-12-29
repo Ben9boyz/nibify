@@ -91,7 +91,7 @@ describe('the one ⚙', () => {
     await tab('Colours');
     expect(headings()).toEqual(['The room’s colours']);
     await tab('Player');
-    expect(headings()).toEqual(['The player', 'The panel on the right', 'How you listen']);
+    expect(headings()).toEqual(['The player', 'The panel on the right', 'Full screen', 'How you listen']);
     await tab('Help');
     expect(headings()).toEqual(['If something’s wrong', 'Start over', 'Shortcuts']);
   });

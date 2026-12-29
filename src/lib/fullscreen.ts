@@ -4,6 +4,7 @@
 // goes; opened again meanwhile, it goes at once. Once it covers the window, Spotify's views behind it sleep (`nib-asleep`:
 // neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes.
 import { flushSync, mount, unmount } from 'svelte';
+import { settings } from './settings.svelte';
 import FullScreen from '../parts/FullScreen.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
@@ -12,9 +13,13 @@ let opener: (() => void) | null = null;
 /** Spotify's views that sleep behind it: those the window's own grid gives their size */
 const BEHIND = '.Root__main-view, .Root__right-sidebar, .Root__nav-bar, .Root__now-playing-bar, .Root__globalNav, .Root__top-bar';
 
+const OURS = '.Root__right-sidebar .nib-np-deck';
+
 /** Puts them to sleep, each held at the size it has; what it returns wakes them. */
 function sleepBehind(): () => void {
-  const views = [...document.querySelectorAll<HTMLElement>(BEHIND)].map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
+  // (Spotify's panel stays up where its Canvas is shown again here: asleep, it may hold it still. What's nibify's in it sleeps)
+  const canvas = settings.fullCanvas !== 'off';
+  const views = [...document.querySelectorAll<HTMLElement>(canvas ? `${BEHIND.replace('.Root__right-sidebar, ', '')}, ${OURS}` : BEHIND)].map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
   for (const { view, size } of views) {
     view.style.containIntrinsicSize = size;
     view.classList.add('nib-asleep');

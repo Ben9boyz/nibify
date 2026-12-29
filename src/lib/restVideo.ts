@@ -24,8 +24,8 @@ export const isCanvas = (v: HTMLVideoElement): boolean =>
 /** Can the video in the panel be seen now, or is it mirrored? */
 function seen(path: string): boolean {
   const body = document.body.classList;
-  // (nibify's full screen lies over the whole window)
-  if (body.contains('nib-full')) return false;
+  // (nibify's full screen lies over the whole window, and shows it itself: lib/canvasMirror)
+  if (body.contains('nib-full')) return settings.fullCanvas !== 'off';
   if (path.startsWith(VIEW_PATHS['3d'])) return true;
   if (settings.player === 'nibify') return body.contains('nib-friends');
   return settings.player === 'original' || body.contains('nib-np-video');

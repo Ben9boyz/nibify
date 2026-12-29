@@ -20,7 +20,7 @@
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
-  import { settings } from '../lib/settings.svelte';
+  import { FULL_CANVAS, FULL_CANVAS_HINTS, setFullCanvas, settings, type FullCanvas as CanvasPlace } from '../lib/settings.svelte';
   import { chipText, isOn } from '../lib/lock';
   import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
@@ -28,7 +28,9 @@
   import { lookFor } from '../lib/pictures';
   import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
+  import FullCanvas from './FullCanvas.svelte';
   import Words from './Words.svelte';
+  import Chips from './Chips.svelte';
   import RecordLook from './RecordLook.svelte';
   import RecordPicker from './RecordPicker.svelte';
 
@@ -166,6 +168,8 @@
   let looking = $state(false);
   /** another record is being chosen (parts/RecordPicker) */
   let picking = $state(false);
+  /** the song's Canvas plays behind it all: the song's name and its buttons make room for it, down at the foot */
+  let film = $state(false);
   /** Tab was used: the focus is where you put it, so Space presses that button, as anywhere */
   let tabbing = false;
   const WIND_MS = 5000;
@@ -231,14 +235,16 @@
 
 <!-- (the room itself is what a click closes; every part of it has its own keys, and Esc closes from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
+<div class="full" class:film class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
     wake();
   }} onpointerleave={() => (pointer = null)}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
   {#key glow}{#if glow}<div class="glow" transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
+  {#if settings.fullCanvas === 'room'}<FullCanvas {track} paused={now.paused} on="room" bind:shows={film} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
+      <Chips label="Canvas" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: CanvasPlace) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
       <RecordLook cover={track?.coverUrl ?? null} />
     </div>
   {/if}
@@ -246,7 +252,8 @@
   <RecordPicker {spotify} still={still && !picking} now={track ? { uri: track.uri, artists: track.artists.map((a) => a.name), from: [now.contextUri, track.album.uri] } : null} bind:open={picking} onplay={() => (player.refresh(), queue.refresh())} />
 
   <div class="stage">
-    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} /></div>
+    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} /></div>
+    {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
     <div class="np" class:idle={!track}>
       <div class="above">
@@ -313,7 +320,7 @@
                   }} />
               </span>
             {/if}
-            <button class="cb sm" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
+            <button class="cb sm" class:sel={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
           </span>
           {#if track && next}
@@ -534,6 +541,34 @@
       justify-content: center;
     }
   }
+  /* A Canvas behind it all: the song and its buttons go down to the foot, the picture free above them. The record stays
+     where it is. */
+  @container (min-width: 1180.02px) {
+    .below {
+      transition: flex-grow 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
+    }
+    .film .below {
+      flex-grow: 0.0001;
+    }
+  }
+  /* (the room's shade behind the song, as soft: its name may lie over a bright picture) */
+  .np {
+    position: relative;
+    isolation: isolate;
+  }
+  .np::before {
+    content: '';
+    position: absolute;
+    inset: 22% -22% -14% -26%;
+    z-index: -1;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--nib-room) 78%, transparent) 30%, color-mix(in srgb, var(--nib-room) 42%, transparent) 64%, transparent);
+    opacity: 0;
+    transition: opacity 0.9s;
+    pointer-events: none;
+  }
+  .film .np::before {
+    opacity: 1;
+  }
   .head {
     --title: clamp(32px, 3.6cqi, calc(58 * var(--px)));
     justify-content: flex-end;
@@ -629,10 +664,6 @@
     border-radius: 999px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
-  }
-  .ways .on {
-    background: var(--nib-cream);
-    color: var(--nib-on-cream);
   }
   /* the seek bar, and the volume over it */
   .bar,

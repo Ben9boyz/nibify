@@ -72,6 +72,18 @@ export type SongColumn = (typeof LIST_COLUMNS)[number][0];
 const columnsOff = (saved: unknown): SongColumn[] => (Array.isArray(saved) ? LIST_COLUMNS.map(([c]) => c).filter((c) => saved.includes(c)) : []);
 
 export type VinylSound = 'off' | 'soft' | 'worn';
+/** a song's Canvas in nibify's full screen: behind the record, on its cover, or not (parts/FullCanvas) */
+export type FullCanvas = 'room' | 'cover' | 'off';
+export const FULL_CANVAS = [
+  ['room', 'Behind the record'],
+  ['cover', 'On the cover'],
+  ['off', 'Off'],
+] as const;
+export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
+  room: 'A song’s video plays softly behind the turntable, when it has one.',
+  cover: 'The album’s cover comes alive, when the song has a video.',
+  off: 'The record alone.',
+};
 
 export interface Settings {
   look: Look;
@@ -103,6 +115,7 @@ export interface Settings {
   pressFor: Record<string, Press>;
   labelStyle: LabelStyle;
   recordGlow: RecordGlow;
+  fullCanvas: FullCanvas;
   /** a record's own sound over the music (lib/vinylSound) */
   vinylSound: VinylSound;
   /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
@@ -201,6 +214,7 @@ export function loadSettings(): Settings {
     pressesKnown: PRESSES.length,
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
+    fullCanvas: saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,
@@ -320,6 +334,10 @@ export function setRandomFrom(presses: readonly Press[]): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setFullCanvas(fullCanvas: FullCanvas): void {
+  settings.fullCanvas = fullCanvas;
   save();
 }
 export function setVinylSound(vinylSound: VinylSound): void {

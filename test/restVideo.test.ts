@@ -1,5 +1,5 @@
 // Spotify's Canvas video rests while nibify's turntable (or its sidebar, or its full screen) covers it, and only then.
-import { setPlayer } from '../src/lib/settings.svelte';
+import { setFullCanvas, setPlayer } from '../src/lib/settings.svelte';
 import { startRestVideo, videoReport } from '../src/lib/restVideo';
 import { createFakeSpotify, fakeTrack, type FakeSpotify } from '../src/spotify/fake';
 
@@ -47,9 +47,14 @@ describe("Spotify's Canvas under nibify's turntable", () => {
     document.body.classList.add('nib-np-video');
     await vi.advanceTimersByTimeAsync(0);
     expect(v.state.playing).toBe(true);
+    // (full screen shows it itself, unless Settings says not)
     document.body.classList.add('nib-full');
     await vi.advanceTimersByTimeAsync(0);
+    expect(v.state.playing).toBe(true);
+    setFullCanvas('off');
+    await vi.advanceTimersByTimeAsync(1000);
     expect(v.state.playing).toBe(false);
+    setFullCanvas('room');
   });
 
   it("plays for the 3D view's TV", () => {

@@ -24,6 +24,8 @@ import { podcastsReport } from '../podcasts';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 import { keysReport } from './onTop';
+import { settings } from './settings.svelte';
+import { mirrorReport } from './canvasMirror';
 
 const REPORT_BUILD = 19;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while nibify runs */
@@ -224,6 +226,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `the 2D view misses in Spotify: ${(window as { AccueilCore?: { missing?: string[] } }).AccueilCore?.missing?.join(', ') || 'nothing'}`,
     // (its lines, so it can be drawn as Spotify's before the DJ has been on)
     `Spotify's DJ picture: ${spotify.stored('nibify:dj-icon') ?? 'not seen yet'}`,
+    `Canvas in full screen: ${settings.fullCanvas}; ${mirrorReport()}`,
     `keys last pressed: ${keysReport()}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
