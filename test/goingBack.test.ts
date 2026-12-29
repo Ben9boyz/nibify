@@ -56,6 +56,18 @@ describe.each([
     await screen.findByText('Harbour one');
   });
 
+  it.each(['pointerDown', 'keyDown', 'wheel'] as const)("doesn't open by itself once you've done something else (%s), its cover turning up later", async (act) => {
+    spotify.navigate('/artist/sea');
+    document.querySelector('.Root__main-view')!.innerHTML = '';
+    await waitFor(() => expect(document.querySelector(box)).toBeNull());
+    spotify.back();
+    await new Promise((r) => setTimeout(r, 100));
+    await fireEvent[act](document.body);
+    grid();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(document.querySelector(box)).toBeNull();
+  });
+
   it('is scrolled where you had it, too', async () => {
     document.querySelector(`${box} .songs`)!.scrollTop = 840;
     spotify.navigate('/artist/sea');

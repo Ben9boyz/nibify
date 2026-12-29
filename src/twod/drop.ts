@@ -171,6 +171,11 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was, songs: songsAt(open.host) };
   };
   const offNav = spotify.onNavigate(moved2d);
+  // (its cover may not be there any more, or only once another tab is picked: as soon as you do something yourself, it
+  // isn't looked for any longer, or it would open by itself in the middle of that)
+  const ACTS = ['pointerdown', 'keydown', 'wheel'] as const; // (no clicks: nibify presses "Show more" itself)
+  const busy = () => clearTimeout(finding);
+  for (const act of ACTS) window.addEventListener(act, busy, { capture: true, passive: true });
   // A song held over the My playlists tab opens it, and once it's dropped you're back in the tab you came from (compact's
   // useNibHold): the drop-down it was dragged out of too, its songs scrolled as they were.
   let sprung: Left | null = null;
@@ -422,6 +427,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     clearTimeout(sizing);
     offNav();
     window.removeEventListener('nibify:spring', onSpring);
+    for (const act of ACTS) window.removeEventListener(act, busy, true);
     document.removeEventListener('contextmenu', onReach, true);
     document.removeEventListener('pointerdown', onReach, true);
     window.removeEventListener('nibify:discography', onDiscography);
