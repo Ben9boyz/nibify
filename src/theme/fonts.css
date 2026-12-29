@@ -71,3 +71,17 @@
   font-weight: 500;
   src: url('../../node_modules/@fontsource/kaisei-decol/files/kaisei-decol-latin-500-normal.woff2') format('woff2');
 }
+@font-face {
+  font-family: 'Italiana';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/italiana/files/italiana-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Limelight';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/limelight/files/limelight-latin-400-normal.woff2') format('woff2');
+}

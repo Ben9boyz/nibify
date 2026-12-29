@@ -393,11 +393,11 @@
     else looking = false;
   };
 
-  // the cover, blurred, dancing behind it all (lib/dance.ts); or, in a room that isn't the album's, glowing behind the deck: the last song's stays until the new one is ready
+  // the cover, blurred, dancing behind it all (lib/dance.ts); or, in a room of your own colours (not Spotify's, which has no light in it), glowing behind the deck: the last song's stays until the new one is ready
   let glow = $state<string | null>(null);
   $effect(() => {
     const url = track?.coverUrl;
-    if (!url || settings.coverGlow || themeOf(settings.look)) return void (glow = null);
+    if (!url || settings.coverGlow || settings.look === 'spotify' || themeOf(settings.look)) return void (glow = null);
     return lookFor(url, (look) => (glow = look?.blur ?? null));
   });
 </script>

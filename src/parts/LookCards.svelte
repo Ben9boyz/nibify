@@ -6,10 +6,10 @@
 <script lang="ts">
   import { behind, coverColours } from '../lib/coverColours';
   import { groundFor, type Ground } from '../lib/ground';
-  import { changeRoom, groundOfLook, SPOTIFY_BLACK } from '../lib/room.svelte';
+  import { changeRoom, groundOfLook } from '../lib/room.svelte';
   import { setLook, settings, type Look } from '../lib/settings.svelte';
   import { sceneOf } from '../lib/scenes';
-  import { THEME_NAMES, THEMES, themeOf } from '../lib/themes';
+  import { isPainted, PAINTED_NAMES, sideOf, THEME_NAMES, THEMES } from '../lib/themes';
 
   /** the playing record's cover, for Album's */
   let { cover = null, custom = true }: { cover?: string | null; custom?: boolean } = $props();
@@ -34,17 +34,21 @@
   const ofAlbum = (l: Look) => l === 'album' || l === 'glass';
   /** the window's colours in a look */
   const inks = (g: Ground | null) => (g ? `--g:${g.ground};--s:${g.surface};--i:${g.ink};--a:${g.accent};` : '');
-  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : l === 'spotify' ? `--b:linear-gradient(${SPOTIFY_BLACK},${SPOTIFY_BLACK})` : themeOf(l) ? `--b:${scenes[l] ? `url("${scenes[l]}")` : themeOf(l)!.backdrop}` : '');
+  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : l !== 'custom' ? '--b:linear-gradient(var(--g),var(--g))' : '');
+  /** a theme's version as Settings has it */
+  const side = (l: Look) => sideOf(l, settings.scheme)?.scheme ?? 'dark';
 
   /** each theme's scene, small: one at a time after the cards are there */
-  let scenes = $state<Partial<Record<Look, string>>>({});
+  let scenes = $state<Record<string, string>>({});
   $effect(() => {
+    const how = settings.scheme;
     let i = 0;
     let t: ReturnType<typeof setTimeout>;
     const next = () => {
-      const of = THEME_NAMES[i++];
+      const of = PAINTED_NAMES[i++];
       if (!of) return;
-      void sceneOf(of, 640, 320).then((url) => url && (scenes[of] = url));
+      const { scheme } = sideOf(of, how)!;
+      void sceneOf(of, scheme, 640, 320).then((url) => url && (scenes[`${of} ${scheme}`] = url));
       t = setTimeout(next, 30);
     };
     t = setTimeout(next, 350);

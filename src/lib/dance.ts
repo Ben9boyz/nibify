@@ -1,11 +1,11 @@
-// Settings → Colours → Live background: the playing cover moving behind the window and behind full screen, for as long as music
-// plays: as fast as the song is, with a swell on each beat, more the faster it is (Spotify tells a song's tempo, not when its
-// first beat falls, so it keeps the song's time without striking with it). Drawn by the graphics card (lib/live.ts) 30 times a
-// second, and only in the one place you see; it comes to rest softly as the music pauses. Where the card can't, two soft-edged
-// pieces of the very picture the room is painted with (nibify.css --nib-cover, veiled as the room is) drift, turn and swell past
-// each other instead. Still where the computer asks for less motion.
+// Settings → Colours → Live background: the playing cover flowing round behind the window and behind full screen, for as long as
+// music plays, as fast as the song is (Spotify tells a song's tempo). It never strikes, swells or lights up with the beat: it only
+// flows, the more the faster the song. Drawn by the graphics card (lib/live.ts) 30 times a second, and only in the one place you
+// see; it comes to rest softly as the music pauses. Where the card can't, two soft-edged pieces of the very picture the room is
+// painted with (nibify.css --nib-cover, veiled as the room is) drift and turn round each other instead. Still where the
+// computer asks for less motion.
 import { timed } from './lag';
-import { painter, type Beat, type Painter, type Scene } from './live';
+import { painter, type Moment, type Painter, type Scene } from './live';
 import { SCENE_T } from './scenes';
 import { settings } from './settings.svelte';
 
@@ -14,8 +14,6 @@ const STEPS_A_SECOND = 30;
 const BPM = 110;
 /** how long each takes to come back to where it began, seconds: never both at once, so it isn't seen to repeat */
 const ROUNDS = [25, 34];
-/** two beats: one swells on the first, the other on the second */
-const SWELL_MS = (2 * 60_000) / BPM;
 /** points its way is drawn through */
 const POINTS = 48;
 
@@ -29,13 +27,6 @@ export function wayOf(i: number): Keyframe[] {
     const size = 1.12 + 0.3 * Math.sin(2 * t + i * 2);
     return { transform: `translate(${x.toFixed(2)}%, ${y.toFixed(2)}%) rotate(${((side * k * 360) / POINTS).toFixed(1)}deg) scale(${size.toFixed(3)})` };
   });
-}
-
-/** One's swell, quick up and slow down again, as a drum is struck: 5% for the slowest songs, 17% for the fastest */
-export function swellOf(i: number, bpm: number, pulse = 1): Keyframe[] {
-  const up = (1 + pulse * (0.05 + 0.12 * Math.min(1, Math.max(0, (bpm - 60) / 110)))).toFixed(3);
-  // (`scale` of its own: its way round has the transform)
-  return i ? [{ scale: '1.01' }, { scale: '1', offset: 0.5 }, { scale: up, offset: 0.62 }, { scale: '1.01' }] : [{ scale: '1' }, { scale: up, offset: 0.12 }, { scale: '1' }];
 }
 
 interface Floor {
@@ -52,8 +43,8 @@ let music = false;
 let gone = 0;
 let since = 0;
 let tempo = BPM;
-const pulse = () => scene?.pulse ?? 1;
-const rate = () => tempo / BPM;
+/** (more than the tempo itself does, or a fast song and a slow one looked the same) */
+const rate = () => (tempo / BPM) ** 1.5;
 const clock = () => gone + (music ? (performance.now() - since) * rate() : 0);
 const still = () => !settings.coverMoves || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -78,12 +69,7 @@ let way = 0;
 let frame = 0;
 let then = 0;
 const EASE_S = 0.7;
-const beatNow = (): Beat => {
-  const beats = (time * BPM) / 60;
-  const since = beats % 1;
-  const strong = 0.35 + 0.65 * Math.min(1, Math.max(0, (tempo - 60) / 100));
-  return { t: time, since, going: way > 0, beat: way * strong * Math.min(1, since / 0.09) * Math.exp(-3.2 * Math.max(0, since - 0.09)) };
-};
+const moment = (): Moment => ({ t: time, going: way > 0 });
 const step = timed('live background', (now: number): boolean => {
   const top = floors.at(-1)?.paint;
   const to = scene && top && music && !still() ? 1 : 0;
@@ -93,7 +79,7 @@ const step = timed('live background', (now: number): boolean => {
   if (!to && way < 0.01) way = 0;
   time += gap * rate() * way;
   // (the search page has the still one behind it)
-  if (top?.ready() && !(floors.length === 1 && document.documentElement.dataset.nibDance === 'search')) top.draw(beatNow());
+  if (top?.ready() && !(floors.length === 1 && document.documentElement.dataset.nibDance === 'search')) top.draw(moment());
   return !!to || way > 0;
 });
 function tick(now: number): void {
@@ -123,7 +109,7 @@ function live(floor: Floor): void {
   if (!paint) return void (cant = true);
   void paint.show(scene).then(() => {
     if (floor.paint !== paint || !paint.ready()) return;
-    paint.draw(beatNow());
+    paint.draw(moment());
     floor.el.dataset.live = '';
     each();
   });
@@ -131,25 +117,20 @@ function live(floor: Floor): void {
 /** What the live picture is of, in which room. Null: nothing's to move. */
 export function danceOf(to: Scene | null): void {
   if (JSON.stringify(to) === JSON.stringify(scene)) return;
-  const was = pulse();
   scene = to;
-  if (pulse() !== was) for (const { moves } of floors) moves.forEach((m, i) => i % 2 && (m.effect as KeyframeEffect | null)?.setKeyframes?.(swellOf(i >> 1, tempo, pulse())));
   floors.forEach(live);
   each();
 }
 
 function fill(floor: HTMLElement): Animation[] {
   floor.setAttribute('aria-hidden', 'true');
-  return ROUNDS.flatMap((s, i) => {
+  return ROUNDS.map((s, i) => {
     const piece = floor.appendChild(document.createElement('i'));
     const move = piece.animate(wayOf(i), { duration: s * 1000, iterations: Infinity, easing: `steps(${s * STEPS_A_SECOND})` });
-    const swell = piece.animate(swellOf(i, tempo, pulse()), { duration: SWELL_MS, iterations: Infinity, easing: `steps(${Math.round((SWELL_MS / 1000) * STEPS_A_SECOND)})` });
-    for (const m of [move, swell]) {
-      m.pause();
-      m.playbackRate = rate();
-      m.currentTime = clock();
-    }
-    return [move, swell];
+    move.pause();
+    move.playbackRate = rate();
+    move.currentTime = clock();
+    return move;
   });
 }
 
@@ -187,12 +168,7 @@ export function danceAt(bpm: number | null): void {
   since = performance.now();
   tempo = to;
   // (each goes on from where it is, faster or slower)
-  for (const { moves } of floors) {
-    moves.forEach((m, i) => {
-      m.playbackRate = rate();
-      if (i % 2) (m.effect as KeyframeEffect | null)?.setKeyframes?.(swellOf(i >> 1, to, pulse()));
-    });
-  }
+  for (const { moves } of floors) for (const m of moves) m.playbackRate = rate();
 }
 
 /** for the Report */
@@ -204,7 +180,7 @@ export function danceWas(into: HTMLElement, from: HTMLElement): void {
   const paint = floors.at(-1)?.paint;
   if (paint?.ready()) {
     // (drawn again first: a card's picture can only be copied in the same breath)
-    paint.draw(beatNow());
+    paint.draw(moment());
     const { width, height } = paint.canvas;
     const copy = Object.assign(document.createElement('canvas'), { width, height, className: 'nib-live-was' });
     copy.getContext('2d', { willReadFrequently: true })?.drawImage(paint.canvas, 0, 0);

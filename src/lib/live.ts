@@ -1,21 +1,20 @@
-// The live background's own picture (Settings → Colours → Live background): the playing cover flowing like coloured water
-// behind the room, drawn by the graphics card (a WebGL shader). Blurred deeply, it is a slow, folding stream of the cover's
-// colours; the clearer it is, the more it is the cover itself, seen through moving water. Each beat of the song sends a swell
-// through it (lib/dance.ts keeps the time). The room's own colour is laid over it here, as nibify.css does over the still one,
-// so the text reads on it just as well.
+// The live background's own picture (Settings → Colours → Live background): the playing cover flowing round behind the room
+// like ink in slow water, drawn by the graphics card (a WebGL shader). Its colours are carried along by currents that wind
+// round each other, always onwards and never back. Blurred deeply, all there is to see is that stream; the clearer it is,
+// the more it is the cover itself, only stirred. The song's tempo is how fast it flows (lib/dance.ts keeps the time): nothing
+// in it jumps or swells. The room's own colour is laid over it here, as nibify.css does over the still one, so the text reads
+// on it just as well.
 
 import type { Aura } from './aura';
 import { sceneCode } from './scenes';
 import { cardOf, shaderOf, type Shader } from './shade';
-import type { Theme } from './themes';
+import type { Painted } from './themes';
 
 const FRAG = `
 precision highp float;
 uniform sampler2D pic;
 uniform vec2 size;
 uniform float t;
-uniform float beat;
-uniform float since;
 uniform float flow;
 uniform vec3 room;
 uniform float veil;
@@ -25,32 +24,51 @@ mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 // (past its edge the picture comes back mirrored: no edge is ever seen)
 vec3 look(vec2 p) { vec2 q = p + 0.5; return texture2D(pic, 1.0 - abs(mod(q, 2.0) - 1.0)).rgb; }
 
+// one whirl: water going round \`at\`, fastest a little way out
+vec2 whirl(vec2 p, vec2 at, float size, float speed) {
+  vec2 d = p - at;
+  return vec2(-d.y, d.x) * speed * exp(-dot(d, d) / (size * size));
+}
+// the currents: a few whirls, neighbours turning opposite ways as cogs do, themselves on slow rounds; and a stream between
+vec2 current(vec2 p) {
+  float a = t * 0.05;
+  vec2 v = whirl(p, vec2(-0.27 + 0.08 * cos(a), 0.05 + 0.09 * sin(a)), 0.27, 1.0);
+  v += whirl(p, vec2(0.25 + 0.09 * sin(a * 0.8), -0.04 + 0.08 * cos(a * 0.8)), 0.3, -0.9);
+  v += whirl(p, vec2(0.02 + 0.14 * cos(a * 0.6 + 2.0), 0.3), 0.2, 0.75);
+  v += whirl(p, vec2(-0.03 - 0.14 * cos(a * 0.7), -0.3), 0.2, 0.7);
+  v += 0.045 * vec2(sin(p.y * 6.0 + a * 1.7), sin(p.x * 5.0 - a * 1.3));
+  return v;
+}
+// where what is here now was \`ago\` seconds back, up the current
+vec2 back(vec2 p, float ago) {
+  float h = ago / 8.0;
+  for (int i = 0; i < 8; i++) {
+    vec2 half1 = p - current(p) * h * 0.5;
+    p -= current(half1) * h;
+  }
+  return p;
+}
+// the picture carried by the currents. It can't be carried for ever (it would be drawn out to threads), so two of it are, each
+// taken up afresh while the other is the one that's seen; and not everywhere at once, so no moment of it can be told
+vec3 carried(vec2 p, float reach, float round1, float size) {
+  float at = t / round1 + 0.5 * sin(p.x * 2.6 + 1.0) * cos(p.y * 3.1);
+  float a = fract(at), b = fract(at + 0.5);
+  vec2 on = vec2(cos(t * 0.021), sin(t * 0.027)) * 0.12 * size;
+  mat2 slow = turn(t * 0.018 * size);
+  // (each time from another place, so it isn't the same again)
+  vec2 na = 0.31 * size * vec2(sin(floor(at) * 2.4), cos(floor(at) * 2.4));
+  vec2 nb = 0.31 * size * vec2(sin(floor(at + 0.5) * 2.4 + 1.2), cos(floor(at + 0.5) * 2.4 + 1.2));
+  vec3 one = look(slow * back(p, a * reach) * (1.0 - 0.12 * size) + on + na);
+  vec3 two = look(slow * back(p, b * reach) * (1.0 - 0.12 * size) + on + nb);
+  return mix(one, two, smoothstep(0.15, 0.85, abs(2.0 * a - 1.0)));
+}
+
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * size) / max(size.x, size.y);
-
-  // the stream: the place looked at folded over itself, slowly
-  vec2 q = p;
-  for (int i = 1; i < 4; i++) {
-    float k = float(i);
-    q += vec2(sin(q.y * (4.1 * k) + t * (0.23 + 0.05 * k) + k), cos(q.x * (3.7 * k) - t * (0.19 + 0.04 * k) + 2.0 * k)) * 0.11 / k;
-  }
-  // each beat swells from a place that wanders
-  vec2 heart = 0.3 * vec2(cos(t * 0.21), 0.6 * sin(t * 0.27));
-  float near = exp(-7.0 * dot(p - heart, p - heart));
-  q -= (q - heart) * beat * 0.42 * near;
-
-  // still water over it: small waves, and a ring going out on the beat
-  vec2 w = vec2(sin(p.y * 13.0 + t * 0.9) + 0.6 * sin(p.y * 23.0 - t * 1.3 + p.x * 9.0), cos(p.x * 11.0 - t * 0.8) + 0.6 * cos(p.x * 21.0 + t * 1.1 - p.y * 7.0)) * 0.0042;
-  float r = length(p) + 0.0001;
-  float ring = exp(-90.0 * pow(r - since * 0.62, 2.0)) * (1.0 - smoothstep(0.3, 1.0, since));
-  vec2 clear = p * (0.965 + 0.012 * sin(t * 0.17)) + w - (p / r) * ring * beat * 0.05;
-
-  vec3 one = look(turn(0.35 * sin(t * 0.05)) * q * 0.86 + 0.09 * vec2(sin(t * 0.07), cos(t * 0.09)));
-  vec3 two = look(turn(2.4 + t * 0.045) * q * 1.12 - 0.12 * vec2(cos(t * 0.06), sin(t * 0.08)));
-  float fold = smoothstep(0.32, 0.68, 0.5 + 0.5 * sin(q.x * 5.0 + q.y * 3.4 + t * 0.31));
-  vec3 stream = mix(one, two, fold);
-  vec3 water = look(clear);
-  vec3 c = flow > 0.99 ? stream : mix(water, stream, flow * (0.35 + 0.65 * fold));
+  // (the cover itself keeps its place and is only stirred; the stream is carried far)
+  vec3 c = carried(p, mix(0.4, 7.0, flow), mix(9.0, 14.0, flow), flow);
+  // (two of it over each other are duller than either)
+  c = clamp(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.3 * flow), 0.0, 1.0);
 
   c = mix(c, room, veil);
   // (a grain too fine to see, or so soft a picture shows its steps)
@@ -60,7 +78,9 @@ void main() {
 
 export interface Scene {
   /** a theme's own scene (lib/scenes.ts), in place of the picture */
-  theme?: Theme;
+  theme?: Painted;
+  /** …and whether it's the light version of it */
+  light?: boolean;
   /** …in the playing album's light (lib/aura.ts) */
   aura?: Aura | null;
   /** the cover as the room has it (a data: URL) */
@@ -70,15 +90,10 @@ export interface Scene {
   veil: number;
   /** 1: all stream; 0: the cover, under water */
   flow: number;
-  /** how much of the beat it feels (0 to 1) */
-  pulse: number;
 }
-export interface Beat {
+export interface Moment {
   /** seconds, at the song's pace */
   t: number;
-  /** how strong the beat is now (0 to 1), and how long since it fell (in beats) */
-  beat: number;
-  since: number;
   /** under way: a new album's light comes up; at rest it's there at once */
   going: boolean;
 }
@@ -86,7 +101,7 @@ export interface Painter {
   readonly canvas: HTMLCanvasElement;
   /** what it shows from the next picture on; resolves when that's ready to be drawn */
   show(scene: Scene): Promise<void>;
-  draw(now: Beat): void;
+  draw(now: Moment): void;
   ready(): boolean;
   stop(): void;
 }
@@ -126,7 +141,7 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
   });
   sized.observe(floor);
   let again: (() => void) | null = null;
-  let last: Beat = { t: 0, beat: 0, since: 1, going: false };
+  let last: Moment = { t: 0, going: false };
   /** the light it's in now, on its way to the scene's own: one, two, and how much */
   let light = [1, 1, 1, 1, 1, 1, 0];
   let lightAt = 0;
@@ -164,10 +179,9 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(place('size'), canvas.width, canvas.height);
       gl.uniform1f(place('t'), at.t);
-      gl.uniform1f(place('beat'), at.beat * now.pulse);
-      gl.uniform1f(place('since'), at.since);
       gl.uniform1f(place('flow'), now.flow);
       if (now.theme) {
+        gl.uniform1f(place('day'), now.light ? 1 : 0);
         const time = performance.now();
         const { one, two, much } = now.aura ?? { one: light.slice(0, 3), two: light.slice(3, 6), much: 0 };
         // (from none, it's only the strength that comes up)

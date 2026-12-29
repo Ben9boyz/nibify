@@ -1,4 +1,4 @@
-/* What each theme (src/lib/themes.ts) makes of nibify's parts: its lettering, what its buttons and panels are cut from, the
+/* What each theme (src/lib/themes.ts), and Spotify's look, makes of nibify's parts: its lettering, what its buttons and panels are cut from, the
    line a song runs along, and how covers are framed. Each theme says it in the tokens below (--sk-…); the rules that lay them
    on come first, once for all. Without a theme none of this is there. Colours come from the room's tokens; what a thing is
    made of (wood, film) has its own, each marked as fixed. */
@@ -6,8 +6,14 @@
 /* ── laid on ── */
 /* (its scene has the album's light in it already: the room's two glows over that were a smear) */
 :root[data-nib-scene] {
+  /* what a lit edge is: the text's own, in the dark */
+  --sk-lit: var(--nib-ink);
   --nib-amb-k: 0% !important;
   --nib-glow-k: 0% !important;
+}
+:root[data-nib-scene][data-ground='light'] {
+  /* fixed colour: light on an edge, by day */
+  --sk-lit: #ffffff;
 }
 :root[data-nib-scene] body.nibify .Root__globalNav form input {
   border-radius: inherit;
@@ -17,7 +23,7 @@
   color: var(--nib-muted) !important;
 }
 :root[data-nib-scene] body.nibify .acc-page .acc-title {
-  font: 500 28px/1.2 var(--nib-display), serif;
+  font: var(--sk-weight, 500) var(--sk-title, 28px) / 1.2 var(--nib-display), serif;
   letter-spacing: var(--sk-track, 0);
 }
 :root[data-nib-scene] body.nibify.nibify :is(.nib-top-round, .nib-top-me),
@@ -76,7 +82,7 @@
     var(--sk-panel) !important;
 }
 :root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
-  --nib-halo: 0 0 34px 8px color-mix(in srgb, var(--nib-aura, var(--nib-brass)) 85%, transparent);
+  --nib-halo: var(--sk-halo, 0 0 34px 8px color-mix(in srgb, var(--nib-aura, var(--nib-brass)) 85%, transparent));
 }
 :root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img),
 :root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) img {
@@ -86,19 +92,31 @@
   box-shadow: var(--sk-frame);
 }
 
+/* an album's, a playlist's and an artist's page: through to the window's own scene, which moves; the page had a still copy of
+   it laid over that. As much of the room's colour on it as its text needs, as on the copy */
+:root[data-nib-scene]:not([data-nib-plain], [data-nib-scene='spotify']) body.nibify.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-page],
+:root[data-nib-scene]:not([data-nib-plain], [data-nib-scene='spotify']) body.nibify.nibify .Root__main-view .nib-ground-was[data-of='page'] {
+  background: color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent) !important;
+}
+:root[data-nib-scene]:not([data-nib-plain], [data-nib-scene='spotify']) body.nibify.nibify .Root__main-view .nib-ground-was[data-of='window'],
+:root[data-nib-scene]:not([data-nib-plain], [data-nib-scene='spotify']) body.nibify.nibify .Root__main-view[data-nib-own],
+:root[data-nib-scene]:not([data-nib-plain], [data-nib-scene='spotify']) body.nibify.nibify .Root__main-view[data-nib-own] .main-view-container__scroll-node {
+  background: none !important;
+}
+
 /* ── Midnight: dark glass, one thin line of starlight along its top; the song a comet ── */
 :root[data-nib-scene='midnight'] {
   --nib-display: 'Marcellus';
   --sk-track: 0.02em;
   --sk-btn: color-mix(in srgb, var(--nib-brass) 13%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--nib-brass) 42%, transparent);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 24%, transparent);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 24%, transparent);
   --sk-slab: color-mix(in srgb, var(--nib-brass) 11%, transparent);
   --sk-slab-line: color-mix(in srgb, var(--nib-brass) 16%, transparent);
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 20%, transparent);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
   --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 62%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 52%, transparent)));
   --sk-panel-r: 20px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 24%, transparent);
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 24%, transparent);
   --sk-play: linear-gradient(160deg, var(--nib-ink), color-mix(in srgb, var(--nib-brass) 75%, var(--nib-ink)));
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 0 24px -6px var(--nib-brass);
@@ -117,14 +135,14 @@
   --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-wood) 92%, transparent), color-mix(in srgb, var(--sk-wood-dark) 92%, transparent));
   --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 84%, var(--nib-ink)), var(--nib-brass));
   --sk-btn-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 17%, transparent), 0 5px 12px -6px var(--nib-shadow);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent), 0 5px 12px -6px var(--nib-shadow);
   --sk-slab: var(--nib-texture, none), linear-gradient(180deg, color-mix(in srgb, var(--sk-wood) 88%, transparent), color-mix(in srgb, var(--sk-wood-dark) 88%, transparent));
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 17%, transparent), 0 6px 14px -8px var(--nib-shadow);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent), 0 6px 14px -8px var(--nib-shadow);
   --sk-slab-r: 14px;
   --sk-panel: var(--nib-texture, none), linear-gradient(180deg, color-mix(in srgb, var(--sk-wood-dark) 84%, transparent), color-mix(in srgb, var(--sk-wood-dark) 94%, transparent));
   --sk-panel-r: 16px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 18px 40px -20px var(--nib-shadow);
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 14%, transparent), 0 18px 40px -20px var(--nib-shadow);
   --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 78%, var(--nib-ink)), var(--nib-brass));
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 0 22px -7px var(--nib-brass);
@@ -132,6 +150,11 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 4px;
   --sk-frame: 0 10px 20px -8px var(--nib-shadow);
+}
+:root[data-nib-scene='forest'][data-ground='light'] {
+  /* fixed colour: pale oak, by day */
+  --sk-wood: #ecd9bb;
+  --sk-wood-dark: #dcc39c;
 }
 
 /* ── Sunset: rounded and warm; the sky runs along the song, and where you are is a striped sun ── */
@@ -160,6 +183,12 @@
   --sk-cover-r: 14px;
   --sk-frame: 0 12px 22px -12px var(--nib-shadow);
 }
+:root[data-nib-scene='sunset'][data-ground='light'] {
+  /* fixed colour: the same sky as the sun comes up */
+  --sk-high: #9a68bd;
+  --sk-mid: #d94a72;
+  --sk-low: #ec7d50;
+}
 
 /* ── Noir: black and white, cut square; only what's under the hand, or playing, has its colour. The song is a strip of film ── */
 :root[data-nib-scene='noir'] {
@@ -175,7 +204,7 @@
   --sk-slab-r: 0px;
   --sk-panel: color-mix(in srgb, var(--nib-shadow) 58%, transparent);
   --sk-panel-r: 0px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 26%, transparent);
   --sk-play-r: 0px;
   --sk-play: var(--nib-ink);
   --sk-play-ink: var(--nib-room);
@@ -185,6 +214,14 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 16%, transparent);
   --sk-cover-r: 0px;
   --sk-frame: 0 14px 26px -12px var(--nib-shadow);
+}
+:root[data-nib-scene='noir'][data-ground='light'] {
+  /* fixed colour: white wall */
+  --sk-btn: color-mix(in srgb, #ffffff 74%, transparent);
+  --sk-slab: color-mix(in srgb, #ffffff 74%, transparent);
+  --sk-panel: color-mix(in srgb, #ffffff 66%, transparent);
+  --nib-shadow: #ffffff;
+  --sk-frame: 0 14px 26px -12px color-mix(in srgb, var(--nib-ink) 50%, transparent);
 }
 :root[data-nib-scene='noir'] body.nibify .acc-page .acc-title {
   font-style: italic;
@@ -220,6 +257,15 @@
   --sk-cover-r: 1px;
   --sk-frame: 0 0 0 4px var(--sk-card), 0 10px 18px -4px color-mix(in srgb, var(--nib-ink) 42%, transparent);
 }
+:root[data-nib-scene='paper'][data-ground='dark'] {
+  /* fixed colour: night-blue card */
+  --sk-card: #2b2e52;
+  --sk-under: var(--nib-shadow);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 5px 10px -5px var(--sk-under);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 7px 14px -8px var(--sk-under);
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 16px 30px -18px var(--sk-under);
+  --sk-frame: 0 0 0 4px var(--sk-card), 0 10px 18px -4px var(--sk-under);
+}
 
 /* ── Blossom: milk glass, and a petal for each button ── */
 :root[data-nib-scene='blossom'] {
@@ -246,4 +292,181 @@
   --sk-groove: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-cover-r: 16px;
   --sk-frame: 0 12px 22px -12px color-mix(in srgb, var(--nib-brass) 65%, transparent);
+}
+:root[data-nib-scene='blossom'][data-ground='dark'] {
+  /* fixed colour: plum glass, by night */
+  --sk-milk: #5b3352;
+}
+
+/* ── Starlight: hardly there: thin lines, wide lettering, a point of light where the song is ── */
+:root[data-nib-scene='starlight'] {
+  --nib-display: 'Italiana';
+  --sk-title: 32px;
+  --sk-track: 0.05em;
+  --sk-btn: transparent;
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 26%, transparent);
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-brass) 26%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-room) 40%, transparent);
+  --sk-slab-line: transparent;
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-brass) 26%, transparent);
+  --sk-panel: color-mix(in srgb, var(--nib-room) 52%, transparent);
+  --sk-panel-r: 18px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-brass) 16%, transparent);
+  --sk-play: var(--nib-ink);
+  --sk-play-ink: var(--nib-room);
+  --sk-play-edge: none;
+  --sk-h: 3px;
+  --sk-fill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-brass) 70%, transparent) 70%, var(--nib-ink));
+  --sk-groove: color-mix(in srgb, var(--nib-brass) 18%, transparent);
+  --sk-cover-r: 3px;
+  --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-brass) 16%, transparent);
+}
+
+/* ── Jazz Bar: black lacquer inlaid with brass, two fine lines round everything as on a deco cabinet; a club's lettering ── */
+:root[data-nib-scene='jazz'] {
+  --nib-display: 'Limelight';
+  --sk-title: 30px;
+  --sk-track: 0.01em;
+  /* fixed colour: brass, bright and in its own shade; lacquer */
+  --sk-gold: #f3d08d;
+  --sk-gold-dark: #b57f38;
+  --sk-lacquer: #150a08;
+  --sk-inlay: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold-dark) 78%, transparent);
+  --sk-btn: color-mix(in srgb, var(--sk-lacquer) 82%, transparent);
+  --sk-btn-on: linear-gradient(160deg, var(--sk-gold), var(--sk-gold-dark));
+  --sk-btn-ink: var(--nib-on-brass);
+  --sk-btn-edge: var(--sk-inlay);
+  --sk-slab: color-mix(in srgb, var(--sk-lacquer) 82%, transparent);
+  --sk-slab-line: transparent;
+  --sk-slab-edge: var(--sk-inlay), inset 0 0 0 3px var(--sk-lacquer), inset 0 0 0 4px color-mix(in srgb, var(--sk-gold-dark) 34%, transparent);
+  --sk-slab-r: 8px;
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 74%, transparent), color-mix(in srgb, var(--sk-lacquer) 90%, transparent));
+  --sk-panel-r: 10px;
+  --sk-panel-edge: var(--sk-inlay), inset 0 0 0 4px color-mix(in srgb, var(--sk-lacquer) 80%, transparent), inset 0 0 0 5px color-mix(in srgb, var(--sk-gold-dark) 34%, transparent);
+  --sk-play: conic-gradient(from 210deg, var(--sk-gold-dark), var(--sk-gold) 22%, var(--sk-gold-dark) 46%, var(--sk-gold) 72%, var(--sk-gold-dark));
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-edge: 0 0 0 3px var(--sk-lacquer), 0 0 0 4px var(--sk-gold-dark);
+  --sk-fill: linear-gradient(90deg, var(--sk-gold-dark), var(--sk-gold));
+  --sk-groove: color-mix(in srgb, var(--sk-gold-dark) 30%, transparent);
+  --sk-cover-r: 3px;
+  --sk-frame: 0 10px 22px -8px var(--nib-shadow);
+}
+:root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title {
+  color: var(--nib-brass);
+}
+:root[data-nib-scene='jazz'][data-ground='light'] {
+  /* fixed colour: the menu: cream card, lined in brass, printed in wine */
+  --sk-gold: #b04450;
+  --sk-gold-dark: #8e2a34;
+  --sk-lacquer: #fcf4e4;
+}
+
+/* ── the plain ones: nothing painted, nothing lit, nothing askew. One colour, one accent, good type ── */
+:root[data-nib-plain] {
+  --nib-display: 'Manrope';
+  --sk-weight: 700;
+  --sk-title: 26px;
+  --sk-track: -0.02em;
+  --sk-tilt: 0;
+  --sk-aura: 0%;
+  --sk-halo: 0 0 0 0 transparent;
+  --sk-btn: color-mix(in srgb, var(--nib-ink) 6%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-ink) 14%, transparent);
+  --sk-btn-edge: none;
+  --sk-slab: color-mix(in srgb, var(--nib-ink) 6%, transparent);
+  --sk-slab-line: transparent;
+  --sk-slab-edge: none;
+  --sk-panel: color-mix(in srgb, var(--nib-ink) 4%, var(--nib-room));
+  --sk-panel-r: 14px;
+  --sk-panel-edge: none;
+  --sk-play: var(--nib-ink);
+  --sk-play-ink: var(--nib-room);
+  --sk-play-edge: none;
+  --sk-h: 3px;
+  --sk-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
+  --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
+  --sk-cover-r: 8px;
+  --sk-frame: none;
+}
+/* (Ink: lines, where the others have a tone) */
+:root[data-nib-scene='ink'] {
+  --sk-btn: transparent;
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 22%, transparent);
+  --sk-slab: transparent;
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 22%, transparent);
+  --sk-panel: var(--nib-room);
+  --sk-panel-r: 0px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 14%, transparent);
+  --sk-h: 2px;
+  --sk-cover-r: 0px;
+}
+:root[data-nib-scene='mist'] {
+  --sk-cover-r: 12px;
+  --sk-panel-r: 18px;
+}
+:root[data-nib-scene='sage'],
+:root[data-nib-scene='sand'] {
+  --sk-play: var(--nib-brass);
+  --sk-play-ink: var(--nib-on-brass);
+}
+:root[data-nib-scene='rose'] {
+  --sk-play: var(--nib-brass);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-cover-r: 16px;
+  --sk-panel-r: 22px;
+}
+
+/* ── Spotify: as Spotify itself is: panels on black, flat; a white play button; the song's line white, and green under the
+   hand; no light, no lean, no glow ── */
+:root[data-nib-scene='spotify'] {
+  /* fixed colour: Spotify's own window and groove */
+  --sk-window: #000000;
+  --sk-tone: #1f1f1f;
+  --sk-tone-on: #2a2a2a;
+  --sk-line-off: #4d4d4d;
+  --nib-display: var(--encore-title-font-stack, 'Manrope');
+  --sk-weight: 700;
+  --sk-title: 24px;
+  --sk-tilt: 0;
+  --sk-aura: 0%;
+  --sk-halo: 0 0 0 0 transparent;
+  --sk-btn: var(--sk-tone);
+  --sk-btn-on: var(--sk-tone-on);
+  --sk-btn-edge: none;
+  --sk-slab: var(--sk-tone);
+  --sk-slab-line: transparent;
+  --sk-slab-edge: none;
+  --sk-panel: var(--nib-room);
+  --sk-panel-r: 8px;
+  --sk-panel-edge: none;
+  --sk-play: var(--nib-ink);
+  --sk-play-ink: var(--nib-room);
+  --sk-play-edge: none;
+  --sk-fill: linear-gradient(var(--nib-ink), var(--nib-ink));
+  --sk-groove: var(--sk-line-off);
+  --sk-cover-r: 4px;
+  --sk-frame: none;
+  --nib-paint: linear-gradient(var(--sk-window), var(--sk-window));
+}
+:root[data-nib-scene='spotify'][data-ground='light'] {
+  /* fixed colour: the same by day */
+  --sk-window: #ececec;
+  --sk-tone: #ffffff;
+  --sk-tone-on: #dcdcdc;
+  --sk-line-off: #c4c4c4;
+}
+:root[data-nib-scene='spotify'] body.nibify.nibify.nibify .Root__main-view {
+  border-radius: 8px;
+  background: var(--nib-room) !important;
+}
+/* (the bar lies on the window itself) */
+:root[data-nib-scene='spotify'] body.nibify.nib-bar .main-nowPlayingBar-container,
+:root[data-nib-scene='spotify'] body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
+  background: var(--sk-window) !important;
+}
+:root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-volumeBar) {
+  background: none;
+}
+:root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor {
+  background: var(--nib-brass) !important;
 }

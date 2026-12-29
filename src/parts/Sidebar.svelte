@@ -476,10 +476,12 @@
     height: 46px;
     background: var(--nib-knob);
     color: var(--nib-on-knob);
-    box-shadow:
+    box-shadow: var(
+      --sk-play-edge,
       0 0 0 1px var(--nib-knob-rim),
       0 8px 22px -6px rgba(0, 0, 0, 0.8),
-      0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
+      0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent)
+    );
   }
 
   .cb.sm {

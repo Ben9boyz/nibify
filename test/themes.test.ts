@@ -18,23 +18,36 @@ beforeEach(() => {
 });
 
 describe('themes', () => {
-  it('there are six, and Album is what nibify comes with', () => {
+  it('nibify comes with its own, going by the album', () => {
     localStorage.clear();
-    expect(THEME_NAMES).toHaveLength(6);
     expect(loadSettings().look).toBe('album');
   });
 
-  it.each(THEME_NAMES)('%s: every text reads on it, with what is painted behind it', (name) => {
-    const g = groundOfLook(name)!;
-    expect(g.scheme).toBe(THEMES[name].scheme);
-    const { muted, veil } = overCover(g, THEMES[name].shows, 0.45);
+  it.each(THEME_NAMES.flatMap((n) => (['dark', 'light'] as const).map((s) => [n, s] as const)))('%s, %s: every text reads on it, with what is painted behind it', (name, how) => {
+    const g = groundOfLook(name, how)!;
+    expect(g.scheme).toBe(how);
+    const { shows } = THEMES[name][how];
+    const { muted, veil } = shows ? overCover(g, shows, 0.45) : { ...g, veil: 0 };
     expect(veil).toBeLessThan(0.9);
-    for (const c of THEMES[name].shows) {
+    for (const c of shows ?? [g.ground]) {
       const back = composite(g.ground, veil, c);
       expect(contrast(g.ink, back)).toBeGreaterThan(7);
       expect(contrast(muted, back)).toBeGreaterThan(4.5);
     }
     expect(contrast(g.onAccent, g.accent)).toBeGreaterThan(4.5);
+  });
+
+  it.each(['dark', 'light'] as const)('Spotify’s, %s: its own colours as they are, and they read', (how) => {
+    const g = groundOfLook('spotify', how)!;
+    setLook('spotify');
+    expect(roomFor(chosenTone(null, { ...roomSettings, scheme: how }), how, roomSettings)).toEqual(g);
+    if (how === 'dark') expect([g.ground, g.accent, g.muted]).toEqual(['#121212', '#1ed760', '#b3b3b3']);
+    for (const [a, b] of [[g.ink, g.raised], [g.muted, g.ground], [g.accent, g.ground], [g.onAccent, g.accent]] as const) expect(contrast(a, b)).toBeGreaterThan(4.5);
+  });
+
+  it.each(THEME_NAMES)('%s: held light or dark, it is still itself, in its other version', (name) => {
+    setLook(name);
+    for (const how of ['dark', 'light'] as const) expect(roomFor(chosenTone(null, { ...roomSettings, scheme: how }), how, roomSettings)).toEqual(groundOfLook(name, how));
   });
 
   it.each(THEME_NAMES)('%s: Automatic is the theme as it is made', (name) => {
@@ -52,8 +65,8 @@ describe('themes', () => {
     setLook('forest');
     flushSync();
     expect(root.style.getPropertyValue('--nib-room')).toBe(groundOfLook('forest')!.ground);
-    expect(root.style.getPropertyValue('--nib-cover')).toBe(THEMES.forest.backdrop);
-    expect(loadSettings()).toMatchObject({ look: 'forest', backgroundColour: THEMES.forest.ground, coverGlow: false });
+    expect(root.style.getPropertyValue('--nib-cover')).toBe(THEMES.forest.dark.backdrop);
+    expect(loadSettings()).toMatchObject({ look: 'forest', backgroundColour: THEMES.forest.dark.ground, coverGlow: false });
     spotify.play([fakeTrack('A', 'spotify:album:x')], 'spotify:album:x', 0);
     flushSync();
     expect(root.style.getPropertyValue('--nib-room')).toBe(groundOfLook('forest')!.ground);
@@ -65,9 +78,7 @@ describe('themes', () => {
 });
 
 describe('what they are made of', () => {
-  it('each has its own', () => expect(new Set(Object.values(MATERIAL)).size).toBe(6));
-
-  it.each(Object.values(MATERIAL))('%s: runs on into itself, and stays under the text', (m) => {
+  it.each([...new Set(Object.values(MATERIAL))])('%s: runs on into itself, and stays under the text', (m) => {
     const n = TILE[m];
     const f = flecks(m);
     // (the step over the edge is like any other step, across and down)

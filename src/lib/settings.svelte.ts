@@ -182,7 +182,7 @@ export const LOOKS = {
 } as const;
 const setBy = (look: Exclude<Look, 'custom'>): Partial<Settings> => {
   const t = themeOf(look);
-  return t ? { background: 'custom', backgroundColour: t.ground, accent: 'custom', accentColour: t.accent, scheme: t.scheme, coverGlow: false, coverStrength: 'full' } : LOOKS[look as keyof typeof LOOKS];
+  return t ? { background: 'custom', backgroundColour: t[t.scheme].ground, accent: 'custom', accentColour: t[t.scheme].accent, scheme: t.scheme, coverGlow: false, coverStrength: 'full' } : LOOKS[look as keyof typeof LOOKS];
 };
 
 export function loadSettings(): Settings {

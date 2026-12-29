@@ -1767,7 +1767,7 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
   position: relative;
   margin-inline: -4px;
   background: none !important;
-  transform: rotate(var(--nib-tilt, 0deg));
+  transform: rotate(calc(var(--nib-tilt, 0deg) * var(--sk-tilt, 1)));
   transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hover,
@@ -3383,7 +3383,7 @@ body.nibify .nib-wait-place {
   display: block;
   aspect-ratio: 1;
   margin: 0 0 36px;
-  transform: rotate(var(--nib-tilt));
+  transform: rotate(calc(var(--nib-tilt, 0deg) * var(--sk-tilt, 1)));
 }
 body.nibify .nib-wait.is-tiles .nib-wait-place {
   margin: 0 -4px 24px;

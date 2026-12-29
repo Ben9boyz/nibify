@@ -11,6 +11,9 @@ const block = (name: string) => skins.match(new RegExp(`:root\\[data-nib-scene='
 describe('a theme', () => {
   it.each(Object.keys(SCENES) as (keyof typeof SCENES)[])('%s: its scene moves, and takes on the album', (name) => {
     expect(SCENES[name]).toMatch(/\baura\(/);
+    // (by day and by night; and nothing in it goes by the beat)
+    expect(SCENES[name]).toMatch(/\b(dn\(|day\b)/);
+    expect(SCENES[name]).not.toMatch(/beat/);
     const code = sceneCode(name);
     for (const u of ['one', 'two', 'much']) expect(code).toMatch(new RegExp(`uniform [^;]*\\b${u}\\b`));
     expect((code.match(/\{/g) ?? []).length).toBe((code.match(/\}/g) ?? []).length);

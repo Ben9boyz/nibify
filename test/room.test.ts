@@ -440,11 +440,8 @@ describe('the live background', () => {
     }
   });
 
-  it('goes as fast as the song, and swells more the faster it is', async () => {
-    const { dance, danceAt, danceReport, swellOf } = await import('../src/lib/dance');
-    const top = (bpm: number) => Math.max(...swellOf(0, bpm).map((k) => Number(k.scale)));
-    expect(top(60)).toBeLessThan(top(120));
-    expect(top(120)).toBeLessThan(top(170));
+  it('flows the more the faster the song is, and never swells with it', async () => {
+    const { dance, danceAt, danceReport } = await import('../src/lib/dance');
     const made: { playbackRate: number }[] = [];
     const real = Element.prototype.animate;
     Element.prototype.animate = function () {
@@ -455,7 +452,7 @@ describe('the live background', () => {
     const stopIt = dance(document.createElement('div'));
     try {
       danceAt(165);
-      expect(made.map((m) => m.playbackRate)).toEqual([1.5, 1.5, 1.5, 1.5]);
+      expect(made.map((m) => m.playbackRate.toFixed(2))).toEqual(['1.84', '1.84']);
       expect(danceReport()).toContain('165 beats');
       // (not known: the steady one again)
       danceAt(null);

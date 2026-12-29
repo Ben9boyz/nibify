@@ -1,10 +1,10 @@
 // What a theme's room is made of (lib/themes.ts): paper, wood, brushed metal, suede, linen, or a night sky. One small tile
 // each, drawn here once from noise that runs on into itself, light and dark flecks only, so it goes on any colour. Laid over
 // its panels as a picture that repeats (nibify.css --nib-texture), which costs no more than any other.
-import type { Theme } from './themes';
+import { isPainted, type Painted, type Theme } from './themes';
 
 export type Material = 'stars' | 'wood' | 'suede' | 'metal' | 'paper' | 'linen';
-export const MATERIAL: Record<Theme, Material> = { midnight: 'stars', forest: 'wood', sunset: 'suede', noir: 'metal', paper: 'paper', blossom: 'linen' };
+export const MATERIAL: Record<Painted, Material> = { midnight: 'stars', starlight: 'stars', forest: 'wood', sunset: 'suede', jazz: 'suede', noir: 'metal', paper: 'paper', blossom: 'linen' };
 /** how wide its tile is, in pixels: enough that it isn't seen to repeat */
 export const TILE: Record<Material, number> = { stars: 512, wood: 512, suede: 256, metal: 512, paper: 384, linen: 240 };
 /** no fleck is stronger than this (0 to 1), but for the stars: text lies on it */
@@ -142,6 +142,7 @@ const drawn = new Map<Theme, string>();
 export function textureOf(theme: Theme): string {
   const known = drawn.get(theme);
   if (known) return known;
+  if (!isPainted(theme)) return 'none';
   const n = TILE[MATERIAL[theme]];
   const c = Object.assign(document.createElement('canvas'), { width: n, height: n });
   const g = c.getContext('2d', { willReadFrequently: true });
