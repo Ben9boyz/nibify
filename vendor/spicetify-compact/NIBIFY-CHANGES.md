@@ -61,3 +61,4 @@ Each change is marked `nibify:` in the code.
 | many covers back at once | `spicetify/CustomApps/accueil/index.js` | a search emptied in a big library brings its covers back in batches, those in sight first (`useNibBatches`). |
 | brought to the tab fast | `spicetify/CustomApps/accueil/index.js` | songs or an album flung to My playlists open it too, before it was known what is dragged (`useNibHold`); an album whose songs can't be read isn't said to be in the playlist already (`nibAlbumSongs`). |
 | back where you were | `spicetify/CustomApps/accueil/index.js` | the view is scrolled to its place before it is first drawn (`useNibPlace`), not a moment after; a big library's first covers come in batches too, the first as big as your place in it needs (`nibFirst`). |
+| lighter moods | `spicetify/CustomApps/accueil/index.js` | of what Spotify says about each song only what the moods are decided by is kept (`NIB_FEATURES`), half the memory. |

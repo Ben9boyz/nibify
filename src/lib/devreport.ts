@@ -20,6 +20,27 @@ function pinned(): string {
   if (!d) return '(the 2D view has not been opened)';
   return Object.entries(d).map(([k, v]) => `${k} ${String(v).slice(0, 60)}`).join(' · ') || '(none yet)';
 }
+/** How full Spotify's storage is (when it's full, pins and settings stop being saved without a word), and what of
+ *  nibify's takes the most. Of the rest only the size: Spotify's names for things can hold who you are. */
+export function savedHere(store: Storage = localStorage): string {
+  try {
+    let all = 0;
+    const ours: [string, number][] = [];
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i)!;
+      const size = key.length + (store.getItem(key)?.length ?? 0);
+      all += size;
+      const name = /(?:accueil|nibify):[a-z-]+/i.exec(key)?.[0];
+      if (name) ours.push([name, size]);
+    }
+    const kb = (n: number) => `${Math.ceil(n / 1000)} thousand`;
+    const most = ours.sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k} ${kb(n)}`);
+    return `${kb(all)} letters of about 5,000 thousand; nibify's ${kb(ours.reduce((n, [, x]) => n + x, 0))}${most.length ? ` (${most.join(', ')})` : ''}`;
+  } catch (e) {
+    return `can't be read (${String(e).slice(0, 60)})`;
+  }
+}
+
 const SKIP = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE']);
 /** after this many alike in a row, the rest are counted */
 const ALIKE = 2;
@@ -163,6 +184,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (a mood's or style's ▶ in the 2D view: did Spotify take the songs given?)
     `last mix: ${JSON.stringify((window as unknown as { nibLastMix?: unknown }).nibLastMix) ?? 'none'}`,
     `records drawn: ${drawnWhere()}`,
+    `saved on this computer: ${savedHere()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];
   try {

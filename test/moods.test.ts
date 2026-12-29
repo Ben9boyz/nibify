@@ -79,3 +79,11 @@ it("a mood's ▶ takes from everything in it, each its share, no song twice", ()
   expect(new Set(got).size).toBe(1000);
   for (const s of [...small, 'x']) expect(got).toContain(s);
 });
+
+it('keeps of each song all that the moods are decided by', () => {
+  const kept = new Function(`${cut('const NIB_FEATURES', 'async function audioFeatures')} return NIB_FEATURES;`)() as string[];
+  const deciding = cut('const RANKED', 'async function buildMoodIndex');
+  const used = [...deciding.matchAll(/\bx\.([a-z_]+)/g), ...deciding.matchAll(/mix\("([a-z_]+)"\)/g), ...deciding.matchAll(/rank\("([a-z_]+)"\)/g)].map((m) => m[1]!);
+  expect(used.length).toBeGreaterThan(5);
+  expect([...new Set([...used, ...RANKED])].filter((k) => !kept.includes(k))).toEqual([]);
+});

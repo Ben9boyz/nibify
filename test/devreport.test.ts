@@ -67,3 +67,17 @@ describe('the whole-page report', () => {
     expect(line).toContain('text/uri-list="https://open.spotify.com/album/al1"');
   });
 });
+
+describe('what is saved on this computer', () => {
+  it("says how full it is and what of nibify's takes the most, and nobody's name", async () => {
+    const { savedHere } = await import('../src/lib/devreport');
+    localStorage.clear();
+    localStorage.setItem('ola.nordmann:something', 'x'.repeat(20_000));
+    localStorage.setItem('ola.nordmann:accueil:pins', 'x'.repeat(1500));
+    localStorage.setItem('nibify:settings', 'x'.repeat(400));
+    const said = savedHere();
+    expect(said).toMatch(/^22 thousand letters of about 5,000 thousand; nibify's 2 thousand \(accueil:pins 2 thousand, nibify:settings 1 thousand\)$/);
+    expect(said).not.toContain('nordmann');
+    localStorage.clear();
+  });
+});

@@ -569,9 +569,14 @@ const notifyMoods = () => moodListeners.forEach((f) => f());
 // nibify: what was read of each song is kept while Spotify runs (the same songs come up in many playlists), and a busy
 // Spotify (429) is waited for rather than given up on
 const nibFeatures = new Map();
+// (only what the moods are decided by: the addresses and the rest were half of it, for thousands of songs)
+const NIB_FEATURES = ["uri", "energy", "valence", "danceability", "tempo", "loudness", "acousticness", "instrumentalness", "speechiness", "mode"];
 async function audioFeatures(trackUris) {
   const wanted = [...new Set(trackUris.filter((u) => u?.startsWith("spotify:track:")))];
-  for (const x of await readAudioFeatures(wanted.filter((u) => !nibFeatures.has(u)))) nibFeatures.set(x.uri || `spotify:track:${x.id}`, x);
+  for (const x of await readAudioFeatures(wanted.filter((u) => !nibFeatures.has(u)))) {
+    const kept = Object.fromEntries(NIB_FEATURES.map((k) => [k, x[k]]));
+    nibFeatures.set(x.uri || `spotify:track:${x.id}`, kept);
+  }
   return wanted.map((u) => nibFeatures.get(u)).filter(Boolean);
 }
 async function readAudioFeatures(trackUris) {
