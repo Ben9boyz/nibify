@@ -29,77 +29,117 @@ let last = '';
 export const undoReport = (): string => last || '(none yet)';
 
 const SHOWN_MS = 7000;
-let put = () => {};
+/** how long "Back in the queue" is said before the one before it is offered */
+const NEXT_MS = 1100;
 
 /** Songs just put in a playlist. */
 export const offerUndo = (spotify: SpotifyAdapter, a: Added): void =>
   offer({ what: 'songs', undone: 'Taken out again', sorry: "Couldn't take it out again", ...a, back: () => spotify.takeBack(a.uri, a.uris, a.from) });
 
-/** Says it, with Undo beside it, in place of the last one. */
+/** what can be undone while the box is there, the last one on top: pressed again, the one before it goes back too */
+let stack: Undoable[] = [];
+const MOST = 30;
+let shown: { box: HTMLElement; show(a: Undoable): void; gone(): void } | null = null;
+
+/** Says it, with Undo beside it, over the last one. */
 export function offer(added: Undoable): void {
-  put();
-  const what = added.what ?? '?';
-  last = `${what}: offered`;
+  if (shown && !shown.box.isConnected) shown.gone();
+  stack.push(added);
+  if (stack.length > MOST) stack.shift();
+  last = `${added.what ?? '?'}: offered`;
+  (shown ??= open()).show(added);
+}
+
+function open(): NonNullable<typeof shown> {
   const box = document.createElement('div');
   box.className = 'nib-undo';
   box.setAttribute('role', 'status');
   const text = box.appendChild(document.createElement('span'));
-  text.textContent = added.text;
   const button = box.appendChild(document.createElement('button'));
   button.type = 'button';
-  button.textContent = added.undo ?? 'Undo';
-  // (over the player, however tall it is)
-  const bar = document.querySelector('.Root__now-playing-bar')?.getBoundingClientRect();
-  box.style.bottom = `${bar && bar.height && bar.top > innerHeight / 2 ? innerHeight - bar.top + 16 : 96}px`;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // (the next song is on its way already: out of the way of where it's dropped, there again after)
-  const aside = () => box.classList.add('is-aside');
-  const there = () => box.classList.remove('is-aside');
-  const gone = () => {
+  let next: ReturnType<typeof setTimeout> | undefined;
+  const wait = (ms: number) => {
     clearTimeout(timer);
-    window.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('dragstart', aside, true);
-    for (const over of ['dragend', 'drop']) window.removeEventListener(over, there, true);
-    box.remove();
-    if (put === gone) put = () => {};
+    // (not taken away from under the hand)
+    if (!box.matches(':hover')) timer = setTimeout(gone, ms);
   };
-  const wait = (ms = SHOWN_MS) => {
-    clearTimeout(timer);
-    timer = setTimeout(gone, ms);
+  const show = (a: Undoable) => {
+    clearTimeout(next);
+    text.textContent = a.text;
+    button.textContent = a.undo ?? 'Undo';
+    button.hidden = false;
+    // (over the player, however tall it is)
+    const bar = document.querySelector('.Root__now-playing-bar')?.getBoundingClientRect();
+    box.style.bottom = `${bar && bar.height && bar.top > innerHeight / 2 ? innerHeight - bar.top + 16 : 96}px`;
+    wait(SHOWN_MS);
   };
+
+  // (pressed again while one is on its way back: after it, one by one)
+  let asked = 0;
+  let busy = false;
   const undo = async () => {
-    window.removeEventListener('keydown', onKey, true);
-    clearTimeout(timer);
-    button.remove();
-    try {
-      await added.back();
-      last = `${what}: undone`;
-      text.textContent = added.undone ?? 'Undone';
-    } catch (e) {
-      last = `${what}: failed, ${String((e as Error)?.message ?? e).slice(0, 120)}`;
-      text.textContent = added.sorry ?? "Couldn't undo it";
+    asked++;
+    if (busy) return;
+    busy = true;
+    for (; asked && stack.length; asked--) {
+      const a = stack.pop()!;
+      const what = a.what ?? '?';
+      clearTimeout(timer);
+      clearTimeout(next);
+      button.hidden = true;
+      try {
+        await a.back();
+        last = `${what}: undone`;
+        text.textContent = a.undone ?? 'Undone';
+      } catch (e) {
+        last = `${what}: failed, ${String((e as Error)?.message ?? e).slice(0, 120)}`;
+        text.textContent = a.sorry ?? "Couldn't undo it";
+        // (the ones before it were from before it: no longer to be trusted)
+        stack = [];
+      }
+      button.hidden = true;
     }
-    if (box.isConnected) wait(3000);
+    asked = 0;
+    busy = false;
+    if (!box.isConnected) return;
+    if (stack.length) next = setTimeout(() => stack.length && show(stack.at(-1)!), NEXT_MS);
+    else wait(3000);
   };
+
   const onKey = (e: KeyboardEvent) => {
-    if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+    if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !(stack.length || busy)) return;
     // (in a box you type in, it's that box's)
     if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]')) return;
     e.preventDefault();
     e.stopPropagation();
     void undo();
   };
+  // (the next song is on its way already: out of the way of where it's dropped, there again after)
+  const aside = () => box.classList.add('is-aside');
+  const there = () => box.classList.remove('is-aside');
+  function gone() {
+    clearTimeout(timer);
+    clearTimeout(next);
+    window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('dragstart', aside, true);
+    for (const over of ['dragend', 'drop']) window.removeEventListener(over, there, true);
+    box.remove();
+    stack = [];
+    shown = null;
+  }
   button.addEventListener('click', () => void undo());
-  // (not taken away from under the hand)
   box.addEventListener('pointerenter', () => clearTimeout(timer));
-  box.addEventListener('pointerleave', () => wait(button.isConnected ? 3000 : 1500));
+  box.addEventListener('pointerleave', () => {
+    clearTimeout(timer);
+    if (!busy) timer = setTimeout(gone, stack.length ? 3000 : 1500);
+  });
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('dragstart', aside, true);
   for (const over of ['dragend', 'drop']) window.addEventListener(over, there, true);
   document.body.appendChild(box);
-  put = gone;
-  wait();
+  return { box, show, gone };
 }
 
 /** Hears the 2D view. */
@@ -117,6 +157,6 @@ export function startUndo(spotify: SpotifyAdapter): Unsubscribe {
   return () => {
     window.removeEventListener('nibify:undo', undo);
     window.removeEventListener('nibify:added', on);
-    put();
+    shown?.gone();
   };
 }

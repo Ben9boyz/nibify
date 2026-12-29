@@ -1,6 +1,6 @@
 // Undo beside what was just put in a playlist (src/lib/undo.ts), and what it may take out (spicetify.ts, takeBack).
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { offerUndo, startUndo, undoReport } from '../src/lib/undo';
+import { offer, offerUndo, startUndo, undoReport } from '../src/lib/undo';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 import { createSpicetifyAdapter } from '../src/spotify/spicetify';
 
@@ -68,6 +68,29 @@ it('is out of the way while the next song is dragged, and there again after', as
   expect(box.className).toBe('nib-undo is-aside');
   await fireEvent.dragEnd(document.body);
   expect(box.className).toBe('nib-undo');
+});
+
+it('pressed again it goes on back, one after another, the one before it offered meanwhile', async () => {
+  vi.useFakeTimers();
+  const back: string[] = [];
+  const one = (n: string) => offer({ text: `${n} out`, undone: `${n} back`, back: async () => (await new Promise((r) => setTimeout(r, 50)), back.push(n)) });
+  const z = () => fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+  for (const n of ['a', 'b', 'c', 'd']) one(n);
+  await z();
+  await vi.advanceTimersByTimeAsync(60);
+  expect(screen.getByRole('status').textContent).toContain('d back');
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(screen.getByRole('status').textContent).toBe('c outUndo');
+  // (twice at once: both, in their order)
+  await z();
+  await z();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(back).toEqual(['d', 'c', 'b']);
+  await vi.advanceTimersByTimeAsync(9000);
+  expect(screen.queryByRole('status')).toBeNull();
+  await z();
+  expect(back).toHaveLength(3);
+  vi.useRealTimers();
 });
 
 it('the 2D view is answered while nibify runs, and says it itself when not', () => {
