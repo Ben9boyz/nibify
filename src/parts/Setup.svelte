@@ -11,6 +11,7 @@
   import type { IconName } from '../lib/icons';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Chips from './Chips.svelte';
+  import HomePreview from './HomePreview.svelte';
   import Icon from './Icon.svelte';
   import LookCards from './LookCards.svelte';
   import PlayerTab from './PlayerTab.svelte';
@@ -96,29 +97,13 @@
             {#if at === 0}
               <LookCards {cover} custom={false} />
             {:else if at === 1}
+              <HomePreview {spotify} />
               <section>
                 <h4>Albums and playlists</h4>
-                <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]}>
-                  {#snippet before(v: AlbumOpens)}
-                    <svg class="sketch" viewBox="0 0 120 76" aria-hidden="true">
-                      {#if v === 'drop'}
-                        {#each [8, 36, 64, 92] as x, i (x)}<rect {x} y="6" width="20" height="20" rx="2.5" class:lit={i === 1} />{/each}
-                        <path d="M46 28.5l4 4.5h-8z" class="sheet" /><rect x="8" y="32.5" width="104" height="37" rx="4" class="sheet" />
-                        <rect x="14" y="38.5" width="25" height="25" rx="2.5" class="lit" />
-                        {#each [40, 47, 54, 61] as y (y)}<rect x="47" {y} width="57" height="2.6" rx="1.3" class="line" />{/each}
-                      {:else if v === 'sleeve'}
-                        <rect x="8" y="6" width="104" height="64" rx="4" class="sheet" /><rect x="14" y="13" width="50" height="50" rx="3" class="lit" /><circle cx="39" cy="38" r="9" class="hole" />
-                        {#each [18, 27, 36, 45, 54] as y (y)}<rect x="71" {y} width="35" height="2.6" rx="1.3" class="line" />{/each}
-                      {:else}
-                        <rect x="8" y="6" width="104" height="64" rx="4" class="sheet" /><rect x="14" y="12" width="18" height="18" rx="2.5" class="lit" /><rect x="37" y="18" width="44" height="6" rx="2" class="line" />
-                        {#each [38, 46, 54, 62] as y (y)}<rect x="14" {y} width="92" height="2.6" rx="1.3" class="line" />{/each}
-                      {/if}
-                    </svg>
-                  {/snippet}
-                </Chips>
+                <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]} />
                 <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
                 {#if settings.albumOpens !== 'pull'}
-                  <Switch label="Record peeking out" hint="The record looks out of the open cover." on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
+                  <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
                 {/if}
                 <Switch label="Library on the left" on={settings.library} onflip={setLibrary} />
               </section>
@@ -311,22 +296,6 @@
   }
   .btn.next:hover {
     background: color-mix(in srgb, var(--nib-brass) 88%, var(--nib-ink));
-  }
-  .sketch {
-    width: min(150px, 100%);
-    fill: color-mix(in srgb, var(--nib-ink) 16%, transparent);
-  }
-  .sketch .sheet {
-    fill: color-mix(in srgb, var(--nib-ink) 11%, transparent);
-  }
-  .sketch .lit {
-    fill: var(--nib-brass);
-  }
-  .sketch .line {
-    fill: color-mix(in srgb, var(--nib-ink) 42%, transparent);
-  }
-  .sketch .hole {
-    fill: color-mix(in srgb, var(--nib-panel) 45%, transparent);
   }
   ul {
     display: grid;

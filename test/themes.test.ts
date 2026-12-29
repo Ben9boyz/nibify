@@ -106,6 +106,31 @@ describe('the setup', () => {
     vi.useRealTimers();
   });
 
+  it('shows an album opening on Home as it is set, and plays nothing', async () => {
+    localStorage.setItem('nibify:setup', '1');
+    const songs = ['A', 'B'].map((n) => fakeTrack(n, 'spotify:album:x'));
+    const spotify = createFakeSpotify();
+    spotify.play(songs, 'spotify:album:x', 0);
+    const touched = (['play', 'playAlbum'] as const).filter((k) => k in spotify).map((k) => vi.spyOn(spotify, k as 'playAlbum'));
+    const stop = startSetup(spotify);
+    openSetup();
+    flushSync();
+    await fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    const home = () => document.querySelector<HTMLElement>('.home')!;
+    expect(home().querySelectorAll('.tile')).toHaveLength(7);
+    expect(home().querySelector('.open')).toBeNull();
+    await waitFor(() => expect(home().querySelector('.open strong')).toBeTruthy());
+    for (const [name, opens] of [['Nibify’s sleeve', 'sleeve'], ['Spotify’s page', 'pull'], ['Drop-down', 'drop']] as const) {
+      await fireEvent.click(screen.getByRole('radio', { name }));
+      expect(home().dataset.opens).toBe(opens);
+      await waitFor(() => expect(home().querySelector('.open')).toBeTruthy());
+    }
+    await fireEvent.click(home().querySelectorAll('.tile')[0]!);
+    await waitFor(() => expect(home().querySelector('.open strong')?.textContent).toBe(songs[0]!.album.name));
+    expect(touched.flatMap((t) => t.mock.calls)).toEqual([]);
+    stop();
+  });
+
   it('goes through the steps, each choice there and then, and nothing changes that isn’t picked', async () => {
     localStorage.setItem('nibify:setup', '1');
     const stop = startSetup(createFakeSpotify());
