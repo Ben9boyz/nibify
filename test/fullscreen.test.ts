@@ -130,6 +130,42 @@ describe('the full-screen player', () => {
     expect(spotify.nowPlaying().contextUri).toBe('spotify:album:sun');
   });
 
+  it("beside the record: the words, its songs or the queue, as you left it", async () => {
+    const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED });
+    stop = s;
+    openFullScreen();
+    expect(await screen.findByText('Here comes the light')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Album' }));
+    expect(screen.getByRole('list', { name: 'On this record' })).toBeTruthy();
+    expect(screen.queryByText('Here comes the light')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    await fireEvent.click(within(screen.getByRole('list', { name: 'Coming up' })).getByTitle('Play Dusk'));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Dusk' })).toBeTruthy());
+    expect(spotify.stored('nibify:full-side')).toBe('queue');
+  });
+
+  it('another record is chosen without leaving: found by name, played, and Esc puts them back first', async () => {
+    const { spotify, stop: s } = setup();
+    stop = s;
+    vi.spyOn(spotify, 'shelf').mockResolvedValue({ albums: [{ uri: 'spotify:album:x', name: 'Ørsted', by: 'Åse', imageUrl: null }, { uri: 'spotify:album:y', name: 'Other', by: 'B', imageUrl: null }], playlists: [] });
+    const plays = vi.spyOn(spotify, 'playAlbum').mockResolvedValue();
+    const toggles = vi.spyOn(spotify, 'togglePlay');
+    openFullScreen();
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
+    const field = screen.getByRole('textbox', { name: 'Find an album or a playlist' });
+    // (Space and the letters are the search's there, not the player's)
+    await fireEvent.keyDown(field, { key: ' ' });
+    expect(toggles).not.toHaveBeenCalled();
+    await fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Find an album or a playlist' })).toBeNull());
+    expect(document.querySelector('.full')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Find an album or a playlist' }), { target: { value: 'orsted' } });
+    await waitFor(() => expect(screen.queryByTitle('Play Other')).toBeNull());
+    await fireEvent.click(await screen.findByTitle('Play Ørsted'));
+    expect(plays).toHaveBeenCalledWith('spotify:album:x');
+  });
+
   it('sinks away before it goes, and opened again meanwhile it goes at once', async () => {
     const s = setup();
     stop = s.stop;

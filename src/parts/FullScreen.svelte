@@ -1,11 +1,11 @@
 <!--
   Nibify's full-screen player (#10), after nibify-old's Listening view: the whole window becomes the turntable. The
   sleeve and the record on the platter on the left, leaning after the mouse, the arm crossing the record as its side
-  plays; the song, its bar, and the controls and the volume on one piece of glass in the middle; and the words, lit line by
+  plays; the song, its bar, and the controls and the volume on one piece of glass in the middle, under them its record, a piece a song, and what comes next; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
   The record is pressed as Settings says (#11); with a lock on, its chip shows over the title and next and
   previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable;
-  pressed again, it goes back beside it. Look (beside ✕, in the corner) changes the
+  pressed again, it goes back beside it. Look (beside ✕, under the controls) changes the
   record and the player here, as Settings → Record does. Everything grows with the window. Space plays and pauses, ← →
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes. The controls stay where they are; only the pointer goes, at rest.
 -->
@@ -29,6 +29,7 @@
   import Deck from './Deck.svelte';
   import Words from './Words.svelte';
   import RecordLook from './RecordLook.svelte';
+  import RecordPicker from './RecordPicker.svelte';
 
   let { spotify, tickMs = 250, onclose }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void } = $props();
 
@@ -64,6 +65,24 @@
     const row = list?.children[songAt] as HTMLElement | undefined;
     if (list && row) return afterLayout(list, () => list.scrollTo?.({ top: row.offsetTop - list.clientHeight / 2 + row.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' }));
   });
+
+  // ── the right-hand side: the words, the record's songs, or what's coming; as you left it ──
+  type Side = 'words' | 'album' | 'queue';
+  const SIDES: [Side, string][] = [
+    ['words', 'Lyrics'],
+    ['album', 'Album'],
+    ['queue', 'Queue'],
+  ];
+  const SIDE_KEY = 'nibify:full-side';
+  // svelte-ignore state_referenced_locally (fixed while it's open)
+  let side = $state<Side>(SIDES.find(([id]) => id === spotify.stored(SIDE_KEY))?.[0] ?? 'words');
+  const turnTo = (to: Side) => {
+    side = to;
+    spotify.store(SIDE_KEY, to);
+  };
+  const MOST = 60;
+  const coming = $derived([...queue.now.queued, ...queue.now.nextFrom].slice(0, MOST));
+  const jump = (uid: string) => void tryTo('play that song', spotify.jumpTo(uid), () => (player.refresh(), queue.refresh()));
 
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
@@ -118,6 +137,8 @@
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
+  /** another record is being chosen (parts/RecordPicker) */
+  let picking = $state(false);
   /** Tab was used: the focus is where you put it, so Space presses that button, as anywhere */
   let tabbing = false;
   const WIND_MS = 5000;
@@ -136,6 +157,8 @@
     wake();
     if (e.key === 'Tab') tabbing = true;
     if (e.defaultPrevented) return;
+    // (what's typed there is typed there)
+    if (e.key !== 'Escape' && (e.target as Element | null)?.closest?.('.picker')) return;
     const press = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
     if (press && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       // (a slider and the Look panel keep their own arrows)
@@ -152,8 +175,9 @@
     if (e.key !== 'Escape') return;
     e.preventDefault();
     e.stopPropagation();
-    // (Esc closes the Look panel first)
-    if (looking) looking = false;
+    // (Esc closes what's open over it first)
+    if (picking) picking = false;
+    else if (looking) looking = false;
     else onclose();
   };
   onMount(() => {
@@ -164,7 +188,8 @@
   });
   const outside = (e: MouseEvent) => {
     if (!(e.target === e.currentTarget || (e.target as Element).classList?.contains('stage'))) return;
-    if (looking) looking = false;
+    if (picking) picking = false;
+    else if (looking) looking = false;
     else onclose();
   };
 
@@ -191,10 +216,7 @@
     </div>
   {/if}
 
-  <div class="corner">
-    <button class="x" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
-    <button class="x" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
-  </div>
+  <RecordPicker {spotify} still={still && !picking} playing={[now.contextUri, track?.album.uri]} bind:open={picking} onplay={() => (player.refresh(), queue.refresh())} />
 
   <div class="stage">
     <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} {tilt} /></div>
@@ -207,6 +229,22 @@
         </div>
         {#if track}
           <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span>&nbsp;· {track.album.name}</span></p>
+
+          {#if place}
+            <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
+              {#each place.segments as seg, i (i)}
+                <button
+                  type="button"
+                  aria-current={i === place.index ? 'true' : undefined}
+                  style:--f={seg.share}
+                  style:--p="{Math.round(seg.fill * 200) / 2}%"
+                  onclick={() => play(seg.track.uri)}
+                  aria-label="Play {seg.track.name}"
+                  title={seg.track.name}
+                ></button>
+              {/each}
+            </div>
+          {/if}
 
           <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
             <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
@@ -240,21 +278,42 @@
             }} />
         </span>
         </div>
+      {/if}
 
-        <div class="below">
-          {#if next}
-            <button class="next" type="button" onclick={() => void tryTo('play that song', spotify.jumpTo(next.uid), () => (player.refresh(), queue.refresh()))} title="Play it now">
+      <div class="below">
+        <div class="foot">
+          {#if track && next}
+            <button class="next" type="button" onclick={() => jump(next.uid)} title="Play it now">
               <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
               <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
             </button>
           {/if}
+          <span class="ways">
+            <button class="cb sm" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
+            <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
+          </span>
         </div>
-      {/if}
+      </div>
     </div>
 
-    <section class="words" aria-label="Lyrics">
-      <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={songs.length > 1 ? tracks : undefined} />
-    </section>
+    <div class="side">
+      <div class="sides" role="group" aria-label="Beside the record">
+        {#each SIDES as [id, name] (id)}<button type="button" aria-pressed={side === id} onclick={() => turnTo(id)}>{name}</button>{/each}
+      </div>
+      <section class="words" class:lists={side !== 'words'} aria-label={side === 'words' ? 'Lyrics' : side === 'album' ? 'The record' : 'Queue'}>
+        {#if side === 'words'}
+          <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={songs.length > 1 ? tracks : undefined} />
+        {:else if side === 'album'}
+          {#if songs.length}{@render tracks()}{:else}<p class="none">{track ? 'The record’s songs are on their way.' : 'No record on.'}</p>{/if}
+        {:else if coming.length}
+          <ol class="tracks coming" class:more={coming.length > 8} aria-label="Coming up">
+            {#each coming as { uid, track: t }, i (uid + i)}
+              <li><button type="button" onclick={() => jump(uid)} title="Play {t.name}"><Cover src={t.coverUrl} title={t.name} class="pic" /><span class="name">{t.name}<small>{t.artists.map((a) => a.name).join(', ')}</small></span><span class="len">{clock(t.durationMs)}</span></button></li>
+            {/each}
+          </ol>
+        {:else}<p class="none">Nothing after this one.</p>{/if}
+      </section>
+    </div>
     {#snippet tracks()}
       <ol class="tracks" class:more={songs.length > 12} bind:this={tracklist} aria-label="On this record">
         {#each songs as song, i (song.uri)}
@@ -358,24 +417,15 @@
     opacity: 0.34;
     pointer-events: none;
   }
-  /* in the corner, clear of the window's own buttons above it */
-  .corner {
-    position: absolute;
-    top: 44px;
-    right: 24px;
-    z-index: 6;
-    display: flex;
-    gap: 10px;
-  }
   .lookpanel {
     position: absolute;
     /* (to the right, clear of the record: you see it change) */
-    top: 100px;
+    top: 44px;
     right: 24px;
     z-index: 5;
     box-sizing: border-box;
     width: min(480px, calc(100% - 48px));
-    max-height: calc(100% - 124px);
+    max-height: calc(100% - 68px);
     overflow: auto;
     padding: 14px 16px;
     border-radius: 14px;
@@ -397,27 +447,6 @@
     margin: 4px 0 0;
     font: 500 19px/1.2 'Fraunces', serif;
   }
-  .x {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    /* (solid enough to stand over the words that go by under it) */
-    background: color-mix(in srgb, var(--nib-panel) 82%, transparent);
-    color: var(--nib-ink);
-    box-shadow: inset 0 0 0 1px var(--nib-line);
-  }
-  .x:hover {
-    background: color-mix(in srgb, var(--nib-ink) 16%, var(--nib-panel));
-  }
-  .x.on {
-    background: var(--nib-cream);
-    color: var(--nib-on-cream);
-  }
-
   /* three parts side by side on a wide screen; the words go under the song on a narrower one */
   .stage {
     /* one pixel of the design, growing with a large window (a 1500 × 820 one is its own size) */
@@ -478,7 +507,7 @@
       flex: 1 0 0;
     }
     /* (nothing on: in the middle) */
-    .above:last-child {
+    .above:nth-last-child(2) {
       justify-content: center;
     }
   }
@@ -530,6 +559,60 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
+  }
+  /* the record (this disc), one segment per song, filled as it plays; each drops the needle on its song */
+  .segs {
+    display: flex;
+    gap: calc(3 * var(--px));
+    margin: calc(-9 * var(--px)) 0;
+  }
+  .segs button {
+    position: relative;
+    flex: var(--f);
+    min-width: calc(6 * var(--px));
+    height: calc(24 * var(--px));
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .segs button::before {
+    content: '';
+    position: absolute;
+    inset: calc(9 * var(--px)) 0;
+    border-radius: calc(3 * var(--px));
+    background: linear-gradient(90deg, var(--nib-brass) var(--p), color-mix(in srgb, var(--nib-ink) 13%, transparent) var(--p));
+    transition: inset 120ms;
+  }
+  .segs.many {
+    gap: 1px;
+  }
+  .segs.many button {
+    min-width: 1px;
+  }
+  .segs button:hover::before,
+  .segs button:focus-visible::before {
+    inset: calc(7 * var(--px)) 0;
+  }
+  /* what comes next, and at the other end the two that aren't about the music, on a small piece of the same glass */
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(12 * var(--px));
+  }
+  .ways {
+    flex: none;
+    display: flex;
+    gap: calc(4 * var(--px));
+    margin-left: auto;
+    padding: calc(4 * var(--px));
+    border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
+    border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  }
+  .ways .on {
+    background: var(--nib-cream);
+    color: var(--nib-on-cream);
   }
   /* the seek bar, and the volume over it */
   .bar,
@@ -691,9 +774,8 @@
     display: flex;
     align-items: center;
     gap: calc(12 * var(--px));
-    align-self: flex-start;
-    max-width: 100%;
-    margin: calc(6 * var(--px)) calc(-8 * var(--px)) 0;
+    min-width: 0;
+    margin-left: calc(-8 * var(--px));
     padding: calc(8 * var(--px));
     padding-right: calc(18 * var(--px));
     border: 0;
@@ -745,18 +827,63 @@
 
   /* the words: a column that fades out at its ends, the sung line large and bright, the ones gone by dimmer */
   /* (what moves with the time, on layers of their own: the whole room behind them was painted again with it) */
+  .segs,
   .bar,
   .times {
     will-change: transform;
   }
-  .words {
+  .side {
     grid-area: words;
-    position: relative;
     align-self: stretch;
     min-height: 0;
     display: flex;
     flex-direction: column;
+    gap: calc(12 * var(--px));
+  }
+  /* what's there: the words, the record, the queue */
+  .sides {
+    flex: none;
+    align-self: flex-start;
+    display: flex;
+    gap: calc(2 * var(--px));
+    padding: calc(3 * var(--px));
+    border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
+    border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  }
+  .sides button {
+    padding: calc(4 * var(--px)) calc(13 * var(--px));
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--nib-muted);
+    font-size: calc(12.5 * var(--px));
+    font-weight: 600;
+  }
+  .sides button:hover {
+    color: var(--nib-ink);
+  }
+  .sides button[aria-pressed='true'] {
+    background: var(--nib-glass2);
+    color: var(--nib-ink);
+  }
+  .none {
+    margin: 0;
+    color: var(--nib-muted);
+    font: italic 400 calc(20 * var(--px)) / 1.3 'Fraunces', serif;
+  }
+  .words {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
     justify-content: center;
+  }
+  /* (a list hangs from the switch that chose it) */
+  .words.lists {
+    justify-content: flex-start;
+    padding-top: calc(10 * var(--px));
   }
   /* no words: the record's own songs, as on the back of its sleeve */
   .tracks {
@@ -774,6 +901,34 @@
   .tracks.more {
     padding-bottom: calc(48 * var(--px));
     mask-image: linear-gradient(currentColor calc(100% - 56 * var(--px)), transparent);
+  }
+  /* (alone there, under no words: no line over it, and as high as there's room for) */
+  .words > .tracks:first-child {
+    margin: 0;
+    padding-top: 0;
+    border: 0;
+    max-height: 100%;
+  }
+  .tracks.coming button {
+    grid-template-columns: calc(40 * var(--px)) minmax(0, 1fr) auto;
+    align-items: center;
+    padding-block: calc(5 * var(--px));
+    color: var(--nib-ink);
+  }
+  .coming :global(.pic) {
+    width: calc(40 * var(--px));
+    height: calc(40 * var(--px));
+    border-radius: calc(5 * var(--px));
+    object-fit: cover;
+  }
+  .coming :is(small, .len) {
+    color: var(--nib-muted);
+  }
+  .coming small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: calc(12.5 * var(--px));
   }
   .tracks::-webkit-scrollbar {
     display: none;
@@ -829,10 +984,6 @@
     }
     .deckcell {
       align-self: center;
-    }
-    /* (the corner's buttons stand over it here) */
-    .head {
-      padding-right: 84px;
     }
   }
   /* (a low window, wide enough: the words beside the controls after all, there's no room under them) */

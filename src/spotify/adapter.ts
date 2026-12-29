@@ -129,6 +129,15 @@ export interface Release {
   songs: number;
 }
 
+/** One of the listener's albums or playlists, to choose from (full screen's parts/RecordPicker). */
+export interface ShelfRecord {
+  uri: string;
+  name: string;
+  /** its artists, or whose playlist it is */
+  by: string;
+  imageUrl: string | null;
+}
+
 /** The listener's library as Spotify's left panel has it (#20): folders, which hold playlists and folders, and
  *  playlists, in Spotify's order. Only folders and playlists: no albums, artists, podcasts or books. */
 export type LibraryNode =
@@ -207,6 +216,8 @@ export interface SpotifyAdapter {
   putBack(playlistUri: string, places: readonly PutBack[]): Promise<void>;
   /** Moves rows of a playlist, in this order, to after another one (null: to its top). */
   moveInPlaylist(playlistUri: string, songs: readonly Row[], after: Row | null): Promise<void>;
+  /** All the listener's albums and playlists, the latest used first. */
+  shelf(): Promise<{ albums: ShelfRecord[]; playlists: ShelfRecord[] }>;
   /** The library's folders and playlists, as a tree (#20). */
   libraryTree(): Promise<LibraryNode[]>;
   /** Opens Spotify's own right-click menu for a library playlist or folder where the pointer is (#15). False when Spotify

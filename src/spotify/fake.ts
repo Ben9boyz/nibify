@@ -362,6 +362,12 @@ export function createFakeSpotify(
       if (!known) throw new Error(`no discography ${uri}`);
       return known;
     },
+    async shelf() {
+      return {
+        albums: (opts.albums ?? []).map((a) => ({ uri: a.uri, name: a.name, by: a.artists.map((x) => x.name).join(', '), imageUrl: a.coverUrl })),
+        playlists: [...playlists].map(([uri, p]) => ({ uri, name: p.name, by: 'You', imageUrl: null })),
+      };
+    },
     async libraryTree() {
       return library ?? [...playlists].map(([uri, p]): LibraryNode => ({ kind: 'playlist', uri, name: p.name, pinned: false, imageUrl: null, owner: 'you' }));
     },

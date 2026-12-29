@@ -692,6 +692,26 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         .filter((p: any) => p.collaborative || p.owner?.id === me?.id)
         .map((p: any) => ({ uri: p.uri, name: p.name }));
     },
+    // (as the 2D view reads them: LibraryAPI, '0' its albums and '2' its playlists, in pages)
+    async shelf() {
+      const L = Spicetify.Platform.LibraryAPI;
+      const PAGE = 200;
+      const all = async (filter: string, type: string): Promise<any[]> => {
+        const items: any[] = [];
+        for (let offset = 0; offset < 10_000; offset += PAGE) {
+          const page = (await L.getContents({ filters: [filter], sortOrder: L.getRecentsSortOrderId?.() ?? '6', flattenTree: true, limit: PAGE, offset }))?.items ?? [];
+          items.push(...page);
+          if (page.length < PAGE) break;
+        }
+        return items.filter((i) => i?.type === type);
+      };
+      const one = (i: any, by: string) => ({ uri: i.uri, name: i.name ?? '', by, imageUrl: coverHttps(i.images?.[0]?.url) });
+      const [albums, playlists] = await Promise.all([all('0', 'album'), all('2', 'playlist')]);
+      return {
+        albums: albums.map((i) => one(i, (i.artists ?? []).map((a: any) => a.name).join(', '))),
+        playlists: playlists.map((i) => one(i, i.isOwnedBySelf ? 'You' : (i.owner?.name ?? i.madeForName ?? 'Playlist'))),
+      };
+    },
     async libraryTree(): Promise<LibraryNode[]> {
       // the tree as Spotify's left panel has it (RootlistAPI, as compact's 2D view reads it); which are pinned, from the
       // library itself (LibraryAPI), whose pinned ones come first
