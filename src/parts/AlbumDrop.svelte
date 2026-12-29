@@ -24,6 +24,7 @@
   import { pointedAt, pointedAway } from '../lib/pointed';
   import { compact, full, outOn, addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
+  import { plays as toPlay } from '../lib/twice';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
@@ -432,11 +433,15 @@
   // record's order ──
   let picked = $state.raw<ReadonlySet<AlbumSong>>(new Set());
   let anchor: AlbumSong | null = null;
+  /** the one selected by a plain press: marked, with nothing to do with it asked yet */
+  let alone = $state(false);
+  const several = $derived(picked.size > (alone ? 1 : 0));
   let before: ReadonlySet<AlbumSong> = new Set();
   const picks = (e: MouseEvent | KeyboardEvent) => e.metaKey || e.ctrlKey || e.shiftKey;
   /** as they're listed */
   const inOrder = $derived(isList || found ? listed : order);
   const unpick = () => {
+    alone = false;
     anchor = null;
     before = new Set();
     lists = null;
@@ -467,20 +472,29 @@
   });
   /** all from where it began as far as `song`, with those picked before: nearer again, fewer */
   function pickTo(song: AlbumSong): void {
+    alone = false;
     const [from, to] = [inOrder.indexOf(anchor!), inOrder.indexOf(song)];
     picked = new Set([...before, ...inOrder.slice(Math.min(from, to), Math.max(from, to) + 1)]);
   }
   function pick(e: MouseEvent | KeyboardEvent, song: AlbumSong): void {
+    alone = false;
     if (e.shiftKey && anchor && inOrder.includes(anchor)) return pickTo(song);
     const now = new Set(picked);
     if (!now.delete(song)) now.add(song);
     anchor = song;
     picked = before = now;
   }
+  /** one press selects it, as in Spotify (from there Shift and ⌘ go on); the second plays it */
   const press = (e: MouseEvent, song: AlbumSong) => {
     if (picks(e)) return pick(e, song);
-    unpick();
-    play(song);
+    if (toPlay(e)) {
+      if (!alone) unpick();
+      return play(song);
+    }
+    lists = null;
+    anchor = song;
+    picked = before = new Set([song]);
+    alone = true;
   };
   /** out of this playlist (with Undo): gone at once, and back when Spotify wouldn't */
   async function takeOut(songs: AlbumSong[]): Promise<void> {
@@ -646,7 +660,7 @@
     if (e.target !== e.currentTarget) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && album?.editable && !e.repeat) {
       e.preventDefault();
-      return void takeOut(picked.size ? pickedSongs() : [song]);
+      return void takeOut(several ? pickedSongs() : [song]);
     }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
@@ -667,7 +681,7 @@
       return;
     }
     // (Esc lets go of the picked songs first; the record closes with the next)
-    if (e.key === 'Escape' && picked.size && !lists && !onTop()) {
+    if (e.key === 'Escape' && several && !lists && !onTop()) {
       e.preventDefault();
       e.stopPropagation();
       return unpick();
@@ -755,7 +769,7 @@
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
-<section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
+<section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:picking={several} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back to the discography (Esc)"><Icon name="crate" size={17} /></button>{/if}
   {#if flip}
@@ -869,7 +883,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {/if}
-      {#if picked.size}
+      {#if several}
         <div class="picked" role="toolbar" aria-label="The songs you picked">
           <span role="status">{picked.size === 1 ? '1 song' : `${picked.size} songs`}</span>
           <button type="button" onclick={() => queuePicked(true)}>Play next</button>
@@ -1295,6 +1309,21 @@
     cursor: pointer;
     break-inside: avoid;
     overflow: hidden;
+    /* (pressed twice, its words aren't to be marked) */
+    user-select: none;
+  }
+  /* its number is a play sign under the pointer: pressed once, it plays */
+  .song:hover .n:not(.on) {
+    font-size: 0;
+  }
+  .song:hover .n:not(.on)::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 12px;
+    vertical-align: middle;
+    background: var(--nib-ink);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
   /* names that open their pages: plain until pointed at, underlined then, as Spotify's */
   .lnk {

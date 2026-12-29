@@ -31,7 +31,7 @@ it("shows Spotify's own video, goes as the song does, and waits for the next son
   const { rerender } = show();
   await waitFor(() => expect(shows()).toBe(true));
   expect(draws.mock.calls[0]![0]).toBe(v);
-  expect(document.querySelector('canvas')!.width).toBe(720);
+  expect(document.querySelector<HTMLCanvasElement>('.room canvas')!.width).toBe(720);
   // (the panel has the last one's still)
   await rerender({ track: fakeTrack('Two') });
   await waitFor(() => expect(shows()).toBe(false));

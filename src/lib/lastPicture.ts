@@ -1,8 +1,11 @@
-// A Canvas's last picture, standing in its place once Spotify has taken it away (the song changed), so the next Canvas or
-// the turntable fades in over it (playerMode.svelte.ts). Without it there was an empty box, or Spotify's plain cover.
+// A Canvas's last picture, standing in its place once Spotify has taken it away (the song changed), so the turntable, or the
+// next Canvas if it's quick, comes in as it fades (playerMode.svelte.ts). Without it there was an empty box, or Spotify's plain cover.
 
 /** as large as it's drawn, and no larger than this */
 const WIDEST = 900;
+/** how long it stands there whole, and how long it takes to go (nibify.css has the turntable come in at the same time) */
+const STANDS_MS = 250;
+const GIVES_WAY_MS = 450;
 
 /** what holds the video, right under the cover-or-Canvas area */
 const holderOf = (video: HTMLVideoElement, widget: Element): HTMLElement | null => {
@@ -12,7 +15,7 @@ const holderOf = (video: HTMLVideoElement, widget: Element): HTMLElement | null 
 };
 
 export interface LastPicture {
-  /** stands in the area, over whatever is there now */
+  /** stands in the area a moment, over whatever is there now, and gives way to it */
   put(widget: Element): void;
   /** fades off it, and is gone */
   leave(ms: number): void;
@@ -53,12 +56,14 @@ export function lastPicture(video: HTMLVideoElement, widget: Element): LastPictu
   el.append(copy ?? canvas);
   return {
     put(place) {
+      const first = !el.parentElement;
       if (el.parentElement !== place) place.append(el);
+      if (first) el.animate?.({ opacity: [1, 0] }, { duration: GIVES_WAY_MS, delay: STANDS_MS, easing: 'ease', fill: 'forwards' });
     },
     leave(ms) {
       const gone = () => el.remove();
       if (!el.isConnected || !el.animate) return gone();
-      el.animate({ opacity: [1, 0] }, { duration: ms, easing: 'ease', fill: 'forwards' }).finished.then(gone, gone);
+      el.animate({ opacity: [Number(getComputedStyle(el).opacity || 1), 0] }, { duration: ms, easing: 'ease', fill: 'forwards' }).finished.then(gone, gone);
     },
     get there() {
       return el.isConnected;

@@ -103,7 +103,7 @@ export function canvasPlaying(): boolean {
   return !!video && !video.error && !!(video.getAttribute('src') || video.querySelector('source[src]'));
 }
 
-/** A Canvas taken away: how long the panel keeps its size and the turntable waits, its last picture standing there meanwhile.
+/** A Canvas taken away: how long the panel keeps its size, the turntable showing there meanwhile as its last picture fades.
  *  Till the next song's shows, when it has one or it's on its way (`COMING_MS`, so nothing is stuck should it never); no
  *  time at all when it has none; long enough to see, when that isn't known (`UNKNOWN_MS`). With no picture to stand
  *  there: only for one on its way, and briefly. */
@@ -260,6 +260,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
       if (had && last?.there) {
         last.leave(calm() ? 0 : OFF_MS);
         last = null;
+        taken = '';
       }
       settle();
       // (whether this song has one: seen now, or clear by now)

@@ -1,12 +1,13 @@
 <!--
   The record in your hands: press the sleeve in full screen and it comes up from the deck, as large as the window lets it,
   and folds open. The front on the left; on the right the back, in the room's colours (the cover's own): what it's called and
-  who by, its songs side by side with the needle's place under the one that plays, and the small print at the foot. A press on a
-  song plays it. Esc, the front or the room round it puts it back.
+  who by, its songs side by side with the needle's place under the one that plays, and the small print at the foot. A song pressed
+  once is selected, twice it plays. Esc, the front or the room round it puts it back.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { along } from '../lib/along';
+  import { twice } from '../lib/twice';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { keepInside, stepInto } from '../lib/focus';
   import { clock, compact, lengthOf, outOn } from '../lib/format';
@@ -125,7 +126,7 @@
               {@const on = song.uri === track.uri}
               {@const feat = guests(song.artists)}
               <li>
-                <button type="button" aria-current={on ? 'true' : undefined} aria-label={on ? (now.paused ? `Go on with ${song.name}` : `Pause ${song.name}`) : `Play ${song.name}`} title={song.name} onclick={() => (on ? ontoggle() : onplay(song.uri))}>
+                <button type="button" aria-current={on ? 'true' : undefined} aria-label={on ? (now.paused ? `Go on with ${song.name}` : `Pause ${song.name}`) : `Play ${song.name}`} title="Play {song.name}" onclick={twice(() => (on ? ontoggle() : onplay(song.uri)))}>
                   <span class="n">{#if on}<Icon name={now.paused ? 'play' : 'pause'} size={13} />{:else}{song.n}{/if}</span>
                   <span class="name">{song.name}{#if feat}<small>{feat}</small>{/if}</span>
                   <span class="len">{clock(song.durationMs)}</span>
@@ -356,7 +357,12 @@
   li button:hover {
     background: var(--nib-glass);
   }
+  li button:focus {
+    background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
+    outline: none;
+  }
   li button:focus-visible {
+    outline: 2px solid var(--nib-brass);
     outline-offset: -2px;
   }
   li button[aria-current] {
@@ -368,6 +374,17 @@
     font-size: 0.86em;
     font-variant-numeric: tabular-nums;
     color: color-mix(in srgb, currentColor 72%, transparent);
+  }
+  li button:not([aria-current]):hover .n {
+    font-size: 0;
+  }
+  li button:not([aria-current]):hover .n::before {
+    content: '';
+    display: inline-block;
+    width: calc(0.62 * var(--row));
+    height: calc(0.74 * var(--row));
+    background: var(--nib-ink);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
   }
   .n :global(svg) {
     display: block;

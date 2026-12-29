@@ -35,8 +35,11 @@ const clipOf = (v: HTMLVideoElement): string => {
   return named.get(v.srcObject)!;
 };
 
-export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) => void): Mirror {
+/** `spill`: a second, tiny one, drawn from the first: stretched wide it's the picture's colours alone, as light on a wall. */
+export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) => void, spill?: HTMLCanvasElement): Mirror {
   const g = node.getContext('2d');
+  const light = spill?.getContext('2d');
+  if (light) light.imageSmoothingQuality = 'high';
   let track: Track | null = null;
   let since = 0;
   let before = '';
@@ -93,6 +96,7 @@ export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) =
     if (node.width !== w || node.height !== h) Object.assign(node, { width: w, height: h });
     try {
       g.drawImage(video, 0, 0, w, h);
+      light?.drawImage(node, 0, 0, spill!.width, spill!.height);
     } catch {
       return show(false);
     }

@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
   import { clock, short } from '../lib/format';
+  import { twice } from '../lib/twice';
   import { queueUp } from '../lib/queueUp';
   import { tryTo } from '../lib/say';
   import { spotifyMenu } from '../lib/menu';
@@ -81,7 +82,7 @@
             {#each popular.slice(0, more ? 10 : FEW) as s, i (s.uri)}
               <!-- svelte-ignore a11y_no_noninteractive_element_interactions (dragged, and Spotify's menu, as any song) -->
               <li class="song" class:on={song?.uri === s.uri} draggable="true" ondragstart={(e) => spotify.dragLibraryItem(e, s.uri, s.name)} oncontextmenu={(e) => spotifyMenu(s.uri, e)}>
-                <button class="go" type="button" onclick={() => playSong(s)} title="Play {s.name}">
+                <button class="go" type="button" onclick={twice(() => playSong(s))} title="Play {s.name}">
                   <span class="n">{i + 1}<Icon name="play" size={14} /></span>
                   <Cover src={s.coverUrl} title={s.name} class="small" />
                   <span class="t">{s.name}</span>
@@ -248,6 +249,10 @@
   }
   .n :global(svg) {
     display: none;
+  }
+  .song:focus-within {
+    background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
+    border-radius: 10px;
   }
   .song:hover .n {
     font-size: 0;

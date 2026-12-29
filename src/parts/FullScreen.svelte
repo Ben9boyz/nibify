@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import { afterLayout } from '../lib/afterLayout';
+  import { twice } from '../lib/twice';
   import { fade } from 'svelte/transition';
   import { onDestroy, onMount, tick } from 'svelte';
   import { byDisc } from '../lib/byDisc';
@@ -183,8 +184,6 @@
   $effect(() => {
     if (!track) holding = false;
   });
-  /** the song's Canvas plays behind it all: nothing moves for it, a shade comes up behind the song's name */
-  let film = $state(false);
   /** Tab was used: the focus is where you put it, so Space presses that button, as anywhere */
   let tabbing = false;
   const WIND_MS = 5000;
@@ -251,13 +250,13 @@
 
 <!-- (the room itself is what a click closes; every part of it has its own keys, and Esc closes from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="full" class:film class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
+<div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
     wake();
   }} onpointerleave={() => (pointer = null)}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
   {#key glow}{#if glow}<div class="glow" transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
-  {#if settings.fullCanvas === 'room'}<FullCanvas {track} paused={now.paused} on="room" bind:shows={film} />{/if}
+  {#if settings.fullCanvas === 'room'}<FullCanvas {track} paused={now.paused} on="room" />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -365,7 +364,7 @@
         {#each rows as { key, track: t, no, disc, now: on, past, go } (key)}
           <li class:past>
             {#if disc}<span class="disc">Disc {disc}</span>{/if}
-            <button type="button" aria-current={on ? 'true' : undefined} onclick={go} title={on && no === undefined ? undefined : `Play ${t.name}`}>
+            <button type="button" aria-current={on ? 'true' : undefined} onclick={twice(go)} title={on && no === undefined ? undefined : `Play ${t.name}`}>
               {#if no !== undefined}<span class="no">{no}</span>{:else}<Cover src={t.coverUrl} title={t.name} class="pic" />{/if}
               <span class="name">{t.name}{#if no === undefined}<small>{t.artists.map((a) => a.name).join(', ')}</small>{/if}</span><span class="len">{t.durationMs ? clock(t.durationMs) : ''}</span>
             </button>
@@ -564,24 +563,6 @@
     .idle .above {
       justify-content: center;
     }
-  }
-  /* (the room's shade behind the song, as soft: its name may lie over a bright picture) */
-  .np {
-    position: relative;
-    isolation: isolate;
-  }
-  .np::before {
-    content: '';
-    position: absolute;
-    inset: 4% -24% -8% -30%;
-    z-index: -1;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--nib-room) 34%, transparent) 40%, color-mix(in srgb, var(--nib-room) 20%, transparent) 64%, transparent);
-    opacity: 0;
-    transition: opacity 0.9s;
-    pointer-events: none;
-  }
-  .film .np::before {
-    opacity: 1;
   }
   .head {
     --title: clamp(32px, 3.6cqi, calc(58 * var(--px)));
@@ -1043,7 +1024,24 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
   }
+  .tracks button:focus {
+    background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
+    outline: none;
+  }
+  .tracks button:hover .no {
+    font-size: 0;
+  }
+  .tracks button:hover .no::before {
+    content: '';
+    display: inline-block;
+    width: calc(11 * var(--px));
+    height: calc(13 * var(--px));
+    vertical-align: middle;
+    background: var(--nib-ink);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
   .tracks button:focus-visible {
+    outline: 2px solid var(--nib-brass);
     outline-offset: -2px;
   }
   /* the one playing, on a piece of the controls' glass; those before it have had their turn */

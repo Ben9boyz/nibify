@@ -1910,7 +1910,18 @@ body.nibify.nib-modified [data-nib-np='widget'][data-nib-shows~='wait'] > :not(.
   opacity: 0;
   transition-duration: 0.12s;
 }
+/* (one on its way: the turntable meanwhile, never an empty place. What's under it stays where it is till it's known
+   whether one comes; one that's there at once comes before the turntable is seen) */
+body.nibify.nib-modified [data-nib-shows~='wait'] > .nib-np-deck-host {
+  display: block;
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.45s ease 0.25s,
+    scale 0.52s cubic-bezier(0.22, 0.8, 0.24, 1) 0.25s;
+}
 @starting-style {
+  body.nibify.nib-modified [data-nib-shows~='wait'] > .nib-np-deck-host,
   body.nibify.nib-modified :not([data-nib-shows~='video']) > .nib-np-deck-host {
     opacity: 0;
     scale: 0.95;

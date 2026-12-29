@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
   import { toFront } from '../lib/queueUp';
+  import { twice } from '../lib/twice';
   import { offer } from '../lib/undo';
   import type { QueueEntry, SpotifyAdapter } from '../spotify/adapter';
   import type { LiveQueue } from '../lib/queue.svelte';
@@ -123,9 +124,9 @@
   }
 </script>
 
-<!-- a song from Next from: click plays it now -->
+<!-- a song from Next from: pressed twice it plays now -->
 {#snippet song(e: QueueEntry)}
-  <button class="song" onclick={() => jump(e)} aria-label="{e.track.name}, {artistOf(e)}" title="Play it now">
+  <button class="song" onclick={twice(() => jump(e))} aria-label="{e.track.name}, {artistOf(e)}" title="Play it now">
     <Cover src={e.track.coverUrl} title={e.track.name} class="pic" />
     <span class="t"><b class="name">{e.track.name}</b><small class="by">{artistOf(e)}</small></span>
   </button>
@@ -181,7 +182,7 @@
             }}
           >
             <span class="grip" aria-hidden="true" title="Drag to move" onpointerdown={() => (gripped = e.uid)} onpointerup={() => (gripped = null)}>⋮⋮</span>
-            <button class="song" onclick={() => jump(e)} onkeydown={(ev) => onrowkey(ev, e, i)} aria-label="{e.track.name}, {artistOf(e)}" aria-describedby="nib-queue-keys" title="Play it now">
+            <button class="song" onclick={twice(() => jump(e))} onkeydown={(ev) => onrowkey(ev, e, i)} aria-label="{e.track.name}, {artistOf(e)}" aria-describedby="nib-queue-keys" title="Play it now">
               <Cover src={e.track.coverUrl} title={e.track.name} class="pic" />
               <span class="t"><b class="name">{e.track.name}</b><small class="by">{artistOf(e)}</small></span>
             </button>
@@ -350,6 +351,11 @@
     color: var(--nib-ink);
     text-align: left;
     cursor: pointer;
+  }
+  .song:focus:not(:focus-visible) {
+    border-radius: 6px;
+    outline: 4px solid color-mix(in srgb, var(--nib-brass) 24%, transparent);
+    background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
   }
   .song:focus-visible {
     outline: 2px solid var(--nib-brass);
