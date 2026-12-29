@@ -573,9 +573,9 @@
   .np::before {
     content: '';
     position: absolute;
-    inset: 22% -22% -14% -26%;
+    inset: 4% -24% -8% -30%;
     z-index: -1;
-    background: radial-gradient(closest-side, color-mix(in srgb, var(--nib-room) 78%, transparent) 30%, color-mix(in srgb, var(--nib-room) 42%, transparent) 64%, transparent);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--nib-room) 34%, transparent) 40%, color-mix(in srgb, var(--nib-room) 20%, transparent) 64%, transparent);
     opacity: 0;
     transition: opacity 0.9s;
     pointer-events: none;

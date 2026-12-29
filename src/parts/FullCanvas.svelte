@@ -48,8 +48,8 @@
      the song and its buttons are). */
   .room {
     inset: 0 auto 0 0;
-    width: 74%;
-    --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 8%, transparent) 4%, color-mix(in srgb, var(--nib-ink) 30%, transparent) 10%, color-mix(in srgb, var(--nib-ink) 65%, transparent) 18%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 26%, var(--nib-ink) 32%, var(--nib-ink) 48%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 56%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 67%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 80%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 91%, transparent 100%);
+    width: 78%;
+    --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 8%, transparent) 4%, color-mix(in srgb, var(--nib-ink) 30%, transparent) 9%, color-mix(in srgb, var(--nib-ink) 65%, transparent) 16%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 23%, var(--nib-ink) 28%, var(--nib-ink) 60%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 67%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 76%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 86%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 94%, transparent 100%);
     --down: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 14%, transparent) 4%, color-mix(in srgb, var(--nib-ink) 50%, transparent) 12%, color-mix(in srgb, var(--nib-ink) 86%, transparent) 21%, var(--nib-ink) 28%, var(--nib-ink) 46%, color-mix(in srgb, var(--nib-ink) 90%, transparent) 54%, color-mix(in srgb, var(--nib-ink) 64%, transparent) 65%, color-mix(in srgb, var(--nib-ink) 34%, transparent) 77%, color-mix(in srgb, var(--nib-ink) 12%, transparent) 88%, transparent 100%);
     -webkit-mask-image: var(--across), var(--down);
     mask-image: var(--across), var(--down);
@@ -59,6 +59,21 @@
   .room canvas {
     /* (tall pictures, cut to a wide window: what they're of is mostly a little above the middle) */
     object-position: 50% 38%;
+  }
+  /* Behind the words the picture is as clear as round the record, its colours kept, only its light turned down enough for
+     them to be read on a white one (in a light room its dark turned up). */
+  .room::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* fixed colour: how much of the picture's own light is let through; no colour of the room's */
+    background: linear-gradient(90deg, #fff 26%, #d4d4d4 36%, #969696 48%, #828282 58%);
+    mix-blend-mode: multiply;
+  }
+  :global(:root[data-ground='light']) .room::after {
+    /* fixed colour: as above */
+    background: linear-gradient(90deg, #000 26%, #2b2b2b 36%, #696969 48%, #7d7d7d 58%);
+    mix-blend-mode: screen;
   }
   /* fixed colour: the light along the cover's spine and edge, as on the picture under it */
   .cover {

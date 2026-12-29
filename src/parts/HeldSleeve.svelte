@@ -33,8 +33,8 @@
     now: NowPlaying;
     /** the sleeve on the deck, which it comes from and goes back to */
     from: () => Element | null | undefined;
-    /** a song pressed; without one, from the start */
-    onplay: (uri?: string) => void;
+    /** a song pressed */
+    onplay: (uri: string) => void;
     ontoggle: () => void;
     onback: () => void;
   } = $props();
@@ -116,7 +116,6 @@
           <h2 title={track.album.name}>{track.album.name}</h2>
           <p class="by" title={by}>{by}</p>
         </div>
-        <button class="play" type="button" onclick={() => onplay()} title="Play the record from the start"><Icon name="play" size={16} /><span>Play</span></button>
       </header>
       <div class="songs" class:two style:--size={size.toFixed(2)} bind:this={list}>
         {#each discs as disc (disc.number)}
@@ -303,29 +302,6 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .play {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    height: max(34px, calc(5.2 * var(--u)));
-    padding: 0 max(14px, calc(2.3 * var(--u))) 0 max(11px, calc(1.8 * var(--u)));
-    border: 0;
-    border-radius: 99px;
-    background: var(--nib-knob);
-    color: var(--nib-on-knob);
-    box-shadow: 0 0 0 1px var(--nib-knob-rim);
-    font-weight: 600;
-    font-size: max(13px, calc(1.9 * var(--u)));
-    transition: transform 0.2s;
-  }
-  .play :global(svg) {
-    width: 1.1em;
-    height: 1.1em;
-  }
-  .play:hover {
-    transform: scale(1.04);
   }
   .songs {
     flex: 1;
