@@ -728,6 +728,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       return true;
     },
     dragLibraryItem(e, uri, name) {
+      const uris = [uri].flat();
       // Spotify's own drag (Spicetify.ReactHook.DragHandler), which its queue, pages and folders take; it is a React
       // hook, so it is asked for once, inside a component, and kept. Not every Spotify and Spicetify have it: whatever
       // goes wrong with it, the drag is filled below (given up on here, a cover was dragged with nothing in it)
@@ -750,15 +751,15 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             ReactDOM.flushSync(() => root.render(React.createElement(Keep)));
           } else ReactDOM.render(React.createElement(Keep), host);
         }
-        dragHandler?.(e, [uri], name);
+        dragHandler?.(e, uris, name);
       } catch {
         // (filled below)
       }
       // (what it left out: the song as the 2D view's playlists read it, and its link as Spotify's own drags have it)
       const dt = e.dataTransfer;
       if (!dt) return;
-      const link = `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`;
-      if (/^spotify:(track|episode):/.test(uri) && !dt.getData('text/x-spotify-tracks')) dt.setData('text/x-spotify-tracks', uri);
+      const link = uris.map((u) => `https://open.spotify.com/${u.split(':').slice(-2).join('/')}`).join('\n');
+      if (uris.every((u) => /^spotify:(track|episode):/.test(u)) && !dt.getData('text/x-spotify-tracks')) dt.setData('text/x-spotify-tracks', uris.join('\n'));
       if (!dt.getData('text/uri-list')) dt.setData('text/uri-list', link);
       if (!dt.getData('text/plain')) dt.setData('text/plain', link);
     },

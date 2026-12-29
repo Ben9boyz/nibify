@@ -539,6 +539,12 @@ describe('playlists and discographies', () => {
         createSpicetifyAdapter().dragLibraryItem(e, uri, 'It');
         expect([held['text/uri-list'], held['text/plain'], held['text/x-spotify-tracks'] ?? '']).toEqual([link, link, song]);
       }
+      // (several songs picked: each on a line of its own)
+      const held: Record<string, string> = {};
+      const e = { dataTransfer: { getData: (t: string) => held[t] ?? '', setData: (t: string, v: string) => void (held[t] = v) } } as unknown as DragEvent;
+      createSpicetifyAdapter().dragLibraryItem(e, ['spotify:track:a', 'spotify:track:b'], '2 songs');
+      expect(held['text/x-spotify-tracks']).toBe('spotify:track:a\nspotify:track:b');
+      expect(held['text/uri-list']).toBe('https://open.spotify.com/track/a\nhttps://open.spotify.com/track/b');
     }
   });
 });

@@ -327,8 +327,9 @@ export function createFakeSpotify(
       return true;
     },
     dragLibraryItem(e, uri) {
-      if (/:(track|episode):/.test(uri)) e.dataTransfer?.setData?.('text/x-spotify-tracks', uri);
-      e.dataTransfer?.setData?.('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+      const uris = [uri].flat();
+      if (uris.every((u) => /:(track|episode):/.test(u))) e.dataTransfer?.setData?.('text/x-spotify-tracks', uris.join('\n'));
+      e.dataTransfer?.setData?.('text/uri-list', uris.map((u) => `https://open.spotify.com/${u.split(':').slice(-2).join('/')}`).join('\n'));
     },
     async moveToFolder(uri, folderUri) {
       if (!library) throw new Error('no library');

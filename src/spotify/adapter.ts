@@ -188,8 +188,8 @@ export interface SpotifyAdapter {
    *  own pages and menus on this computer. */
   onPlaylistChange(cb: (uri: string) => void): Unsubscribe;
   /** Fills a drag of nibify's (a song, an album, a playlist, a folder) as Spotify fills its own, so Spotify's queue, pages
-   *  and folders take it, and the 2D view's playlists. */
-  dragLibraryItem(e: DragEvent, uri: string, name: string): void;
+   *  and folders take it, and the 2D view's playlists. Several songs at once: all of their addresses, in order. */
+  dragLibraryItem(e: DragEvent, uri: string | readonly string[], name: string): void;
   /** Moves a playlist or folder into a folder of the library, at its top (#20). Rejects when Spotify refuses. */
   moveToFolder(uri: string, folderUri: string): Promise<void>;
   /** Takes down where these playlists or folders are in the library, before they're moved. What it comes to puts them

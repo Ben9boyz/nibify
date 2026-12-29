@@ -457,6 +457,19 @@ body.nibify .acc-page .nib-hold.is-held::after,
   height: 3px;
 }
 /* songs or a cover dragged: the player takes them into the queue (src/lib/queueDrop.ts) */
+/* what's under the pointer as several songs are dragged (parts/AlbumDrop.svelte): how many. Drawn by the browser from
+   here, out of sight */
+.nib-many {
+  position: fixed;
+  top: -200px;
+  left: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--nib-brass);
+  color: var(--nib-on-brass);
+  font: 700 14px/1.2 'Manrope', sans-serif;
+  white-space: nowrap;
+}
 .nib-to-queue {
   position: fixed;
   z-index: 9000;

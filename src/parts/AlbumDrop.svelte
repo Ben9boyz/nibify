@@ -12,7 +12,7 @@
   import { patiently, type Patient } from '../lib/patient';
   import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
-  import { onDestroy, tick } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import Cover from './Cover.svelte';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
@@ -254,8 +254,9 @@
   let queued = $state<string | null>(null);
   let queuedTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(queuedTimer));
-  function enqueue(e: MouseEvent, song: { uri: string; name: string }): void {
+  function enqueue(e: MouseEvent, song: AlbumSong): void {
     e.stopPropagation();
+    if (picked.size > 1 && picked.has(song)) return queuePicked();
     void tryTo('add it to the queue', queueUp(spotify, [song.uri], `${short(song.name)} added to the queue`), () => {
       queued = song.uri;
       clearTimeout(queuedTimer);
@@ -299,8 +300,11 @@
   const hrefOf = (uri: string) => discographyOf(uri) ?? pageOf(uri);
   function go(e: MouseEvent, uri: string): void {
     e.preventDefault();
+    // (⌘ or Shift on a name in a row picks the song)
+    if (picks(e) && (e.currentTarget as Element).closest('.song')) return;
     e.stopPropagation();
     if (!hrefOf(uri)) return;
+    unpick();
     const artist = discographyOf(uri);
     if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
     // (it just opens: names don't fly)
@@ -309,6 +313,56 @@
   }
   // dragged out: a song onto a playlist, the queue or a page; the record (by its sleeve) up to the pins, or a folder
   const drag = (uri: string, name: string) => (e: DragEvent) => spotify.dragLibraryItem(e, uri, name);
+  // ── several songs at once: ⌘ (Ctrl) picks one more, Shift all as far as there; dragged or queued together, in the
+  // record's order ──
+  let picked = $state.raw<ReadonlySet<AlbumSong>>(new Set());
+  let anchor: AlbumSong | null = null;
+  const picks = (e: MouseEvent | KeyboardEvent) => e.metaKey || e.ctrlKey || e.shiftKey;
+  /** as they're listed */
+  const inOrder = $derived(isList ? listed : order);
+  const unpick = () => {
+    anchor = null;
+    if (picked.size) picked = new Set();
+  };
+  // (the record read anew, or another: they aren't its songs any more)
+  $effect(() => {
+    void album;
+    untrack(unpick);
+  });
+  function pick(e: MouseEvent | KeyboardEvent, song: AlbumSong): void {
+    const now = new Set(picked);
+    const from = e.shiftKey && anchor ? inOrder.indexOf(anchor) : -1;
+    const to = inOrder.indexOf(song);
+    if (from >= 0) for (const s of inOrder.slice(Math.min(from, to), Math.max(from, to) + 1)) now.add(s);
+    else {
+      if (!now.delete(song)) now.add(song);
+      anchor = song;
+    }
+    picked = now;
+  }
+  const press = (e: MouseEvent, song: AlbumSong) => {
+    if (picks(e)) return pick(e, song);
+    unpick();
+    play(song);
+  };
+  const pickedSongs = () => order.filter((s) => picked.has(s));
+  function queuePicked(first = false): void {
+    const uris = pickedSongs().map((s) => s.uri);
+    const many = uris.length === 1 ? 'The song' : `${uris.length} songs`;
+    void tryTo('add them to the queue', queueUp(spotify, uris, `${many} added to the queue`, first ? (uris.length === 1 ? 'Plays next' : `${uris.length} songs play next`) : undefined), unpick);
+  }
+  /** a row dragged: with the others, when it's one of those picked */
+  const dragSong = (song: AlbumSong) => (e: DragEvent) => {
+    if (picked.size < 2 || !picked.has(song)) return spotify.dragLibraryItem(e, song.uri, song.name);
+    const songs = pickedSongs();
+    const many = `${songs.length} songs`;
+    spotify.dragLibraryItem(e, songs.map((s) => s.uri), many);
+    // (under the pointer: how many, not the one row)
+    const tag = Object.assign(document.createElement('div'), { className: 'nib-many', textContent: many });
+    document.body.appendChild(tag);
+    e.dataTransfer?.setDragImage?.(tag, -12, -8);
+    setTimeout(() => tag.remove());
+  };
   const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
   function rowKey(e: KeyboardEvent, song: AlbumSong): void {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -323,12 +377,20 @@
     }
     if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
+    if (picks(e)) return pick(e, song);
+    unpick();
     play(song);
   }
   let rows = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
   /** Ctrl+F (⌘F) finds a song in the playlist that's open, as on Spotify's own pages */
   function findHere(e: KeyboardEvent): void {
+    // (Esc lets go of the picked songs first; the record closes with the next)
+    if (e.key === 'Escape' && picked.size && !document.querySelector('[aria-modal="true"], #nibify-settings-panel')) {
+      e.preventDefault();
+      e.stopPropagation();
+      return unpick();
+    }
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     // (not one under another sheet, on a view behind another page, or under full screen or Settings)
     if (!field || field.closest('[inert], .sheet.under') || field.checkVisibility?.() === false || document.querySelector('[aria-modal="true"], #nibify-settings-panel')) return;
@@ -387,7 +449,7 @@
     <button class="col" class:on={sort?.by === by} type="button" onclick={() => sortBy(by)} aria-label={text || 'Duration'} title="Sort by {called}">{#if text}{text}{:else}<Icon name="clock" size={15} />{/if}{#if sort?.by === by}<i class="way" class:down={runs(sort) === 'descending'}></i>{/if}</button>
   </span>
 {/snippet}
-{#snippet adder(song: { uri: string; name: string })}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
+{#snippet adder(song: AlbumSong)}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
@@ -456,7 +518,7 @@
             {#each listed.slice(from, from + span) as song, k (from + k)}
               {@const i = from + k}
               <li class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
-                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song)} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
                     {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
@@ -479,7 +541,7 @@
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
-                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song)} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
@@ -488,6 +550,14 @@
               {/each}
             </ol>
           {/each}
+        </div>
+      {/if}
+      {#if picked.size}
+        <div class="picked" role="toolbar" aria-label="The songs you picked">
+          <span role="status">{picked.size === 1 ? '1 song' : `${picked.size} songs`}</span>
+          <button type="button" onclick={() => queuePicked(true)}>Play next</button>
+          <button type="button" onclick={() => queuePicked()}>Add to queue</button>
+          <button class="off" type="button" onclick={unpick} aria-label="Let go of them" title="Let go of them (Esc)"><Icon name="x" size={14} /></button>
         </div>
       {/if}
     {:else if failed}
@@ -871,6 +941,63 @@
   }
   .song:hover {
     background: var(--nib-glass);
+  }
+  /* picked (⌘ or Shift): to be dragged or queued together */
+  .songs .song[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
+  }
+  .picked {
+    position: absolute;
+    z-index: 3;
+    /* (across its lower edge, so it lies on no song) */
+    bottom: -20px;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px 5px 18px;
+    border-radius: 999px;
+    background: var(--nib-raised);
+    box-shadow:
+      0 0 0 1px var(--nib-line),
+      0 10px 28px -8px color-mix(in srgb, var(--nib-shade) 55%, transparent);
+    color: var(--nib-ink);
+    font: 600 13px 'Manrope', sans-serif;
+    white-space: nowrap;
+    animation: picked 0.16s ease-out;
+  }
+  .sleeve .picked {
+    bottom: 18px;
+  }
+  .picked span {
+    margin-right: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .picked button {
+    min-height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .picked button:hover {
+    background: var(--nib-glass2);
+  }
+  .picked .off {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    padding: 0;
+    color: var(--nib-muted);
+  }
+  @keyframes picked {
+    from {
+      opacity: 0;
+    }
   }
   .song[aria-current='true'] {
     background: color-mix(in srgb, var(--nib-brass) 12%, transparent);
