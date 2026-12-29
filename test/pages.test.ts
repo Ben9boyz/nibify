@@ -1,7 +1,7 @@
 // The 2D view's own lists read page by page (nibAllPages in the vendored accueil/index.js), and a song that's in a
-// playlist twice.
+// playlist twice; and a playlist opened again.
 import { readFileSync } from 'node:fs';
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -60,4 +60,27 @@ it('a song twice in a playlist plays from the one pressed', async () => {
   expect(played).toHaveBeenLastCalledWith(LIST, a.uri, 1);
   await fireEvent.click(rows[0]!);
   expect(played).toHaveBeenLastCalledWith(LIST, a.uri);
+});
+
+it('a playlist opened again shows its songs at once, then what came since, glowing', async () => {
+  const LIST = 'spotify:playlist:again';
+  const [a, b] = [fakeTrack('Old', 'spotify:album:x'), fakeTrack('Fresh', 'spotify:album:x')];
+  const spotify = createFakeSpotify({ catalog: [a, b], playlists: [{ uri: LIST, name: 'Again', songs: [a] }] } as any);
+  const first = render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  await screen.findByTitle('Play from Old');
+  first.unmount();
+  await spotify.addToPlaylist(LIST, [b.uri]);
+  const later = Date.now() + 60_000;
+  vi.spyOn(Date, 'now').mockReturnValue(later);
+  const real = spotify.playlist.bind(spotify);
+  const read = vi.spyOn(spotify, 'playlist').mockImplementation(async (uri) => (await new Promise((r) => setTimeout(r, 300)), real(uri)));
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  await new Promise((r) => setTimeout(r, 30));
+  expect(screen.getByTitle('Play from Old')).toBeTruthy();
+  expect(read).not.toHaveBeenCalled(); // (not while it opens)
+  const fresh = await waitFor(() => screen.getByTitle('Play from Fresh'), { timeout: 2500 });
+  expect(fresh.classList.contains('new')).toBe(true);
+  expect(screen.getByTitle('Play from Old').classList.contains('new')).toBe(false);
+  expect(read).toHaveBeenCalledTimes(1);
+  vi.restoreAllMocks();
 });

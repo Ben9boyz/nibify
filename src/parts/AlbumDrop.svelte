@@ -19,7 +19,7 @@
   import { addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
-  import { forgetRecord, readRecord } from '../lib/records';
+  import { forgetRecord, lastRead, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
   import { goOn, leftOff } from '../lib/leftOff';
   import { tryTo } from '../lib/say';
@@ -88,7 +88,13 @@
   const opened = performance.now();
   $effect(() => {
     const wanted = uri;
-    reading = patiently((fresh) => (fresh && forgetRecord(spotify, wanted), readRecord(spotify, wanted)), {
+    // (a playlist opened before is there at once, as it was; it's read again once it has opened, below)
+    const last = lastRead(spotify, wanted);
+    reading = patiently((fresh) => {
+      if (last && !fresh) return Promise.resolve(last);
+      if (fresh) forgetRecord(spotify, wanted);
+      return readRecord(spotify, wanted);
+    }, {
       got: (a) => {
         onfill?.();
         failed = false;
@@ -112,13 +118,14 @@
     // (several at once, songs added one after another: an older answer that comes last isn't taken)
     let asked = 0;
     let taken = 0;
-    const reread = async () => {
+    const reread = async (fresh = true) => {
       const n = ++asked;
-      forgetRecord(spotify, mine);
+      if (fresh) forgetRecord(spotify, mine);
       const now = await readRecord(spotify, mine).catch(() => null);
       const was = album;
       if (gone || !now || !was || n < taken) return;
       taken = n;
+      if (now === was) return;
       const id = (a: Album) => a.name + a.coverUrl + a.songs.map((s) => s.uri).join();
       if (id(now) === id(was)) return;
       const had = new Set(was.songs.map((s) => s.uri));
@@ -130,8 +137,11 @@
     const stop = spotify.onPlaylistChange((u) => u === mine && void reread());
     const back = () => void reread();
     window.addEventListener('focus', back);
+    // (shown as it was when it was last open: what has come since glows. Read a moment ago, it isn't again)
+    const behind = lastRead(spotify, mine) ? setTimeout(() => void reread(false), SETTLED_MS) : undefined;
     return () => {
       gone = true;
+      clearTimeout(behind);
       clearTimeout(calm);
       stop();
       window.removeEventListener('focus', back);
