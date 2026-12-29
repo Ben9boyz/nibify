@@ -8,7 +8,9 @@
 //    the clock) or a colour of your own, as Tune the room says; the accent too. Between songs the last room holds for a
 //    moment, so it never flashes
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
+import { untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
+import { lookFor } from './pictures';
 import { timed } from './lag';
 import { groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
@@ -153,7 +155,9 @@ export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
 type Own = NonNullable<Awaited<ReturnType<typeof ownRoom>>>;
 /** records' own rooms, read ahead (as a record is taken out) so its page has them the moment it shows */
 type Read = 'reading' | 'unreadable' | 'no blur' | 'blur';
-const pageRooms = new Map<string, { room: Own | null; image: string; read: Read; ready: Promise<Own | null> }>();
+const pageRooms = new Map<string, { room: Own | null; image: string; read: Read; at: number; ready: Promise<Own | null> }>();
+/** how long a cover that couldn't be read is left alone */
+const UNREAD_MS = 10_000;
 const pageKey = (uri: string) => {
   const s = roomSettings;
   return [uri, s.scheme, coverGlowNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
@@ -164,11 +168,11 @@ const pageKey = (uri: string) => {
 export function warmPage(uri: string, image: string): Promise<Own | null> {
   const key = pageKey(uri);
   const known = pageRooms.get(key);
-  // (read again only for another picture: a cover that couldn't be read isn't tried over and over, but the page's
+  // (read again only for another picture: a cover that couldn't be read isn't tried over and over, only once in a while, but the page's
   // own picture, once it has loaded, is)
-  if (known && (known.room || known.image === image)) return known.ready;
+  if (known && (known.room || (known.image === image && Date.now() - known.at < UNREAD_MS))) return known.ready;
   pageRooms.delete(key);
-  const entry: { room: Own | null; image: string; read: Read; ready: Promise<Own | null> } = { room: null, image, read: 'reading', ready: Promise.resolve(null) };
+  const entry: { room: Own | null; image: string; read: Read; at: number; ready: Promise<Own | null> } = { room: null, image, read: 'reading', at: Date.now(), ready: Promise.resolve(null) };
   // (what the picture came to, for the page report: a host that doesn't allow reading it gives nothing)
   const tracked = (url: string) =>
     coverColours(url).then((look) => {
@@ -329,16 +333,16 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         }, HOLD_MS);
         return () => clearTimeout(later);
       }
-      let current = true;
-      void read(url).then((l) => {
-        // (another song of the same record: nothing to fade)
-        if (current && (l?.blur ?? null) !== (look?.blur ?? null)) fadeFrom();
-        if (current) look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null };
-        if (current) seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
-      });
-      return () => {
-        current = false;
-      };
+      return lookFor(
+        url,
+        (l) => {
+          // (another song of the same record: nothing to fade)
+          if ((l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) fadeFrom();
+          look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null };
+          seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
+        },
+        read,
+      );
     });
     const tone = $derived(chosenTone(look?.tone ?? null, roomSettings));
     $effect(() => {

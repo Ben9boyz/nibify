@@ -149,6 +149,7 @@ describe('pages and the room, in Lite mode', () => {
       const settle = async () => {
         await Promise.resolve();
         await Promise.resolve();
+        await Promise.resolve();
         flushSync();
       };
       setCoverGlow(true);

@@ -23,7 +23,7 @@
   import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Cover from './Cover.svelte';
-  import { coverColours } from '../lib/coverColours';
+  import { lookFor } from '../lib/pictures';
   import Icon from './Icon.svelte';
   import Deck from './Deck.svelte';
   import Words from './Words.svelte';
@@ -174,11 +174,7 @@
   $effect(() => {
     const url = track?.coverUrl;
     if (!url) return void (glow = null);
-    let current = true;
-    void coverColours(url).then((look) => current && (glow = look?.blur ?? null));
-    return () => {
-      current = false;
-    };
+    return lookFor(url, (look) => (glow = look?.blur ?? null));
   });
 </script>
 

@@ -10,7 +10,7 @@
   // `own` is nibify's own (the logo's): black with a brass label.
   import Cover from './Cover.svelte'
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
-  import { coverPalette } from '../lib/coverColours'
+  import { lookFor } from '../lib/pictures'
   import { pictureOf } from '../lib/imageUrl'
   import type { DiscSize } from '../lib/discs'
   import { isDrawn, pressingPicture, wearPicture } from '../lib/pressing'
@@ -55,13 +55,9 @@
   $effect(() => {
     const url = palette || blank || own ? null : (thumb ?? image)
     if (!url) return
-    let current = true
-    void coverPalette(url).then((pal) => {
-      if (current && pal) read = { url, pal }
+    return lookFor(url, (look) => {
+      if (look?.palette) read = { url, pal: look.palette }
     })
-    return () => {
-      current = false
-    }
   })
   // (another size of the same cover: the same colours, there already)
   const ours = $derived.by(() => {

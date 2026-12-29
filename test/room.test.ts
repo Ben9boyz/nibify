@@ -16,6 +16,7 @@ const token = (k: string) => root.style.getPropertyValue(k);
 const settle = async () => {
   await Promise.resolve();
   await Promise.resolve();
+  await Promise.resolve();
   flushSync();
 };
 

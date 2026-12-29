@@ -18,6 +18,7 @@ import { startWholeReport } from './lib/devreport';
 import { startLagReport } from './lib/lag';
 import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
+import { startPictures } from './lib/pictures';
 import { startSets } from './lib/sets';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
 import { startSleep } from './lib/sleep.svelte';
@@ -71,6 +72,7 @@ whenReady(() => {
   // what nibify.css once asked with :has(…), marked on the elements instead (marks.ts)
   part('Spotify’s own names', () => startSets());
   part('marks', () => startMarks());
+  part('pictures', () => startPictures());
   part('undo', () => startUndo(spotify));
   // Lite mode, for slow computers (#16): no blur outside full screen
   part('Lite mode', () => startLite());
