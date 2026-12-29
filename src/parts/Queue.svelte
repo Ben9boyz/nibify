@@ -321,7 +321,7 @@
     align-items: center;
     gap: 6px;
     padding: 5px 6px;
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 8px);
     user-select: none;
   }
   .qr:hover,

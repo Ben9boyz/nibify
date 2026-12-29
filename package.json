@@ -34,6 +34,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource-variable/caveat": "^6.0.1",
     "@fontsource/italiana": "^6.0.0",
     "@fontsource/limelight": "^6.0.0"
   }

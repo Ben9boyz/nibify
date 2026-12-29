@@ -1,7 +1,7 @@
 /* What each theme (src/lib/themes.ts), and Spotify's look, makes of nibify's parts: its lettering, what its buttons and panels are cut from, the
    line a song runs along, and how covers are framed. Each theme says it in the tokens below (--sk-…); the rules that lay them
    on come first, once for all. Without a theme none of this is there. Colours come from the room's tokens; what a thing is
-   made of (wood, film) has its own, each marked as fixed. */
+   made of (wood, film) has its own, each marked as fixed. What's behind them (src/lib/scenes.ts) is only light: a theme is here. */
 
 /* ── laid on ── */
 /* (its scene has the album's light in it already: the room's two glows over that were a smear) */
@@ -92,6 +92,51 @@
   box-shadow: var(--sk-frame);
 }
 
+/* what a cover stands on, hangs in or is stuck to: a piece behind it, as wide as its place, so that a row's join into one
+   (--sk-back, from --sk-over above the cover down to --sk-under below it). --nib-in: how far in the cover lies */
+:root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile {
+  --nib-in: var(--sk-mat, 0px);
+  padding: var(--sk-mat, 0);
+}
+:root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card {
+  --nib-in: 10px;
+}
+:root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)::after {
+  content: var(--sk-back-on, none);
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--sk-back);
+}
+:root[data-nib-scene]:not(.nib-names-over) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-name, .acc-tile-name) {
+  font: var(--sk-name, 600 13px/1.3 'Manrope'), sans-serif;
+  letter-spacing: var(--sk-name-track, 0);
+}
+:root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[data-nib-far]::before {
+  border-radius: var(--sk-line-r, 10px);
+}
+:root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-play, .acc-tile-play) {
+  border-radius: var(--sk-play-r, 50%);
+  background: var(--sk-play) !important;
+  color: var(--sk-play-ink) !important;
+}
+/* an open record: the same panel, buttons and corners */
+:root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop {
+  border-radius: var(--sk-panel-r, 20px);
+}
+:root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop .acts > button {
+  border-radius: var(--sk-pill-r, 999px);
+}
+:root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop .acts > .pri {
+  background: var(--sk-play);
+  color: var(--sk-play-ink);
+  box-shadow: var(--sk-play-edge);
+}
+:root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop .acts > .ghost {
+  background: var(--sk-btn);
+  box-shadow: var(--sk-btn-edge, none);
+}
+
 /* an album's, a playlist's and an artist's page: through to the window's own scene, which moves; the page had a still copy of
    it laid over that. As much of the room's colour on it as its text needs, as on the copy */
 :root[data-nib-scene]:not([data-nib-plain], [data-nib-scene='spotify']) body.nibify.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-page],
@@ -104,7 +149,7 @@
   background: none !important;
 }
 
-/* ── Midnight: dark glass, one thin line of starlight along its top; the song a comet ── */
+/* ── Midnight: dark glass, the northern lights along its upper edge in the album's colour; the song a comet ── */
 :root[data-nib-scene='midnight'] {
   --nib-display: 'Marcellus';
   --sk-track: 0.02em;
@@ -114,9 +159,13 @@
   --sk-slab: color-mix(in srgb, var(--nib-brass) 11%, transparent);
   --sk-slab-line: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 62%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 52%, transparent)));
+  --sk-north: var(--nib-aura, var(--nib-brass));
+  --sk-panel:
+    linear-gradient(90deg, transparent 4%, var(--sk-north) 30%, var(--nib-brass) 62%, transparent 96%) top / 100% 1.5px no-repeat,
+    radial-gradient(60% 70px at 42% 0, color-mix(in srgb, var(--sk-north) 30%, transparent), transparent) no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 62%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 52%, transparent)));
   --sk-panel-r: 20px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 24%, transparent);
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 9%, transparent);
   --sk-play: linear-gradient(160deg, var(--nib-ink), color-mix(in srgb, var(--nib-brass) 75%, var(--nib-ink)));
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 0 24px -6px var(--nib-brass);
@@ -126,12 +175,23 @@
   --sk-frame: 0 10px 22px -10px var(--nib-shadow);
 }
 
-/* ── Forest: oiled walnut, planed smooth, and one thing in amber ── */
+:root[data-nib-scene='midnight'] body.nibify .acc-page .acc-title {
+  width: fit-content;
+  color: transparent;
+  background: linear-gradient(90deg, var(--nib-ink) 30%, var(--nib-brass));
+  background-clip: text;
+}
+
+/* ── Forest: the records stand on walnut shelves; oiled wood wherever there's a panel, and one thing in amber ── */
 :root[data-nib-scene='forest'] {
   --nib-display: 'Bitter';
   /* fixed colour: walnut, in the light and out of it */
   --sk-wood: #5b3d26;
   --sk-wood-dark: #2e1d11;
+  --sk-plank: #8a5f3b;
+  --sk-tilt: 0;
+  --sk-pill-r: 14px;
+  --sk-name: 600 13px/1.3 'Bitter';
   --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-wood) 92%, transparent), color-mix(in srgb, var(--sk-wood-dark) 92%, transparent));
   --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 84%, var(--nib-ink)), var(--nib-brass));
   --sk-btn-ink: var(--nib-on-brass);
@@ -155,15 +215,44 @@
   /* fixed colour: pale oak, by day */
   --sk-wood: #ecd9bb;
   --sk-wood-dark: #dcc39c;
+  --sk-plank: #f3e3c8;
+}
+/* (the shelf's front edge, right under the covers: a lit top, its thickness, its shadow on the wall) */
+:root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)::after {
+  --sk-back-on: '';
+  box-sizing: content-box;
+  /* (as much higher as it's wider) */
+  inset: calc(var(--nib-in) * -1 - 5px) -2.5px auto;
+  aspect-ratio: 1;
+  padding-bottom: 22px;
+  background:
+    linear-gradient(var(--sk-plank) 0 2px, color-mix(in srgb, var(--sk-plank) 55%, var(--sk-wood)) 2px, var(--sk-wood-dark) 12px, transparent 12px) bottom / 100% 22px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--nib-shadow) 46%, transparent), transparent) bottom / 100% 12px no-repeat;
+}
+:root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) {
+  margin-bottom: 18px;
+}
+/* (taken off the shelf by itself: the shelf stays) */
+:root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible, .nib-playing, [aria-expanded='true']) {
+  transform: rotate(0deg);
+}
+:root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) {
+  transition: translate 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+:root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible):not(.nib-playing, [data-nib-far]) :is(.acc-cover, .acc-tile-img) {
+  translate: 0 -7px;
 }
 
-/* ── Sunset: rounded and warm; the sky runs along the song, and where you are is a striped sun ── */
+/* ── Sunset: a seventies hi-fi: everything round, and four stripes running through it ── */
 :root[data-nib-scene='sunset'] {
   --nib-display: 'Righteous';
   /* fixed colour: the sky's own, from high up down to the sun */
   --sk-high: #7b3fa8;
   --sk-mid: #e0457b;
   --sk-low: #ffb35c;
+  --sk-stripes: var(--sk-low) 0 25%, var(--nib-brass) 25% 50%, var(--sk-mid) 50% 75%, var(--sk-high) 75%;
+  --sk-tilt: 0;
+  --sk-line-r: 19px;
   --sk-btn: color-mix(in srgb, var(--sk-mid) 20%, transparent);
   --sk-btn-on: linear-gradient(180deg, var(--sk-low) 0 46%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-room)) 46% 51%, var(--nib-brass) 51% 66%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-room)) 66% 73%, var(--sk-mid) 73% 84%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-room)) 84% 92%, var(--sk-mid) 92%);
   --sk-btn-ink: var(--nib-on-brass);
@@ -171,7 +260,7 @@
   --sk-slab: linear-gradient(100deg, color-mix(in srgb, var(--sk-high) 30%, transparent), color-mix(in srgb, var(--sk-mid) 22%, transparent));
   --sk-slab-line: transparent;
   --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-low) 24%, transparent);
-  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 16%, color-mix(in srgb, var(--nib-panel) 62%, transparent)), color-mix(in srgb, var(--sk-mid) 12%, color-mix(in srgb, var(--nib-panel) 66%, transparent)));
+  --sk-panel: linear-gradient(var(--sk-stripes)) top / 100% 8px no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 16%, color-mix(in srgb, var(--nib-panel) 62%, transparent)), color-mix(in srgb, var(--sk-mid) 12%, color-mix(in srgb, var(--nib-panel) 66%, transparent)));
   --sk-panel-r: 24px;
   --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-low) 26%, transparent);
   --sk-play: linear-gradient(180deg, var(--sk-low), var(--nib-brass) 60%, var(--sk-mid));
@@ -190,9 +279,31 @@
   --sk-low: #ec7d50;
 }
 
-/* ── Noir: black and white, cut square; only what's under the hand, or playing, has its colour. The song is a strip of film ── */
+:root[data-nib-scene='sunset'] body.nibify .acc-page .acc-title::after {
+  content: '';
+  display: inline-block;
+  width: 190px;
+  height: 0.62em;
+  margin-left: 18px;
+  border-radius: 1em 0 0 1em;
+  background: linear-gradient(var(--sk-stripes));
+  -webkit-mask: linear-gradient(90deg, currentColor 40%, transparent);
+  mask: linear-gradient(90deg, currentColor 40%, transparent);
+  translate: 0 0.04em;
+}
+
+/* ── Noir: a contact sheet: each row a strip of film, black and white, cut square; only what's under the hand, or playing,
+   has its colour. The song is a strip of it too ── */
 :root[data-nib-scene='noir'] {
   --nib-display: 'Bodoni Moda';
+  /* fixed colour: film, and the light through its holes */
+  --sk-film: #0a0a0a;
+  --sk-hole: #d9d9d9;
+  --sk-tilt: 0;
+  --sk-pill-r: 0px;
+  --sk-row-r: 0px;
+  --sk-line-r: 0px;
+  --sk-name: italic 500 14px/1.3 'Bodoni Moda';
   --sk-btn-r: 0px;
   --sk-btn: color-mix(in srgb, var(--nib-shadow) 52%, transparent);
   --sk-btn-on: var(--nib-ink);
@@ -231,11 +342,36 @@
   filter: grayscale(1) contrast(1.08);
 }
 
-/* ── Paper: clean white card, laid on the desk; the covers are photographs with a white edge ── */
+/* (a gap as wide as the row's: the strip runs on) */
+:root[data-nib-scene='noir'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
+  margin-top: 14px;
+}
+:root[data-nib-scene='noir'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)::after {
+  --sk-back-on: '';
+  --hole: linear-gradient(90deg, transparent 30%, var(--sk-hole) 30% 70%, transparent 70%);
+  box-sizing: content-box;
+  inset: calc(var(--nib-in) - 13px) -2.5px auto;
+  aspect-ratio: 1;
+  padding-bottom: 26px;
+  background:
+    var(--hole) 0 4px / 12px 5px repeat-x,
+    var(--hole) 0 calc(100% - 9px - 2 * var(--nib-in)) / 12px 5px repeat-x,
+    linear-gradient(var(--sk-film), var(--sk-film)) 0 0 / 100% calc(100% - 5px - 2 * var(--nib-in)) no-repeat;
+}
+:root[data-nib-scene='noir'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) {
+  margin-bottom: 19px;
+}
+:root[data-nib-scene='noir'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible, .nib-playing, [aria-expanded='true']) {
+  transform: rotate(0deg);
+}
+
+/* ── Paper: the covers are snapshots, their names written under them; everything else is clean white card ── */
 :root[data-nib-scene='paper'] {
   --nib-display: 'Caprasimo';
   /* fixed colour: white card */
   --sk-card: #fffaf0;
+  --sk-mat: 7px;
+  --sk-name: 700 18px/1 'Caveat Variable', 'Caveat';
   --sk-under: color-mix(in srgb, var(--nib-ink) 24%, transparent);
   --sk-btn: var(--sk-card);
   --sk-btn-on: var(--nib-brass);
@@ -255,7 +391,7 @@
   --sk-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 1px;
-  --sk-frame: 0 0 0 4px var(--sk-card), 0 10px 18px -4px color-mix(in srgb, var(--nib-ink) 42%, transparent);
+  --sk-frame: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent);
 }
 :root[data-nib-scene='paper'][data-ground='dark'] {
   /* fixed colour: night-blue card */
@@ -264,14 +400,37 @@
   --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 5px 10px -5px var(--sk-under);
   --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 7px 14px -8px var(--sk-under);
   --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 16px 30px -18px var(--sk-under);
-  --sk-frame: 0 0 0 4px var(--sk-card), 0 10px 18px -4px var(--sk-under);
 }
 
-/* ── Blossom: milk glass, and a petal for each button ── */
+:root[data-nib-scene='paper'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)::after {
+  --sk-back-on: '';
+  inset: 0;
+  border-radius: 2px;
+  background: var(--sk-card);
+  box-shadow:
+    0 1px 1px color-mix(in srgb, var(--nib-shadow) 22%, transparent),
+    0 9px 16px -7px color-mix(in srgb, var(--nib-shadow) 62%, transparent);
+}
+:root[data-nib-scene='paper'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
+  margin-inline: 0;
+}
+/* (as long as the card is wide: one hand, one line) */
+:root[data-nib-scene='paper']:not(.nib-names-over) body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile-name {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 3px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── Blossom: milk glass, and a petal for everything: buttons, covers, panels ── */
 :root[data-nib-scene='blossom'] {
   --nib-display: 'Kaisei Decol';
   /* fixed colour: milk glass */
   --sk-milk: #ffffff;
+  --sk-tilt: 0;
+  --sk-line-r: 34px 34px 34px 9px;
+  --sk-pill-r: 21px 21px 21px 6px;
   --sk-btn-r: 50% 50% 50% 14%;
   --sk-btn: color-mix(in srgb, var(--sk-milk) 66%, transparent);
   --sk-btn-on: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 72%, var(--sk-milk)), var(--nib-brass));
@@ -281,7 +440,7 @@
   --sk-slab-line: transparent;
   --sk-slab-edge: none;
   --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-milk) 68%, transparent), color-mix(in srgb, var(--sk-milk) 48%, transparent));
-  --sk-panel-r: 26px;
+  --sk-panel-r: 32px 32px 32px 9px;
   --sk-panel-edge: 0 20px 40px -26px color-mix(in srgb, var(--nib-brass) 60%, transparent);
   --sk-play-r: 50% 50% 50% 14%;
   --sk-play: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 72%, var(--sk-milk)), var(--nib-brass) 70%);
@@ -290,7 +449,7 @@
   --sk-h: 5px;
   --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 34%, var(--sk-milk)), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-brass) 16%, transparent);
-  --sk-cover-r: 16px;
+  --sk-cover-r: 28px 28px 28px 5px;
   --sk-frame: 0 12px 22px -12px color-mix(in srgb, var(--nib-brass) 65%, transparent);
 }
 :root[data-nib-scene='blossom'][data-ground='dark'] {
@@ -322,6 +481,16 @@
   --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-brass) 16%, transparent);
 }
 
+:root[data-nib-scene='starlight'] body.nibify .acc-page .acc-title::after {
+  content: '';
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-left: 14px;
+  background: var(--nib-brass);
+  clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+}
+
 /* ── Jazz Bar: black lacquer inlaid with brass, two fine lines round everything as on a deco cabinet; a club's lettering ── */
 :root[data-nib-scene='jazz'] {
   --nib-display: 'Limelight';
@@ -340,6 +509,7 @@
   --sk-slab-line: transparent;
   --sk-slab-edge: var(--sk-inlay), inset 0 0 0 3px var(--sk-lacquer), inset 0 0 0 4px color-mix(in srgb, var(--sk-gold-dark) 34%, transparent);
   --sk-slab-r: 8px;
+  --sk-pill-r: 8px;
   --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 74%, transparent), color-mix(in srgb, var(--sk-lacquer) 90%, transparent));
   --sk-panel-r: 10px;
   --sk-panel-edge: var(--sk-inlay), inset 0 0 0 4px color-mix(in srgb, var(--sk-lacquer) 80%, transparent), inset 0 0 0 5px color-mix(in srgb, var(--sk-gold-dark) 34%, transparent);
@@ -353,6 +523,17 @@
 }
 :root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title {
   color: var(--nib-brass);
+}
+:root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title::after {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 110px;
+  height: 5px;
+  margin-left: 18px;
+  border: solid var(--sk-gold-dark);
+  border-width: 1px 0;
+  translate: 0 -0.28em;
 }
 :root[data-nib-scene='jazz'][data-ground='light'] {
   /* fixed colour: the menu: cream card, lined in brass, printed in wine */

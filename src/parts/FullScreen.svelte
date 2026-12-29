@@ -1128,7 +1128,7 @@
   .cb {
     width: calc(42 * var(--px));
     height: calc(42 * var(--px));
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     border: 0;
     padding: 0;
     background: none;
@@ -1393,7 +1393,7 @@
     min-height: calc(42 * var(--px));
     padding: calc(6 * var(--px)) calc(14 * var(--px)) calc(6 * var(--px)) calc(6 * var(--px));
     border: 0;
-    border-radius: calc(12 * var(--px));
+    border-radius: var(--sk-row-r, calc(12 * var(--px)));
     background: none;
     color: var(--nib-ink);
     font-size: calc(15 * var(--px));

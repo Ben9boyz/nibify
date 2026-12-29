@@ -25,6 +25,14 @@ describe('a theme', () => {
     expect(block(name)).toMatch(/--sk-fill: [^;]*gradient\([^;]*\);/);
   });
 
+  // (a shelf, a strip of film, a snapshot's card: behind the cover, never over it or in the way of a press)
+  it.each(['forest', 'noir', 'paper'])('%s: its covers stand in something, for a card and a tile alike', (name) => {
+    expect(skins).toMatch(new RegExp(`data-nib-scene='${name}'\\][^{]*:is\\(\\.acc-card, \\.acc-tile\\)::after \\{\\s*--sk-back-on: ''`));
+    const laid = skins.match(/:is\(\.acc-card, \.acc-tile\)::after \{([^}]*content: var\(--sk-back-on, none\)[^}]*)\}/)?.[1] ?? '';
+    expect(laid).toMatch(/z-index: -1/);
+    expect(laid).toMatch(/pointer-events: none/);
+  });
+
   it('and no two have the same lettering', () => {
     const fonts = Object.keys(SCENES).map((n) => block(n).match(/--nib-display: ([^;]*)/)?.[1]);
     expect(new Set(fonts).size).toBe(fonts.length);

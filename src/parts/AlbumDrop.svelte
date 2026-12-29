@@ -1332,7 +1332,7 @@
     min-height: 40px;
     padding: 4px 12px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
     background: none;
     color: var(--nib-ink);
     font: inherit;
