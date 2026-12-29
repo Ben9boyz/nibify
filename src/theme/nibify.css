@@ -2289,11 +2289,23 @@ body.nibify .Root__main-view :is(.main-entityHeader-backgroundColor, .main-entit
    in its own picture's room as the sleeve is (src/lib/pageRoom.ts), its picture blurred behind it, veiled. */
 /* (its attribute twice: told once, the rule that has Spotify's other pages see-through won over it, and the page stood in its
    own ink on the room's ground: dark on dark, the owner's Report) */
-body.nibify.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-page] {
+body.nibify.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-page],
+body.nibify.nibify .Root__main-view .nib-ground-was[data-of='page'] {
   background:
     linear-gradient(color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent), color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent)),
     var(--nib-page-cover, none) center / cover no-repeat,
     var(--nib-sleeve-ground) !important;
+}
+/* (what the ground was before, going off the new one: src/lib/pageRoom.ts. The window's is painted where the window is) */
+.nib-ground-was {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+body.nibify.nibify .Root__main-view .nib-ground-was[data-of='window'] {
+  background: var(--nib-paint) !important;
+  background-attachment: fixed !important;
 }
 /* The bar that comes down over such a page as it's scrolled, with its name: on the page's own ground too, not the colour
    Spotify took from the cover (src/lib/pageRoom.ts puts the page's room on it) */
@@ -2356,7 +2368,7 @@ body.nibify .Root__main-view:is([data-nib-own='artist'], [data-nib-own='playlist
   opacity: calc(1 - var(--nib-scrolled, 0)) !important;
   transition: opacity 0.12s linear;
 }
-/* On a page over its own blurred picture, Spotify's cards, chips and outlined buttons have nothing to stand on: each
+/* On a page over its own blurred picture, Spotify's chips, panels and outlined buttons have nothing to stand on: each
    gets a hairline and a little glass in the page's own ink, so it reads against the blur. As strong as Settings's
    "Cover behind" says: clear with the blur, softer with the faint glow, Spotify's own with none. */
 body.nibify .Root__main-view .main-view-container[data-nib-page] {
@@ -2367,8 +2379,12 @@ body.nibify .Root__main-view .main-view-container[data-nib-page] {
   --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 12%, transparent);
   --nib-page-pane: color-mix(in srgb, var(--nib-sleeve-ink) 4%, transparent);
 }
-body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-picture] :is(.main-card-card, [data-encore-id='card'], [data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
+body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-picture] :is([data-encore-id='chip'], .main-trackList-trackListHeader, [data-testid='about-artist'], [data-testid='artist-about-card']) {
   border: 1px solid var(--nib-page-edge) !important;
+  background-color: var(--nib-page-pane) !important;
+}
+/* (an album's card stands on its cover: no box round it, only a little glass under the hand, the owner's ask) */
+body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-picture] :is(.main-card-card, [data-encore-id='card']):hover {
   background-color: var(--nib-page-pane) !important;
 }
 body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-picture] :is([data-encore-id='buttonSecondary'], [data-encore-id='buttonTertiary'][class*='outline']) {

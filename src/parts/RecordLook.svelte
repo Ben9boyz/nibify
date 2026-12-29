@@ -16,13 +16,20 @@
     ['swirl', 'Swirl'],
     ['glow', 'Glow'],
     ['ink', 'Ink'],
+    ['galaxy', 'Galaxy'],
+    ['burst', 'Sunburst'],
+    ['split', 'Split'],
+    ['smoke', 'Smoke'],
+    ['agate', 'Agate'],
+    ['picture', 'Picture disc'],
   ] as const;
 </script>
 
 <script lang="ts">
-  import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
+  import { setArm, setArmShape, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, settings, type Arm, type ArmShape, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
+  import Plinth from './Plinth.svelte';
   import RandomFrom from './RandomFrom.svelte';
   import ThisRecord from './ThisRecord.svelte';
   import Vinyl from './Vinyl.svelte';
@@ -44,13 +51,26 @@
     ['brass', 'Brass'],
     ['silver', 'Silver'],
     ['black', 'Black'],
+    ['white', 'White'],
+    ['copper', 'Copper'],
+  ] as const;
+  const SHAPES = [
+    ['curved', 'Curved'],
+    ['straight', 'Straight'],
   ] as const;
   const DECKS = [
     ['none', 'None'],
-    ['wood', 'Wood'],
+    ['wood', 'Walnut'],
+    ['oak', 'Oak'],
+    ['rosewood', 'Rosewood'],
     ['black', 'Black'],
     ['white', 'White'],
+    ['steel', 'Aluminium'],
+    ['acrylic', 'Smoked'],
+    ['album', 'Album'],
   ] as const;
+  /** the small arm's tube, as it's shaped */
+  const TUBE = $derived(settings.armShape === 'straight' ? 'M47 12 L12 30' : 'M47 12 C36 14 32 27 11 30.4');
   const TILT_MODES = [
     ['mouse', 'Follows the mouse'],
     ['static', 'Lies still'],
@@ -86,8 +106,21 @@
 <section>
   <h4>The turntable</h4>
   <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveOver ? 'front' as const : 'back' as const} onpick={(v) => setSleeveOver(v === 'front')} />
-  <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)} />
-  <Chips label="Base" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)} />
+  <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)}>
+    {#snippet before(v: Arm)}
+      <svg class="arm" data-arm={v} viewBox="0 0 58 40" aria-hidden="true">
+        <path d={TUBE} class="edge" /><path d={TUBE} class="tube" /><path d={TUBE} class="light" />
+        <circle cx="47" cy="12" r="7" class="edge" /><circle cx="47" cy="12" r="4.4" class="cap" />
+        <path d="M11 30.4 L6 33.4" class="head" />
+      </svg>
+    {/snippet}
+  </Chips>
+  <Chips label="Arm shape" options={SHAPES} value={settings.armShape} onpick={(v: ArmShape) => setArmShape(v)} />
+  <Chips label="Base" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)}>
+    {#snippet before(v: Deck)}
+      <span class="base" aria-hidden="true">{#if v !== 'none'}<Plinth deck={v} small />{/if}<span class="platter"></span></span>
+    {/snippet}
+  </Chips>
 </section>
 
 <section class="bare">
@@ -103,6 +136,82 @@
     display: block;
     width: 58px;
     flex: none;
+  }
+  /* a small turntable of each kind: its body and the record on it */
+  .base {
+    position: relative;
+    display: block;
+    width: 62px;
+    height: 54px;
+  }
+  .platter {
+    /* fixed colour: a black record on an aluminium platter */
+    position: absolute;
+    left: 6px;
+    top: 5px;
+    width: 43px;
+    height: 43px;
+    border-radius: 50%;
+    background: radial-gradient(circle closest-side, #e8e4dc 0 4%, var(--nib-brass) 5% 30%, #171513 32% 90%, #c9c5be 92%);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  }
+  .arm {
+    /* fixed colour: the metals the arm comes in (as parts/Turntable has them) */
+    --a0: #8c6a2a;
+    --a1: #f0cf7e;
+    display: block;
+    width: 58px;
+    height: 40px;
+    fill: none;
+    stroke-linecap: round;
+  }
+  .arm[data-arm='silver'] {
+    /* fixed colour: silver */
+    --a0: #7f858c;
+    --a1: #f4f6f8;
+  }
+  .arm[data-arm='black'] {
+    /* fixed colour: black */
+    --a0: #1a1817;
+    --a1: #6b645f;
+  }
+  .arm[data-arm='white'] {
+    /* fixed colour: white */
+    --a0: #d8d2c8;
+    --a1: #fffdf8;
+  }
+  .arm[data-arm='copper'] {
+    /* fixed colour: copper */
+    --a0: #a9583a;
+    --a1: #f3b08c;
+  }
+  .edge {
+    /* fixed colour: its dark outline */
+    stroke: rgba(0, 0, 0, 0.5);
+    stroke-width: 5.4;
+  }
+  circle.edge {
+    /* fixed colour: the bearing's well */
+    fill: #26221f;
+    stroke: var(--a0);
+    stroke-width: 1.6;
+  }
+  .tube {
+    stroke: var(--a0);
+    stroke-width: 4;
+  }
+  .light {
+    stroke: var(--a1);
+    stroke-width: 1.5;
+  }
+  .cap {
+    fill: var(--a1);
+  }
+  .head {
+    /* fixed colour: the black head */
+    stroke: #26221f;
+    stroke-width: 7;
+    stroke-linecap: butt;
   }
   .dice {
     display: grid;

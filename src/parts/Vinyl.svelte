@@ -362,7 +362,27 @@
       color-mix(in srgb, var(--v1) 70%, transparent) 99.6%
     );
   }
-  .vinyl:not([data-press='glass']) .art {
+  .vinyl:not([data-press='glass'], [data-press='picture']) .art {
+    display: none;
+  }
+  /* the picture disc: the cover printed right across it, label and all */
+  .vinyl[data-press='picture'] .art {
+    opacity: 1;
+    filter: none;
+  }
+  .vinyl[data-press='picture'] .tint {
+    background: radial-gradient(circle closest-side, transparent 96.6%, color-mix(in srgb, var(--v2) 40%, transparent) 97.4%, color-mix(in srgb, var(--v0) 50%, transparent) 99.4%);
+  }
+  .vinyl[data-press='picture'] .grv {
+    opacity: 0.62;
+  }
+  .vinyl[data-press='picture'] .lbl {
+    background: none;
+    box-shadow:
+      0 0 0 0.35cqi rgba(0, 0, 0, 0.16),
+      0 0 0 0.6cqi rgba(255, 255, 255, 0.12);
+  }
+  .vinyl[data-press='picture'] .lbl > * {
     display: none;
   }
   .vinyl[data-press='clear'] .tint {
@@ -383,8 +403,11 @@
     background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v1) 15%, transparent), color-mix(in srgb, var(--v1) 25%, transparent) 99%);
   }
   /* (the rest until they're drawn, or where they can't be: their colours, plain) */
-  .vinyl:is([data-press='marble'], [data-press='splatter'], [data-press='swirl']) .tint {
+  .vinyl:is([data-press='marble'], [data-press='splatter'], [data-press='swirl'], [data-press='burst'], [data-press='split'], [data-press='agate']) .tint {
     background: radial-gradient(circle closest-side, var(--v1) 0 50%, var(--v0) 99%);
+  }
+  .vinyl:is([data-press='galaxy'], [data-press='smoke']) .tint {
+    background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v0) 55%, black) 0 50%, color-mix(in srgb, var(--v0) 25%, black) 99%);
   }
   .vinyl[data-press='halo'] .tint {
     background: radial-gradient(circle closest-side, color-mix(in srgb, var(--v2) 60%, var(--v1)) 0 68%, var(--v0) 78%);

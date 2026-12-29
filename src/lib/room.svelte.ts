@@ -243,7 +243,7 @@ export function dressIn(el: HTMLElement, uri: string, coverUrl: string | null): 
     was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COME_MS, easing: 'ease-out', fill: 'forwards' }).finished.then(gone, gone);
   });
 }
-const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover', '--nib-page-veil'];
+export const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover', '--nib-page-veil'];
 
 const CLOCK = ['--nib-bg', '--nib-glow', '--nib-gx', '--nib-gy'];
 const DARK = ['--nib-dark-room', '--nib-dark-panel'];

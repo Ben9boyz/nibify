@@ -2,13 +2,13 @@
 // outward under the press, ink blooming through clear vinyl, splatter flung from the middle… Every record has its own:
 // the pattern grows from its cover's address, so an album looks the same each time and no two are alike. Drawn once, on
 // a thread of its own (pressAside.ts), and kept as a picture, so turning it costs nothing. `glass` (the cover itself shows
-// through) and `black` are plain CSS and never come here.
+// through), `picture` (the cover printed on it) and `black` are plain CSS and never come here.
 import type { Palette } from './palette';
 import { drawnAside } from './pressAside';
 import type { Press } from './settings.svelte';
 
-export type Drawn = Exclude<Press, 'glass' | 'black'>;
-export const isDrawn = (press: Press): press is Drawn => press !== 'glass' && press !== 'black';
+export type Drawn = Exclude<Press, 'glass' | 'black' | 'picture'>;
+export const isDrawn = (press: Press): press is Drawn => press !== 'glass' && press !== 'black' && press !== 'picture';
 
 type RGB = [number, number, number];
 const parse = (h: string): RGB => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as RGB;
@@ -291,6 +291,126 @@ function painter(press: Drawn, colours: Palette, seed: number): Paint {
         out[2] = paper[2] * haze * Math.exp(-b0);
         // (clear vinyl between the drops, solid where there's ink)
         out[3] = clamp(0.8 + (r0 + g0 + b0) * 0.12);
+      };
+    }
+    case 'galaxy': {
+      // a night sky: clouds of the cover's colours along loose arms, dark lanes through them, and stars
+      const night = mix(mix(deep, [0, 0, 0], 0.72), [0.02, 0.02, 0.07], 0.45);
+      const arms = 1 + Math.floor(random() * 3);
+      const turn = either() * between(1.2, 3.2);
+      const f = between(1.3, 2.2);
+      const many = between(0.16, 0.34);
+      const bright = between(0.8, 1.15);
+      const cells = 44;
+      const at = seed & 0xffff;
+      return (x, y, r, out) => {
+        const q = cloud(x * f + 5, y * f - 3, 3);
+        const t = Math.atan2(y, x) + turn * Math.log(r + 0.1) + q * 1.9;
+        const arm = 0.5 + 0.5 * Math.sin(t * arms);
+        const gas = cloud(x * f * 1.7 + q * 1.6, y * f * 1.7 - q * 1.6, 5);
+        const lane = 1 - 0.75 * Math.exp(-((gas - 0.02) ** 2) / 0.004);
+        const thick = clamp(arm * 0.75 + gas * 1.1 - 0.12) * lane * bright;
+        const c = mix(mix(night, main, clamp(thick * 1.15)), light, step(0.55, 1.15, thick + q * 0.35));
+        // (a star or none to a square of the sky, each its own size and place in it)
+        const [sx, sy] = [(x + 1) * cells, (y + 1) * cells];
+        const [cx, cy] = [Math.floor(sx), Math.floor(sy)];
+        let h = Math.imul(cx * 374761 + cy * 668265 + at, 1274126177);
+        h = (h ^ (h >>> 13)) >>> 0;
+        let star = 0;
+        if ((h & 1023) / 1023 < many) {
+          const big = ((h >>> 10) & 255) / 255;
+          const size = 0.1 + big ** 6 * 0.24;
+          const far = Math.hypot(sx - cx - 0.3 - 0.4 * (((h >>> 18) & 127) / 127), sy - cy - 0.3 - 0.4 * (((h >>> 25) & 127) / 127));
+          star = Math.exp(-((far / size) ** 2)) * (0.35 + 0.65 * big);
+        }
+        put(out, mix(c, mix(WHITE, light, 0.2), clamp(star)), 1);
+      };
+    }
+    case 'burst': {
+      // a sunburst: two colours run out from the label in rays, no two as wide, soft where they met
+      const many = between(2.6, 7);
+      const sway = either() * between(0, 0.9);
+      const soft = between(0.05, 0.2);
+      const long = between(0.55, 1.1);
+      const [a, b] = random() < 0.5 ? [mix(main, deep, 0.15), light] : [deep, mix(main, light, 0.35)];
+      return (x, y, r, out) => {
+        const s = sway * (r - 0.4);
+        const [cx, cy] = [(x * Math.cos(s) - y * Math.sin(s)) / r, (x * Math.sin(s) + y * Math.cos(s)) / r];
+        // (rays: only the direction counts, a little ragged on the way out)
+        const ray = noise(cx * many + 3, cy * many) + noise(cx * many * 2.3 - 7, cy * many * 2.3 + r * 0.5) * 0.5 + noise(cx * many * 6, cy * many * 6 + r) * 0.16;
+        const fire = step(-soft, soft, ray + lean * 0.6 - (r - 0.55) * 0.28 * long);
+        const heart = Math.exp(-((r - 0.4) ** 2) / 0.012);
+        const col = mix(mix(a, b, fire), mix(light, WHITE, 0.3), heart * 0.5);
+        put(out, mix(col, deep, 0.22 * step(0.75, 1, r)), 1, 1 + ray * 0.06);
+      };
+    }
+    case 'split': {
+      // two, three or four colours side by side, run into each other a little where the press closed on them
+      const n = 2 + Math.floor(random() * 3);
+      const from = random() * Math.PI * 2;
+      const run = between(0.05, 0.22);
+      const drag = either() * between(0, 0.7);
+      const set = random() < 0.5 ? [deep, light, main, mix(light, WHITE, 0.45)] : [main, mix(light, WHITE, 0.35), deep, light];
+      const f = between(1, 2);
+      return (x, y, r, out) => {
+        const w = cloud(x * f, y * f, 2) + cloud(x * 7, y * 7, 2) * 0.05;
+        const t = ((((Math.atan2(y, x) + from + w * run * 2.2 + drag * (r - 0.4)) / (Math.PI * 2)) % 1) + 1) % 1;
+        const place = t * n;
+        const i = Math.floor(place) % n;
+        const part = place - Math.floor(place);
+        // (as wide a seam at the label as at the edge)
+        const seam = (0.045 * n) / (Math.PI * 2 * r);
+        const c = mix(set[i]!, set[(i + 1) % n]!, step(1 - seam, 1 + seam, part));
+        const before = mix(set[(i + n - 1) % n]!, c, step(-seam, seam, part));
+        put(out, mix(before, deep, 0.1 * step(0.8, 1, r)), 1, 1 + w * 0.05);
+      };
+    }
+    case 'smoke': {
+      // black smoke caught in tinted clear vinyl: long folds, thick by turns, nothing at all between them
+      const dye = mix(main, light, between(0.2, 0.7));
+      const soot = mix(deep, [0, 0, 0], 0.72);
+      const f = between(0.75, 1.3);
+      const much = between(0.75, 1.25);
+      const twist = either() * between(0.4, 1.8);
+      return (x, y, r, out) => {
+        const a = twist * r;
+        const u = (x * Math.cos(a) - y * Math.sin(a)) * f;
+        const v = (x * Math.sin(a) + y * Math.cos(a)) * f;
+        const q = cloud(u + 2.1, v + 7.7, 3);
+        const w = cloud(u - 6.4, v + 1.3, 3);
+        const g = cloud(u * 1.5 + q * 2.4, v * 1.5 + w * 2.4, 5);
+        const fold = (1 - Math.abs(noise(u * 2 + w * 3, v * 2 - q * 3))) ** 4;
+        const thick = clamp(step(-0.3, 0.5, g + lean * 0.6) * 1.05 * much + fold * 0.6 * step(-0.6, 0.2, g + q));
+        put(out, mix(dye, soot, thick), clamp(0.42 + 0.14 * step(0.85, 1, r) + thick * 0.62), 1.04);
+      };
+    }
+    case 'agate': {
+      // cut stone: bands laid round one or two hearts, each its own width and shade, a pale line now and then
+      const hearts = Array.from({ length: 1 + Math.floor(random() * 2.4) }, () => {
+        const a = random() * Math.PI * 2;
+        const d = 0.3 + random() * 0.6;
+        return [Math.cos(a) * d, Math.sin(a) * d] as const;
+      });
+      const bands = between(7, 13);
+      const rough = between(0.22, 0.5);
+      const f = between(0.8, 1.4);
+      const shades = Array.from({ length: 24 }, () => {
+        const pick = random();
+        const c = pick < 0.34 ? mix(deep, main, random() * 0.5) : pick < 0.72 ? mix(main, light, random() * 0.6) : mix(light, WHITE, random() * 0.55);
+        return c;
+      });
+      return (x, y, r, out) => {
+        let near = 9;
+        for (const [hx, hy] of hearts) near = Math.min(near, Math.hypot(x - hx, y - hy));
+        const d = near + (cloud(x * f, y * f, 2) + cloud(x * 5, y * 5, 2) * 0.07) * rough;
+        const place = Math.max(0, d + 0.6) * bands;
+        const i = Math.floor(place);
+        const part = place - i;
+        const c = mix(shades[i % 24]!, shades[(i + 1) % 24]!, step(0.82, 1, part));
+        const line = Math.exp(-((part - 0.9) ** 2) / 0.0022) * (i % 3 ? 0.2 : 0.75);
+        // (finer layers within each band)
+        const fine = Math.sin(place * 23) * 0.035 + Math.sin(place * 57) * 0.02;
+        put(out, mix(c, mix(light, WHITE, 0.6), line), 1, 0.98 + fine);
       };
     }
   }

@@ -55,10 +55,10 @@ describe('the record pressing', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.click(screen.getByRole('tab', { name: 'Turntable' }));
     const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
-    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink', 'Shuffle'];
+    const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink', 'Galaxy', 'Sunburst', 'Split', 'Smoke', 'Agate', 'Picture disc', 'Shuffle'];
     expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);
     // each chip carries its own pressing, so you see it before choosing it
-    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink', undefined]);
+    expect(pressing.getAllByRole('radio').map((b) => b.querySelector('.vinyl')?.getAttribute('data-press'))).toEqual(['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink', 'galaxy', 'burst', 'split', 'smoke', 'agate', 'picture', undefined]);
     expect(pressing.getByRole('radio', { name: 'Stained glass' }).getAttribute('aria-checked')).toBe('true');
 
     await fireEvent.click(pressing.getByRole('radio', { name: 'Marbled' }));
@@ -177,8 +177,17 @@ describe('the record pressing', () => {
   });
 });
 
+it('shuffles the new pressings in too, for one who had all there were ticked, and for no one else', () => {
+  const load = (s: object) => (localStorage.setItem('nibify:settings', JSON.stringify(s)), loadSettings().randomFrom);
+  const once = PRESSES.slice(0, 11);
+  expect(load({ randomFrom: once })).toEqual(PRESSES);
+  expect(load({ randomFrom: once.slice(1) })).toEqual(once.slice(1));
+  // (the new ones unticked since)
+  expect(load({ randomFrom: once, pressesKnown: PRESSES.length })).toEqual(once);
+});
+
 describe('which pressing an album gets', () => {
-  const covers = Array.from({ length: 400 }, (_, i) => `https://i.scdn.co/image/ab67616d0000b273${i.toString(16).padStart(24, '0')}`);
+  const covers = Array.from({ length: 600 }, (_, i) => `https://i.scdn.co/image/ab67616d0000b273${i.toString(16).padStart(24, '0')}`);
 
   it('is the same every time, whichever size of its cover is asked for', () => {
     for (const c of covers.slice(0, 50)) expect(pressOf(c.replace('b273', '1e02'), PRESSES)).toBe(pressOf(c, PRESSES));

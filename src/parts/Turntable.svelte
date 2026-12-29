@@ -5,13 +5,15 @@
   // the outer groove and crosses to the centre as the record (one disc of the album) plays. When the next disc starts
   // (a new `record`), the old record lifts off and the new one drops onto the platter; with reduced motion it is
   // simply there.
-  // The pressing, the label, the arm and the body (`deck`: none, or a plinth of wood, black or white) are chosen in
+  // The pressing, the label, the arm and the body (`deck`: none, or a plinth, parts/Plinth) are chosen in
   // Settings → Record and in full screen (parts/RecordLook).
   import type { ComponentProps } from 'svelte'
   import type { TransitionConfig } from 'svelte/transition'
+  import Plinth from './Plinth.svelte'
   import Vinyl from './Vinyl.svelte'
   import { armAngle, SINGLE_SCALE, type DiscSize } from '../lib/discs'
   import type { Palette } from '../lib/palette'
+  import type { Arm, ArmShape, Deck } from '../lib/settings.svelte'
 
   let {
     image = null,
@@ -27,6 +29,7 @@
     press,
     labelStyle,
     arm = 'brass',
+    armShape = 'curved',
     deck = 'none',
     description,
   }: {
@@ -50,9 +53,10 @@
     /** the pressing and the label (the record's own defaults when not given) */
     press?: ComponentProps<typeof Vinyl>['press']
     labelStyle?: ComponentProps<typeof Vinyl>['labelStyle']
-    arm?: 'brass' | 'silver' | 'black'
+    arm?: Arm
+    armShape?: ArmShape
     /** the body under the platter: none (the record and arm alone), or a plinth */
-    deck?: 'none' | 'wood' | 'black' | 'white'
+    deck?: Deck
     description: string
   } = $props()
 
@@ -61,8 +65,10 @@
   // and the whole turntable was drawn again on every frame)
   const angle = $derived(blank || empty ? 0 : Math.round(armAngle(needle, playing, size) * 10) / 10)
   const id = $props.id()
-  /** the arm's tube, a slow S from its bearing to its head */
-  const TUBE = 'M215 25 C215.6 70 219.4 96 218.6 128 C218 152 216.4 167.6 210.6 176.6'
+  /** the arm's tube from its bearing to its head: a slow S, or straight with the head set at its angle */
+  const TUBE = $derived(armShape === 'straight' ? 'M215 25 L212.2 172.6 L210.6 176.6' : 'M215 25 C215.6 70 219.4 96 218.6 128 C218 152 216.4 167.6 210.6 176.6')
+  /** where the resting arm lies in its clip */
+  const REST = $derived(armShape === 'straight' ? 212.8 : 217.8)
 
   // a record changed for the next one: the old one lifts off the platter, the new one drops onto it
   const calm = (node: Element): boolean => !!node.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -79,10 +85,28 @@
 
 <div class="vy" data-arm={arm} role="img" aria-label={description}>
   {#if deck !== 'none'}
-    <div class="body" data-deck={deck} aria-hidden="true">
+    <div class="stand" aria-hidden="true"><Plinth {deck}>
       <span class="mat"></span>
       <!-- the pitch slider, the lamp and the start button, in the corners the record and the arm leave free -->
       <svg class="knobs" viewBox="-7.2 -4.4 254.4 228.8" class:lit={playing && !blank}>
+        <!-- the maker's name, and the 45's adapter in its hollow until a 45 is on (where the sleeve never covers them) -->
+        <text x="186" y="212.6" text-anchor="middle" class="name">nibify</text>
+        <circle cx="180" cy="12" r="8.3" fill="rgba(0,0,0,.42)" />
+        <circle cx="180" cy="12.5" r="8.3" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".6" />
+        {#if size !== '45' || empty}
+          <circle cx="180" cy="12" r="7.2" class="cap" />
+          <circle cx="180" cy="12" r="5.1" fill="none" stroke="rgba(0,0,0,.22)" stroke-width=".9" />
+          <circle cx="180" cy="12" r="1.5" fill="rgba(0,0,0,.6)" />
+        {/if}
+        <!-- the clip the arm rests in, and the lever that lowers it -->
+        <g transform="translate({REST} 146)">
+          <rect x="-6.4" y="-2.6" width="12.8" height="6.4" rx="3.2" fill="rgba(0,0,0,.3)" />
+          <rect x="-6.4" y="-3.6" width="12.8" height="6.4" rx="3.2" class="post" />
+          <path d="M-3.9 -3.2v5.6M3.9 -3.2v5.6" stroke="rgba(255,255,255,.22)" stroke-width=".7" />
+        </g>
+        <circle cx="236" cy="66" r="3.6" fill="rgba(0,0,0,.4)" />
+        <circle cx="236" cy="65.4" r="3" class="post" />
+        <path d="M236 65.4 L241.4 {playing && !blank ? 74.5 : 57}" class="lever" />
         <rect x="233.4" y="104" width="3.2" height="62" rx="1.6" fill="rgba(0,0,0,.55)" />
         <path d="M229.5 135h1.8M238.7 135h1.8M230 112h1.2M230 158h1.2M238.8 112h1.2M238.8 158h1.2" class="mark" />
         <rect x="230.2" y="131.4" width="9.6" height="7.2" rx="1.6" class="cap" />
@@ -92,7 +116,7 @@
         <circle cx="231" cy="207.8" r="5.2" fill="none" stroke="rgba(0,0,0,.16)" stroke-width=".7" />
         <circle cx="215" cy="208" r="1.9" class="lamp" />
       </svg>
-    </div>
+    </Plinth></div>
   {/if}
   {#if !empty}
     {#key record}
@@ -198,47 +222,24 @@
     --a1: #56504c;
     --a2: #1a1817;
   }
+  .vy[data-arm='white'] {
+    /* fixed colour: the white arm, enamelled */
+    --a0: #b9b3a9;
+    --a1: #fffdf8;
+    --a2: #d3cdc3;
+  }
+  .vy[data-arm='copper'] {
+    /* fixed colour: the copper arm */
+    --a0: #7c3a22;
+    --a1: #f3b08c;
+    --a2: #a9583a;
+  }
   /* the plinth: a box under the whole player, and a rubber mat on the platter under the record (fixed colours: a record
      player keeps its own) */
-  .body {
+  .stand {
     position: absolute;
     inset: -2% -3%;
-    border-radius: 12px;
     transform: translateZ(-10px);
-    /* fixed colour: light and shade on it (lit along its top edge; its front seen as a darker lip below) */
-    --lit: rgba(255, 255, 255, 0.22);
-    --lip: rgba(0, 0, 0, 0.42);
-    box-shadow:
-      0 34px 54px -22px rgba(0, 0, 0, 0.6),
-      0 12px 20px -8px rgba(0, 0, 0, 0.42),
-      inset 0 1.5px 0 var(--lit),
-      inset 1px 0 0 rgba(255, 255, 255, 0.07),
-      inset -1px 0 0 rgba(0, 0, 0, 0.2),
-      inset 0 -5px 0 -1px var(--lip),
-      inset 0 -6px 0 -1px rgba(255, 255, 255, 0.09);
-  }
-  .body[data-deck='wood'] {
-    /* fixed colour: walnut, oiled: its grain in three widths, darker toward the edges */
-    background:
-      radial-gradient(120% 90% at 30% 10%, rgba(255, 214, 160, 0.2), transparent 60%),
-      repeating-linear-gradient(91.5deg, transparent 0 3px, rgba(40, 16, 2, 0.13) 3.6px 4.2px, transparent 5px 8px),
-      repeating-linear-gradient(88.6deg, transparent 0 17px, rgba(30, 12, 2, 0.2) 21px, transparent 24px 41px),
-      repeating-linear-gradient(90.6deg, transparent 0 61px, rgba(255, 205, 150, 0.09) 74px, rgba(25, 9, 1, 0.2) 92px, transparent 104px 131px),
-      linear-gradient(100deg, #5a3218, #85532d 30%, #724421 55%, #8a5830 74%, #512c14);
-  }
-  .body[data-deck='black'] {
-    /* fixed colour: black lacquer, a window's light lying across it */
-    background:
-      linear-gradient(112deg, transparent 46%, rgba(255, 255, 255, 0.075) 58%, rgba(255, 255, 255, 0.025) 71%, transparent 71.4%),
-      linear-gradient(140deg, #35312e, #171513 52%, #242120);
-  }
-  .body[data-deck='white'] {
-    /* fixed colour: white lacquer */
-    --lit: rgba(255, 255, 255, 0.95);
-    --lip: rgba(70, 55, 40, 0.26);
-    background:
-      linear-gradient(112deg, transparent 46%, rgba(255, 255, 255, 0.5) 58%, rgba(255, 255, 255, 0.18) 71%, transparent 71.4%),
-      linear-gradient(140deg, #f6f3ee, #ddd7ce 58%, #ece8e1);
   }
   .mat {
     /* fixed colour: the platter's rubber mat, just wider than the record (the platter's box, as .plat, in the plinth's) */
@@ -286,14 +287,27 @@
     stroke-width: 0.6;
   }
   .mark {
-    /* fixed colour: painted on the body */
     fill: none;
-    stroke: rgba(255, 255, 255, 0.4);
+    stroke: var(--paint);
     stroke-width: 0.7;
   }
-  .body[data-deck='white'] .mark {
-    /* fixed colour: painted on the body */
-    stroke: rgba(50, 40, 30, 0.5);
+  .name {
+    fill: var(--paint);
+    font: 500 8.6px 'Fraunces', serif;
+    letter-spacing: 0.2px;
+  }
+  .post {
+    /* fixed colour: black plastic */
+    fill: #23201e;
+    stroke: rgba(255, 255, 255, 0.2);
+    stroke-width: 0.5;
+  }
+  .lever {
+    /* fixed colour: polished metal */
+    fill: none;
+    stroke: #dcd9d3;
+    stroke-width: 1.7;
+    stroke-linecap: round;
   }
   .lamp {
     /* fixed colour: a small red lamp, lit while the record turns */

@@ -309,7 +309,7 @@ describe('the one ⚙', () => {
       await fireEvent.click(gear());
       await tab('Turntable');
       const base = screen.getByRole('radiogroup', { name: 'Base' });
-      expect(within(base).getAllByRole('radio').map((r) => r.textContent)).toEqual(['None', 'Wood', 'Black', 'White']);
+      expect(within(base).getAllByRole('radio').map((r) => r.textContent)).toEqual(['None', 'Walnut', 'Oak', 'Rosewood', 'Black', 'White', 'Aluminium', 'Smoked', 'Album']);
       expect(within(base).getByRole('radio', { name: 'White' }).getAttribute('aria-checked')).toBe('true');
       await pick('Base', 'Black');
       expect(saved().deck).toBe('black');

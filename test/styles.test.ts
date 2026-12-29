@@ -108,7 +108,7 @@ it("an album's page is painted in its own colours over the rule that has Spotify
   const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
   const style = document.head.appendChild(document.createElement('style'));
   // (in the order they stand in)
-  const rules = [...css.matchAll(/[^{}]*\{[^{}]*\}/g)].map(([r]) => r).filter((r) => /nib-theirs\.nib-theirs :is\(\.main-view-container|\.main-view-container\[data-nib-page\]\[data-nib-page\] \{/.test(r));
+  const rules = [...css.matchAll(/[^{}]*\{[^{}]*\}/g)].map(([r]) => r).filter((r) => /nib-theirs\.nib-theirs :is\(\.main-view-container|\.main-view-container\[data-nib-page\]\[data-nib-page\][ ,{]/.test(r));
   expect(rules).toHaveLength(2);
   style.textContent = rules.map((r) => r.replace(/background:\s*linear[^;]*;/, 'background: rgb(1, 2, 3) !important;')).join('');
   document.body.className = 'nibify';

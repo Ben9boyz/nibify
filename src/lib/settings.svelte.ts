@@ -26,20 +26,28 @@ export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
 /** the record's pressing (nibify-old's Vinyl `press`): coloured by the playing record, except black */
-export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black' | 'translucent' | 'splatter' | 'halo' | 'swirl' | 'glow' | 'ink';
+export type Press = 'glass' | 'clear' | 'solid' | 'marble' | 'black' | 'translucent' | 'splatter' | 'halo' | 'swirl' | 'glow' | 'ink' | 'picture' | 'galaxy' | 'burst' | 'split' | 'smoke' | 'agate';
 /** a halo round the record in its own colours (the owner's ask) */
 export type RecordGlow = 'off' | 'soft' | 'strong';
-export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink'];
-const pressesOf = (saved: unknown): Press[] => {
+export const PRESSES: readonly Press[] = ['glass', 'clear', 'solid', 'marble', 'black', 'translucent', 'splatter', 'halo', 'swirl', 'glow', 'ink', 'picture', 'galaxy', 'burst', 'split', 'smoke', 'agate'];
+/** how many there were before it was noted (`pressesKnown`) */
+const PRESSES_ONCE = 11;
+const pressesOf = (saved: unknown, known = PRESSES_ONCE): Press[] => {
+  // (all there were, ticked: the ones that have come since are too)
+  if (Array.isArray(saved) && known < PRESSES.length && PRESSES.slice(0, known).every((p) => saved.includes(p))) return [...PRESSES];
   const some = Array.isArray(saved) ? PRESSES.filter((p) => saved.includes(p)) : [];
   return some.length ? some : [...PRESSES];
 };
 /** what the record's label shows: the name printed round it, or the cover's artwork */
 export type LabelStyle = 'ring' | 'art';
 /** the turntable's tonearm */
-export type Arm = 'brass' | 'silver' | 'black';
+export type Arm = 'brass' | 'silver' | 'black' | 'white' | 'copper';
+export const ARMS: readonly Arm[] = ['brass', 'silver', 'black', 'white', 'copper'];
+/** its tube: a slow S, or straight */
+export type ArmShape = 'curved' | 'straight';
 /** the turntable's body under the platter: none (the record and arm alone, as it first was), or a plinth */
-export type Deck = 'none' | 'wood' | 'black' | 'white';
+export type Deck = 'none' | 'wood' | 'oak' | 'rosewood' | 'black' | 'white' | 'steel' | 'acrylic' | 'album';
+export const DECKS: readonly Deck[] = ['none', 'wood', 'oak', 'rosewood', 'black', 'white', 'steel', 'acrylic', 'album'];
 /** how listening goes (#7): Intentional, where an album can be locked, or Free, where nothing is ever held */
 export type ListenMode = 'intentional' | 'free';
 /** whether the deck follows the mouse or stays static */
@@ -73,6 +81,8 @@ export interface Settings {
   pressPicked: boolean;
   /** the pressings `random` picks from, never none */
   randomFrom: Press[];
+  /** how many pressings there were when that was saved: newer ones are picked from too, if all were */
+  pressesKnown: number;
   /** the albums given a pressing of their own instead (lib/shuffled.ts), by their cover's name */
   pressFor: Record<string, Press>;
   labelStyle: LabelStyle;
@@ -80,6 +90,7 @@ export interface Settings {
   /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
   singles45: boolean;
   arm: Arm;
+  armShape: ArmShape;
   deck: Deck;
   /** the mode Spotify opens in */
   startMode: ListenMode;
@@ -161,13 +172,15 @@ export function loadSettings(): Settings {
     // one it came with)
     press: PRESSES.includes(saved.press as Press) && (saved.press !== 'glass' || saved.pressPicked === true) ? (saved.press as Press) : 'random',
     pressPicked: saved.pressPicked === true,
-    randomFrom: pressesOf(saved.randomFrom),
+    randomFrom: pressesOf(saved.randomFrom, saved.pressesKnown),
+    pressesKnown: PRESSES.length,
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,
-    arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
-    deck: saved.deck === 'wood' || saved.deck === 'black' || saved.deck === 'white' ? saved.deck : 'none',
+    arm: ARMS.find((a) => a === saved.arm) ?? 'brass',
+    armShape: saved.armShape === 'straight' ? 'straight' : 'curved',
+    deck: DECKS.find((d) => d === saved.deck) ?? 'none',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     // (always the pop-up now: with Intentional on you're always asked, the owner's ask. The other is out of Settings)
     lockAsk: 'popup',
@@ -281,6 +294,10 @@ export function setRecordGlow(recordGlow: RecordGlow): void {
 }
 export function setArm(arm: Arm): void {
   settings.arm = arm;
+  save();
+}
+export function setArmShape(shape: ArmShape): void {
+  settings.armShape = shape;
   save();
 }
 export function setDeck(deck: Deck): void {
