@@ -47,6 +47,12 @@ export function spicetifyReady(): boolean {
 
 /** (Spotify hands covers over as spotify: addresses; src/lib/imageUrl.ts gives their https form) */
 export { coverHttps };
+/** The largest of a picture's copies: by how wide each is said to be, else by its name, else the first. */
+const SIZES = ['small', 'standard', 'large', 'xlarge'];
+export function biggest(sources: readonly any[] | null | undefined): string | null {
+  const wide = (s: any) => s?.width ?? SIZES.indexOf(s?.label) + 1;
+  return [...(sources ?? [])].sort((x, y) => wide(y) - wide(x))[0]?.url ?? null;
+}
 
 function toTrack(item: any): Track | null {
   if (!item?.uri) return null;
@@ -348,7 +354,6 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     // About an artist: Spotify's own GraphQL (queryArtistOverview, what its Now playing panel shows), else the Web API
     // (no story, no listeners), else nothing.
     async artist(uri): Promise<ArtistInfo | null> {
-      const biggest = (sources: any[] = []) => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
       const viaGraphQL = async (): Promise<ArtistInfo | null> => {
         const G = Spicetify.GraphQL;
         if (!G?.Definitions?.queryArtistOverview) return null;
@@ -393,7 +398,6 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const rest: Promise<any>[] = [];
       for (let offset = 50; offset < (first.totalCount ?? 0); offset += 50) rest.push(page(offset));
       const KINDS: Record<string, Release['kind']> = { EP: 'ep', SINGLE: 'single', COMPILATION: 'compilation' };
-      const biggest = (sources: any[] = []) => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
       const releases = [first, ...(await Promise.all(rest))]
         .flatMap((all: any) => all.items ?? [])
         .map((it: any) => it?.releases?.items?.[0])
@@ -705,7 +709,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }
         return items.filter((i) => i?.type === type);
       };
-      const one = (i: any, by: string) => ({ uri: i.uri, name: i.name ?? '', by, imageUrl: coverHttps(i.images?.[0]?.url) });
+      const one = (i: any, by: string) => ({ uri: i.uri, name: i.name ?? '', by, imageUrl: coverHttps(biggest(i.images)) });
       const [albums, playlists] = await Promise.all([all('0', 'album'), all('2', 'playlist')]);
       return {
         albums: albums.map((i) => one(i, (i.artists ?? []).map((a: any) => a.name).join(', '))),
@@ -724,7 +728,6 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const P = Spicetify.Platform;
       const [root, lib] = await Promise.all([P.RootlistAPI.getContents({}), P.LibraryAPI?.getContents?.({ limit: 50, flattenTree: true }).catch(() => null)]);
       const pins = new Set<string>(((lib?.items ?? []) as any[]).filter((i) => i?.pinned).map((i) => i.uri));
-      const biggest = (sources: any[] = []): string | null => [...sources].sort((x, y) => (y.width ?? 0) - (x.width ?? 0))[0]?.url ?? null;
       const nodeOf = (it: any): LibraryNode | null =>
         it?.type === 'folder'
           ? { kind: 'folder', uri: it.uri, name: it.name ?? '', pinned: pins.has(it.uri) || !!it.pinned, items: ((it.items ?? []) as any[]).map(nodeOf).filter((n): n is LibraryNode => !!n) }
