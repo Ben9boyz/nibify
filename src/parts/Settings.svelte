@@ -143,7 +143,7 @@
   </div>
 
   <div class="lite">
-    <Switch label="Lite mode" hint="For a slow computer: no blur, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
+    <Switch label="Lite mode" hint="For a slow computer: no blur, straight covers, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
   </div>
 
 {#snippet perRow(label: string, of: 'playlists' | 'albums', n: number)}
