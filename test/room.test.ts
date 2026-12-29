@@ -441,7 +441,7 @@ describe('the live background', () => {
   });
 
   it('flows the more the faster the song is, and never swells with it', async () => {
-    const { dance, danceAt, danceReport } = await import('../src/lib/dance');
+    const { dance, danceAt, danceBy, danceReport } = await import('../src/lib/dance');
     const made: { playbackRate: number }[] = [];
     const real = Element.prototype.animate;
     Element.prototype.animate = function () {
@@ -457,7 +457,16 @@ describe('the live background', () => {
       // (not known: the steady one again)
       danceAt(null);
       expect(made[0]!.playbackRate).toBe(1);
+      // (Settings’ slider: from barely to strong, and never so fast that it flickers)
+      danceBy(0);
+      expect(made[0]!.playbackRate).toBe(0.25);
+      danceBy(100);
+      danceAt(180);
+      expect(made[0]!.playbackRate).toBe(4);
+      expect(danceReport()).toContain('strength 100');
     } finally {
+      danceBy(50);
+      danceAt(null);
       stopIt();
       Element.prototype.animate = real;
     }

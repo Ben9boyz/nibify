@@ -16,6 +16,7 @@ uniform sampler2D pic;
 uniform vec2 size;
 uniform float t;
 uniform float flow;
+uniform float strong;
 uniform vec3 room;
 uniform float veil;
 
@@ -66,7 +67,7 @@ vec3 carried(vec2 p, float reach, float round1, float size) {
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * size) / max(size.x, size.y);
   // (the cover itself keeps its place and is only stirred; the stream is carried far)
-  vec3 c = carried(p, mix(0.4, 7.0, flow), mix(9.0, 14.0, flow), flow);
+  vec3 c = carried(p, mix(0.4, 7.0, flow) * strong, mix(9.0, 14.0, flow), flow);
   // (two of it over each other are duller than either)
   c = clamp(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.3 * flow), 0.0, 1.0);
 
@@ -98,6 +99,8 @@ export interface Moment {
   going: boolean;
   /** where the pointer is, from the window's middle: -1 to 1 either way */
   lean?: readonly [number, number];
+  /** how much it moves, 0 to 100 (50 where it isn't said) */
+  strength?: number;
 }
 export interface Painter {
   readonly canvas: HTMLCanvasElement;
@@ -195,6 +198,8 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
       gl.uniform2f(place('size'), canvas.width, canvas.height);
       gl.uniform1f(place('t'), at.t);
       gl.uniform1f(place('flow'), now.flow);
+      // (carried less far, too, or farther)
+      gl.uniform1f(place('strong'), 0.5 + (at.strength ?? 50) / 100);
       if (now.theme) {
         gl.uniform1f(place('day'), now.light ? 1 : 0);
         const time = performance.now();

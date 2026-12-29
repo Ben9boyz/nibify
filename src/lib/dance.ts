@@ -43,8 +43,12 @@ let music = false;
 let gone = 0;
 let since = 0;
 let tempo = BPM;
+/** how much it moves, as Settings has it: 0 a quarter as fast as nibify has it (50), 100 four times */
+let strength = 50;
 /** (more than the tempo itself does, or a fast song and a slow one looked the same) */
-const rate = () => (tempo / BPM) ** 1.5;
+// (never faster than FASTEST: past that it would flicker, not flow)
+const FASTEST = 4;
+const rate = () => Math.min(FASTEST, (tempo / BPM) ** 1.5 * 4 ** (strength / 50 - 1));
 const clock = () => gone + (music ? (performance.now() - since) * rate() : 0);
 const still = () => !settings.coverMoves || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -74,7 +78,7 @@ const LEAN_S = 1.6;
 let pointer: [number, number] = [0, 0];
 let lean: [number, number] = [0, 0];
 const point = (e: PointerEvent) => (pointer = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2]);
-const moment = (): Moment => ({ t: time, going: way > 0, lean });
+const moment = (): Moment => ({ t: time, going: way > 0, lean, strength });
 /** how long the last pictures took, all together: a card that can't keep up is asked for fewer pixels */
 const TIMED = 45;
 const SLOW_MS = 52;
@@ -185,16 +189,22 @@ export function danceTo(playing: boolean): void {
 /** The song's tempo, or null: not known. */
 export function danceAt(bpm: number | null): void {
   const to = Math.min(200, Math.max(55, bpm ?? BPM));
-  if (to === tempo) return;
+  if (to !== tempo) paced(() => (tempo = to));
+}
+/** How much it moves, 0 to 100 (Settings → Colours). */
+export function danceBy(to: number): void {
+  if (to !== strength) paced(() => (strength = to));
+}
+function paced(change: () => void): void {
   gone = clock();
   since = performance.now();
-  tempo = to;
+  change();
   // (each goes on from where it is, faster or slower)
   for (const { moves } of floors) for (const m of moves) m.playbackRate = rate();
 }
 
 /** for the Report */
-export const danceReport = (): string => `${settings.coverMoves ? 'on' : 'off'}, at ${Math.round(tempo)} beats a minute${still() && settings.coverMoves ? ', still: the computer asks for less motion' : ''}${floors.at(-1)?.paint?.ready() ? ', drawn by the graphics card' : cant ? ', the graphics card can’t draw it' : ''}`;
+export const danceReport = (): string => `${settings.coverMoves ? 'on' : 'off'}, at ${Math.round(tempo)} beats a minute, strength ${strength}${still() && settings.coverMoves ? ', still: the computer asks for less motion' : ''}${floors.at(-1)?.paint?.ready() ? ', drawn by the graphics card' : cant ? ', the graphics card can’t draw it' : ''}`;
 
 /** Them as they stand now, still, in the colours `from` has set itself: for the last record's room, on its way off. */
 export function danceWas(into: HTMLElement, from: HTMLElement): void {

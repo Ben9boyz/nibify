@@ -7,10 +7,10 @@
   import { isPainted } from '../lib/themes';
   import { changeRoom, setAccent, setBackground, setRoomScheme, type Accent, type Background, type RoomScheme } from '../lib/room.svelte';
   import type { Blur } from '../lib/grade';
-  import { blurNow, setCoverBlur, setCoverGlow, setCoverMoves, settings } from '../lib/settings.svelte';
+  import { blurNow, setCoverBlur, setCoverGlow, settings } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import LookCards from './LookCards.svelte';
-  import Switch from './Switch.svelte';
+  import LiveSwitch from './LiveSwitch.svelte';
 
   /** the playing record's cover */
   let { cover = null }: { cover?: string | null } = $props();
@@ -73,11 +73,11 @@
     </div>
   {/if}
   {#if isPainted(settings.look)}
-    <Switch label="Live background" hint="The picture behind moves while music plays, the more the faster the song. Off: it stands still." on={settings.coverMoves} onflip={setCoverMoves} />
+    <LiveSwitch hint="The picture behind moves while music plays, the more the faster the song. Off: it stands still." />
   {/if}
   {#if settings.coverGlow}
     <Chips label="Blur" options={CLEARER} value={blurNow()} onpick={(v: Blur) => changeRoom(() => setCoverBlur(v))} hint={BLUR_SAID[blurNow()]} />
-    <Switch label="Live background" hint="The album art behind flows round like ink in water, the more the faster the song. Off: it stands still." on={settings.coverMoves} onflip={setCoverMoves} />
+    <LiveSwitch hint="The album art behind flows round like ink in water, the more the faster the song. Off: it stands still." />
   {/if}
 </section>
 

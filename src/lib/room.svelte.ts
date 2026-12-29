@@ -9,7 +9,7 @@
 //    moment, so it never flashes
 //  - Settings can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
 import { auraColour, auraOf, type Aura } from './aura';
-import { dance, danceAt, danceOf, danceTo, danceWas } from './dance';
+import { dance, danceAt, danceBy, danceOf, danceTo, danceWas } from './dance';
 import { every } from './beat';
 import { flushSync, untrack } from 'svelte';
 import { behind, coverBehind, coverColours, type Look } from './coverColours';
@@ -660,6 +660,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       void roomSettings.coverMoves;
       danceTo(!spotify.nowPlaying().paused);
     });
+    $effect(() => danceBy(roomSettings.liveStrength));
     // as fast as the song is: asked for once it has stayed a moment, kept for as long as Spotify runs
     $effect(() => {
       const uri = song;

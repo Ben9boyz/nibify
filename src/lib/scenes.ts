@@ -131,9 +131,9 @@ float field(vec2 p, float n, float t, float seed, float px) {
   float d = length(to);
   float core = max(0.62 * px, 0.0004 + 0.0011 * big);
   // (the largest have rays, as through a lens)
-  float rays = smoothstep(0.55, 0.9, big) * (exp(-to.x / (0.6 * px) - to.y * 190.0) + exp(-to.y / (0.6 * px) - to.x * 190.0));
-  float glint = 0.7 + 0.3 * sin(t * (0.5 + 1.8 * r) + r * 40.0);
-  return step(0.42, r) * glint * (smoothstep(core + 0.5 * px, core - 0.5 * px, d) * (0.4 + 0.6 * big) + 0.45 * rays + big * 0.12 * exp(-d * 260.0));
+  float rays = smoothstep(0.7, 0.95, big) * (exp(-to.x / (0.6 * px) - to.y * 190.0) + exp(-to.y / (0.6 * px) - to.x * 190.0));
+  float glint = 0.7 + 0.3 * sin(t * (0.3 + 0.8 * r) + r * 40.0);
+  return step(0.6, r) * glint * (smoothstep(core + 0.5 * px, core - 0.5 * px, d) * (0.3 + 0.7 * big) + 0.45 * rays + big * 0.12 * exp(-d * 260.0));
 }
 float line1(vec2 p, vec2 a, vec2 b) {
   vec2 v = b - a, w = p - a;
@@ -158,7 +158,7 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   float milk = band * (0.35 + 0.9 * smoothstep(0.32, 0.75, dust));
   vec3 hue = mix(aura(dn(vec3(0.17, 0.17, 0.3), vec3(0.8, 0.8, 0.95)), one, 0.95 - 0.62 * day), aura(dn(vec3(0.23, 0.15, 0.27), vec3(0.93, 0.82, 0.93)), two, 0.95 - 0.62 * day), smoothstep(0.35, 0.65, noise(q * 1.7)));
   c = mix(c + hue * milk * (1.0 - 0.55 * band * smoothstep(0.5, 0.72, cloud(q * 2.3 + 11.0))), mix(c, hue, 0.75 * milk), day);
-  float s = field(near, 21.0, t, 0.0, px) + field(q + 0.6 * lean, 38.0, t, 17.0, px) + (0.55 + 0.8 * band) * field(far1, 74.0, t, 31.0, px) + band * 0.8 * field(far1, 120.0, t, 53.0, px);
+  float s = field(near, 21.0, t, 0.0, px) + field(q + 0.6 * lean, 38.0, t, 17.0, px) + (0.3 + 0.8 * band) * field(far1, 74.0, t, 31.0, px) + band * 0.6 * field(far1, 120.0, t, 53.0, px);
   c += (dn(vec3(0.9, 0.93, 1.0), vec3(-0.5, -0.47, -0.36))) * s;
   // a few of them joined into figures
   vec2 g = near * 4.6, i = floor(g);
@@ -167,11 +167,11 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     vec2 at = i + vec2(float(x), float(y));
     vec2 a = star(at);
-    if (hash(at + 11.0) > 0.52) joined = min(joined, line1(g, a, star(at + vec2(1.0, 0.0))));
-    if (hash(at + 23.0) > 0.62) joined = min(joined, line1(g, a, star(at + vec2(0.0, 1.0))));
+    if (hash(at + 11.0) > 0.56) joined = min(joined, line1(g, a, star(at + vec2(1.0, 0.0))));
+    if (hash(at + 23.0) > 0.66) joined = min(joined, line1(g, a, star(at + vec2(0.0, 1.0))));
     node = min(node, length(g - a));
   }
-  float where1 = smoothstep(0.3, 0.52, noise(q * 1.25 + 2.0));
+  float where1 = smoothstep(0.47, 0.6, noise(q * 1.25 + 2.0));
   c += dn(vec3(0.5, 0.53, 0.6), vec3(-0.42, -0.4, -0.3)) * where1 * (0.62 * smoothstep(1.25, 0.45, joined / (4.6 * fine)) + 0.1 * exp(-joined * 60.0) + 1.4 * smoothstep(0.011 + 2.3 * px, 0.011 - 2.3 * px, node) + 0.3 * exp(-node * 34.0));
   // the chart's rings, round the pole
   float far = length(v);

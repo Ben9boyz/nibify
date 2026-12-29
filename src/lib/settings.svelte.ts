@@ -142,6 +142,8 @@ export interface Settings {
   ownScheme: boolean;
   /** the live background: it moves while music plays (lib/dance.ts). Off unless asked for: the still one is the owner's choice */
   coverMoves: boolean;
+  /** how much it moves, 0 (barely) to 100 (strong); 50 is nibify's own */
+  liveStrength: number;
   /** locking an album opens the full-screen player (#7) */
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
@@ -247,6 +249,7 @@ export function loadSettings(): Settings {
     coverBlur: BLURS.find((b) => b === saved.coverBlur) ?? 'deep',
     glassBlur: BLURS.find((b) => b === saved.glassBlur) ?? 'clear',
     coverMoves: saved.coverMoves === true,
+    liveStrength: typeof saved.liveStrength === 'number' ? Math.min(100, Math.max(0, saved.liveStrength)) : 50,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
     albumWithout: columnsOff(saved.albumWithout),
@@ -412,6 +415,10 @@ export function setCoverBlur(blur: Blur): void {
 }
 export function setCoverMoves(coverMoves: boolean): void {
   settings.coverMoves = coverMoves;
+  save();
+}
+export function setLiveStrength(liveStrength: number): void {
+  settings.liveStrength = Math.min(100, Math.max(0, Math.round(liveStrength)));
   save();
 }
 export function setLockFullScreen(lockFullScreen: boolean): void {
