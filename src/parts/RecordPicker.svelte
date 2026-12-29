@@ -3,12 +3,14 @@
   the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
   pressed, it plays. The small crate under them brings all your albums and playlists out, the turntable still in
   view: a crate of large sleeves one behind another, latest first, to flip through with the wheel, the arrows or the line
-  under it, with a search. The one in front pressed plays, and they go back.
+  under it, with a search. The one in front pressed plays, and they go back;
+  its Play next puts it after the song that's on, and you can go on looking.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { fade, fly } from 'svelte/transition';
   import { searchable, wordsOf } from '../lib/finds';
+  import { queueUp } from '../lib/queueUp';
   import { say, tryTo } from '../lib/say';
   import { byVibe, known, vibeOf, type Known, type OnNow } from '../lib/vibe';
   import type { ShelfRecord, SpotifyAdapter } from '../spotify/adapter';
@@ -89,6 +91,11 @@
   let front = $state(0);
   const near = $derived(found.slice(Math.max(0, front - 2), front + BEHIND + 2).map((r, i) => ({ r, k: Math.max(0, front - 2) + i - front })));
   const at = $derived(found[front]);
+  // (its tick is gone once you've been to another)
+  $effect(() => {
+    void at?.uri;
+    lined = null;
+  });
   $effect(() => {
     void [kind, search, !shelf];
     // (what's on already isn't what you're looking for)
@@ -123,6 +130,29 @@
     open = false;
     void tryTo(`play ${r.name}`, spotify.playAlbum(r.uri), onplay);
   }
+  /** After the song that's on, before what's queued already: an album in its order, or shuffled where Shuffle is on, as
+   *  it would play. No more of a long playlist than Spotify shows of its queue. */
+  const NEXT_MOST = 80;
+  let lining = $state<string | null>(null);
+  let lined = $state<string | null>(null);
+  async function next(r: ShelfRecord): Promise<void> {
+    if (lining) return;
+    lining = r.uri;
+    const read = async () => {
+      const { songs } = await (r.uri.includes(':playlist:') ? spotify.playlist(r.uri) : spotify.album(r.uri));
+      const uris = songs.map((s) => s.uri);
+      if (spotify.nowPlaying().shuffle) for (let i = uris.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [uris[i], uris[j]] = [uris[j]!, uris[i]!];
+      }
+      if (!uris.length) throw new Error('no songs in it');
+      const text = `${r.name} plays next`;
+      await queueUp(spotify, uris.slice(0, NEXT_MOST), text, text);
+    };
+    await tryTo(`play ${r.name} next`, read(), () => (lined = r.uri));
+    lining = null;
+  }
+
   /** the arrows flip; in the search only those up and down, the others are for what's typed */
   function about(e: KeyboardEvent): void {
     const by = { ArrowRight: 1, ArrowDown: 1, PageDown: 10, ArrowLeft: -1, ArrowUp: -1, PageUp: -10 }[e.key];
@@ -134,7 +164,8 @@
   const first = (e: KeyboardEvent) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (at) put(at);
+    if (at && e.shiftKey) void next(at);
+    else if (at) put(at);
     else say('Nothing by that name in your library');
   };
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -171,6 +202,11 @@
       <div class="which" aria-live="polite">
         {#key at.uri}<div in:fade={{ duration: calm ? 0 : 160 }}><b>{at.name}</b><span>{at.by}{#if playing.includes(at.uri)}{' · on now'}{/if}</span></div>{/key}
       </div>
+      {#if now}
+        <button class="next" type="button" onclick={() => next(at)} disabled={lining === at.uri} aria-label="Play {at.name} after this song" title="After this song (Shift+Enter in the search)">
+          <Icon name={lined === at.uri ? 'check' : 'queue'} size={14} />{lined === at.uri ? 'Plays next' : 'Play next'}
+        </button>
+      {/if}
       {#if found.length > 1}
         <div class="along" style:--part={front / (found.length - 1)}><input type="range" min="0" max={found.length - 1} step="1" bind:value={front} aria-label="Along the crate" aria-valuetext={at.name} /><small>{front + 1} of {found.length}</small></div>
       {/if}
@@ -329,7 +365,7 @@
   .picker {
     /* a sleeve as large as there's room for beside the controls, and with those behind it over it */
     --wide: clamp(290px, 28.5cqi, 700px);
-    --sleeve: min(var(--wide), calc((100vh - 340px) / 1.32), 640px);
+    --sleeve: min(var(--wide), calc((100vh - 382px) / 1.32), 640px);
     position: absolute;
     /* (under Spotify's own window buttons, 64 px of this corner) */
     inset: 72px 24px 24px auto;
@@ -485,6 +521,26 @@
   .which span {
     color: var(--nib-muted);
   }
+  .next {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 14px 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--nib-glass);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .next:hover {
+    background: var(--nib-glass2);
+  }
+  .next:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
   .along {
     display: flex;
     align-items: center;
@@ -535,7 +591,7 @@
     .picker {
       box-sizing: border-box;
       --wide: clamp(300px, 34cqi, 400px);
-      --sleeve: min(calc(var(--wide) - 32px), calc((100vh - 350px) / 1.32));
+      --sleeve: min(calc(var(--wide) - 32px), calc((100vh - 392px) / 1.32));
       padding: 16px;
       border-radius: 22px;
       background: var(--nib-panel);

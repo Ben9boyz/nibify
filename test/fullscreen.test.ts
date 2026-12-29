@@ -191,6 +191,23 @@ describe('the full-screen player', () => {
     expect(screen.getByRole('button', { name: 'Fits this song' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('Play next puts a record after the song, before what is queued, and leaves the crate open', async () => {
+    const { spotify, stop: s } = setup();
+    stop = s;
+    const songs = ['a', 'b'].map((id) => ({ uri: `spotify:track:${id}` }));
+    vi.spyOn(spotify, 'shelf').mockResolvedValue({ albums: [{ uri: 'spotify:album:x', name: 'Ørsted', by: 'Åse', imageUrl: null }], playlists: [] });
+    vi.spyOn(spotify, 'album').mockResolvedValue({ uri: 'spotify:album:x', name: 'Ørsted', artists: [], coverUrl: null, songs } as never);
+    const plays = vi.spyOn(spotify, 'playAlbum');
+    await spotify.setShuffle(false);
+    const before = spotify.queue().queued.map((q) => q.track.uri);
+    openFullScreen();
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Play Ørsted after this song' }));
+    await waitFor(() => expect(spotify.queue().queued.map((q) => q.track.uri)).toEqual(['spotify:track:a', 'spotify:track:b', ...before]));
+    expect(plays).not.toHaveBeenCalled();
+    expect(await screen.findByText('Plays next')).toBeTruthy();
+  });
+
   it('sinks away before it goes, and opened again meanwhile it goes at once', async () => {
     const s = setup();
     stop = s.stop;
