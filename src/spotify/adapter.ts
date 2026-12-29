@@ -146,7 +146,8 @@ export interface SpotifyAdapter {
   next(): void;
   previous(): void;
   seek(ms: number): void;
-  setShuffle(on: boolean): void;
+  /** Done once Spotify has it on (or off): what's played after it is then shuffled from its first song. */
+  setShuffle(on: boolean): Promise<void>;
   setRepeat(mode: Repeat): void;
   setVolume(volume: number): void;
   toggleMute(): void;

@@ -336,8 +336,8 @@
     row.querySelector<HTMLElement>('.song')?.focus({ preventScroll: true });
   }
   const shufflePlay = () => {
-    if (!player.now.shuffle) spotify.setShuffle(true);
-    play();
+    // (on first, then played: at the same moment, it began in its own order)
+    void tryTo(`shuffle this ${what}`, spotify.setShuffle(true).then(() => spotify.playAlbum(uri)), player.refresh);
   };
   const play = (from?: string) => void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from), player.refresh);
   const toggle = () => {

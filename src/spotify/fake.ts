@@ -205,7 +205,7 @@ export function createFakeSpotify(
       const length = current()?.durationMs ?? 0;
       state.positionMs = Math.min(Math.max(0, ms), length);
     },
-    setShuffle(on: boolean) {
+    async setShuffle(on: boolean) {
       state.shuffle = on;
     },
     setRepeat(mode: Repeat) {

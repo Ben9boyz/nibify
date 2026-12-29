@@ -141,6 +141,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,
+    // (a mood's or style's ▶ in the 2D view: did Spotify take the songs given?)
+    `last mix: ${JSON.stringify((window as unknown as { nibLastMix?: unknown }).nibLastMix) ?? 'none'}`,
     `records drawn: ${drawnWhere()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];

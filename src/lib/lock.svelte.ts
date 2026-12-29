@@ -295,7 +295,8 @@ export async function goSheet(): Promise<void> {
   }
   const { order, lock, mins } = sh.choice;
   if (sh.mode === 'start') {
-    if (s.nowPlaying().shuffle !== (order === 'shuffle')) s.setShuffle(order === 'shuffle');
+    // (first, then played, or it starts in the order it was in)
+    await s.setShuffle(order === 'shuffle').catch(() => {});
     asked = sh.uri;
     await tryTo('play that', playRecord(s, sh.uri, sh.songUri ?? undefined));
   }

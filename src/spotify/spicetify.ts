@@ -144,7 +144,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     next: () => Player.next(),
     previous: () => Player.back(),
     seek: (ms) => Player.seek(ms),
-    setShuffle: (on) => Player.setShuffle(on),
+    async setShuffle(on) {
+      if (safe(() => Player.getShuffle(), !on) === on) return;
+      // (Player.setShuffle gives nothing to wait for; PlayerAPI's own, which it calls, does)
+      const own = Player.origin;
+      await (typeof own?.setShuffle === 'function' ? own.setShuffle(on) : Player.setShuffle(on));
+      for (let i = 0; i < 30 && safe(() => Player.getShuffle(), on) !== on; i++) await new Promise((r) => setTimeout(r, 50));
+    },
     setRepeat: (mode) => Player.setRepeat(REPEATS.indexOf(mode)),
     setVolume: (v) => Player.setVolume(Math.min(Math.max(0, v), 1)),
     toggleMute: () => Player.toggleMute(),

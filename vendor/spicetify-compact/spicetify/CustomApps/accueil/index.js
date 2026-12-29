@@ -997,9 +997,19 @@ function useAlbumDates(albums, enabled) {
 
 // ---------- actions ----------
 
+// nibify: Spotify's shuffle, on (or off) by the time this is done. Asked for and played in the same breath, the record
+// began in its own order: Spotify hadn't got round to it, and Player.setShuffle gives nothing to wait for.
+async function nibShuffle(on) {
+  const P = Spicetify.Player;
+  if (P.getShuffle?.() === on) return;
+  await (typeof P.origin?.setShuffle === "function" ? P.origin.setShuffle(on) : P.setShuffle(on));
+  for (let i = 0; i < 30 && P.getShuffle?.() !== on; i++) await nibWait(50);
+}
+const nibWait = (ms) => new Promise((r) => setTimeout(r, ms));
+
 async function play(uri, shuffle) {
   try {
-    if (shuffle !== undefined) await Spicetify.Player.setShuffle(shuffle);
+    if (shuffle !== undefined) await nibShuffle(shuffle);
     await Spicetify.Player.playUri(uri);
   } catch (e) {
     Spicetify.showNotification?.(tr("Lecture impossible : ") + (e?.message || e), true);
@@ -2340,7 +2350,23 @@ async function playShuffled(contextUri, uris, emptyMsg) {
     const j = Math.floor(Math.random() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
   }
-  await Spicetify.Platform.PlayerAPI.play({ uri: contextUri, pages: [{ items: list.slice(0, 1000).map((uri) => ({ uri, type: "track" })) }] }, { featureIdentifier: "accueil" }, {});
+  // nibify: with Spotify's own shuffle on, as the button says, and looked at after: did it take the list?
+  await nibShuffle(true).catch((e) => warn("aléatoire", e));
+  const songs = list.slice(0, 1000);
+  await Spicetify.Platform.PlayerAPI.play({ uri: contextUri, pages: [{ items: songs.map((uri) => ({ uri, type: "track" })) }] }, { featureIdentifier: "accueil" }, {});
+  const ours = new Set(songs);
+  const now = () => { const d = Spicetify.Player.data || {}; return { from: d.context?.uri ?? d.context_uri, song: (d.item || d.track)?.uri }; };
+  const took = () => { const n = now(); return n.from === contextUri || ours.has(n.song); };
+  for (let i = 0; i < 30 && !took(); i++) await nibWait(100);
+  const ok = took();
+  window.nibLastMix = { asked: contextUri, songs: songs.length, got: now(), ok, shuffle: Spicetify.Player.getShuffle?.() };
+  if (ok) return;
+  // (it didn't: the first one, and as many as a queue holds well after it; nothing in the queue if that doesn't play
+  // either: a lock of nibify's holds the music)
+  const before = now().song;
+  await Spicetify.Player.playUri(songs[0]);
+  for (let i = 0; i < 20 && now().song === before; i++) await nibWait(100);
+  if (now().song !== before) await Spicetify.Platform.PlayerAPI.addToQueue(songs.slice(1, 80).map((uri) => ({ uri })));
 }
 
 // nibify: a mood's ▶ shuffles the songs of every album and playlist in it (it played only the songs that had the mood
@@ -2361,11 +2387,20 @@ function nibShuffled(items) {
   }
   return list;
 }
+// nibify: what the mix plays from. It was the address of the first playlist in it, and Spotify, which knows that one,
+// played it and not the songs given. A folder's address, as a style's ▶ has, but of a folder that isn't there: Spotify has
+// nothing of its own to play for it, so it takes the songs. (The same for a mood each time, 16 hexadecimal digits.)
+function nibMixUri(mood) {
+  let a = 2166136261, b = 5381;
+  for (const c of mood) { a = Math.imul(a ^ c.codePointAt(0), 16777619); b = (Math.imul(b, 33) + c.codePointAt(0)) | 0; }
+  const hex = (n) => (n >>> 0).toString(16).padStart(8, "0");
+  return `spotify:user:${encodeURIComponent(Spicetify.Platform.username || "nibify")}:folder:${hex(a)}${hex(b)}`;
+}
 async function playMood(mood, cards) {
   const sources = cards.filter((c) => /^spotify:(playlist|album|artist):/.test(c.uri));
   const lists = [];
   await pool(sources, 8, async (c) => { lists.push(await moodTracks(c.uri, true)); });
-  await playShuffled(sources[0]?.uri, nibFairly(lists), tr("aucun titre dans cette ambiance"));
+  await playShuffled(nibMixUri(mood), nibFairly(lists), tr("aucun titre dans cette ambiance"));
 }
 
 // ---------- plus tard ----------
