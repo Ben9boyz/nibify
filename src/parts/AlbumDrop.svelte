@@ -29,7 +29,7 @@
   import { tryTo } from '../lib/say';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu, within } from '../lib/menu';
-  import { outOfPlaylist } from '../lib/outOfPlaylist';
+  import { arranged, moveInPlaylist, outOfPlaylist } from '../lib/outOfPlaylist';
   import { pageOf } from '../lib/uri';
   import type { Album, AlbumSong, SpotifyAdapter } from '../spotify/adapter';
   import type { Flip } from '../twod/pull';
@@ -193,7 +193,6 @@
   let seen = $state(0);
   /** the opening is over: rows put in later just are there */
   let settled = $state(false);
-  let dragging = false;
   // your plays of each song (the 2D view's play log): in all under the name, and a playlist you've played from gets the
   // Plays column
   let plays = $state.raw<PlayCounts>(new Map());
@@ -213,24 +212,27 @@
   const FULL = 2 * SPARE + STEP + TALL;
   /** the spare ones put in so far: none as it opens (the room is busy moving), then a few a frame once it has settled */
   let spared = $state(0);
-  const span = $derived(seen || found ? FULL : Math.min(FULL, TALL + spared));
+  /** a song is being dragged: none of the rows is taken out meanwhile (its own gone, the drag would never end) */
+  let hold = $state.raw<{ from: number; to: number } | null>(null);
+  const span = $derived(hold ? hold.to - hold.from : seen || found ? FULL : Math.min(FULL, TALL + spared));
   $effect(() => {
     if (!settled || TALL + spared >= FULL) return;
     const more = requestAnimationFrame(() => (spared += STEP));
     return () => cancelAnimationFrame(more);
   });
-  const from = $derived(Math.max(0, Math.min(seen - SPARE, listed.length - span)));
+  const from = $derived(hold ? hold.from : Math.max(0, Math.min(seen - SPARE, listed.length - span)));
   /** this many songs since the last look is flung, and it then looks so many ahead */
   const FLUNG = 5;
   const LEAD = SPARE - 4;
   let lookedAt = 0;
   const look = (list: Element) => {
-    // (a row being dragged stays, or the drag would never end)
     // (flung: most of the spare ones lie where it's heading, or it would run past them)
     const went = (list.scrollTop - lookedAt) / ROW;
     lookedAt = list.scrollTop;
     const lead = Math.abs(went) < FLUNG ? 0 : Math.sign(went) * LEAD;
-    if (!dragging) seen = Math.floor((list.scrollTop / ROW + lead) / STEP) * STEP;
+    const now = Math.floor((list.scrollTop / ROW + lead) / STEP) * STEP;
+    if (hold) return void (hold = { from: Math.max(0, Math.min(hold.from, now - SPARE)), to: Math.min(listed.length, Math.max(hold.to, now - SPARE + FULL)) });
+    seen = now;
     // (scrolled before it has settled: the spare ones are needed now)
     if (list.scrollTop > 0) spared = FULL;
     clearTimeout(resting);
@@ -443,6 +445,55 @@
     album = rest;
     if (!(await outOfPlaylist(spotify, { uri, name, songs: was.songs }, songs)) && album === rest) album = was;
   }
+  // ── moved to another place in it: dragged, or Alt and the arrows. Only in its own order, all of it shown ──
+  const moves = $derived(isList && !!album?.editable && !sort && !found && album.songs.length > 1);
+  /** the ones being dragged, and before which song they'd be put */
+  let held = $state.raw<ReadonlySet<AlbumSong> | null>(null);
+  let slot = $state<number | null>(null);
+  function over(e: DragEvent): void {
+    if (!moves || !held || !rows || !album || !e.dataTransfer) return;
+    e.preventDefault();
+    e.stopPropagation();
+    // (whichever Spotify's own drag allows)
+    e.dataTransfer.dropEffect = /^(all|move|copyMove|linkMove|uninitialized)$/.test(e.dataTransfer.effectAllowed) ? 'move' : 'copy';
+    const at = Math.max(0, Math.min(album.songs.length, Math.round((e.clientY - rows.getBoundingClientRect().top) / ROW)));
+    slot = arranged(album.songs, held, at) ? at : null;
+  }
+  function drop(e: DragEvent): void {
+    if (!moves || !held) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const [songs, at] = [held, slot];
+    held = slot = null;
+    if (at !== null) void moveTo(songs, at);
+  }
+  async function moveTo(moving: ReadonlySet<AlbumSong>, at: number): Promise<void> {
+    const was = album;
+    const to = was && arranged(was.songs, moving, at);
+    if (!was || !to) return;
+    const now = { ...was, songs: to.songs.map((s, i) => (s.n === i + 1 ? s : { ...s, n: i + 1 })) };
+    const at2 = new Map(to.songs.map((s, i) => [s, now.songs[i]!]));
+    const same = (s: AlbumSong) => at2.get(s)!;
+    if (picked.size) picked = before = new Set([...picked].map(same));
+    if (anchor) anchor = same(anchor);
+    album = now;
+    const ok = await moveInPlaylist(spotify, { uri, name, songs: was.songs }, to.songs.filter((s) => moving.has(s)), to.after);
+    if (!ok && album === now) (unpick(), (album = was));
+  }
+  /** one place up or down, the focus with it */
+  async function nudge(song: AlbumSong, way: 1 | -1): Promise<void> {
+    if (!moves || !album) return;
+    const moving = new Set(picked.has(song) ? pickedSongs() : [song]);
+    const places = album.songs.flatMap((s, i) => (moving.has(s) ? [i] : []));
+    const at = way < 0 ? places[0]! - 1 : places.at(-1)! + 2;
+    if (at < 0 || at > album.songs.length) return;
+    const to = arranged(album.songs, moving, at)!.songs.indexOf(song);
+    void moveTo(moving, at);
+    await tick();
+    const row = rows?.querySelectorAll<HTMLElement>('.song')[to - from];
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }
   const pickedSongs = () => order.filter((s) => picked.has(s));
   function queuePicked(first = false): void {
     const uris = pickedSongs().map((s) => s.uri);
@@ -484,8 +535,12 @@
   };
   /** a row dragged: with the others, when it's one of those picked */
   const dragSong = (song: AlbumSong) => (e: DragEvent) => {
-    if (picked.size < 2 || !picked.has(song)) return spotify.dragLibraryItem(e, song.uri, song.name);
+    if (picked.size < 2 || !picked.has(song)) {
+      held = new Set([song]);
+      return spotify.dragLibraryItem(e, song.uri, song.name);
+    }
     const songs = pickedSongs();
+    held = new Set(songs);
     const many = `${songs.length} songs`;
     spotify.dragLibraryItem(e, songs.map((s) => s.uri), many);
     // (under the pointer: how many, not the one row)
@@ -514,6 +569,11 @@
       }
       (to < 0 ? field : songs[to])?.focus();
       return;
+    }
+    if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && moves) {
+      e.preventDefault();
+      e.stopPropagation();
+      return void nudge(song, e.key === 'ArrowDown' ? 1 : -1);
     }
     if (e.target !== e.currentTarget) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && album?.editable && !e.repeat) {
@@ -660,7 +720,7 @@
     {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} ondragstart={() => (dragging = true)} ondragend={() => (dragging = false)}>
+        <div class="songs table" use:begin class:dated class:counted role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
           <div class="th" role="row">
             <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
             {@render heading(sort?.by === 'artist' ? 'artist' : 'title', sort?.by === 'artist' ? 'Artist' : 'Title', 'title or artist')}
@@ -671,9 +731,10 @@
           </div>
           <!-- (as tall as all its songs from the start, so the scrollbar doesn't shift as they're put in) -->
           <ol class="rows" bind:this={rows} style:min-height="{listed.length * ROW}px" style:padding-top="{from * ROW}px">
+            {#if slot !== null}<li class="here" role="presentation" style:top="{slot * ROW}px"></li>{/if}
             {#each listed.slice(from, from + span) as song, k (from + k)}
               {@const i = from + k}
-              <li class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
+              <li class:held={held?.has(song)} class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
                 <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
@@ -1372,7 +1433,22 @@
   .way.down {
     rotate: 180deg;
   }
+  /* a song dragged up or down the list: it dims where it was, and a line says where it goes */
+  .held {
+    opacity: 0.4;
+  }
+  .here {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    height: 3px;
+    margin-top: -1.5px;
+    border-radius: 2px;
+    background: var(--nib-brass);
+    pointer-events: none;
+  }
   .rows {
+    position: relative;
     margin: 0;
     padding: 0;
     list-style: none;

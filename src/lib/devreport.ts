@@ -175,7 +175,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
-    `last songs out of a playlist: ${outReport()}`,
+    `last songs out of a playlist, or moved in it: ${outReport()}`,
     `canvas video: ${videoReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,

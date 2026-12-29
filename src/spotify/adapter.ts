@@ -73,10 +73,15 @@ export interface AlbumSong extends Track {
   uid?: string;
 }
 
-/** Songs taken out of a playlist, and the one they came after (null: they were first). */
+/** One row of a playlist. */
+export interface Row {
+  uri: string;
+  uid?: string;
+}
+/** Songs of a playlist that stood together, and the one they came after (null: they were first). */
 export interface PutBack {
-  uris: string[];
-  after: { uri: string; uid?: string } | null;
+  songs: Row[];
+  after: Row | null;
 }
 
 /** An album and its songs (#9's drop-down). */
@@ -193,9 +198,11 @@ export interface SpotifyAdapter {
   takeBack(playlistUri: string, uris: string[], from: number): Promise<void>;
   /** Takes these rows of a playlist out of it, no other copies of the same songs. Rejects, with nothing taken out, when
    *  it can't tell which rows they are. */
-  removeFromPlaylist(playlistUri: string, songs: readonly { uri: string; uid?: string }[]): Promise<void>;
+  removeFromPlaylist(playlistUri: string, songs: readonly Row[]): Promise<void>;
   /** …and in again where they were; at the end when the song they came after is gone. */
   putBack(playlistUri: string, places: readonly PutBack[]): Promise<void>;
+  /** Moves rows of a playlist, in this order, to after another one (null: to its top). */
+  moveInPlaylist(playlistUri: string, songs: readonly Row[], after: Row | null): Promise<void>;
   /** The library's folders and playlists, as a tree (#20). */
   libraryTree(): Promise<LibraryNode[]>;
   /** Opens Spotify's own right-click menu for a library playlist or folder where the pointer is (#15). False when Spotify
@@ -243,7 +250,10 @@ export interface SpotifyAdapter {
   backBy(steps: number): void;
   /** Like navigate, but replaces the current history entry (no back step). */
   replace(path: string): void;
-  onNavigate(cb: (path: string) => void): Unsubscribe;
+  /** `back`: whether it was reached by going back (or forward), not by a link or the Home button; undefined when Spotify
+   *  doesn't say. A page that sent you on at once (Home, to the view it stands for) isn't said, and what it sent you on to
+   *  was reached as it was. */
+  onNavigate(cb: (path: string, back?: boolean) => void): Unsubscribe;
   // the right panel, where the Nibify sidebar lives
   /** Opens Spotify's Now Playing panel (the right panel). */
   showNowPlayingPanel(): void;

@@ -174,14 +174,22 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     box.classList.toggle('aside', on);
     dim.classList.toggle('aside', on);
   };
+  /** (over the list a song can be moved in, it's that: the sleeve stays till it's taken away from there) */
+  const gone = (e: DragEvent) => {
+    if ((e.target as Element | null)?.closest?.('.nib-pull [data-moves]')) return;
+    window.removeEventListener('dragover', gone, true);
+    step(true);
+  };
   const letGo = () => {
     clearTimeout(aside);
+    window.removeEventListener('dragover', gone, true);
     window.removeEventListener('dragend', letGo, true);
     step(false);
   };
-  box.addEventListener('dragstart', () => {
+  box.addEventListener('dragstart', (e) => {
     clearTimeout(aside);
-    aside = setTimeout(() => step(true), 60);
+    if ((e.target as Element | null)?.closest?.('[data-moves]')) window.addEventListener('dragover', gone, true);
+    else aside = setTimeout(() => step(true), 60);
     window.addEventListener('dragend', letGo, true);
   });
 

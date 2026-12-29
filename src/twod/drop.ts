@@ -159,14 +159,21 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (!card) return void (finding = setTimeout(() => reopen(back, until), 60));
     toggle(card, back.was, back.songs);
   };
-  const moved2d = (path: string) => {
+  const moved2d = (path: string, wentBack?: boolean) => {
     const was = at;
     at = path;
-    if (path === was) return;
+    // (Home, pressed in the view itself or on the way to it, is the view with nothing open: only going back opens again
+    // what was. Undefined: this Spotify doesn't say which it was)
+    const afresh = wentBack === false && path.startsWith('/accueil');
+    if (path === was) {
+      if (afresh) (putBack(), close(false));
+      return;
+    }
     clearTimeout(finding);
     if (left?.at === path) {
       const back = left;
       left = null;
+      if (afresh) return close(false, false);
       // (once the view is there again: Spotify is only now on its way to it)
       finding = setTimeout(() => reopen(back), 0);
       return;

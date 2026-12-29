@@ -71,10 +71,25 @@ export function createFakeSpotify(
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
     { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
   ];
-  const playlists = new Map<string, { name: string; uris: string[]; theirs?: boolean }>([
+  const playlists = new Map<string, { name: string; uris: string[]; uids?: string[]; theirs?: boolean }>([
     ['spotify:playlist:rainy', { name: 'Rainy days', uris: [] }],
     ['spotify:playlist:road', { name: 'Road trip', uris: [] }],
   ]);
+  /** a playlist's rows, each with an id that stays its own as others come and go */
+  const rowsOf = (uri: string): { uri: string; uid: string }[] => {
+    const p = playlists.get(uri);
+    if (!p) return [];
+    const ids = (p.uids ??= []);
+    ids.length = Math.min(ids.length, p.uris.length);
+    while (ids.length < p.uris.length) ids.push(`row${ids.length}`);
+    return p.uris.map((u, i) => ({ uri: u, uid: ids[i]! }));
+  };
+  const setRows = (uri: string, rows: { uri: string; uid: string }[]) => {
+    const p = playlists.get(uri)!;
+    p.uris.splice(0, p.uris.length, ...rows.map((r) => r.uri));
+    p.uids = rows.map((r) => r.uid);
+    listeners.playlist.forEach((cb) => cb(uri));
+  };
   const added = new Map<string, number>();
   for (const p of opts.playlists ?? []) {
     p.songs.forEach(({ addedAt, ...t }) => {
@@ -88,7 +103,7 @@ export function createFakeSpotify(
     song: new Set<(n: NowPlaying) => void>(),
     playpause: new Set<(n: NowPlaying) => void>(),
     queue: new Set<(q: Queue) => void>(),
-    nav: new Set<(p: string) => void>(),
+    nav: new Set<(p: string, back?: boolean) => void>(),
     playlist: new Set<(uri: string) => void>(),
   };
   const on = <T>(set: Set<T>, cb: T): Unsubscribe => {
@@ -125,10 +140,14 @@ export function createFakeSpotify(
     state.paused = paused;
     emit(listeners.playpause);
   };
+  let wentBack = false;
+  // (as Spotify's: a listener may send you on, and the others hear of that page, not of this one)
+  const arrived = (path: string) => listeners.nav.forEach((cb) => history[history.length - 1] === path && cb(path, wentBack));
   const visit = (path: string, replace: boolean) => {
     if (replace) history[history.length - 1] = path;
     else history.push(path);
-    listeners.nav.forEach((cb) => cb(path));
+    if (!replace) wentBack = false;
+    arrived(path);
   };
   const knownTracks = () => known.values();
   const trackOf = (uri: string): Track => known.get(uri) ?? { ...fakeTrack(uri.split(':').pop() ?? uri), uri };
@@ -287,7 +306,7 @@ export function createFakeSpotify(
       if (!p) throw new Error(`no playlist ${uri}`);
       const songs = p.uris.map((u, i) => {
         const at = added.get(`${uri} ${u}`);
-        return { ...trackOf(u), disc: 1, n: i + 1, uid: `row${i}`, ...(at !== undefined ? { addedAt: at } : {}) };
+        return { ...trackOf(u), disc: 1, n: i + 1, uid: rowsOf(uri)[i]!.uid, ...(at !== undefined ? { addedAt: at } : {}) };
       });
       return { uri, name: p.name, artists: [], coverUrl: null, songs, editable: !p.theirs };
     },
@@ -314,16 +333,22 @@ export function createFakeSpotify(
       return from;
     },
     async removeFromPlaylist(uri, songs) {
-      const list = playlists.get(uri)?.uris;
-      const rows = songs.map((s) => Number(s.uid?.slice(3)));
-      if (!list || !rows.length || rows.some((r, i) => list[r] !== songs[i]!.uri)) throw new Error('not there');
-      list.splice(0, list.length, ...list.filter((_, i) => !rows.includes(i)));
-      listeners.playlist.forEach((cb) => cb(uri));
+      const rows = rowsOf(uri);
+      if (!rows.length || !songs.length || songs.some((s) => !rows.some((r) => r.uid === s.uid))) throw new Error('not there');
+      setRows(uri, rows.filter((r) => !songs.some((s) => s.uid === r.uid)));
     },
     async putBack(uri, places) {
-      const list = playlists.get(uri)!.uris;
-      for (const { uris, after } of places) list.splice(after ? list.indexOf(after.uri) + 1 : 0, 0, ...uris);
-      listeners.playlist.forEach((cb) => cb(uri));
+      for (const { songs, after } of places) {
+        const rows = rowsOf(uri);
+        rows.splice(after ? rows.findIndex((r) => r.uid === after.uid) + 1 : 0, 0, ...songs.map((s) => ({ uri: s.uri, uid: `back${++uids}` })));
+        setRows(uri, rows);
+      }
+    },
+    async moveInPlaylist(uri, songs, after) {
+      const rows = rowsOf(uri).filter((r) => !songs.some((s) => s.uid === r.uid));
+      if (after && !rows.some((r) => r.uid === after.uid)) throw new Error('not there');
+      rows.splice(after ? rows.findIndex((r) => r.uid === after.uid) + 1 : 0, 0, ...songs.map(({ uri, uid }) => ({ uri, uid: uid! })));
+      setRows(uri, rows);
     },
     async takeBack(uri, uris, from) {
       const list = playlists.get(uri)?.uris;
@@ -378,13 +403,15 @@ export function createFakeSpotify(
     back() {
       if (history.length < 2) return;
       history.pop();
-      listeners.nav.forEach((cb) => cb(history[history.length - 1]!));
+      wentBack = true;
+      arrived(history[history.length - 1]!);
     },
     backBy(steps) {
       const n = Math.min(Math.max(0, Math.floor(steps)), history.length - 1);
       if (!n) return;
       history.splice(history.length - n, n);
-      listeners.nav.forEach((cb) => cb(history[history.length - 1]!));
+      wentBack = true;
+      arrived(history[history.length - 1]!);
     },
     replace: (path) => visit(path, true),
     onNavigate: (cb) => on(listeners.nav, cb),

@@ -96,15 +96,15 @@ it('where they stood: each run, and the song before it', async () => {
   await open();
   const all = (await spotify.playlist(LIST)).songs;
   expect(placesOf(all, new Set([all[0]!, all[2]!, all[3]!]))).toEqual([
-    { uris: [songs[0]!.uri], after: null },
-    { uris: [songs[2]!.uri, songs[3]!.uri], after: { uri: songs[1]!.uri, uid: 'row1' } },
+    { songs: [{ uri: songs[0]!.uri, uid: 'row0' }], after: null },
+    { songs: [{ uri: songs[2]!.uri, uid: 'row2' }, { uri: songs[3]!.uri, uid: 'row3' }], after: { uri: songs[1]!.uri, uid: 'row1' } },
   ]);
 });
 
 describe("in Spotify's own", () => {
   const start = (meta: any) => {
     const items = ['a', 'b', 'a'].map((x, i) => ({ uri: `spotify:track:${x}`, uid: `u${i}`, name: x }));
-    const api = { getContents: vi.fn(async () => ({ items, totalLength: 3 })), getMetadata: async () => meta, remove: vi.fn(async () => {}), add: vi.fn(async (..._: any[]) => {}) };
+    const api = { getContents: vi.fn(async () => ({ items, totalLength: 3 })), getMetadata: async () => meta, remove: vi.fn(async () => {}), move: vi.fn(async () => {}), add: vi.fn(async (..._: any[]) => {}) };
     const RootlistAPI = { getContents: vi.fn(async () => ({ items: [{ type: 'folder', items: [{ type: 'playlist', uri: LIST, canAdd: true }] }] })) };
     (globalThis as any).Spicetify = { Platform: { PlaylistAPI: api, RootlistAPI } };
     return { api, RootlistAPI, s: createSpicetifyAdapter() };
@@ -125,12 +125,20 @@ describe("in Spotify's own", () => {
     expect((await start({ name: 'M', isOwnedBySelf: false }).s.playlist(LIST)).editable).toBe(false);
     expect((await start({ name: 'M' }).s.playlist(LIST)).editable).toBe(true);
   });
+  it('moved after another, or to the top; never a row it cannot tell', async () => {
+    const { api, s } = start({});
+    const [a, b] = [{ uri: 'spotify:track:a', uid: 'u0' }, { uri: 'spotify:track:b', uid: 'u1' }];
+    await s.moveInPlaylist(LIST, [a], b);
+    await s.moveInPlaylist(LIST, [b], null);
+    expect(api.move.mock.calls).toEqual([[LIST, [a], { after: b }], [LIST, [b], { before: 'start' }]]);
+    await expect(s.moveInPlaylist(LIST, [a], { uri: b.uri })).rejects.toThrow();
+  });
   it('put back after its neighbour, or at the end when that is refused', async () => {
     const { api, s } = start({});
-    await s.putBack(LIST, [{ uris: ['x'], after: null }, { uris: ['y'], after: { uri: 'spotify:track:b', uid: 'u1' } }]);
+    await s.putBack(LIST, [{ songs: [{ uri: 'x' }], after: null }, { songs: [{ uri: 'y' }], after: { uri: 'spotify:track:b', uid: 'u1' } }]);
     expect(api.add.mock.calls.map((c) => c[2])).toEqual([{ before: 'start' }, { after: { uri: 'spotify:track:b', uid: 'u1' } }]);
     api.add.mockRejectedValueOnce(new Error('no'));
-    await s.putBack(LIST, [{ uris: ['z'], after: { uri: 'q', uid: 'gone' } }]);
+    await s.putBack(LIST, [{ songs: [{ uri: 'z' }], after: { uri: 'q', uid: 'gone' } }]);
     expect(api.add.mock.calls.at(-1)![2]).toEqual({ after: 'end' });
   });
 });
@@ -157,4 +165,76 @@ it("a row's cover is Spotify's smallest; one that won't load is the whole pictur
   expect(img.src).toBe(whole.replace('b273', '4851'));
   await fireEvent.error(img);
   expect(img.src).toBe(whole);
+});
+
+// ── moved to another place in it ──
+const dragTo = async (name: string, y: number) => {
+  const dataTransfer = { types: [], effectAllowed: 'copyMove', dropEffect: '', setData() {}, getData: () => '', setDragImage() {} };
+  await fireEvent.dragStart(row(name), { dataTransfer });
+  const list = document.querySelector('.songs')!;
+  const go = async (type: string) => {
+    const e = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { dataTransfer, clientY: y });
+    await fireEvent(list, e);
+    return e.defaultPrevented;
+  };
+  const over = await go('dragover');
+  const line = document.querySelector<HTMLElement>('.here')?.style.top;
+  await go('drop');
+  await fireEvent.dragEnd(row(name), { dataTransfer });
+  return { over, line };
+};
+
+it('dragged down the list it goes there, a line says where, and Undo moves it back', async () => {
+  await open();
+  expect(await dragTo('Two', 4 * 56 - 5)).toEqual({ over: true, line: `${4 * 56}px` });
+  expect(shown()).toEqual(['One', 'Three', 'Four', 'Two', 'Five']);
+  await screen.findByText('Moved Two to after Four');
+  expect(await kept()).toEqual(['One', 'Three', 'Four', 'Two', 'Five']);
+  await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(shown()).toEqual(['One', 'Two', 'Three', 'Four', 'Five']));
+});
+
+it('let go where it was, nothing is moved', async () => {
+  await open();
+  const move = vi.spyOn(spotify, 'moveInPlaylist');
+  expect((await dragTo('Two', 60)).line).toBeUndefined();
+  expect((await dragTo('Two', 110)).line).toBeUndefined();
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('several picked move together, to the top too, and stay picked; back each where it was', async () => {
+  await open();
+  await fireEvent.click(row('Three'), { metaKey: true });
+  await fireEvent.click(row('Five'), { metaKey: true });
+  await dragTo('Five', 0);
+  expect(shown()).toEqual(['Three', 'Five', 'One', 'Two', 'Four']);
+  expect(screen.getByRole('toolbar').textContent).toContain('2 songs');
+  await fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(shown()).toEqual(['One', 'Two', 'Three', 'Four', 'Five']));
+});
+
+it('Alt and the arrows move the song you are on, and you go with it; not past the ends', async () => {
+  await open();
+  row('Two').focus();
+  for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp']) {
+    await fireEvent.keyDown(document.activeElement!, { key, altKey: true });
+    await waitFor(() => expect((document.activeElement as HTMLElement).title).toBe('Play from Two'));
+  }
+  await waitFor(async () => expect(await kept()).toEqual(['One', 'Three', 'Two', 'Four', 'Five']));
+  row('One').focus();
+  await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp', altKey: true });
+  row('Five').focus();
+  await fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown', altKey: true });
+  expect(shown()).toEqual(['One', 'Three', 'Two', 'Four', 'Five']);
+});
+
+it('sorted by a column there is no place to drop on; refused, it goes back', async () => {
+  await open();
+  vi.spyOn(spotify, 'moveInPlaylist').mockRejectedValue(new Error('no'));
+  await dragTo('One', 5 * 56);
+  await screen.findByText("Couldn't move One");
+  await waitFor(() => expect(shown()).toEqual(['One', 'Two', 'Three', 'Four', 'Five']));
+  await fireEvent.click(screen.getByRole('button', { name: /Title/ }));
+  expect((await dragTo('One', 5 * 56)).over).toBe(false);
 });

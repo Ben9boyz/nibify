@@ -97,6 +97,24 @@ describe('the Spicetify adapter', () => {
     expect(seen).toEqual(['/', '/home']);
   });
 
+  it('says whether you went back there, and of a page that sends you on only where it sent you', () => {
+    stubSpicetify();
+    const heard = new Set<(l: unknown, a: string) => void>();
+    const go = (pathname: string, action: string) => heard.forEach((l) => l({ pathname }, action));
+    const H = (globalThis as Record<string, any>).Spicetify.Platform.History;
+    H.listen = (cb: any) => (heard.add(cb), () => heard.delete(cb));
+    const s = createSpicetifyAdapter();
+    // (Home: sent on by the first to hear of it, before the others have)
+    s.onNavigate((p) => p === '/' && go('/accueil', 'REPLACE'));
+    const seen: unknown[] = [];
+    s.onNavigate((p, back) => seen.push([p, back]));
+    go('/album/x', 'PUSH');
+    go('/', 'PUSH');
+    go('/album/x', 'POP');
+    go('/', 'POP');
+    expect(seen).toEqual([['/album/x', false], ['/accueil', false], ['/album/x', true], ['/accueil', true]]);
+  });
+
   it('finds the playing song before Spicetify has filled in Player.data, and in older shapes', () => {
     stubSpicetify();
     const S = (globalThis as Record<string, any>).Spicetify;

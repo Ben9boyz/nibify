@@ -21,6 +21,7 @@ const NEEDS: [string, string][] = [
   ['Platform.PlayerAPI.skipToNext', 'the lock on skipping'],
   ['Platform.PlaylistAPI.getContents', 'opening playlists'],
   ['Platform.PlaylistAPI.add', 'songs into playlists'],
+  ['Platform.PlaylistAPI.move', 'moving songs in a playlist'],
   ['Platform.PlaylistAPI.remove', 'songs out of playlists, and Undo of songs put in'],
   ['Platform.RootlistAPI.getContents', 'the library'],
   ['Platform.RootlistAPI.move', 'Tidy up, library folders and their Undo'],
@@ -108,6 +109,10 @@ export function addedOf(item: any): { addedAt?: number } {
 export function createSpicetifyAdapter(): SpotifyAdapter {
   const Player = Spicetify.Player;
   const History = Spicetify.Platform.History;
+  /** the page you're on was reached by going back or forward (undefined: Spotify doesn't say) */
+  let wentBack: boolean | undefined;
+  let latest: string | undefined;
+  let hearing: unknown;
   const lyricsSeen = new Map<string, Lyrics | null>();
   // The songs of the records read last, each in Spotify's own order with all it counts (local files and episodes too):
   // a song pressed plays at once, its place known, not after the whole playlist is read again
@@ -895,7 +900,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     },
     async putBack(playlistUri, places) {
       const P = Spicetify.Platform.PlaylistAPI;
-      for (const { uris, after } of places) {
+      for (const { songs, after } of places) {
+        const uris = songs.map((s) => s.uri);
         // (its neighbour gone meanwhile, or a Spotify that won't put songs there: better at the end than not at all)
         const there = after ? (after.uid ? { after: { uri: after.uri, uid: after.uid } } : { after: 'end' }) : { before: 'start' };
         try {
@@ -904,6 +910,11 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           await P.add(playlistUri, uris, { after: 'end' });
         }
       }
+    },
+    async moveInPlaylist(playlistUri, songs, after) {
+      const rows = songs.map(({ uri, uid }) => ({ uri, uid }));
+      if (!rows.length || rows.some((r) => !r.uid) || (after && !after.uid)) throw new Error("can't tell which rows they are");
+      await Spicetify.Platform.PlaylistAPI.move(playlistUri, rows, after ? { after: { uri: after.uri, uid: after.uid } } : { before: 'start' });
     },
     async lyrics(track) {
       if (lyricsSeen.has(track.uri)) return lyricsSeen.get(track.uri)!;
@@ -953,9 +964,17 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     replace: (path) => History.replace(path),
     onNavigate(cb) {
       // History.listen hands over a location (or, in some versions, { location }).
+      const pathIn = (arg: any) => (arg?.location ?? arg)?.pathname;
+      // (heard before anyone's: one of them may send you on, and the rest then hear of the second page first)
+      hearing ??= History.listen((arg: any, action: unknown) => {
+        latest = pathIn(arg);
+        const a = arg?.action ?? action ?? History.action;
+        if (a !== 'REPLACE') wentBack = a ? a === 'POP' : undefined;
+      });
       return History.listen((arg: any) => {
-        const path = (arg?.location ?? arg)?.pathname;
-        if (typeof path === 'string') cb(path);
+        const path = pathIn(arg);
+        // (one that isn't the latest was sent on from already)
+        if (typeof path === 'string' && path === latest) cb(path, wentBack);
       });
     },
 

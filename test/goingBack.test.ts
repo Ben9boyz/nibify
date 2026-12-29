@@ -4,6 +4,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { arriving, startArrivals } from '../src/lib/arrive';
 import { setAlbumOpens, setFillView } from '../src/lib/settings.svelte';
 import { startSleeve } from '../src/lib/sleeve';
+import { ownHome } from '../src/home';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -88,6 +89,30 @@ describe.each([
     tab('back');
     await waitFor(() => expect(document.querySelector(`${box} .songs`)?.scrollTop).toBe(840));
     expect(document.querySelectorAll(box)).toHaveLength(1);
+  });
+
+  it('Home is home: nothing opens by itself there, nor is anything left open; back still opens it again', async () => {
+    const off = ownHome(spotify, () => '2d');
+    const still = async () => (await new Promise((r) => setTimeout(r, 150)), document.querySelector(box));
+    // (from another page)
+    spotify.navigate('/artist/sea');
+    spotify.navigate('/');
+    expect(spotify.location()).toBe('/accueil');
+    await waitFor(() => expect(document.querySelector(box)).toBeNull());
+    expect(await still()).toBeNull();
+    // (opened there again: a page and back opens it, Home then hasn't lost the place)
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await screen.findByText('Harbour one');
+    spotify.navigate('/artist/sea');
+    grid();
+    spotify.back();
+    await waitFor(() => expect(document.querySelector(box)).not.toBeNull());
+    // (and pressed with one open)
+    await screen.findByText('Harbour one');
+    spotify.navigate('/');
+    await waitFor(() => expect(document.querySelector(box)).toBeNull(), { timeout: 2000 });
+    expect(await still()).toBeNull();
+    off();
   });
 
   it('closed by you, stays closed', async () => {
