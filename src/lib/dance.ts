@@ -6,6 +6,7 @@
 // each other instead. Still where the computer asks for less motion.
 import { timed } from './lag';
 import { painter, type Beat, type Painter, type Scene } from './live';
+import { SCENE_T } from './scenes';
 import { settings } from './settings.svelte';
 
 const STEPS_A_SECOND = 30;
@@ -31,8 +32,8 @@ export function wayOf(i: number): Keyframe[] {
 }
 
 /** One's swell, quick up and slow down again, as a drum is struck: 5% for the slowest songs, 17% for the fastest */
-export function swellOf(i: number, bpm: number): Keyframe[] {
-  const up = (1 + 0.05 + 0.12 * Math.min(1, Math.max(0, (bpm - 60) / 110))).toFixed(3);
+export function swellOf(i: number, bpm: number, pulse = 1): Keyframe[] {
+  const up = (1 + pulse * (0.05 + 0.12 * Math.min(1, Math.max(0, (bpm - 60) / 110)))).toFixed(3);
   // (`scale` of its own: its way round has the transform)
   return i ? [{ scale: '1.01' }, { scale: '1', offset: 0.5 }, { scale: up, offset: 0.62 }, { scale: '1.01' }] : [{ scale: '1' }, { scale: up, offset: 0.12 }, { scale: '1' }];
 }
@@ -51,6 +52,7 @@ let music = false;
 let gone = 0;
 let since = 0;
 let tempo = BPM;
+const pulse = () => scene?.pulse ?? 1;
 const rate = () => tempo / BPM;
 const clock = () => gone + (music ? (performance.now() - since) * rate() : 0);
 const still = () => !settings.coverMoves || matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,7 +73,7 @@ function each(): void {
 }
 
 /** the live picture's own time: seconds at BPM's pace, and how far under way it is (it sets off and comes to rest softly) */
-let time = 20;
+let time = SCENE_T;
 let way = 0;
 let frame = 0;
 let then = 0;
@@ -80,7 +82,7 @@ const beatNow = (): Beat => {
   const beats = (time * BPM) / 60;
   const since = beats % 1;
   const strong = 0.35 + 0.65 * Math.min(1, Math.max(0, (tempo - 60) / 100));
-  return { t: time, since, beat: way * strong * Math.min(1, since / 0.09) * Math.exp(-3.2 * Math.max(0, since - 0.09)) };
+  return { t: time, since, going: way > 0, beat: way * strong * Math.min(1, since / 0.09) * Math.exp(-3.2 * Math.max(0, since - 0.09)) };
 };
 const step = timed('live background', (now: number): boolean => {
   const top = floors.at(-1)?.paint;
@@ -129,7 +131,9 @@ function live(floor: Floor): void {
 /** What the live picture is of, in which room. Null: nothing's to move. */
 export function danceOf(to: Scene | null): void {
   if (JSON.stringify(to) === JSON.stringify(scene)) return;
+  const was = pulse();
   scene = to;
+  if (pulse() !== was) for (const { moves } of floors) moves.forEach((m, i) => i % 2 && (m.effect as KeyframeEffect | null)?.setKeyframes?.(swellOf(i >> 1, tempo, pulse())));
   floors.forEach(live);
   each();
 }
@@ -139,7 +143,7 @@ function fill(floor: HTMLElement): Animation[] {
   return ROUNDS.flatMap((s, i) => {
     const piece = floor.appendChild(document.createElement('i'));
     const move = piece.animate(wayOf(i), { duration: s * 1000, iterations: Infinity, easing: `steps(${s * STEPS_A_SECOND})` });
-    const swell = piece.animate(swellOf(i, tempo), { duration: SWELL_MS, iterations: Infinity, easing: `steps(${Math.round((SWELL_MS / 1000) * STEPS_A_SECOND)})` });
+    const swell = piece.animate(swellOf(i, tempo, pulse()), { duration: SWELL_MS, iterations: Infinity, easing: `steps(${Math.round((SWELL_MS / 1000) * STEPS_A_SECOND)})` });
     for (const m of [move, swell]) {
       m.pause();
       m.playbackRate = rate();
@@ -186,7 +190,7 @@ export function danceAt(bpm: number | null): void {
   for (const { moves } of floors) {
     moves.forEach((m, i) => {
       m.playbackRate = rate();
-      if (i % 2) (m.effect as KeyframeEffect | null)?.setKeyframes?.(swellOf(i >> 1, to));
+      if (i % 2) (m.effect as KeyframeEffect | null)?.setKeyframes?.(swellOf(i >> 1, to, pulse()));
     });
   }
 }

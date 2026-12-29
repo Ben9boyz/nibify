@@ -332,7 +332,7 @@
     place-items: center;
     width: 100%;
     height: 100%;
-    font: 500 calc(34 * var(--u)) / 1 'Fraunces', serif;
+    font: 500 calc(34 * var(--u)) / 1 var(--nib-display, 'Fraunces'), serif;
     color: color-mix(in srgb, var(--nib-ink) 60%, transparent);
   }
   .front > img {
@@ -440,7 +440,7 @@
   }
   h2 {
     margin: 0;
-    font: 500 calc(6.6 * var(--u)) / 1.08 'Fraunces', serif;
+    font: 500 calc(6.6 * var(--u)) / 1.08 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.015em;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -451,7 +451,7 @@
   }
   .by {
     margin: calc(0.9 * var(--u)) 0 0;
-    font: italic 400 max(14px, calc(2.8 * var(--u))) / 1.3 'Fraunces', serif;
+    font: italic 400 max(14px, calc(2.8 * var(--u))) / 1.3 var(--nib-display, 'Fraunces'), serif;
     color: color-mix(in srgb, var(--nib-ink) 80%, transparent);
     white-space: nowrap;
     overflow: hidden;
@@ -470,7 +470,7 @@
     display: flex;
     justify-content: space-between;
     margin: calc(2 * var(--u)) calc(1.6 * var(--u)) calc(0.6 * var(--u));
-    font: 500 max(14px, calc(2.5 * var(--u))) / 1.3 'Fraunces', serif;
+    font: 500 max(14px, calc(2.5 * var(--u))) / 1.3 var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-brass);
   }
   h3:first-child {

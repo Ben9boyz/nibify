@@ -4,7 +4,10 @@
 // through it (lib/dance.ts keeps the time). The room's own colour is laid over it here, as nibify.css does over the still one,
 // so the text reads on it just as well.
 
-const VERT = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }';
+import type { Aura } from './aura';
+import { sceneCode } from './scenes';
+import { cardOf, shaderOf, type Shader } from './shade';
+import type { Theme } from './themes';
 
 const FRAG = `
 precision highp float;
@@ -56,6 +59,10 @@ void main() {
 }`;
 
 export interface Scene {
+  /** a theme's own scene (lib/scenes.ts), in place of the picture */
+  theme?: Theme;
+  /** …in the playing album's light (lib/aura.ts) */
+  aura?: Aura | null;
   /** the cover as the room has it (a data: URL) */
   picture: string;
   /** #rrggbb, laid over it this much (0 to 1) */
@@ -63,6 +70,8 @@ export interface Scene {
   veil: number;
   /** 1: all stream; 0: the cover, under water */
   flow: number;
+  /** how much of the beat it feels (0 to 1) */
+  pulse: number;
 }
 export interface Beat {
   /** seconds, at the song's pace */
@@ -70,6 +79,8 @@ export interface Beat {
   /** how strong the beat is now (0 to 1), and how long since it fell (in beats) */
   beat: number;
   since: number;
+  /** under way: a new album's light comes up; at rest it's there at once */
+  going: boolean;
 }
 export interface Painter {
   readonly canvas: HTMLCanvasElement;
@@ -81,43 +92,30 @@ export interface Painter {
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+/** how slowly a theme's light turns to the next album's, seconds */
+const LIGHT_S = 0.9;
 /** how large it is drawn, at most: a stream has nothing finer to show, water has */
-const WIDE = (flow: number) => (flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
+const WIDE = ({ flow, theme }: Scene) => (theme ? 1600 : flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
 
 /** Draws into `floor`. Null where the graphics card can't (the pieces of lib/dance.ts move instead). */
 export function painter(floor: HTMLElement, lost: () => void): Painter | null {
-  if (typeof WebGLRenderingContext === 'undefined') return null;
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
+  const gl = cardOf(canvas, true);
   if (!gl) return null;
-  const part = (kind: number, code: string) => {
-    const s = gl.createShader(kind)!;
-    gl.shaderSource(s, code);
-    gl.compileShader(s);
-    return s;
-  };
-  const program = gl.createProgram()!;
-  gl.attachShader(program, part(gl.VERTEX_SHADER, VERT));
-  gl.attachShader(program, part(gl.FRAGMENT_SHADER, FRAG));
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.bindAttribLocation(program, 0, 'at');
-  gl.vertexAttribPointer(gl.getAttribLocation(program, 'at'), 2, gl.FLOAT, false, 0, 0);
-  const place = Object.fromEntries(['size', 't', 'beat', 'since', 'flow', 'room', 'veil'].map((n) => [n, gl.getUniformLocation(program, n)]));
+  /** the cover's stream, and each theme's scene, made ready the first time it's wanted */
+  const shaders = new Map<string, Promise<Shader | null>>();
+  let by: Shader | null = null;
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
 
   let now: Scene | null = null;
   let asked = 0;
+  let pictured = '';
   let box = { w: 0, h: 0 };
   const fit = () => {
     if (!now || !box.w) return;
-    const wide = Math.min(box.w, WIDE(now.flow));
+    const wide = Math.min(box.w, WIDE(now));
     const high = Math.max(1, Math.round((wide * box.h) / box.w));
     if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
   };
@@ -128,7 +126,10 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
   });
   sized.observe(floor);
   let again: (() => void) | null = null;
-  let last: Beat = { t: 0, beat: 0, since: 1 };
+  let last: Beat = { t: 0, beat: 0, since: 1, going: false };
+  /** the light it's in now, on its way to the scene's own: one, two, and how much */
+  let light = [1, 1, 1, 1, 1, 1, 0];
+  let lightAt = 0;
   canvas.addEventListener('webglcontextlost', lost);
   floor.appendChild(canvas);
 
@@ -137,28 +138,49 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
     ready: () => !!now && canvas.width > 1,
     async show(scene) {
       const mine = ++asked;
-      if (now?.picture !== scene.picture) {
+      const code = scene.theme ?? '';
+      if (!shaders.has(code)) shaders.set(code, shaderOf(gl, scene.theme ? sceneCode(scene.theme) : FRAG));
+      const shader = await shaders.get(code)!;
+      if (mine !== asked || gl.isContextLost()) return;
+      if (!shader) return lost();
+      if (!scene.theme && pictured !== scene.picture) {
         const img = new Image();
         img.src = scene.picture;
         await img.decode().catch(() => {});
         if (mine !== asked || gl.isContextLost() || !img.naturalWidth) return;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+        pictured = scene.picture;
       }
       now = scene;
+      if (by !== shader) gl.useProgram(shader.program);
+      by = shader;
       fit();
       self.draw(last);
     },
     draw(at) {
       last = at;
-      if (!now || gl.isContextLost()) return;
+      if (!now || !by || gl.isContextLost()) return;
+      const place = by.place;
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(place['size']!, canvas.width, canvas.height);
-      gl.uniform1f(place['t']!, at.t);
-      gl.uniform1f(place['beat']!, at.beat);
-      gl.uniform1f(place['since']!, at.since);
-      gl.uniform1f(place['flow']!, now.flow);
-      gl.uniform3f(place['room']!, ...rgb(now.room));
-      gl.uniform1f(place['veil']!, now.veil);
+      gl.uniform2f(place('size'), canvas.width, canvas.height);
+      gl.uniform1f(place('t'), at.t);
+      gl.uniform1f(place('beat'), at.beat * now.pulse);
+      gl.uniform1f(place('since'), at.since);
+      gl.uniform1f(place('flow'), now.flow);
+      if (now.theme) {
+        const time = performance.now();
+        const { one, two, much } = now.aura ?? { one: light.slice(0, 3), two: light.slice(3, 6), much: 0 };
+        // (from none, it's only the strength that comes up)
+        const k = at.going ? 1 - Math.exp(-Math.min(0.1, (time - lightAt) / 1000) / LIGHT_S) : 1;
+        const hue = light[6]! < 0.02 ? 1 : k;
+        light = [...one, ...two, much].map((to, i) => light[i]! + (to - light[i]!) * (i === 6 ? k : hue));
+        lightAt = time;
+        gl.uniform3fv(place('one'), light.slice(0, 3));
+        gl.uniform3fv(place('two'), light.slice(3, 6));
+        gl.uniform1f(place('much'), light[6]!);
+      }
+      gl.uniform3f(place('room'), ...rgb(now.room));
+      gl.uniform1f(place('veil'), now.veil);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     stop() {

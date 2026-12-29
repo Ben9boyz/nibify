@@ -261,7 +261,7 @@
   }
   .head h3 {
     margin: 0;
-    font: 500 30px/1.05 'Fraunces', serif;
+    font: 500 30px/1.05 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.01em;
   }
   .ib {

@@ -934,7 +934,6 @@
     padding: 30px 32px 26px 30px;
     border-radius: 20px;
     background:
-      var(--nib-texture, none),
       var(--wall),
       var(--nib-page-cover, none) center / cover no-repeat,
       var(--nib-panel);
@@ -1066,7 +1065,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 clamp(28px, 3.2vw, 46px) / 1.05 'Fraunces', serif;
+    font: 500 clamp(28px, 3.2vw, 46px) / 1.05 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -1317,7 +1316,7 @@
     break-after: avoid;
     margin: 2px 0 4px;
     padding: 0 12px;
-    font: italic 400 15px 'Fraunces', serif;
+    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-brass);
   }
   .song {
@@ -1900,7 +1899,7 @@
   }
   .calm {
     color: var(--nib-muted);
-    font: italic 400 15px 'Fraunces', serif;
+    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
   }
   .again {
     margin-left: 6px;

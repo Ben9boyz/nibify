@@ -4,6 +4,7 @@ import fonts from '../../src/theme/fonts.css?inline';
 import compact from '../../vendor/spicetify-compact/spicetify/Themes/Compact/user.css?inline';
 import accueil from '../../vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js?raw';
 import theme from '../../src/theme/nibify.css?inline';
+import skins from '../../src/theme/skins.css?inline';
 import { mount } from 'svelte';
 import { startRoom } from '../../src/lib/room.svelte';
 import { startDrags } from '../../src/twod/drag';
@@ -32,7 +33,7 @@ import type { LibraryNode } from '../../src/spotify/adapter';
 const q = new URLSearchParams(location.search);
 // (the 2D view's own styles, from its CSS string)
 const twod = accueil.slice(accueil.indexOf('const CSS = `') + 13).split('\n`;')[0]!;
-for (const css of [fonts, compact, twod, theme]) document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
+for (const css of [fonts, compact, twod, theme, skins]) document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
 document.body.classList.add('nibify');
 document.body.style.margin = '0';
 const cover = (i: number) => {

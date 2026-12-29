@@ -8,14 +8,14 @@
   import { groundFor, type Ground } from '../lib/ground';
   import { changeRoom, groundOfLook, SPOTIFY_BLACK } from '../lib/room.svelte';
   import { setLook, settings, type Look } from '../lib/settings.svelte';
-  import { textureOf } from '../lib/textures';
+  import { sceneOf } from '../lib/scenes';
   import { THEME_NAMES, THEMES, themeOf } from '../lib/themes';
 
   /** the playing record's cover, for Album's */
   let { cover = null, custom = true }: { cover?: string | null; custom?: boolean } = $props();
 
   const CARDS = $derived<[Look, string, string][]>([
-    ['album', 'Album', 'Follows the album playing'],
+    ['album', 'Nibify', 'Follows the album playing'],
     ['glass', 'Liquid Glass', 'Clear glass over the art'],
     ['spotify', 'Spotify', 'Spotify’s black and green'],
     ...THEME_NAMES.map((t) => [t, THEMES[t].name, THEMES[t].said] as [Look, string, string]),
@@ -34,17 +34,17 @@
   const ofAlbum = (l: Look) => l === 'album' || l === 'glass';
   /** the window's colours in a look */
   const inks = (g: Ground | null) => (g ? `--g:${g.ground};--s:${g.surface};--i:${g.ink};--a:${g.accent};` : '');
-  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : l === 'spotify' ? `--b:linear-gradient(${SPOTIFY_BLACK},${SPOTIFY_BLACK})` : themeOf(l) ? `--b:${themeOf(l)!.backdrop}` : '');
+  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : l === 'spotify' ? `--b:linear-gradient(${SPOTIFY_BLACK},${SPOTIFY_BLACK})` : themeOf(l) ? `--b:${scenes[l] ? `url("${scenes[l]}")` : themeOf(l)!.backdrop}` : '');
 
-  /** each theme's texture, drawn one at a time after the cards are there */
-  let textures = $state<Partial<Record<Look, string>>>({});
+  /** each theme's scene, small: one at a time after the cards are there */
+  let scenes = $state<Partial<Record<Look, string>>>({});
   $effect(() => {
     let i = 0;
     let t: ReturnType<typeof setTimeout>;
     const next = () => {
       const of = THEME_NAMES[i++];
       if (!of) return;
-      textures[of] = textureOf(of);
+      void sceneOf(of, 640, 320).then((url) => url && (scenes[of] = url));
       t = setTimeout(next, 30);
     };
     t = setTimeout(next, 350);
@@ -68,7 +68,7 @@
 <div class="cards" role="radiogroup" aria-label="Look" bind:this={cards}>
   {#each CARDS as [l, name, said] (l)}
     <button type="button" role="radio" class="card" aria-checked={settings.look === l} tabindex={stop === l ? 0 : -1} onclick={() => pick(l)} {onkeydown}>
-      <span class="swatch" class:wheel={l === 'custom'} class:clear={l === 'glass'} class:soft={l === 'album'} style="{paint(l)};--t:{textures[l] ?? 'none'}" aria-hidden="true">
+      <span class="swatch" class:wheel={l === 'custom'} class:clear={l === 'glass'} class:soft={l === 'album'} style={paint(l)} aria-hidden="true">
         {#if l !== 'custom'}
           <span class="list"><i></i><i></i><i></i><i></i></span>
           <span class="covers"><i></i><i></i><i></i></span>
@@ -141,13 +141,12 @@
     border-radius: 9px;
     overflow: hidden;
     background:
-      var(--t),
       linear-gradient(color-mix(in srgb, var(--g) 45%, transparent), color-mix(in srgb, var(--g) 45%, transparent)),
       var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat,
       var(--g);
     box-shadow: inset 0 0 0 1px var(--nib-line);
   }
-  /* (Album's cover blurred, as the room has it; Liquid Glass's as it is, under panes with a lit rim) */
+  /* (Nibify's cover blurred, as the room has it; Liquid Glass's as it is, under panes with a lit rim) */
   .swatch.soft {
     background: var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat, var(--g);
   }

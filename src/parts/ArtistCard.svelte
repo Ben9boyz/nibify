@@ -80,7 +80,7 @@
     inset: 0 0 auto;
     margin: 0;
     padding: 14px 16px 30px;
-    font: 500 17px 'Fraunces', serif;
+    font: 500 17px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-ink);
     background: linear-gradient(color-mix(in srgb, var(--nib-room, var(--nib-bg)) 80%, transparent), transparent);
   }

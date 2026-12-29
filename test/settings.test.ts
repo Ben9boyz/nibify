@@ -241,7 +241,7 @@ describe('the one ⚙', () => {
       // (light or dark: under every look, and kept from one to the next)
       await pick('Brightness', 'Always dark');
       expect(screen.queryByRole('radiogroup', { name: 'Background' })).toBeNull();
-      await pick('Look', 'Album');
+      await pick('Look', 'Nibify');
       expect(saved()).toMatchObject({ look: 'album', background: 'album', accent: 'album', scheme: 'dark', coverGlow: true, coverStrength: 'full' });
       await pick('Look', 'Custom');
       // (Custom starts from the look you had)
@@ -272,8 +272,8 @@ describe('the one ⚙', () => {
       open();
       await fireEvent.click(gear());
       await tab('Colours');
-      await pick('Look', 'Album');
-      await fireEvent.keyDown(within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /Album/ }), { key: 'ArrowRight' });
+      await pick('Look', 'Nibify');
+      await fireEvent.keyDown(within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /Nibify/ }), { key: 'ArrowRight' });
       expect(saved().look).toBe('glass');
     });
 

@@ -97,7 +97,7 @@
   }
   .pic :global(.nocover) {
     place-items: center;
-    font: 500 44px 'Fraunces', serif;
+    font: 500 44px var(--nib-display, 'Fraunces'), serif;
   }
   .card:hover .pic :global(.cover) {
     transform: scale(1.035);

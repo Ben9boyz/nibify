@@ -10,6 +10,7 @@
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes. The controls stay where they are; only the pointer goes, at rest.
 -->
 <script lang="ts">
+  import { themeOf } from '../lib/themes';
   import { afterLayout } from '../lib/afterLayout';
   import { fade } from 'svelte/transition';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
@@ -396,7 +397,7 @@
   let glow = $state<string | null>(null);
   $effect(() => {
     const url = track?.coverUrl;
-    if (!url || settings.coverGlow) return void (glow = null);
+    if (!url || settings.coverGlow || themeOf(settings.look)) return void (glow = null);
     return lookFor(url, (look) => (glow = look?.blur ?? null));
   });
 </script>
@@ -424,8 +425,8 @@
     if (column) nearBy(overMiddle(e.clientX));
   }} onpointerleave={() => ((pointer = null), nearBy(false))}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
-  {#if settings.coverGlow}<div class="nib-dance" class:column {@attach dance}></div>{/if}
-  {#key glow}{#if glow && !settings.coverGlow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
+  {#if settings.coverGlow || themeOf(settings.look)}<div class="nib-dance" class:column {@attach dance}></div>{/if}
+  {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if watching && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
@@ -678,7 +679,7 @@
   }
   .lookpanel :global(h4) {
     margin: 4px 0 0;
-    font: 500 19px/1.2 'Fraunces', serif;
+    font: 500 19px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   /* three parts side by side on a wide screen; the words go under the song on a narrower one */
   .stage {
@@ -945,7 +946,7 @@
     color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
   }
   h1 {
-    font: 500 calc(var(--title) * var(--fit, 1))/1.06 'Fraunces', serif;
+    font: 500 calc(var(--title) * var(--fit, 1))/1.06 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
     margin: 0;
     overflow-wrap: anywhere;
@@ -962,12 +963,12 @@
   }
   h1 small {
     margin-left: 0.25em;
-    font: italic 400 max(0.36em, calc(19 * var(--px)))/1 'Fraunces', serif;
+    font: italic 400 max(0.36em, calc(19 * var(--px)))/1 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: 0;
     color: var(--nib-muted);
   }
   .by {
-    font: italic 400 calc(20 * var(--px))/1.3 'Fraunces', serif;
+    font: italic 400 calc(20 * var(--px))/1.3 var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-muted);
     margin: calc(-4 * var(--px)) 0 calc(4 * var(--px));
     /* (a long name or many of them: two lines, and never out over the songs beside it) */
@@ -1021,9 +1022,9 @@
     align-items: center;
     justify-content: space-between;
     padding: calc(4 * var(--px)) calc(14 * var(--px));
-    border-radius: 999px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
-    border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
+    border-radius: var(--sk-slab-r, 999px);
+    background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
+    border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
   }
   /* the seek bar, and the volume over it */
   .bar,
@@ -1044,7 +1045,9 @@
   .vol input::-webkit-slider-runnable-track {
     height: calc(4 * var(--px));
     border-radius: calc(4 * var(--px));
-    background: linear-gradient(90deg, var(--nib-cream) var(--done), color-mix(in srgb, var(--nib-ink) 14%, transparent) var(--done));
+    background:
+      var(--sk-fill, linear-gradient(var(--nib-cream), var(--nib-cream))) 0 0 / var(--done) 100% no-repeat,
+      var(--sk-groove, color-mix(in srgb, var(--nib-ink) 14%, transparent));
   }
   .bar input::-webkit-slider-thumb,
   .vol input::-webkit-slider-thumb {
@@ -1111,9 +1114,9 @@
   .desk {
     /* (its ends in line with those of the row under it) */
     padding: calc(6 * var(--px)) calc(14 * var(--px));
-    border-radius: 999px;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
-    border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
+    border-radius: var(--sk-slab-r, 999px);
+    background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
+    border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
     box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
   }
   /* (the same room between one and the next, whichever is the larger: play is in the middle of the glass) */
@@ -1141,12 +1144,15 @@
     /* the play knob: dark in a dark room, cream in a light one (nibify.css --nib-knob) */
     width: calc(44 * var(--px));
     height: calc(44 * var(--px));
-    background: var(--nib-knob);
-    color: var(--nib-on-knob);
-    box-shadow:
+    border-radius: var(--sk-play-r, 50%);
+    background: var(--sk-play, var(--nib-knob));
+    color: var(--sk-play-ink, var(--nib-on-knob));
+    box-shadow: var(
+      --sk-play-edge,
       0 0 0 1px var(--nib-knob-rim),
       0 calc(6 * var(--px)) calc(16 * var(--px)) calc(-6 * var(--px)) rgba(0, 0, 0, 0.7),
-      0 0 calc(20 * var(--px)) calc(-6 * var(--px)) color-mix(in srgb, var(--nib-amb) 45%, transparent);
+      0 0 calc(20 * var(--px)) calc(-6 * var(--px)) color-mix(in srgb, var(--nib-amb) 45%, transparent)
+    );
   }
   .cb.sm {
     width: calc(36 * var(--px));
@@ -1319,7 +1325,7 @@
   .none {
     margin: 0;
     color: var(--nib-muted);
-    font: italic 400 calc(20 * var(--px)) / 1.3 'Fraunces', serif;
+    font: italic 400 calc(20 * var(--px)) / 1.3 var(--nib-display, 'Fraunces'), serif;
   }
   .words {
     flex: 1;
@@ -1365,7 +1371,7 @@
     display: block;
     padding: calc(12 * var(--px)) calc(14 * var(--px)) calc(4 * var(--px)) calc(13 * var(--px));
     color: var(--nib-muted);
-    font: italic 400 calc(16 * var(--px)) / 1.3 'Fraunces', serif;
+    font: italic 400 calc(16 * var(--px)) / 1.3 var(--nib-display, 'Fraunces'), serif;
   }
   .tracks small {
     display: block;

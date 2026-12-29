@@ -516,7 +516,7 @@
     white-space: nowrap;
   }
   .which b {
-    font: 500 24px/1.3 'Fraunces', serif;
+    font: 500 24px/1.3 var(--nib-display, 'Fraunces'), serif;
   }
   .which span {
     color: var(--nib-muted);

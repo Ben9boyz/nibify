@@ -25,7 +25,8 @@ describe('colours come from the room', () => {
   const theme = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8')
     .replace(/@property[^{]*\{[^}]*\}/g, '') // the tokens' registrations
     .replace(/^:root \{[^}]*\}/m, ''); // the tokens themselves
-  const sheets = [...parts.filter((p) => !OWN.includes(p.file)), { file: 'nibify.css', css: theme }];
+  const skins = readFileSync(join(__dirname, '../src/theme/skins.css'), 'utf8');
+  const sheets = [...parts.filter((p) => !OWN.includes(p.file)), { file: 'nibify.css', css: theme }, { file: 'skins.css', css: skins }];
 
   const hardColours = (css: string): string[] =>
     css

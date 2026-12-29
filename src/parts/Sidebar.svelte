@@ -394,7 +394,7 @@
     padding: 0;
     border: 0;
     background: none;
-    font: italic 400 15px 'Fraunces', serif;
+    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -700,7 +700,7 @@
   .said {
     min-height: 18px;
     margin: 0;
-    font: italic 400 13px 'Fraunces', serif;
+    font: italic 400 13px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-brass);
   }
 
@@ -710,7 +710,7 @@
     gap: 4px;
   }
   .pk-none b {
-    font: 500 22px 'Fraunces', serif;
+    font: 500 22px var(--nib-display, 'Fraunces'), serif;
   }
   .status {
     color: var(--nib-muted);

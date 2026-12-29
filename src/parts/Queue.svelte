@@ -242,7 +242,7 @@
   }
   h2 {
     margin: 0;
-    font: 500 22px 'Fraunces', serif;
+    font: 500 22px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-ink);
   }
   /* (Next from, clear of the queued songs over it) */
@@ -290,7 +290,7 @@
     text-overflow: ellipsis;
   }
   .qh i {
-    font: italic 400 15px 'Fraunces', serif;
+    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-muted);
   }
   .qh > span {
@@ -360,7 +360,7 @@
     width: 40px;
     height: 40px;
     border-radius: 3px;
-    font: 600 16px 'Fraunces', serif;
+    font: 600 16px var(--nib-display, 'Fraunces'), serif;
     place-items: center;
     /* fixed colour: a cover with no picture, as the records are */
     background: color-mix(in srgb, var(--nib-amb) 45%, #2a2420);

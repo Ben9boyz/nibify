@@ -60,7 +60,7 @@
   .groove :global(h4) {
     margin: 0 0 12px 2px;
     color: var(--nib-ink);
-    font: 500 23px/1.2 'Fraunces', serif;
+    font: 500 23px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   @media (prefers-reduced-motion: reduce) {
     .groove {

@@ -21,7 +21,8 @@ await vite({ logLevel: 'warn' });
 // 2. The theme: compact's rules first, Nibify's after so they win; its rules spread out, so the browser can file them.
 writeFileSync(
   `${DIST}/Themes/Nibify/user.css`,
-  spreadSheet(`${readFileSync(`${COMPACT}/Themes/Compact/user.css`, 'utf8')}\n/* ---- nibify ---- */\n${readFileSync('src/theme/nibify.css', 'utf8')}`),
+  spreadSheet(`${readFileSync(`${COMPACT}/Themes/Compact/user.css`, 'utf8')}\n/* ---- nibify ---- */\n${readFileSync('src/theme/nibify.css', 'utf8')}
+${readFileSync('src/theme/skins.css', 'utf8')}`),
 );
 cpSync(`${COMPACT}/Themes/Compact/color.ini`, `${DIST}/Themes/Nibify/color.ini`);
 

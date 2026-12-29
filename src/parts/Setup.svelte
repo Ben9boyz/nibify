@@ -235,7 +235,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 34px/1.1 'Fraunces', serif;
+    font: 500 34px/1.1 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
@@ -243,7 +243,7 @@
     display: block;
     margin-bottom: 6px;
     color: var(--nib-brass);
-    font: italic 500 20px/1.2 'Fraunces', serif;
+    font: italic 500 20px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   .head p {
     margin: 8px 0 0;
@@ -316,7 +316,7 @@
   }
   li b {
     display: block;
-    font: 500 20px/1.3 'Fraunces', serif;
+    font: 500 20px/1.3 var(--nib-display, 'Fraunces'), serif;
   }
   li > span:last-child {
     color: var(--set-said);

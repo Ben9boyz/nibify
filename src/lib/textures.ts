@@ -1,6 +1,6 @@
 // What a theme's room is made of (lib/themes.ts): paper, wood, brushed metal, suede, linen, or a night sky. One small tile
 // each, drawn here once from noise that runs on into itself, light and dark flecks only, so it goes on any colour. Laid over
-// the room and its panels as a picture that repeats (nibify.css --nib-texture), which costs no more than any other.
+// its panels as a picture that repeats (nibify.css --nib-texture), which costs no more than any other.
 import type { Theme } from './themes';
 
 export type Material = 'stars' | 'wood' | 'suede' | 'metal' | 'paper' | 'linen';
@@ -8,7 +8,7 @@ export const MATERIAL: Record<Theme, Material> = { midnight: 'stars', forest: 'w
 /** how wide its tile is, in pixels: enough that it isn't seen to repeat */
 export const TILE: Record<Material, number> = { stars: 512, wood: 512, suede: 256, metal: 512, paper: 384, linen: 240 };
 /** no fleck is stronger than this (0 to 1), but for the stars: text lies on it */
-export const MOST = 0.13;
+export const MOST = 0.07;
 
 const TURN = 2 * Math.PI;
 /** the same numbers each time */
@@ -119,7 +119,7 @@ export function flecks(material: Material): Float32Array {
   return out;
 }
 /** how much of itself each lays on: a light room shows dark flecks more */
-const STRONG: Record<Material, number> = { stars: 0.13, wood: 0.12, suede: 0.075, metal: 0.085, paper: 0.12, linen: 0.085 };
+const STRONG: Record<Material, number> = { stars: 0.1, wood: 0.06, suede: 0.04, metal: 0.045, paper: 0.05, linen: 0.035 };
 /** The tile as it's painted: white or black, more or less see-through. */
 export function tileOf(material: Material): Uint8ClampedArray {
   const f = flecks(material);

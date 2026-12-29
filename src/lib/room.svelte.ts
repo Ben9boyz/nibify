@@ -8,6 +8,7 @@
 //    the clock) or a colour of your own, as Settings says; the accent too. Between songs the last room holds for a
 //    moment, so it never flashes
 //  - Settings can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
+import { auraColour, auraOf, type Aura } from './aura';
 import { dance, danceAt, danceOf, danceTo, danceWas } from './dance';
 import { every } from './beat';
 import { flushSync, untrack } from 'svelte';
@@ -23,6 +24,7 @@ import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
 import { layGlass } from './liquid';
 import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
+import { sceneOf } from './scenes';
 import { textureOf } from './textures';
 import { themeOf, type Theme } from './themes';
 
@@ -74,6 +76,24 @@ const FLOW: Record<Blur, number> = { deep: 1, light: 0.45, clear: 0 };
 const GLASS_VEIL = { room: 0.04, pane: { dark: 0.12, light: 0.34 } };
 /** dark glass dims what's behind it this much (nibify.css --nib-pane-tone) */
 const GLASS_DIMS = 0.7;
+/** its art drifts, and next to doesn't bounce: sharp as it is, each beat of it shows far more than in a blurred one */
+const GLASS_PULSE = 0.1;
+/** …and next to none on a theme's scene, which is painted for text to lie on (lib/scenes.ts); a record's page is quieter */
+const SCENE_VEIL = { room: 0.1, page: 0.42 };
+/** the themes' scenes, painted (lib/scenes.ts); their plain slopes of colour (themes.ts) until then, and where the card can't */
+let scenes = $state.raw<Partial<Record<Theme, string>>>({});
+const backdropOf = (theme: Theme) => (scenes[theme] ? `url("${scenes[theme]}")` : themeOf(theme)!.backdrop);
+/** the theme's scene in the playing album's light, where the card can (the window's; a record's page has the plain one) */
+let lit = $state.raw<{ theme: Theme; url: string } | null>(null);
+/** Paints one, as large as the screen. */
+function paintScene(theme: Theme, aura: Aura | null = null): Promise<string | null> {
+  const [w, h] = [screen.width || 1920, screen.height || 1080];
+  const wide = Math.min(2560, Math.max(1280, Math.round(w * (devicePixelRatio || 1))));
+  return sceneOf(theme, wide, Math.round(wide * Math.min(0.75, Math.max(0.4, h / w))), aura).then((url) => {
+    if (url && !aura && scenes[theme] !== url) scenes = { ...scenes, [theme]: url };
+    return url;
+  });
+}
 const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'full'];
 const tempos = new Map<string, number | null>();
 const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -171,8 +191,8 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   }
   const theme = themeOf(roomSettings.look);
   if (theme) {
-    const over = overCover(g, theme.shows, veilNow().page);
-    vars['--nib-page-cover'] = theme.backdrop;
+    const over = overCover(g, theme.shows, SCENE_VEIL.page);
+    vars['--nib-page-cover'] = backdropOf(roomSettings.look as Theme);
     vars['--nib-muted'] = over.muted;
     vars['--nib-page-veil'] = percent(over.veil);
   }
@@ -197,7 +217,7 @@ const pageRooms = new Map<string, { room: Own | null; image: string; read: Read;
 const UNREAD_MS = 10_000;
 const pageKey = (uri: string) => {
   const s = roomSettings;
-  return [uri, s.look, s.scheme, s.coverGlow, blurNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
+  return [uri, s.look, !!scenes[s.look as Theme], s.scheme, s.coverGlow, blurNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
 };
 
 /** Starts reading a record's own room from its cover (once; again if Settings changes), and returns when it's
@@ -489,6 +509,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       );
     });
     const tone = $derived(chosenTone(look?.tone ?? null, choice));
+    const aura = $derived(auraOf(look?.palette ?? null));
     /** what a ready-made look paints behind the room; not a light one's while a Canvas has it dark */
     const theme = $derived.by(() => {
       const t = themeOf(roomSettings.look);
@@ -501,21 +522,23 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
       const back = behind(look, g?.scheme ?? 'dark');
       const shows = theme?.shows ?? (roomSettings.coverGlow && back.blur ? back.shows : null);
-      const moving = roomSettings.coverMoves && !theme;
+      const moving = roomSettings.coverMoves;
       const glass = roomSettings.look === 'glass';
       const dark = g?.scheme !== 'light';
-      const over = shows ? overCover(g ?? PLAIN, glass && dark ? shows.map((c) => composite('#000000', 1 - GLASS_DIMS, c)) : shows, glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
+      const over = shows ? overCover(g ?? PLAIN, glass && dark ? shows.map((c) => composite('#000000', 1 - GLASS_DIMS, c)) : shows, theme ? SCENE_VEIL.room : glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
       if (glass) set('--nib-pane-veil', percent(over?.veil ?? GLASS_VEIL.pane.light));
       else root.style.removeProperty('--nib-pane-veil');
       if (over) {
         set('--nib-muted', over.muted);
         // (the still one under them more than it was, so they stand out from it)
-        set('--nib-veil', percent(glass ? GLASS_VEIL.room : moving ? Math.max(over.veil, veilNow().room + 0.12) : over.veil));
+        set('--nib-veil', percent(glass ? GLASS_VEIL.room : moving && !theme ? Math.max(over.veil, veilNow().room + 0.12) : over.veil));
         if (moving && !glass) set('--nib-dance-veil', percent(over.veil));
         else root.style.removeProperty('--nib-dance-veil');
       } else root.style.removeProperty('--nib-veil');
       // (the same, moving: as much of the room's colour over it as its text needs)
-      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: glass ? GLASS_VEIL.room : over.veil, flow: FLOW[blurNow()] } : null);
+      const scene = theme && (roomSettings.look as Theme);
+      if (scene) return danceOf(moving && over && scenes[scene] ? { theme: scene, aura, picture: '', room: (g ?? PLAIN).ground, veil: over.veil, flow: 0, pulse: 1 } : null);
+      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: glass ? GLASS_VEIL.room : over.veil, flow: FLOW[blurNow()], pulse: glass ? GLASS_PULSE : 1 } : null);
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
@@ -550,17 +573,45 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       } else for (const k of DARK) root.style.removeProperty(k);
     });
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
+    $effect(() => {
+      const c = theme && auraColour(aura, theme.scheme);
+      if (c) set('--nib-aura', c);
+      else root.style.removeProperty('--nib-aura');
+    });
+    // a theme's scene in the album's light: painted once for each album, and faded over to (the live one turns by itself)
+    $effect(() => {
+      const scene = theme && (roomSettings.look as Theme);
+      const to = aura;
+      if (!scene || !scenes[scene]) return void (lit = null);
+      let gone = false;
+      const over = (now: typeof lit) => {
+        const was = untrack(() => lit);
+        if (was?.url === now?.url) return;
+        if (untrack(() => roomSettings.coverMoves)) lit = now;
+        else across(() => (lit = now), false);
+      };
+      if (!to) over(null);
+      else void paintScene(scene, to).then((url) => gone || over(url ? { theme: scene, url } : null));
+      return () => void (gone = true);
+    });
     // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
     $effect(() => {
       const blur = roomSettings.coverGlow ? behind(look, roomFor(tone, choice.scheme, choice)?.scheme ?? 'dark').blur : null;
-      if (theme) set('--nib-cover', theme.backdrop);
-      else if (blur) set('--nib-cover', `url("${blur}")`);
-      else root.style.removeProperty('--nib-cover');
+      if (theme) {
+        const scene = roomSettings.look as Theme;
+        untrack(() => void paintScene(scene));
+        set('--nib-cover', lit?.theme === scene ? `url("${lit.url}")` : backdropOf(scene));
+        root.dataset.nibScene = scene;
+      } else {
+        delete root.dataset.nibScene;
+        if (blur) set('--nib-cover', `url("${blur}")`);
+        else root.style.removeProperty('--nib-cover');
+      }
       // (faint: a glow over the room, as it first was; nibify.css veils it more)
       root.dataset.nibCover = roomSettings.coverStrength;
       root.dataset.nibLook = roomSettings.look;
       // (the search page's pills stand on a still copy of the room: it stands still there)
-      if (blur && !theme && roomSettings.coverMoves) root.dataset.nibDance = searching ? 'search' : 'on';
+      if ((theme || blur) && roomSettings.coverMoves) root.dataset.nibDance = searching ? 'search' : 'on';
       else delete root.dataset.nibDance;
     });
     $effect(() => {
@@ -608,11 +659,12 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-aura', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
     root.style.removeProperty('--nib-pane-veil');
     delete root.dataset.nibLook;
+    delete root.dataset.nibScene;
     danceOf(null);
   };
 }

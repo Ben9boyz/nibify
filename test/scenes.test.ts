@@ -1,0 +1,34 @@
+// The themes' painted scenes (src/lib/scenes.ts) and what each theme is dressed in (src/theme/skins.css).
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { auraColour, auraOf } from '../src/lib/aura';
+import { contrast } from '../src/lib/ground';
+import { sceneCode, SCENES } from '../src/lib/scenes';
+
+const skins = readFileSync(join(__dirname, '../src/theme/skins.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+const block = (name: string) => skins.match(new RegExp(`:root\\[data-nib-scene='${name}'\\] \\{([^}]*)\\}`))?.[1] ?? '';
+
+describe('a theme', () => {
+  it.each(Object.keys(SCENES) as (keyof typeof SCENES)[])('%s: its scene moves, and takes on the album', (name) => {
+    expect(SCENES[name]).toMatch(/\baura\(/);
+    const code = sceneCode(name);
+    for (const u of ['one', 'two', 'much']) expect(code).toMatch(new RegExp(`uniform [^;]*\\b${u}\\b`));
+    expect((code.match(/\{/g) ?? []).length).toBe((code.match(/\}/g) ?? []).length);
+  });
+
+  it.each(Object.keys(SCENES))('%s: is dressed from top to toe', (name) => {
+    for (const k of ['--nib-display', '--sk-btn', '--sk-btn-on', '--sk-slab', '--sk-panel', '--sk-play', '--sk-play-ink', '--sk-fill', '--sk-groove', '--sk-cover-r', '--sk-frame']) expect(block(name)).toContain(`${k}:`);
+    // (a picture: full screen gives it a size, which a plain colour can't have, and Forest's bar was gone)
+    expect(block(name)).toMatch(/--sk-fill: [^;]*gradient\([^;]*\);/);
+  });
+
+  it('and no two have the same lettering', () => {
+    const fonts = Object.keys(SCENES).map((n) => block(n).match(/--nib-display: ([^;]*)/)?.[1]);
+    expect(new Set(fonts).size).toBe(fonts.length);
+  });
+});
+
+it("the album's light stands off a dark room, and is pale in a light one", () => {
+  const aura = auraOf(['#b42828', '#3c3cbe', '#1e1e1e']);
+  expect(contrast(auraColour(aura, 'light')!, '#1a1a1a')).toBeGreaterThan(contrast(auraColour(aura, 'dark')!, '#1a1a1a'));
+});

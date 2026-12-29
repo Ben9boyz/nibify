@@ -49,7 +49,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 17px 'Fraunces', serif;
+    font: 500 17px var(--nib-display, 'Fraunces'), serif;
   }
   .qlink {
     padding: 0;

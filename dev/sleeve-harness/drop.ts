@@ -5,13 +5,14 @@ import { playRecord } from '../../src/lib/playRecord';
 import fonts from '../../src/theme/fonts.css?inline';
 import compact from '../../vendor/spicetify-compact/spicetify/Themes/Compact/user.css?inline';
 import theme from '../../src/theme/nibify.css?inline';
+import skins from '../../src/theme/skins.css?inline';
 import { startDrops } from '../../src/twod/drop';
 import { dressCards } from '../../src/twod/cards';
 import { setAlbumOpens } from '../../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../../src/spotify/fake';
 
 const q = new URLSearchParams(location.search);
-for (const css of [fonts, compact, theme]) document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
+for (const css of [fonts, compact, theme, skins]) document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
 document.body.classList.add('nibify');
 document.body.style.cssText = 'margin:0;background:var(--nib-room,#14110f)';
 const cover = (i: number) => {
