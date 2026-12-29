@@ -33,6 +33,9 @@
   } = $props();
 
   let shelf = $state.raw<Discography | null>(null);
+  /** it was waited for: the covers come out of the places drawn for them */
+  let came = $state(false);
+  const opened = performance.now();
   let failed = $state(false);
   let reading: Patient | undefined;
   $effect(() => {
@@ -40,6 +43,7 @@
     reading = patiently((fresh) => readDiscography(spotify, wanted, fresh), {
       got: (d) => {
         failed = false;
+        came = !shelf && performance.now() - opened > 120;
         shelf = d;
       },
       failed: () => (failed = true),
@@ -97,7 +101,8 @@
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close"><Icon name="x" size={17} /></button>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
   <header oncontextmenu={(e) => spotifyMenu(uri, e)}>
-    {#if shelf?.imageUrl}<Cover src={shelf.imageUrl} title={called} class="face" />{/if}
+    <!-- (its place kept until it comes, so the name stays where it is) -->
+    {#if shelf}<Cover src={shelf.imageUrl} title={called} class="face" />{:else}<span class="face" aria-hidden="true"></span>{/if}
     <div class="who">
       <h3>{called}</h3>
       <p>{shelf ? `${shelf.releases.length} ${shelf.releases.length === 1 ? 'release' : 'releases'}` : 'Full discography'}</p>
@@ -121,7 +126,7 @@
     {#key only}
       <ul class="covers" aria-busy={!shelf}>
         {#each shownNow as r, i (r.uri)}
-          <li class="rise" style:--i={Math.min(i, RISING)}>
+          <li class={came && !only ? 'came' : 'rise'} style:--i={Math.min(i, RISING)}>
             <!-- svelte-ignore a11y_no_static_element_interactions (as the 2D view's own cards) -->
             <div class="card" class:playing={r.uri === playing} draggable="true" ondragstart={(e) => drag(e, r)} onpointerenter={() => ahead(r)} onpointerleave={() => clearTimeout(dwell)} oncontextmenu={(e) => spotifyMenu(r.uri, e)}>
               <button class="open" type="button" onclick={() => onrecord(r.uri, { name: r.name, coverUrl: r.coverUrl })} title={r.name}>
@@ -133,7 +138,7 @@
             </div>
           </li>
         {/each}
-        {#if !shelf}{#each { length: 12 } as _, i (i)}<li class="wait" style:--i={i}><span></span></li>{/each}{/if}
+        {#if !shelf}{#each { length: 24 } as _, i (i)}<li class="wait" style:--i={i}><span></span><i></i><i></i></li>{/each}{/if}
       </ul>
     {/key}
   {/if}
@@ -201,7 +206,13 @@
     width: 72px;
     height: 72px;
     border-radius: 50%;
-    animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    background: var(--nib-glass2);
+  }
+  /* (Spotify has no picture of them: their first letter) */
+  header :global(.nocover) {
+    place-items: center;
+    color: var(--nib-muted);
+    font: 500 32px 'Fraunces', serif;
   }
   .who {
     min-width: 0;
@@ -399,10 +410,36 @@
       opacity: 0;
     }
   }
+  .came {
+    animation: come 260ms ease-out;
+  }
+  @keyframes come {
+    from {
+      opacity: 0.3;
+    }
+  }
+  /* (as tall as a cover with its name and its year) */
+  .wait {
+    padding-bottom: 6px;
+  }
   .wait span {
     display: block;
     aspect-ratio: 1;
     border-radius: 8px;
+  }
+  .wait i {
+    display: block;
+    width: 72%;
+    height: 11px;
+    margin-top: 14px;
+    border-radius: 6px;
+  }
+  .wait i + i {
+    width: 40%;
+    height: 9px;
+    margin-top: 9px;
+  }
+  .wait :is(span, i) {
     background: var(--nib-glass2);
     animation: breathe 0.9s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * 70ms);
@@ -417,8 +454,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .rise,
-    .wait span,
-    header :global(.face) {
+    .came,
+    .wait :is(span, i) {
       animation: none;
     }
     .pic :global(.cover),
