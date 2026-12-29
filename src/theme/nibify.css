@@ -514,6 +514,7 @@ body.nibify .acc-page .acc-toolbar {
 .nib-pocket-art {
   display: flex;
   flex: none;
+  min-width: 26px;
 }
 .nib-pocket-art > img {
   width: 26px;
@@ -549,13 +550,13 @@ body.nibify .acc-page .acc-toolbar {
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
-/* (over the end of it, which goes soft under them: nothing beside it moves) */
+/* (in the place of its covers and its sign: the name stays to be read, and nothing moves) */
 .nib-pocket-tools {
   position: absolute;
-  top: 5px;
-  right: 5px;
+  top: 6px;
+  left: 6px;
   display: flex;
-  gap: 4px;
+  gap: 2px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s;
@@ -564,8 +565,8 @@ body.nibify .acc-page .acc-toolbar {
   opacity: 1;
   pointer-events: auto;
 }
-.nib-pocket:is(:hover, :focus-within) > .nib-pocket-main {
-  mask-image: linear-gradient(to left, transparent 58px, var(--nib-ink) 84px);
+.nib-pocket.has-tools:is(:hover, :focus-within) > .nib-pocket-main > :is(.nib-pocket-art, .nib-pocket-sign) {
+  opacity: 0;
 }
 .nib-pocket-tools > button,
 .nib-group-play {
@@ -579,6 +580,11 @@ body.nibify .acc-page .acc-toolbar {
   background: var(--nib-glass2);
   color: var(--nib-ink);
   cursor: pointer;
+}
+/* (the two as wide as three covers) */
+.nib-pocket-tools > button {
+  width: 26px;
+  height: 26px;
 }
 .nib-pocket-tools > .nib-pocket-pin[aria-pressed='true'] {
   color: var(--nib-brass);

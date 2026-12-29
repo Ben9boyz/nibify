@@ -1705,7 +1705,7 @@ function Pocket({ label, title, sign, hue, items, what, on, onPick, onPlay, pin,
   } : {};
   // (what's in it, by name, as it's pointed at)
   const holds = items.slice(0, 8).map((c) => c.name).join(", ") + (items.length > 8 ? "…" : "");
-  return h("div", { className: "nib-pocket" + (on ? " is-on" : "") + (over ? " is-drop" : "") + (hue === undefined ? "" : " has-hue"), style: hue === undefined ? undefined : { "--nib-hue": hue }, ...drag, ...drop },
+  return h("div", { className: "nib-pocket" + (on ? " is-on" : "") + (over ? " is-drop" : "") + (hue === undefined ? "" : " has-hue") + (pin || onPlay ? " has-tools" : ""), style: hue === undefined ? undefined : { "--nib-hue": hue }, ...drag, ...drop },
     h("button", { type: "button", className: "nib-pocket-main", "aria-pressed": on, "aria-label": label + ", " + nibCount(items.length, what), title: (over ? tr("Lâcher pour ranger ici") : on ? tr("Montrer tout") : title) + "\n" + holds, onClick: onPick },
       h("span", { className: "nib-pocket-art", "aria-hidden": true }, covers.map((img, i) => h("img", { ...nibCover(img), key: i, sizes: "26px", alt: "", draggable: false }))),
       h("span", { className: "nib-pocket-sign" }, sign),
@@ -2548,7 +2548,7 @@ function MyPlaylists() {
         : looked.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: looked.trim() })) :
       groups ? h("div", { className: "nib-groups", key: sort + style }, h(Groups, { groups, action: tidyUp }, (g) => h(Tiles, { items: g.items, all: true }))) :
       h("div", { className: "acc-cols" },
-        columns.map((c) => h(Column, { key: c.id + sort + style, id: c.id, label: c.id === "all" && sort === "half" ? NIB_HALF.label : c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
+        columns.map((c) => h(Column, { key: c.id + sort + style, id: c.id, label: c.id === "all" && sort === "half" ? NIB_HALF.label : c.id === "all" && axis === "moods" && style !== "all" ? tr(style) : c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
           action: (c.id === "self" || c.id === "all") && tidyUp })))));
 }
 
