@@ -4,7 +4,7 @@
   record and turntable changes as you pick.
 -->
 <script lang="ts">
-  import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSleeveFront, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
+  import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveFront, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import RandomFrom from './RandomFrom.svelte';
   import ThisRecord from './ThisRecord.svelte';
@@ -51,6 +51,10 @@
     ['mouse', 'Follows the mouse'],
     ['static', 'Lies still'],
   ] as const;
+  const SINGLES = [
+    ['lp', 'As an LP'],
+    ['45', 'As a 45'],
+  ] as const;
   const SLEEVE_POSITIONS = [
     ['front', 'Over the record'],
     ['back', 'Beside it'],
@@ -73,6 +77,7 @@
     <RandomFrom options={PRESSINGS} {disc} />
   {/if}
   <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} hint={settings.recordGlow === 'off' ? 'No light round the record.' : 'A thin light round the record in its own colours, breathing slowly while it plays.'} />
+  <Chips label="Singles" options={SINGLES} value={settings.singles45 ? '45' as const : 'lp' as const} onpick={(v) => setSingles45(v === '45')} hint={settings.singles45 ? 'On the turntable, a record of up to three songs is a small 45 in its own small sleeve.' : 'Every record on the turntable is an LP.'} />
   <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
   <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveFront ? 'front' as const : 'back' as const} onpick={(v) => setSleeveFront(v === 'front')} />
 </section>

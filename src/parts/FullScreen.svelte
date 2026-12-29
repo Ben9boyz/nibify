@@ -193,7 +193,7 @@
   {/if}
 
   <div class="stage">
-    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} {tilt} /></div>
+    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} {tilt} /></div>
 
     <div class="np">
       <div class="above">

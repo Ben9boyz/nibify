@@ -98,6 +98,7 @@
     {#key record}
       <div class="plat" style:--scale={size === '45' ? SINGLE_SCALE : 1} in:drop out:lift>
         <Vinyl {image} {title} {label} {palette} spinning={playing && !blank} {blank} {size} {press} {labelStyle} />
+        {#if size === '45'}<span class="puck"></span>{/if}
       </div>
     {/key}
   {/if}
@@ -321,6 +322,26 @@
     /* (it sits above the platter, lifted whole: lifted off its own shadow, its layers were put together one by one on every frame) */
     transform: translateZ(16px);
     width: calc(var(--scale) * 100%);
+  }
+  /* the adapter that fills a 45's big hole: turned metal, a rim and the spindle through it. It lies still: what would
+     show it turning is too small to see */
+  .puck {
+    /* fixed colour: aluminium */
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--scale) * 21.5%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    transform: translate(-50%, -50%) translateZ(17px);
+    background:
+      radial-gradient(circle, #f4f1ea 0 7%, #6d6963 10% 13%, transparent 15%),
+      radial-gradient(circle, transparent 0 58%, rgba(0, 0, 0, 0.35) 61%, transparent 66%),
+      conic-gradient(from 20deg, #d9d6d0, #8b8781, #e8e5df, #97938c, #d2cfc8, #85817b, #d9d6d0);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.6),
+      0 1px 3px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
   }
   .tarm {
     position: absolute;

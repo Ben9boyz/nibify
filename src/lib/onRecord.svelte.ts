@@ -12,7 +12,12 @@ export interface OnRecord {
   readonly needle: number | null;
   /** one per album and disc: another one drops onto the platter */
   readonly onDeck: string;
+  /** a single, by how many songs it has (false until Spotify has said) */
+  readonly single: boolean;
 }
+
+/** a record with no more songs than this is a single: its song, another side and a mix */
+const SINGLE_SONGS = 3;
 
 export function onRecord(spotify: SpotifyAdapter, now: () => NowPlaying): OnRecord {
   const track = $derived<Track | null>(now().track);
@@ -29,6 +34,7 @@ export function onRecord(spotify: SpotifyAdapter, now: () => NowPlaying): OnReco
   const discs = $derived(album && album.uri === track?.album.uri ? byDisc(album.songs) : null);
   const place = $derived(track && discs ? whereOnRecord(discs, track.uri, now().positionMs) : null);
   const needle = $derived(place ? needleAt(place) : null);
+  const single = $derived(!!album && album.uri === track?.album.uri && album.songs.length > 0 && album.songs.length <= SINGLE_SONGS);
   const onDeck = $derived(track ? `${track.album.uri} ${place?.disc.number ?? 1}` : '');
   return {
     get place() {
@@ -39,6 +45,9 @@ export function onRecord(spotify: SpotifyAdapter, now: () => NowPlaying): OnReco
     },
     get onDeck() {
       return onDeck;
+    },
+    get single() {
+      return single;
     },
   };
 }

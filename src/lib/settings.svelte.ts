@@ -79,6 +79,8 @@ export interface Settings {
   pressFor: Record<string, Press>;
   labelStyle: LabelStyle;
   recordGlow: RecordGlow;
+  /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
+  singles45: boolean;
   arm: Arm;
   deck: Deck;
   /** the mode Spotify opens in */
@@ -173,6 +175,7 @@ export function loadSettings(): Settings {
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
+    singles45: saved.singles45 === true,
     arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
     deck: saved.deck === 'wood' || saved.deck === 'black' || saved.deck === 'white' ? saved.deck : 'none',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
@@ -363,6 +366,10 @@ export function setTiltMode(tiltMode: TiltMode): void {
 }
 export function setSleeveFront(sleeveFront: boolean): void {
   settings.sleeveFront = sleeveFront;
+  save();
+}
+export function setSingles45(singles45: boolean): void {
+  settings.singles45 = singles45;
   save();
 }
 export function setPanelTurntable(panelTurntable: boolean): void {

@@ -5,6 +5,7 @@
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
 <script lang="ts">
+  import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
   import { setSleeveFront, settings } from '../lib/settings.svelte';
   import type { Track } from '../spotify/adapter';
@@ -16,6 +17,7 @@
     paused,
     needle = null,
     record = '',
+    size = 'lp',
     tilt = { x: 0, y: 0, sheen: -30, live: false },
     el = $bindable(),
   }: {
@@ -24,6 +26,8 @@
     needle?: number | null;
     /** one per album and disc: another one drops onto the platter */
     record?: string;
+    /** a single as a 45, in its own small sleeve */
+    size?: DiscSize;
     tilt?: Tilt;
     el?: HTMLElement;
   } = $props();
@@ -35,8 +39,8 @@
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
-      <button class="slv" class:front={settings.sleeveFront} type="button" onclick={() => setSleeveFront(!settings.sleeveFront)} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
-        <Sleeve image={track.coverUrl} title={track.album.name} />
+      <button class="slv" data-size={size} class:front={settings.sleeveFront} type="button" onclick={() => setSleeveFront(!settings.sleeveFront)} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+        <Sleeve image={track.coverUrl} title={track.album.name} {size} />
       </button>
       <div class="tt">
         <Turntable
@@ -51,6 +55,7 @@
           empty={false}
           {needle}
           {record}
+          {size}
           description={paused ? `${track.album.name} by ${artist?.name ?? ''} on the turntable` : `${track.album.name} by ${artist?.name ?? ''}, turning on the turntable`}
         />
       </div>
@@ -104,6 +109,15 @@
       7px 3px 14px -4px rgba(0, 0, 0, 0.6),
       0 14px 28px -12px rgba(0, 0, 0, 0.7);
     transition: box-shadow 0.6s;
+  }
+  /* a 45's: 7 inches to the LP's 12, nearer the platter and level with its middle */
+  .slv[data-size='45'] {
+    left: 7%;
+    top: 26%;
+    width: 38%;
+  }
+  .slv[data-size='45'] :global(.sleeve) {
+    --lp: calc(100% * 12 / 7);
   }
   /* pressed: the sleeve comes in front of the turntable, over its record */
   .slv.front {
