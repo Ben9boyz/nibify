@@ -590,7 +590,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }
       };
       put();
-      const again = every(put, 2000);
+      const again = every(put, 2000, { unseen: true });
       return () => {
         again();
         for (const [name, w] of on) if (w.api[name] === w.wrapped) w.api[name] = w.original;
@@ -617,7 +617,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }
       };
       put();
-      const again = every(put, 2000);
+      const again = every(put, 2000, { unseen: true });
       return () => {
         again();
         if (on && on.api.play === on.wrapped) on.api.play = on.original;
@@ -812,7 +812,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         off = () => undo.forEach((u) => u());
       };
       put();
-      const again = every(put, 5000);
+      const again = every(put, 5000, { unseen: true });
       return () => {
         again();
         waiting.forEach((t) => clearTimeout(t));

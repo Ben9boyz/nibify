@@ -126,7 +126,7 @@ export function sleepIn(when: number | 'song' | 'record'): void {
   sleep.now = Date.now();
   sleep.at = typeof when === 'number' ? sleep.now + when * 60_000 : when;
   if (when === 'record') look();
-  timer = every(look, LOOK_MS);
+  timer = every(look, LOOK_MS, { unseen: true });
 }
 
 /** what's left, short, for the button: "24", "song", "record" */

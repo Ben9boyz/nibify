@@ -110,7 +110,7 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
     write(NOW_KEY, [[uri, place]]);
   };
   look();
-  const timer = every(timed('where you left off', look), LOOK_MS);
+  const timer = every(timed('where you left off', look), LOOK_MS, { unseen: true });
   const off = spotify.onSongChange(look);
   return () => {
     timer();

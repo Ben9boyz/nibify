@@ -27,7 +27,7 @@ export function createQueue(spotify: SpotifyAdapter, tickMs = 1000): LiveQueue {
     keep(spotify.queue());
   };
   const off = spotify.onQueueChange(keep);
-  const timer = every(timed('queue: reading', () => document.hidden || refresh()), tickMs);
+  const timer = every(timed('queue: reading', refresh), tickMs);
   return {
     get now() {
       return now;

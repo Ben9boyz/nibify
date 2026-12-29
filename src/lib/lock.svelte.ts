@@ -466,7 +466,7 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     deny();
     return false;
   });
-  const tick = every(timed('locks', check), tickMs);
+  const tick = every(timed('locks', check), tickMs, { unseen: true });
   return () => {
     offSong();
     offGuard();

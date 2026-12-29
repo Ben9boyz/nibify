@@ -312,7 +312,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   const look = () => (cover = spotify.nowPlaying().track?.coverUrl ?? null);
   const offSong = spotify.onSongChange(look);
   // (hidden, the event is enough: looked at again as the window is shown)
-  const ticker = every(() => document.hidden || look(), TICK_MS);
+  const ticker = every(look, TICK_MS);
 
   const paint = timed('room colours', (g: Ground | null) => {
     if (!g) {

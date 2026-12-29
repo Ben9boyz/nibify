@@ -35,7 +35,7 @@ export function createPlayer(spotify: SpotifyAdapter, tickMs = 500): Player {
   };
   const offSong = spotify.onSongChange(refresh);
   const offPause = spotify.onPlayPause(refresh);
-  const timer = every(timed('player: reading', () => document.hidden || refresh()), tickMs);
+  const timer = every(timed('player: reading', refresh), tickMs);
   return {
     get now() {
       return now;

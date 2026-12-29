@@ -77,6 +77,33 @@ it('after a sleep, each is called once, not for every time it missed', () => {
   stop();
 });
 
+it("with the window hidden, only what has to goes on; back in sight, the rest looks at once", () => {
+  let hidden = false;
+  const was = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
+  const turn = (to: boolean) => ((hidden = to), document.dispatchEvent(new Event('visibilitychange')));
+  let seen = 0;
+  let always = 0;
+  const stops = [every(() => seen++, 500), every(() => always++, 1000, { unseen: true })];
+  vi.advanceTimersByTime(1000);
+  expect([seen, always]).toEqual([2, 1]);
+  turn(true);
+  vi.advanceTimersByTime(10_000);
+  expect([seen, always]).toEqual([2, 11]);
+  // (started while it's hidden: it waits too)
+  let begun = 0;
+  stops.push(every(() => begun++, 500));
+  vi.advanceTimersByTime(2000);
+  expect(begun).toBe(0);
+  turn(false);
+  vi.advanceTimersByTime(1);
+  expect([seen, begun]).toEqual([3, 1]);
+  vi.advanceTimersByTime(1000);
+  expect(seen).toBe(5);
+  stops.forEach((s) => s());
+  expect(vi.getTimerCount()).toBe(0);
+  was.mockRestore();
+});
+
 it('nothing in nibify that looks in often keeps a clock of its own', () => {
   const files = readdirSync(join(__dirname, '../src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|svelte)$/.test(f));
   const own = files.filter((f) => /setInterval\(/.test(readFileSync(join(__dirname, '../src', f), 'utf8').replace(/^\s*\/\/.*$/gm, '')));
