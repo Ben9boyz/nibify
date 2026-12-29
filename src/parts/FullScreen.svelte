@@ -14,7 +14,7 @@
   import { fade } from 'svelte/transition';
   import { onDestroy, onMount } from 'svelte';
   import { clock } from '../lib/format';
-  import { tryTo } from '../lib/say';
+  import { say, tryTo } from '../lib/say';
   import { onRecord } from '../lib/onRecord.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
@@ -136,7 +136,10 @@
   const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
   const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const like = () => {
-    if (track) void tryTo('change Liked Songs', spotify.setLiked(track.uri, !now.liked), player.refresh);
+    if (!track) return;
+    // (by the L key alone, with no heart to show it: said)
+    const on = !now.liked;
+    void tryTo('change Liked Songs', spotify.setLiked(track.uri, on), () => (player.refresh(), say(on ? 'Added to Liked Songs' : 'Taken out of Liked Songs')));
   };
   const loudness = (v: number) => {
     if (now.muted) spotify.toggleMute();
@@ -288,15 +291,16 @@
           <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
           <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
           <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
-          <button class="cb sm" class:liked={now.liked} type="button" onclick={like} aria-label={now.liked ? 'In Liked Songs' : 'Like'} aria-pressed={now.liked} title={now.liked ? 'Take it out of Liked Songs (L)' : 'Put it in Liked Songs (L)'}><Icon name={now.liked ? 'hearted' : 'heart'} size={18} /></button>
         </div>
 
         <span class="vol" style:--part={volume / 100}>
-          <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
+          <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'quiet'} size={18} /></button>
           <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
               loudness(valueOf(e) / 100);
               player.refresh();
             }} />
+          <!-- (as far from its side as the one that mutes is from its own: the line lies right under play) -->
+          <button class="cb sm" type="button" onclick={act(() => loudness((volume + 10) / 100))} aria-label="Louder"><Icon name="vol" size={18} /></button>
         </span>
         </div>
       {/if}
@@ -713,6 +717,7 @@
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
     box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
   }
+  /* (the same room between one and the next, whichever is the larger: play is in the middle of the glass) */
   .pill {
     display: flex;
     align-items: center;
@@ -781,9 +786,6 @@
   .cb.big {
     --i: 22;
   }
-  .cb.liked {
-    color: var(--nib-brass);
-  }
   /* what plays after this one; pressed, it plays now */
   .next {
     display: flex;
@@ -837,7 +839,6 @@
     display: flex;
     align-items: center;
     gap: calc(8 * var(--px));
-    padding-right: calc(10 * var(--px));
   }
 
   /* the words: a column that fades out at its ends, the sung line large and bright, the ones gone by dimmer */
