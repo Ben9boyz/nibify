@@ -4,6 +4,7 @@
 // test ids, labels), where it lies, what hides it, and the first words of its own text. Long lists show their first
 // two and how many more; icons' drawings are left out. Spotify's right panel is in it too, even while the sidebar
 // hides it. Pictures by their host only.
+import { videoReport } from './restVideo';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
 import { undoReport } from './undo';
@@ -152,6 +153,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
+    `canvas video: ${videoReport()}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,

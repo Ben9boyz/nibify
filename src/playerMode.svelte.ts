@@ -19,6 +19,7 @@ import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepBeforeOrFirst, keepInside } from './spotify/keep';
 import { keepInRightPanel } from './spotify/panel';
 import { timed } from './lib/lag';
+import { startRestVideo } from './lib/restVideo';
 
 const BAR = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"]';
 /** the bar's album art: Spicetify's class first, else the cover button Spotify marks */
@@ -165,9 +166,14 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
 }
 
 export function startPlayerMode(spotify: SpotifyAdapter, { sidebar, openPanel, everyMs = 500 }: PlayerModeOptions): Unsubscribe {
-  return $effect.root(() => {
+  const rest = startRestVideo(spotify, { everyMs });
+  const stop = $effect.root(() => {
     $effect(() =>
       settings.player === 'nibify' ? keepInRightPanel(sidebar, { open: openPanel, everyMs }) : startBar(spotify, everyMs, settings.player === 'modified'),
     );
   });
+  return () => {
+    stop();
+    rest();
+  };
 }
