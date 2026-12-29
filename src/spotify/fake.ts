@@ -368,6 +368,10 @@ export function createFakeSpotify(
         playlists: [...playlists].map(([uri, p]) => ({ uri, name: p.name, by: 'You', imageUrl: null })),
       };
     },
+    async moods(of) {
+      const items = JSON.parse(storage.get('accueil:moods') ?? '{}').items ?? {};
+      return Object.fromEntries(of.filter((r) => r.uri in items).map((r) => [r.uri, items[r.uri]]));
+    },
     async libraryTree() {
       return library ?? [...playlists].map(([uri, p]): LibraryNode => ({ kind: 'playlist', uri, name: p.name, pinned: false, imageUrl: null, owner: 'you' }));
     },

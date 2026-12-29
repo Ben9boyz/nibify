@@ -1,18 +1,22 @@
 <!--
-  Another record without leaving full screen (parts/FullScreen.svelte): three sleeves look in over the window's right edge as
-  the mouse moves, and go again with it at rest. Pressed, your albums and playlists come out in a small panel
-  there, the turntable still in view: latest first, with a search; one pressed plays, and they go back.
+  Another record without leaving full screen (parts/FullScreen.svelte): three that go with what's on (lib/vibe) look in over
+  the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
+  pressed, it plays. The small crate under them brings all your albums and playlists out in a panel there, the turntable
+  still in view: latest first, with a search; one pressed plays, and they go back.
 -->
 <script lang="ts">
-  import { fly } from 'svelte/transition';
+  import { untrack } from 'svelte';
+  import { fade, fly } from 'svelte/transition';
   import { searchable, wordsOf } from '../lib/finds';
   import { say, tryTo } from '../lib/say';
+  import { known, vibeOf, type Known, type OnNow } from '../lib/vibe';
   import type { ShelfRecord, SpotifyAdapter } from '../spotify/adapter';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
 
-  let { spotify, still, playing, open = $bindable(false), onplay }: { spotify: SpotifyAdapter; still: boolean; /** what's on now */ playing: readonly (string | null | undefined)[]; open?: boolean; onplay: () => void } = $props();
+  let { spotify, still, now, open = $bindable(false), onplay }: { spotify: SpotifyAdapter; still: boolean; /** what's on */ now: OnNow | null; open?: boolean; onplay: () => void } = $props();
 
+  const playing = $derived(now?.from ?? []);
   type Kind = 'albums' | 'playlists';
   let shelf = $state.raw<Record<Kind, ShelfRecord[]> | null>(null);
   let failed = $state(false);
@@ -31,7 +35,33 @@
     const soon = setTimeout(read, 600);
     return () => clearTimeout(soon);
   });
-  const peeking = $derived((shelf ? [...shelf.albums, ...shelf.playlists] : []).filter((r) => r.imageUrl && !playing.includes(r.uri)).slice(0, 3));
+
+  // the three: found a moment after a song has begun (its own things come first), and never changed under the mouse
+  let peeking = $state.raw<ShelfRecord[]>([]);
+  let found3 = $state.raw<ShelfRecord[]>([]);
+  let over = $state(false);
+  let told: Known | null = null;
+  const song = $derived(now?.uri);
+  $effect(() => {
+    if (!song || !shelf) return;
+    let gone = false;
+    const soon = setTimeout(
+      () =>
+        untrack(() => {
+          void vibeOf(spotify, shelf!, now!, (told ??= known(spotify))).then((r) => {
+            if (!gone) found3 = r;
+          });
+        }),
+      untrack(() => peeking.length) ? 2500 : 0,
+    );
+    return () => {
+      gone = true;
+      clearTimeout(soon);
+    };
+  });
+  $effect(() => {
+    if (!over) peeking = found3;
+  });
 
   const texts = $derived((shelf?.[kind] ?? []).map((r) => searchable(`${r.name} ${r.by}`)));
   const found = $derived.by(() => {
@@ -78,9 +108,15 @@
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 </script>
 
-<button class="edge" class:away={still || open} type="button" bind:this={edge} onclick={show} aria-label="Choose another record" aria-expanded={open} title="Choose another record">
-  {#each peeking as r (r.uri)}<span class="peek"><Cover src={r.imageUrl} title={r.name} class="pic" /></span>{:else}<span class="peek plain"><Icon name="crate" size={20} /></span>{/each}
-</button>
+<div class="edge" class:away={still || open} role="group" aria-label="Goes with this" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}>
+  {#each peeking as r (r.uri)}
+    <button class="peek" type="button" onclick={() => put(r)} aria-label="Play {r.name}" in:fade={{ duration: calm ? 0 : 500 }}>
+      <span class="slip"><i></i><Cover src={r.imageUrl} title={r.name} class="pic" /></span>
+      <span class="says" aria-hidden="true"><b>{r.name}</b>{r.by}</span>
+    </button>
+  {/each}
+  <button class="all" type="button" bind:this={edge} onclick={show} aria-label="Choose another record" aria-expanded={open} title="All your records"><Icon name="crate" size={15} /></button>
+</div>
 
 {#if open}
   <div class="picker" role="group" aria-label="Choose another record" transition:fly={{ x: 40, duration: calm ? 0 : 240 }}>
@@ -115,56 +151,145 @@
     outline-offset: 2px;
   }
   .edge {
+    --out: cubic-bezier(0.2, 0.9, 0.25, 1);
     position: absolute;
     top: 50%;
     right: 0;
     z-index: 4;
     display: grid;
-    gap: 6px;
-    opacity: 0.55;
-    /* (more to press than is seen) */
-    padding: 28px 0 28px 26px;
-    border: 0;
-    background: none;
+    justify-items: end;
+    gap: 8px;
+    padding: 20px 0 20px 12px;
+    opacity: 0.5;
     transform: translateY(-50%);
     transition: opacity 0.45s;
   }
-  .edge:is(:hover, :focus-visible) {
+  .edge:is(:hover, :focus-within) {
     opacity: 1;
     transition-duration: 0.15s;
   }
-  .edge.away:not(:focus-visible) {
+  .edge.away:not(:focus-within) {
     opacity: 0;
   }
+  /* (what's pressed stays where it is, the record slides out of it: moving with it, it slid from under the mouse) */
   .peek {
+    position: relative;
     display: block;
-    width: 11px;
-    height: 44px;
-    transition: width 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
+    width: 34px;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    background: none;
   }
-  .peek :global(.pic) {
+  .edge .peek:focus-visible {
+    outline: none;
+  }
+  .slip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 56px;
+    height: 56px;
+    transform: translateX(48px);
+    transition: transform 0.38s var(--out);
+  }
+  .edge:is(:hover, :focus-within) .slip {
+    transform: translateX(30px);
+  }
+  .edge .peek:is(:hover, :focus-visible) .slip {
+    transform: translateX(-10px);
+  }
+  .slip :global(.pic) {
+    position: absolute;
+    inset: 0;
     display: grid;
-    width: 44px;
-    height: 44px;
-    border-radius: 4px;
+    width: 56px;
+    height: 56px;
+    border-radius: 3px;
     object-fit: cover;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.2),
+      0 4px 12px rgba(0, 0, 0, 0.35);
   }
-  .edge:hover .peek,
-  .edge:focus-visible .peek {
-    width: 36px;
+  .peek:focus-visible .slip :global(.pic) {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
   }
-  .peek.plain {
+  /* the record, in the mouth of its sleeve */
+  .slip i {
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    /* fixed colour: a black record with its grooves, a light across it and a paper label, in any room */
+    background:
+      radial-gradient(circle, #14110f 0 1px, #d9c9a8 1.5px 8px, transparent 8.5px),
+      conic-gradient(from 20deg, transparent 0 12%, rgb(255 255 255 / 0.22) 20%, transparent 28% 62%, rgb(255 255 255 / 0.18) 70%, transparent 78%),
+      repeating-radial-gradient(circle, #1b1817 0 1px, #100e0d 1px 2.5px);
+    transform: translateX(-6px);
+    transition: transform 0.5s var(--out) 0.04s;
+  }
+  .edge .peek:is(:hover, :focus-visible) i {
+    transform: translateX(-24px) rotate(-50deg);
+  }
+  .says {
+    position: absolute;
+    top: 50%;
+    right: 100px;
+    display: grid;
+    width: max-content;
+    max-width: 220px;
+    padding: 7px 13px 8px;
+    border-radius: 11px;
+    background: var(--nib-panel);
+    box-shadow:
+      inset 0 0 0 1px var(--nib-line),
+      0 8px 22px -8px rgba(0, 0, 0, 0.5);
+    color: var(--nib-muted);
+    font-size: 12px;
+    line-height: 1.35;
+    text-align: right;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(8px, -50%);
+    transition:
+      opacity 0.15s,
+      transform 0.3s var(--out);
+  }
+  .says,
+  .says b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .says b {
+    color: var(--nib-ink);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .edge .peek:is(:hover, :focus-visible) .says {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+  .all {
     display: grid;
     place-items: center;
     width: 30px;
-    border-radius: 10px 0 0 10px;
+    height: 30px;
+    margin: 2px 4px 0 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--nib-muted);
+  }
+  .all:hover {
     background: var(--nib-glass2);
     color: var(--nib-ink);
   }
   .picker {
     position: absolute;
-    inset: 24px 24px 24px auto;
+    /* (under Spotify's own window buttons, 64 px of this corner) */
+    inset: 72px 24px 24px auto;
     z-index: 6;
     display: flex;
     flex-direction: column;
@@ -305,7 +430,9 @@
     color: var(--nib-muted);
   }
   @media (prefers-reduced-motion: reduce) {
-    .peek {
+    .slip,
+    .slip i,
+    .says {
       transition: none;
     }
   }

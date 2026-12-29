@@ -712,6 +712,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         playlists: playlists.map((i) => one(i, i.isOwnedBySelf ? 'You' : (i.owner?.name ?? i.madeForName ?? 'Playlist'))),
       };
     },
+    moods(of) {
+      // (vendored compact's 2D view answers, accueil/index.js: it has what they're told by)
+      return new Promise((answer) => {
+        if (window.dispatchEvent(new CustomEvent('nibify:moods', { cancelable: true, detail: { of, answer } }))) answer({});
+      });
+    },
     async libraryTree(): Promise<LibraryNode[]> {
       // the tree as Spotify's left panel has it (RootlistAPI, as compact's 2D view reads it); which are pinned, from the
       // library itself (LibraryAPI), whose pinned ones come first

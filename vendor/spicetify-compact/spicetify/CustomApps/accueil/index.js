@@ -782,6 +782,24 @@ async function moodOf(card, idx) {
 
 const byMood = (mood, moods) => (c) => mood === "all" || !!moods[c.uri]?.includes(mood);
 
+// nibify: full screen asks what moods a few songs, albums and playlists are of (src/lib/vibe.ts). Only once the library's own
+// moods have been read: that takes a while, and is never begun from there.
+async function nibMoods(of) {
+  const kept = moodIndexPromise ? null : lsGet(MOOD_KEY);
+  if (!moodIndexPromise && kept?.v !== MOOD_V) return {};
+  const idx = moodIndexPromise || Date.now() - kept.at < MOOD_TTL ? await getMoodIndex() : kept;
+  const out = {};
+  await pool(of, 2, async (c) => {
+    try { out[c.uri] = c.uri.startsWith("spotify:track:") ? moodsOf(await audioFeatures([c.uri]), idx, { uri: "spotify:album:", name: "" }) : await moodOf(c, idx); }
+    catch (e) { warn("ambiances", e); }
+  });
+  return out;
+}
+window.addEventListener("nibify:moods", (e) => {
+  e.preventDefault();
+  nibMoods(e.detail.of).then(e.detail.answer, () => e.detail.answer({}));
+});
+
 // Sections de l'accueil Spotify → sous-menus, d'après leur titre, qui dépend de la langue de Spotify
 // (règles en anglais et en français). L'ordre compte : première règle qui matche. Un onglet
 // « fallback » récupère les sections qu'aucune règle ne reconnaît (autre langue, nouveau type de

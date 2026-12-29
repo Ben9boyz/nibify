@@ -218,6 +218,9 @@ export interface SpotifyAdapter {
   moveInPlaylist(playlistUri: string, songs: readonly Row[], after: Row | null): Promise<void>;
   /** All the listener's albums and playlists, the latest used first. */
   shelf(): Promise<{ albums: ShelfRecord[]; playlists: ShelfRecord[] }>;
+  /** The moods of these songs, albums and playlists, the strongest first, as the 2D view tells them. Only what it can: none
+   *  before its Moods have been read once, or while it hasn't been opened. */
+  moods(of: readonly { uri: string; name: string }[]): Promise<Record<string, string[] | null>>;
   /** The library's folders and playlists, as a tree (#20). */
   libraryTree(): Promise<LibraryNode[]>;
   /** Opens Spotify's own right-click menu for a library playlist or folder where the pointer is (#15). False when Spotify

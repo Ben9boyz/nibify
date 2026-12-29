@@ -63,6 +63,7 @@ const library: LibraryNode[] = [list(0, 'In a sea mood'), { kind: 'folder', uri:
 for (let i = 9; i < Number(q.get('lists') ?? 0); i++) library.push(list(i, `List ${i}`));
 const spotify = createFakeSpotify({
   start: '/accueil',
+  stored: { 'accueil:moods': JSON.stringify({ items: Object.fromEntries(albums.flatMap((a, i) => [[a.uri, i % 3 ? ['Chill'] : ['Intense']], ...a.songs.map((s) => [s.uri, i % 3 ? ['Chill'] : ['Intense']])])) }) },
   albums,
   library,
   playlists: [{ uri: 'spotify:playlist:p0', name: 'In a sea mood', songs: albums.flatMap((a) => a.songs).slice(0, 200).map((s, k) => ({ ...s, addedAt: Date.now() - k * 86_400_000 })) }],

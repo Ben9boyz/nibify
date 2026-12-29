@@ -240,7 +240,7 @@
     </div>
   {/if}
 
-  <RecordPicker {spotify} still={still && !picking} playing={[now.contextUri, track?.album.uri]} bind:open={picking} onplay={() => (player.refresh(), queue.refresh())} />
+  <RecordPicker {spotify} still={still && !picking} now={track ? { uri: track.uri, artists: track.artists.map((a) => a.name), from: [now.contextUri, track.album.uri] } : null} bind:open={picking} onplay={() => (player.refresh(), queue.refresh())} />
 
   <div class="stage">
     <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} {tilt} /></div>
@@ -253,45 +253,44 @@
         </div>
         {#if track}
           <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span>&nbsp;· {track.album.name}</span></p>
+
+          {#if place}
+            <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
+              {#each place.segments as seg, i (i)}
+                <button
+                  type="button"
+                  aria-current={i === place.index ? 'true' : undefined}
+                  style:--f={seg.share}
+                  style:--p="{Math.round(seg.fill * 200) / 2}%"
+                  onclick={() => play(seg.track.uri)}
+                  aria-label="Play {seg.track.name}"
+                  title={seg.track.name}
+                ></button>
+              {/each}
+            </div>
+          {/if}
+
+          <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
+            <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
+              onchange={(e) => {
+                seekTo(valueOf(e));
+                dragging = null;
+              }} />
+          </span>
+          <span class="times" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
         {:else}
           <p class="by">Pick a record and it will spin here.</p>
         {/if}
       </div>
       {#if track}
         <div class="desk">
-          {#if track}
-            {#if place}
-              <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
-                {#each place.segments as seg, i (i)}
-                  <button
-                    type="button"
-                    aria-current={i === place.index ? 'true' : undefined}
-                    style:--f={seg.share}
-                    style:--p="{Math.round(seg.fill * 200) / 2}%"
-                    onclick={() => play(seg.track.uri)}
-                    aria-label="Play {seg.track.name}"
-                    title={seg.track.name}
-                  ></button>
-                {/each}
-              </div>
-            {/if}
-
-            <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
-              <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
-                onchange={(e) => {
-                  seekTo(valueOf(e));
-                  dragging = null;
-                }} />
-            </span>
-            <span class="times" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
-          {/if}
-        <div class="pill">
-          <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
-          <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
-          <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
-          <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
-          <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
-        </div>
+          <div class="pill">
+            <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
+            <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
+            <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
+            <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
+            <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
+          </div>
         </div>
       {/if}
 
@@ -436,13 +435,13 @@
   }
   .lookpanel {
     position: absolute;
-    /* (to the right, clear of the record: you see it change) */
-    top: 44px;
+    /* (to the right, clear of the record: you see it change; and under Spotify's own window buttons) */
+    top: 72px;
     right: 24px;
     z-index: 5;
     box-sizing: border-box;
     width: min(480px, calc(100% - 48px));
-    max-height: calc(100% - 68px);
+    max-height: calc(100% - 96px);
     overflow: auto;
     padding: 14px 16px;
     border-radius: 14px;
@@ -517,7 +516,7 @@
       align-self: stretch;
     }
     .above {
-      flex: 1 0 0;
+      flex: 1.2 0 0;
       justify-content: flex-end;
     }
     .below {
@@ -702,11 +701,9 @@
     font-variant-numeric: tabular-nums;
     margin-top: calc(-10 * var(--px));
   }
-  /* where the music is, and the controls, on one piece of glass */
+  /* the controls, on a piece of glass */
   .desk {
-    display: grid;
-    gap: calc(10 * var(--px));
-    padding: calc(16 * var(--px)) calc(20 * var(--px)) calc(12 * var(--px));
+    padding: calc(12 * var(--px)) calc(16 * var(--px));
     border-radius: calc(28 * var(--px));
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
