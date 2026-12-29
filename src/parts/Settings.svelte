@@ -119,7 +119,8 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<!-- (before what lies under it, an open album say, which listens from the start: it closed instead) -->
+<svelte:window onkeydowncapture={onkeydown} />
 
 <div class="settings" role="dialog" aria-label="Settings" id="nibify-settings-panel" bind:this={box}>
   <div class="head">

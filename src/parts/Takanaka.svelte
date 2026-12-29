@@ -40,11 +40,14 @@
     return { destroy: () => node.remove() };
   }
   const onkeydown = (e: KeyboardEvent) => {
-    if (open && e.key === 'Escape') open = false;
+    // (before the album it may lie over; after Settings or full screen over it)
+    if (!open || e.key !== 'Escape' || e.defaultPrevented || document.querySelector('#nibify-settings-panel, #nibify-full')) return;
+    e.preventDefault();
+    open = false;
   };
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window onkeydowncapture={onkeydown} />
 
 <button type="button" class="taka" aria-pressed={open} onclick={() => (open ? (open = false) : start())} title="Play Takanaka, on a loop, without ads">TAKANAKA</button>
 {#if open}
