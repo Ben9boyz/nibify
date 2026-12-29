@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
-  import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+  import { dressIn, warmPage } from '../lib/room.svelte';
   import { onceDrawn, stepInto } from '../lib/focus';
   import { readRecord } from '../lib/records';
   import type { SpotifyAdapter } from '../spotify/adapter';
@@ -167,8 +167,7 @@
   function dress(node: HTMLElement, sheet: Sheet) {
     const { coverUrl } = sheet.shown;
     if (sheet.id === 0 || sheet.kind !== 'record' || !coverUrl) return;
-    paintOwn(node, pageRoomNow(sheet.uri));
-    void warmPage(sheet.uri, coverUrl).then((room) => node.isConnected && room && paintOwn(node, room));
+    dressIn(node, sheet.uri, coverUrl);
   }
 </script>
 

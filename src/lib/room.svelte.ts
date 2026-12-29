@@ -211,6 +211,33 @@ export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars:
   el.style.colorScheme = own.scheme;
   el.dataset.nibPage = own.scheme;
 }
+/** how long a record's colours take to come up when they were read after it was seen */
+const COME_MS = 260;
+/** A record in its own cover's colours: at once when they're known or read before it's first drawn. Later, what it was
+ *  painted with fades off the new ones, under what's written on it (snapped to them, it flashed). */
+export function dressIn(el: HTMLElement, uri: string, coverUrl: string | null): void {
+  const known = pageRoomNow(uri);
+  paintOwn(el, known);
+  if (!coverUrl) return;
+  let drawn = false;
+  if (!known) requestAnimationFrame(() => requestAnimationFrame(() => (drawn = true)));
+  void warmPage(uri, coverUrl).then((room) => {
+    if (!el.isConnected || !room || room === known) return;
+    const on = drawn && !document.hidden && !roomSettings.lite && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? el.querySelector<HTMLElement>('.drop') : null;
+    const was = on && typeof on.animate === 'function' ? document.createElement('div') : null;
+    if (was) {
+      const { backgroundImage, backgroundColor } = getComputedStyle(on!);
+      was.className = 'nib-was';
+      was.setAttribute('aria-hidden', 'true');
+      Object.assign(was.style, { backgroundImage, backgroundColor });
+    }
+    paintOwn(el, room);
+    if (!was) return;
+    on!.prepend(was);
+    const gone = () => was.remove();
+    was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COME_MS, easing: 'ease-out', fill: 'forwards' }).finished.then(gone, gone);
+  });
+}
 const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover', '--nib-page-veil'];
 
 const CLOCK = ['--nib-bg', '--nib-glow', '--nib-gx', '--nib-gy'];

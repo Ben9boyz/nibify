@@ -7,7 +7,7 @@
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
 import { extremes, softened, toneFromPixels, type CoverTone } from './ground';
-import { pictureOf } from './imageUrl';
+import { midCover, pictureOf } from './imageUrl';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
@@ -74,7 +74,9 @@ export function coverColours(url: string): Promise<Look | null> {
   const picture = pictureOf(url);
   const known = cache.get(picture);
   if (known) return known;
-  const p = read(url);
+  // (24 dots of it are looked at, and a small blurred one made: the whole picture was fetched and unpacked for that)
+  const mid = midCover(url);
+  const p = mid && mid !== url ? read(mid).then((look) => look ?? read(url)) : read(url);
   cache.set(picture, p);
   void p.then((look) => {
     if (!look) cache.delete(picture); // try again next time

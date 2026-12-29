@@ -739,6 +739,7 @@
        panel's colour: seen round the sleeve, gone where the songs are read */
     --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 55%, transparent) 0, color-mix(in srgb, var(--nib-panel) 78%, transparent) 180px, var(--nib-panel) 330px);
     position: relative;
+    isolation: isolate;
     display: grid;
     grid-template: 'slv head' auto 'slv songs' minmax(0, 1fr) / 252px minmax(0, 1fr);
     column-gap: 72px;

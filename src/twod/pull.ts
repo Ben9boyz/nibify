@@ -9,7 +9,7 @@
 import { mount, unmount } from 'svelte';
 import RecordStack from '../parts/RecordStack.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
-import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+import { dressIn } from '../lib/room.svelte';
 import { keepInside, stepInto } from '../lib/focus';
 
 interface Shown {
@@ -123,11 +123,8 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     front.style.backgroundImage = shown.coverUrl ? `url("${shown.coverUrl}")` : '';
     const back = document.createElement('div');
     back.className = 'nib-pull-back';
-    if (shown.coverUrl) {
-      paintOwn(back, pageRoomNow(uri));
-      void warmPage(uri, shown.coverUrl).then((room) => back.isConnected && paintOwn(back, room));
-    }
     box.append(back);
+    if (shown.coverUrl) dressIn(back, uri, shown.coverUrl);
     const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, flip, onclose } });
     return { back, app, off: () => (void unmount(app), back.remove()) };
   };

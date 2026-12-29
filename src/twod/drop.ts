@@ -13,7 +13,7 @@ import { flyTo } from '../lib/fly';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { readRecord } from '../lib/records';
-import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+import { dressIn, warmPage } from '../lib/room.svelte';
 import { onceDrawn, stepInto, typedIn } from '../lib/focus';
 import { slider } from './slide';
 import { inSight } from './arrows';
@@ -377,9 +377,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (the card's own name and picture, for a playlist Spotify says little about)
     const shown = shownOf(card);
     // in its own cover's colours
-    const dress = () => host.isConnected && paintOwn(host, pageRoomNow(uri));
-    dress();
-    if (shown.coverUrl) void warmPage(uri, shown.coverUrl).then(dress);
+    dressIn(host, uri, shown.coverUrl);
     // (songs that are there at once are part of the opening: the covers slide once, just before it's first drawn)
     let opening = true;
     let settle: (() => void) | null = null;

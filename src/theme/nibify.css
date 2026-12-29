@@ -254,6 +254,19 @@ body.nibify .Root__top-container::before {
   will-change: transform;
 }
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
+/* (the headings have the new colour behind them: a stripe in what's still fading) */
+.nib-was ~ * .th {
+  background: none !important;
+}
+/* (a record's own colours, read after it was taken out: what it was painted with, on its way off; room.svelte.ts) */
+.nib-was {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: opacity;
+}
 .nib-room-was {
   position: fixed;
   inset: 0;
