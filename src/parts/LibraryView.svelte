@@ -11,7 +11,7 @@
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
   import { coverSizes } from '../lib/imageUrl';
   import { settings } from '../lib/settings.svelte';
-  import { offerUndo } from '../lib/undo';
+  import { offer, offerUndo } from '../lib/undo';
   import { pageOf } from '../lib/uri';
   import { tick } from 'svelte';
   import type { LibraryNode, SpotifyAdapter } from '../spotify/adapter';
@@ -169,9 +169,12 @@
       if (n.kind !== 'folder' || within(moving, n.uri)) return;
       e.preventDefault();
       try {
+        const back = await spotify.rememberPlaces([moving.uri]).catch(() => null);
         await spotify.moveToFolder(moving.uri, n.uri);
-        say(`Moved ${moving.name} to ${n.name}`);
         reloads++;
+        const text = `Moved ${moving.name} to ${n.name}`;
+        if (!back) return say(text);
+        offer({ text, undone: 'Back where it was', sorry: "Couldn't move it back", back: () => back().finally(() => reloads++) });
       } catch {
         say(`Couldn't move ${moving.name}`);
       }

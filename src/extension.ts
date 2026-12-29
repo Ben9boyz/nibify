@@ -18,6 +18,7 @@ import { startWholeReport } from './lib/devreport';
 import { startLagReport } from './lib/lag';
 import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
+import { startPlaces } from './lib/putBack';
 import { startPictures } from './lib/pictures';
 import { startSets } from './lib/sets';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
@@ -74,6 +75,7 @@ whenReady(() => {
   part('marks', () => startMarks());
   part('pictures', () => startPictures());
   part('undo', () => startUndo(spotify));
+  part('playlists put back', () => startPlaces((uris) => spotify.rememberPlaces(uris)));
   // Lite mode, for slow computers (#16): no blur outside full screen
   part('Lite mode', () => startLite());
   // Spotify's library on the left, iTunes-style, when Settings says so (#15)

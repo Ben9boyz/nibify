@@ -662,7 +662,7 @@ describe("Spotify's library, made iTunes-style", () => {
     await fireEvent.drop(row('Moods'), { dataTransfer: drag({ 'text/uri-list': '' }) });
     expect(moved).toHaveBeenCalledWith('spotify:playlist:rain', 'spotify:user:me:folder:1');
     await vi.waitFor(() => expect(tiles()).toEqual(['Moods', 'Dust']));
-    expect(screen.getByRole('status').textContent).toBe('Moved Rain to Moods');
+    expect(screen.getByRole('status').textContent).toBe('Moved Rain to MoodsUndo');
   });
 
   it("follows Spotify's sort where it can (Alphabetical), and its search looks through every folder", async () => {

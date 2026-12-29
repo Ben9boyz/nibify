@@ -1,4 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
+import { rememberPlaces } from '../lib/putBack';
 import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
 
@@ -723,6 +724,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const inside = (items: any[] = []): boolean => items.some((i) => i?.uri === uri || inside(i?.items));
       if (!inside(find((await R.getContents({}))?.items)?.items)) throw new Error('Spotify refused the move');
     },
+    rememberPlaces: async (uris) => rememberPlaces(Spicetify.Platform.RootlistAPI, uris),
     async addToPlaylist(playlistUri, uris) {
       const P = safe(() => Spicetify.Platform.PlaylistAPI, null);
       const had = typeof P?.remove === 'function' ? await Promise.resolve(safe(() => P.getContents(playlistUri, { limit: 1 }), null)).catch(() => null) : null;

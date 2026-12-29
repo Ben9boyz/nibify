@@ -165,6 +165,8 @@ const EN = {
   "Glisse une pochette ici": "Drag a cover here",
   "Lâcher pour épingler": "Drop to pin",
   "Annuler": "Undo",
+  "Remis en place": "Back where they were",
+  "Impossible de tout remettre en place": "Couldn't put everything back",
   "Retiré de {name}": "Taken out of {name} again",
   "Impossible de le retirer": "Couldn't take it out again",
   "Maintiens ici pour les ouvrir": "Hold here to open them",
@@ -2068,8 +2070,27 @@ function restyle(uri, label, sub) {
   styleIndexPromise = null;
 }
 
+// nibify: before playlists are moved into a folder, where they were is taken down (src/lib/putBack.ts), with what the
+// tidying had noted; afterwards it's said with Undo beside it. Without Nibify, said as before.
+async function nibMoving(uris) {
+  const asked = { uris };
+  window.dispatchEvent(new CustomEvent("nibify:moving", { detail: asked }));
+  const places = await asked.back?.catch(() => null);
+  const styles = lsGet(STYLE_KEY), tidy = lsGet(TIDY_KEY);
+  return (text, after) => {
+    if (!places || window.dispatchEvent(new CustomEvent("nibify:undo", { cancelable: true, detail: {
+      text, undo: tr("Annuler"), undone: tr("Remis en place"), sorry: tr("Impossible de tout remettre en place"),
+      back: async () => {
+        try { await places(); } finally { styleFoldersPromise = styleIndexPromise = null; lsSet(STYLE_KEY, styles); }
+        lsSet(TIDY_KEY, tidy);
+        after?.();
+      },
+    } }))) notify(text);
+  };
+}
+
 // Proposition de sous-dossier : nom modifiable, playlists à retirer d'un clic avant de créer.
-function RefineProposal({ p, onCreated, onIgnore }) {
+function RefineProposal({ p, onCreated, onUndone, onIgnore }) {
   const [name, setName] = useState(p.name);
   const [off, setOff] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
@@ -2081,13 +2102,15 @@ function RefineProposal({ p, onCreated, onIgnore }) {
       const R = Spicetify.Platform.RootlistAPI;
       const { uri } = await R.createFolder(title, p.folderUri ? { after: { uri: p.folderUri } } : { after: "end" });
       if (!uri) throw new Error(tr("dossier non créé"));
+      const said = await nibMoving(kept.map((m) => m.uri));
       const moved = new Set(await moveAll(kept.map((m) => m.uri), uri));
       const ok = kept.filter((m) => moved.has(m.uri));
       if (p.folderUri) for (const m of ok) restyle(m.uri, p.label, title);
       else { styleFoldersPromise = styleIndexPromise = null; lsSet(STYLE_KEY, null); } // (nibify: a new folder is a new style)
       if (ok.length < kept.length) notify(tr("Sous-dossier « {name} » créé, mais {n} playlists n'ont pas pu y être déplacées", { name: title, n: kept.length - ok.length }), true);
-      else if (!p.folderUri) notify(tr("Dossier « {name} » créé ({n} playlists)", { name: title, n: ok.length }));
-      else notify(tr("Sous-dossier « {name} » créé dans {label} ({n} playlists)", { name: title, label: p.label, n: ok.length }));
+      // (undone, the playlists go back; the folder stays, empty: taking one out could take what's in it along)
+      else if (!p.folderUri) said(tr("Dossier « {name} » créé ({n} playlists)", { name: title, n: ok.length }), () => onUndone(ok));
+      else said(tr("Sous-dossier « {name} » créé dans {label} ({n} playlists)", { name: title, label: p.label, n: ok.length }), () => onUndone(ok));
       onCreated(ok);
     } catch (e) { notify(tr("Rangement impossible : ") + errMsg(e), true); setBusy(false); }
   };
@@ -2153,8 +2176,10 @@ function TidyPanel({ onClose }) {
     c.data.newSubs = (c.data.newSubs || []).filter((p) => !gone.has(p.id)).map((p) => ({ ...p, members: p.members.filter((m) => !gone.has(m.uri)) }));
     lsSet(TIDY_KEY, c);
   };
+  // nibify: put back where they were, they're suggested again
+  const undone = (keys) => setDone((d) => new Set([...d].filter((k) => !keys.includes(k))));
   const act = async (item, fn, msg) => {
-    try { await fn(); finish([item.uri]); notify(msg); } catch (e) { notify(tr("Rangement impossible : ") + errMsg(e), true); }
+    try { const said = await nibMoving([item.uri]); await fn(); finish([item.uri]); said(msg, () => undone([item.uri])); } catch (e) { notify(tr("Rangement impossible : ") + errMsg(e), true); }
   };
   const visible = (list) => (list || []).filter((x) => !ignored.has(x.uri) && !done.has(x.uri));
   const pct = (x) => `${Math.round(x.share * 100)} %`;
@@ -2182,6 +2207,7 @@ function TidyPanel({ onClose }) {
       group(tr("En vrac"), toFile, (x) => row(x, tr("À la racine ; {pct} de ses artistes ({known} reconnus sur {total}) relèvent de {to}", { pct: pct(x), known: x.known, total: x.total, to: x.to }), move(x, x.to))),
       [true, false].map((top) => group(tr(top ? "Dossiers à créer" : "Sous-dossiers à créer"), newSubs.filter((p) => !p.folderUri === top), (p) => h(RefineProposal, { key: p.id, p,
         onCreated: (moved) => finish([p.id, ...moved.map((m) => m.uri)]),
+        onUndone: (moved) => undone([p.id, ...moved.map((m) => m.uri)]),
         onIgnore: () => ignore(p.id) }))),
       group(tr("À ranger dans un sous-dossier"), joins, (x) => row(x, x.near ? tr("En vrac ; partage des artistes avec le dossier {sub}", { sub: x.near }) : tr("À la racine de {from}, proche du sous-dossier {sub}", { from: x.from, sub: x.sub }), move(x, x.near || x.sub))),
       group(tr("Pas écoutées depuis plus d'un an"), dormant, (x) => row(x, tr("Dernière écoute : {date}", { date: new Date(x.last).toLocaleDateString(LOCALE, { month: "long", year: "numeric" }) }),

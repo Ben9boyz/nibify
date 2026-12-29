@@ -337,6 +337,10 @@ export function createFakeSpotify(
       const into = (ns: LibraryNode[]): LibraryNode[] => ns.map((n) => (n.kind !== 'folder' ? n : n.uri === folderUri ? { ...n, items: [taken!, ...n.items] } : { ...n, items: into(n.items) }));
       library = into(rest);
     },
+    async rememberPlaces() {
+      const was = library;
+      return async () => void (library = was);
+    },
     async lyrics(track) {
       // (songs not listed have none)
       const l = opts.lyrics?.[track.uri] ?? null;

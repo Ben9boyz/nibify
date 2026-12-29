@@ -189,6 +189,9 @@ export interface SpotifyAdapter {
   dragLibraryItem(e: DragEvent, uri: string, name: string): void;
   /** Moves a playlist or folder into a folder of the library, at its top (#20). Rejects when Spotify refuses. */
   moveToFolder(uri: string, folderUri: string): Promise<void>;
+  /** Takes down where these playlists or folders are in the library, before they're moved. What it comes to puts them
+   *  back there; that rejects when one couldn't be. */
+  rememberPlaces(uris: string[]): Promise<() => Promise<void>>;
   /** The song's lyrics; null when Spotify has none for it. Rejects when Spotify can't be asked. */
   lyrics(track: Track): Promise<Lyrics | null>;
   /** Spotify's own full-screen buttons (the bottom bar's, the Now Playing panel's Expand) are caught and call `cb`
