@@ -2945,12 +2945,27 @@ const DISCO_SORTS = [
   { id: "az", label: "A → Z" },
 ];
 
+// nibify: the top of the page is nibify's own, as its drop-down's and sleeve's (src/twod/artistTop.ts): the banner, the
+// popular songs, the top albums. Put in a place React leaves empty; nobody answering, the page's own heading shows.
+function useNibArtistTop(uri) {
+  const host = useRef(null);
+  const [theirs, setTheirs] = useState(true);
+  useLayoutEffect(() => {
+    const detail = { host: host.current, uri };
+    const taken = !window.dispatchEvent(new CustomEvent("nibify:artist-top", { cancelable: true, detail }));
+    setTheirs(taken);
+    return () => detail.stop?.();
+  }, [uri]);
+  return [h("div", { ref: host, key: "nib-top", className: "nib-artist-top" }), theirs];
+}
+
 function Discography({ id }) {
+  const [nibTop, nibTheirs] = useNibArtistTop(`spotify:artist:${id}`);
   const state = useAsync(() => fetchDiscography(id), [id]);
   const [type, setType] = useState("all");
   const [sort, setSort] = useState("new");
   const [search, setSearch] = useState(""); // nibify: a search, as My albums has, once there's something to look through
-  return h(Status, { state, wait: "artist" }, () => {
+  return h("section", { className: "acc-section" }, nibTop, h(Status, { state, wait: nibTheirs ? "cards" : "artist" }, () => {
     const d = state.data;
     const count = (t) => d.releases.filter((r) => (t === "saved" ? r.saved : r.type === t)).length;
     const keep = (r) => type === "all" || (type === "saved" ? r.saved : r.type === type);
@@ -2961,8 +2976,8 @@ function Discography({ id }) {
     // (nibify: each card made once, so picking a kind or typing draws only what's new)
     const cards = list.map((r) => (r.card ||= { ...r, sub: [r.date.slice(0, 4), RELEASE_ONE[r.type] || "", r.tracks ? tr(r.tracks > 1 ? "{n} titres" : "{n} titre", { n: r.tracks }) : "", r.saved ? tr("✓ dans ta bibliothèque") : ""].filter(Boolean).join(" · ") }));
     const chip = (t, label, n) => n > 0 && h("button", { key: t, className: "acc-schip" + (type === t ? " is-on" : ""), onClick: () => setType(t) }, label, h("span", { className: "acc-chip-n" }, n));
-    return h("section", { className: "acc-section" },
-      h("div", { className: "acc-disco-head" },
+    return h(React.Fragment, null,
+      nibTheirs ? h("div", { className: "acc-disco-head is-empty" }) : h("div", { className: "acc-disco-head" },
         d.avatar && h("img", { ...nibCover(d.avatar), className: "acc-disco-avatar", alt: "" }),
         h("div", null,
           h("div", { className: "acc-disco-kicker" }, tr("Discographie complète")),
@@ -2975,7 +2990,7 @@ function Discography({ id }) {
           chip("saved", tr("Dans ta bibliothèque"), count("saved"))),
         d.releases.length > 12 ? h(SearchAndSort, { search, setSearch, options: DISCO_SORTS, sort, setSort }) : h(SortMenu, { options: DISCO_SORTS, value: sort, onChange: setSort })),
       cards.length || !found.length ? h(Grid, { items: cards }) : h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })));
-  });
+  }));
 }
 
 function usePath() {
@@ -4533,7 +4548,8 @@ button.acc-schip { padding: 5px 12px; }
 .acc-remove { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(0,0,0,.7); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s; }
 .acc-card:hover .acc-remove, .acc-remove:focus-visible { opacity: 1; }
 .acc-back { display: inline-block; margin-bottom: 18px; font-size: .875rem; }
-.acc-disco-head { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
+.acc-disco-head.is-empty { display: none; }
+.acc-disco-head:not(.is-empty) { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
 .acc-disco-avatar { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
 .acc-disco-kicker { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--acc-sub); }
 .acc-disco-name { font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 800; letter-spacing: -.02em; margin: 2px 0 6px; }

@@ -11,6 +11,7 @@ import { startSongTimes } from './lib/songTimes';
 import { dressCards } from './twod/cards';
 import { startArrows } from './twod/arrows';
 import { startDrags } from './twod/drag';
+import { startArtistTops } from './twod/artistTop';
 import { startDrops } from './twod/drop';
 import { startArrivals } from './lib/arrive';
 import { startPageRooms } from './lib/pageRoom';
@@ -102,6 +103,8 @@ whenReady(() => {
   // a click on an album card opens its songs under its row (#9)
   part('2D drop-down', () => startDrops(spotify));
   part('dragged covers', () => startDrags(spotify));
+  // the top of an artist's discography, on the 2D view's page for it
+  part('artist’s top', () => startArtistTops(spotify));
   part('arrow keys', () => startArrows());
   // Spotify's album, playlist and artist pages wear their own picture's room
   part('page rooms', () => startPageRooms(spotify));
