@@ -2112,6 +2112,10 @@ function RefineProposal({ p, onCreated, onUndone, onIgnore }) {
   const [name, setName] = useState(p.name);
   const [off, setOff] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
+  // nibify: a big one shows its first playlists, and all when asked: it filled the page, the next suggestions far below
+  const [all, setAll] = useState(false);
+  const list = useRef(null);
+  const big = p.members.length > 30;
   const kept = p.members.filter((m) => !off.has(m.uri));
   const create = async () => {
     const title = name.trim();
@@ -2139,10 +2143,11 @@ function RefineProposal({ p, onCreated, onUndone, onIgnore }) {
       h("span", { className: "acc-sub acc-refine-where" }, p.folderUri ? tr("dans {label} · {n} playlists", { label: p.label, n: kept.length }) : tr("{n} playlists aux mêmes artistes", { n: kept.length })),
       h("button", { className: "acc-chip is-small", disabled: busy || !name.trim() || kept.length < 2, onClick: create }, busy ? "…" : tr(p.folderUri ? "Créer le sous-dossier" : "Créer le dossier")),
       h("button", { className: "acc-sort", onClick: onIgnore }, tr("Ignorer"))),
-    h("div", { className: "acc-refine-list" },
-      p.members.map((m) => h("button", { key: m.uri, className: "acc-refine-pl" + (off.has(m.uri) ? " is-off" : ""), title: off.has(m.uri) ? tr("Remettre dans la proposition") : tr("Retirer de la proposition"), onClick: () => toggle(m.uri) },
+    h("div", { className: "acc-refine-list", ref: list },
+      (big && !all ? p.members.slice(0, 24) : p.members).map((m) => h("button", { key: m.uri, className: "acc-refine-pl" + (off.has(m.uri) ? " is-off" : ""), title: off.has(m.uri) ? tr("Remettre dans la proposition") : tr("Retirer de la proposition"), onClick: () => toggle(m.uri) },
         m.img ? h("img", { src: m.img, alt: "" }) : h("span", { className: "acc-refine-noimg" }),
-        h("span", null, m.name)))));
+        h("span", null, m.name))),
+      big && h("button", { className: "acc-link acc-refine-all", "aria-expanded": all, onClick: () => { setAll(!all); if (all) setTimeout(() => list.current?.parentElement.scrollIntoView({ block: "nearest" })); } }, all ? tr("Réduire") : tr("Tout afficher ({n})", { n: p.members.length }))));
 }
 
 // RootlistAPI.move ne lève rien en cas d'échec (il émet seulement un événement) et refuse plusieurs

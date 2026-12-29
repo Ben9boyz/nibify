@@ -2500,6 +2500,10 @@ body.nibify .acc-refine-pl :is(img, .acc-refine-noimg) {
   height: 28px;
   border-radius: 5px;
 }
+body.nibify .acc-refine-all {
+  align-self: center;
+  padding: 4px 10px;
+}
 body.nibify .acc-tidy .acc-chip.is-small {
   padding: 8px 16px;
   background: var(--nib-brass);
