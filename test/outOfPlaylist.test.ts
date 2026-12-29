@@ -122,7 +122,11 @@ describe("in Spotify's own", () => {
     expect(api.remove).toHaveBeenCalledTimes(1);
   });
   it('whose it is: from the playlist, or else from the library', async () => {
-    expect((await start({ name: 'M', isOwnedBySelf: false }).s.playlist(LIST)).editable).toBe(false);
+    // (the library lists it as yours: it is, whatever the playlist says of itself)
+    expect((await start({ name: 'M', isOwnedBySelf: false }).s.playlist(LIST)).editable).toBe(true);
+    const others = start({ name: 'M', isOwnedBySelf: false });
+    others.RootlistAPI.getContents.mockResolvedValue({ items: [{ type: 'playlist', uri: LIST, isOwnedBySelf: false }] } as any);
+    expect((await others.s.playlist(LIST)).editable).toBe(false);
     expect((await start({ name: 'M' }).s.playlist(LIST)).editable).toBe(true);
   });
   it('moved after another, or to the top; never a row it cannot tell', async () => {

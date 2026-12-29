@@ -488,6 +488,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const PAGE = 500;
       const read = (offset: number) => P.getContents(uri, { offset, limit: PAGE });
       const about = Promise.resolve(safe(() => P.getMetadata?.(uri), null)).catch(() => null);
+      // (whichever of the two knows it is yours: the playlist itself, or your library's list. Asked while the songs are read)
+      const may = about.then((m) => !!(m?.isOwnedBySelf || m?.isCollaborative || m?.canAdd || m?.permissions?.canEditItems) || mayEdit(uri));
       const t = performance.now();
       const first = await read(0);
       let items: any[] = first?.items ?? [];
@@ -521,7 +523,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             ...addedOf(t),
             ...(t.uid ? { uid: t.uid } : {}),
           })),
-        editable: !!(meta?.isOwnedBySelf || meta?.isCollaborative || meta?.canAdd || meta?.permissions?.canEditItems) || (meta?.isOwnedBySelf === undefined && (await mayEdit(uri))),
+        editable: await may,
       };
     },
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the

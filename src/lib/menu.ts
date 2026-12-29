@@ -4,6 +4,10 @@
 // them, the right-click is left alone.
 // A song in a playlist is asked for with the playlist too (`within`), in the words Spotify's own song menu takes them
 // (its TrackMenu, Spotify 1.3.13): it then has all it has in Spotify's own playlist, "Remove from this playlist" too.
+//
+// Which menu Spotify then draws is up to its version, and not each has "Remove from this playlist": where it's missing
+// from the menu of a song that may be taken out, nibify puts it there itself (`fillIn`, called by menus.ts as a menu
+// opens), as one more of that menu's own rows.
 import type { AlbumSong } from '../spotify/adapter';
 
 export interface Within {
@@ -35,6 +39,94 @@ export function spotifyMenu(uri: string, e: MouseEvent, song?: Within): boolean 
   if (!uri.startsWith('spotify:') || !document.querySelector('[data-nib-menu-host]')) return false;
   e.preventDefault();
   e.stopPropagation();
+  asked = { uri, song, at: performance.now() };
   window.dispatchEvent(new CustomEvent('nibify:menu', { detail: { uri, x: e.clientX, y: e.clientY, ...(song ? { song } : {}) } }));
   return true;
+}
+
+/** the last right-click in nibify's own rows, until its menu is there */
+let asked: { uri: string; song?: Within; at: number } | null = null;
+/** the menu open for a song in a playlist */
+let current: { menu: Element; song: Within } | null = null;
+let last = '(none yet)';
+export const menuReport = (): string => last;
+
+const SOON_MS = 4000;
+const REMOVES = /^(remove from (this )?playlist|fjern fra (denne )?spillelist(en|a)?)$/i;
+const BIN = '<path d="M5.25 3v-.917C5.25.933 6.183 0 7.333 0h1.334c1.15 0 2.083.933 2.083 2.083V3h4.75v1.5h-.972l-1.257 9.544A2.25 2.25 0 0 1 11.041 16H4.96a2.25 2.25 0 0 1-2.23-1.956L1.472 4.5H.5V3zm1.5-.917V3h2.5v-.917a.583.583 0 0 0-.583-.583H7.333a.583.583 0 0 0-.583.583M2.986 4.5l1.23 9.348a.75.75 0 0 0 .744.652h6.08a.75.75 0 0 0 .744-.652l1.23-9.348z"/>';
+
+const itemsOf = (menu: Element) => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((i) => i.closest('[role="menu"]') === menu);
+/** what an item says, without the letters of its shortcut */
+const says = (item: Element) => {
+  const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+  for (let t = words.nextNode() as Text | null; t; t = words.nextNode() as Text | null) if (t.data.trim()) return t.data.trim();
+  return '';
+};
+
+/** One of Spotify's menus has opened, or been filled in further. */
+export function fillIn(menu: Element): void {
+  if (asked && itemsOf(menu).length) {
+    const { song, at } = asked;
+    const ms = performance.now() - at;
+    asked = null;
+    current = null;
+    if (ms > SOON_MS) return;
+    if (song) current = { menu, song };
+    const about = (window as unknown as { nibMenuUsed?: string }).nibMenuUsed ?? 'unknown';
+    const how = !song ? '' : song.removePlaylistItems ? `, Remove: ${itemsOf(menu).some((i) => REMOVES.test(says(i))) ? "Spotify's own" : 'added by nibify'}` : ', in a playlist nibify thinks is not yours to change';
+    last = `${song ? 'a song in a playlist' : 'another'}, menu: ${about}, there after ${Math.round(ms)} ms${how}`;
+    requestAnimationFrame(() => requestAnimationFrame(() => (last += `, drawn after ${Math.round(performance.now() - at)} ms`)));
+  }
+  if (current?.menu === menu && current.song.removePlaylistItems) addRemove(menu, current.song.removePlaylistItems);
+}
+
+function addRemove(menu: Element, remove: () => void): void {
+  const items = itemsOf(menu);
+  const mine = items.find((i) => i.dataset.nibRemove !== undefined);
+  const theirs = items.some((i) => i !== mine && REMOVES.test(says(i)));
+  if (theirs || mine) return void (theirs && rowOf(mine)?.remove());
+  // (as one of its own rows: with an icon, and opening no list to the side)
+  const plain = items.filter((i) => !i.hasAttribute('aria-haspopup') && !i.hasAttribute('aria-expanded'));
+  const model = plain.find((i) => i.querySelector('svg') && !i.querySelector('img')) ?? plain[0];
+  const first = rowOf(items[0]);
+  if (!model || !first) return;
+  const row = rowOf(model)!.cloneNode(true) as HTMLElement;
+  const item = row.matches('[role="menuitem"]') ? row : row.querySelector<HTMLElement>('[role="menuitem"]')!;
+  item.dataset.nibRemove = '';
+  for (const el of [row, ...row.querySelectorAll('*')]) for (const a of ['id', 'aria-label', 'aria-labelledby', 'aria-keyshortcuts', 'aria-disabled', 'disabled']) el.removeAttribute(a);
+  const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+  let named = false;
+  for (let t = words.nextNode() as Text | null; t; t = words.nextNode() as Text | null) {
+    if (!t.data.trim()) continue;
+    t.data = named ? '' : 'Remove from this playlist';
+    named = true;
+  }
+  const icon = item.querySelector('svg');
+  if (icon) {
+    icon.setAttribute('viewBox', '0 0 16 16');
+    icon.innerHTML = BIN;
+  }
+  const act = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    remove();
+    closeMenu(menu);
+  };
+  item.addEventListener('click', act);
+  item.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && act(e));
+  first.after(row);
+}
+const rowOf = (item: HTMLElement | undefined): HTMLElement | null => (item ? (item.closest('li') ?? item) : null);
+
+/** Spotify's menu away: its host lets go of it; one that is still there gets the Escape key, meant for it alone. */
+function closeMenu(menu: Element): void {
+  current = null;
+  window.dispatchEvent(new CustomEvent('nibify:menu-close'));
+  setTimeout(() => {
+    if (!menu.isConnected || !menu.getClientRects().length) return;
+    const e = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+    // (nibify's own keys leave alone what has been dealt with: the record stays open)
+    e.preventDefault();
+    menu.dispatchEvent(e);
+  }, 60);
 }

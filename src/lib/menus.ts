@@ -5,6 +5,7 @@
 // as on its pages (legible.ts). Found by what they are (a menu or a list box, and the box round it), not by class names.
 import { currentPage, makeLegible, pageIsLight } from './legible';
 import { timed } from './lag';
+import { fillIn } from './menu';
 
 const MENUS = '[role="menu"], [role="listbox"]';
 /** the box round a menu is no more than this much bigger than the menu, on any side */
@@ -45,6 +46,7 @@ function roomNow(): { vars: [string, string][]; light: boolean } {
 
 /** Dresses one drop-down (again, as Spotify fills it in). */
 export function dressMenu(menu: Element): void {
+  fillIn(menu);
   const box = menuBox(menu);
   const { vars, light } = roomNow();
   if (!box.classList.contains('nib-menu')) {

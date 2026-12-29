@@ -1297,8 +1297,14 @@ function ItemMenu({ type, uri, extra }) {
   const RC = Spicetify.ReactComponent;
   // (a song in a playlist open in Nibify: Spotify's song menu itself, told which playlist and row, so "Remove from
   // this playlist" is there)
-  if (extra.contextUri && RC.TrackMenu && !badMenus.has("song")) return h(MenuGuard, { kind: "song" }, h(RC.TrackMenu, { uri, ...extra }));
+  if (extra.contextUri && RC.TrackMenu && !badMenus.has("song")) {
+    window.nibMenuUsed = "Spotify's song menu";
+    // (one that can't draw gives way to the next kind at once, not to nothing)
+    return h(MenuGuard, { kind: "song", or: () => h(ItemMenu, { type, uri, extra }) }, h(RC.TrackMenu, { uri, ...extra }));
+  }
+  const failed = badMenus.has("song") ? ", its song menu failed" : extra.contextUri && !RC.TrackMenu ? ", no song menu" : "";
   const dispatcher = !badMenus.has("dispatcher") && window.AccueilCore?.findItemMenu?.();
+  window.nibMenuUsed = (dispatcher ? "the library's" : "Spicetify's") + failed;
   if (dispatcher) return h(MenuGuard, { kind: "dispatcher" }, h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } }));
   if (RC[FALLBACK_MENUS[type]]) return h(RC[FALLBACK_MENUS[type]], { uri });
   const own = type === "playlist" && !badMenus.has("playlist") && window.AccueilCore?.findTypeMenu?.("playlist");
@@ -1320,8 +1326,12 @@ const badMenus = new Set();
 class MenuGuard extends React.Component {
   constructor(props) { super(props); this.state = { failed: false }; }
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error) { badMenus.add(this.props.kind); console.warn(`[accueil] menu ${this.props.kind} :`, error); }
-  render() { return this.state.failed ? null : this.props.children; }
+  componentDidCatch(error) { console.warn(`[accueil] menu ${this.props.kind} :`, error); }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    badMenus.add(this.props.kind);
+    return this.props.or?.() ?? null;
+  }
 }
 
 // nibify: Spotify's menu for Nibify's own rows (the album and playlist drop-downs, src/lib/menu.ts). Nibify asks
@@ -1332,8 +1342,14 @@ function NibifyMenuHost() {
   const spot = useRef(null);
   useEffect(() => {
     const ask = (e) => setAt({ ...e.detail, n: Math.random() });
+    // (an item of Nibify's own was chosen in it)
+    const close = () => setAt(null);
     window.addEventListener("nibify:menu", ask);
-    return () => window.removeEventListener("nibify:menu", ask);
+    window.addEventListener("nibify:menu-close", close);
+    return () => {
+      window.removeEventListener("nibify:menu", ask);
+      window.removeEventListener("nibify:menu-close", close);
+    };
   }, []);
   useEffect(() => {
     if (!at || !spot.current) return;

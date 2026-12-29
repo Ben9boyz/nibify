@@ -7,7 +7,7 @@
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
 import { extremes, softened, toneFromPixels, type CoverTone } from './ground';
-import { midCover, pictureOf } from './imageUrl';
+import { coverHttps, midCover, pictureOf } from './imageUrl';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
@@ -70,7 +70,13 @@ const cache = new Map<string, Promise<Look | null>>();
 export const coverPalette = (url: string): Promise<Palette | null> => coverColours(url).then((l) => l?.palette ?? null);
 export const coverTone = (url: string): Promise<CoverTone | null> => coverColours(url).then((l) => l?.tone ?? null);
 
-export function coverColours(url: string): Promise<Look | null> {
+/** the last cover read, for the report: where from (its host and the kind of picture, never which), and whether it could be */
+let last = '(none yet)';
+export const colourReport = (): string => last;
+
+export function coverColours(given: string): Promise<Look | null> {
+  // (Spotify's own address of it shows, but its dots may not be looked at: every record with an uploaded cover was grey)
+  const url = coverHttps(given) ?? given;
   const picture = pictureOf(url);
   const known = cache.get(picture);
   if (known) return known;
@@ -79,6 +85,8 @@ export function coverColours(url: string): Promise<Look | null> {
   const p = mid && mid !== url ? read(mid).then((look) => look ?? read(url)) : read(url);
   cache.set(picture, p);
   void p.then((look) => {
+    const kind = /^https:\/\/([^/]+)\/(?:image\/)?([0-9a-z]{12})?/i.exec(url);
+    last = `${kind?.[1] ?? url.split(':')[0]}${kind?.[2] ? ` ${kind[2]}…` : ''}, ${look ? 'read' : 'could not be read'}`;
     if (!look) cache.delete(picture); // try again next time
   });
   // a few dozen covers is plenty to keep; the oldest goes first

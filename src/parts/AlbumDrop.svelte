@@ -328,7 +328,7 @@
     });
   }
 
-  const discs = $derived(album ? byDisc(album.songs) : []);
+  const discs = $derived(album && !isList ? byDisc(album.songs) : []);
   $effect(() => {
     let current = true;
     const read = () => void playCounts().then((p) => current && (plays = p));
@@ -353,7 +353,7 @@
   /** where you left off in it, while something else plays (or nothing): in the order it plays in */
   const order = $derived(isList ? (album?.songs ?? []) : discs.flatMap((d) => d.tracks));
   const left = $derived(playsThis ? null : leftOff(uri, order));
-  const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
+  const total = $derived(album?.songs.reduce((sum, s) => sum + s.durationMs, 0) ?? 0);
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
   /** on an album, a song's artists when they aren't just the album's (a feature, a split) */

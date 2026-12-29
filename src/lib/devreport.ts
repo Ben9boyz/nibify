@@ -7,6 +7,8 @@
 import { videoReport } from './restVideo';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
+import { colourReport } from './coverColours';
+import { menuReport } from './menu';
 import { outReport } from './outOfPlaylist';
 import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
@@ -176,12 +178,16 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
     `last songs out of a playlist, or moved in it: ${outReport()}`,
+    // (which of Spotify's menus it was, how long it took, and whether a song could be taken out by it)
+    `last right-click in a record: ${menuReport()}`,
     `canvas video: ${videoReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,
     `last playlist read: ${spotify.playedReport().read}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
+    // (a record's own colours, taken out: its cover has to be readable, not only shown)
+    `last cover's colours: ${colourReport()}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,
     // (a mood's or style's ▶ in the 2D view: did Spotify take the songs given?)
     `last mix: ${JSON.stringify((window as unknown as { nibLastMix?: unknown }).nibLastMix) ?? 'none'}`,

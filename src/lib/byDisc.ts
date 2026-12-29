@@ -19,7 +19,11 @@ export interface Disc<T extends OnDisc = OnDisc> {
 export function byDisc<T extends OnDisc>(tracks: readonly T[]): Disc<T>[] {
   const ordered = [...tracks].sort((a, b) => a.disc - b.disc || a.n - b.n);
   const discs = new Map<number, T[]>();
-  for (const t of ordered) discs.set(t.disc, [...(discs.get(t.disc) ?? []), t]);
+  for (const t of ordered) {
+    const disc = discs.get(t.disc);
+    if (disc) disc.push(t);
+    else discs.set(t.disc, [t]);
+  }
   return [...discs].map(([number, list]) => ({ number, tracks: list, ms: list.reduce((sum, t) => sum + t.durationMs, 0) }));
 }
 
