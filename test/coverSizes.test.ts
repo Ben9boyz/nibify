@@ -2,7 +2,8 @@
 import accueil from '../vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js?raw';
 import { render } from '@testing-library/svelte';
 import { fireEvent } from '@testing-library/dom';
-import { coverSizes } from '../src/lib/imageUrl';
+import { tick } from 'svelte';
+import { coverSizes, pictureOf } from '../src/lib/imageUrl';
 import Cover from '../src/parts/Cover.svelte';
 
 const id = '0123456789abcdef01234567';
@@ -26,5 +27,32 @@ describe('smaller covers', () => {
     await fireEvent.error(img);
     expect(img.hasAttribute('srcset')).toBe(false);
     expect(img.getAttribute('src')).toBe(album);
+  });
+
+  it('one cover is one picture, whatever its size', () => {
+    expect(pictureOf(album.replace('b273', '1e02'))).toBe(pictureOf(album));
+    expect(pictureOf(`https://mosaic.scdn.co/300/${id}`)).toBe(pictureOf(`https://mosaic.scdn.co/640/${id}`));
+    expect(pictureOf(album.replace('0123', '3210'))).not.toBe(pictureOf(album));
+    expect(pictureOf('data:image/png;base64,AA')).toBe('data:image/png;base64,AA');
+  });
+
+  it('a sleeve’s cover stays until the one after it is ready to be drawn', async () => {
+    let ready = () => {};
+    Image.prototype.decode = () => new Promise<void>((done) => (ready = done));
+    try {
+      const small = album.replace('b273', '1e02');
+      const { rerender } = render(Cover, { src: small, title: 'Blue', cors: true });
+      const src = () => document.querySelector('img')!.getAttribute('src');
+      await rerender({ src: album });
+      expect(src()).toBe(small);
+      ready();
+      await new Promise((r) => setTimeout(r));
+      await tick();
+      expect(src()).toBe(album);
+      await rerender({ src: null });
+      expect(document.querySelector('img')).toBeNull();
+    } finally {
+      delete (Image.prototype as { decode?: unknown }).decode;
+    }
   });
 });

@@ -63,4 +63,9 @@ describe('the floating cards', () => {
     const ground = rules.find((r) => /body\.nibify\.nib-library :is\(\.Root__nav-bar, #Desktop_LeftSidebar_Id\)/.test(r.sel) && /--background-base:/.test(r.body));
     expect(ground?.body).toMatch(/--background-base:\s*transparent/);
   });
+
+  it("the sleeve lies flat at once: its transform is never eased, or it would turn over a second time", () => {
+    const eased = [...css.matchAll(/([^{}]*\.nib-pull[^{}]*)\{([^}]*)\}/g)].filter(([, , rules]) => /transition:[^;]*\btransform\b/.test(rules!));
+    expect(eased.map(([, which]) => which!.trim())).toEqual([]);
+  });
 });

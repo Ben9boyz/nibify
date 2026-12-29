@@ -22,3 +22,10 @@ export function coverSizes(url: string | null | undefined): string | null {
   if (mosaic) return [60, 300, 640].map((w) => `https://mosaic.scdn.co/${w}/${mosaic[1]} ${w}w`).join(', ');
   return null;
 }
+
+/** What a picture is, whichever of Spotify's sizes of it is asked for; any other address is its own. */
+export function pictureOf(url: string): string {
+  const cover = /^https:\/\/i\.scdn\.co\/image\/(ab67616d0000|ab6761610000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);
+  if (cover) return cover[1]! + cover[2]!;
+  return /^https:\/\/mosaic\.scdn\.co\/(?:60|300|640)\/([0-9a-f]+)$/i.exec(url)?.[1] ?? url;
+}

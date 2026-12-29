@@ -11,6 +11,7 @@
   import Cover from './Cover.svelte'
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { coverPalette } from '../lib/coverColours'
+  import { pictureOf } from '../lib/imageUrl'
   import type { DiscSize } from '../lib/discs'
   import { isDrawn, pressingPicture, wearPicture } from '../lib/pressing'
   import { shuffledPress } from '../lib/shuffled'
@@ -62,7 +63,12 @@
       current = false
     }
   })
-  const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && read.url === (thumb ?? image) ? read.pal : BLANK_RECORD)))
+  // (another size of the same cover: the same colours, there already)
+  const ours = $derived.by(() => {
+    const url = thumb ?? image
+    return !!read && !!url && pictureOf(read.url) === pictureOf(url)
+  })
+  const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && ours ? read.pal : BLANK_RECORD)))
   const plain = $derived(blank || own)
   // (random: each album its own, always the same)
   const press = $derived<Press>(asked === 'random' ? shuffledPress(image ?? thumb ?? title) : asked)
@@ -83,7 +89,7 @@
   })
   let picture = $state<string | null>(null)
   // (not in the blank record's colours while the cover is still being read)
-  const known = $derived(!!palette || read?.url === (thumb ?? image) || !(thumb ?? image))
+  const known = $derived(!!palette || ours || !(thumb ?? image))
   /** the colours by what they are: the same ones come anew each time the song's place is read */
   const dyes = $derived(colours.join())
   const named = $derived(image ?? title)

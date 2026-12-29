@@ -7,6 +7,7 @@
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
 import { extremes, softened, toneFromPixels, type CoverTone } from './ground';
+import { pictureOf } from './imageUrl';
 import { paletteFromPixels, type Palette } from './palette';
 
 const SIZE = 24;
@@ -63,18 +64,20 @@ export function accentOfRecord(tone: CoverTone | null, palette: Palette): CoverT
   return (Math.max(...v) - Math.min(...v)) / 255 >= RECORD_ACCENT ? { ...tone, accent: palette[1] } : tone;
 }
 
+/** (by what the picture is: another size of the same cover is a shade off, and the record would be drawn again in it) */
 const cache = new Map<string, Promise<Look | null>>();
 
 export const coverPalette = (url: string): Promise<Palette | null> => coverColours(url).then((l) => l?.palette ?? null);
 export const coverTone = (url: string): Promise<CoverTone | null> => coverColours(url).then((l) => l?.tone ?? null);
 
 export function coverColours(url: string): Promise<Look | null> {
-  const known = cache.get(url);
+  const picture = pictureOf(url);
+  const known = cache.get(picture);
   if (known) return known;
   const p = read(url);
-  cache.set(url, p);
+  cache.set(picture, p);
   void p.then((look) => {
-    if (!look) cache.delete(url); // try again next time
+    if (!look) cache.delete(picture); // try again next time
   });
   // a few dozen covers is plenty to keep; the oldest goes first
   if (cache.size > 64) cache.delete(cache.keys().next().value!);
