@@ -1630,6 +1630,9 @@ function useNibKept(key, first, lasting = false) {
   return [v, (x) => { if (lasting) lsSet(key, x); else try { sessionStorage.setItem(key, x); } catch {} set(x); }];
 }
 const useNibSearch = (list) => useNibKept("search:" + list, "");
+// (the letter shows first; the covers follow it in bits that the next letter can break off, so a big library doesn't
+// hold up the typing)
+const useNibLater = React.useDeferredValue || ((v) => v);
 // (a name is found the way you'd type it, as in Nibify's src/lib/finds.ts, where it's explained: orsted finds Ørsted)
 const NIB_LETTERS = { ø: "o", æ: "ae", œ: "oe", ß: "ss", đ: "d", ð: "d", ł: "l", þ: "th", ı: "i" };
 const nibFold = (t) => (t || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[øæœßđðłþı]/g, (c) => NIB_LETTERS[c]);
@@ -1882,11 +1885,13 @@ function Tile({ card, showOwner }) {
 // id "all" : une seule grille (paramètre splitPlaylists désactivé), propriétaire en infobulle
 // pour les playlists qui ne sont pas à soi.
 // Toutes les playlists d'un coup : les pochettes ne se chargent qu'en arrivant à l'écran (lazy).
+// nibify: a tile is drawn again only when its playlist changed (as CardKept), not all of them at each letter searched for
+const TileKept = React.memo(Tile);
 function Column({ id, label, items, action }) {
   return h("div", { className: "acc-col" },
     h("div", { className: "acc-col-head" }, h("h2", null, label), h("span", { className: "acc-count" }, items.length), action),
     items.length
-      ? h("div", { className: "acc-tiles" }, items.map((c) => h(Tile, { key: c.uri, card: c, showOwner: id === "others" || (id === "all" && c.group !== "self") })))
+      ? h("div", { className: "acc-tiles" }, items.map((c) => h(TileKept, { key: c.uri, card: c, plays: readSettings().showPlays, showOwner: id === "others" || (id === "all" && c.group !== "self") })))
       : h("div", { className: "acc-sub" }, tr("Aucune playlist")));
 }
 
@@ -2323,7 +2328,8 @@ function MyPlaylists() {
     return list.sort((a, b) => b.n - a.n || byRecent(a, b));
   }, [state.data, sort, plays]);
   const inStyle = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also));
-  const shown = (style === "all" || axis === "moods" ? inStyle : inStyle.filter(bySub(style, sub, styles, subs))).filter(bySearch(search));
+  const looked = useNibLater(search);
+  const shown = (style === "all" || axis === "moods" ? inStyle : inStyle.filter(bySub(style, sub, styles, subs))).filter(bySearch(looked));
   const since = plays._since ? new Date(plays._since).toLocaleDateString(LOCALE) : null;
   const sorts = PLAYLIST_SORTS.map((o) => (o.id === "top" ? { ...o, title: since ? tr("Écoutes comptées depuis le {since}, tous appareils (une écoute = un lancement), puis par écoute récente", { since }) : tr("Par écoute récente, en attendant le nombre d'écoutes") } : o));
 
@@ -2337,7 +2343,7 @@ function MyPlaylists() {
       style !== "all" && axis === "styles" && h(SubBar, { items: inStyle, style, styles, subs, value: sub, onChange: setSub }),
       tidy && h(TidyPanel, { onClose: () => setTidy(false) }),
       sort === "half" && !sorted.length ? nibNoHalf()
-        : search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() })) :
+        : looked.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: looked.trim() })) :
       h("div", { className: "acc-cols" },
         columns.map((c) => h(Column, { key: c.id + sort + style + sub, id: c.id, label: c.id === "all" && sort === "half" ? NIB_HALF.label : c.label, items: c.id === "all" ? shown : shown.filter((p) => p.group === c.id),
           action: (c.id === "self" || c.id === "all") && h("button", { className: "acc-col-action" + (tidy ? " is-on" : ""), title: tr("Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer"), onClick: () => setTidy(!tidy) }, h(WandIcon), tr("Ranger")) })))));
@@ -2382,7 +2388,8 @@ function MyAlbums() {
     if (sort === "artist") return list.sort((a, b) => a.artist.localeCompare(b.artist, "fr", { sensitivity: "base" }) || byName(a, b));
     return list.sort(byRecent);
   }, [state.data, sort, plays, datesProgress]);
-  const shown = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also)).filter(bySearch(search));
+  const looked = useNibLater(search);
+  const shown = sorted.filter(axis === "moods" ? byMood(style, mood.moods) : byStyle(style, styles, also)).filter(bySearch(looked));
   return h(Status, { state }, () =>
     h("section", { className: "acc-section" },
       h(Toolbar, null,
@@ -2392,7 +2399,7 @@ function MyAlbums() {
         h(SearchAndSort, { search, setSearch, options: ALBUM_SORTS, sort, setSort, onPick: shown.length > 1 && (() => setPull(nibPick(shown))) })),
       datesProgress && h("div", { className: "acc-hint acc-note" }, tr("Lecture des dates de sortie… {done}/{total} (une seule fois)", datesProgress)),
       sort === "half" && !sorted.length ? nibNoHalf()
-        : search.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: search.trim() }))
+        : looked.trim() && !shown.length ? h("div", { className: "acc-empty" }, tr("Rien ne correspond à « {q} ».", { q: looked.trim() }))
         // nibify: said, not left blank
         : !shown.length ? h("div", { className: "acc-empty" }, tr(!sorted.length ? "Aucun album enregistré. Aime un album pour le retrouver ici." : axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici."))
         : h(SectionlessGrid, { key: sort + style, items: shown, list: "albums", pull })));
