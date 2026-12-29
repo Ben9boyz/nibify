@@ -429,7 +429,7 @@
   {#if watching && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
-  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} aside={!side} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -445,7 +445,7 @@
   {/if}
 
   <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:alone={!side} class:quiet inert={holding}>
-    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
+    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
     <div class="np" bind:this={np} class:idle={!track} style:--sink={sink}>
@@ -504,9 +504,11 @@
                   }} />
               </span>
             {/if}
+            <span class="ends" class:four={hasFilm}>
             {#if hasFilm}<button class="cb sm" type="button" onclick={toFilm} aria-label="Music video" title="Watch the music video"><Icon name="film" size={18} /></button>{/if}
             <button class="cb sm" class:sel={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
+            </span>
           </span>
           {#if track && next}
             <!-- (the queue beside the record has it already: it fades away, its place kept) -->
@@ -744,15 +746,97 @@
       justify-content: center;
     }
   }
-  /* (neither words nor queue: the two of them in the middle, larger) */
+  /* neither words nor queue: the turntable as large as the window lets it, and beside it a larger name and all the buttons on
+     one glass: the volume, the music's own in the middle, the rest. (Two rows of them, drawn out, were mostly empty glass.) */
   @container (min-width: 1180.02px) {
     .stage.alone {
-      grid-template-columns: minmax(0, calc(940 * var(--px))) minmax(0, calc(560 * var(--px)));
+      --np: calc(590 * var(--px));
+      grid-template-columns: minmax(0, calc(1010 * var(--px))) var(--np);
       grid-template-areas: 'deck np';
       justify-content: center;
+      column-gap: clamp(16px, 2.2vw, 56px);
     }
     .alone .deckcell {
-      max-width: min(100%, calc(76vh * 1.42));
+      max-width: min(100%, calc(80vh * 1.42));
+    }
+    .alone:not(.column, .middle) .np:not(.idle) {
+      display: grid;
+      grid-template: minmax(0, 1.6fr) calc(68 * var(--px)) minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: calc(20 * var(--px)) calc(8 * var(--px));
+    }
+    .alone:not(.column, .middle) .head {
+      --title: clamp(40px, 4.6cqi, calc(76 * var(--px)));
+    }
+    .alone:not(.column, .middle) .by {
+      font-size: calc(23 * var(--px));
+    }
+    .alone:not(.column, .middle) .np:not(.idle) {
+      .above,
+      .next {
+        grid-column: 1 / -1;
+      }
+      .above {
+        gap: calc(16 * var(--px));
+      }
+      /* (one glass under all three) */
+      &::before {
+        content: '';
+        grid-area: 2 / 1 / 3 / -1;
+        border-radius: 999px;
+        background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
+        border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
+        box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
+      }
+      .desk {
+        grid-area: 2 / 2;
+        align-self: center;
+        padding: 0;
+        border: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .pill {
+        gap: calc(2 * var(--px));
+      }
+      .cb.big {
+        width: calc(54 * var(--px));
+        height: calc(54 * var(--px));
+        margin-inline: calc(4 * var(--px));
+        --i: 22;
+      }
+      .below,
+      .foot,
+      .ways {
+        display: contents;
+      }
+      .vol {
+        grid-area: 2 / 1;
+        align-self: center;
+        margin: 0 calc(10 * var(--px)) 0 calc(12 * var(--px));
+      }
+      .sides,
+      .ends {
+        grid-area: 2 / 3;
+        justify-self: end;
+        align-self: center;
+      }
+      .ends {
+        margin-right: calc(12 * var(--px));
+      }
+      .sides {
+        --ends: 2;
+        margin-right: calc((15 + 34 * var(--ends)) * var(--px));
+      }
+      .sides:has(~ .four) {
+        --ends: 3;
+      }
+      :is(.sides, .ends) .cb {
+        width: calc(34 * var(--px));
+      }
+      .next {
+        grid-row: 3;
+        align-self: start;
+      }
     }
   }
   /* (a Canvas on the left: turntable, name and buttons one under the other beside it) */
@@ -791,8 +875,14 @@
       grid-template-columns: minmax(0, 1fr) min(calc(56.25vh * 0.86), 31%) minmax(0, 1fr);
       grid-template-areas: 'deck np words';
     }
-    .middle.alone .deckcell {
-      max-width: calc(800 * var(--px));
+    /* (no words: the video and what's on it go right, and the turntable has the rest) */
+    .stage.middle.alone {
+      --np: min(calc(56.25vh * 0.86), 29cqi);
+      grid-template-columns: minmax(0, 1fr) var(--np);
+      grid-template-areas: 'deck np';
+      column-gap: clamp(20px, 3vw, 92px);
+      /* (FullCanvas .aside: its middle) */
+      padding-right: calc(27cqi - var(--np) / 2);
     }
     /* (or, if Settings says so, at its foot) */
     .middle.low .np {
@@ -1157,6 +1247,10 @@
   /* (the pointer, at rest) */
   .rest {
     cursor: none;
+  }
+  .ends {
+    display: flex;
+    flex: none;
   }
   .ways .cb {
     flex: none;

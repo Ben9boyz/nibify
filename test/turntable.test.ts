@@ -1,4 +1,6 @@
 import { render } from '@testing-library/svelte';
+import Deck from '../src/parts/Deck.svelte';
+import { fakeTrack } from '../src/spotify/fake';
 import Turntable from '../src/parts/Turntable.svelte';
 
 it('the lamp on the plinth is lit while a record turns, and only then', async () => {
@@ -61,4 +63,21 @@ it('the platter comes up to full speed, and turns on a little as it is stopped',
   expect(on()).toBe(false);
   delete (Element.prototype as Partial<Element>).getAnimations;
   vi.useRealTimers();
+});
+
+it('another record set out for the deck: the one there goes at once, sleeve and all, and is back only if nothing comes', async () => {
+  const { rerender } = render(Deck, { track: fakeTrack('One', 'spotify:album:a'), paused: false, record: 'a', ontake: () => {} });
+  const slv = () => document.querySelector('.slv:not(.spot)')!;
+  expect(slv().classList.contains('gone')).toBe(false);
+  await rerender({ leaving: true, ready: false });
+  expect(slv().classList.contains('gone')).toBe(true);
+  // (laid down, and it's this one)
+  const other = fakeTrack('Two', 'spotify:album:b');
+  await rerender({ track: other, record: 'b', leaving: false, ready: true });
+  await vi.waitFor(() => expect(slv().classList.contains('gone')).toBe(false));
+  expect(document.querySelectorAll('.plat')).toHaveLength(1);
+  // (a song of the same record: it's this one that comes back)
+  await rerender({ leaving: true });
+  await rerender({ track: { ...other, uri: 'spotify:track:next' }, leaving: false });
+  await vi.waitFor(() => expect(slv().classList.contains('gone')).toBe(false));
 });

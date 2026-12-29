@@ -7,7 +7,7 @@
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, quiet = false, low = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
@@ -23,7 +23,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on}" class:shows class:quiet class:low aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -37,6 +37,11 @@
   .canvas.shows {
     opacity: 1;
     transition: opacity 1.2s ease;
+  }
+  .room.shows {
+    transition:
+      opacity 1.2s ease,
+      left 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
   }
   canvas {
     display: block;
@@ -66,6 +71,14 @@
      goes over into the room. (It was shaded all over as well, and looked washed out: the owner's picture of the two.) */
   .beside {
     left: 20.4%;
+  }
+  .room {
+    transition:
+      opacity 0.7s ease,
+      left 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+  }
+  .room.aside {
+    left: 73%;
   }
   /* (under the name and the buttons while they're up: a white Canvas took the white name with it) */
   .room::before {

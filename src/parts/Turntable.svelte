@@ -81,6 +81,8 @@
   const SWING_MS = 620
   /** it's out of the way this long as the record is changed (from its lifting) */
   const AWAY_MS = 1000
+  /** …and onto an empty platter, from the new one's coming */
+  const ONTO_MS = 560
   /** less than this it's the record playing on (in degrees) */
   const PLAYED = 0.35
   const still = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -90,12 +92,19 @@
   let away = $state(false)
   // svelte-ignore state_referenced_locally
   let on = record
+  /** the platter is empty as this one comes (the one before was taken off as somebody set out with this) */
+  // svelte-ignore state_referenced_locally
+  let bare = empty
+  $effect(() => {
+    if (empty) bare = true
+  })
   $effect(() => {
     if (record === on) return
     on = record
     if (still()) return
     away = true
-    const back = setTimeout(() => (away = false), AWAY_MS)
+    const back = setTimeout(() => (away = false), bare ? ONTO_MS : AWAY_MS)
+    bare = false
     return () => clearTimeout(back)
   })
   $effect(() => {
@@ -131,12 +140,12 @@
     const sleeve = node.querySelector('.puck') ? -58 : -51
     return (t: number, u: number) => (home === 'sleeve' ? `transform: ${HEIGHT} translateX(${u * sleeve}%)` : `opacity: ${Math.min(1, t * 1.8)}; transform: ${HEIGHT} translate(${u * 5}%, ${u * -16}%) scale(${1 + u * 0.13})`)
   }
-  const put = (node: Element): TransitionConfig => (calm(node) ? { duration: 0 } : { delay: 660, duration: 560, easing: out3, css: between(node) })
+  const put = (node: Element): TransitionConfig => (calm(node) ? { duration: 0 } : { delay: bare ? 120 : 660, duration: 560, easing: out3, css: between(node) })
   const take = (node: Element): TransitionConfig => {
     if (calm(node)) return { duration: 0 }
     // (nobody puts a turning record away)
     coast(node.querySelector('.turn'), 0, 420)
-    return { delay: 240, duration: 440, easing: both, css: between(node) }
+    return { delay: empty ? 130 : 240, duration: empty ? 340 : 440, easing: both, css: between(node) }
   }
 </script>
 
@@ -191,14 +200,13 @@
       </svg>
     </Plinth></div>
   {/if}
-  {#if !empty}
-    {#key record}
-      <div class="plat" style:--scale={size === '45' ? SINGLE_SCALE : 1} in:put out:take>
-        <Vinyl {image} {title} {label} {palette} spinning={playing && !blank && !away} heavy {bands} {blank} {size} {press} {labelStyle} />
-        {#if size === '45'}<span class="puck"></span>{/if}
-      </div>
-    {/key}
-  {/if}
+  <!-- (a list of one or none: a record comes and goes the same whether another follows it or not) -->
+  {#each empty ? [] : [record] as r (r)}
+    <div class="plat" style:--scale={size === '45' ? SINGLE_SCALE : 1} in:put out:take>
+      <Vinyl {image} {title} {label} {palette} spinning={playing && !blank && !away} heavy {bands} {blank} {size} {press} {labelStyle} />
+      {#if size === '45'}<span class="puck"></span>{/if}
+    </div>
+  {/each}
   <svg class="tarm" viewBox="0 0 240 220" aria-hidden="true">
     <defs>
       <linearGradient id="{id}b" x1="0" x2="1">

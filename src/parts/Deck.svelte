@@ -6,7 +6,7 @@
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { cubicOut } from 'svelte/easing';
   import type { TransitionConfig } from 'svelte/transition';
   import type { DiscSize } from '../lib/discs';
@@ -30,6 +30,7 @@
     ontake,
     ready = true,
     brought = false,
+    leaving = false,
   }: {
     track: Track | null;
     paused: boolean;
@@ -50,6 +51,8 @@
     ready?: boolean;
     /** its sleeve is laid down by hand (parts/HeldSleeve): it lies there already as the record comes on */
     brought?: boolean;
+    /** another record has set out for the deck: this one goes, and the deck is empty by the time that one is laid down */
+    leaving?: boolean;
   } = $props();
 
   // (another record comes on once its cover is there: sleeve, record and room at one moment)
@@ -59,20 +62,36 @@
   const size = $derived(held.on.size);
   const gaps = $derived(held.on.gaps);
 
+  /** the deck is cleared for the one on its way, until that one is what it holds (or, should nothing come, it lies there again) */
+  let gone = $state(false);
+  let left = '';
+  const NOTHING_MS = 2700;
+
   // ── an LP's sleeve gives way to a 45's, or the other way round: the old one waits for its record, then goes; the new one is
   // there as its own comes out. (The one sleeve took its new size at once, and a large record slid in behind a small cover.)
   let changes = false;
+  let cleared = false;
   // svelte-ignore state_referenced_locally
   let was = record;
   $effect.pre(() => {
     changes = record !== was;
+    // (it went while the other was on its way: nothing to wait for)
+    if (changes) cleared = untrack(() => gone);
     was = record;
+  });
+  // (after the look above: that one still has to see it was cleared)
+  $effect.pre(() => {
+    if (leaving) return untrack(() => void ((gone = true), (left = playing?.uri ?? '')));
+    if (!untrack(() => gone)) return;
+    if (playing?.uri !== left && nextRecord === record) return void (gone = false);
+    const none = setTimeout(() => (gone = false), NOTHING_MS);
+    return () => clearTimeout(none);
   });
   const still = (node: Element) => !changes || !!node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const place = () => (settings.sleeveOver ? 'translate3d(8%, -2%, 60px) scale(1.04)' : '');
   const lay = (node: Element): TransitionConfig => (still(node) || brought ? { duration: 0 } : { delay: 460, duration: 360, easing: cubicOut, css: (t, u) => `opacity: ${t}; transform: ${place()} translateX(${u * -14}%)` });
   // (behind the new one, and still over the record going into it)
-  const clear = (node: Element): TransitionConfig => (still(node) ? { duration: 0 } : { delay: 690, duration: 280, easing: cubicOut, css: (t, u) => `opacity: ${t}; transform: ${place()} translateZ(-20px) translateX(${u * -14}%)` });
+  const clear = (node: Element): TransitionConfig => (still(node) || cleared ? { duration: 0 } : { delay: 690, duration: 280, easing: cubicOut, css: (t, u) => `opacity: ${t}; transform: ${place()} translateZ(-20px) translateX(${u * -14}%)` });
 
   const artist = $derived(track?.artists[0] ?? null);
   const front = $derived(settings.sleeveOver);
@@ -82,7 +101,7 @@
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
-      {#key size}<div class="slv" data-size={size} class:front in:lay out:clear>
+      {#key size}<div class="slv" data-size={size} class:front class:brought class:gone in:lay out:clear>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
         {@render over?.()}
         {#if ontake}<button class="take" type="button" onclick={ontake} aria-label="Look at the record" title="Look at the record"></button>{/if}
@@ -100,7 +119,7 @@
           arm={settings.arm}
           armShape={settings.armShape}
           deck={settings.deck}
-          empty={false}
+          empty={gone}
           {needle}
           {record}
           {size}
@@ -178,6 +197,21 @@
   .slv.front {
     z-index: 4;
     transform: translate3d(8%, -2%, 60px) scale(1.04);
+  }
+  .slv.brought {
+    transition: none;
+  }
+  /* (another is on its way: once its record is back in it, it's taken off to the left. Back in one go: the next one is laid down by hand) */
+  .slv.gone {
+    opacity: 0;
+    transform: translateX(-16%);
+    pointer-events: none;
+    transition:
+      opacity 0.26s ease-in 0.36s,
+      transform 0.3s cubic-bezier(0.5, 0, 0.8, 0.5) 0.32s;
+  }
+  .slv.gone.front {
+    transform: translate3d(-8%, -2%, 60px) scale(1.04);
   }
   /* (lifted off the record: its shadow falls further out, and softer) */
   .slv.front :global(.jacket) {
