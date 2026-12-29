@@ -135,3 +135,26 @@ it('put in a new playlist, named where you look for one', async () => {
   await waitFor(() => expect(document.querySelector('.nib-undo')?.textContent).toContain("Couldn't make Other"));
   expect(picked()).toEqual(['One']);
 });
+
+it('they stay picked as the playlist changes under them: a song more, one of them gone, the same one twice', async () => {
+  cleanup();
+  const twice = [songs[0]!, songs[1]!, songs[0]!, songs[2]!];
+  spotify = createFakeSpotify({ catalog: songs, playlists: [{ uri: LIST, name: 'P', songs: twice }] } as any);
+  render(AlbumDrop, { spotify, uri: LIST, onclose });
+  await screen.findByTitle('Play from Three');
+  await fireEvent.click(screen.getAllByTitle('Play from One')[1]!, { metaKey: true });
+  await fireEvent.click(row('Two'), { metaKey: true });
+  await fireEvent.click(row('Three'), { metaKey: true });
+  // (added from the phone)
+  await spotify.addToPlaylist(LIST, [songs[4]!.uri]);
+  await screen.findByTitle('Play from Five');
+  expect(picked()).toEqual(['Two', 'One', 'Three']);
+  expect(screen.getByRole('toolbar').textContent).toContain('3 songs');
+  // (on from the same one: Shift goes from the last picked)
+  await fireEvent.click(row('Five'), { shiftKey: true });
+  expect(picked()).toEqual(['Two', 'One', 'Three', 'Five']);
+  // (one of them taken out)
+  await spotify.takeBack(LIST, [songs[2]!.uri], 3);
+  await waitFor(() => expect(screen.queryByTitle('Play from Three')).toBeNull());
+  expect(picked()).toEqual(['Two', 'One', 'Five']);
+});

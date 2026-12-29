@@ -135,6 +135,7 @@
       added = new Set(now.songs.filter((s) => !had.has(s.uri)).map((s) => s.uri));
       clearTimeout(calm);
       calm = setTimeout(() => (added = new Set()), NEW_MS);
+      stayPicked(was.songs, now.songs);
       album = now;
     };
     const stop = spotify.onPlaylistChange((u) => u === mine && void reread());
@@ -328,9 +329,26 @@
     lists = null;
     if (picked.size) picked = new Set();
   };
-  // (the record read anew, or another: they aren't its songs any more)
+  /** the playlist changed under them: the same songs (each its own copy) stay picked, the ones taken out don't */
+  function stayPicked(was: AlbumSong[], now: AlbumSong[]): void {
+    if (!picked.size) return;
+    const copies = (songs: AlbumSong[]) => {
+      const n = new Map<string, number>();
+      return songs.map((s) => {
+        const c = n.get(s.uri) ?? 0;
+        n.set(s.uri, c + 1);
+        return [`${s.uri} ${c}`, s] as const;
+      });
+    };
+    const there = new Map(copies(now));
+    const next = new Map(copies(was).map(([k, s]) => [s, there.get(k)]));
+    picked = new Set([...picked].map((s) => next.get(s)).filter((s) => !!s));
+    anchor = (anchor && next.get(anchor)) ?? null;
+    if (!picked.size) unpick();
+  }
+  // (another record: they aren't its songs)
   $effect(() => {
-    void album;
+    void uri;
     untrack(unpick);
   });
   function pick(e: MouseEvent | KeyboardEvent, song: AlbumSong): void {
@@ -497,7 +515,7 @@
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
-<section class="drop" class:sleeve={variant === 'sleeve'} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
+<section class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back (Esc)"><Icon name="back" size={17} /></button>{/if}
   <!-- (while it plays, a press on it goes to the song that's playing) -->
@@ -1016,6 +1034,10 @@
   }
   .sleeve .picked {
     bottom: 18px;
+  }
+  /* (there it lies over the songs: the last of them can be scrolled out from under it) */
+  .drop.sleeve.picking .songs {
+    padding-bottom: 64px;
   }
   .picked span {
     margin-right: 10px;
