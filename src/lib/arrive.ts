@@ -10,6 +10,12 @@ const MS = 320;
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 /** a page still coming this long after isn't faded in: it would only hold it back */
 const WAIT_MS = 1600;
+/** a page's pictures come a while after it does: this long after going there, each new one waits till it's whole, and fades in */
+const PICTURES_MS = 4000;
+/** one that takes longer than this isn't held back any more: what there is of it shows */
+const HELD_MS = 3000;
+/** more at a time than this just come */
+const MOST = 60;
 const PHOTO = '.under-main-view, [data-testid="background-image"]';
 
 const still = () => settings.lite || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -24,6 +30,7 @@ export function arriving(node: Element): Element[] {
   return [...(main ? [main] : []), ...[...node.querySelectorAll(PHOTO)].filter((p) => !main?.contains(p))];
 }
 
+/** Pages and their pictures come up softly, from here on. */
 export function startArrivals(spotify: SpotifyAdapter): Unsubscribe {
   let at = spotify.location();
   let over: ReturnType<typeof setTimeout> | undefined;
@@ -35,6 +42,33 @@ export function startArrivals(spotify: SpotifyAdapter): Unsubscribe {
     el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: MS, easing: EASE }).finished.then(done, done);
   };
   const coming = new Set<Element>();
+  // A cover: out of sight till it's all there, then up softly. (It was drawn as it came in, a piece at a time or all at
+  // once, on a page that stood there already.)
+  const held = new Map<HTMLImageElement, () => void>();
+  const hold = (img: HTMLImageElement) => {
+    if (img.complete || held.has(img) || held.size >= MOST || !img.animate || img.closest('.acc-page, .nib-drop, .nib-pull')) return;
+    const up = img.animate([{ opacity: 0, offset: 0 }], { duration: MS, easing: EASE });
+    up.pause();
+    const show = () => {
+      clearTimeout(late);
+      held.delete(img);
+      img.removeEventListener('load', show);
+      img.removeEventListener('error', show);
+      up.play();
+    };
+    const late = setTimeout(show, HELD_MS);
+    img.addEventListener('load', show);
+    img.addEventListener('error', show);
+    held.set(img, show);
+  };
+  const pictures = new MutationObserver((changes) => {
+    for (const c of changes)
+      for (const n of c.addedNodes) {
+        if (n instanceof HTMLImageElement) hold(n);
+        else if (n instanceof Element) for (const img of n.getElementsByTagName('img')) hold(img);
+      }
+  });
+  let overPictures: ReturnType<typeof setTimeout> | undefined;
   const watch = new MutationObserver((changes) => {
     if (otherwise()) return;
     for (const c of changes) for (const n of c.addedNodes) if (n instanceof Element && n.isConnected) arriving(n).forEach(fade);
@@ -49,15 +83,23 @@ export function startArrivals(spotify: SpotifyAdapter): Unsubscribe {
     at = path;
     if (path === was) return;
     stop();
+    clearTimeout(overPictures);
+    pictures.disconnect();
     // (within the 2D view: its own pages come up by themselves)
     if (still() || (was.startsWith('/accueil') && path.startsWith('/accueil'))) return;
     const main = document.querySelector('.Root__main-view');
     if (!main) return;
     watch.observe(main, { childList: true, subtree: true });
     over = setTimeout(stop, WAIT_MS);
+    if (path.startsWith('/accueil')) return;
+    pictures.observe(main, { childList: true, subtree: true });
+    overPictures = setTimeout(() => pictures.disconnect(), PICTURES_MS);
   });
   return () => {
     off();
     stop();
+    clearTimeout(overPictures);
+    pictures.disconnect();
+    for (const show of [...held.values()]) show();
   };
 }

@@ -20,6 +20,16 @@ const mark = (el: Element, name: string, on: boolean) => {
   if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
 };
 
+/** Where the search's row of filters stands once it's stuck, and how tall it is: it's painted with the piece of the room
+ *  behind it (nibify.css). */
+const place = (row: HTMLElement, main: Element) => {
+  const at = main.getBoundingClientRect();
+  for (const [name, n] of [['--nib-strip-x', at.left], ['--nib-strip-y', at.top], ['--nib-strip-h', row.offsetHeight]] as const) {
+    const px = `${Math.round(n)}px`;
+    if (row.style.getPropertyValue(name) !== px) row.style.setProperty(name, px);
+  }
+};
+
 /** watches the marked elements' own classes: React, drawing one again, may set its classes afresh, marks gone */
 let classes: MutationObserver | null = null;
 
@@ -42,7 +52,10 @@ export const refreshMarks = timed('marks', (): void => {
       // (its class is scrambled: known by the row of filters in it, set in Spotify's page margins)
       const row = twoD ? null : page.querySelector('main .contentSpacing > .search-searchCategory-contentArea')?.parentElement?.parentElement;
       for (const old of [...page.getElementsByClassName('nib-filters')]) if (old !== row) mark(old, 'nib-filters', false);
-      if (row) mark(row, 'nib-filters', true);
+      if (row) {
+        mark(row, 'nib-filters', true);
+        place(row as HTMLElement, main);
+      }
     }
   }
 });
@@ -63,9 +76,11 @@ export function startMarks(): Unsubscribe {
   });
   watch.observe(document.body, { childList: true, subtree: true });
   classes = new MutationObserver(soon);
+  addEventListener('resize', soon);
   refreshMarks();
   return () => {
     watch.disconnect();
+    removeEventListener('resize', soon);
     classes?.disconnect();
     classes = null;
     if (frame) cancelAnimationFrame(frame);

@@ -30,6 +30,14 @@ describe('the marks', () => {
     expect(document.querySelectorAll('.nib-filters')).toHaveLength(1);
   });
 
+  it("keeps the ground under the search's filters when it's taken for a wash of Spotify's", () => {
+    // (legible.ts marks what's wide and coloured near the top nib-wash, and that takes its ground away: the songs ran
+    // through the pills, the owner's screenshot)
+    const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+    const cleared = css.match(/([^{}]*\.nib-wash[^{}]*)\{\s*background: none/)![1]!.split(/,(?![^(]*\))/).map((s) => s.trim());
+    for (const s of cleared.filter((x) => x.includes('::'))) expect(s).toContain('.nib-wash:not(.nib-filters)::');
+  });
+
   it('puts a mark back when React sets the classes afresh', async () => {
     document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"><section data-testid="album-page"></section></div></div>';
     stop = startMarks();

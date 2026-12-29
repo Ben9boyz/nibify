@@ -1194,10 +1194,10 @@ body.nibify :is(.Root__main-view, .nib-menu) .nib-chip {
   background-color: var(--nib-glass2) !important;
 }
 /* Spotify's coloured wash behind a page's header and play-button row (src/lib/legible.ts): gone, the page's own ground
-   shows */
+   shows. (The strip the search's pills stand on has a ground of nibify's own, below: that one stays) */
 body.nibify :is(.Root__main-view, .nib-menu) .nib-wash,
-body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::before,
-body.nibify :is(.Root__main-view, .nib-menu) .nib-wash::after {
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash:not(.nib-filters)::before,
+body.nibify :is(.Root__main-view, .nib-menu) .nib-wash:not(.nib-filters)::after {
   background: none !important;
 }
 
@@ -1637,6 +1637,12 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpaus
 }
 /* the play knob and the buttons beside it, all 34 px, on one middle line (the owner's ask: the knob, 42 px, stood out
    and hung below the buttons, which Spotify puts at the top of the row) */
+/* the buttons and the line under them, as one, midway between the bar's edges: the pill is taller than Spotify's own row
+   of buttons and stood 4 pixels from the top, with 10 left empty under the line (the owner's screenshot) */
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='player-controls'] {
+  position: relative;
+  top: 3px;
+}
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .player-controls__left, .player-controls__right) {
   align-items: center !important;
 }
@@ -2317,10 +2323,19 @@ body.nibify .Root__main-view .nib-filters::before {
   pointer-events: none;
   transition: opacity 0.16s linear;
 }
+/* (the search's pills: the very piece of the painted room that's behind them, as large as the window and moved to where the
+   window begins (src/lib/marks.ts says where that is), so it can't be seen that anything is there) */
+body.nibify .Root__main-view .nib-filters {
+  overflow: clip;
+  overflow-clip-margin: 14px;
+}
 body.nibify .Root__main-view .nib-filters::before {
-  inset: 0 0 -14px;
-  -webkit-mask-image: linear-gradient(var(--nib-ink) calc(100% - 22px), transparent);
-  mask-image: linear-gradient(var(--nib-ink) calc(100% - 22px), transparent);
+  inset: calc(-1 * var(--nib-strip-y, 64px)) auto auto calc(-1 * var(--nib-strip-x, 0px));
+  width: 100vw;
+  height: 100vh;
+  background: var(--nib-paint);
+  -webkit-mask-image: linear-gradient(var(--nib-ink) calc(var(--nib-strip-y, 64px) + var(--nib-strip-h, 64px) - 8px), transparent calc(var(--nib-strip-y, 64px) + var(--nib-strip-h, 64px) + 14px));
+  mask-image: linear-gradient(var(--nib-ink) calc(var(--nib-strip-y, 64px) + var(--nib-strip-h, 64px) - 8px), transparent calc(var(--nib-strip-y, 64px) + var(--nib-strip-h, 64px) + 14px));
 }
 @container scroll-state(stuck: top) {
   body.nibify .Root__main-view .main-trackList-trackListHeader::before,
