@@ -151,7 +151,7 @@
   </div>
 
   <div class="lite">
-    <Switch label="Lite mode" hint="For a slow computer: no blur, straight covers, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
+    <Switch label="Lite mode" hint="For a slow computer: no blur, still records, straight covers, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
     {#if slowly}<p class="slowly">Your graphics card isn’t in use. Turn on hardware acceleration in Spotify’s own settings, and start Spotify again.</p>{/if}
   </div>
 

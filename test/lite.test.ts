@@ -109,6 +109,13 @@ describe('the styles under Lite mode', () => {
     expect(css.match(/(?<![-\w])filter:[^;]*blur\(/g) ?? []).toEqual([]);
   });
 
+  it('stands the records still in the window, turns the one in full screen in fewer steps, and lights the words at once', () => {
+    const css = (f: string) => sheets.find((x) => x.file === f)!.css;
+    expect(css('Vinyl.svelte')).toMatch(/:global\(body\.nib-lite\) \.on \.turn \{\s*animation-play-state: paused/);
+    expect(css('Vinyl.svelte')).toMatch(/:global\(body\.nib-lite #nibify-full\) \.on \.turn \{\s*animation-play-state: running;\s*animation-timing-function: steps\(54\)/);
+    expect(css('Words.svelte')).toMatch(/:global\(body\.nib-lite\) \.synced li \{\s*transition: none/);
+  });
+
   it('full screen keeps its blur', () => {
     expect(sheets.find((s) => s.file === FULL)!.css).toMatch(/backdrop-filter:\s*blur/);
   });

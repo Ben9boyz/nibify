@@ -1,5 +1,5 @@
 // Lite mode (#16): body.nib-lite (and html.nib-lite) while it's on. The theme takes backdrop-filter off everything but
-// full screen and 3D, the 2D view's covers lie straight, and the room changes colour at once on a new song rather than fading across, a fade the whole
+// full screen and 3D, the 2D view's covers lie straight, the records stand still (parts/Vinyl), and the room changes colour at once on a new song rather than fading across, a fade the whole
 // window is drawn again for on every frame (nibify.css); and the 2D view opens albums straight to Spotify's page
 // (settings.albumOpensNow).
 import { settings } from './settings.svelte';

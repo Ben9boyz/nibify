@@ -9,6 +9,7 @@
   import { lineAt } from '../lib/lyrics';
   import type { Lyrics, SpotifyAdapter, Track } from '../spotify/adapter';
   import { patiently, type Patient } from '../lib/patient';
+  import { settings } from '../lib/settings.svelte';
 
   let {
     spotify,
@@ -68,7 +69,7 @@
     const el = list;
     if (!el || i < 0 || Date.now() < readingUntil) return;
     const line = el.children[i] as HTMLElement | undefined;
-    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm || placed !== el ? 'auto' : 'smooth' });
+    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm || settings.lite || placed !== el ? 'auto' : 'smooth' });
     placed = el;
   });
   const reading = () => (readingUntil = Date.now() + 4000);
@@ -173,6 +174,10 @@
       opacity 0.4s,
       transform 0.4s;
     transform-origin: left center;
+  }
+  /* (Lite mode: each fade had the panel and the bar drawn again, several times a line) */
+  :global(body.nib-lite) .synced li {
+    transition: none;
   }
   .synced li.past {
     opacity: 0.5;
