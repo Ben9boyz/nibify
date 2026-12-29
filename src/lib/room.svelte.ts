@@ -11,6 +11,7 @@
 import { every } from './beat';
 import { flushSync, untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
+import { isTalk } from './talk';
 import { lookFor } from './pictures';
 import { timed } from './lag';
 import { apart, SEEN, turnText } from './textTurn';
@@ -435,6 +436,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       return lookFor(
         url,
         (l) => {
+          // (the DJ talking between two songs, whose picture can't be read: the room stays, it went dark and back each time)
+          if (!l && isTalk(spotify.nowPlaying().track)) return;
           // (another song of the same record: nothing to fade)
           const now = () => (look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null });
           // (nor where the room goes by no album)

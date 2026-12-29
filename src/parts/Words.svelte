@@ -5,6 +5,7 @@
   modified Spotify.
 -->
 <script lang="ts">
+  import { isDj, isTalk } from '../lib/talk';
   import { untrack, type Snippet } from 'svelte';
   import { afterLayout } from '../lib/afterLayout';
   import { lineAt } from '../lib/lyrics';
@@ -49,6 +50,7 @@
   $effect(() => {
     if (!songUri) return;
     const t = untrack(() => track)!;
+    if (isTalk(t)) return void (words = { uri: t.uri, state: 'none' });
     // (found, or none: kept. Still being looked for, the song was gone for a moment and the asking stopped with it: anew)
     const had = untrack(() => words);
     if (had?.uri === t.uri && (had.state === 'here' || had.state === 'none')) return;
@@ -128,6 +130,9 @@
         <b>The words didn't come through.</b>
         <span>Spotify couldn't be asked for them just now. The music is still here.</span>
         <button class="again" type="button" onclick={again}>Try again</button>
+      {:else if isTalk(track)}
+        <b>{isDj(track) ? 'The DJ has the word.' : 'A word in between.'}</b>
+        <span>The music is on its way.</span>
       {:else}
         <b>No words on this one.</b>
         <span>Just the groove. Lean back and listen.</span>

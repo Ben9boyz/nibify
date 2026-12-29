@@ -255,7 +255,7 @@
           <h1 title={track?.name}>{track ? track.name : 'The platter is empty.'}</h1>
         </div>
         {#if track}
-          <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span>&nbsp;· {track.album.name}</span></p>
+          <p class="by" title={[track.artists.map((a) => a.name).join(', '), track.album.name].filter(Boolean).join(' · ')}>{track.artists.map((a) => a.name).join(', ')}{#if track.album.name}<span>&nbsp;· {track.album.name}</span>{/if}</p>
 
           {#if place}
             <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
@@ -273,14 +273,15 @@
             </div>
           {/if}
 
-          <span class="bar" style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
-            <input type="range" aria-label="Seek" min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
+          <span class="bar" class:mute={!track.durationMs} style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
+            <input type="range" aria-label="Seek" disabled={!track.durationMs} min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
               onchange={(e) => {
                 seekTo(valueOf(e));
                 dragging = null;
               }} />
           </span>
-          <span class="times" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
+          <!-- (the DJ talking has no length: nothing to follow or to wind to) -->
+          <span class="times" class:mute={!track.durationMs} aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
         {:else}
           <p class="by">Pick a record and it will spin here.</p>
         {/if}
@@ -339,7 +340,7 @@
           <li class:past>
             <button type="button" aria-current={on ? 'true' : undefined} onclick={go} title={on && no === undefined ? undefined : `Play ${t.name}`}>
               {#if no !== undefined}<span class="no">{no}</span>{:else}<Cover src={t.coverUrl} title={t.name} class="pic" />{/if}
-              <span class="name">{t.name}{#if no === undefined}<small>{t.artists.map((a) => a.name).join(', ')}</small>{/if}</span><span class="len">{clock(t.durationMs)}</span>
+              <span class="name">{t.name}{#if no === undefined}<small>{t.artists.map((a) => a.name).join(', ')}</small>{/if}</span><span class="len">{t.durationMs ? clock(t.durationMs) : ''}</span>
             </button>
           </li>
         {/each}
@@ -698,6 +699,14 @@
   }
   .vol:hover input::-webkit-slider-thumb {
     scale: 1.15;
+  }
+  .bar,
+  .times {
+    transition: opacity 0.35s;
+  }
+  .mute {
+    opacity: 0;
+    pointer-events: none;
   }
   .times {
     display: flex;
