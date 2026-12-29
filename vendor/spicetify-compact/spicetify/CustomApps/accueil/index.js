@@ -332,6 +332,9 @@ const EN = {
   "Dans aucun dossier": "Playlists that are in no folder",
   "Un album va avec le dossier où ses artistes sont le plus": "An album goes with the folder its artists are in most",
   "À la racine de {name}": "Straight in {name}",
+  "1 sous-dossier": "1 folder inside",
+  "{n} sous-dossiers": "{n} folders inside",
+  "Retour à {name}": "Back to {name}",
   "{n} playlists": "{n} playlists",
   "{n} playlist": "{n} playlist",
   "{n} albums": "{n} albums",
@@ -1703,7 +1706,7 @@ function usePinned(uri) {
   return on;
 }
 
-function Pocket({ label, title, sign, hue, items, what, on, onPick, onPlay, pin, take }) {
+function Pocket({ label, title, sign, hue, items, what, on, onPick, onPlay, pin, take, inside = 0, back }) {
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const pinned = usePinned(pin);
@@ -1723,18 +1726,20 @@ function Pocket({ label, title, sign, hue, items, what, on, onPick, onPlay, pin,
   } : {};
   // (what's in it, by name, as it's pointed at)
   const holds = items.slice(0, 8).map((c) => c.name).join(", ") + (items.length > 8 ? "…" : "");
-  return h("div", { className: "nib-pocket" + (on ? " is-on" : "") + (over ? " is-drop" : "") + (hue === undefined ? "" : " has-hue") + (pin || onPlay ? " has-tools" : ""), style: hue === undefined ? undefined : { "--nib-hue": hue }, ...drag, ...drop },
-    h("button", { type: "button", className: "nib-pocket-main", "aria-pressed": on, "aria-label": label + ", " + nibCount(items.length, what), title: (over ? tr("Lâcher pour ranger ici") : on ? tr("Montrer tout") : title) + "\n" + holds, onClick: onPick },
+  return h("div", { className: "nib-pocket" + (on ? " is-on" : "") + (back ? " is-open" : "") + (over ? " is-drop" : "") + (hue === undefined ? "" : " has-hue") + (pin || onPlay ? " has-tools" : ""), style: hue === undefined ? undefined : { "--nib-hue": hue }, ...drag, ...drop },
+    h("button", { type: "button", className: "nib-pocket-main", "aria-pressed": on, "aria-label": label + ", " + nibCount(items.length, what), title: (over ? tr("Lâcher pour ranger ici") : back || (on ? tr("Montrer tout") : title)) + (inside && !back ? " · " + nibInside(inside) : "") + "\n" + holds, onClick: onPick },
       h("span", { className: "nib-pocket-art", "aria-hidden": true }, covers.map((img, i) => h("img", { ...nibCover(img), key: i, sizes: "26px", alt: "", draggable: false }))),
       h("span", { className: "nib-pocket-sign" }, sign),
       h("b", null, label),
-      h("small", null, items.length)),
+      h("small", null, items.length),
+      inside > 0 && !back && h("span", { className: "nib-pocket-in", "aria-hidden": true }, h(ChevronIcon))),
     h("span", { className: "nib-pocket-tools" },
       pin && h("button", { type: "button", className: "nib-pocket-pin", "aria-pressed": pinned, title: tr(pinned ? "Retirer du haut" : "Épingler en haut"), "aria-label": tr(pinned ? "Retirer du haut" : "Épingler en haut") + " : " + label,
         onClick: () => (pinned ? window.AccueilCore?.unpinUri?.(pin) : window.AccueilCore?.pinUri?.(pin)) }, h(PinIcon)),
       onPlay && h("button", { type: "button", className: "nib-pocket-play" + (busy ? " is-busy" : ""), disabled: busy, title: tr("Lancer {name} en aléatoire", { name: label }), "aria-label": tr("Lancer {name} en aléatoire", { name: label }), onClick: start }, h(PlayIcon))));
 }
 
+const nibInside = (n) => (n === 1 ? tr("1 sous-dossier") : tr("{n} sous-dossiers", { n }));
 // (one line of them, as many as there's room for; the rest when asked, or when something is dragged over "+n")
 function Shelf({ label, children }) {
   const [all, setAll] = useState(false);
@@ -1756,13 +1761,15 @@ function Shelf({ label, children }) {
     watch.observe(el);
     return () => watch.disconnect();
   }, [all, n, lead]);
+  // (what's folded away can't be tabbed to; set by hand: React 18 leaves out an `inert` that's true, 19 one that's "")
+  React.useLayoutEffect(() => { [...(row.current?.children ?? [])].forEach((c, i) => { c.inert = !all && i >= fit; }); });
   // (the picked one is in sight, even if its place is further on)
   useEffect(() => { if (!all && lead === null && picked >= fit) setLead(picked); }, [all, picked, fit]);
   useEffect(() => { if (picked !== lead) setLead(null); }, [picked]);
   const order = lead === null || !children[lead] ? children : [children[lead], ...children.filter((c, i) => i !== lead)];
   const more = n - fit;
   return h("div", { className: "nib-shelf" + (all ? " is-all" : ""), role: "group", "aria-label": label },
-    h("div", { className: "nib-shelf-row", ref: row }, order.map((c, i) => h("span", { key: c.key, className: "nib-shelf-one", inert: !all && i >= fit ? true : undefined }, c))),
+    h("div", { className: "nib-shelf-row", ref: row }, order.map((c) => h("span", { key: c.key, className: "nib-shelf-one" }, c))),
     (all || more > 0) && h("button", { type: "button", className: "nib-shelf-more", "aria-expanded": all, title: all ? undefined : tr("Tout afficher ({n})", { n }), onDragEnter: () => setAll(true), onClick: () => { setAll(!all); setLead(null); } }, all ? tr("Réduire") : "+" + more, h(ChevronIcon)));
 }
 
@@ -1939,13 +1946,22 @@ const getStyleFolders = () =>
   (styleFoldersPromise ||= Spicetify.Platform.RootlistAPI.getContents({}).then((t) =>
     Object.fromEntries(styleFoldersOf(t).map(({ label, folder }) => [label, folder]))));
 
-// nibify: your folders as they are in Spotify now, each with the playlists in it (those in folders within it too), and the
-// folders within it. Read from Spotify's own list, which it has at hand: nothing to work out, and never a week old.
-const nibIn = (folder) => (folder.items || []).flatMap((i) => (i.type === "folder" ? nibIn(i) : i.type === "playlist" ? [i.uri] : []));
-const nibFolders = (tree) => (tree.items || []).filter((i) => i.type === "folder" && hasPlaylist(i)).map((folder) => ({
-  uri: folder.uri, name: nibPlainName(styleLabel(folder.name)), folder, uris: nibIn(folder),
-  subs: (folder.items || []).filter((i) => i.type === "folder" && hasPlaylist(i)).map((f) => ({ uri: f.uri, name: nibPlainName(f.name), folder: f, uris: nibIn(f) })),
-}));
+// nibify: your folders as they are in Spotify now, each with the playlists in it (`own`: straight in it, `uris`: those in
+// folders within it too), the folders within it, however deep, and the one it's in (`up`). Read from Spotify's own list,
+// which it has at hand: nothing to work out, and never a week old.
+const nibFolder = (folder, up) => {
+  const f = { uri: folder.uri, name: nibPlainName(up ? folder.name : styleLabel(folder.name)), folder, up, own: [], subs: [] };
+  for (const i of folder.items || []) {
+    if (i.type === "playlist") f.own.push(i.uri);
+    else if (i.type === "folder" && hasPlaylist(i)) f.subs.push(nibFolder(i, f));
+  }
+  f.uris = [...f.own, ...f.subs.flatMap((s) => s.uris)];
+  return f;
+};
+const nibFolders = (tree) => (tree.items || []).filter((i) => i.type === "folder" && hasPlaylist(i)).map((i) => nibFolder(i, null));
+const nibFolderAt = (folders, uri) => { for (const f of folders || []) { const at = f.uri === uri ? f : nibFolderAt(f.subs, uri); if (at) return at; } return null; };
+const nibAbove = (f) => (f.up ? [...nibAbove(f.up), f.up] : []);
+const nibLook = (folders) => folders.map((f) => [f.uri, f.name, f.own, nibLook(f.subs)]);
 let nibFoldersRead = null;
 function useNibFolders(data) {
   const [folders, set] = useState(nibFoldersRead);
@@ -1954,7 +1970,7 @@ function useNibFolders(data) {
     const R = Spicetify.Platform.RootlistAPI;
     const read = () => R.getContents({}).then((tree) => {
       const now = nibFolders(tree);
-      const same = nibFoldersRead && JSON.stringify(now.map((f) => [f.uri, f.name, f.uris, f.subs.map((s) => [s.uri, s.name, s.uris])])) === JSON.stringify(nibFoldersRead.map((f) => [f.uri, f.name, f.uris, f.subs.map((s) => [s.uri, s.name, s.uris])]));
+      const same = nibFoldersRead && JSON.stringify(nibLook(now)) === JSON.stringify(nibLook(nibFoldersRead));
       if (!same) nibFoldersRead = now;
       if (alive) set(nibFoldersRead);
     }, (e) => { warn("dossiers", e); if (alive) set((was) => was ?? []); });
@@ -1971,13 +1987,13 @@ const NIB_LOOSE = "\u0000loose";
 
 // (a playlist dropped on a folder: moved into it, said with Undo beside it, as Tidy up does)
 async function nibFile(uri, f) {
-  if (f.uris.includes(uri)) return notify(tr("Déjà dans {name}.", { name: f.name }));
+  if (f.own.includes(uri)) return notify(tr("Déjà dans {name}.", { name: f.name }));
   const told = () => window.dispatchEvent(new Event("nibify:folders"));
   try {
     const name = nibKeptLists.playlists.data?.find((p) => p.uri === uri)?.name ?? "Playlist";
     const said = await nibMoving([uri]);
     await moveToFolder(uri, f.uri);
-    restyle(uri, styleLabel(f.folder.name));
+    restyle(uri, styleLabel((nibAbove(f)[0] ?? f).folder.name), f.up ? (nibAbove(f)[1] ?? f).folder.name : undefined);
     told();
     said(tr("« {name} » rangée dans {label}", { name, label: f.name }), told);
   } catch (e) { notify(tr("Rangement impossible : ") + errMsg(e), true); }
@@ -2009,12 +2025,21 @@ function Groups({ groups, action, children }) {
     const shut = folded.has(g.id);
     return h("section", { key: g.id, className: "nib-group" + (shut ? " is-shut" : "") },
       h("div", { className: "acc-col-head" },
-        h("h2", null, h("button", { type: "button", className: "nib-group-fold", "aria-expanded": !shut, onClick: () => fold(g.id) }, h(ChevronIcon), g.label)),
+        h("h2", null, h("button", { type: "button", className: "nib-group-fold", "aria-expanded": !shut, onClick: () => fold(g.id) }, h(ChevronIcon), g.path && h("span", { className: "nib-group-path" }, g.path), g.label)),
         h("span", { className: "acc-count" }, g.items.length),
+        g.inside && h("button", { type: "button", className: "nib-group-in", onClick: g.inside.open }, nibInside(g.inside.n), h(ChevronIcon)),
         g.folder && h("button", { type: "button", className: "nib-group-play", title: tr("Lancer {name} en aléatoire", { name: g.label }), "aria-label": tr("Lancer {name} en aléatoire", { name: g.label }), onClick: () => playFolder(g.folder).catch((e) => notify(tr("Lecture impossible : ") + errMsg(e), true)) }, h(PlayIcon)),
         i === 0 && action),
       !shut && children(g));
   });
+}
+
+// nibify: an opened folder, group by group: each folder in it, however deep, with what's straight in it (named by the way to
+// it), and last what's straight in the opened one
+function nibGroupsIn(open, pick) {
+  if (!open.subs.length) return [{ id: open.uri + ":open", label: open.name, folder: open.folder, items: pick(open.own) }];
+  const walk = (f, path) => [{ id: f.uri + ":in", label: f.name, path, folder: f.folder, items: pick(f.own) }, ...f.subs.flatMap((s) => walk(s, path + f.name + " › "))];
+  return [...open.subs.flatMap((s) => walk(s, "")), { id: open.uri + ":rest", label: tr("À la racine de {name}", { name: open.name }), items: pick(open.own) }];
 }
 
 function Toolbar({ children }) {
@@ -2537,16 +2562,22 @@ function MyPlaylists() {
     const at = new Map(sorted.map((c, i) => [c.uri, i]));
     const pick = (uris) => [...new Set(uris)].filter((u) => at.has(u)).map((u) => at.get(u)).sort((a, b) => a - b).map((i) => sorted[i]);
     const filed = new Set(folders.flatMap((f) => f.uris));
-    const loose = sorted.filter((c) => !filed.has(c.uri));
-    return [...folders.map((f) => ({ ...f, items: pick(f.uris), parts: () => {
-      if (!f.subs.length) return [{ id: f.uri, label: f.name, folder: f.folder, items: pick(f.uris) }];
-      const deep = new Set(f.subs.flatMap((s) => s.uris));
-      return [...f.subs.map((s) => ({ id: s.uri, label: s.name, folder: s.folder, items: pick(s.uris) })), { id: f.uri + ":rest", label: tr("À la racine de {name}", { name: f.name }), items: pick(f.uris.filter((u) => !deep.has(u))) }];
-    } })), { uri: NIB_LOOSE, name: tr("Hors dossier"), items: loose, parts: () => [{ id: NIB_LOOSE, label: tr("Hors dossier"), items: loose }] }].filter((f) => f.items.length);
+    return { pick, loose: sorted.filter((c) => !filed.has(c.uri)) };
   }, [byFolder, folders, sorted]);
-  const open = mine?.find((f) => f.uri === style);
-  const groups = mine && (open ? open.parts() : mine.map((f) => ({ id: f.uri, label: f.name, folder: f.folder, items: f.items })))
+  // (one opened that has folders in it: those are the pockets now, after its own, which leads back up; one that has none is
+  // lit among the others beside it)
+  const open = mine && nibFolderAt(folders, style);
+  const into = open?.subs.length ? open : open?.up;
+  const loose = mine && style === NIB_LOOSE;
+  const groups = mine && (open ? nibGroupsIn(open, mine.pick) : loose ? [{ id: NIB_LOOSE + ":open", label: tr("Hors dossier"), items: mine.loose }]
+    : [...folders.map((f) => ({ id: f.uri, label: f.name, folder: f.folder, items: mine.pick(f.uris), inside: f.subs.length > 0 && { n: f.subs.length, open: () => setStyle(f.uri) } })), { id: NIB_LOOSE, label: tr("Hors dossier"), items: mine.loose }])
     .map((g) => ({ ...g, items: g.items.filter(bySearch(looked)) })).filter((g) => g.items.length);
+  const pocket = (f, back) => h(Pocket, { key: f.uri, label: f.name, title: f.name, what: "playlist", items: mine.pick(f.uris), on: open === f, sign: back ? nibGlyph("M15 5l-7 7 7 7") : h(FolderSign), inside: f.subs.length, back,
+    pin: f.uri, take: (uri) => nibFile(uri, f), onPick: () => setStyle(open === f ? f.up?.uri ?? "all" : f.uri), onPlay: () => playFolder(f.folder) });
+  const pockets = mine && (into ? [
+    ...nibAbove(into).map((f) => h("button", { type: "button", key: "up:" + f.uri, className: "nib-crumb", onClick: () => setStyle(f.uri), title: tr("Retour à {name}", { name: f.name }) }, h("b", null, f.name), h(ChevronIcon))),
+    pocket(into, tr("Retour à {name}", { name: into.up?.name ?? tr("Dossiers") })), ...into.subs.map((f) => pocket(f))]
+    : [...folders.map((f) => pocket(f)), mine.loose.length > 0 && h(Pocket, { key: NIB_LOOSE, label: tr("Hors dossier"), title: tr("Dans aucun dossier"), what: "playlist", items: mine.loose, on: loose, sign: nibGlyph("M5 7h14M5 12h14M5 17h9"), onPick: () => setStyle(loose ? "all" : NIB_LOOSE) })].filter(Boolean));
   const shown = groups ? groups.flatMap((g) => g.items) : sorted.filter(axis === "moods" ? byMood(style, mood.moods) : () => true).filter(bySearch(looked));
   const tidyUp = h("button", { className: "acc-col-action" + (tidy ? " is-on" : ""), title: tr("Playlists mal rangées, en vrac ou en sommeil, sous-dossiers à créer"), onClick: () => setTidy(!tidy) }, h(WandIcon), tr("Ranger"));
   const since = plays._since ? new Date(plays._since).toLocaleDateString(LOCALE) : null;
@@ -2558,8 +2589,7 @@ function MyPlaylists() {
         h(AxisSwitch, { axis, onChange: setAxis }),
         h(SearchAndSort, { search, setSearch, options: sorts, sort, setSort, onPick: shown.length > 1 && (() => { const one = nibPick(shown); if (one) nibPull(one.uri); }) })),
       axis === "moods" && h(MoodShelf, { items: sorted, what: "playlist", ...mood, value: style, onChange: setStyle }),
-      mine && h(Shelf, { label: tr("Dossiers") }, mine.map((f) => h(Pocket, { key: f.uri, label: f.name, title: f.uri === NIB_LOOSE ? tr("Dans aucun dossier") : f.name, what: "playlist", items: f.items, on: open === f, sign: f.folder ? h(FolderSign) : nibGlyph("M5 7h14M5 12h14M5 17h9"),
-        pin: f.folder && f.uri, take: f.folder && ((uri) => nibFile(uri, f)), onPick: () => setStyle(open === f ? "all" : f.uri), onPlay: f.folder && (() => playFolder(f.folder)) }))),
+      mine && h(Shelf, { key: into?.uri ?? "all", label: into ? into.name : tr("Dossiers") }, pockets),
       axis === "styles" && folders && !folders.length && h("div", { className: "acc-hint nib-shelf-hint" }, tr("Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style.")),
       tidy && h(TidyPanel, { onClose: () => setTidy(false) }),
       sort === "half" && !sorted.length ? nibNoHalf()

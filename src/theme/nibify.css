@@ -461,7 +461,7 @@ body.nibify .acc-page .acc-toolbar {
   flex-wrap: wrap;
   gap: 8px;
   height: 38px;
-  overflow: hidden;
+  overflow: clip;
 }
 .nib-shelf.is-all .nib-shelf-row {
   height: auto;
@@ -549,6 +549,71 @@ body.nibify .acc-page .acc-toolbar {
   color: var(--nib-muted);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+}
+/* (a folder with folders in it) */
+.nib-pocket-in {
+  display: grid;
+  margin: 0 -4px 0 -5px;
+  color: var(--nib-muted);
+}
+.nib-pocket-in > svg,
+.nib-crumb > svg,
+.nib-group-in > svg {
+  width: 13px;
+  height: 13px;
+  transform: rotate(-90deg);
+}
+/* (opened: a hairline between it and those in it) */
+.nib-pocket.is-open {
+  margin-right: 9px;
+}
+.nib-pocket.is-open::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: -9px;
+  width: 1px;
+  height: 20px;
+  background: var(--nib-line);
+}
+/* (the folders above the opened one) */
+.nib-crumb,
+.nib-group-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 180px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--nib-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.nib-crumb {
+  height: 38px;
+}
+.nib-crumb > b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nib-crumb > svg {
+  flex: none;
+}
+:is(.nib-crumb, .nib-group-in):hover {
+  color: var(--nib-ink);
+}
+:is(.nib-crumb, .nib-group-in):focus-visible {
+  outline: 2px solid var(--nib-ink);
+  outline-offset: -2px;
+}
+.nib-group-path {
+  color: var(--nib-muted);
+  font-weight: 500;
 }
 /* (in the place of its covers and its sign: the name stays to be read, and nothing moves) */
 .nib-pocket-tools {

@@ -350,7 +350,9 @@
     position: fixed;
     inset: 0;
     z-index: 9000;
-    overflow: hidden;
+    /* (not `hidden`: that can still be scrolled, and was, to what lies past the edge as it was tabbed to or pressed;
+       everything then stood askew until it was closed) */
+    overflow: clip;
     color: var(--nib-ink);
     font: 16px/1.5 'Manrope', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
