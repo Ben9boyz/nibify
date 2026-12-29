@@ -10,6 +10,17 @@ const seen = (el: HTMLElement) => el.tabIndex >= 0 && !el.closest('[inert], .she
 export const typedIn = (t: EventTarget | null): boolean =>
   t instanceof Element && !!t.closest('input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"], [type="color"]), textarea, [contenteditable="true"]');
 
+/** Once the next frame is drawn: whatever asks where things lie, or moves the focus, then has nothing to lay out first
+ *  (in a record of thousands of parts that's done twice otherwise). What it returns calls it off. */
+export function onceDrawn(run: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const frame = requestAnimationFrame(() => (timer = setTimeout(run)));
+  return () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+  };
+}
+
 /** Puts the focus on the panel itself, so the next Tab is its first button (and an Enter held down presses none). */
 export function stepInto(panel: HTMLElement): void {
   panel.tabIndex = -1;

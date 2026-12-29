@@ -14,7 +14,7 @@ import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { readRecord } from '../lib/records';
 import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
-import { stepInto, typedIn } from '../lib/focus';
+import { onceDrawn, stepInto, typedIn } from '../lib/focus';
 import { slider } from './slide';
 import { inSight } from './arrows';
 import { pullOut, type Flip, type Pulled } from './pull';
@@ -231,6 +231,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (coverUrl) void warmPage(uri, coverUrl);
   };
   let nextOne: ReturnType<typeof setTimeout> | undefined;
+  let focusing = () => {};
   /** Like records in a crate: the next cover's record in the place of this one. */
   const flip: Flip = {
     can: (way) => !!beside(way),
@@ -243,11 +244,18 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
       if (!card) return;
       if (pulled) {
         if (!pulled.swap(card, shownOf(card), way)) return;
-      } else toggle(card);
-      const panel = pulled ? document.querySelector<HTMLElement>('.nib-pull') : open?.host;
-      const pressed = button ? panel?.querySelector<HTMLButtonElement>(`${pulled ? '.nib-pull-back:not(.leaving) ' : ''}.flip${way > 0 ? '.next' : ':not(.next)'}:not(:disabled)`) : null;
-      if (pressed) pressed.focus({ preventScroll: true });
-      else if (panel) stepInto(panel);
+      } else {
+        toggle(card);
+        open?.host.classList.add('flipped');
+      }
+      // (once it's drawn: asked for at once, all of it was laid out twice)
+      focusing();
+      focusing = onceDrawn(() => {
+        const panel = pulled ? document.querySelector<HTMLElement>('.nib-pull') : open?.host;
+        const pressed = button ? panel?.querySelector<HTMLButtonElement>(`${pulled ? '.nib-pull-back:not(.leaving) ' : ''}.flip${way > 0 ? '.next' : ':not(.next)'}:not(:disabled)`) : null;
+        if (pressed) pressed.focus({ preventScroll: true });
+        else if (panel) stepInto(panel);
+      });
       // (you're likely to go on the same way)
       clearTimeout(nextOne);
       nextOne = setTimeout(() => flip.ahead(way), AHEAD_MS);
@@ -501,6 +509,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('keydown', onEsc);
     window.removeEventListener('keydown', onFlip, true);
+    focusing();
     clearTimeout(nextOne);
     window.removeEventListener('resize', resized);
   };

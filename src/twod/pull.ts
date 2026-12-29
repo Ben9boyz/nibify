@@ -207,6 +207,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       card.scrollIntoView?.({ block: 'nearest' });
       const was = record;
       record = putIn(shown);
+      record.back.classList.add('flipped');
       if (reduced()) return was.off(), true;
       was.back.classList.add('leaving');
       going.add(was);

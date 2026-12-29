@@ -14,7 +14,7 @@
   import { doubles } from '../lib/doubles';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Cover from './Cover.svelte';
-  import { typedIn } from '../lib/focus';
+  import { onceDrawn, typedIn } from '../lib/focus';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
@@ -72,7 +72,7 @@
   /** whether there's a cover before and after this one (asked once it's in its place, and as they're pointed at) */
   let ends = $state([true, true]);
   const lookBeside = () => flip && (ends = [flip.can(-1), flip.can(1)]);
-  onMount(() => void tick().then(lookBeside));
+  onMount(() => (flip ? onceDrawn(lookBeside) : undefined));
   const reach = (way: -1 | 1) => () => {
     lookBeside();
     flip?.ahead(way);
@@ -998,6 +998,10 @@
   .rise {
     animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: calc(60ms + var(--i) * 22ms);
+  }
+  /* (flipped to, twod/drop.ts: the whole of it comes in already, its songs with it) */
+  :global(.flipped) .rise {
+    animation: none;
   }
   /* (out of the bars that stood there, all at once: from nothing, one after another, it blinked) */
   :is(li, p).came {
