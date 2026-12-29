@@ -69,15 +69,18 @@ export type SongColumn = (typeof LIST_COLUMNS)[number][0];
 const columnsOff = (saved: unknown): SongColumn[] => (Array.isArray(saved) ? LIST_COLUMNS.map(([c]) => c).filter((c) => saved.includes(c)) : []);
 
 export type VinylSound = 'off' | 'soft' | 'worn';
-/** a song's Canvas in nibify's full screen: behind the record, on its cover, or not (parts/FullCanvas) */
-export type FullCanvas = 'room' | 'cover' | 'off';
+/** a song's Canvas in nibify's full screen: in the middle under the song's name and the buttons ('room'), to the left of all of it,
+ *  on the record's cover, or not (parts/FullCanvas) */
+export type FullCanvas = 'room' | 'beside' | 'cover' | 'off';
 export const FULL_CANVAS = [
-  ['room', 'Behind the record'],
+  ['room', 'In the middle'],
+  ['beside', 'On the left'],
   ['cover', 'On the cover'],
   ['off', 'Off'],
 ] as const;
 export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
-  room: 'In full screen, a song’s video plays softly behind the turntable.',
+  room: 'In full screen, a song’s video plays in the middle, the buttons on top of it.',
+  beside: 'In full screen, a song’s video plays on the left, the turntable beside it.',
   cover: 'In full screen, a song’s video plays on the album’s cover.',
   off: 'In full screen, the record alone.',
 };
@@ -212,7 +215,7 @@ export function loadSettings(): Settings {
     pressesKnown: PRESSES.length,
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
-    fullCanvas: saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
+    fullCanvas: saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,

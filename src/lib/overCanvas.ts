@@ -15,6 +15,11 @@ const CARDS = `${PANEL} :is(.nib-np-sections > *, .nib-np-queue section, .nib-np
 const TEXTS = `${PANEL} :is(.nib-np-info, .main-nowPlayingView-headerContainerV2, .nib-np-top)`;
 const CARD_SHARE = 0.08;
 const TEXT_SHARE = 0.5;
+/** The video's foot melts into the room (nibify.css, the mask on canvasVisualEnhancement): whole this far from its end, gone from there */
+const WHOLE = 345;
+const GONE = 218;
+/** a dark room, which is what a playing Canvas has round it (src/lib/room.svelte.ts) */
+const ROOM = 0.03;
 /** dark text from this brightness up, and light again only under the lower one: no flicker about the line */
 const BRIGHT = 0.32;
 const DIM = 0.24;
@@ -70,7 +75,8 @@ export function readVideo(video: HTMLVideoElement, g: CanvasRenderingContext2D |
     return Array.from({ length: ROWS }, (_, row) => {
       let sum = 0;
       for (let i = row * COLS * 4; i < (row + 1) * COLS * 4; i += 4) sum += 0.2126 * linear(px[i]!) + 0.7152 * linear(px[i + 1]!) + 0.0722 * linear(px[i + 2]!);
-      const now = sum / COLS;
+      const seen = Math.min(1, Math.max(0, (box.height * (1 - (row + 0.5) / ROWS) - GONE) / (WHOLE - GONE)));
+      const now = (sum / COLS) * seen + ROOM * (1 - seen);
       return before ? before[row]! * 0.5 + now * 0.5 : now;
     });
   } catch {

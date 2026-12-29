@@ -1836,17 +1836,14 @@ body.nibify .nib-asleep {
 }
 
 /* over a playing Canvas (src/lib/overCanvas.ts): text and cards in the room's colours held light or dark by what the
-   video shows behind them, not by the room. A card is nearly solid there, so it reads whole when it lies half off the
-   video; text on the video itself has a soft shade of its own ground round it. */
+   video shows behind them, not by the room. The video's foot melts into the room under the cards, so each of
+   them has one ground from top to foot; text on the video itself has a soft shade of its own ground round it. */
 body.nibify.nib-modified .Root__right-sidebar [data-nib-over] {
   color: var(--nib-ink);
   transition:
     --nib-ink 0.4s,
     --nib-muted 0.4s,
     --nib-panel 0.4s;
-}
-body.nibify.nib-modified .Root__right-sidebar [data-nib-over]:is(.nib-np-sections > *, .nib-np-queue section):not(#nibify-none) {
-  background-color: color-mix(in srgb, var(--nib-panel) 80%, transparent) !important;
 }
 body.nibify.nib-modified .Root__right-sidebar [data-nib-over]:is(.nib-np-info, .nib-np-top, .main-nowPlayingView-headerContainerV2) {
   --nib-muted: color-mix(in srgb, var(--nib-ink) 80%, transparent) !important;
@@ -1907,8 +1904,19 @@ body.nibify.nib-modified .nib-np-last {
   pointer-events: none;
 }
 body.nibify.nib-modified [data-nib-np='widget'][data-nib-shows~='wait'] > :not(.nib-np-deck-host, .nib-np-last) {
-  opacity: 0;
+  /* (Spotify fades its cover in by an opacity of its own: without this it stood behind the turntable) */
+  opacity: 0 !important;
+  pointer-events: none !important;
   transition-duration: 0.12s;
+}
+/* (one React has just made afresh, till it's marked: a moment later) */
+body.nibify.nib-modified .main-nowPlayingView-nowPlayingWidget:not([data-nib-np]) > * {
+  opacity: 0 !important;
+}
+/* Spotify's Canvas reaches some 215 px in under the first card, which was cut in two by its foot. It melts into the room behind
+   the song's name instead, and the cards lie on the room, all in one colour. */
+body.nibify.nib-modified :is([data-nib-shows~='video'], .nib-np-last) .main-nowPlayingView-canvasVisualEnhancement {
+  mask-image: linear-gradient(var(--nib-ink) calc(100% - 345px), color-mix(in srgb, var(--nib-ink) 45%, transparent) calc(100% - 275px), transparent calc(100% - 218px));
 }
 /* (one on its way: the turntable meanwhile, never an empty place. What's under it stays where it is till it's known
    whether one comes; one that's there at once comes before the turntable is seen) */
@@ -2000,6 +2008,10 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__left, .player-c
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons button {
   position: relative;
 }
+/* (pressed with the mouse: no ring is left standing round it. src/playerMode.svelte.ts says how it was pressed) */
+body.nibify.nib-bar [data-nib-mouse] button:focus-visible {
+  outline: none !important;
+}
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons :is([data-testid='control-button-skip-back'], [data-testid='control-button-skip-forward']):not(#x) {
   color: var(--nib-ink) !important;
 }
@@ -2010,11 +2022,13 @@ body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-te
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons :is([data-testid='control-button-skip-back'], [data-testid='control-button-skip-forward'], [data-testid='control-button-repeat'])::before,
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid], [aria-checked='mixed'])::before {
   content: '';
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 18px;
-  height: 18px;
+  /* (Spotify's button moves this one of its own to the left while it has the focus: held in the middle) */
+  position: absolute !important;
+  inset: 0 !important;
+  margin: auto !important;
+  width: 18px !important;
+  height: 18px !important;
+  transform: none !important;
   opacity: 1;
   border-radius: 0;
   background: currentColor;
@@ -2063,10 +2077,12 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-
   fill: currentColor !important;
 }
 /* (switched on: shuffle, repeat, the lyrics or the queue open) */
-body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true']) {
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true']):not(#x),
+body.nibify.nib-bar .Root__now-playing-bar [data-nib-shuffle='on'] .player-controls__left > button:first-child:not([data-testid], #x) {
   color: var(--nib-brass) !important;
 }
-body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true'])::after {
+body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true'])::after,
+body.nibify.nib-bar .Root__now-playing-bar [data-nib-shuffle='on'] .player-controls__left > button:first-child:not([data-testid])::after {
   background-color: var(--nib-brass) !important;
 }
 /* the volume's line: a groove cut in the bar, lit as far as it's got, with a mixer's upright knob to hold. That is drawn

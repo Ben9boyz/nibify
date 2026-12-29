@@ -459,3 +459,14 @@ it('a record of two discs, in its order: every song by its number, none with a c
   expect([...list.querySelectorAll('.disc')].map((x) => x.textContent)).toEqual(['Disc 1', 'Disc 2']);
   expect(list.querySelector('img')).toBeNull();
 });
+
+it('in full screen’s queue a song plays on one press, and Up next has no cover when it is from the same record', async () => {
+  const s = setup({ [songs[0]!.uri]: null });
+  stop = s.stop;
+  openFullScreen();
+  expect(document.querySelector('.full .next')!.textContent).toContain('Noon');
+  expect(document.querySelector('.full .next img, .full .next .pic')).toBeNull();
+  await fireEvent.click(await screen.findByRole('button', { name: 'Queue' }));
+  await fireEvent.click(await screen.findByTitle('Play Dusk'));
+  await waitFor(() => expect(s.spotify.nowPlaying().track?.name).toBe('Dusk'));
+});

@@ -380,6 +380,29 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
     offSpeaker();
     document.querySelector<HTMLElement>('[data-nib-vol]')?.removeAttribute('data-nib-vol');
   });
+  // (shuffle on: Spotify's button says so in its label alone, in the listener's language, so nibify says it for nibify.css)
+  const shuffled = () => {
+    const buttons = document.querySelector<HTMLElement>(`:is(${BAR}) .player-controls__buttons`);
+    const is = spotify.nowPlaying().shuffle ? 'on' : 'off';
+    if (buttons && buttons.dataset.nibShuffle !== is) buttons.dataset.nibShuffle = is;
+  };
+  shuffled();
+  const offShuffled = every(timed('player: shuffle', shuffled), Math.min(everyMs, 250));
+  // (a button pressed with the mouse wears no ring, whatever Spotify does with the focus after; Tab brings rings back)
+  const byMouse = () => {
+    const bar = document.querySelector<HTMLElement>(BAR);
+    if (bar) bar.dataset.nibMouse = '';
+  };
+  const byKeys = (e: KeyboardEvent) => e.key === 'Tab' && document.querySelector<HTMLElement>('[data-nib-mouse]')?.removeAttribute('data-nib-mouse');
+  document.addEventListener('pointerdown', byMouse, { capture: true, passive: true });
+  document.addEventListener('keydown', byKeys, true);
+  parts.push(() => {
+    offShuffled();
+    document.removeEventListener('pointerdown', byMouse, { capture: true });
+    document.removeEventListener('keydown', byKeys, true);
+    document.querySelector('[data-nib-shuffle]')?.removeAttribute('data-nib-shuffle');
+    document.querySelector('[data-nib-mouse]')?.removeAttribute('data-nib-mouse');
+  });
   if (modified) parts.push(startModified(spotify, everyMs));
   return () => {
     parts.forEach((stop) => stop());

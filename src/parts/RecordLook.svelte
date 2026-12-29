@@ -115,10 +115,15 @@
     <Chips label="Vinyl sound" options={SOUNDS} value={settings.vinylSound} onpick={(v: VinylSound) => setVinylSound(v)} hint={settings.vinylSound === 'off' ? 'Crackle and hiss over the music, as from a record.' : 'As loud as Spotify is. The music itself isn’t changed.'} />
   </section>
 {/snippet}
+{#snippet theCanvas()}
+  <section>
+    <h4>Canvas video</h4>
+    <Chips label="Where it plays" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: FullCanvas) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
+  </section>
+{/snippet}
 {#snippet theTurntable()}
   <section>
     <h4>The turntable</h4>
-    <Chips label="Canvas videos" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: FullCanvas) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
     <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveOver ? 'front' as const : 'back' as const} onpick={(v) => setSleeveOver(v === 'front')} />
     <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)}>
       {#snippet before(v: Arm)}
@@ -139,7 +144,7 @@
 {/snippet}
 
 <!-- (the setup starts with the turntable itself, and leaves the finer choices to Settings) -->
-{#if brief}{@render theTurntable()}{/if}
+{#if brief}{@render theTurntable()}{:else}{@render theCanvas()}{/if}
 {@render theRecord()}
 {@render theSound()}
 {#if !brief}

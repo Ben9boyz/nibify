@@ -11,7 +11,6 @@
 -->
 <script lang="ts">
   import { afterLayout } from '../lib/afterLayout';
-  import { twice } from '../lib/twice';
   import { fade } from 'svelte/transition';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { byDisc } from '../lib/byDisc';
@@ -53,6 +52,8 @@
   const now = $derived(player.now);
   const track = $derived(now.track);
   const next = $derived(queue.now.queued[0] ?? queue.now.nextFrom[0] ?? null);
+
+  const sameRecord = $derived(!!track && !!next && (next.track.album?.uri ? next.track.album.uri === track.album.uri : !!track.coverUrl && next.track.coverUrl === track.coverUrl));
 
   // ── the record: the playing song's album, to place the song on its disc (the needle, the bar of songs) ──
   // svelte-ignore state_referenced_locally (fixed while it's open)
@@ -133,11 +134,13 @@
         : tiltFor(pointer, box, 10),
   );
 
-  // ── a Canvas behind it: the left side is the video's, and turntable, name and buttons stand in one column beside it.
+  // ── a Canvas behind it: it's in the middle, the name and the buttons on top of it and the turntable on its left; or (Settings)
+  // the left side is the video's, and turntable, name and buttons stand in one column beside it.
   // From one song with a Canvas to the next it stays so while the next one's is on its way ──
   // (one comes within 1.4 s of the song, in the owner's Reports; a song known to have none isn't waited for)
   const NONE_MS = 1700;
   const songOn = $derived(track?.uri);
+  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'beside');
   let canvasOn = $state(false);
   let column = $state(false);
   let deckcell = $state<HTMLElement>();
@@ -159,7 +162,7 @@
   }
   $effect(() => {
     if (canvasOn) return untrack(() => void toColumn(true));
-    if (settings.fullCanvas !== 'room' || !songOn) return untrack(() => void toColumn(false));
+    if (!roomy || !songOn) return untrack(() => void toColumn(false));
     const sure = setTimeout(() => void toColumn(false), untrack(() => hasCanvas(track)) === false ? 0 : NONE_MS);
     return () => clearTimeout(sure);
   });
@@ -193,6 +196,8 @@
   // ── at rest: the mouse still for a while as the music plays, the pointer goes (the controls went too: they stay now) ──
   const REST_MS = 4000;
   let still = $state(false);
+  /** gone about with Tab, till the mouse moves: what has the focus stays plain to see */
+  let tabbed = $state(false);
   let resting: ReturnType<typeof setTimeout> | undefined;
   function wake(): void {
     still = false;
@@ -205,6 +210,13 @@
   let x = $state<HTMLButtonElement>();
   /** the Look panel is open */
   let looking = $state(false);
+  const quiet = $derived(still && !tabbed && !now.paused && dragging === null && !looking);
+  /** how far the name and the bars go down as the buttons under them leave: the room those took (measured as they go) */
+  let sink = $state(0);
+  $effect(() => {
+    if (!quiet || !np) return;
+    sink = np.offsetHeight - (np.querySelector<HTMLElement>('.above')?.offsetHeight ?? 0);
+  });
   /** another record is being chosen (parts/RecordPicker) */
   let picking = $state(false);
   /** the sleeve is taken up, to look at (parts/HeldSleeve) */
@@ -261,7 +273,7 @@
     // (closed, and sinking away: the keys are Spotify's again)
     if (x?.closest('.nib-leaving')) return;
     wake();
-    if (e.key === 'Tab') tabbing = true;
+    if (e.key === 'Tab') tabbing = tabbed = true;
     if (e.defaultPrevented) return;
     // (what's typed there is typed there)
     if (e.key !== 'Escape' && (e.target as Element | null)?.closest?.('.picker')) return;
@@ -323,11 +335,12 @@
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
+    tabbed = false;
     wake();
   }} onpointerleave={() => (pointer = null)}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
   {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
-  {#if settings.fullCanvas === 'room'}<FullCanvas {track} paused={now.paused} on="room" bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -342,11 +355,11 @@
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
-  <div class="stage" class:column inert={holding}>
+  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:quiet inert={holding}>
     <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
-    <div class="np" bind:this={np} class:idle={!track}>
+    <div class="np" bind:this={np} class:idle={!track} style:--sink={sink}>
       <div class="above">
         <div class="head">
           {#if isOn(locks.lock, locks.now)}<span class="lk">{chipText(locks.lock, locks.now)}</span>{/if}
@@ -417,7 +430,8 @@
           {#if track && next}
             <!-- (the queue beside the record has it already: it fades away, its place kept) -->
             <button class="next" class:away={side !== 'words'} type="button" onclick={() => jump(next.uid)} title="Play it now">
-              <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
+              <!-- (from the record that's on: its cover is there already) -->
+              {#if !sameRecord}<Cover src={next.track.coverUrl} title={next.track.name} class="pic" />{/if}
               <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
             </button>
           {/if}
@@ -437,7 +451,7 @@
         {#each rows as { key, track: t, no, disc, now: on, past, go } (key)}
           <li class:past>
             {#if disc}<span class="disc">Disc {disc}</span>{/if}
-            <button type="button" aria-current={on ? 'true' : undefined} onclick={twice(go)} title={on && no === undefined ? undefined : `Play ${t.name}`}>
+            <button type="button" aria-current={on ? 'true' : undefined} onclick={go} title={on && no === undefined ? undefined : `Play ${t.name}`}>
               {#if no !== undefined}<span class="no">{no}</span>{:else}<Cover src={t.coverUrl} title={t.name} class="pic" />{/if}
               <span class="name">{t.name}{#if no === undefined}<small>{t.artists.map((a) => a.name).join(', ')}</small>{/if}</span><span class="len">{t.durationMs ? clock(t.durationMs) : ''}</span>
             </button>
@@ -664,6 +678,41 @@
     .column .above,
     .column .below {
       flex: none;
+    }
+  }
+  /* (a Canvas in the middle: the turntable on its left, the words on its right, and on its foot, where it's darkest, the name
+     and the buttons. The mouse still, the buttons leave, and the name and the bars go down to its foot, so the video is what's
+     seen; it all comes up again as the mouse moves, with the records at the right edge) */
+  @container (min-width: 1180.02px) {
+    .stage.middle {
+      grid-template-columns: minmax(0, 1fr) min(calc(56.25vh * 0.86), 31%) minmax(0, 1fr);
+    }
+    .middle .np {
+      align-self: end;
+    }
+    .middle .above {
+      transition: translate 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+    }
+    .middle .desk,
+    .middle .below {
+      transition:
+        opacity 0.4s ease,
+        translate 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+    }
+    .middle .head {
+      --title: calc(44 * var(--px));
+    }
+    .middle .above,
+    .middle .below {
+      flex: none;
+    }
+    .middle.quiet .above {
+      translate: 0 calc(var(--sink) * 1px);
+    }
+    .middle.quiet .desk,
+    .middle.quiet .below {
+      opacity: 0;
+      translate: 0 calc(26 * var(--px));
     }
   }
   /* (a lower window: Up next gives its room to the turntable) */
@@ -1137,13 +1186,6 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
   }
-  .tracks button {
-    cursor: default;
-  }
-  .tracks button:focus {
-    background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
-    outline: none;
-  }
   .tracks button:hover .no {
     font-size: 0;
   }
@@ -1232,9 +1274,11 @@
   @media (prefers-reduced-motion: reduce) {
     .full,
     .full .deckcell,
+    .full .np,
     :global(.nib-leaving) > .full,
     :global(.nib-leaving) > .full .deckcell {
       animation: none;
+      transition: none;
     }
   }
 </style>

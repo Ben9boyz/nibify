@@ -1,13 +1,13 @@
 <!--
-  The song's Canvas in full screen (lib/canvasMirror), as Settings → Turntable → Canvas videos says: behind the record and
-  the buttons, melting into the room on every side; or on the cover itself. It
+  The song's Canvas in full screen (lib/canvasMirror), as Settings → Turntable → Canvas video says: in the middle, the song's name
+  and the buttons on top of it, or on the left, melting into the room on every side; or on the cover itself. It
   fades in once it's there and out as the song goes; a song without one leaves everything as it was.
 -->
 <script lang="ts">
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'cover'; shows?: boolean } = $props();
+  let { track, paused, on, quiet = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
@@ -23,7 +23,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on}" class:shows aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on}" class:shows class:quiet aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -44,12 +44,13 @@
     height: 100%;
     object-fit: cover;
   }
-  /* The whole tall picture, as high as the window, behind the record and clear of the words beside it. It has no edge anywhere:
+  /* The whole tall picture, as high as the window, and clear of the words beside it. It has no edge anywhere:
      eased away to nothing on every side, it melts into the room. (Its colours aren't spilled round it: stretched from a few
      pixels, they twinkled with every picture.) */
-  .room {
+  .room,
+  .beside {
     top: 50%;
-    left: 20.4%;
+    left: 50%;
     /* (every Canvas is 9 by 16) */
     aspect-ratio: 9 / 16;
     width: min(56.25vh, 43%);
@@ -63,15 +64,25 @@
   }
   /* A vignette, as Spotify has on its own: the whole of it a little into the room, its sides and foot most, so what flashes in it
      is no brighter than a lamp behind the record. */
+  .beside {
+    left: 20.4%;
+  }
   .room::after {
+    transition: opacity 0.6s ease;
+  }
+  .room.quiet::after {
+    opacity: 0.8;
+  }
+  .room::after,
+  .beside::after {
     content: '';
     position: absolute;
     inset: 0;
     --shade: var(--nib-room);
     background:
-      linear-gradient(180deg, color-mix(in srgb, var(--shade) 34%, transparent), transparent 26%, transparent 46%, color-mix(in srgb, var(--shade) 78%, transparent) 88%),
+      linear-gradient(180deg, color-mix(in srgb, var(--shade) 34%, transparent), transparent 30%, transparent 42%, color-mix(in srgb, var(--shade) 72%, transparent) 72%, color-mix(in srgb, var(--shade) 92%, transparent) 90%),
       radial-gradient(ellipse 58% 54% at 50% 44%, transparent 22%, color-mix(in srgb, var(--shade) 46%, transparent) 62%, color-mix(in srgb, var(--shade) 88%, transparent) 100%),
-      color-mix(in srgb, var(--shade) 24%, transparent);
+      color-mix(in srgb, var(--shade) 36%, transparent);
   }
   /* fixed colour: the light along the cover's spine and edge, as on the picture under it */
   .cover {

@@ -119,3 +119,11 @@ it("an album's page is painted in its own colours over the rule that has Spotify
   style.remove();
   document.body.className = '';
 });
+
+// (Spotify's own rules came after nibify's now and then: the big cover stood behind the turntable, and repeat's icon slid off)
+it("what Spotify could put back stays nibify's: the hidden cover, the icons' places", () => {
+  const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
+  expect(css).toMatch(/nowPlayingWidget:not\(\[data-nib-np\]\) > \* \{\s*opacity: 0 !important;/);
+  expect(css).toMatch(/\[data-nib-mouse\] button:focus-visible \{\s*outline: none !important;/);
+  expect(css).toMatch(/\[data-nib-shuffle='on'\]/);
+});
