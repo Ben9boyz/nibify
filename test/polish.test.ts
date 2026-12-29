@@ -231,6 +231,14 @@ describe('the drop-down', () => {
     await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, contextUri: 'spotify:playlist:p' }));
   });
 
+  it('Shuffle is off for a record with one song, there where it was', async () => {
+    const spotify = createFakeSpotify({ albums: [{ uri: 'spotify:album:one', name: 'Single', artists: [{ name: 'Band', uri: 'spotify:artist:b' }], coverUrl: null, songs: [{ ...fakeTrack('Only', 'spotify:album:one'), n: 1, disc: 1 }] }] } as any);
+    render(AlbumDrop, { spotify, uri: 'spotify:album:one', name: 'Single', cover: null, onclose: () => {} } as any);
+    await screen.findByText('Only');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Play album/ }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Shuffle' }).disabled).toBe(true);
+  });
+
   it('pressing the album art goes to the playing song, drawn yet or not', async () => {
     await open(55);
     await fireEvent.click(screen.getByRole('button', { name: 'Go to the song playing' }));
