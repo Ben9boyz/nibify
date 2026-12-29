@@ -207,18 +207,8 @@
       animation-timing-function: steps(54);
     }
   }
-  /* (no graphics card in use, lib/lite: 60 a second couldn't be held in a large full screen, and an even 30 is 15% less work there) */
+  /* (no graphics card in use, lib/drawnSlowly: 60 a second couldn't be held in a large full screen, and an even 30 is 15% less work there) */
   :global(body.nib-drawn-slowly) .on .turn {
-    animation-timing-function: steps(54);
-  }
-  /* Lite mode: the turning is all that has the window drawn 60 times a second while music plays (half a processor core
-     with no graphics card, 2% without it), so the records stand still. Full screen is there to be looked at: it turns, in
-     30 steps a second */
-  :global(body.nib-lite) .on .turn {
-    animation-play-state: paused;
-  }
-  :global(body.nib-lite #nibify-full) .on .turn {
-    animation-play-state: running;
     animation-timing-function: steps(54);
   }
   /* (nibify-old kept this one in app.css; Svelte scopes keyframes, so it lives with the record now) */

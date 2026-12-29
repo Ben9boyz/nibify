@@ -52,7 +52,7 @@
 </script>
 
 <section>
-  <h4>Colours</h4>
+  <h4>The room’s colours</h4>
   <div class="cards" role="radiogroup" aria-label="Look" bind:this={cards} style="--nib-spotify-green: {SPOTIFY_GREEN}; --nib-spotify-dark: {SPOTIFY_BLACK}">
     {#each LOOK_CARDS as [l, name, said] (l)}
       <button type="button" role="radio" class="card {l}" aria-checked={settings.look === l} tabindex={settings.look === l ? 0 : -1} onclick={() => setLook(l)} {onkeydown}>
@@ -102,7 +102,7 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
     text-align: left;
-    font: 13px 'Manrope', sans-serif;
+    font: 16px 'Manrope', sans-serif;
     cursor: pointer;
   }
   .card:hover {
@@ -114,17 +114,17 @@
   }
   .name {
     font-weight: 700;
-    font-size: 14px;
+    font-size: 16px;
   }
   .card small {
-    color: var(--nib-muted);
-    font-size: 12.5px;
-    line-height: 1.3;
+    color: var(--set-said, var(--nib-muted));
+    font-size: 14px;
+    line-height: 1.4;
   }
   /* a small picture of each look: the album's colours and blur, Spotify's own, a colour wheel */
   .swatch {
     width: 100%;
-    height: 64px;
+    height: 92px;
     border-radius: 8px;
     margin-bottom: 4px;
     box-shadow: inset 0 0 0 1px var(--nib-line);

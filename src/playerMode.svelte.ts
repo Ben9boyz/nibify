@@ -1,4 +1,4 @@
-// Where the player is (Tune the room → Player), kept as the setting says:
+// Where the player is (Settings → Player), kept as the setting says:
 //  - the Nibify sidebar (as before): Spotify's bottom bar hidden, the sidebar over Spotify's right panel (panel.ts)
 //  - original Spotify: the bar shows (body.nib-bar), nibify's record turns in place of its album art, the 2D/3D
 //    switch and ⚙ sit in the top bar, and the right panel is Spotify's own
@@ -165,7 +165,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   const column = () => document.querySelector<HTMLElement>(`${NOW_PLAYING} .nib-np-column`);
   /** the Canvas there's a picture of, already */
   let taken = '';
-  const calm = () => document.documentElement.classList.contains('nib-lite') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const calm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const take = () => {
     const widget = document.querySelector(WIDGET);
     if (lostAt || !shown?.el.isConnected || !widget || document.hidden) return;

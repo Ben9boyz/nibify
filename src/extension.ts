@@ -34,10 +34,10 @@ import { letFriendsShow, panelReport } from './spotify/panel';
 import { toast } from './lib/pagereport';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
-import { settings, setView } from './lib/settings.svelte';
+import { settings } from './lib/settings.svelte';
 import Sidebar from './parts/Sidebar.svelte';
 import { startPlayerMode } from './playerMode.svelte';
-import { startLite } from './lib/lite.svelte';
+import { startDrawnSlowly } from './lib/drawnSlowly';
 import { startLibrary } from './library.svelte';
 import { startSettingsButton } from './settingsButton';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
@@ -61,8 +61,8 @@ function part(name: string, start: () => void): void {
 
 whenReady(() => {
   const spotify = createSpicetifyAdapter();
-  // Home opens the view last used, 2D or 3D (#5)
-  ownHome(spotify, () => settings.view, setView);
+  // Home opens the 2D view
+  ownHome(spotify);
 
   // The sidebar, in Spotify's right panel, the same in 2D and 3D. The theme hides the bottom bar and the library.
   // nibify's type (Fraunces, Manrope), bundled in as data URLs.
@@ -86,8 +86,8 @@ whenReady(() => {
   part('undo', () => startUndo(spotify));
   part('dropped on the player', () => startQueueDrop(spotify));
   part('playlists put back', () => startPlaces((uris) => spotify.rememberPlaces(uris)));
-  // Lite mode, for slow computers (#16): no blur outside full screen
-  part('Lite mode', () => startLite());
+  // the records in fewer steps where no graphics card draws them
+  part('Records drawn slowly', () => startDrawnSlowly());
   // Spotify's library on the left, iTunes-style, when Settings says so (#15)
   part('library', () => startLibrary(spotify));
   // the 2D view's album cards: tilted, the playing one marked (#8); looked at again as the song changes
@@ -120,14 +120,14 @@ whenReady(() => {
   part('drop-downs', () => startMenus());
   // and what drops down under the search, on a solid sheet
   part('search drop-down', () => startSearchDrop());
-  // how many covers to a row, and where their names go (Tune the room → 2D covers)
+  // how many covers to a row, and where their names go (Settings → 2D covers)
   part('2D covers', () => startGridLook());
   // the long grids load on as you scroll, no Show more to press
   part('2D more', () => startAutoMore());
   const host = document.createElement('div');
   host.id = 'nibify-sidebar';
   mount(Sidebar, { target: host, props: { spotify } });
-  // the sidebar over Spotify's right panel, or Spotify's bottom bar with the record in it (Tune the room → Player)
+  // the sidebar over Spotify's right panel, or Spotify's bottom bar with the record in it (Settings → Player)
   startPlayerMode(spotify, { sidebar: host, openPanel: () => spotify.showNowPlayingPanel() });
   // nibify's full-screen turntable, with the words (#10): from the sidebar's record, ⤢ and lyrics, and Spotify's own
   // full-screen buttons
@@ -135,7 +135,7 @@ whenReady(() => {
   part('locks', () => startLocks(spotify));
   part('sleep timer', () => startSleep(spotify));
   part('where you left off', () => startLeftOff(spotify));
-  // locking an album opens the full-screen turntable, unless Tune the room says it stays
+  // locking an album opens the full-screen turntable, unless Settings says it stays
   whenLocked(() => settings.lockFullScreen && openFullScreen());
   part('start question', () => startSheet());
   // Spotify's Friend Activity shows in the right panel when its button is pressed: the sidebar steps aside

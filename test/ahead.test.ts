@@ -1,7 +1,6 @@
 // The next song's cover, read before it plays (src/lib/ahead.ts).
 import { startAhead } from '../src/lib/ahead';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
-import { setLite } from '../src/lib/settings.svelte';
 
 const song = (n: number, cover: string) => ({ ...fakeTrack(`Song ${n}`), coverUrl: cover });
 const songs = [song(1, 'cover:a'), song(2, 'cover:a'), song(3, 'cover:b'), song(4, 'cover:c')];
@@ -15,7 +14,6 @@ describe('the next cover', () => {
   });
   afterEach(() => {
     stop();
-    setLite(false);
     vi.useRealTimers();
   });
   const begin = (at: number) => {
@@ -43,12 +41,5 @@ describe('the next cover', () => {
     spotify.next();
     await vi.advanceTimersByTimeAsync(1000);
     expect(read).toHaveBeenCalledExactlyOnceWith('cover:c');
-  });
-
-  it('is read in Lite mode too: a slow computer is what it helps most', async () => {
-    setLite(true);
-    begin(1);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(read).toHaveBeenCalledWith('cover:b');
   });
 });

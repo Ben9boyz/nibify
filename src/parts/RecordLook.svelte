@@ -3,17 +3,8 @@
   pressing and label (#11), the turntable's tonearm and its body. Kept on this computer (lib/settings.svelte.ts); every
   record and turntable changes as you pick.
 -->
-<script lang="ts">
-  import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
-  import Chips from './Chips.svelte';
-  import RandomFrom from './RandomFrom.svelte';
-  import ThisRecord from './ThisRecord.svelte';
-  import Vinyl from './Vinyl.svelte';
-
-  /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
-  let { cover = null }: { cover?: string | null } = $props();
-
-  const PRESSINGS = [
+<script lang="ts" module>
+  export const PRESSINGS = [
     ['glass', 'Stained glass'],
     ['clear', 'Tinted clear'],
     ['solid', 'Solid'],
@@ -26,6 +17,19 @@
     ['glow', 'Glow'],
     ['ink', 'Ink'],
   ] as const;
+</script>
+
+<script lang="ts">
+  import { setArm, setDeck, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, settings, type Arm, type Deck, type LabelStyle, type Press, type RecordGlow, type TiltMode } from '../lib/settings.svelte';
+  import Chips from './Chips.svelte';
+  import More from './More.svelte';
+  import RandomFrom from './RandomFrom.svelte';
+  import ThisRecord from './ThisRecord.svelte';
+  import Vinyl from './Vinyl.svelte';
+
+  /** the playing record's cover, which colours the small records (none playing: the blank record's colours) */
+  let { cover = null, previewed = false }: { cover?: string | null; /** the turntable is shown above, with the record's own pressing (TurntablePreview) */ previewed?: boolean } = $props();
+
   const WITH_RANDOM = [...PRESSINGS, ['random', 'Shuffle']] as const;
   const LABEL_STYLES = [
     ['ring', 'Name round it'],
@@ -73,26 +77,31 @@
     {/snippet}
   </Chips>
   {#if settings.press === 'random'}
-    {#if cover}<ThisRecord {cover} options={PRESSINGS} {disc} />{/if}
+    {#if cover && !previewed}<ThisRecord {cover} options={PRESSINGS} {disc} />{/if}
     <RandomFrom options={PRESSINGS} {disc} />
   {/if}
-  <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} hint={settings.recordGlow === 'off' ? 'No light round the record.' : 'A thin light round the record in its own colours, breathing slowly while it plays.'} />
-  <Chips label="Singles" options={SINGLES} value={settings.singles45 ? '45' as const : 'lp' as const} onpick={(v) => setSingles45(v === '45')} hint={settings.singles45 ? 'On the turntable, a record of up to three songs is a small 45 in its own small sleeve.' : 'Every record on the turntable is an LP.'} />
-  <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
-  <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveOver ? 'front' as const : 'back' as const} onpick={(v) => setSleeveOver(v === 'front')} />
+  <Chips label="Glow" options={GLOWS} value={settings.recordGlow} onpick={(v: RecordGlow) => setRecordGlow(v)} />
 </section>
 
 <section>
   <h4>The turntable</h4>
+  <Chips label="Sleeve" options={SLEEVE_POSITIONS} value={settings.sleeveOver ? 'front' as const : 'back' as const} onpick={(v) => setSleeveOver(v === 'front')} />
   <Chips label="Tonearm" options={ARMS} value={settings.arm} onpick={(v: Arm) => setArm(v)} />
-  <Chips label="Turntable" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)} hint={settings.deck === 'none' ? 'The record and the arm alone, floating.' : 'A plinth under the platter.'} />
-  <Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
+  <Chips label="Base" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)} />
+</section>
+
+<section class="bare">
+  <More label="More">
+    <Chips label="Label" options={LABEL_STYLES} value={settings.labelStyle} onpick={(v: LabelStyle) => setLabelStyle(v)} />
+    <Chips label="Singles" options={SINGLES} value={settings.singles45 ? '45' as const : 'lp' as const} onpick={(v) => setSingles45(v === '45')} hint="A record of up to three songs." />
+    <Chips label="Tilt" options={TILT_MODES} value={settings.tiltMode} onpick={(v: TiltMode) => setTiltMode(v)} />
+  </More>
 </section>
 
 <style>
   .disc {
     display: block;
-    width: 52px;
+    width: 58px;
     flex: none;
   }
   .dice {

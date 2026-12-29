@@ -50,7 +50,7 @@ describe('the record pressing', () => {
   it('is chosen in Tune the room, each pressing shown as a small record, and remembered', async () => {
     render(SettingsButton, { spotify: playing() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Turntable' }));
     const pressing = within(screen.getByRole('radiogroup', { name: 'Pressing' }));
     const names = ['Stained glass', 'Tinted clear', 'Solid', 'Marbled', 'Black', 'Translucent', 'Splatter', 'Halo', 'Swirl', 'Glow', 'Ink', 'Shuffle'];
     expect(pressing.getAllByRole('radio').map((b) => b.textContent?.trim())).toEqual(names);
@@ -59,6 +59,7 @@ describe('the record pressing', () => {
     expect(pressing.getByRole('radio', { name: 'Stained glass' }).getAttribute('aria-checked')).toBe('true');
 
     await fireEvent.click(pressing.getByRole('radio', { name: 'Marbled' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'More' }));
     await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Label' })).getByRole('radio', { name: 'Artwork' }));
     expect(pressing.getByRole('radio', { name: 'Marbled' }).getAttribute('aria-checked')).toBe('true');
     expect(saved()).toMatchObject({ press: 'marble', labelStyle: 'art' });
@@ -109,10 +110,11 @@ describe('the record pressing', () => {
   it('Shuffle gives each album a pressing of its own, from the ticked ones, the last of which stays', async () => {
     render(SettingsButton, { spotify: playing() });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Turntable' }));
     expect(screen.queryByRole('group', { name: 'Shuffle picks from' })).toBeNull();
     await fireEvent.click(screen.getByRole('radio', { name: 'Shuffle' }));
     const from = within(screen.getByRole('group', { name: 'Shuffle picks from' }));
+    await fireEvent.click(from.getByRole('button', { name: 'Choose…' }));
     expect(from.getAllByRole('checkbox', { checked: true })).toHaveLength(PRESSES.length);
     for (const box of from.getAllByRole('checkbox').slice(1)) await fireEvent.click(box);
     await fireEvent.click(from.getByRole('checkbox', { name: 'Stained glass' }));
@@ -140,7 +142,7 @@ describe('the record pressing', () => {
     const drew = bar.getAttribute('data-press');
     render(SettingsButton, { spotify });
     await fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    await fireEvent.click(screen.getByRole('tab', { name: 'Record' }));
+    await fireEvent.click(screen.getByRole('tab', { name: 'Turntable' }));
     const one = within(screen.getByRole('group', { name: 'The record playing now' }));
     await fireEvent.click(one.getByRole('button', { name: 'Another pressing' }));
     const other = drew === 'swirl' ? 'halo' : 'swirl';

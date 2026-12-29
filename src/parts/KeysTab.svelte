@@ -1,9 +1,25 @@
 <!--
-  Settings → Shortcuts: what can be dragged where, and what the keyboard does in nibify, by place. Only to read; the
+  Settings → Help: a report to send when something's wrong, then what can be dragged where, and what the keyboard does in nibify, by place. The
+  reports are devreport.ts's and lag.ts's own buttons, pressed from here once the panel is gone. The
   keys themselves are in twod/arrows.ts, twod/drop.ts, lib/undo.ts, parts/AlbumDrop.svelte and parts/FullScreen.svelte,
   the dragging in lib/queueDrop.ts and the 2D view.
 -->
 <script lang="ts">
+  import More from './More.svelte';
+
+  let { onclose }: { onclose: () => void } = $props();
+
+  /** the panel's way out, over by then: the report is of the window without it */
+  const GONE_MS = 250;
+  function press(id: string, shiftKey = false): void {
+    onclose();
+    setTimeout(() => document.getElementById(id)?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey })), GONE_MS);
+  }
+  // (Shift on the second: it compares, with each costly part of the window taken away in turn, which takes minutes)
+  const REPORTS: [string, string, string, (e: MouseEvent) => void][] = [
+    ['Something looks wrong', 'Copies how the window is now. Paste it to Claude.', 'Copy a report', () => press('nibify-dev-report')],
+    ['Something is slow', 'Records 30 seconds as you use it, then copies what it found.', 'Record 30 s', (e) => press('nibify-lag-report', e.shiftKey)],
+  ];
   const mac = /mac/i.test(navigator.platform);
   const FIND = mac ? ['⌘', 'F'] : ['Ctrl', 'F'];
   const UNDO = mac ? ['⌘', 'Z'] : ['Ctrl', 'Z'];
@@ -18,7 +34,7 @@
   const PLACES: [string, [string[], string][]][] = [
     ['Anywhere', [[UNDO, 'Undo, while nibify offers it; again for the one before']]],
     [
-      'The 2D view',
+      'Home',
       [
         [FIND, 'Search your playlists and albums'],
         [['←', '→', '↑', '↓'], 'From cover to cover'],
@@ -63,31 +79,77 @@
 </script>
 
 <section>
-  <h4>Dragging</h4>
-  <dl>
-    {#each DRAGS as [what, does] (what)}
-      <div>
-        <dt>{what}</dt>
-        <dd class="does">{does}</dd>
-      </div>
-    {/each}
-  </dl>
+  <h4>If something’s wrong</h4>
+  {#each REPORTS as [what, does, name, go] (what)}
+    <div class="report">
+      <span class="what">{what}<small>{does}</small></span>
+      <button type="button" onclick={go}>{name}</button>
+    </div>
+  {/each}
 </section>
-{#each PLACES as [place, keys] (place)}
-  <section>
-    <h4>{place}</h4>
+
+<section>
+  <h4>Shortcuts</h4>
+  <More label="Dragging">
     <dl>
-      {#each keys as [press, does] (does)}
+      {#each DRAGS as [what, does] (what)}
         <div>
-          <dt>{does}</dt>
-          <dd>{#each press as k (k)}<kbd>{k}</kbd>{/each}</dd>
+          <dt>{what}</dt>
+          <dd class="does">{does}</dd>
         </div>
       {/each}
     </dl>
-  </section>
-{/each}
+  </More>
+  {#each PLACES as [place, keys] (place)}
+    <More label={place}>
+      <dl>
+        {#each keys as [press, does] (does)}
+          <div>
+            <dt>{does}</dt>
+            <dd>{#each press as k (k)}<kbd>{k}</kbd>{/each}</dd>
+          </div>
+        {/each}
+      </dl>
+    </More>
+  {/each}
+</section>
 
 <style>
+  .report {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+  }
+  .what {
+    display: grid;
+    gap: 3px;
+    font-weight: 600;
+  }
+  .what small {
+    color: var(--set-said, var(--nib-muted));
+    font-size: 0.89em;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+  .report button {
+    flex: none;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--nib-glass2);
+    color: var(--nib-ink);
+    font: 600 0.9em 'Manrope', sans-serif;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .report button:hover {
+    background: color-mix(in srgb, var(--nib-ink) 20%, transparent);
+  }
+  .report button:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
+  }
   dl {
     margin: 0;
     display: grid;
@@ -100,7 +162,7 @@
     gap: 20px;
   }
   dt {
-    font: 500 14px/1.4 'Manrope', sans-serif;
+    font: 500 16px/1.4 'Manrope', sans-serif;
     color: var(--nib-ink);
   }
   dd {
@@ -111,8 +173,8 @@
   }
   .does {
     flex: 0 1 auto;
-    font: 500 13px/1.4 'Manrope', sans-serif;
-    color: var(--nib-muted);
+    font: 500 14.5px/1.4 'Manrope', sans-serif;
+    color: var(--set-said, var(--nib-muted));
     text-align: right;
   }
   kbd {
@@ -124,7 +186,7 @@
     border-radius: 7px;
     background: var(--nib-glass);
     color: var(--nib-ink);
-    font: 600 12.5px/1.2 'Manrope', sans-serif;
+    font: 600 14px/1.2 'Manrope', sans-serif;
     text-align: center;
   }
 </style>

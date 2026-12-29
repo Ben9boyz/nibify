@@ -1,10 +1,10 @@
 <!--
-  Settings, the one ⚙'s panel. A side is a place on screen (Room, Player, Record, Library, 2D, 3D), and the keys, down the panel's left;
-  on its right that place's settings, in cards named after what they change (the owner's ask: more room, and things moved
-  to where they belong; #21's Look, Behaviour, Layout on every side before). In a narrow window the sides go along the
-  top. 2D and 3D hold those views' own settings, kept where they always were and applied live (lib/views.ts). Lite mode
-  touches every place, so it sits under the sides, on each. It opens on the side of the view you are in, else Room.
-  "Everything else" opens that view's own panel, whose button is hidden now.
+  Settings, the one ⚙'s panel. Down its left the places (Home, Turntable, Colours, Player, Help; the 3D shelf first of all, but
+  only while you're at it); on its right that place's settings, in cards named after what they change: a name to the left,
+  the choice to the right, large enough to read across a table. Only what's likely to be changed is in sight, the rest
+  behind More (the owner's asks). The turntable has a live preview at its top, unless full screen, which has the turntable
+  itself, is open. Home's and the shelf's own settings are kept where they always were and applied live (lib/views.ts);
+  the last row opens that view's own panel, whose button is hidden now.
 -->
 <script lang="ts">
   import { drawnSlowly } from '../lib/drawnBy';
@@ -29,27 +29,32 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { PER_ROW, setAlbumOpens, setLabels, setLite, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import KeysTab from './KeysTab.svelte';
+  import More from './More.svelte';
   import LibraryTab from './LibraryTab.svelte';
   import PlayerTab from './PlayerTab.svelte';
   import RecordLook from './RecordLook.svelte';
   import RoomTab from './RoomTab.svelte';
+  import TurntablePreview from './TurntablePreview.svelte';
   import Switch from './Switch.svelte';
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
-  type Side = 'room' | 'player' | 'record' | 'library' | '2d' | '3d' | 'keys';
+  type Side = 'room' | 'record' | 'player' | '2d' | '3d' | 'keys';
+  // where you are as it opens (the panel is new each time)
+  const here = untrack(() => spotify.location());
+  const onShelf = here.startsWith('/cd-shelf');
   const SIDES: [Side, string, IconName][] = [
-    ['room', 'Room', 'paint'],
+    // (the shelf's own only while you're at it: anywhere else there's nothing to see them change)
+    ...(onShelf ? [['3d', '3D shelf', 'cdplayer'] as [Side, string, IconName]] : []),
+    ['2d', 'Home', 'house'],
+    ['record', 'Turntable', 'turntable'],
+    ['room', 'Colours', 'paint'],
     ['player', 'Player', 'play'],
-    ['record', 'Record', 'turntable'],
-    ['library', 'Library', 'crate'],
-    ['2d', '2D', 'house'],
-    ['3d', '3D', 'cdplayer'],
-    ['keys', 'Shortcuts', 'keyboard'],
+    ['keys', 'Help', 'keyboard'],
   ];
   const NAMES = [
     ['under', 'Under the cover'],
@@ -61,35 +66,26 @@
     ['sleeve', 'Nibify’s sleeve'],
   ] as const;
   const OPENS_SAID: Record<AlbumOpens, string> = {
-    drop: 'Its songs open under its row, iTunes style.',
-    pull: 'Spotify’s own page for it fills the view, as any Spotify page. Back goes home.',
-    sleeve: 'The record comes out, turns over to its songs and fills the view, and goes back when you close it.',
+    drop: 'Its songs open under its row.',
+    pull: 'Spotify’s own page fills the view.',
+    sleeve: 'The cover turns over to its songs and fills the view.',
   };
-  // the side opened on, and the views' settings as they were when it opened (the panel is new each time)
-  const here = untrack(() => spotify.location());
   // (asked when the panel has opened: the first time takes a moment)
   let slowly = $state(false);
   $effect(() => {
     const t = setTimeout(() => (slowly = drawnSlowly()), 400);
     return () => clearTimeout(t);
   });
-  let side = $state<Side>(here.startsWith('/cd-shelf') ? '3d' : here.startsWith('/accueil') ? '2d' : 'room');
+  let side = $state<Side>(SIDES[0]![0]);
 
   let twoD = $state<TwoD>(untrack(() => read2D(spotify)));
   let threeD = $state<ThreeD>(read3D());
   const flip2D = (key: string) => (twoD = set2D(spotify, { [key]: !twoD[key] }));
   const pick3D = (key: string, value: unknown) => (threeD = set3D({ [key]: value }));
   let quality = $state<Quality>(readQuality());
-  const SAID: Record<Side, string> = {
-    room: 'The colours all round Spotify.',
-    player: 'Where the music is steered from, and how you listen.',
-    record: 'The record and the turntable, wherever they turn.',
-    library: 'Your playlists, beside the 2D and 3D views.',
-    '2d': 'The covers, and what a click on one does.',
-    '3d': 'The shelf, its room and its light.',
-    keys: 'What you can drag, and what the keys do.',
-  };
 
+  /** full screen is open: the turntable is there to be seen already */
+  const full = document.body.classList.contains('nib-full');
   let box = $state<HTMLElement>();
   /** the cover of the record playing, which the small records take their colours from */
   let on = $state(untrack(() => spotify.nowPlaying().track?.coverUrl ?? null));
@@ -129,10 +125,10 @@
 
 <div class="settings" role="dialog" aria-label="Settings" id="nibify-settings-panel" bind:this={box}>
   <div class="head">
-    <h3>Tune the room</h3>
-    <button class="ib" type="button" onclick={onclose} aria-label="Close"><Icon name="x" size={18} /></button>
+    <h3>Settings</h3>
+    <button class="ib" type="button" onclick={onclose} aria-label="Close"><Icon name="x" size={20} /></button>
   </div>
-  <div class="sides" role="tablist" aria-label="Sides" style="--at: {SIDES.findIndex(([s]) => s === side)}; --of: {SIDES.length}">
+  <div class="sides" role="tablist" aria-label="Places" style="--at: {SIDES.findIndex(([s]) => s === side)}; --of: {SIDES.length}">
     {#each SIDES as [s, name, icon] (s)}
       <button
         type="button"
@@ -142,16 +138,13 @@
         aria-selected={side === s}
         tabindex={side === s ? 0 : -1}
         onclick={() => (side = s)}
-        onkeydown={onTabKey}><Icon name={icon} size={18} />{name}</button
+        onkeydown={onTabKey}><Icon name={icon} size={20} />{name}</button
       >
     {/each}
     <span class="needle" aria-hidden="true"></span>
   </div>
 
-  <div class="lite">
-    <Switch label="Lite mode" hint="For a slow computer: no blur, still records, straight covers, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
-    {#if slowly}<p class="slowly">Your graphics card isn’t in use. Turn on hardware acceleration in Spotify’s own settings, and start Spotify again.</p>{/if}
-  </div>
+  {#if slowly}<p class="slowly">Your graphics card isn’t in use. Turn on hardware acceleration in Spotify’s own settings, and start Spotify again.</p>{/if}
 
 {#snippet perRow(label: string, of: 'playlists' | 'albums', n: number)}
   <div class="field">
@@ -180,17 +173,15 @@
   <div class="body" role="tabpanel" id="nib-sidepanel" aria-labelledby="nib-side-{side}">
     {#key side}
       <div class="groove">
-        <p class="place">{SAID[side]}</p>
         {#if side === 'room'}
           <RoomTab />
         {:else if side === 'player'}
           <PlayerTab />
         {:else if side === 'record'}
-          <RecordLook cover={on} />
-        {:else if side === 'library'}
-          <LibraryTab />
+          {#if !full}<TurntablePreview {spotify} />{/if}
+          <RecordLook cover={on} previewed={!full} />
         {:else if side === 'keys'}
-          <KeysTab />
+          <KeysTab {onclose} />
         {:else if side === '2d'}
           <section>
             <h4>Covers</h4>
@@ -200,22 +191,24 @@
               <button type="button" class="tie" aria-pressed={settings.rowsLinked} aria-label="Keep playlists and albums the same" title={settings.rowsLinked ? 'Kept the same. Press to set each on its own.' : 'Keep playlists and albums the same'} onclick={() => setRowsLinked(!settings.rowsLinked)}><Icon name="link" size={15} /></button>
             </div>
             <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
+            {@render compact('showPlays')}
           </section>
           <section>
-            <h4>Albums and playlists</h4>
+            <h4>Opening an album</h4>
             <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={OPENS_SAID[settings.albumOpens]} />
             {#if settings.albumOpens !== 'pull'}
-              <Switch label="Record peeking out" hint="An open album or playlist shows its record a little way out of the cover, turning while it plays." on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
+              <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
             {/if}
-            {@render compact('splitPlaylists')}
-            {@render compact('seasons')}
           </section>
-          <section>
-            <h4>Your plays</h4>
-            {@render compact('showPlays')}
-            {@render compact('recordPlays')}
+          <LibraryTab />
+          <section class="bare">
+            <More label="More">
+              {@render compact('splitPlaylists')}
+              {@render compact('seasons')}
+              {@render compact('recordPlays')}
+              <button type="button" class="more" onclick={everythingElse}><span>Import your plays, language…</span><Icon name="forward" size={16} /></button>
+            </More>
           </section>
-          <button type="button" class="more" onclick={everythingElse}><span>Everything else in the 2D view<small>stats import, language…</small></span><Icon name="forward" size={16} /></button>
         {:else}
           {#each THREED_SECTIONS as [title, items] (title)}
               <section>
@@ -241,7 +234,9 @@
                 {/each}
               </section>
           {/each}
-          <button type="button" class="more" onclick={everythingElse}><span>Everything else on the shelf<small>language, diagnostics…</small></span><Icon name="forward" size={16} /></button>
+          <section class="bare">
+            <button type="button" class="more" onclick={everythingElse}><span>Language, diagnostics…</span><Icon name="forward" size={16} /></button>
+          </section>
         {/if}
       </div>
     {/key}
@@ -249,30 +244,32 @@
 </div>
 
 <style>
-  /* the back of a sleeve: the room's panel colour, the places along its top */
+  /* the back of a sleeve: the room's panel colour */
   .settings {
     display: grid;
-    grid-template: 'head head' auto 'sides body' minmax(0, 1fr) 'lite body' auto / 248px minmax(0, 1fr);
+    grid-template: 'head head' auto 'sides body' minmax(0, 1fr) 'slowly body' auto / 244px minmax(0, 1fr);
     height: 100%;
     background: var(--nib-panel);
     color: var(--nib-ink);
-    font: 14px 'Manrope', sans-serif;
+    font: 16px/1.4 'Manrope', sans-serif;
+    /* (what a setting does: smaller than its name, and as easy to read) */
+    --set-said: color-mix(in srgb, var(--nib-ink) 80%, transparent);
   }
   .head {
     grid-area: head;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 22px 24px 16px;
+    padding: 24px 28px 18px;
   }
   .head h3 {
     margin: 0;
-    font: italic 500 28px/1.05 'Fraunces', serif;
+    font: 500 30px/1.05 'Fraunces', serif;
     letter-spacing: -0.01em;
   }
   .ib {
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     border: 0;
     padding: 0;
@@ -289,7 +286,7 @@
   /* the places, one under the other */
   .sides {
     --at: 0;
-    --h: 48px;
+    --h: 52px;
     grid-area: sides;
     position: relative;
     display: flex;
@@ -309,8 +306,8 @@
     border: 0;
     border-radius: 12px;
     background: none;
-    color: var(--nib-muted);
-    font: 600 15px/1.2 'Manrope', sans-serif;
+    color: var(--set-said);
+    font: 600 16px/1.2 'Manrope', sans-serif;
     text-align: left;
     cursor: pointer;
     transition: color 0.2s;
@@ -339,46 +336,24 @@
     transition: transform 0.3s cubic-bezier(0.3, 1.2, 0.5, 1);
   }
 
-  /* Lite mode, under the sides on every one */
-  .lite {
-    grid-area: lite;
+  .slowly {
+    grid-area: slowly;
     margin: 12px 16px 20px;
     padding: 14px 16px;
     border-radius: 14px;
     background: var(--nib-glass);
-  }
-  .slowly {
-    margin: 12px 0 0;
-    padding-top: 12px;
-    border-top: 1px solid var(--nib-line);
-    color: var(--nib-ink);
-    font-size: 13px;
-    line-height: 1.4;
-  }
-  /* (a low window: in place of what Lite mode does, or it lay over the last sides) */
-  @media (max-height: 760px) {
-    .lite:has(.slowly) :global(small) {
-      display: none;
-    }
-    .slowly {
-      margin-top: 8px;
-      padding-top: 8px;
-    }
+    font-size: 14px;
+    line-height: 1.45;
   }
 
   .body {
     grid-area: body;
     min-height: 0;
     overflow: auto;
-    padding: 0 28px 32px 12px;
+    padding: 0 28px 36px 12px;
+    container: setting / inline-size;
     scrollbar-width: thin;
     scrollbar-color: var(--nib-glass2) transparent;
-  }
-  .place {
-    margin: 0 0 -4px;
-    padding: 14px 0 0 2px;
-    color: var(--nib-muted);
-    font: italic 400 17px/1.3 'Fraunces', serif;
   }
   .groove {
     display: flex;
@@ -394,10 +369,13 @@
   .groove :global(section) {
     display: flex;
     flex-direction: column;
-    padding-top: 24px;
+    padding-top: 30px;
+  }
+  .groove :global(section:first-child) {
+    padding-top: 2px;
   }
   .groove :global(section > :not(h4)) {
-    padding: 16px 18px;
+    padding: 18px 22px;
     border: 0 solid var(--nib-line);
     border-width: 0 1px 1px;
     background: color-mix(in srgb, var(--nib-ink) 3%, transparent);
@@ -412,10 +390,22 @@
   .groove :global(section > :nth-child(2):last-child) {
     border-radius: 14px;
   }
+  /* (a card with no heading over it) */
+  .groove :global(.bare > :first-child) {
+    border-top-width: 1px;
+    border-radius: 14px 14px 0 0;
+  }
+  .groove :global(.bare > :nth-child(2)) {
+    border-top-width: 0;
+    border-radius: 0;
+  }
+  .groove :global(.bare > :only-child) {
+    border-radius: 14px;
+  }
   .groove :global(h4) {
-    margin: 0 0 10px 2px;
+    margin: 0 0 12px 2px;
     color: var(--nib-ink);
-    font: 500 20px/1.2 'Fraunces', serif;
+    font: 500 23px/1.2 'Fraunces', serif;
   }
   .field,
   .wallpick {
@@ -433,8 +423,8 @@
     font-weight: 600;
   }
   .val {
-    color: var(--nib-muted);
-    font-size: 12.5px;
+    color: var(--set-said);
+    font-size: 14.5px;
     font-variant-numeric: tabular-nums;
   }
   /* the two counts, and between them the link that keeps them the same: a line joins it to both while it does */
@@ -449,7 +439,7 @@
   .rows::after {
     content: '';
     position: absolute;
-    top: 62px;
+    top: 68px;
     right: 34px;
     bottom: 32px;
     width: 14px;
@@ -540,7 +530,7 @@
     color: var(--nib-ink);
     padding: 7px 12px;
     border-radius: 999px;
-    font: 600 13px 'Manrope', sans-serif;
+    font: 600 14.5px 'Manrope', sans-serif;
     cursor: pointer;
   }
   .auto:hover {
@@ -557,8 +547,8 @@
     gap: 8px;
   }
   .wall {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     border: 2px solid var(--nib-line);
     background: var(--c);
@@ -579,24 +569,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 18px;
-    padding: 12px 14px;
-    border: 1px solid var(--nib-line);
-    border-radius: 14px;
+    width: 100%;
     background: none;
     color: var(--nib-ink);
-    font: 600 14px/1.35 'Manrope', sans-serif;
+    font: 600 16px/1.4 'Manrope', sans-serif;
     text-align: left;
     cursor: pointer;
   }
-  .more small {
-    display: block;
-    color: var(--nib-muted);
-    font-size: 12.5px;
-    font-weight: 500;
-  }
   .more:hover {
-    background: var(--nib-glass);
+    color: var(--nib-brass);
   }
   .more:focus-visible,
   .auto:focus-visible,
@@ -609,7 +590,7 @@
   /* a narrow window: the places along the top, a picture over each name */
   @media (max-width: 700px) {
     .settings {
-      grid-template: 'head' auto 'sides' auto 'lite' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);
+      grid-template: 'head' auto 'sides' auto 'slowly' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);
     }
     .head {
       padding: 16px 18px 10px;
@@ -628,7 +609,7 @@
       gap: 5px;
       height: 56px;
       padding: 0;
-      font-size: 12px;
+      font-size: 12.5px;
     }
     .needle {
       left: 0;
@@ -637,12 +618,12 @@
       height: 56px;
       transform: translateX(calc(var(--at) * 100%));
     }
-    .lite {
+    .slowly {
       margin: 12px 12px 0;
-      padding: 12px 14px;
+      padding: 10px 14px;
     }
     .body {
-      padding: 0 12px 24px;
+      padding: 14px 12px 24px;
     }
   }
 

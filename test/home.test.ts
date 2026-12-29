@@ -4,13 +4,13 @@ import { createFakeSpotify } from '../src/spotify/fake';
 describe('Home', () => {
   it('lands on the 2D view when Spotify starts on Home', () => {
     const spotify = createFakeSpotify();
-    ownHome(spotify, () => '2d');
+    ownHome(spotify);
     expect(spotify.location()).toBe('/accueil');
   });
 
-  it('sends every later trip Home to the chosen view, without a back step to Home', () => {
+  it('sends every later trip Home to the 2D view, without a back step to Home', () => {
     const spotify = createFakeSpotify({ start: '/search' });
-    ownHome(spotify, () => '2d');
+    ownHome(spotify);
 
     spotify.navigate('/');
     expect(spotify.location()).toBe('/accueil');
@@ -19,33 +19,19 @@ describe('Home', () => {
     expect(spotify.pages()).toEqual(['/search', '/accueil', '/accueil']);
   });
 
-  it('asks for the view each time, so a later switch is followed', () => {
+  it('is the 2D view after the shelf too: the shelf has its own button', () => {
     const spotify = createFakeSpotify({ start: '/search' });
-    let view: '2d' | '3d' = '2d';
-    ownHome(spotify, () => view);
-
-    view = '3d';
+    ownHome(spotify);
+    spotify.navigate('/cd-shelf');
     spotify.navigate('/');
-    expect(spotify.location()).toBe('/cd-shelf');
+    expect(spotify.location()).toBe('/accueil');
   });
 
   it('leaves every other page alone', () => {
     const spotify = createFakeSpotify();
-    ownHome(spotify, () => '2d');
+    ownHome(spotify);
     spotify.navigate('/cd-shelf');
     spotify.navigate('/album/xyz');
     expect(spotify.location()).toBe('/album/xyz');
-  });
-});
-
-describe('the view last used', () => {
-  it('is whichever view was last opened, however it was reached', () => {
-    const spotify = createFakeSpotify({ start: '/search' });
-    const used: string[] = [];
-    ownHome(spotify, () => '2d', (v) => used.push(v));
-    spotify.navigate('/cd-shelf');
-    spotify.navigate('/album/xyz');
-    spotify.navigate('/accueil');
-    expect(used).toEqual(['3d', '2d']);
   });
 });

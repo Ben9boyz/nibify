@@ -1,5 +1,5 @@
 <!--
-  The 2D/3D switch and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It turns a quarter as the panel opens under it;
+  TAKANAKA and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It turns a quarter as the panel opens under it;
   Esc, ✕ or a click elsewhere closes it, and the focus goes back to ⚙.
 -->
 <script lang="ts">
@@ -7,7 +7,6 @@
   import Icon from './Icon.svelte';
   import Settings from './Settings.svelte';
   import Takanaka from './Takanaka.svelte';
-  import ViewSwitch from './ViewSwitch.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
@@ -27,7 +26,6 @@
 <svelte:window {onpointerdown} />
 
 <span class="tools">
-<ViewSwitch {spotify} />
 <Takanaka {spotify} />
 <button
   class="gear"
@@ -48,7 +46,7 @@
   .tools {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     font: 14px 'Manrope', sans-serif;
   }
   .gear {
@@ -78,7 +76,7 @@
     top: 60px;
     right: 12px;
     z-index: 1000;
-    width: min(900px, calc(100vw - 24px));
+    width: min(1060px, calc(100vw - 24px));
     /* (the same height on every side, so nothing jumps) */
     height: min(1120px, calc(100vh - 72px));
     border-radius: 16px;

@@ -7,7 +7,7 @@
 -->
 <script lang="ts" module>
   /** the album whose sleeve was moved by hand (in the panel and full screen alike) */
-  const moved = $state({ album: '' });
+  const moved = $state({ album: '', over: true });
 </script>
 
 <script lang="ts">
@@ -47,7 +47,13 @@
 
   const artist = $derived(track?.artists[0] ?? null);
   const album = $derived(track?.album.uri || track?.album.name || '');
-  const front = $derived(settings.sleeveOver !== (!!album && moved.album === album));
+  /** by hand, since Settings last said where it goes */
+  const byHand = $derived(!!album && moved.album === album && moved.over === settings.sleeveOver);
+  const front = $derived(settings.sleeveOver !== byHand);
+  function move(): void {
+    moved.album = byHand ? '' : album;
+    moved.over = settings.sleeveOver;
+  }
   $effect(() => {
     // (another record on: this one starts as set too, when it's played again)
     if (album && moved.album && moved.album !== album) moved.album = '';
@@ -58,7 +64,7 @@
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
-      <button class="slv" data-size={size} class:front type="button" onclick={() => (moved.album = moved.album === album ? '' : album)} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+      <button class="slv" data-size={size} class:front type="button" onclick={move} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
       </button>
       <div class="tt">

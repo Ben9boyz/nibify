@@ -68,9 +68,6 @@ export function startSearchDrop(): Unsubscribe {
       look();
     });
   });
-  const aside = (on: boolean) => {
-    for (const id of ['nibify-dev-report', 'nibify-lag-report']) document.getElementById(id)?.classList.toggle('nib-aside', on);
-  };
   const leave = () => {
     field = null;
     watch.disconnect();
@@ -78,14 +75,12 @@ export function startSearchDrop(): Unsubscribe {
     timer = null;
     cancelAnimationFrame(frame);
     frame = 0;
-    aside(false);
   };
   const focused = (e: FocusEvent) => {
     const to = e.target instanceof Element ? e.target.closest<HTMLElement>(FIELD) : null;
     if (!to || to === field) return;
     leave();
     field = to;
-    aside(true);
     watch.observe(document.body, { childList: true, subtree: true });
     timer = every(look, LOOK_MS);
     look();

@@ -90,7 +90,7 @@ describe.each([
   });
 
   it('Home is home: nothing opens by itself there, nor is anything left open; back still opens it again', async () => {
-    const off = ownHome(spotify, () => '2d');
+    const off = ownHome(spotify);
     const still = async () => (await new Promise((r) => setTimeout(r, 150)), document.querySelector(box));
     // (from another page)
     spotify.navigate('/artist/sea');
@@ -174,17 +174,13 @@ describe('a page of Spotify’s coming in', () => {
     expect(faded.map((e) => e.id)).toEqual(['new', 'anew']);
   });
 
-  it("is left alone during the 2D/3D switch's own fade, and when nothing was opened", async () => {
-    const spotify = createFakeSpotify({ start: '/accueil' });
-    stop = startArrivals(spotify);
-    put();
-    await Promise.resolve();
-    document.body.classList.add('nib-fade');
-    spotify.navigate('/album/a');
+  it('is left alone when nothing was opened', async () => {
+    stop = startArrivals(createFakeSpotify({ start: '/accueil' }));
     put();
     await Promise.resolve();
     expect(faded).toEqual([]);
   });
+
 
   it('its wide photo comes with it; a style sheet in it does not count', () => {
     const el = Object.assign(document.createElement('div'), { innerHTML: '<div class="under-main-view"></div><main></main>' });

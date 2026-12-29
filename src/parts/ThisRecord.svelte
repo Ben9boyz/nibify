@@ -7,12 +7,12 @@
   import type { Snippet } from 'svelte';
   import type { Press } from '../lib/settings.svelte';
 
-  let { cover, options, disc }: { cover: string; options: readonly (readonly [Press, string])[]; disc: Snippet<[Press]> } = $props();
+  let { cover, options, disc }: { cover: string; options: readonly (readonly [Press, string])[]; disc?: Snippet<[Press]> } = $props();
   const press = $derived(shuffledPress(cover));
 </script>
 
 <div class="this" role="group" aria-label="The record playing now">
-  {@render disc(press)}
+  {@render disc?.(press)}
   <span class="what">
     <span class="lbl">The record playing now</span>
     <span class="name" role="status">{options.find(([v]) => v === press)?.[1]}</span>
@@ -37,13 +37,13 @@
     font-weight: 600;
   }
   .name {
-    color: var(--nib-muted);
-    font-size: 12.5px;
+    color: var(--set-said, var(--nib-muted));
+    font-size: 0.89em;
   }
   button {
     flex: none;
     border: 0;
-    font: 600 12.5px 'Manrope', sans-serif;
+    font: 600 0.89em 'Manrope', sans-serif;
     cursor: pointer;
   }
   .next {

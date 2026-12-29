@@ -1,4 +1,4 @@
-// While nibify is being made: a Report button at the top of the window copies Spotify's whole window as it is now, to
+// While nibify is being made: Settings → Help → Copy a report copies Spotify's whole window as it is now, to
 // paste to Claude, so a look that's off can be fixed from what's really there without knowing which Option-click
 // report covers it. The page report (pagereport.ts) first, then each part of the window as a tree: its names (classes,
 // test ids, labels), where it lies, what hides it, and the first words of its own text. Long lists show their first
@@ -23,7 +23,7 @@ import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 
 const REPORT_BUILD = 19;
-/** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
+/** what the last drag in the window carried (its kinds, and the first words of each), heard while nibify runs */
 let lastDrag = '(none yet)';
 /** the 2D view's own word on it (vendor accueil's nibDrag) */
 function pinned(): string {
@@ -250,17 +250,18 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   return text.slice(0, BUDGET);
 }
 
-/** The Report button, at the top of the window, while nibify is being made. */
+/** The Report, behind a button Settings → Help presses. */
 export function startWholeReport(spotify: SpotifyAdapter): Unsubscribe {
   const b = document.createElement('button');
   b.id = 'nibify-dev-report';
   b.type = 'button';
   b.textContent = 'Report';
-  b.title = 'Copy a report of the whole window, to paste to Claude';
+  // (never seen: Settings → Help presses it, once the panel is out of the way)
+  b.hidden = true;
   b.addEventListener('click', () => {
     const text = wholeReport(spotify);
     spotify.copy(text).then(
-      () => toast(`nibify: whole report copied (${Math.round(text.length / 1000)}k) — paste it to Claude (⌘V).`),
+      () => toast(`nibify: whole report copied (${Math.round(text.length / 1000)}k) — paste it to Claude (Ctrl+V).`),
       () => {
         console.warn(text);
         toast("nibify: the report couldn't be copied. It's in the console (DevTools).");

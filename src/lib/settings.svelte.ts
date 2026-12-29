@@ -1,9 +1,8 @@
 // Nibify's settings, kept on this computer in localStorage under one key, nibify:settings: what the room follows
-// and whether it's held light or dark, the accent (Tune the room, #6), the view last used, 2D or 3D (#5), and where the player
+// and whether it's held light or dark, the accent (Settings, #6), the view last used, 2D or 3D (#5), and where the player
 // is: the Nibify sidebar, or Spotify's own bottom bar with nibify's record in it and Spotify's panel, modified or not; how an album opens in 2D, how many
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
-import type { View } from '../home';
 
 export type CoverStrength = 'full' | 'faint';
 /** the room's colour: the playing album's, nibify's own (lit by the clock), Spotify's, or one you pick */
@@ -59,7 +58,6 @@ export interface Settings {
   /** the colour picked for the accent ('custom') */
   accentColour: string;
   scheme: RoomScheme;
-  view: View;
   player: PlayerPlace;
   albumOpens: AlbumOpens;
   /** playlists to a row in the 2D view (0: as many as fit) */
@@ -94,18 +92,12 @@ export interface Settings {
   lockFullScreen: boolean;
   /** playlists can be locked too, not only albums (#7) */
   lockPlaylists: boolean;
-  /** Lite mode (#16), for slow computers: no blur outside full screen, and albums open straight to Spotify's page */
-  lite: boolean;
   /** the record looks a little way out of the cover in the drop-down and nibify's own sleeve */
   recordPeeks: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
   library: boolean;
-  /** the library's Liked Songs row (#15) */
-  likedSongs: boolean;
   /** the library's folders, as Spotify has them; off, one flat list by name (#20) */
   folders: boolean;
-  /** opening Albums or Artists from the library's head collapses Spotify's library; off, it stays open (the owner's ask) */
-  autoCollapse: boolean;
   /** the library hides at the window's left edge and slides out when the pointer comes near it (the owner's ask) */
   libraryDynamic: boolean;
   /** the deck's tilt mode: follow the mouse, or stay static */
@@ -158,7 +150,6 @@ export function loadSettings(): Settings {
     accent,
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
     scheme,
-    view: saved.view === '3d' ? '3d' : '2d',
     player: playerOf(saved.player),
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
@@ -178,17 +169,15 @@ export function loadSettings(): Settings {
     arm: saved.arm === 'silver' || saved.arm === 'black' ? saved.arm : 'brass',
     deck: saved.deck === 'wood' || saved.deck === 'black' || saved.deck === 'white' ? saved.deck : 'none',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
-    lockAsk: saved.lockAsk === 'after' ? 'after' : 'popup',
+    // (always the pop-up now: with Intentional on you're always asked, the owner's ask. The other is out of Settings)
+    lockAsk: 'popup',
     coverGlow,
     coverStrength,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
-    lite: saved.lite === true,
     recordPeeks: saved.recordPeeks === true,
     library: saved.library === true,
-    likedSongs: saved.likedSongs !== false,
     folders: saved.folders !== false,
-    autoCollapse: saved.autoCollapse === true,
     libraryDynamic: saved.libraryDynamic === true,
     tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
     sleeveOver: saved.sleeveOver !== false,
@@ -228,11 +217,7 @@ export function setRoomScheme(scheme: RoomScheme): void {
   settings.scheme = scheme;
   save();
 }
-export function setView(view: View): void {
-  if (settings.view === view) return;
-  settings.view = view;
-  save();
-}
+
 export function setPlayer(player: PlayerPlace): void {
   settings.player = player;
   save();
@@ -323,22 +308,10 @@ export function setLockPlaylists(lockPlaylists: boolean): void {
   settings.lockPlaylists = lockPlaylists;
   save();
 }
-export function setLite(lite: boolean): void {
-  settings.lite = lite;
-  save();
-}
-/** whether the playing cover, blurred, is behind the room now: as Tune the room says, never in Lite mode (#16),
- *  which leaves the setting as it is */
-export const coverGlowNow = (): boolean => settings.coverGlow && !settings.lite;
-/** how an album opens now: as "An album opens" says ("pull" is Spotify's page), or Spotify's page in Lite mode (#16) too,
- *  which leaves the setting as it is for when Lite mode is off */
-export const albumOpensNow = (): Exclude<AlbumOpens, 'pull'> | 'page' => (settings.lite || settings.albumOpens === 'pull' ? 'page' : settings.albumOpens);
+/** how an album opens: as "An album opens" says ("pull" is Spotify's own page) */
+export const albumOpensNow = (): Exclude<AlbumOpens, 'pull'> | 'page' => (settings.albumOpens === 'pull' ? 'page' : settings.albumOpens);
 export function setLibrary(library: boolean): void {
   settings.library = library;
-  save();
-}
-export function setLikedSongs(likedSongs: boolean): void {
-  settings.likedSongs = likedSongs;
   save();
 }
 export function setFolders(folders: boolean): void {
@@ -347,10 +320,6 @@ export function setFolders(folders: boolean): void {
 }
 export function setLibraryDynamic(libraryDynamic: boolean): void {
   settings.libraryDynamic = libraryDynamic;
-  save();
-}
-export function setAutoCollapse(autoCollapse: boolean): void {
-  settings.autoCollapse = autoCollapse;
   save();
 }
 export function setTiltMode(tiltMode: TiltMode): void {

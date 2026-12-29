@@ -1,4 +1,4 @@
-// Tune the room → 2D covers, on the page: how many playlists and how many albums to a row (data-nib-playlists-row and
+// Settings → 2D covers, on the page: how many playlists and how many albums to a row (data-nib-playlists-row and
 // data-nib-albums-row, with their counts as --nib-playlists-row and --nib-albums-row, on the root; nothing for as many
 // as fit; data-nib-rows-linked while the two are kept the same) and where the names go (.nib-names-over). The look is
 // nibify.css's. When a count changes, the covers on screen glide to their new places.
@@ -12,7 +12,7 @@ const flying = new WeakMap<Element, Animation>();
 /** Where the covers on screen are now, mid-glide included. */
 function places(): Map<HTMLElement, DOMRect> {
   const seen = new Map<HTMLElement, DOMRect>();
-  if (settings.lite || matchMedia?.('(prefers-reduced-motion: reduce)').matches) return seen;
+  if (matchMedia?.('(prefers-reduced-motion: reduce)').matches) return seen;
   for (const el of document.querySelectorAll<HTMLElement>(GRIDS)) {
     const r = el.getBoundingClientRect();
     if (r.width && r.bottom > 0 && r.top < innerHeight) seen.set(el, r);

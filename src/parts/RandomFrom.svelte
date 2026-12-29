@@ -1,20 +1,25 @@
 <!--
-  Settings → Record, with the pressing on Shuffle: the pressings an album may be given, each a small record to tick.
-  The last one ticked stays.
+  Settings → Record, with the pressing on Shuffle: the pressings an album may be given, each a small record to tick,
+  behind Choose…. The last one ticked stays.
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { flipRandom, PRESSES, setRandomFrom, settings, type Press } from '../lib/settings.svelte';
 
   let { options, disc }: { options: readonly (readonly [Press, string])[]; disc: Snippet<[Press]> } = $props();
+  let open = $state(false);
   const picked = $derived(settings.randomFrom);
 </script>
 
 <div class="from" role="group" aria-label="Shuffle picks from">
   <div class="head">
     <span class="lbl">Shuffle picks from <span class="n">{picked.length} of {PRESSES.length}</span></span>
-    <button type="button" class="all" disabled={picked.length === PRESSES.length} onclick={() => setRandomFrom(PRESSES)}>Tick all</button>
+    <span class="does">
+      {#if open}<button type="button" class="all" disabled={picked.length === PRESSES.length} onclick={() => setRandomFrom(PRESSES)}>Tick all</button>{/if}
+      <button type="button" class="open" aria-expanded={open} onclick={() => (open = !open)}>{open ? 'Done' : 'Choose…'}</button>
+    </span>
   </div>
+  {#if open}
   <div class="grid">
     {#each options as [v, name] (v)}
       {@const on = picked.includes(v)}
@@ -25,6 +30,7 @@
       </button>
     {/each}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -42,23 +48,40 @@
   }
   .n {
     margin-left: 6px;
-    color: var(--nib-muted);
+    color: var(--set-said, var(--nib-muted));
     font-weight: 500;
-    font-size: 12.5px;
+    font-size: 0.89em;
   }
   .all {
     border: 0;
     background: none;
     color: color-mix(in srgb, var(--nib-brass) 82%, var(--nib-ink));
-    font: 600 12.5px 'Manrope', sans-serif;
+    font: 600 0.89em 'Manrope', sans-serif;
     cursor: pointer;
+  }
+  .does {
+    display: flex;
+    gap: 14px;
+  }
+  .open {
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--nib-glass2);
+    color: var(--nib-ink);
+    font: 600 0.89em 'Manrope', sans-serif;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .open:hover {
+    background: color-mix(in srgb, var(--nib-ink) 20%, transparent);
   }
   .all:disabled {
     visibility: hidden;
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(6em, 1fr));
     gap: 6px;
   }
   .one {
@@ -71,7 +94,7 @@
     border-radius: 12px;
     background: none;
     color: var(--nib-ink);
-    font: 600 12px/1.2 'Manrope', sans-serif;
+    font: 600 0.84em/1.25 'Manrope', sans-serif;
     text-align: center;
     cursor: pointer;
   }
@@ -79,6 +102,7 @@
     background: var(--nib-glass2);
   }
   .one:is(:focus-visible),
+  .open:focus-visible,
   .all:focus-visible {
     outline: 2px solid var(--nib-brass);
     outline-offset: 2px;

@@ -5,7 +5,7 @@
   started without asking (a button the guard didn't catch), it asks the lock half alone, the record playing on.
   Its last switch turns Intentional off, there and then: Start just plays it, and nothing is asked any more.
   Enter starts, Esc or a click outside is Not now. The rules are in lib/lock.ts, the asking in lib/lock.svelte.ts.
-  Shown only while Tune the room → Lock is asked says As you press play.
+  Shown only while Settings → Lock is asked says As you press play.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';

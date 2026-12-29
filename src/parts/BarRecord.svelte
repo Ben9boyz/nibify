@@ -1,5 +1,5 @@
 <!--
-  In Spotify's bottom bar (Tune the room → Player → Spotify's bottom bar): the album art as the sidebar has it, in
+  In Spotify's bottom bar (Settings → Player → Spotify's bottom bar): the album art as the sidebar has it, in
   its sleeve with the record peeking out to the right, turning while it plays. Spotify's own art stays underneath,
   see-through, still its button: a press opens nibify's full screen, with Shift what Spotify has it do (the Now Playing
   panel).

@@ -21,7 +21,6 @@ beforeEach(() => {
   (Element.prototype as any).animate = vi.fn(() => ({ finished: new Promise(() => {}) }));
 });
 afterEach(() => {
-  settings.lite = false;
   el.remove();
   vi.restoreAllMocks();
   delete (Element.prototype as any).animate;
@@ -41,7 +40,7 @@ it('there before it is first drawn: it just has them', async () => {
   expect(el.querySelector('.nib-was')).toBeNull();
 });
 
-it('later: the old fades off the new, under the songs; not in Lite mode', async () => {
+it('later: the old fades off the new, under the songs', async () => {
   const known = `spotify:album:q${uri++}`;
   dressIn(el, known, big);
   await frame();
@@ -50,12 +49,4 @@ it('later: the old fades off the new, under the songs; not in Lite mode', async 
   expect(el.querySelector('.drop')!.firstElementChild!.className).toBe('nib-was');
   // (known now: the next time at once)
   expect(pageRoomNow(known)).toBeTruthy();
-
-  el.querySelector('.nib-was')!.remove();
-  settings.lite = true;
-  dressIn(el, `spotify:album:q${uri++}`, big);
-  await frame();
-  give(look);
-  await frame();
-  expect(el.querySelector('.nib-was')).toBeNull();
 });

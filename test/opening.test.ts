@@ -1,7 +1,7 @@
-// With "An album opens" on Spotify's page, that page always fills the view (as Lite mode's albums do); opened nibify's own
+// With "An album opens" on Spotify's page, that page always fills the view; opened nibify's own
 // way, the record looks out of the cover only if asked to.
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { loadSettings, setAlbumOpens, setLite, setRecordPeeks } from '../src/lib/settings.svelte';
+import { loadSettings, setAlbumOpens, setRecordPeeks } from '../src/lib/settings.svelte';
 import { startDrops } from '../src/twod/drop';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
@@ -13,7 +13,6 @@ afterEach(() => {
   stop = () => {};
   setRecordPeeks(false);
   setAlbumOpens('drop');
-  setLite(false);
   document.body.innerHTML = '';
 });
 
@@ -50,7 +49,7 @@ describe('an album opened from the 2D view as Spotify’s page', () => {
       </div></div></div>`;
   });
 
-  it("opens Spotify's page straight away, nothing flying, without Lite mode", async () => {
+  it("opens Spotify's page straight away, nothing flying", async () => {
     setAlbumOpens('pull');
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startDrops(spotify);

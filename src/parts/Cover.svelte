@@ -33,7 +33,7 @@
       if (!current || whole) return
       whole = url === next
       unpacked = true
-      if (fades && another && there === was && !document.hidden && !document.documentElement.classList.contains('nib-lite')) leaving = was
+      if (fades && another && there === was && !document.hidden) leaving = was
       there = url
     }
     const unpack = (url: string) => {

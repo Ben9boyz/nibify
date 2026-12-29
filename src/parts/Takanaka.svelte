@@ -1,5 +1,5 @@
 <!--
-  TAKANAKA, in Spotify's top bar beside the 2D/3D switch: opens a player over Spotify's main view (the top bar stays,
+  TAKANAKA, in Spotify's top bar beside ⚙: opens a player over Spotify's main view (the top bar stays,
   this button with it), the Takanaka video on a loop, and pauses Spotify while it plays. Without ads through Invidious
   (uBlock can't run inside Spotify): it finds a server that serves the video, else falls back to YouTube's own player
   on its own (lib/takanaka.ts). "Next server" tries another by hand; the one that played is remembered. ✕ or Esc

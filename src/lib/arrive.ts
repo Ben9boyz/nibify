@@ -1,10 +1,8 @@
 // Spotify's own pages (an artist, a profile, a playlist, search…) come up softly as they open and as you go back, the
 // same fade as an artist's discography (nibify.css nib-disco-in). Spotify swaps a page in some time after it says it
 // has gone there, often in two goes (its bones, then the page), so what it puts in is caught as it arrives, before it's
-// first drawn: nothing shows and then fades. Opacity alone, so the graphics card does it by itself. Not in Lite mode, nor when
-// it comes with the 2D/3D switch's own fade.
+// first drawn: nothing shows and then fades. Opacity alone, so the graphics card does it by itself.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
-import { settings } from './settings.svelte';
 
 const MS = 320;
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -18,9 +16,7 @@ const HELD_MS = 3000;
 const MOST = 60;
 const PHOTO = '.under-main-view, [data-testid="background-image"]';
 
-const still = () => settings.lite || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
-/** it comes in some other way */
-const otherwise = () => document.body.classList.contains('nib-fade');
+const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** What of a new page `node` brings in: the page itself (what's right inside Spotify's `main`), and its wide photo. */
 export function arriving(node: Element): Element[] {
@@ -70,7 +66,6 @@ export function startArrivals(spotify: SpotifyAdapter): Unsubscribe {
   });
   let overPictures: ReturnType<typeof setTimeout> | undefined;
   const watch = new MutationObserver((changes) => {
-    if (otherwise()) return;
     for (const c of changes) for (const n of c.addedNodes) if (n instanceof Element && n.isConnected) arriving(n).forEach(fade);
   });
   const stop = () => {

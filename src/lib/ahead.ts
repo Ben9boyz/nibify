@@ -1,8 +1,7 @@
 // The next covers, read while the song playing plays: the cover itself, its colours, its blurred picture and its record's
 // pressing (coverColours.ts, pressing.ts) are there when the song changes, so the room fades at once and the record is
 // itself from its first turn, with nothing left to work out in the moment everything moves. The two next ones: skipping
-// on finds the second there too. Done when the window has nothing else to do, not while it's hidden. In Lite mode as
-// well: it's work that would be done anyway, only at the worst moment, and slow computers are what Lite is for.
+// on finds the second there too. Done when the window has nothing else to do, not while it's hidden.
 import { coverColours } from './coverColours';
 import { coverHttps, midCover } from './imageUrl';
 import { isDrawn, pressingAhead } from './pressing';

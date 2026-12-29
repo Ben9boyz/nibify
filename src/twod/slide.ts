@@ -1,14 +1,13 @@
 // The covers under a drop-down slide out of its way as it opens and back as it closes, rather than jump: where each
 // was is noted, the page changes, and each is moved from there to where it now is. Only those in sight, and only by
 // moving them (`translate`, beside the cards' own tilt), which costs next to nothing to draw.
-import { settings } from '../lib/settings.svelte';
 
 const MS = 420;
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 /** at most this many move (a screenful or two) */
 const MOST = 80;
 
-const still = () => settings.lite || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** `slide(grid)` notes where the grid's cards are; what it returns, called once the page has changed, moves them. `skip`:
  *  the grid's child that isn't a card. */

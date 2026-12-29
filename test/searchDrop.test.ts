@@ -55,14 +55,4 @@ describe('what drops down under the search', () => {
     at('row').append('Pix');
     await vi.waitFor(() => expect(at('sheet').classList.contains('nib-search-in')).toBe(true));
   });
-
-  it('has the Report and Lag buttons step aside while the field is typed in', () => {
-    const at = open();
-    document.elementFromPoint = () => null;
-    stop = startSearchDrop();
-    document.querySelector('input')!.focus();
-    expect(at('nibify-dev-report').classList.contains('nib-aside')).toBe(true);
-    document.querySelector('input')!.blur();
-    expect(at('nibify-dev-report').classList.contains('nib-aside')).toBe(false);
-  });
 });

@@ -242,7 +242,7 @@ describe('the record and the player, changed in full screen', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Look' }));
     const look = screen.getByRole('group', { name: 'The record and the player' });
     await fireEvent.click(within(within(look).getByRole('radiogroup', { name: 'Tonearm' })).getByRole('radio', { name: 'Silver' }));
-    await fireEvent.click(within(within(look).getByRole('radiogroup', { name: 'Turntable' })).getByRole('radio', { name: 'Wood' }));
+    await fireEvent.click(within(within(look).getByRole('radiogroup', { name: 'Base' })).getByRole('radio', { name: 'Wood' }));
     expect(document.querySelector('.full .vy')?.getAttribute('data-arm')).toBe('silver');
     expect(document.querySelector('.full .body')?.getAttribute('data-deck')).toBe('wood');
     expect(loadSettings()).toMatchObject({ arm: 'silver', deck: 'wood' });

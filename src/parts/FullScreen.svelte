@@ -3,7 +3,7 @@
   sleeve and the record on the platter on the left, leaning after the mouse, the arm crossing the record as its side
   plays; the song, where it sits on its record, the controls and the volume in the middle; and the words, lit line by
   line as they're sung, on the right. Esc, ✕ or a click on the empty room closes it (lib/fullscreen.ts).
-  The record is pressed as Tune the room says (#11); with a lock on, its chip shows by the kicker and next and
+  The record is pressed as Settings says (#11); with a lock on, its chip shows by the kicker and next and
   previous stay inside the record (#7). Pressing the sleeve brings it in front of the turntable;
   pressed again, it goes back beside it. Look (beside ✕) changes the
   record and the player here, as Settings → Record does. Everything grows with the window. Space plays and pauses, ← →
@@ -399,6 +399,8 @@
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
     display: grid;
     gap: 12px;
+    font-size: 15px;
+    --set-said: color-mix(in srgb, var(--nib-ink) 80%, transparent);
   }
   .lookpanel :global(section) {
     display: grid;

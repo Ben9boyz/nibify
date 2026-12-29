@@ -38,7 +38,7 @@
   }
 </script>
 
-<div class="field">
+<div class="field" class:beside={joined} class:plain={!hint}>
   <span class="lbl">{label}</span>
   <div class="chips" class:joined class:pics={!!before} role="radiogroup" aria-label={label}>
     {#each options as [v, name] (v)}
@@ -70,7 +70,7 @@
     color: var(--nib-ink);
     padding: 7px 13px;
     border-radius: 999px;
-    font: 600 13px 'Manrope', sans-serif;
+    font: 600 0.9em 'Manrope', sans-serif;
     cursor: pointer;
   }
   .chips button:hover {
@@ -94,11 +94,11 @@
   .joined button {
     flex: 1 1 auto;
     min-width: 0;
-    padding: 7px 8px;
+    padding: 9px 8px;
     border-color: transparent;
     border-radius: 9px;
     background: none;
-    color: var(--nib-muted);
+    color: var(--set-said, var(--nib-muted));
     text-align: center;
     white-space: nowrap;
     transition:
@@ -114,7 +114,7 @@
   /* pictures, the name under each */
   .pics {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(6em, 1fr));
     gap: 6px;
   }
   .pics button {
@@ -125,13 +125,35 @@
     border-color: transparent;
     border-radius: 12px;
     background: none;
-    font-size: 12px;
-    line-height: 1.2;
+    font-size: 0.84em;
+    line-height: 1.25;
     text-align: center;
   }
   small {
-    color: var(--nib-muted);
-    font-size: 12.5px;
-    line-height: 1.35;
+    color: var(--set-said, var(--nib-muted));
+    font-size: 0.89em;
+    line-height: 1.45;
+  }
+  /* (room enough, in Settings: the name and what it does to the left, the bar to the right, one under the other all the
+     way down) */
+  @container setting (min-width: 640px) {
+    .beside {
+      display: grid;
+      grid-template: 'name bar' auto 'said bar' auto / minmax(0, 1fr) minmax(0, 400px);
+      gap: 3px 28px;
+      align-items: center;
+    }
+    .beside .lbl {
+      grid-area: name;
+    }
+    .beside.plain {
+      grid-template: 'name bar' auto / minmax(0, 1fr) minmax(0, 400px);
+    }
+    .beside small {
+      grid-area: said;
+    }
+    .beside .chips {
+      grid-area: bar;
+    }
   }
 </style>

@@ -28,10 +28,10 @@ type TwoDSwitch = 'splitPlaylists' | 'showPlays' | 'recordPlays' | 'seasons';
 
 /** compact's switches, by key: Settings → 2D puts them among nibify's own */
 export const TWOD_ITEMS: Record<TwoDSwitch, Toggle<TwoDSwitch>> = {
-  showPlays: { key: 'showPlays', label: 'Play counts on the covers', hint: 'How often you played it, on its cover and under its name.' },
-  recordPlays: { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'Every song you hear is noted on this computer for the Stats page. Off: nothing more is noted.' },
-  seasons: { key: 'seasons', label: 'Seasons by themselves', hint: 'Makes and pins the new season’s playlist, and files the last one under SAISONS (if that folder exists).' },
-  splitPlaylists: { key: 'splitPlaylists', label: 'Playlists by owner', hint: 'Yours, other people’s and Spotify’s, in three columns. Off: one grid.' },
+  showPlays: { key: 'showPlays', label: 'Play counts on the covers' },
+  recordPlays: { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'For the Stats page. Kept on this computer.' },
+  seasons: { key: 'seasons', label: 'A playlist for each season', hint: 'Made and pinned for you, the last one put in the folder SAISONS.' },
+  splitPlaylists: { key: 'splitPlaylists', label: 'Playlists by owner', hint: 'Yours, other people’s and Spotify’s, in three columns.' },
 };
 
 export function read2D(spotify: SpotifyAdapter): TwoD {

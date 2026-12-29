@@ -15,7 +15,7 @@ import { startLegible } from '../../src/lib/legible';
 import { startMarks } from '../../src/lib/marks';
 import { startPageRooms } from '../../src/lib/pageRoom';
 import { startLibrary } from '../../src/library.svelte';
-import { startLite } from '../../src/lib/lite.svelte';
+import { startDrawnSlowly } from '../../src/lib/drawnSlowly';
 import { startSettingsButton } from '../../src/settingsButton';
 import * as settings from '../../src/lib/settings.svelte';
 import { startPlayerMode } from '../../src/playerMode.svelte';
@@ -84,7 +84,6 @@ document.body.insertAdjacentHTML(
   <div class="Root__main-view" style="grid-area:2/2;font-family:Manrope;color:var(--nib-ink);position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:32px 24px"><section class="acc-section"><h2 class="acc-title">Albums</h2><div class="acc-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px">${covers.map((_, i) => card(i)).join('')}</div></section></div></div></div></div>
   <div class="Root__right-sidebar" id="right" style="grid-area:2/3;min-height:0"></div></div>`,
 );
-settings.setView('2d');
 settings.setLibrary(!wide);
 if (wide) {
   document.body.classList.add('acc-app', 'acc-compact-rows');
@@ -93,7 +92,7 @@ if (wide) {
 }
 startRoom(spotify);
 startMarks();
-startLite();
+startDrawnSlowly();
 startLibrary(spotify);
 const cards = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri, spotify.nowPlaying().contextUri] });
 spotify.onSongChange(() => cards.refresh());

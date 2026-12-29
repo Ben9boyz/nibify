@@ -6,7 +6,6 @@
   #4 gives it the rest of Spotify's bottom bar, laid out like nibify-old's turntable controls: shuffle and repeat
   around the transport, then ♥, ＋ (Add to queue or a playlist), the devices, lyrics and full screen, then the
   volume with mute; and the queue below.
-  #5: the 2D/3D switch in the header.
   Under it: Next in queue (just the next song; Open queue for the whole queue), then About the artist and Credits,
   as Spotify's Now playing panel has them.
   #6: the room's colour comes from lib/room.svelte.ts through the --nib-* tokens; the one ⚙ in Spotify's top bar tunes it (Settings).

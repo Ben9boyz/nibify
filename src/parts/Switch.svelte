@@ -17,21 +17,21 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: 28px;
   }
   .txt {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
   .lbl {
     font-weight: 600;
   }
   small {
-    color: var(--nib-muted);
-    font-size: 12.5px;
-    line-height: 1.35;
+    color: var(--set-said, var(--nib-muted));
+    font-size: 0.89em;
+    line-height: 1.45;
   }
   /* (the whole row presses it) */
   .sw::before {
@@ -53,8 +53,8 @@
   .sw {
     flex: none;
     position: relative;
-    width: 42px;
-    height: 24px;
+    width: 50px;
+    height: 28px;
     border-radius: 999px;
     border: 1px solid var(--nib-line);
     background: var(--nib-glass);
@@ -65,8 +65,8 @@
     position: absolute;
     top: 3px;
     left: 3px;
-    width: 16px;
-    height: 16px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     background: radial-gradient(circle, var(--nib-panel) 0 22%, var(--nib-muted) 24% 100%);
     transition:
@@ -79,7 +79,7 @@
     background: color-mix(in srgb, var(--nib-brass) 30%, transparent);
   }
   .sw[aria-checked='true'] span {
-    transform: translateX(18px) rotate(180deg);
+    transform: translateX(22px) rotate(180deg);
     background: radial-gradient(circle, var(--nib-panel) 0 22%, var(--nib-brass) 24% 100%);
   }
   @media (prefers-reduced-motion: reduce) {

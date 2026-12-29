@@ -125,7 +125,7 @@ const shownOf = (card: HTMLElement) => ({
 
 export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
-  /** an album turned over into nibify's own sleeve instead (Tune the room → Album opens → Nibify's sleeve) */
+  /** an album turned over into nibify's own sleeve instead (Settings → Album opens → Nibify's sleeve) */
   let pulled: Pulled | null = null;
   const putBack = (leaving = false) => {
     const p = pulled;

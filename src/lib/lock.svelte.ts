@@ -41,7 +41,7 @@ export const locks = $state({
   said: '',
   /** the start question (nibify-old's StartSheet, its lock half): in Intentional, an album started with no lock on */
   ask: null as { uri: string; name: string; source: Source } | null,
-  /** the pop-up start question (Tune the room → Lock is asked → As you press play): 'start' before the album plays,
+  /** the pop-up start question (Settings → Lock is asked → As you press play): 'start' before the album plays,
    *  'lock' (its lock half alone) when it started without asking */
   sheet: null as Sheet | null,
 });
@@ -214,7 +214,7 @@ export function lockMenu(fromAlbum: boolean, { asking = false, failed, locked = 
   };
 }
 
-/** what the extension does once a lock is on (it opens the full-screen player, as Tune the room says) */
+/** what the extension does once a lock is on (it opens the full-screen player, as Settings says) */
 let onLocked: () => void = () => {};
 export const whenLocked = (cb: () => void): void => void (onLocked = cb);
 

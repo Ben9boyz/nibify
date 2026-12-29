@@ -3,17 +3,13 @@
   asked and what it does. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { setCanvasVideo, setPanelTurntable, setLockAsk, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type LockAsk, type PlayerPlace } from '../lib/settings.svelte';
+  import { setCanvasVideo, setPanelTurntable, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type PlayerPlace } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
   const MODES = [
     ['free', 'Free'],
     ['intentional', 'Intentional'],
-  ] as const;
-  const ASKS = [
-    ['popup', 'As you press play'],
-    ['after', 'After it starts'],
   ] as const;
   const ON_LOCK = [
     ['full', 'Opens full screen'],
@@ -29,33 +25,30 @@
     ['original', 'Original Spotify'],
   ] as const;
   const PLACE_HINTS: Record<PlayerPlace, string> = {
-    nibify: 'A sidebar of nibify’s own instead of Spotify’s bar and panel: the record, the queue and the lock.',
-    modified: 'Spotify’s bottom bar, and its Now Playing panel made nibify’s: the turntable at its top, then the words, the queue and the artist.',
-    original: 'Spotify’s bottom bar with the record turning in it. The right panel is as Spotify has it.',
+    nibify: 'Nibify’s own sidebar, with no bar at the bottom.',
+    modified: 'The bottom bar, and the turntable in the panel on the right.',
+    original: 'The bottom bar with the record in it. The panel is Spotify’s.',
   };
 </script>
 
 <section>
-  <h4>Where it is</h4>
+  <h4>The player</h4>
   <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
-  {#if settings.player === 'modified'}
-    <Switch label="Canvas videos" hint={settings.canvasVideo ? 'A song’s Canvas video plays at the top of the Now Playing panel; a song with none has the turntable.' : 'The turntable is always at the top of the Now Playing panel, never Spotify’s video.'} on={settings.canvasVideo} onflip={setCanvasVideo} />
-    <Switch label="Turntable" hint={settings.panelTurntable ? 'The turntable with its arm, as in full screen.' : 'Just the album and its record turning beside it, as in the bottom bar.'} on={settings.panelTurntable} onflip={setPanelTurntable} />
-  {/if}
 </section>
+
+{#if settings.player === 'modified'}
+  <section>
+    <h4>The panel on the right</h4>
+    <Switch label="Canvas videos" hint="A song’s video plays in place of the turntable, when it has one." on={settings.canvasVideo} onflip={setCanvasVideo} />
+    <Switch label="Turntable" hint="Off: just the cover, its record turning beside it." on={settings.panelTurntable} onflip={setPanelTurntable} />
+  </section>
+{/if}
 
 <section>
   <h4>How you listen</h4>
-  <Chips label="Spotify opens in" options={MODES} value={settings.startMode} onpick={(v: ListenMode) => setStartMode(v)} hint={settings.startMode === 'free' ? 'Nothing is ever held.' : 'An album can be locked: played through, start to end.'} />
+  <Chips label="Spotify opens in" options={MODES} value={settings.startMode} onpick={(v: ListenMode) => setStartMode(v)} hint={settings.startMode === 'free' ? 'Everything just plays.' : 'An album can be locked: played from start to end.'} />
   {#if settings.startMode === 'intentional'}
-    <Chips
-      label="The lock is asked"
-      options={ASKS}
-      value={settings.lockAsk}
-      onpick={(v: LockAsk) => setLockAsk(v)}
-      hint={settings.lockAsk === 'popup' ? 'A pop-up as you press play on an album: in order or shuffled, and the lock. It plays once you answer.' : 'The album starts at once, and the sidebar asks whether to lock it.'}
-    />
-    <Chips label="What can be locked" options={LOCKS} value={settings.lockPlaylists ? 'both' : 'albums'} onpick={(v: 'albums' | 'both') => setLockPlaylists(v === 'both')} hint={settings.lockPlaylists ? 'A playlist locks like an album: for its length (3 hours at most), or for a while.' : 'Playlists play free, even in Intentional.'} />
+    <Chips label="What can be locked" options={LOCKS} value={settings.lockPlaylists ? 'both' : 'albums'} onpick={(v: 'albums' | 'both') => setLockPlaylists(v === 'both')} hint={settings.lockPlaylists ? 'A playlist for 3 hours at most.' : 'Playlists just play.'} />
     <Chips label="Locking an album" options={ON_LOCK} value={settings.lockFullScreen ? 'full' : 'stay'} onpick={(v: 'full' | 'stay') => setLockFullScreen(v === 'full')} />
   {/if}
 </section>

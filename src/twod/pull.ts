@@ -1,4 +1,4 @@
-// Tune the room → Album opens → Nibify's sleeve (the first Pulled out, kept as a choice): the album's cover lifts out of its slot in the 2D view, turns over as
+// Settings → Album opens → Nibify's sleeve (the first Pulled out, kept as a choice): the album's cover lifts out of its slot in the 2D view, turns over as
 // it grows, and its back (the songs, parts/RecordStack.svelte as a sleeve) fills the 2D section. Closing plays it
 // backwards: it turns back, shrinks and slides into its slot, like a record put back on the shelf. Its slot stands
 // empty while it's out. It is in its own cover's colours (lib/room.svelte.ts warmPage), not the playing record's. The 2D

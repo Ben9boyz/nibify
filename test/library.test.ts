@@ -1,5 +1,5 @@
 // #15: Spotify's library on the left again, behind a switch, iTunes-style. Off, it looks exactly like today.
-import { loadSettings, setAutoCollapse, setFolders, setLibrary, setLikedSongs } from '../src/lib/settings.svelte';
+import { loadSettings, setFolders, setLibrary } from '../src/lib/settings.svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync } from 'svelte';
@@ -65,8 +65,6 @@ const LIBRARY: LibraryNode[] = [pl('Rain'), { kind: 'folder', uri: 'spotify:user
 
 describe("the library's head", () => {
   afterEach(() => {
-    setLikedSongs(true);
-    setAutoCollapse(false);
     sessionStorage.clear();
   });
   const head = (start = '/accueil') => {
@@ -81,13 +79,6 @@ describe("the library's head", () => {
     expect(rows()).toEqual(['Liked Songs', 'Albums', 'Artists']);
   });
 
-  it("Liked Songs' own switch hides it, kept between restarts", () => {
-    setLikedSongs(false);
-    expect(saved().likedSongs).toBe(false);
-    expect(loadSettings().likedSongs).toBe(false);
-    head();
-    expect(rows()).toEqual(['Albums', 'Artists']);
-  });
 
   it("Liked Songs and Artists open Spotify's pages", async () => {
     const spotify = head('/cd-shelf');
@@ -124,19 +115,6 @@ describe("the library's head", () => {
     document.querySelector('.main-yourLibraryX-header')!.remove();
   });
 
-  it("with the collapse switch on, Albums and Artists each collapse Spotify's library; Liked Songs leaves it open", async () => {
-    setAutoCollapse(true);
-    const collapse = collapseButton();
-    const spotify = head('/cd-shelf');
-    await fireEvent.click(screen.getByRole('button', { name: 'Liked Songs' }));
-    expect(collapse).not.toHaveBeenCalled();
-    await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
-    expect(collapse).toHaveBeenCalledOnce();
-    await fireEvent.click(screen.getByRole('button', { name: 'Artists' }));
-    expect(collapse).toHaveBeenCalledTimes(2);
-    expect(spotify.location()).toBe('/collection/artists');
-    document.querySelector('.main-yourLibraryX-header')!.remove();
-  });
 
   it('ends in a Playlists header over Spotify\'s search and the list, gone while the library is collapsed (the owner\'s ask)', () => {
     head();
@@ -194,17 +172,6 @@ describe('the Folders switch', () => {
     setFolders(false);
     expect(saved().folders).toBe(false);
     expect(loadSettings().folders).toBe(false);
-  });
-});
-
-describe('the collapse switch', () => {
-  afterEach(() => setAutoCollapse(false));
-  it('is off at first, and kept between restarts', () => {
-    localStorage.clear();
-    expect(loadSettings().autoCollapse).toBe(false);
-    setAutoCollapse(true);
-    expect(saved().autoCollapse).toBe(true);
-    expect(loadSettings().autoCollapse).toBe(true);
   });
 });
 

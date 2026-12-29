@@ -157,12 +157,7 @@
 :root[data-ground='light'] {
   --nib-shadow: color-mix(in srgb, var(--nib-ink) 50%, transparent);
 }
-/* Lite mode (src/lib/lite.svelte.ts): the new song's colours at once, not faded across: the fade draws the whole window
-   again on every frame of it, which a slow computer feels as a stutter at every song change */
-:root.nib-lite {
-  transition: none;
-}
-/* a light room (a light cover, or Tune the room's Always light): Spotify's own scrollbars and controls go light too */
+/* a light room (a light cover, or Settings's Always light): Spotify's own scrollbars and controls go light too */
 :root[data-ground='light'] {
   color-scheme: light;
 }
@@ -194,7 +189,7 @@
 body.nibify [data-nib-page] {
   color: var(--nib-sleeve-ink);
 }
-/* Tune the room → The cover behind the room → Faint glow: the cover shows at 30% over the room (as it first was) */
+/* Settings → The cover behind the room → Faint glow: the cover shows at 30% over the room (as it first was) */
 :root[data-nib-cover='faint'] {
   --nib-veil: 70%;
   --nib-page-veil: 82%;
@@ -1248,19 +1243,6 @@ body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], 
   background-color: var(--nib-glass2) !important;
 }
 
-/* The 2D/3D switch's crossfade (#5, src/lib/crossfade.ts): the main view fades out, the page changes, it fades in. */
-body.nibify .Root__main-view {
-  transition: opacity 150ms ease;
-}
-body.nibify.nib-fade .Root__main-view {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  body.nibify .Root__main-view {
-    transition: none;
-  }
-}
-
 /* The 2D view's album cards (#8, src/twod/cards.ts): records on a table. Each lies at its own small angle
    (--nib-tilt, from its album), overlapping its neighbours a little; the hovered, focused or playing one straightens
    and lifts, and the playing one wears the room's accent round its cover. compact's columns stay. The library's grid
@@ -1274,11 +1256,6 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
   background: none !important;
   transform: rotate(var(--nib-tilt, 0deg));
   transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
-}
-/* Lite mode: straight covers. Every tilted one in sight is drawn again in pieces as the page scrolls, several times
-   the work of straight ones */
-body.nibify.nib-lite :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
-  transform: none;
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hover,
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):focus-visible,
@@ -1348,7 +1325,7 @@ body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
   }
 }
 
-/* Tune the room → Player → Spotify's bottom bar (src/playerMode.svelte.ts): Spotify's own bar and right panel are
+/* Settings → Player → Spotify's bottom bar (src/playerMode.svelte.ts): Spotify's own bar and right panel are
    back, the bar in the room's colours, and nibify's record turns where the album art was. The art stays underneath,
    see-through, so it's still Spotify's own button. */
 body.nibify.nib-bar .Root__now-playing-bar,
@@ -2046,7 +2023,7 @@ body.nibify .nib-library-view-host .acc-tile-name {
   overflow-wrap: anywhere;
 }
 
-/* Tune the room → 2D covers (src/twod/look.svelte.ts): so many playlists, and so many albums, to a row, however wide
+/* Settings → 2D covers (src/twod/look.svelte.ts): so many playlists, and so many albums, to a row, however wide
    the window; and as many as fit of both, kept the same, on one measure (a cover and its gap are 144px in either) */
 :root[data-nib-playlists-row] body.nibify .acc-page .acc-tiles {
   grid-template-columns: repeat(var(--nib-playlists-row), minmax(0, 1fr)) !important;
@@ -2163,7 +2140,7 @@ body.nibify .acc-more {
 .nib-drop:focus {
   outline: none;
 }
-/* Tune the room → Album opens → Nibify's sleeve (src/twod/pull.ts): the record out of its slot, turned over to its
+/* Settings → Album opens → Nibify's sleeve (src/twod/pull.ts): the record out of its slot, turned over to its
    back, the songs. Two faces: the cover, then the back; once it's out it lies flat. */
 .nib-pull {
   position: fixed;
@@ -2362,7 +2339,7 @@ body.nibify .Root__main-view:is([data-nib-own='artist'], [data-nib-own='playlist
   transition: opacity 0.12s linear;
 }
 /* On a page over its own blurred picture, Spotify's cards, chips and outlined buttons have nothing to stand on: each
-   gets a hairline and a little glass in the page's own ink, so it reads against the blur. As strong as Tune the room's
+   gets a hairline and a little glass in the page's own ink, so it reads against the blur. As strong as Settings's
    "Cover behind" says: clear with the blur, softer with the faint glow, Spotify's own with none. */
 body.nibify .Root__main-view .main-view-container[data-nib-page] {
   --nib-page-edge: color-mix(in srgb, var(--nib-sleeve-ink) 18%, transparent);
@@ -2434,50 +2411,28 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
   }
 }
 
-/* While nibify is being made: the Report button (src/lib/devreport.ts), small at the top middle of the window, over
-   Spotify's top bar; it copies the whole window as it is, to paste to Claude */
-#nibify-lag-report,
-#nibify-dev-report {
+/* While it records how smoothly the window draws (src/lib/lag.ts; started in Settings → Help), its seconds left, small, just
+   under the top bar: pressed, it stops */
+#nibify-lag-report {
   position: fixed;
-  top: 6px;
+  top: 60px;
   left: 50%;
   translate: -50% 0;
   z-index: 2147483600;
-  height: 22px;
-  padding: 0 10px;
+  height: 30px;
+  padding: 0 16px;
   border: 1px solid var(--nib-line);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--nib-panel) 80%, transparent);
-  color: var(--nib-muted);
-  font: 600 11px 'Manrope', sans-serif;
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-#nibify-lag-report:hover,
-#nibify-dev-report:hover {
+  background: var(--nib-panel);
   color: var(--nib-ink);
+  font: 600 13px 'Manrope', sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
-/* (Lag, just right of Report) */
-#nibify-lag-report {
-  left: calc(50% + 38px);
-  translate: none;
-}
-/* (out of the search's way: they lay on its words. Beside it where the window is wide enough, else gone while it's typed in) */
-@media (min-width: 1500px) {
-  #nibify-lag-report,
-  #nibify-dev-report {
-    top: 21px;
-    left: calc(50% - 286px);
-    translate: -100% 0;
-  }
-  #nibify-dev-report {
-    left: calc(50% - 338px);
-  }
-}
-@media (max-width: 1499px) {
-  :is(#nibify-lag-report, #nibify-dev-report).nib-aside {
-    display: none;
-  }
+
+/* (hidden whatever Spotify says of its buttons) */
+:is(#nibify-lag-report, #nibify-dev-report)[hidden] {
+  display: none;
 }
 
 /* The playing song's bars in a song list: Spotify's own is a green GIF, which no colour reaches. Its picture is moved
@@ -2500,19 +2455,6 @@ body.nibify img[src*="equaliser-animated"] {
 }
 @media (prefers-reduced-motion: reduce) {
   body.nibify img[src*="equaliser-animated"] { animation: none; }
-}
-
-/* Lite mode (#16, src/lib/lite.svelte.ts), for slow computers: no backdrop-filter anywhere, Spotify's own included,
-   except nibify's full screen (#nibify-full) and the 3D shelf (spotify-reimagined's cds-*, which has its own switch).
-   nibify's parts keep filter blur only in full screen (test/lite.test.ts). */
-/* (asked of each element alone, and of the part of the window it's in, body's child: the full screen is one, the 3D
-   shelf's parts all carry cds- names; not of every ancestor over again, which a slow window felt on every change) */
-body.nibify.nib-lite > :not(#nibify-full),
-body.nibify.nib-lite > :not(#nibify-full) :not([class*='cds-']),
-body.nibify.nib-lite > :not(#nibify-full) :not([class*='cds-'])::before,
-body.nibify.nib-lite > :not(#nibify-full) :not([class*='cds-'])::after {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
 }
 
 /* Both Spotify modes (#17): Spotify's Lyrics button gives way to nibify's turntable and lock (src/parts/BarTools.svelte),

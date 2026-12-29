@@ -31,7 +31,6 @@ describe('the lag report', () => {
     expect(text).toMatch(/1 scroll steps · [12] song changes/);
     expect(text).toContain('frames (16.7ms is smooth');
     expect(text).toContain("nibify's parts:");
-    expect(text).toMatch(/Lite mode (on|off)/);
   });
 
   it("times each page opened: until the last slow frame before 300 ms of quiet, cut short by the next page or the end", () => {
@@ -90,8 +89,10 @@ describe('the lag report', () => {
     const spotify = createFakeSpotify();
     const stop = startLagReport(spotify, { seconds: 3 });
     const b = document.getElementById('nibify-lag-report')!;
+    expect(b.hidden).toBe(true);
     b.click();
     expect(b.textContent).toBe('Lag 3');
+    expect(b.hidden).toBe(false);
     vi.advanceTimersByTime(1000);
     expect(b.textContent).toBe('Lag 2');
     vi.advanceTimersByTime(2000);
@@ -108,7 +109,7 @@ describe('the lag report', () => {
 
   it('knows the style rules the browser looks at again on every change: "contains" (:has) and every-element ones', () => {
     expect(costly('.a:has(.b) .c')).toEqual({ contains: true, every: false });
-    expect(costly('body.nibify.nib-lite *:not(#full, #full *)')).toEqual({ contains: false, every: true });
+    expect(costly('body.nibify.nib-x *:not(#full, #full *)')).toEqual({ contains: false, every: true });
     expect(costly('.main-view :not(:where(.x))')).toEqual({ contains: false, every: true });
     expect(costly('.a > .b, .c *')).toEqual({ contains: false, every: true });
     // (a * inside :not(…) is not the rule's last part)

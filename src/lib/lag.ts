@@ -7,7 +7,6 @@
 // its whole style sheet). What the browser does for those (style, drawing, video) shows in no part's time, only in
 // the frames and the freezes.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
-import { settings } from './settings.svelte';
 import { toast } from './pagereport';
 
 type Sum = { count: number; total: number; worst: number };
@@ -242,7 +241,7 @@ export function lagReport(r: {
   const lines = r.brief
     ? []
     : [
-        `nibify lag report · spotify ${r.spotify.version()} · ${Math.round(r.seconds)} s · Lite mode ${settings.lite ? 'on' : 'off'} · at ${r.spotify.location().replace(/\/[^/]+$/, '/…')}`,
+        `nibify lag report · spotify ${r.spotify.version()} · ${Math.round(r.seconds)} s · at ${r.spotify.location().replace(/\/[^/]+$/, '/…')}`,
         `computer: ${nav.hardwareConcurrency ?? '?'} cores · ${nav.deviceMemory ?? '?'} GB · window ${innerWidth}×${innerHeight} at ${devicePixelRatio}x · ${document.querySelectorAll('*').length} parts in the window`,
       ];
   lines.push(`while it recorded (${Math.round(r.seconds)} s): ${r.scrolls} scroll steps · ${r.songs} song changes · ${r.changes} changes to the window`, '', 'frames (16.7ms is smooth; over 33ms is a visible stutter):');
@@ -442,10 +441,15 @@ export function startLagReport(spotify: SpotifyAdapter, { seconds = 30, roundSec
   const b = document.createElement('button');
   b.id = 'nibify-lag-report';
   b.type = 'button';
-  b.textContent = 'Lag';
-  b.title = `Record ${seconds} seconds of how smoothly the window draws, then copy a report, to paste to Claude. Shift-click: compare, with each costly part of the window taken away in turn (${ROUNDS.length} × ${roundSeconds} s)`;
+  // (seen only while it records: Settings → Help presses it)
+  const say = (what: string) => {
+    b.textContent = what;
+    b.hidden = what === 'Lag';
+  };
+  say('Lag');
+  b.title = 'Recording how smoothly the window draws. Press to stop, and copy what there is';
   const copy = (text: string) => {
-    b.textContent = 'Lag';
+    say('Lag');
     spotify.copy(text).then(
       () => toast('nibify: lag report copied — paste it to Claude (Ctrl+V).'),
       () => {
@@ -470,20 +474,20 @@ export function startLagReport(spotify: SpotifyAdapter, { seconds = 30, roundSec
     if (e.shiftKey) {
       const c = (comparing = { stop: false });
       toast(`nibify: comparing lag, ${ROUNDS.length} rounds of ${roundSeconds} s — in each, open a playlist, scroll it a little, open another, the whole time.`);
-      void compareLag(spotify, { seconds: roundSeconds, say: (s) => (b.textContent = `Lag ${s}`), stopped: () => c.stop }).then((text) => {
+      void compareLag(spotify, { seconds: roundSeconds, say: (s) => say(`Lag ${s}`), stopped: () => c.stop }).then((text) => {
         comparing = null;
         copy(text);
       });
       return;
     }
     let left = seconds;
-    b.textContent = `Lag ${left}`;
+    say(`Lag ${left}`);
     running = {
       rec: recordLag(spotify),
       tick: setInterval(() => {
         left--;
         if (left <= 0) finish();
-        else b.textContent = `Lag ${left}`;
+        else say(`Lag ${left}`);
       }, 1000),
     };
     toast(`nibify: recording lag for ${seconds} s — scroll a long playlist and skip a few songs.`);

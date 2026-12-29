@@ -1,36 +1,21 @@
 <!--
-  The top of Spotify's library on the left, iTunes-style (#15): Liked Songs (with its own switch), Albums (the 2D view's
+  The top of Spotify's library on the left, iTunes-style (#15): Liked Songs, Albums (the 2D view's
   My albums) and Artists (Spotify's own artists), then a Playlists header (the owner's ask). Spotify's own header follows, with its Create,
   then its search and its sort and view picker (nibify.css), then nibify's own list (LibraryView.svelte).
 -->
 <script lang="ts">
-  import { settings } from '../lib/settings.svelte';
   import { openTwoDOn } from '../lib/views';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
-  /** with the collapse switch on, the library steps aside for Albums and Artists: Spotify's own (hidden) Collapse button
-   *  is pressed (the owner's ask); its Open Your Library brings it back */
-  const collapse = () => {
-    if (!settings.autoCollapse) return;
-    document.querySelector<HTMLButtonElement>(".main-yourLibraryX-header button[aria-label='Collapse Your Library']")?.click();
-  };
-  const albums = () => {
-    openTwoDOn(spotify, 'albums');
-    collapse();
-  };
-  const artists = () => {
-    spotify.navigate('/collection/artists');
-    collapse();
-  };
+  const albums = () => openTwoDOn(spotify, 'albums');
+  const artists = () => spotify.navigate('/collection/artists');
 </script>
 
 <nav class="nib-library-head" aria-label="Library">
-  {#if settings.likedSongs}
-    <button type="button" class="row" title="Liked Songs" onclick={() => spotify.navigate('/collection/tracks')}><span class="ic liked" aria-hidden="true"><Icon name="hearted" size={16} /></span><span class="label">Liked Songs</span></button>
-  {/if}
+  <button type="button" class="row" title="Liked Songs" onclick={() => spotify.navigate('/collection/tracks')}><span class="ic liked" aria-hidden="true"><Icon name="hearted" size={16} /></span><span class="label">Liked Songs</span></button>
   <button type="button" class="row" title="Albums" onclick={albums}><span class="ic" aria-hidden="true"><Icon name="cdic" size={16} /></span><span class="label">Albums</span></button>
   <button type="button" class="row" title="Artists" onclick={artists}><span class="ic" aria-hidden="true"><Icon name="person" size={16} /></span><span class="label">Artists</span></button>
 </nav>
