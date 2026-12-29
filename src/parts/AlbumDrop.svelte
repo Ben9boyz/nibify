@@ -1113,7 +1113,8 @@
     height: 100%;
     background: var(--nib-brass);
     transform-origin: bottom;
-    animation: eq 0.9s ease-in-out infinite alternate;
+    /* (in steps the three take together: 16 pictures a second, not one for every frame the screen has, for 12 pixels) */
+    animation: eq 0.9s steps(15) infinite alternate;
   }
   .eq i:nth-child(2) {
     animation-delay: -0.3s;

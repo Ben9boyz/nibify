@@ -194,6 +194,14 @@
   .on .turn {
     animation-play-state: running;
   }
+  /* a small one (the bottom bar's) turns 30 steps a second, which at its size looks the same: the browser redraws all
+     that lies between two things moving at once, and the bar's record and the panel's are at two corners of the window,
+     so that was nearly the whole of it, on every frame (120 a second on some screens) */
+  @container (max-width: 100px) {
+    .turn {
+      animation-timing-function: steps(54);
+    }
+  }
   /* (nibify-old kept this one in app.css; Svelte scopes keyframes, so it lives with the record now) */
   @keyframes spin {
     to {
@@ -415,6 +423,12 @@
   }
   .on .halo {
     animation: breathe 5s ease-in-out infinite alternate;
+  }
+  /* (a small one's glow in steps too, a hundredth at a time) */
+  @container (max-width: 100px) {
+    .on .halo {
+      animation-timing-function: steps(25);
+    }
   }
   @keyframes breathe {
     from {

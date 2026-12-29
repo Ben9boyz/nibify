@@ -65,3 +65,13 @@ it('nothing that holds a whole list changes what is in it by :hover', () => {
   const compact = readFileSync(join(__dirname, '../vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js'), 'utf8');
   for (const { file, css } of [...parts, { file: 'nibify.css', css: theme }, { file: 'accueil', css: compact }]) expect(`${file}: ${css.match(BIG)?.[0] ?? ''}`).toBe(`${file}: `);
 });
+
+// Two small things moving at the window's corners have the browser redraw nearly all of it each time either moves (a
+// quarter less to draw since the bar's record turns in steps).
+it('what is small and moves all the time does it in steps', () => {
+  const vinyl = readFileSync(join(PARTS, 'Vinyl.svelte'), 'utf8');
+  const small = [...vinyl.matchAll(/@container \(max-width: 100px\) \{([\s\S]*?)\n  \}/g)].map((m) => m[1]).join('');
+  expect(small).toMatch(/\.turn \{\s*animation-timing-function: steps\(54\)/);
+  expect(small).toMatch(/\.halo \{\s*animation-timing-function: steps\(/);
+  expect(readFileSync(join(PARTS, 'AlbumDrop.svelte'), 'utf8')).toMatch(/animation: eq [\d.]+s steps\(/);
+});
