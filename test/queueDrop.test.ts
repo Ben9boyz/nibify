@@ -1,7 +1,7 @@
 // Dropped on the player: into the queue (src/lib/queueDrop.ts).
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { startQueueDrop } from '../src/lib/queueDrop';
-import { startUndo } from '../src/lib/undo';
+import { startUndo, undoReport } from '../src/lib/undo';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 const song = (n: string, disc = 1, k = 1) => ({ ...fakeTrack(n, 'spotify:album:two'), uri: `spotify:track:${n}`, disc, n: k });
@@ -157,5 +157,6 @@ describe('with songs queued already', () => {
     vi.spyOn(spotify, 'moveInQueue').mockRejectedValue(new Error('no'));
     across(inside, 100, { 'text/x-spotify-tracks': 'spotify:track:p' });
     expect(await screen.findByText('Added to the queue, at the end')).toBeTruthy();
+    expect(undoReport()).toBe("queued 1, couldn't be put first (1 there): offered");
   });
 });

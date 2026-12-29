@@ -577,7 +577,9 @@
     align-self: start;
     --out: 0.2;
   }
-  .drop:hover .slv {
+  /* (of the sleeve, not of the whole: a :hover on that had every row's style worked out anew as the mouse came and
+     went, 10 ms each time) */
+  .slv:hover {
     --out: 0.25;
   }
   header {

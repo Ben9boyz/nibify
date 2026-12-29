@@ -56,3 +56,12 @@ it("every --nib- name that's read is set somewhere", () => {
   expect(read.length).toBeGreaterThan(100);
   expect([...new Set(read)].filter((r) => !set.has(r.split(' ')[0]!))).toEqual([]);
 });
+
+// A :hover on a part that holds hundreds of rows, for one thing in it, has every row's style worked out anew each time
+// the mouse comes or goes (10 ms for an open playlist). On the thing itself, or something small round it.
+it('nothing that holds a whole list changes what is in it by :hover', () => {
+  const BIG = /\.(?:drop|songs|list|rows|shelf|synced|player|room|acc-page|acc-tiles|acc-grid|nib-library-view-host|Root__main-view)(?:\.[\w-]+)*:hover\s+[^,{]/;
+  const theme = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
+  const compact = readFileSync(join(__dirname, '../vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js'), 'utf8');
+  for (const { file, css } of [...parts, { file: 'nibify.css', css: theme }, { file: 'accueil', css: compact }]) expect(`${file}: ${css.match(BIG)?.[0] ?? ''}`).toBe(`${file}: `);
+});

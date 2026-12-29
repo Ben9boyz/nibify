@@ -172,3 +172,13 @@ it("one that fails takes those before it along, not what was done meanwhile", as
   expect(newer).toHaveBeenCalledTimes(1);
   expect(older).not.toHaveBeenCalled();
 });
+
+it('put aside for a drag that never said it was over, it shows again for the next one', () => {
+  document.body.innerHTML = '';
+  offer({ text: 'One', back: () => {} });
+  const box = document.querySelector('.nib-undo')!;
+  window.dispatchEvent(new Event('dragstart'));
+  expect(box.classList.contains('is-aside')).toBe(true);
+  offer({ text: 'Two', back: () => {} });
+  expect(box.classList.contains('is-aside')).toBe(false);
+});

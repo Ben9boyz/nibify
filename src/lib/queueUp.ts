@@ -6,8 +6,13 @@ import { offer } from './undo';
 export async function queueUp(spotify: SpotifyAdapter, uris: string[], text: string, next?: string): Promise<void> {
   const had = new Set(spotify.queue().queued.map((q) => q.uid));
   await spotify.addToQueue(uris);
-  if (next && had.size) text = (await toFront(spotify, uris.length, had)) ? next : `${text}, at the end`;
-  offer({ what: `queued ${uris.length}`, text, undone: 'Taken out of the queue again', sorry: "They're no longer in the queue", back: () => takeOut(spotify, uris, had) });
+  let where = '';
+  if (next && had.size) {
+    const first = await toFront(spotify, uris.length, had);
+    text = first ? next : `${text}, at the end`;
+    where = first ? ', next' : `, couldn't be put first (${had.size} there)`;
+  }
+  offer({ what: `queued ${uris.length}${where}`, text, undone: 'Taken out of the queue again', sorry: "They're no longer in the queue", back: () => takeOut(spotify, uris, had) });
 }
 
 /** Spotify adds at the end, and shows it a moment later. Not all of them shown (a long queue): left where they are. */
