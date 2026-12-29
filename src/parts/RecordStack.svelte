@@ -114,7 +114,7 @@
 
 <div class="stack" class:sleeve={variant === 'sleeve'} class:deep={sheets.length > 1} bind:this={box}>
   {#each sheets as sheet, i (sheet.id)}
-    <div class="sheet" class:under={i < top} class:over={i > 0} class:leaving={i > top} inert={i !== top} use:dress={sheet}>
+    <div class="sheet" class:under={i < top} class:over={i > 0} class:leaving={i > top} inert={i > top} use:dress={sheet}>
       {#if sheet.kind === 'record'}
         <AlbumDrop
           {spotify}
@@ -154,8 +154,11 @@
   }
   /* (still there, its songs where they were left; hidden once the one over it has come in) */
   .sheet.under {
-    visibility: hidden;
-    transition: visibility 0s 260ms;
+    /* (skipped whole, out of the keyboard's reach too: `visibility` or `inert` is handed down to each of its songs,
+       a thousand things to style again as the one over it moves; as tall as it was, or the drop-down would shrink) */
+    content-visibility: hidden;
+    contain-intrinsic-size: auto none;
+    transition: content-visibility 0s 260ms allow-discrete;
   }
   .sheet.over {
     animation: lay 340ms cubic-bezier(0.16, 1, 0.3, 1);

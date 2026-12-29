@@ -311,7 +311,7 @@
   function findHere(e: KeyboardEvent): void {
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     // (not one under another sheet, on a view behind another page, or under full screen or Settings)
-    if (!field || field.closest('[inert]') || field.checkVisibility?.() === false || document.querySelector('[aria-modal="true"], #nibify-settings-panel')) return;
+    if (!field || field.closest('[inert], .sheet.under') || field.checkVisibility?.() === false || document.querySelector('[aria-modal="true"], #nibify-settings-panel')) return;
     e.preventDefault();
     e.stopPropagation();
     field.focus();

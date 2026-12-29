@@ -55,11 +55,16 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     expect(await screen.findByText('2 releases')).toBeTruthy();
     expect(spotify.pages()).toEqual(['/accueil']);
     expect(box()).not.toBeNull();
-    expect(song.closest<HTMLElement>('.sheet')!.inert).toBe(true);
+    expect(song.closest('.sheet.under')).not.toBeNull(); // (skipped by the browser, and by Tab: lib/focus.ts)
+    const covered = song.closest('.sheet')!;
+    for (let i = 0; i < 12; i++) {
+      await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey: i % 2 === 0 });
+      expect(covered.contains(document.activeElement)).toBe(false);
+    }
     await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(sheets()).toBe(1));
     expect(song.isConnected).toBe(true); // (the very same, not drawn again: its scroll is where it was)
-    expect(song.closest<HTMLElement>('.sheet')!.inert).toBe(false);
+    expect(song.closest('.sheet.under')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(name));
   });
 
