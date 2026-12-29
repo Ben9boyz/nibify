@@ -1,0 +1,112 @@
+// Where you left off in each album and playlist: the song and how far into it, so its drop-down can put the needle back
+// there ("Continue"). Taken down as it plays in its own order: shuffled, there's no place to go back to. Kept on this
+// computer only.
+import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { timed } from './lag';
+
+export interface Place {
+  song: string;
+  ms: number;
+  /** when you were there (ms since 1970) */
+  at: number;
+}
+const KEY = 'nibify:left-off';
+/** the one playing, by itself: it's written every few seconds, the others only as you go from one to another */
+const NOW_KEY = 'nibify:left-off-now';
+/** plenty of records; the one left longest ago goes first */
+const KEPT = 300;
+const LOOK_MS = 5000;
+/** listened to for this long before its place counts: Play pressed by mistake doesn't lose the last one */
+const HEARD_MS = 20_000;
+/** nothing to go back to this near the start, or the end */
+const EDGE_MS = 30_000;
+/** it goes on a moment before, so you hear where you are */
+const BEFORE_MS = 2000;
+
+let places: Map<string, Place> | null = null;
+
+const isPlace = (p: unknown): p is Place => !!p && typeof (p as Place).song === 'string' && (p as Place).ms >= 0 && (p as Place).at > 0;
+function read(key: string): [string, unknown][] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return v && typeof v === 'object' ? Object.entries(v) : [];
+  } catch {
+    return [];
+  }
+}
+function write(key: string, all: Iterable<[string, Place]>): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(Object.fromEntries(all)));
+  } catch {
+    // (no storage: it's known until Spotify closes)
+  }
+}
+const all = (): Map<string, Place> => (places ??= new Map([...read(KEY), ...read(NOW_KEY)].filter((e): e is [string, Place] => isPlace(e[1]))));
+
+const kept = (uri: string | null): uri is string => !!uri && /^spotify:(album|playlist):/.test(uri);
+
+/** Where you left off in it, among its songs as they are now; null when there's nothing to go back to: never played,
+ *  hardly begun, played to its end, or the song isn't in it any more. */
+export function leftOff(uri: string, songs: readonly { uri: string; durationMs: number }[]): (Place & { index: number }) | null {
+  const p = all().get(uri);
+  if (!p) return null;
+  const index = songs.findIndex((s) => s.uri === p.song);
+  if (index < 0) return null;
+  if (index === 0 && p.ms < EDGE_MS) return null;
+  if (index === songs.length - 1 && p.ms > songs[index]!.durationMs - EDGE_MS) return null;
+  return { ...p, index };
+}
+
+/** Puts it on again from there, in its own order. */
+export async function goOn(spotify: SpotifyAdapter, uri: string, { song, ms }: Place): Promise<void> {
+  if (spotify.nowPlaying().shuffle) await spotify.setShuffle(false);
+  await spotify.playAlbum(uri, song);
+  // (only once it's that song that plays: a lock may have kept another one on, which isn't to be wound)
+  for (let i = 0; i < 60; i++) {
+    const now = spotify.nowPlaying();
+    if (now.contextUri === uri && now.track?.uri === song) {
+      if (ms > BEFORE_MS) spotify.seek(ms - BEFORE_MS);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
+  places = null;
+  let on: string | null = null;
+  let heard = 0;
+  let last = Date.now();
+  const look = () => {
+    const now = spotify.nowPlaying();
+    const uri = now.contextUri;
+    const since = Date.now() - last;
+    last = Date.now();
+    if (uri !== on) {
+      // (the one left goes with the others)
+      if (kept(on) && all().has(on)) {
+        const list = [...all()].sort((a, b) => a[1].at - b[1].at).slice(-KEPT);
+        places = new Map(list);
+        write(KEY, list);
+      }
+      on = uri;
+      heard = 0;
+      return;
+    }
+    if (!kept(uri) || !now.track || now.paused || now.shuffle) return;
+    // (a song you queued in between isn't a place on the record)
+    if (uri.startsWith('spotify:album:') && now.track.album.uri !== uri) return;
+    heard += Math.min(since, 2 * LOOK_MS);
+    if (heard < HEARD_MS) return;
+    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now() };
+    all().set(uri, place);
+    write(NOW_KEY, [[uri, place]]);
+  };
+  look();
+  const timer = setInterval(timed('where you left off', look), LOOK_MS);
+  const off = spotify.onSongChange(look);
+  return () => {
+    clearInterval(timer);
+    off();
+  };
+}

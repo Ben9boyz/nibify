@@ -21,6 +21,7 @@
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
+  import { goOn, leftOff } from '../lib/leftOff';
   import { tryTo } from '../lib/say';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu } from '../lib/menu';
@@ -274,6 +275,9 @@
   /** the record itself is what plays (not a song of it from somewhere else): the button then pauses it */
   const playsThis = $derived(player.now.contextUri === uri);
   const going = $derived(playsThis && !player.now.paused);
+  /** where you left off in it, while something else plays (or nothing): in the order it plays in */
+  const order = $derived(isList ? (album?.songs ?? []) : discs.flatMap((d) => d.tracks));
+  const left = $derived(playsThis ? null : leftOff(uri, order));
   const total = $derived(discs.reduce((sum, d) => sum + d.ms, 0));
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
@@ -351,6 +355,7 @@
     void tryTo(`shuffle this ${what}`, spotify.setShuffle(true).then(() => (wantsShuffle(uri), spotify.playAlbum(uri))), player.refresh);
   };
   const play = (from?: string) => void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from), player.refresh);
+  const goBack = () => left && void tryTo('go on from there', goOn(spotify, uri, left), player.refresh);
   const toggle = () => {
     if (!playsThis) return play();
     spotify.togglePlay();
@@ -410,6 +415,7 @@
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
       <button class="ghost" type="button" disabled={empty} onclick={shufflePlay} title="Play the {what} in any order"><Icon name="shuffle" size={16} /> Shuffle</button>
+      {#if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} bind:this={field} title="Find a song (Ctrl+F or ⌘F)" onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
       {/if}

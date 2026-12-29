@@ -20,6 +20,7 @@ import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
 import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
+import { startLeftOff } from './lib/leftOff';
 import { startPictures } from './lib/pictures';
 import { startSets } from './lib/sets';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
@@ -126,6 +127,7 @@ whenReady(() => {
   part('full screen', () => startFullScreen(spotify));
   part('locks', () => startLocks(spotify));
   part('sleep timer', () => startSleep(spotify));
+  part('where you left off', () => startLeftOff(spotify));
   // locking an album opens the full-screen turntable, unless Tune the room says it stays
   whenLocked(() => settings.lockFullScreen && openFullScreen());
   part('start question', () => startSheet());
