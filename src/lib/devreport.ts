@@ -5,6 +5,7 @@
 // two and how many more; icons' drawings are left out. Spotify's right panel is in it too, even while the sidebar
 // hides it. Pictures by their host only.
 import { drawnBy } from './drawnBy';
+import { narrowReport } from './narrow';
 import { canvasReport } from './canvases';
 import { videoReport } from './restVideo';
 import { searchDropReport } from './searchDrop';
@@ -21,7 +22,7 @@ import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 
-const REPORT_BUILD = 18;
+const REPORT_BUILD = 19;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
 /** the 2D view's own word on it (vendor accueil's nibDrag) */
@@ -206,6 +207,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `text to the new room: ${textTurned()}`,
     `the window stood still:\n  ${freezes()}`,
     `canvas video: ${videoReport()}`,
+    `the room's colours said on Spotify's pages: ${narrowReport()}`,
     `after a Canvas went: ${canvasReport()}`,
     `Spotify's own time over the song's line: ${seekTimeReport()}`,
     `what last dropped down under the search: ${searchDropReport()}`,

@@ -3,12 +3,14 @@
 // The theme names those known; one this Spotify has besides is put into the same rules. (Why in full: nibify.css, by the
 // first `:not(…-set …)`.) Read once, when Spotify has a moment.
 
+import { startNarrow } from './narrow';
+
 const FAMILIES = [
   { known: '.encore-over-media-set', name: /\.encore-[a-z-]+-set(?![\w-])/g, but: '.encore-base-set' },
   { known: '.e-101111-legacy-list-row__header-side', name: /\.[\w-]*list-row__header-side(?:-flex)?(?![\w-])/g, but: '' },
 ];
 
-function* rulesIn(list: CSSRuleList): Generator<CSSStyleRule> {
+export function* rulesIn(list: CSSRuleList): Generator<CSSStyleRule> {
   for (const rule of list) {
     if ('selectorText' in rule) yield rule as CSSStyleRule;
     const inner = (rule as CSSGroupingRule).cssRules;
@@ -50,7 +52,11 @@ export function completeSets(sheets: Iterable<CSSStyleSheet> = document.styleShe
 }
 
 export function startSets(): void {
-  const go = () => void completeSets();
+  // (then the rules they're in can be narrowed: src/lib/narrow.ts)
+  const go = () => {
+    completeSets();
+    startNarrow();
+  };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 });
   else setTimeout(go, 1000);
 }
