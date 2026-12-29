@@ -848,15 +848,26 @@ function toCard(data) {
   }
 }
 
+const NIB_HOME_MS = 60 * 60 * 1000;
 function fetchHome(facet) {
   const hit = cache[facet];
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.promise;
+  // nibify: older than that, but not an hour old: what there was shows at once and a new one is fetched for the next time
+  // you come (put in when it's there, not swapped under the pointer; one at a time)
+  if (hit?.read && Date.now() - hit.at < NIB_HOME_MS) {
+    if (!(Date.now() - hit.asked < NIB_SLOW)) {
+      hit.asked = Date.now();
+      const next = requestHome(facet);
+      next.then((s) => { if (s.length && cache[facet] === hit) cache[facet] = { at: Date.now(), promise: next, read: true }; }, () => {});
+    }
+    return hit.promise;
+  }
   const promise = requestHome(facet);
   const kept = cache[facet] = { at: Date.now(), promise };
   // nibify: an empty answer isn't kept for five minutes, nor one that never comes
   const drop = () => { if (cache[facet] === kept) delete cache[facet]; };
   const never = setTimeout(drop, NIB_SLOW);
-  promise.then((s) => { clearTimeout(never); if (!s.length) drop(); }, () => { clearTimeout(never); drop(); });
+  promise.then((s) => { clearTimeout(never); kept.read = true; if (!s.length) drop(); }, () => { clearTimeout(never); drop(); });
   return promise;
 }
 
@@ -1389,7 +1400,7 @@ const NIB_SLOW = 20000;
 const NIB_AGAIN = [4000, 12000, 40000];
 // `kept` (your playlists, your albums): what was read last shows at once, and is read again behind it; only when
 // something has changed since is the page drawn again.
-const nibKeptLists = { playlists: {}, albums: {} };
+const nibKeptLists = { playlists: {}, albums: {}, audiobooks: {} };
 function useAsync(fn, deps, kept) {
   const [state, setState] = useState(() => (kept?.data ? { data: kept.data } : { loading: true }));
   const retry = useRef(null);
@@ -2918,8 +2929,8 @@ function PinnedHeroes({ main }) {
 }
 
 async function fetchAudiobooks() {
-  const r = await Spicetify.Platform.LibraryAPI.getContents({ filters: ["4"], limit: 200 });
-  return (r.items || []).filter((i) => i.type === "audiobook").map((i) => ({
+  const all = await nibAllPages((offset, limit) => Spicetify.Platform.LibraryAPI.getContents({ filters: ["4"], limit, offset }));
+  return all.filter((i) => i.type === "audiobook").map((i) => ({
     uri: i.uri, name: i.name, img: i.images?.[0]?.url || null,
     sub: (i.authors || []).map((a) => a.name).join(", ") || tr("Livre audio"),
   }));
@@ -2927,7 +2938,7 @@ async function fetchAudiobooks() {
 
 // Onglet Podcasts → Livres audio : les tiens, puis les suggestions de Spotify.
 function Audiobooks() {
-  const mine = useAsync(fetchAudiobooks, []);
+  const mine = useAsync(fetchAudiobooks, [], nibKeptLists.audiobooks);
   const home = useAsync(() => fetchHome("audiobooks-chip"), []);
   const suggested = useMemo(() => (home.data ? sectionsFor(AUDIOBOOK_TABS[0], AUDIOBOOK_TABS, home.data) : []), [home.data]);
   return h(React.Fragment, null,
@@ -3429,7 +3440,11 @@ const TOP_RANGES = [
 const TOP_QUERY = { name: "userTopContent", operation: "query", sha256Hash: "49ee15704de4a7fdeac65a02db20604aa11e46f02e809c55d9a89f6db9754356", value: null };
 const topCache = {};
 function fetchSpotifyTops(range) {
-  return (topCache[range] ||= (async () => {
+  // nibify: kept an hour (it was for as long as Spotify was open), and one that never comes isn't waited for again
+  const kept = topCache[range];
+  if (kept && Date.now() - kept.at < (kept.read ? NIB_HOME_MS : NIB_SLOW)) return kept.promise;
+  const mine = topCache[range] = { at: Date.now(), read: false };
+  mine.promise = (async () => {
     const G = Spicetify.GraphQL;
     const input = { offset: 0, limit: 50, sortBy: "AFFINITY", timeRange: range };
     const r = await G.Request(G.Definitions.userTopContent || TOP_QUERY, { includeTopArtists: true, topArtistsInput: input, includeTopTracks: true, topTracksInput: input });
@@ -3440,7 +3455,9 @@ function fetchSpotifyTops(range) {
       artists: (me.topArtists?.items || []).map((i) => i.data).filter((d) => d?.uri).map((d) => ({ uri: d.uri, name: d.profile?.name, img: src(d.visuals?.avatarImage?.sources) })),
       tracks: (me.topTracks?.items || []).map((i) => i.data).filter((d) => d?.uri).map((d) => ({ uri: d.uri, name: d.name, sub: (d.artists?.items || []).map((a) => a.profile?.name).join(", "), img: src(d.albumOfTrack?.coverArt?.sources) })),
     };
-  })().catch((e) => { delete topCache[range]; throw e; }));
+  })();
+  mine.promise.then(() => { mine.read = true; }, () => { if (topCache[range] === mine) delete topCache[range]; });
+  return mine.promise;
 }
 
 function SpotifyTopRow({ i, item, round }) {
