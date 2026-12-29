@@ -1548,7 +1548,8 @@ function Status({ state, wait, children }) {
 function usePlays() {
   const [plays, setPlays] = useState(readPlays);
   useEffect(() => {
-    const refresh = () => setPlays(readPlays());
+    // (told after every song: nibify: nothing to draw again when none of them has changed)
+    const refresh = () => setPlays((was) => { const now = readPlays(); return JSON.stringify(now) === JSON.stringify(was) ? was : now; });
     window.addEventListener("accueil:plays", refresh);
     return () => window.removeEventListener("accueil:plays", refresh);
   }, []);
@@ -1556,7 +1557,15 @@ function usePlays() {
 }
 
 const playsLabel = (n) => (n && readSettings().showPlays ? tr(n > 1 ? " · {n} écoutes" : " · {n} écoute", { n }) : "");
-const withPlays = (items, plays) => items.map((c) => ({ ...c, n: plays[c.uri]?.n || 0, sub: c.baseSub + playsLabel(plays[c.uri]?.n) }));
+// nibify: one whose count is the same is the same card as before, so only those that changed are drawn again
+const nibCounted = new WeakMap();
+const withPlays = (items, plays) => items.map((c) => {
+  const n = plays[c.uri]?.n || 0, sub = c.baseSub + playsLabel(n), was = nibCounted.get(c);
+  if (was?.n === n && was.sub === sub) return was;
+  const card = { ...c, n, sub };
+  nibCounted.set(c, card);
+  return card;
+});
 
 // nibify: what's found out about each item shows as it comes, every second at most. (It waited for a pause between two
 // answers: with hundreds of albums there is none, and nothing showed until the last.) Left, it stops asking; it went on

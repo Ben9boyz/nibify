@@ -75,3 +75,15 @@ it('no picture in the 2D view is loaded whole for a small place: they all go thr
   expect(own.length).toBeGreaterThan(7);
   expect(own.filter((p) => !p.startsWith('...nibCover('))).toEqual([]);
 });
+
+it('a card whose play count is the same is the same card, so only those that changed are drawn again', () => {
+  const from = accueil.indexOf('const nibCounted');
+  const { withPlays } = new Function('playsLabel', `${accueil.slice(from, accueil.indexOf("// nibify: what's found", from))}; return { withPlays };`)((n: number) => (n ? ` · ${n}` : ''));
+  const items = [{ uri: 'a', baseSub: 'You' }, { uri: 'b', baseSub: 'You' }];
+  const first = withPlays(items, { a: { n: 1 } });
+  expect(first).toEqual([{ uri: 'a', baseSub: 'You', n: 1, sub: 'You · 1' }, { uri: 'b', baseSub: 'You', n: 0, sub: 'You' }]);
+  const next = withPlays(items, { a: { n: 2 } });
+  expect(next[0]).toMatchObject({ n: 2, sub: 'You · 2' });
+  expect(next[0]).not.toBe(first[0]);
+  expect(next[1]).toBe(first[1]);
+});
