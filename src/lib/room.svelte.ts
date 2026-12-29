@@ -342,6 +342,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   const ticker = every(look, TICK_MS);
 
   const paint = timed('room colours', (g: Ground | null) => {
+    // (nibify's own room, with no cover's colours, is dark)
+    root.toggleAttribute('data-nib-turns', (root.dataset.ground ?? 'dark') !== (g?.scheme ?? 'dark'));
     if (!g) {
       for (const [, k] of TOKENS) root.style.removeProperty(k);
       delete root.dataset.ground;
@@ -426,5 +428,6 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
+    root.removeAttribute('data-nib-turns');
   };
 }

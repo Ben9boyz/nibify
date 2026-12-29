@@ -40,6 +40,24 @@ function begin(hour = 13) {
 }
 
 describe('the room', () => {
+  it("its text waits for the fade only from dark to light or back: else the whole window would be styled twice a song", async () => {
+    const more: Record<string, CoverTone> = { ...TONES, 'cover:dusk': { main: '#1a2030', accent: '#5566aa', light: 0.1 } };
+    const spotify = createFakeSpotify();
+    stop = startRoom(spotify, { colours: async (url) => ({ tone: more[url]!, palette: null }), hour: () => 13 });
+    const to = async (cover: string) => {
+      spotify.play([withCover(cover, cover)], null);
+      await settle();
+      vi.advanceTimersByTime(0);
+      await settle();
+      return [root.dataset.ground, root.hasAttribute('data-nib-turns')];
+    };
+    expect(await to('cover:night')).toEqual(['dark', false]);
+    expect(await to('cover:dusk')).toEqual(['dark', false]);
+    expect(await to('cover:cream')).toEqual(['light', true]);
+    expect(await to('cover:night')).toEqual(['dark', true]);
+    expect(await to('cover:dusk')).toEqual(['dark', false]);
+  });
+
   it("its quiet text reads where the cover shows through, and goes back when the cover isn't behind it", async () => {
     const spotify = createFakeSpotify();
     setRoomScheme('dark');

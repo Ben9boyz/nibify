@@ -150,10 +150,13 @@
     var(--nib-cover, none) center / cover no-repeat,
     linear-gradient(var(--nib-room), var(--nib-room)),
     var(--nib-bg);
-  /* (all at once, halfway through the background's fade: against the colour between the two rooms either's text reads,
-     where text fading through grey went under in it; and the window, thousands of parts in Spotify, is styled again
-     once. The fade that's seen is the background's, which the graphics card does by itself: src/lib/room.svelte.ts
-     `fadeFrom`. What it's painted with, --nib-bg, -glow, -amb and -room, changes at once under it, so it's painted once) */
+}
+/* A song's room comes all at once: any of these changed has the whole window, thousands of parts in Spotify, styled
+   again, long on a slow computer. The fade that's seen is the background's, which the graphics card does by itself
+   (src/lib/room.svelte.ts `fadeFrom`), and one dark room's text reads on another. Only from a dark room to a light one, or
+   back (`data-nib-turns`), does the text wait, for halfway through that fade: against the colour between the two either's
+   reads, where text fading through grey went under in it. That has the window styled twice */
+:root[data-nib-turns] {
   transition:
     --nib-ink 0s 0.2s,
     --nib-muted 0s 0.2s,
