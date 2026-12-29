@@ -1,25 +1,36 @@
 // "2 songs added to Mood · Undo": said at the foot of the window for a moment after songs are put in a playlist, dropped on
 // it or by a menu. A cover is small, and the one beside it easily hit. Undo, or ⌘Z / Ctrl+Z while it shows, takes them
 // out again (adapter: takeBack, which only ever looks past where the playlist ended before). The 2D view asks by an event
-// ('nibify:added'), and says it itself, as Spotify does, when nobody answers.
+// ('nibify:added'), and says it itself, as Spotify does, when nobody answers. A pin taken off, or that another took the
+// place of, comes back the same way ('nibify:undo').
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
-export interface Added {
-  /** the playlist, the songs put in it, and how many it had before */
-  uri: string;
-  uris: string[];
-  from: number;
+interface Words {
   text: string;
   undo?: string;
   undone?: string;
   sorry?: string;
 }
+export interface Added extends Words {
+  /** the playlist, the songs put in it, and how many it had before */
+  uri: string;
+  uris: string[];
+  from: number;
+}
+export interface Undoable extends Words {
+  /** puts it back; throws when it can't be any more */
+  back(): unknown;
+}
 
 const SHOWN_MS = 7000;
 let put = () => {};
 
+/** Songs just put in a playlist. */
+export const offerUndo = (spotify: SpotifyAdapter, a: Added): void =>
+  offer({ undone: 'Taken out again', sorry: "Couldn't take it out again", ...a, back: () => spotify.takeBack(a.uri, a.uris, a.from) });
+
 /** Says it, with Undo beside it, in place of the last one. */
-export function offerUndo(spotify: SpotifyAdapter, added: Added): void {
+export function offer(added: Undoable): void {
   put();
   const box = document.createElement('div');
   box.className = 'nib-undo';
@@ -54,10 +65,10 @@ export function offerUndo(spotify: SpotifyAdapter, added: Added): void {
     clearTimeout(timer);
     button.remove();
     try {
-      await spotify.takeBack(added.uri, added.uris, added.from);
-      text.textContent = added.undone ?? 'Taken out again';
+      await added.back();
+      text.textContent = added.undone ?? 'Undone';
     } catch {
-      text.textContent = added.sorry ?? "Couldn't take it out again";
+      text.textContent = added.sorry ?? "Couldn't undo it";
     }
     if (box.isConnected) wait(3000);
   };
@@ -87,8 +98,14 @@ export function startUndo(spotify: SpotifyAdapter): Unsubscribe {
     e.preventDefault();
     offerUndo(spotify, (e as CustomEvent<Added>).detail);
   };
+  const undo = (e: Event) => {
+    e.preventDefault();
+    offer((e as CustomEvent<Undoable>).detail);
+  };
   window.addEventListener('nibify:added', on);
+  window.addEventListener('nibify:undo', undo);
   return () => {
+    window.removeEventListener('nibify:undo', undo);
     window.removeEventListener('nibify:added', on);
     put();
   };

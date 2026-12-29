@@ -28,6 +28,10 @@ const ACCUEIL_EN = {
   "Retirer de l'accueil": "Unpin from home",
   "Discographie complète": "Full discography",
   "Épinglé sur l'accueil": "Pinned to home",
+  "Retiré de l'accueil": "Taken off home",
+  "Annuler": "Undo",
+  "De retour": "Back again",
+  "Les épingles ont changé depuis": "The pins have changed since",
   "Accueil complet (3 emplacements, Titres likés compris) : retire une épingle d'abord": "Home is full (3 slots, Liked Songs included): unpin one first",
   "Ajouté à « Plus tard »": "Added to Later",
   "{n} éléments ajoutés à « Plus tard »": "{n} items added to Later",
@@ -762,7 +766,20 @@ function accueilSetting(key, fallback) {
     if (!list.includes(uri)) writePins(list.at(-1) === "accueil:liked" ? [...list.slice(0, -1), uri, "accueil:liked"] : [...list, uri]);
     Spicetify.showNotification?.(accueilT("Épinglé sur l'accueil"));
   }
-  function unpinUri(uri) { writePins((readPins() || []).filter((u) => u !== uri)); }
+  function unpinUri(uri) {
+    const was = readPins() || [];
+    writePins(was.filter((u) => u !== uri));
+    if (was.includes(uri)) pinsUndo(was, accueilT("Retiré de l'accueil"));
+  }
+  // nibify: a pin gone at one press comes back at one: said with Undo beside it (src/lib/undo.ts). True when it was said.
+  // The pins as they were, only while they're still as this left them.
+  function pinsUndo(was, text) {
+    const left = JSON.stringify(readPins());
+    return !window.dispatchEvent(new CustomEvent("nibify:undo", { cancelable: true, detail: {
+      text, undo: accueilT("Annuler"), undone: accueilT("De retour"), sorry: accueilT("Les épingles ont changé depuis"),
+      back: () => { if (JSON.stringify(readPins()) !== left) throw new Error("the pins have changed"); writePins(was); },
+    } }));
+  }
   function isPinned(uri) { return (readPins() || []).includes(uri); }
 
   // Premier lancement : on part des épingles de la bibliothèque Spotify.
@@ -926,6 +943,6 @@ function accueilSetting(key, fallback) {
   }, 15000);
   begin();
 
-  Object.assign(window.AccueilCore, { version: ACCUEIL_VERSION, showVinyl, rym: (uri) => albumInfo(uri).then(openRym), statsAll, statsAdd, statsRemove, readLater, addLater, removeLater, inLater, findItemMenu, findTypeMenu, menuReport, describe, readPins, pinUri, unpinUri, isPinned,
+  Object.assign(window.AccueilCore, { version: ACCUEIL_VERSION, showVinyl, rym: (uri) => albumInfo(uri).then(openRym), statsAll, statsAdd, statsRemove, readLater, addLater, removeLater, inLater, findItemMenu, findTypeMenu, menuReport, describe, readPins, pinUri, unpinUri, isPinned, pinsUndo,
     setPins: (list) => { if (Array.isArray(list) && list.every((u) => typeof u === "string")) writePins(list); } });
 })();

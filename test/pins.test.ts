@@ -65,3 +65,25 @@ it('while songs or an album are dragged the playlists are told; not for a playli
   expect(adding()).toBe(false);
   vi.useRealTimers();
 });
+
+it('a pin taken off comes back where it was, unless the pins have changed since', () => {
+  const core = readFileSync('vendor/spicetify-compact/spicetify/Extensions/accueil-core.js', 'utf8');
+  const part = core.slice(core.indexOf('  function unpinUri'), core.indexOf('  function isPinned'));
+  let pins = ['a', 'b', 'c'];
+  const make = new Function('readPins', 'writePins', 'accueilT', `${part}\nreturn unpinUri;`);
+  const unpin = make(() => pins, (l: string[]) => (pins = l), (s: string) => s) as (uri: string) => void;
+  const asked: any[] = [];
+  const on = (e: Event) => void asked.push((e as CustomEvent).detail);
+  window.addEventListener('nibify:undo', on);
+  unpin('b');
+  expect(pins).toEqual(['a', 'c']);
+  asked[0].back();
+  expect(pins).toEqual(['a', 'b', 'c']);
+  unpin('nothing');
+  expect(asked).toHaveLength(1);
+  unpin('b');
+  pins = ['a', 'c', 'd'];
+  expect(() => asked[1].back()).toThrow();
+  expect(pins).toEqual(['a', 'c', 'd']);
+  window.removeEventListener('nibify:undo', on);
+});

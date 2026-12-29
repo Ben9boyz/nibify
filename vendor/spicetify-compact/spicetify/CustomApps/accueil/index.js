@@ -2726,7 +2726,10 @@ function nibPin(uri, target, found) {
     return core.pinUri(uri);
   }
   core.setPins(pins.map((u) => (u === target.uri ? uri : u)));
-  core.describe(uri).then((d) => notify(tr("{a} remplace {b}", { a: d.name, b: target.name })), () => {});
+  core.describe(uri).then((d) => {
+    const text = tr("{a} remplace {b}", { a: d.name, b: target.name });
+    if (!core.pinsUndo?.(pins, text)) notify(text);
+  }, () => {});
 }
 
 function PinHero({ item, reorder, drag, swap }) {
