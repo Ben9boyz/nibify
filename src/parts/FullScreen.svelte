@@ -16,6 +16,7 @@
   import { clock } from '../lib/format';
   import { say, tryTo } from '../lib/say';
   import { onRecord } from '../lib/onRecord.svelte';
+  import { wasHeard } from '../lib/heard.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
@@ -85,6 +86,8 @@
   /** A record played in its order is its own queue: all its songs, with those you queued after the one playing. Anything else
    *  (a playlist, shuffled, a queued song from elsewhere): the one playing and what comes after it. */
   const inOrder = $derived(!!track && !now.shuffle && songs.length > 0 && now.contextUri === track.album.uri && songAt >= 0);
+  /** how much of a song of the record has played: those before this one all have in its own order; else the ones heard */
+  const played = (seg: { track: { uri: string }; fill: number }, i: number) => (inOrder || i === songAt ? seg.fill : wasHeard(now.contextUri, seg.track.uri) ? 1 : 0);
   const rows = $derived.by((): Row[] => {
     if (!track) return [];
     const entry = (e: { uid: string; track: Row['track'] }, i: number): Row => ({ key: `${e.uid} ${i}`, track: e.track, go: () => jump(e.uid) });
@@ -261,7 +264,7 @@
                   type="button"
                   aria-current={i === place.index ? 'true' : undefined}
                   style:--f={seg.share}
-                  style:--p="{Math.round(seg.fill * 200) / 2}%"
+                  style:--p="{Math.round(played(seg, i) * 200) / 2}%"
                   onclick={() => play(seg.track.uri)}
                   aria-label="Play {seg.track.name}"
                   title={seg.track.name}

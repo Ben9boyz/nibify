@@ -26,6 +26,7 @@ import { startUndo } from './lib/undo';
 import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
 import { startLeftOff } from './lib/leftOff';
+import { startHeard } from './lib/heard.svelte';
 import { startPictures } from './lib/pictures';
 import { startSets } from './lib/sets';
 import { openFullScreen, startFullScreen } from './lib/fullscreen';
@@ -139,6 +140,7 @@ whenReady(() => {
   part('locks', () => startLocks(spotify));
   part('sleep timer', () => startSleep(spotify));
   part('where you left off', () => startLeftOff(spotify));
+  part('songs heard', () => startHeard(spotify));
   // locking an album opens the full-screen turntable, unless Settings says it stays
   whenLocked(() => settings.lockFullScreen && openFullScreen());
   part('start question', () => startSheet());
