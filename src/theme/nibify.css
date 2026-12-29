@@ -153,25 +153,7 @@
 }
 /* A song's room comes all at once: any of these changed has the whole window, thousands of parts in Spotify, styled
    again, long on a slow computer. The fade that's seen is the background's, which the graphics card does by itself
-   (src/lib/room.svelte.ts `fadeFrom`), and one dark room's text reads on another. Only from a dark room to a light one, or
-   back (`data-nib-turns`), does the text wait, for halfway through that fade: against the colour between the two either's
-   reads, where text fading through grey went under in it. That has the window styled twice */
-:root[data-nib-turns] {
-  transition:
-    --nib-ink 0s 0.2s,
-    --nib-muted 0s 0.2s,
-    --nib-brass 0s 0.2s,
-    --nib-on-brass 0s 0.2s,
-    --nib-danger 0s 0.2s,
-    --nib-cream 0s 0.2s,
-    --nib-on-cream 0s 0.2s,
-    --nib-line 0s 0.2s,
-    --nib-glass 0s 0.2s,
-    --nib-glass2 0s 0.2s,
-    --nib-shade 0s 0.2s,
-    --nib-panel 0s 0.2s,
-    --nib-raised 0s 0.2s;
-}
+   (src/lib/room.svelte.ts `fadeFrom`), and that of the text in sight, each part its own (src/lib/textTurn.ts) */
 :root[data-ground='light'] {
   --nib-shadow: color-mix(in srgb, var(--nib-ink) 50%, transparent);
 }
@@ -257,15 +239,6 @@ body.nibify .Root__top-container::before {
   will-change: transform;
 }
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
-/* a song's room, faded across whole, its text with it (src/lib/room.svelte.ts `across`): the window can be used meanwhile */
-::view-transition {
-  pointer-events: none;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.3, 0, 0.4, 1);
-}
 /* (the headings have the new colour behind them: a stripe in what's still fading) */
 .nib-was ~ * .th {
   background: none !important;

@@ -8,7 +8,7 @@ import { drawnBy } from './drawnBy';
 import { videoReport } from './restVideo';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
-import { fadesHow } from './room.svelte';
+import { textTurned } from './textTurn';
 import { colourReport } from './coverColours';
 import { freezes } from './freezes';
 import { menuReport } from './menu';
@@ -200,7 +200,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (which of Spotify's menus it was, how long it took, and whether a song could be taken out by it)
     `right-clicks, oldest first (menu there/drawn): ${menuReport()}`,
     `song changes, oldest first: ${songTimes()}`,
-    `room fades: ${fadesHow()}`,
+    `text to the new room: ${textTurned()}`,
     `the window stood still:\n  ${freezes()}`,
     `canvas video: ${videoReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)

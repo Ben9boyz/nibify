@@ -78,7 +78,7 @@ const card = (i: number) => {
 };
 document.body.insertAdjacentHTML(
   'afterbegin',
-  `<div id="main" style="display:grid;grid-template:56px minmax(0,1fr) / 250px minmax(0,1fr) 320px;height:100vh">
+  `<div id="main" class="Root__top-container" style="display:grid;grid-template:56px minmax(0,1fr) / 250px minmax(0,1fr) 320px;height:100vh">
   <header class="Root__globalNav" style="grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;padding:0 16px"><button data-testid="user-widget-link" style="width:32px;height:32px;border-radius:50%"></button></header>
   <nav id="Desktop_LeftSidebar_Id" class="Root__nav-bar" style="grid-area:2/1;min-height:0;display:flex;flex-direction:column"><nav class="main-navBar-mainNav" style="flex:1;min-height:0"><div class="main-yourLibraryX-libraryContainer" style="height:100%;overflow:auto"><div class="main-yourLibraryX-rootListHeader"></div></div></nav></nav>
   <div class="Root__main-view" style="grid-area:2/2;font-family:Manrope;color:var(--nib-ink);position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:32px 24px"><section class="acc-section"><h2 class="acc-title">Albums</h2><div class="acc-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px">${covers.map((_, i) => card(i)).join('')}</div></section></div></div></div></div>

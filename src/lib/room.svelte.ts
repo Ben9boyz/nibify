@@ -13,6 +13,7 @@ import { flushSync, untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
 import { lookFor } from './pictures';
 import { timed } from './lag';
+import { turnText } from './textTurn';
 import { groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Palette } from './palette';
@@ -269,7 +270,8 @@ export function roomReport(): Record<string, unknown> {
 }
 
 /** how long the last record's room takes to fade off the new one's */
-const FADE_MS = 640;
+const FADE_MS = 480;
+const FADE_EASE = 'cubic-bezier(0.3, 0, 0.4, 1)';
 /** songs skipped through fast: no more than this many rooms on their way off at once */
 const FADING = 3;
 
@@ -301,41 +303,15 @@ function fadeFrom(): void {
   // (under the ones before it, at the end of the host otherwise: Spotify's own parts keep their places)
   host.insertBefore(was, others[0] ?? null);
   const gone = () => was.remove();
-  was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'cubic-bezier(0.3, 0, 0.4, 1)', fill: 'forwards' }).finished.then(gone, gone);
+  was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: FADE_EASE, fill: 'forwards' }).finished.then(gone, gone);
 }
 
-/** a change of room being faded by the browser itself, its text with it */
-let whole = false;
-/** how long the window stood still each time while its picture was taken; slower than this twice, and it isn't done again */
-const held: number[] = [];
-const SLOW_MS = 260;
-const tooSlow = () => held.filter((ms) => ms > SLOW_MS).length > 1;
-/** for the report: how the room fades here */
-export const fadesHow = (): string => `${tooSlow() ? 'the background alone (the whole was slow here)' : 'whole, text and all'}; its picture took ${held.slice(-6).join(', ') || '(none yet)'} ms`;
-/** The room changed to another record's, faded across: the window as it was and as it is now, both as pictures, one over
- *  the other, so the text, the background and everything in the room's colours go together, and the window is styled once
- *  (nibify.css ::view-transition). Where the browser has no such thing, the background fades alone. */
+/** The room changed to another record's, faded across: the background, and the text in sight with it (textTurn.ts). */
 function across(change: () => void): void {
-  const still = document.hidden || document.documentElement.classList.contains('nib-lite');
-  const start = (document as { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } }).startViewTransition;
-  if (still || !start || tooSlow()) {
-    if (!still) fadeFrom();
-    return change();
-  }
-  const asked = performance.now();
-  const t = start.call(document, () => {
-    if (!document.hidden) held.push(Math.round(performance.now() - asked));
-    if (held.length > 20) held.shift();
-    whole = true;
-    try {
-      flushSync(change);
-    } finally {
-      whole = false;
-    }
-  });
-  // (skipped on to another song in the middle of it, or the window hidden: it's simply there)
-  t.ready.catch(() => {});
-  t.finished.catch(() => {});
+  if (document.hidden || document.documentElement.classList.contains('nib-lite')) return change();
+  fadeFrom();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+  turnText(() => flushSync(change), FADE_MS, FADE_EASE);
 }
 
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
@@ -377,7 +353,6 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
 
   const paint = timed('room colours', (g: Ground | null) => {
     // (nibify's own room, with no cover's colours, is dark)
-    root.toggleAttribute('data-nib-turns', !whole && (root.dataset.ground ?? 'dark') !== (g?.scheme ?? 'dark'));
     if (!g) {
       for (const [, k] of TOKENS) root.style.removeProperty(k);
       delete root.dataset.ground;
@@ -462,6 +437,5 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
-    root.removeAttribute('data-nib-turns');
   };
 }

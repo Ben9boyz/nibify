@@ -40,24 +40,6 @@ function begin(hour = 13) {
 }
 
 describe('the room', () => {
-  it("its text waits for the fade only from dark to light or back: else the whole window would be styled twice a song", async () => {
-    const more: Record<string, CoverTone> = { ...TONES, 'cover:dusk': { main: '#1a2030', accent: '#5566aa', light: 0.1 } };
-    const spotify = createFakeSpotify();
-    stop = startRoom(spotify, { colours: async (url) => ({ tone: more[url]!, palette: null }), hour: () => 13 });
-    const to = async (cover: string) => {
-      spotify.play([withCover(cover, cover)], null);
-      await settle();
-      vi.advanceTimersByTime(0);
-      await settle();
-      return [root.dataset.ground, root.hasAttribute('data-nib-turns')];
-    };
-    expect(await to('cover:night')).toEqual(['dark', false]);
-    expect(await to('cover:dusk')).toEqual(['dark', false]);
-    expect(await to('cover:cream')).toEqual(['light', true]);
-    expect(await to('cover:night')).toEqual(['dark', true]);
-    expect(await to('cover:dusk')).toEqual(['dark', false]);
-  });
-
   it("its quiet text reads where the cover shows through, and goes back when the cover isn't behind it", async () => {
     const spotify = createFakeSpotify();
     setRoomScheme('dark');
@@ -254,47 +236,6 @@ describe('the room', () => {
     setRoomScheme('auto');
     await settle();
     expect(root.dataset.ground).toBeUndefined();
-  });
-});
-
-describe('from one record to the next, where the browser can fade the whole window', () => {
-  type Doc = { startViewTransition?: unknown };
-  let stop = () => {};
-  afterEach(() => {
-    stop();
-    delete (document as Doc).startViewTransition;
-  });
-
-  it('the text and the background change together, inside one fade; again and again too slow, it fades the background alone', async () => {
-    vi.useRealTimers();
-    const root = document.documentElement;
-    let slow = 0;
-    const fades: string[][] = [];
-    (document as Doc).startViewTransition = (change: () => void) => {
-      const was = root.dataset.ground ?? 'dark';
-      for (const until = performance.now() + slow; performance.now() < until; );
-      change();
-      // (all of it is there as the fade begins, and nothing waits for halfway through)
-      fades.push([was, root.dataset.ground ?? 'dark', String(root.hasAttribute('data-nib-turns'))]);
-      return { ready: Promise.resolve(), finished: Promise.resolve() };
-    };
-    const covers = ['cream', 'night', 'cream2', 'night2', 'cream3'];
-    const songs = covers.map((c) => ({ ...fakeTrack(c), coverUrl: c }));
-    const spotify = createFakeSpotify();
-    spotify.play(songs, null, 0);
-    stop = startRoom(spotify, { colours: async (url) => ({ tone: { main: url.startsWith('cream') ? '#efe6d6' : '#101820', accent: '#d6a84e', light: url.startsWith('cream') ? 0.85 : 0.1 }, palette: null, blur: `data:${url}` }), hour: () => 13 });
-    const settle = () => new Promise((r) => setTimeout(r, 30));
-    await settle();
-    spotify.next();
-    await settle();
-    expect(fades).toEqual([['dark', 'light', 'false'], ['light', 'dark', 'false']]);
-    slow = 280;
-    for (let i = 0; i < 3; i++) {
-      spotify.next();
-      await settle();
-    }
-    expect(fades).toHaveLength(4);
-    expect(root.dataset.ground).toBe('light');
   });
 });
 

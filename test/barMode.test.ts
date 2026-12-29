@@ -253,6 +253,20 @@ describe("the bottom bar's turntable and lock", () => {
     expect(tools()?.parentElement?.firstElementChild).toBe(tools());
   });
 
+  it.each(['modified', 'original'] as const)("%s Spotify: a press on the bar's cover opens the full-screen turntable; with Shift, what Spotify does", async (player) => {
+    begin(player);
+    const cover = document.querySelector('[data-testid="cover-art-button"]')!;
+    const spotifys = vi.fn();
+    document.body.addEventListener('click', spotifys);
+    await fireEvent.click(cover.querySelector('img')!, { shiftKey: true });
+    expect(spotifys).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('#nibify-full')).toBeNull();
+    await fireEvent.click(cover.querySelector('img')!);
+    document.body.removeEventListener('click', spotifys);
+    expect(spotifys).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('#nibify-full')).toBeTruthy();
+  });
+
   it('the lock sits after the turntable and the way you listen', () => {
     begin('original');
     expect([...tools()!.querySelectorAll('button')].slice(0, 3).map((b) => b.getAttribute('aria-label'))).toEqual(['Full-screen turntable', 'Intentional listening', 'Lock this record']);
