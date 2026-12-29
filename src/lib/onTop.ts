@@ -1,6 +1,8 @@
 // What lies over everything else and has the keys to itself: Esc closes it and nothing under it, and Ctrl+F stays out.
 // Only what can be seen counts: a window Spotify leaves in the page, hidden, kept both keys from an open album (its "Welcome to Studio", in the owner's
 // Report).
+import { findLate } from './findKey';
+
 const OVER =
   '[aria-modal="true"], .GenericModal, [role="menu"], #nibify-settings-panel, #nibify-full:not(.nib-leaving), [role="dialog"][aria-label="Takanaka"]';
 
@@ -22,4 +24,4 @@ export function heardKey(key: 'esc' | 'find', what: string): void {
   const over = onTop();
   last[key] = what + (over ? ` (over it: ${said(over)})` : '');
 }
-export const keysReport = (): string => `Esc: ${last.esc ?? 'not heard'}; Ctrl+F: ${last.find ?? 'not heard'}`;
+export const keysReport = (): string => `Esc: ${last.esc ?? 'not heard'}; Ctrl+F: ${last.find ?? 'not heard'}${findLate()}`;

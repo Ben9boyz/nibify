@@ -240,11 +240,14 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     following = true;
     Player.addEventListener?.('songchange', () => {
       const now = playing()?.uri;
-      if (after && after.places.length < 12 && now && contextOf() === after.uri) after.places.push(after.order.indexOf(now) + 1);
+      if (after && followed === pressed && after.places.length < 12 && now && contextOf() === after.uri) after.places.push(after.order.indexOf(now) + 1);
     });
   };
   /** (for the Report) */
   let playedHow = '(none yet)';
+  /** what became of the last Shuffle, and the press it was: kept when a song is pressed after */
+  let shuffledHow = '';
+  let followed = 0;
   let readHow = '(none yet)';
   /** how the last playlist's play counts were found, for the report */
   let streamsHow = '(not asked)';
@@ -708,7 +711,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }, null),
       };
     },
-    playedReport: () => ({ pressed: playedHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}` : ''), read: readHow, streams: streamsHow }),
+    playedReport: () => ({ pressed: playedHow + shuffledHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}` : ''), read: readHow, streams: streamsHow }),
     needsReport() {
       const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
       const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);
@@ -830,6 +833,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const before = playing()?.uri;
       // (from one of its songs: with none said, Spotify began some at their first, shuffle on or not)
       follow(uri, order);
+      // (the press the next line makes)
+      followed = pressed + 1;
+      shuffledHow = '';
       await this.playAlbum(uri, first);
       const mine = pressed;
       void (async () => {
@@ -840,7 +846,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         for (let i = 0; i < 20 && ours() && !there(); i++) await wait(100);
         if (!ours()) return;
         // (something else was started meanwhile, or a lock refused it: left as it is)
-        if (contextOf() !== uri) return void (playedHow += '; shuffle: not playing, left as it was');
+        if (contextOf() !== uri) return void (shuffledHow += '; shuffle: not playing, left as it was');
         const started = there();
         const kept = safe(() => Player.getShuffle(), true);
         if (!kept) await this.setShuffle(true);
@@ -852,18 +858,18 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         for (let i = 0; i < 15 && ours() && started && few(); i++) await wait(100);
         if (!ours() || contextOf() !== uri) return;
         const wrong = !started ? 'the song did NOT change' : few() && coming().length ? `only ${new Set(coming()).size} songs to come` : inItsOrder(coming(), order) ? 'songs IN ORDER' : '';
-        playedHow += `; shuffle: ${kept ? 'kept on' : 'TURNED OFF by Spotify, on again'}, ${wrong || (coming().length ? 'songs mixed' : 'the songs to come could NOT be read')}`;
+        shuffledHow += `; shuffle: ${kept ? 'kept on' : 'TURNED OFF by Spotify, on again'}, ${wrong || (coming().length ? 'songs mixed' : 'the songs to come could NOT be read')}`;
         if (!wrong || order.length < 2) return;
         await deal(uri, order, started ? playing()?.uri : first);
-        playedHow += ', mixed by nibify instead';
+        shuffledHow += ', mixed by nibify instead';
         // (and still only a few: it's Spotify's shuffle that goes round them. The list is mixed without it)
         const list = dealt?.from;
         await wait(700);
         for (let i = 0; i < 10 && ours() && few(); i++) await wait(100);
         if (!ours() || dealt?.from !== list || contextOf() !== uri || !few() || !coming().length) return;
         await this.setShuffle(false);
-        playedHow += `, still only ${new Set(coming()).size} to come: Spotify's shuffle turned off`;
-      })().catch((e) => void (playedHow += `, failed: ${e?.message ?? e}`));
+        shuffledHow += `, still only ${new Set(coming()).size} to come: Spotify's shuffle turned off`;
+      })().catch((e) => void (shuffledHow += `, failed: ${e?.message ?? e}`));
     },
     async playArtist(uri, from) {
       const mine = ++pressed;

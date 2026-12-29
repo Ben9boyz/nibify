@@ -7,7 +7,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { every } from '../lib/beat';
-  import { readDjIcon, takeDjIcon } from '../lib/djIcon';
+  import { DJ_ICON, readDjIcon, takeDjIcon } from '../lib/djIcon';
   import type { SpotifyAdapter } from '../spotify/adapter';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
@@ -18,7 +18,7 @@
   /** Spotify's: the only button here whose picture lies in a box straight inside it */
   const THEIRS = '.main-nowPlayingBar-extraControls > span > button > div > svg';
   const ICON = 'nibify:dj-icon';
-  let icon = $state.raw(untrack(() => readDjIcon(spotify.stored(ICON))));
+  let icon = $state.raw(untrack(() => readDjIcon(spotify.stored(ICON)) ?? DJ_ICON));
   let theirs = $state(false);
   let starting = $state(false);
   const look = () => {
@@ -48,11 +48,7 @@
 
 {#if !theirs}
   <button type="button" class="nib-bar-dj" class:starting aria-label="Start the DJ" title="DJ" onclick={start}>
-    {#if icon}
-      <svg viewBox={icon.box} width="16" height="16" fill="currentColor" aria-hidden="true">{#each icon.paths as p, i (i)}<path d={p.d} fill-rule={p.rule} clip-rule={p.rule} />{/each}</svg>
-    {:else}
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5.6 5.600a9 9 0 1 0 12.800 0" /><path d="M9 10v4M12 3v14M15 9v6" /></svg>
-    {/if}
+    <svg viewBox={icon.box} width="16" height="16" fill="currentColor" aria-hidden="true">{#each icon.paths as p, i (i)}<path d={p.d} fill-rule={p.rule} clip-rule={p.rule} />{/each}</svg>
   </button>
 {/if}
 

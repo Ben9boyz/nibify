@@ -16,6 +16,7 @@
   import { coverSizes, tinyCover } from '../lib/imageUrl';
   import Cover from './Cover.svelte';
   import { onceDrawn, typedIn } from '../lib/focus';
+  import { onFind } from '../lib/findKey';
   import { heardKey, onTop, shows } from '../lib/onTop';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
@@ -693,18 +694,19 @@
       anchor = null;
       return;
     }
-    if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+  }
+  function findSong(): boolean {
     // (not one under another sheet, on a view behind another page, or under full screen or Settings)
     const here = section;
-    if (!here || here.closest('[inert], .sheet.under') || here.checkVisibility?.() === false || onTop()) return;
+    if (!here || here.closest('[inert], .sheet.under') || here.checkVisibility?.() === false || onTop()) return false;
     // (a short record in a drop-down: the key is the 2D view's own search, twod/arrows.ts)
-    if (!field && !((variant === 'sleeve' || isList) && (album?.songs.length ?? 0) > 1)) return;
-    e.preventDefault();
-    e.stopPropagation();
+    if (!field && !((variant === 'sleeve' || isList) && (album?.songs.length ?? 0) > 1)) return false;
     heardKey('find', 'in the record');
     asked = true;
     void tick().then(() => (field?.focus(), field?.select()));
+    return true;
   }
+  $effect(() => onFind(findSong));
   /** where the playing song is in a long playlist (-1: it isn't) */
   const playingAt = $derived(isList && canFind && playingSong ? album!.songs.findIndex((s) => s.uri === playingSong) : -1);
   const NEAR = 600;
