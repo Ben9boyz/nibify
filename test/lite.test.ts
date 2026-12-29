@@ -8,7 +8,6 @@ import { loadSettings, setAlbumOpens, setLite, settings } from '../src/lib/setti
 import { startLite } from '../src/lib/lite.svelte';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
-import { startSleeve } from '../src/lib/sleeve';
 import { startRoom } from '../src/lib/room.svelte';
 import { setCoverGlow } from '../src/lib/settings.svelte';
 
@@ -149,22 +148,6 @@ describe('pages and the room, in Lite mode', () => {
     setLite(false);
     setAlbumOpens('drop');
     setCoverGlow(true);
-  });
-
-  it('opens a page from the 2D view filling its space, as Spotify does: no sleeve, no 2D view under it', () => {
-    document.body.innerHTML = '<div class="Root__main-view"></div>';
-    setAlbumOpens('pull');
-    setLite(true);
-    const spotify = createFakeSpotify({ start: '/accueil' });
-    stop = startSleeve(spotify);
-    spotify.navigate('/album/a');
-    expect(document.body.classList.contains('nib-sleeve')).toBe(false);
-    expect(document.querySelector('.nib-sleeve-x, .nib-home-under')).toBeNull();
-    // (and the sleeve again once Lite mode is off)
-    setLite(false);
-    spotify.navigate('/accueil');
-    spotify.navigate('/album/a');
-    expect(document.body.classList.contains('nib-sleeve')).toBe(true);
   });
 
   it("takes the album's blurred picture away from behind the room, and gives it back when off; the setting stays", async () => {

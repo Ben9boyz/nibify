@@ -9,7 +9,6 @@
 import { mount, unmount } from 'svelte';
 import RecordStack from '../parts/RecordStack.svelte';
 import { albumOpensNow } from '../lib/settings.svelte';
-import { flyTo } from '../lib/fly';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { pointedAt, pointedAway } from '../lib/pointed';
@@ -341,21 +340,17 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (pulled) return; // (one out at a time: it goes back first)
     const opens = albumOpensNow();
     if (opens === 'page') {
-      // Lite mode: Spotify's page, nothing flying
+      // Spotify's page, filling the view; its colours read as it opens, so it shows in them at once
       close(false);
       const page = pageOf(uri);
+      const { coverUrl } = shownOf(card);
+      if (page && coverUrl) void warmPage(uri, coverUrl);
       if (page) spotify.navigate(page);
       return;
     }
     if (opens === 'sleeve') {
       close(false);
       pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, flip, onclose: putBack });
-      return;
-    }
-    if (opens === 'pull') {
-      // turned over into Spotify's own page for it (lib/fly.ts)
-      close(false);
-      void flyTo(spotify, uri, card.querySelector('.acc-cover, .acc-tile-img') ?? card);
       return;
     }
     const same = open?.uri === uri;

@@ -327,7 +327,7 @@ function splashOf(colours: Palette, seed: number) {
 }
 
 /** Splatter's drops: flung from the middle, long in the direction they flew, fine spray between them. */
-function splash(g: CanvasRenderingContext2D, size: number, colours: Palette, seed: number): void {
+export function splash(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, size: number, colours: Palette, seed: number): void {
   const random = randomOf(seed ^ 0x5bd1e995);
   const R = size / 2;
   const own = splashOf(colours, seed);
@@ -375,19 +375,27 @@ const asked = new Map<number, string>();
 const rest = () => new Promise<void>((go) => setTimeout(go));
 
 async function draw(press: Drawn, colours: Palette, seed: number, size: number): Promise<string | null> {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext('2d');
-  if (!g) return null;
   const aside = await drawnAside({ press, colours, seed, size });
-  g.putImageData(aside ? new ImageData(aside, size, size) : await drawnHere(g.createImageData(size, size), press, colours, seed), 0, 0);
-  if (press === 'splatter') splash(g, size, colours, seed);
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', 0.92));
+  const blob = aside instanceof Blob ? aside : await packedHere(aside, press, colours, seed, size);
   if (!blob) return null;
   const url = URL.createObjectURL(blob);
   // (ready to show at once, so the record never blinks)
   await Object.assign(new Image(), { src: url }).decode().catch(() => {});
   return url;
+}
+
+/** how a record's picture is packed */
+export const packed = { type: 'image/webp', quality: 0.92 };
+/** the picture packed on this thread, from the other's pixels or its own (kept off the graphics card: reading a picture
+ *  back from there, the window stands still until the card gets to it) */
+async function packedHere(pixels: Exclude<Awaited<ReturnType<typeof drawnAside>>, Blob>, press: Drawn, colours: Palette, seed: number, size: number): Promise<Blob | null> {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  if (!g) return null;
+  g.putImageData(pixels ? new ImageData(pixels, size, size) : await drawnHere(g.createImageData(size, size), press, colours, seed), 0, 0);
+  if (press === 'splatter') splash(g, size, colours, seed);
+  return new Promise((done) => canvas.toBlob(done, packed.type, packed.quality));
 }
 
 /** the same sums on this thread, a few milliseconds at a time */

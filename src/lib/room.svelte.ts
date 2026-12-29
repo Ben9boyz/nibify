@@ -9,7 +9,7 @@
 //    moment, so it never flashes
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
 import { every } from './beat';
-import { untrack } from 'svelte';
+import { flushSync, untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
 import { lookFor } from './pictures';
 import { timed } from './lag';
@@ -304,6 +304,40 @@ function fadeFrom(): void {
   was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'cubic-bezier(0.3, 0, 0.4, 1)', fill: 'forwards' }).finished.then(gone, gone);
 }
 
+/** a change of room being faded by the browser itself, its text with it */
+let whole = false;
+/** how long the window stood still each time while its picture was taken; slower than this twice, and it isn't done again */
+const held: number[] = [];
+const SLOW_MS = 260;
+const tooSlow = () => held.filter((ms) => ms > SLOW_MS).length > 1;
+/** for the report: how the room fades here */
+export const fadesHow = (): string => `${tooSlow() ? 'the background alone (the whole was slow here)' : 'whole, text and all'}; its picture took ${held.slice(-6).join(', ') || '(none yet)'} ms`;
+/** The room changed to another record's, faded across: the window as it was and as it is now, both as pictures, one over
+ *  the other, so the text, the background and everything in the room's colours go together, and the window is styled once
+ *  (nibify.css ::view-transition). Where the browser has no such thing, the background fades alone. */
+function across(change: () => void): void {
+  const still = document.hidden || document.documentElement.classList.contains('nib-lite');
+  const start = (document as { startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> } }).startViewTransition;
+  if (still || !start || tooSlow()) {
+    if (!still) fadeFrom();
+    return change();
+  }
+  const asked = performance.now();
+  const t = start.call(document, () => {
+    if (!document.hidden) held.push(Math.round(performance.now() - asked));
+    if (held.length > 20) held.shift();
+    whole = true;
+    try {
+      flushSync(change);
+    } finally {
+      whole = false;
+    }
+  });
+  // (skipped on to another song in the middle of it, or the window hidden: it's simply there)
+  t.ready.catch(() => {});
+  t.finished.catch(() => {});
+}
+
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
   const root = document.documentElement;
   const read = opts.colours ?? coverColours;
@@ -343,7 +377,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
 
   const paint = timed('room colours', (g: Ground | null) => {
     // (nibify's own room, with no cover's colours, is dark)
-    root.toggleAttribute('data-nib-turns', (root.dataset.ground ?? 'dark') !== (g?.scheme ?? 'dark'));
+    root.toggleAttribute('data-nib-turns', !whole && (root.dataset.ground ?? 'dark') !== (g?.scheme ?? 'dark'));
     if (!g) {
       for (const [, k] of TOKENS) root.style.removeProperty(k);
       delete root.dataset.ground;
@@ -361,8 +395,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       if (!url) {
         // (no song, or one with no cover: once it's clear this isn't just the gap between songs)
         const later = setTimeout(() => {
-          if (look) fadeFrom();
-          look = null;
+          if (look) across(() => (look = null));
         }, HOLD_MS);
         return () => clearTimeout(later);
       }
@@ -370,8 +403,9 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         url,
         (l) => {
           // (another song of the same record: nothing to fade)
-          if ((l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) fadeFrom();
-          look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null };
+          const now = () => (look = l && { tone: l.tone, palette: l.palette, blur: l.blur ?? null, shows: l.shows ?? null });
+          if ((l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now);
+          else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
         },
         read,

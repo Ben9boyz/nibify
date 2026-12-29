@@ -33,14 +33,14 @@ afterEach(() => {
 });
 
 describe('a pressing drawn aside', () => {
-  it('gives each asker its own pixels, whatever order they come in, from one thread', async () => {
+  it('gives each asker its own picture, whatever order they come in, from one thread', async () => {
     const drawn = await fresh();
     const [a, b] = [drawn(ask(2)), drawn(ask(3))];
     const [w] = made;
     expect(made).toHaveLength(1);
     const [first, second] = w!.asked;
-    w!.onmessage!({ data: { id: second!.id, pixels: 'B' } });
-    w!.onmessage!({ data: { id: first!.id, pixels: 'A' } });
+    w!.onmessage!({ data: { id: second!.id, drawn: 'B' } });
+    w!.onmessage!({ data: { id: first!.id, drawn: 'A' } });
     expect(await a).toBe('A');
     expect(await b).toBe('B');
   });
@@ -65,4 +65,13 @@ describe('a pressing drawn aside', () => {
     blocked = true;
     expect(await (await fresh())(ask(2))).toBeNull();
   });
+});
+
+// Read back from the graphics card, a picture has the window stand still until the card gets to it: 1.2 s on the owner's.
+it('no canvas is put on the graphics card, as each is read back', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(ts|svelte)$/.test(f));
+  const asked = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/getContext\('2d'[^)]*\)/g)].map((m) => `${f}: ${m[0]}`));
+  expect(asked.length).toBeGreaterThan(3);
+  expect(asked.filter((a) => !a.includes('willReadFrequently: true'))).toEqual([]);
 });

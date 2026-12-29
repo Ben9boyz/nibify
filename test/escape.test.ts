@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
 import { createFakeSpotify } from '../src/spotify/fake';
 
-/** an open album, as twod/drop.ts and lib/sleeve.ts hear Esc: on the window from the start, unless it was used */
+/** an open album, as twod/drop.ts hears Esc: on the window from the start, unless it was used */
 const under = vi.fn();
 const heard = (e: KeyboardEvent) => void (e.key === 'Escape' && !e.defaultPrevented && under());
 const esc = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });

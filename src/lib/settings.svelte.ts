@@ -20,7 +20,7 @@ const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' &
 export type PlayerPlace = 'nibify' | 'modified' | 'original';
 export const PLAYER_PLACES: readonly PlayerPlace[] = ['nibify', 'modified', 'original'];
 /** the stored Player, the two it had before (#14) carried over: the sidebar is nibify, the bar original Spotify */
-const playerOf = (v: unknown): PlayerPlace => (v === 'bar' ? 'original' : (PLAYER_PLACES.find((p) => p === v) ?? 'nibify'));
+const playerOf = (v: unknown): PlayerPlace => (v === 'bar' ? 'original' : v === 'sidebar' ? 'nibify' : (PLAYER_PLACES.find((p) => p === v) ?? 'modified'));
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
@@ -96,9 +96,8 @@ export interface Settings {
   lockPlaylists: boolean;
   /** Lite mode (#16), for slow computers: no blur outside full screen, and albums open straight to Spotify's page */
   lite: boolean;
-  /** with an album opening as Spotify's page: that page fills the view, as a plain Spotify page, not floating over
-   *  the 2D view (#24) */
-  fillView: boolean;
+  /** the record looks a little way out of the cover in the drop-down and nibify's own sleeve */
+  recordPeeks: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
   library: boolean;
   /** the library's Liked Songs row (#15) */
@@ -185,7 +184,7 @@ export function loadSettings(): Settings {
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
     lite: saved.lite === true,
-    fillView: saved.fillView === true,
+    recordPeeks: saved.recordPeeks === true,
     library: saved.library === true,
     likedSongs: saved.likedSongs !== false,
     folders: saved.folders !== false,
@@ -238,8 +237,8 @@ export function setPlayer(player: PlayerPlace): void {
   settings.player = player;
   save();
 }
-export function setFillView(fillView: boolean): void {
-  settings.fillView = fillView;
+export function setRecordPeeks(recordPeeks: boolean): void {
+  settings.recordPeeks = recordPeeks;
   save();
 }
 export function setAlbumOpens(albumOpens: AlbumOpens): void {
@@ -328,18 +327,12 @@ export function setLite(lite: boolean): void {
   settings.lite = lite;
   save();
 }
-/** how an album opens now: as "An album opens" says, or Spotify's page straight away in Lite mode (#16), which leaves
- *  the setting as it is for when Lite mode is off */
 /** whether the playing cover, blurred, is behind the room now: as Tune the room says, never in Lite mode (#16),
  *  which leaves the setting as it is */
 export const coverGlowNow = (): boolean => settings.coverGlow && !settings.lite;
-/** Pages opened from the 2D view fill it, as Spotify's plain page: "An album opens" is Spotify's page with Fill the
- *  view (#24), or Lite mode is on */
-export const fillsView = (): boolean => settings.lite || (settings.albumOpens === 'pull' && settings.fillView);
-/** whether Spotify's own pages float over the 2D view: only when an album opens in Spotify's sleeve (else they fill the
- *  main view, as Spotify has them, and fade in: lib/arrive.ts) */
-export const pagesFloat = (): boolean => settings.albumOpens === 'pull' && !fillsView();
-export const albumOpensNow = (): AlbumOpens | 'page' => (fillsView() ? 'page' : settings.albumOpens);
+/** how an album opens now: as "An album opens" says ("pull" is Spotify's page), or Spotify's page in Lite mode (#16) too,
+ *  which leaves the setting as it is for when Lite mode is off */
+export const albumOpensNow = (): Exclude<AlbumOpens, 'pull'> | 'page' => (settings.lite || settings.albumOpens === 'pull' ? 'page' : settings.albumOpens);
 export function setLibrary(library: boolean): void {
   settings.library = library;
   save();

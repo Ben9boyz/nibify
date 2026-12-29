@@ -1,5 +1,5 @@
 <!--
-  Modified Spotify (#13, #19, the owner's ask): the full-screen player's turntable at the top of Spotify's Now
+  The Nibify player (#13, #19, the owner's ask): the full-screen player's turntable at the top of Spotify's Now
   Playing panel (or, with Settings → Player → Turntable off, just the album and its record), in the room's colour, where Spotify's cover or Canvas video was. Spotify's Canvas stays mounted
   underneath (the 3D TV corner reads it); while it plays and Settings → Player says so, it shows instead of this
   (playerMode.svelte.ts, nibify.css). The deck leans after the mouse as in full screen, a little less.

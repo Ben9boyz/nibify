@@ -257,6 +257,47 @@ describe('the room', () => {
   });
 });
 
+describe('from one record to the next, where the browser can fade the whole window', () => {
+  type Doc = { startViewTransition?: unknown };
+  let stop = () => {};
+  afterEach(() => {
+    stop();
+    delete (document as Doc).startViewTransition;
+  });
+
+  it('the text and the background change together, inside one fade; again and again too slow, it fades the background alone', async () => {
+    vi.useRealTimers();
+    const root = document.documentElement;
+    let slow = 0;
+    const fades: string[][] = [];
+    (document as Doc).startViewTransition = (change: () => void) => {
+      const was = root.dataset.ground ?? 'dark';
+      for (const until = performance.now() + slow; performance.now() < until; );
+      change();
+      // (all of it is there as the fade begins, and nothing waits for halfway through)
+      fades.push([was, root.dataset.ground ?? 'dark', String(root.hasAttribute('data-nib-turns'))]);
+      return { ready: Promise.resolve(), finished: Promise.resolve() };
+    };
+    const covers = ['cream', 'night', 'cream2', 'night2', 'cream3'];
+    const songs = covers.map((c) => ({ ...fakeTrack(c), coverUrl: c }));
+    const spotify = createFakeSpotify();
+    spotify.play(songs, null, 0);
+    stop = startRoom(spotify, { colours: async (url) => ({ tone: { main: url.startsWith('cream') ? '#efe6d6' : '#101820', accent: '#d6a84e', light: url.startsWith('cream') ? 0.85 : 0.1 }, palette: null, blur: `data:${url}` }), hour: () => 13 });
+    const settle = () => new Promise((r) => setTimeout(r, 30));
+    await settle();
+    spotify.next();
+    await settle();
+    expect(fades).toEqual([['dark', 'light', 'false'], ['light', 'dark', 'false']]);
+    slow = 280;
+    for (let i = 0; i < 3; i++) {
+      spotify.next();
+      await settle();
+    }
+    expect(fades).toHaveLength(4);
+    expect(root.dataset.ground).toBe('light');
+  });
+});
+
 describe('a forced light or dark room stays readable on any cover', () => {
   const tones: CoverTone[] = [];
   for (const main of ['#efe6d6', '#101010', '#1e50c8', '#808080', '#f0d228', '#c81e78', '#ffffff', '#000000'])

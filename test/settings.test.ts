@@ -275,12 +275,23 @@ describe('the one ⚙', () => {
       expect(loadSettings().deck).toBe('black');
     });
 
-    it('Modified Spotify says what it does, and has the Canvas videos switch (kept), which the others lack', async () => {
+    it('a fresh start has the Nibify player, and playlists in one grid', async () => {
+      const { loadSettings } = await import('../src/lib/settings.svelte');
+      const { read2D } = await import('../src/lib/views');
+      localStorage.clear();
+      expect(loadSettings().player).toBe('modified');
+      expect(read2D(createFakeSpotify()).splitPlaylists).toBe(false);
+      localStorage.setItem('nibify:settings', JSON.stringify({ player: 'nibify' }));
+      expect(loadSettings().player).toBe('nibify');
+    });
+
+    it('Nibify player says what it does, and has the Canvas videos switch (kept), which the others lack', async () => {
       open();
       await fireEvent.click(gear());
       await tab('Player');
+      await pick('The player is in', 'Sidebar player');
       expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
-      await pick('The player is in', 'Modified Spotify');
+      await pick('The player is in', 'Nibify player');
       expect(screen.getByText(/the turntable at its top/)).toBeTruthy();
       const canvas = screen.getByRole('switch', { name: 'Canvas videos' });
       expect(canvas.getAttribute('aria-checked')).toBe('true');
@@ -298,7 +309,7 @@ describe('the one ⚙', () => {
       await pick('The player is in', 'Original Spotify');
       expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
       expect(screen.queryByRole('switch', { name: 'Turntable' })).toBeNull();
-      await pick('The player is in', 'nibify');
+      await pick('The player is in', 'Sidebar player');
     });
   });
 

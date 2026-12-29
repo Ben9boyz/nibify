@@ -6,14 +6,14 @@ import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
 import { startAhead } from './lib/ahead';
 import { startFreezes } from './lib/freezes';
+import { startNamesAtOnce } from './lib/namesAtOnce';
 import { startSongTimes } from './lib/songTimes';
 import { dressCards } from './twod/cards';
 import { startArrows } from './twod/arrows';
 import { startDrags } from './twod/drag';
 import { startDrops } from './twod/drop';
-import { startFlightsHome } from './lib/fly';
 import { startArrivals } from './lib/arrive';
-import { startSleeve } from './lib/sleeve';
+import { startPageRooms } from './lib/pageRoom';
 import { startLegible } from './lib/legible';
 import { startMenus } from './lib/menus';
 import { startPageReport } from './lib/pagereport';
@@ -75,6 +75,7 @@ whenReady(() => {
   part('room', () => startRoom(spotify));
   // and the next song's cover is read while this one plays
   part('next cover', () => startAhead(spotify));
+  part('names at once', () => startNamesAtOnce(spotify));
   part('song times', () => startSongTimes(spotify));
   part('freezes', () => startFreezes(spotify));
   // what nibify.css once asked with :has(…), marked on the elements instead (marks.ts)
@@ -100,10 +101,8 @@ whenReady(() => {
   part('2D drop-down', () => startDrops(spotify));
   part('dragged covers', () => startDrags(spotify));
   part('arrow keys', () => startArrows());
-  // back to the 2D view from a page a cover flew to: it flies home into its slot
-  part('flights home', () => startFlightsHome(spotify));
-  // Spotify's album, playlist and artist pages float in a sleeve over the room; ✕ or Esc is Back
-  part('sleeve', () => startSleeve(spotify));
+  // Spotify's album, playlist and artist pages wear their own picture's room
+  part('page rooms', () => startPageRooms(spotify));
   // and any page of Spotify's comes up softly, as an artist's discography does
   part('pages coming in', () => startArrivals(spotify));
   // every Spotify page readable on the room (its white text inked on a light one), and Spotify's coloured header

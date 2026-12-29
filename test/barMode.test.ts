@@ -148,12 +148,12 @@ describe('the stored Player setting', () => {
     expect(stored('sidebar')).toBe('nibify');
     expect(stored('bar')).toBe('original');
   });
-  it('keeps the three choices, and anything else is nibify', () => {
+  it('keeps the three choices, and anything else is the Nibify player (modified)', () => {
     expect(stored('nibify')).toBe('nibify');
     expect(stored('modified')).toBe('modified');
     expect(stored('original')).toBe('original');
-    expect(stored('elsewhere')).toBe('nibify');
-    expect(stored(undefined)).toBe('nibify');
+    expect(stored('elsewhere')).toBe('modified');
+    expect(stored(undefined)).toBe('modified');
   });
 });
 
@@ -201,6 +201,25 @@ describe("the bottom bar's turntable and lock", () => {
     expect(document.querySelector('#nibify-full')).toBeTruthy();
   });
 
+  it('Free or Intentional is seen and changed there, nothing playing; Free is refused while a lock holds', async () => {
+    const spotify = begin('modified', 'free');
+    if (!spotify.nowPlaying().paused) spotify.togglePlay();
+    const mode = () => tools()!.querySelector<HTMLElement>('.nib-bar-mode')!;
+    expect(mode().getAttribute('aria-checked')).toBe('false');
+    await fireEvent.click(mode());
+    expect(locks.mode).toBe('intentional');
+    expect(mode().getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(/you’re asked how to listen/)).toBeTruthy();
+    // (the record playing already isn't asked about)
+    await new Promise((r) => setTimeout(r, 40));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await lockNow('album')).toBe(true);
+    await fireEvent.click(mode());
+    expect(locks.mode).toBe('intentional');
+    expect(screen.queryByText(/everything just plays/)).toBeNull();
+    expect(locks.said).not.toBe('');
+  });
+
   it('nibify mode has neither, and switching to it takes them away', () => {
     begin('nibify');
     expect(tools()).toBeNull();
@@ -234,9 +253,9 @@ describe("the bottom bar's turntable and lock", () => {
     expect(tools()?.parentElement?.firstElementChild).toBe(tools());
   });
 
-  it('the lock sits just after the turntable', () => {
+  it('the lock sits after the turntable and the way you listen', () => {
     begin('original');
-    expect(lock()!.closest('.lock')!.previousElementSibling?.getAttribute('aria-label')).toBe('Full-screen turntable');
+    expect([...tools()!.querySelectorAll('button')].slice(0, 3).map((b) => b.getAttribute('aria-label'))).toEqual(['Full-screen turntable', 'Intentional listening', 'Lock this record']);
   });
 
   // (the lock dialog: the pop-up's lock half)

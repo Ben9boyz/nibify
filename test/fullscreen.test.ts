@@ -2,7 +2,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { lineAt } from '../src/lib/lyrics';
-import { startSleeve } from '../src/lib/sleeve';
 import { loadSettings, setArm, setDeck, setSleeveFront, settings } from '../src/lib/settings.svelte';
 import type { Lyrics } from '../src/spotify/adapter';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -75,15 +74,10 @@ describe('the full-screen player', () => {
     }
   });
 
-  it('closes with Esc, before a page’s sleeve can take it as Back', async () => {
+  it('closes with Esc, the page behind it staying', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     spotify.play(songs, 'spotify:album:sun');
-    const offSleeve = startSleeve(spotify);
-    const offFull = startFullScreen(spotify);
-    stop = () => {
-      offFull();
-      offSleeve();
-    };
+    stop = startFullScreen(spotify);
     spotify.navigate('/album/sun');
     openFullScreen();
     await fireEvent.keyDown(document.body, { key: 'Escape' });

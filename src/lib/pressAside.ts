@@ -9,11 +9,13 @@ import PressWorker from './press.worker?worker&inline';
 const PATIENCE_MS = 4000;
 
 type Pixels = Uint8ClampedArray<ArrayBuffer>;
+/** the finished picture, or its pixels alone where that thread can't pack one */
+export type Aside = Blob | Pixels;
 let thread: Worker | null | undefined;
 let asked = 0;
 /** why not, where it can't be */
 let why = '';
-const waiting = new Map<number, (pixels: Pixels | null) => void>();
+const waiting = new Map<number, (drawn: Aside | null) => void>();
 
 /** for the report: whether the records are drawn on that thread here */
 export const drawnWhere = (): string => (thread === undefined ? 'none yet' : thread ? `on their own thread (${asked})` : `on the main one: ${why}`);
@@ -29,7 +31,7 @@ function start(): Worker | null {
   try {
     if (typeof Worker !== 'function') return ((why = 'no such threads here'), null);
     const w: Worker = new PressWorker();
-    w.onmessage = (e: MessageEvent<{ id: number; pixels: Pixels }>) => waiting.get(e.data.id)?.(e.data.pixels);
+    w.onmessage = (e: MessageEvent<{ id: number; drawn: Aside }>) => waiting.get(e.data.id)?.(e.data.drawn);
     w.onerror = () => giveUp('it could not start');
     return w;
   } catch (e) {
@@ -38,18 +40,18 @@ function start(): Worker | null {
   }
 }
 
-/** A pressing's pixels (RGBA), drawn on the other thread; null when that can't be. */
-export function drawnAside(ask: Omit<Ask, 'id'>): Promise<Pixels | null> {
+/** A pressing, drawn on the other thread; null when that can't be. */
+export function drawnAside(ask: Omit<Ask, 'id'>): Promise<Aside | null> {
   if (thread === undefined) thread = start();
   const w = thread;
   if (!w) return Promise.resolve(null);
   const id = ++asked;
   return new Promise((resolve) => {
     const late = setTimeout(() => giveUp('it never answered'), PATIENCE_MS);
-    waiting.set(id, (pixels) => {
+    waiting.set(id, (drawn) => {
       clearTimeout(late);
       waiting.delete(id);
-      resolve(pixels);
+      resolve(drawn);
     });
     w.postMessage({ id, ...ask, colours: [...ask.colours] });
   });

@@ -1,4 +1,4 @@
-// Modified Spotify's Now Playing panel, while a Canvas plays (playerMode.svelte.ts): the video lies behind the panel's
+// The Nibify player's Now Playing panel, while a Canvas plays (playerMode.svelte.ts): the video lies behind the panel's
 // name, the song's name and the first cards, and is often dark in a light room or bright in a dark one. So what lies
 // over it is coloured by what is really behind it, not by the room: the video's own picture is read, tiny, twice a
 // second, with Spotify's shades over it, and each part over it gets light or dark text (data-nib-over, and the

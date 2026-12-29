@@ -72,6 +72,34 @@ describe('TAKANAKA', () => {
     main.remove();
   });
 
+  it('is as loud as Spotify says, and follows its volume and mute: YouTube is told', async () => {
+    const spotify = createFakeSpotify();
+    spotify.setVolume(0.3);
+    render(Takanaka, { spotify, fetcher: net() });
+    await open();
+    await waitFor(() => expect(src()).toContain('enablejsapi=1'));
+    const frame = screen.getByTitle<HTMLIFrameElement>('Takanaka');
+    const said: { func?: string; args?: number[] }[] = [];
+    vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(((m: string) => said.push(JSON.parse(m))) as never);
+    await fireEvent.load(frame);
+    expect(said.find((m) => m.func === 'setVolume')!.args).toEqual([30]);
+    spotify.setVolume(0.8);
+    await waitFor(() => expect(said.filter((m) => m.func === 'setVolume').at(-1)!.args).toEqual([80]));
+    spotify.toggleMute();
+    await waitFor(() => expect(said.at(-1)!.func).toBe('mute'));
+  });
+
+  it('an Invidious server is opened with it, and again once the slider rests', async () => {
+    const spotify = createFakeSpotify();
+    spotify.setVolume(0.3);
+    render(Takanaka, { spotify, fetcher: net(INVIDIOUS[0]!) });
+    await open();
+    await waitFor(() => expect(src()).toContain('volume=30'));
+    spotify.setVolume(0.6);
+    await waitFor(() => expect(src()).toContain('volume=60'), { timeout: 2000 });
+    expect(src()).toContain(INVIDIOUS[0]);
+  });
+
   it('leaves a paused Spotify paused', async () => {
     const spotify = createFakeSpotify();
     render(Takanaka, { spotify, fetcher: net() });

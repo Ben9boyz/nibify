@@ -24,12 +24,12 @@
     ['both', 'Albums and playlists'],
   ] as const;
   const PLACES = [
-    ['nibify', 'nibify'],
-    ['modified', 'Modified Spotify'],
+    ['modified', 'Nibify player'],
+    ['nibify', 'Sidebar player'],
     ['original', 'Original Spotify'],
   ] as const;
   const PLACE_HINTS: Record<PlayerPlace, string> = {
-    nibify: 'Nibify’s sidebar: the record, the queue and the lock.',
+    nibify: 'A sidebar of nibify’s own instead of Spotify’s bar and panel: the record, the queue and the lock.',
     modified: 'Spotify’s bottom bar, and its Now Playing panel made nibify’s: the turntable at its top, then the words, the queue and the artist.',
     original: 'Spotify’s bottom bar with the record turning in it. The right panel is as Spotify has it.',
   };

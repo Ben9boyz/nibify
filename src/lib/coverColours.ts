@@ -32,7 +32,8 @@ async function blurOf(img: HTMLImageElement): Promise<string | null> {
     const canvas = document.createElement('canvas');
     canvas.width = BLUR_SIZE;
     canvas.height = BLUR_SIZE;
-    const ctx = canvas.getContext('2d');
+    // (kept off the graphics card: read back from there, the window stands still until the card gets to it)
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return null;
     ctx.filter = `blur(${BLUR_PX}px) saturate(1.3)`;
     ctx.globalAlpha = BLUR_ALPHA;
@@ -112,6 +113,8 @@ function read(url: string, early: (look: Look) => void): Promise<Look | null> {
     img.decoding = 'async';
     img.onload = async () => {
       try {
+        // (unpacked on the browser's own threads: drawn before that, it was unpacked on this one)
+        await img.decode?.().catch(() => {});
         const canvas = document.createElement('canvas');
         canvas.width = SIZE;
         canvas.height = SIZE;

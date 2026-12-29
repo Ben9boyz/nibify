@@ -1,16 +1,18 @@
 <!--
   In Spotify's bottom bar, in both Spotify modes (#17): the turntable, where Spotify's Lyrics button was, opens
-  nibify's full screen, which has the words; the lock (BarLock), in Free too; and the sleep timer's moon.
+  nibify's full screen, which has the words; Free or Intentional (BarMode); the lock (BarLock), in Free too; and the sleep timer's moon.
 -->
 <script lang="ts">
   import { openFullScreen } from '../lib/fullscreen';
   import BarLock from './BarLock.svelte';
+  import BarMode from './BarMode.svelte';
   import SleepButton from './SleepButton.svelte';
   import Icon from './Icon.svelte';
 </script>
 
 <span class="tools">
   <button type="button" class="nib-bar-turntable" aria-label="Full-screen turntable" title="Full screen, with the words" onclick={() => openFullScreen()}><Icon name="turntable" size={16} /></button>
+  <BarMode />
   <BarLock />
   <SleepButton />
 </span>

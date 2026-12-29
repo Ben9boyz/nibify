@@ -2,7 +2,7 @@
 // same fade as an artist's discography (nibify.css nib-disco-in). Spotify swaps a page in some time after it says it
 // has gone there, often in two goes (its bones, then the page), so what it puts in is caught as it arrives, before it's
 // first drawn: nothing shows and then fades. Opacity alone, so the graphics card does it by itself. Not in Lite mode, nor when
-// the page comes another way: floating in the sleeve, on a turning record, or with the 2D/3D switch's own fade.
+// it comes with the 2D/3D switch's own fade.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { settings } from './settings.svelte';
 
@@ -14,11 +14,11 @@ const PHOTO = '.under-main-view, [data-testid="background-image"]';
 
 const still = () => settings.lite || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 /** it comes in some other way */
-const otherwise = () => ['nib-flipping', 'nib-fade'].some((c) => document.body.classList.contains(c)) || !!document.querySelector('.nib-home-under');
+const otherwise = () => document.body.classList.contains('nib-fade');
 
 /** What of a new page `node` brings in: the page itself (what's right inside Spotify's `main`), and its wide photo. */
 export function arriving(node: Element): Element[] {
-  if (node.closest('.nib-home-under, .nib-page-still, .nib-drop')) return [];
+  if (node.closest('.nib-drop')) return [];
   if (node.parentElement?.matches('main') || node.matches(PHOTO)) return node.matches('style') ? [] : [node];
   const main = node.matches('main') ? node : node.querySelector('main');
   return [...(main ? [main] : []), ...[...node.querySelectorAll(PHOTO)].filter((p) => !main?.contains(p))];

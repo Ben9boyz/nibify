@@ -33,7 +33,7 @@ const LIBRARY = '.Root__nav-bar, #Desktop_LeftSidebar_Id';
 let pressed: Element | null = null;
 const fromLibrary = () => !!(pressed ?? document.activeElement)?.closest?.(LIBRARY);
 
-/** The colours a drop-down takes now: the open page's own room (its tokens, as sleeve.ts put them on it), or the
+/** The colours a drop-down takes now: the open page's own room (its tokens, as pageRoom.ts put them on it), or the
  *  room's (inherited from the window: nothing to copy), as for one opened from the library (Report 8: its sort menu
  *  took a dark album's colours in a light room) */
 function roomNow(): { vars: [string, string][]; light: boolean } {

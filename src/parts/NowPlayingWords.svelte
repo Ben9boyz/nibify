@@ -1,5 +1,5 @@
 <!--
-  Modified Spotify (the owner's ask): the words in Spotify's Lyrics preview, drawn as the full-screen player draws
+  The Nibify player (the owner's ask): the words in Spotify's Lyrics preview, drawn as the full-screen player draws
   them (parts/Words.svelte), lit line by line as they're sung, in place of Spotify's own lines (hidden, nibify.css).
 -->
 <script lang="ts">

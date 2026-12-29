@@ -160,7 +160,7 @@ const EN = {
   "Lâcher pour liker": "Drop to like",
   "Titres likés — glisser pour réorganiser": "Liked Songs — drag to reorder",
   "Retirer de l'accueil": "Unpin from home",
-  "Épingle une playlist": "Pin a playlist",
+  "Épingle une playlist": "Pin a playlist or album",
   "Clic droit → Épingler sur l'accueil": "Right-click → Pin to home",
   "Glisse une pochette ici": "Drag a cover here",
   "Lâcher pour épingler": "Drop to pin",
@@ -386,7 +386,8 @@ function lsSet(key, value) {
 // sont lus par l'extension accueil-core.js (accueilSetting), avec les mêmes valeurs par défaut.
 const SETTINGS_KEY = "accueil:settings";
 // chipAxis : sélecteur Styles | Ambiances des barres de chips (pas dans le panneau, il se règle sur place).
-const SETTINGS_DEFAULTS = { splitPlaylists: true, showPlays: true, showSidebar: false, seasons: true, updateCheck: true, recordPlays: true, chipAxis: "styles" };
+// nibify: splitPlaylists off until chosen (src/lib/views.ts TWOD_DEFAULTS, the same)
+const SETTINGS_DEFAULTS = { splitPlaylists: false, showPlays: true, showSidebar: false, seasons: true, updateCheck: true, recordPlays: true, chipAxis: "styles" };
 const SETTINGS = [
   { section: "Affichage", items: [
     { key: "splitPlaylists", label: "Séparer les playlists par propriétaire", desc: "Mes playlists en trois colonnes : les tiennes, celles des autres, celles de Spotify. Désactivé : une seule grille." },
@@ -1762,7 +1763,7 @@ function nibPick(items) {
   if (nibPicked.length > 200) nibPicked.splice(0, 100);
   return one;
 }
-const nibCardOf = (uri) => [...document.querySelectorAll(".acc-page .acc-card[data-uri], .acc-page .acc-tile[data-uri]")].find((c) => c.dataset.uri === uri && !c.closest(".nib-home-under"));
+const nibCardOf = (uri) => [...document.querySelectorAll(".acc-page .acc-card[data-uri], .acc-page .acc-tile[data-uri]")].find((c) => c.dataset.uri === uri);
 function nibPull(uri) {
   const card = nibCardOf(uri);
   if (!card) return;
@@ -4076,10 +4077,8 @@ function render() {
 
 const CSS = `
 /* En-tête collant de Spotify (bande colorée qui apparaît au défilement, vide sur cette page) :
-   masqué tant que l'accueil est affiché — ce CSS disparaît avec la page.
-   nibify : sauf quand une page de Spotify flotte au-dessus (body.nib-sleeve) — la copie de l'accueil laissée
-   dessous garde ce CSS, et le bouton lecture et le nom de la page ne pouvaient plus apparaître dans la barre. */
-body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
+   masqué tant que l'accueil est affiché — ce CSS disparaît avec la page. */
+header[data-testid="topbar"] { display: none !important; }
 .acc-page { --acc-green: #1ed760; --acc-text: #fff; --acc-sub: #b3b3b3; --acc-chip: color-mix(in srgb, var(--nib-ink, #fff) 7%, transparent); --acc-chip-hover: color-mix(in srgb, var(--nib-ink, #fff) 12%, transparent);
   padding: 24px clamp(16px, 2vw, 40px) 48px; color: var(--acc-text); }
 /* Onglets à gauche, cartes épinglées à droite sur la même ligne ; les cartes rétrécissent, puis
@@ -4092,7 +4091,8 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-main-tab.is-on { color: var(--acc-text); border-bottom-color: var(--acc-green); }
 .acc-liked { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 8px; flex: 0 1 300px; min-width: 0; border-radius: 8px; background: var(--acc-chip); cursor: pointer; }
 .acc-liked:hover { background: var(--acc-chip-hover); }
-.acc-liked-art { width: 56px; height: 56px; flex: none; border-radius: 4px; display: grid; place-items: center; background: linear-gradient(135deg, #450af5, #c4efd9); }
+/* nibify: a row as tall as the box, whatever the picture: a cover that picks its own size (nibCover) counts as 150 px tall until told */
+.acc-liked-art { width: 56px; height: 56px; flex: none; border-radius: 4px; overflow: hidden; display: grid; grid-template: 100% / 100%; place-items: center; background: linear-gradient(135deg, #450af5, #c4efd9); }
 .acc-liked-text { flex: 1; min-width: 0; overflow: hidden; }
 .acc-liked-text .acc-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .acc-liked-title { font-weight: 700; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

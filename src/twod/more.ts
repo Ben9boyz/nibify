@@ -15,7 +15,7 @@ export function startAutoMore({ everyMs = 250 } = {}): () => void {
   let moved = 0;
   const check = (ahead: number) => {
     // (the real one: not the still copy of the 2D view lying under a sleeve)
-    const b = [...document.querySelectorAll<HTMLButtonElement>('.acc-more > button')].find((x) => !x.closest('.nib-home-under'));
+    const b = document.querySelector<HTMLButtonElement>('.acc-more > button');
     if (pressed && (pressed.b !== b || pressed.said !== b.textContent)) pressed = null;
     if (!b || pressed || b.getBoundingClientRect().top > innerHeight + ahead) return;
     pressed = { b, said: b.textContent };

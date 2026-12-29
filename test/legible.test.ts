@@ -132,4 +132,14 @@ describe('keeping pages legible', () => {
     expect(document.querySelector('.nib-wash')).toBeNull();
     delete document.documentElement.dataset.ground;
   });
+
+  it('has the text right at once as the room turns from dark to light, not at the next look', async () => {
+    document.body.innerHTML = `<div class="Root__main-view">${PAGE}</div>`;
+    document.documentElement.dataset.ground = 'dark';
+    stop = startLegible({ ownView: () => false, everyMs: 60_000, quietMs: 60_000 });
+    document.documentElement.dataset.ground = 'light';
+    await Promise.resolve();
+    expect(document.querySelector('.q1')!.classList.contains('nib-ink')).toBe(true);
+    delete document.documentElement.dataset.ground;
+  });
 });

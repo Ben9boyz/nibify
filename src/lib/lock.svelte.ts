@@ -161,15 +161,15 @@ export function deny(): void {
 }
 
 /** Intentional or Free. Free isn't taken while a lock holds. Returns whether it changed. `keepSheet`: said in the pop-up
- *  itself, which stays open. */
-export function setMode(mode: ListenMode, keepSheet = false): boolean {
+ *  itself, which stays open. `quiet`: the record playing already isn't asked about, only the next (the bar's button). */
+export function setMode(mode: ListenMode, keepSheet = false, quiet = false): boolean {
   if (mode === locks.mode) return true;
   if (mode === 'free' && isLocked()) {
     deny();
     return false;
   }
   locks.mode = mode;
-  asked = null;
+  asked = quiet && spotify ? lockableNow(spotify.nowPlaying()) : null;
   if (mode === 'free') {
     locks.ask = null;
     if (!keepSheet) locks.sheet = null;

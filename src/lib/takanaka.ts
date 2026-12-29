@@ -4,6 +4,7 @@
 export const TAKANAKA_VIDEO = 'qqgmrDE4p40';
 /** YouTube's own player, the last resort (it may show ads) */
 export const YOUTUBE = 'youtube';
+export const YOUTUBE_ORIGIN = 'https://www.youtube-nocookie.com';
 /** Invidious servers to try, in order */
 export const INVIDIOUS = [
   'https://yewtu.be',
@@ -16,13 +17,24 @@ export const INVIDIOUS = [
 export const SERVERS = [...INVIDIOUS, YOUTUBE];
 export const SERVER_KEY = 'nibify:takanaka-server';
 
-/** the embed on a server, autoplaying, on a loop (YouTube loops one video only when it is also its own playlist) */
-export function takanakaEmbed(server: string, origin: string): string {
+/** the embed on a server, autoplaying, on a loop (YouTube loops one video only when it is also its own playlist), `volume`
+ *  0 to 100. YouTube's is told its volume as it plays (`tellYouTube`); an Invidious server's only takes one as it opens,
+ *  so another volume opens it again, `from` that many seconds in */
+export function takanakaEmbed(server: string, origin: string, volume = 100, from = 0): string {
   if (server === YOUTUBE) {
-    const q = new URLSearchParams({ loop: '1', playlist: TAKANAKA_VIDEO, autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', origin });
-    return `https://www.youtube-nocookie.com/embed/${TAKANAKA_VIDEO}?${q}`;
+    const q = new URLSearchParams({ loop: '1', playlist: TAKANAKA_VIDEO, autoplay: '1', rel: '0', modestbranding: '1', playsinline: '1', enablejsapi: '1', origin });
+    return `${YOUTUBE_ORIGIN}/embed/${TAKANAKA_VIDEO}?${q}`;
   }
-  return `${server}/embed/${TAKANAKA_VIDEO}?${new URLSearchParams({ autoplay: '1', loop: '1' })}`;
+  return `${server}/embed/${TAKANAKA_VIDEO}?${new URLSearchParams({ autoplay: '1', loop: '1', volume: String(volume), ...(from > 0 ? { start: String(Math.floor(from)) } : {}) })}`;
+}
+
+/** YouTube's player in `frame`, told how loud to be (its iframe API, spoken plainly: https://developers.google.com/youtube/iframe_api_reference) */
+export function tellYouTube(frame: HTMLIFrameElement, volume: number): void {
+  const say = (m: object) => frame.contentWindow?.postMessage(JSON.stringify({ id: 1, channel: 'widget', ...m }), YOUTUBE_ORIGIN);
+  // (it listens once it has heard this)
+  say({ event: 'listening' });
+  say({ event: 'command', func: 'setVolume', args: [volume] });
+  say({ event: 'command', func: volume ? 'unMute' : 'mute', args: [] });
 }
 
 export const serverName = (server: string) => (server === YOUTUBE ? 'YouTube (may show ads)' : new URL(server).host);

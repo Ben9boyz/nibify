@@ -32,14 +32,6 @@ describe('the marks', () => {
     await waitFor(() => expect(page.classList.contains('nib-entity')).toBe(true));
   });
 
-  it("marks the main view whose page wears its own blurred cover, and the 2D view's copy under a page", () => {
-    document.body.innerHTML = '<div class="Root__main-view"><div class="nib-home-under"></div><div class="main-view-container" style="--nib-page-cover: url(x)"></div></div>';
-    refreshMarks();
-    const main = document.querySelector('.Root__main-view')!;
-    expect(main.classList.contains('nib-cover-page')).toBe(true);
-    expect(main.classList.contains('nib-home-under-on')).toBe(true);
-  });
-
   it('takes every mark off when stopped', () => {
     document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"></div></div></div>';
     startMarks()();

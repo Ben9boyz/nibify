@@ -13,7 +13,7 @@ import { startFullScreen, openFullScreen } from '../../src/lib/fullscreen';
 import { startLocks, startSheet } from '../../src/lib/lock.svelte';
 import { startLegible } from '../../src/lib/legible';
 import { startMarks } from '../../src/lib/marks';
-import { startSleeve } from '../../src/lib/sleeve';
+import { startPageRooms } from '../../src/lib/pageRoom';
 import { startLibrary } from '../../src/library.svelte';
 import { startLite } from '../../src/lib/lite.svelte';
 import { startSettingsButton } from '../../src/settingsButton';
@@ -99,7 +99,7 @@ const cards = dressCards({ playing: () => [spotify.nowPlaying().track?.album.uri
 spotify.onSongChange(() => cards.refresh());
 startDrops(spotify);
 startDrags(spotify);
-startSleeve(spotify);
+startPageRooms(spotify);
 startLegible({ ownView: () => spotify.location().startsWith('/accueil') });
 // ?wide&bar: the owner's own window (his Report 12): Spotify's bottom bar and Now Playing panel, as they're built
 if (q.has('bar')) {

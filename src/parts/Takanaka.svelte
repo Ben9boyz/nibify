@@ -3,10 +3,11 @@
   this button with it), the Takanaka video on a loop, and pauses Spotify while it plays. Without ads through Invidious
   (uBlock can't run inside Spotify): it finds a server that serves the video, else falls back to YouTube's own player
   on its own (lib/takanaka.ts). "Next server" tries another by hand; the one that played is remembered. ✕ or Esc
-  closes it (and stops the video).
+  closes it (and stops the video). It's as loud as Spotify's own volume says, and follows it.
 -->
 <script lang="ts">
-  import { findServer, SERVER_KEY, SERVERS, serverName, takanakaEmbed } from '../lib/takanaka';
+  import { every } from '../lib/beat';
+  import { findServer, SERVER_KEY, SERVERS, serverName, takanakaEmbed, tellYouTube, YOUTUBE, YOUTUBE_ORIGIN } from '../lib/takanaka';
   import type { SpotifyAdapter } from '../spotify/adapter';
 
   let { spotify, fetcher = fetch }: { spotify: SpotifyAdapter; fetcher?: typeof fetch } = $props();
@@ -14,7 +15,54 @@
   let open = $state(false);
   /** the server playing; null while one is being found */
   let server = $state<string | null>(null);
+  /** Spotify's volume, 0 to 100: its slider and its mute button */
+  const volumeNow = () => {
+    const { volume, muted } = spotify.nowPlaying();
+    return muted ? 0 : Math.round(volume * 100);
+  };
+  let volume = $state(100);
+  let frame = $state<HTMLIFrameElement>();
+  /** what an Invidious server was opened with, and when: another volume opens it again where the video is by now */
+  let opened = $state({ volume: 100, from: 0 });
+  let since = 0;
+  const LOOKS_MS = 250;
+  /** the slider let be this long before a server is opened again for it */
+  const RESTS_MS = 700;
+  $effect(() => {
+    if (!open || server === null) return;
+    const here = server;
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      const now = volumeNow();
+      if (now === volume) return;
+      volume = now;
+      if (here === YOUTUBE) return void (frame && tellYouTube(frame, now));
+      clearTimeout(later);
+      later = setTimeout(() => {
+        const from = opened.from + (performance.now() - since) / 1000;
+        since = performance.now();
+        opened = { volume, from };
+      }, RESTS_MS);
+    };
+    const stop = every(look, LOOKS_MS);
+    // (it speaks as it gets ready, and again at each change: told then, in case it wasn't listening before)
+    let told = 0;
+    const heard = (e: MessageEvent) => {
+      if (here !== YOUTUBE || e.origin !== YOUTUBE_ORIGIN || !frame || e.source !== frame.contentWindow || told >= 5) return;
+      told++;
+      tellYouTube(frame, volume);
+    };
+    window.addEventListener('message', heard);
+    return () => {
+      stop();
+      clearTimeout(later);
+      window.removeEventListener('message', heard);
+    };
+  });
   const use = (s: string) => {
+    volume = volumeNow();
+    opened = { volume, from: 0 };
+    since = performance.now();
     server = s;
     spotify.store(SERVER_KEY, s);
   };
@@ -59,8 +107,10 @@
     {:else}
     <button type="button" class="fallback" onclick={nextServer} title="Not loading? Try the next server">{serverName(server)} · Next server</button>
     <iframe
+      bind:this={frame}
+      onload={() => server === YOUTUBE && frame && tellYouTube(frame, volume)}
       title="Takanaka"
-      src={takanakaEmbed(server, location.origin)}
+      src={server === YOUTUBE ? takanakaEmbed(server, location.origin) : takanakaEmbed(server, location.origin, opened.volume, opened.from)}
       allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
       referrerpolicy="strict-origin-when-cross-origin"
       allowfullscreen

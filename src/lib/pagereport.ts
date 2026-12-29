@@ -5,7 +5,7 @@
 // own names (classes, test ids, labels) only, and the page's title; nothing else of the owner's.
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { pageReadNow } from './room.svelte';
-import { headerImage } from './sleeve';
+import { headerImage } from './pageRoom';
 
 const REPORT_BUILD = 2;
 
@@ -52,7 +52,7 @@ export function pageReport(spotify: SpotifyAdapter): string {
   const out: string[] = [`nibify page report ${REPORT_BUILD} · spotify ${spotify.version()} · ${location.pathname.split('/').slice(0, 2).join('/')}`];
   const main = document.querySelector('.Root__main-view');
   if (!main) return out.concat('no main view').join('\n');
-  const page = [...main.querySelectorAll('.main-view-container')].find((c) => !c.closest('.nib-home-under, .nib-page-still'));
+  const page = main.querySelector('.main-view-container');
   out.push(`main ${boxOf(main)} · page ${page ? boxOf(page) : 'none'} · body ${document.body.className}`);
   // the main view's own children (where Spotify's top bar used to be), two levels down
   out.push('main view:');
@@ -65,7 +65,7 @@ export function pageReport(spotify: SpotifyAdapter): string {
   out.push('stuck at the top:');
   let n = 0;
   for (const el of main.querySelectorAll('*')) {
-    if (el.closest('.nib-home-under, .nib-page-still') || n > 25) continue;
+    if (n > 25) continue;
     const s = getComputedStyle(el);
     if (!/sticky|fixed|absolute/.test(s.position)) continue;
     const r = el.getBoundingClientRect();
@@ -75,7 +75,7 @@ export function pageReport(spotify: SpotifyAdapter): string {
   }
   // Spotify's play buttons, and why each can't be seen
   out.push('play buttons:');
-  const plays = [...main.querySelectorAll('button, [role="button"]')].filter((b) => !b.closest('.nib-home-under, .nib-page-still') && /play|spill|lecture/i.test(`${b.getAttribute('aria-label') ?? ''} ${b.getAttribute('data-testid') ?? ''} ${typeof b.className === 'string' ? b.className : ''}`));
+  const plays = [...main.querySelectorAll('button, [role="button"]')].filter((b) => /play|spill|lecture/i.test(`${b.getAttribute('aria-label') ?? ''} ${b.getAttribute('data-testid') ?? ''} ${typeof b.className === 'string' ? b.className : ''}`));
   for (const b of plays.slice(0, 8)) {
     const parents: string[] = [];
     for (let p = b.parentElement, i = 0; p && p !== main && i < 6; p = p.parentElement, i++) parents.push(nameOf(p));
@@ -86,7 +86,7 @@ export function pageReport(spotify: SpotifyAdapter): string {
   const title = page?.querySelector('h1')?.textContent?.trim();
   if (title) {
     out.push(`name "${title.slice(0, 40)}":`);
-    const named = [...main.querySelectorAll('h1, h2, span, div, a')].filter((e) => !e.closest('.nib-home-under, .nib-page-still') && e.children.length === 0 && e.textContent?.trim() === title);
+    const named = [...main.querySelectorAll('h1, h2, span, div, a')].filter((e) => e.children.length === 0 && e.textContent?.trim() === title);
     for (const e of named.slice(0, 6)) {
       out.push(`  ${nameOf(e)} ${boxOf(e)} < ${e.parentElement ? nameOf(e.parentElement) : ''}`);
       for (const why of hiddenBy(e, main)) out.push(`      hidden: ${why}`);
@@ -140,7 +140,7 @@ function ownPage(spotify: SpotifyAdapter, main: HTMLElement, page: Element | nul
   let n = 0;
   const top = main.getBoundingClientRect().top;
   for (const el of main.querySelectorAll<HTMLElement>('*')) {
-    if (n > 12 || el.closest('.nib-home-under, .nib-page-still')) continue;
+    if (n > 12) continue;
     const s = getComputedStyle(el);
     const pic = el.tagName === 'IMG' || /url\(/.test(s.backgroundImage);
     const r = el.getBoundingClientRect();
@@ -167,7 +167,7 @@ export function startPageReport(spotify: SpotifyAdapter): Unsubscribe {
   const on = (e: MouseEvent) => {
     const el = e.target instanceof Element ? e.target : null;
     if (!e.altKey || !el?.closest('.Root__main-view') || el.closest('[data-uri]')) return;
-    if (!document.body.classList.contains('nib-sleeve') && !el.closest('.Root__main-view[data-nib-own]')) return;
+    if (!el.closest('.Root__main-view[data-nib-own]')) return;
     const text = pageReport(spotify);
     spotify.copy(text).then(
       () => toast('nibify: page report copied — paste it to Claude (⌘V).'),

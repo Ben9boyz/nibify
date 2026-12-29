@@ -1,7 +1,7 @@
 <!--
   #9: the iTunes drop-down, opened under an album or playlist card in the 2D view (src/twod/drop.ts places it), and the
   back of nibify's own sleeve (src/twod/pull.ts, variant 'sleeve'). In its cover's own colours: the sleeve large on the
-  left with its record peeking out (turning while it plays), its cover, blurred, behind it, and its songs on the right:
+  left (its record peeking out, turning while it plays, if Settings → 2D says so), its cover, blurred, behind it, and its songs on the right:
   an album's in columns by disc (lib/byDisc.ts, ported), a playlist's in Spotify's own columns. The playing song shows
   how far it is. An artist's name opens their discography (lib/discography.ts); a song's and an album's their pages.
   Shuffle plays it in any order; a song's ＋ puts it in the queue; a long playlist has a field to find a song in it, and a
@@ -37,6 +37,7 @@
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
+  import { settings } from '../lib/settings.svelte';
 
   let {
     spotify,
@@ -679,7 +680,7 @@
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
-<section class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
+<section class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back to the discography (Esc)"><Icon name="crate" size={17} /></button>{/if}
   {#if flip}
@@ -705,7 +706,7 @@
       toPlaying();
     }}
   >
-    <Sleeve image={cover} title={name} record spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
+    <Sleeve image={cover} title={name} record={settings.recordPeeks} spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
   <header oncontextmenu={menu(uri)}>
@@ -933,6 +934,10 @@
   }
   .drop.nested::before {
     display: none;
+  }
+  /* (no record beside the cover: the songs come closer) */
+  .drop.bare:not(.sleeve) {
+    column-gap: 44px;
   }
   .slv {
     grid-area: slv;

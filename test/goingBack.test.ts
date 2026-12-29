@@ -1,9 +1,8 @@
 // Going back leaves things as they were: a record open in the 2D view is open again, an artist's discography asked for
-// inside it stays inside it, and Spotify's own pages float only in Spotify's sleeve, else come up softly.
+// inside it stays inside it, and Spotify's own pages come up softly.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { arriving, startArrivals } from '../src/lib/arrive';
-import { setAlbumOpens, setFillView } from '../src/lib/settings.svelte';
-import { startSleeve } from '../src/lib/sleeve';
+import { setAlbumOpens } from '../src/lib/settings.svelte';
 import { ownHome } from '../src/home';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -19,7 +18,6 @@ let stop = () => {};
 afterEach(() => {
   stop();
   setAlbumOpens('drop');
-  setFillView(false);
   document.body.className = '';
 });
 
@@ -147,24 +145,6 @@ it('Full discography with nothing open is left to its page', () => {
   expect(ask()).toBe(true);
 });
 
-it.each([
-  ['drop', false, false],
-  ['sleeve', false, false],
-  ['pull', false, true],
-  ['pull', true, false],
-] as const)("an album opening in the %s (fill the view: %s): Spotify's pages float: %s", (opens, fill, floats) => {
-  setAlbumOpens(opens);
-  setFillView(fill);
-  grid();
-  const spotify = createFakeSpotify({ start: '/accueil' });
-  stop = startSleeve(spotify);
-  for (const page of ['/user/me', '/artist/x']) {
-    spotify.navigate(page);
-    expect(document.body.classList.contains('nib-sleeve')).toBe(floats);
-  }
-  expect(!!document.querySelector('.nib-home-under')).toBe(floats);
-});
-
 describe('a page of Spotify’s coming in', () => {
   const faded: Element[] = [];
   const own = Element.prototype.animate;
@@ -194,12 +174,12 @@ describe('a page of Spotify’s coming in', () => {
     expect(faded.map((e) => e.id)).toEqual(['new', 'anew']);
   });
 
-  it('is left alone while a record turns over into it, and when nothing was opened', async () => {
+  it("is left alone during the 2D/3D switch's own fade, and when nothing was opened", async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startArrivals(spotify);
     put();
     await Promise.resolve();
-    document.body.classList.add('nib-flipping');
+    document.body.classList.add('nib-fade');
     spotify.navigate('/album/a');
     put();
     await Promise.resolve();

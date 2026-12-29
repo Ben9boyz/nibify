@@ -29,7 +29,7 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { PER_ROW, setAlbumOpens, setFillView, setLabels, setLite, setPerRow, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { PER_ROW, setAlbumOpens, setLabels, setLite, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import KeysTab from './KeysTab.svelte';
@@ -62,11 +62,9 @@
   ] as const;
   const OPENS_SAID: Record<AlbumOpens, string> = {
     drop: 'Its songs open under its row, iTunes style.',
-    pull: 'The cover turns over into Spotify’s own page for it, floating over the 2D view. Back, or a click beside it, turns it home.',
+    pull: 'Spotify’s own page for it fills the view, as any Spotify page. Back goes home.',
     sleeve: 'The record comes out, turns over to its songs and fills the view, and goes back when you close it.',
   };
-  /** what Spotify's page does with Fill the view on (#24) */
-  const OPENS_FILLED = 'Spotify’s own page for it fills the view, as any Spotify page. Back goes home.';
   // the side opened on, and the views' settings as they were when it opened (the panel is new each time)
   const here = untrack(() => spotify.location());
   // (asked when the panel has opened: the first time takes a moment)
@@ -205,13 +203,10 @@
           </section>
           <section>
             <h4>Albums and playlists</h4>
-            <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={settings.albumOpens === 'pull' && settings.fillView ? OPENS_FILLED : OPENS_SAID[settings.albumOpens]}>
-              {#snippet extra()}
-                {#if settings.albumOpens === 'pull'}
-                  <button type="button" class="auto fill" aria-pressed={settings.fillView} onclick={() => setFillView(!settings.fillView)}>Fill the view</button>
-                {/if}
-              {/snippet}
-            </Chips>
+            <Chips label="An album opens" options={OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={OPENS_SAID[settings.albumOpens]} />
+            {#if settings.albumOpens !== 'pull'}
+              <Switch label="Record peeking out" hint="An open album or playlist shows its record a little way out of the cover, turning while it plays." on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
+            {/if}
             {@render compact('splitPlaylists')}
             {@render compact('seasons')}
           </section>

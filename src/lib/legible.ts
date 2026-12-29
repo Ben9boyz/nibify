@@ -61,7 +61,7 @@ const seen = new WeakMap<Element, { light: boolean; cls: string | null; style: s
 const note = (el: Element, light: boolean) => void seen.set(el, { light, cls: el.getAttribute('class'), style: el.getAttribute('style') });
 /** the parts of a page that are pictures (images, and backgrounds with one), whatever their size */
 const pictured = new WeakMap<Element, Set<Element>>();
-const OURS = '.nib-sleeve-x, dialog, [role="dialog"], [aria-modal="true"]';
+const OURS = 'dialog, [role="dialog"], [aria-modal="true"]';
 
 /**
  * One pass over Spotify's page (the `.main-view-container` in the sleeve): marks what it finds (see above), and takes
@@ -123,7 +123,7 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
     const r = el.getBoundingClientRect();
     // (over the box, not beside it: a drop-down's sub-menu opens to its side, and keeps its own background)
     const over = r.left + r.width / 2 >= box.left && r.left + r.width / 2 <= box.right;
-    const wide = over && r.width >= box.width * WIDE && r.top - contentTop < HEADER_DEPTH && !el.closest('[role="grid"], [role="row"], .nib-colheads, button, a');
+    const wide = over && r.width >= box.width * WIDE && r.top - contentTop < HEADER_DEPTH && !el.closest('[role="grid"], [role="row"], button, a');
     const text = light && (el.tagName === 'svg' || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()));
     const chip = light && r.width > 0 && r.width < box.width * WIDE && r.height < 80 && !el.closest('[role="row"]');
     if (!wide && !text && !chip) continue;
@@ -152,9 +152,9 @@ export function unmarkLegible(root: ParentNode = document): void {
 
 /** Spotify's page in the main view now: not the 2D view's still copy, nor a page held still as it turns over */
 export function currentPage(): HTMLElement | null {
-  const main = document.querySelector('.Root__main-view:not(.nib-page-still)');
+  const main = document.querySelector('.Root__main-view');
   if (!main) return null;
-  return [...main.querySelectorAll<HTMLElement>('.main-view-container')].find((c) => !c.closest('.nib-home-under, .nib-page-still') && !c.classList.contains('nib-home-copy')) ?? null;
+  return main.querySelector<HTMLElement>('.main-view-container');
 }
 
 /** Is a page light: its own cover's room if it has one (data-nib-page), the room's otherwise */
@@ -199,11 +199,16 @@ export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuie
     if (changes.some((c) => (c.target as Element).closest?.('.Root__main-view'))) soon();
   });
   watch.observe(document.body, { childList: true, subtree: true });
+  // (the room gone from dark to light, or back: at once, before it's drawn, or the old text stood on the new room till the
+  // next look, two seconds at most)
+  const turned = new MutationObserver(pass);
+  turned.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ground'] });
   const timer = every(pass, everyMs);
   // (the first look too: at once, it had Spotify's whole page laid out in the middle of nibify's start)
   soon();
   return () => {
     watch.disconnect();
+    turned.disconnect();
     document.removeEventListener('scroll', onScroll, { capture: true });
     timer();
     if (later) clearTimeout(later);
