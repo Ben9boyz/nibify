@@ -193,7 +193,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last undo: ${undoReport()}`,
     `last songs out of a playlist, or moved in it: ${outReport()}`,
     // (which of Spotify's menus it was, how long it took, and whether a song could be taken out by it)
-    `last right-click in a record: ${menuReport()}`,
+    `right-clicks, oldest first (menu there/drawn): ${menuReport()}`,
     `canvas video: ${videoReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,

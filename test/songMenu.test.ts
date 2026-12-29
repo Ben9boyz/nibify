@@ -1,5 +1,5 @@
 // "Remove from this playlist" in Spotify's menu for a song, when this Spotify's own menu hasn't got it (src/lib/menu.ts).
-import { menuReport, spotifyMenu, within } from '../src/lib/menu';
+import { menuReport, rightClicked, spotifyMenu, within } from '../src/lib/menu';
 import { startMenus } from '../src/lib/menus';
 import { fakeTrack } from '../src/spotify/fake';
 
@@ -91,4 +91,25 @@ it('"Go to album" too, under "Go to artist", like it and without its shortcut; n
     await flush();
     expect(texts()).toEqual(items);
   }
+});
+
+it('the report has the last ten, a cover’s and Spotify’s own to compare with, and none whose menu never came', async () => {
+  document.querySelector('.Root__main-view')!.innerHTML = '<div class="acc-page"><i></i></div><b></b>';
+  for (const el of ['i', 'b']) {
+    // (a real right-click: `isTrusted` can't be made in a test)
+    const e = { isTrusted: true, target: document.querySelector(el) } as any;
+    rightClicked(e);
+    document.getElementById('portal')?.remove();
+    document.body.insertAdjacentHTML('beforeend', menu(item('Share')));
+    await flush();
+  }
+  const all = menuReport().split(' | ');
+  expect(all.at(-2)).toMatch(/^a cover \d+\/(\d+|\?) ms$/);
+  expect(all.at(-1)).toMatch(/^Spotify's own \d+\//);
+  expect(all.length).toBeLessThanOrEqual(10);
+  // (a menu opened by a click is none)
+  document.getElementById('portal')!.remove();
+  document.body.insertAdjacentHTML('beforeend', menu(item('Sort by')));
+  await flush();
+  expect(menuReport().split(' | ')).toHaveLength(all.length);
 });

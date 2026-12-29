@@ -42,7 +42,7 @@ export function spotifyMenu(uri: string, e: MouseEvent, song?: Within): boolean 
   if (!uri.startsWith('spotify:') || !document.querySelector('[data-nib-menu-host]')) return false;
   e.preventDefault();
   e.stopPropagation();
-  asked = { uri, song, at: performance.now() };
+  asked = { uri, song, at: since(e) };
   window.dispatchEvent(new CustomEvent('nibify:menu', { detail: { uri, x: e.clientX, y: e.clientY, ...(song ? { song } : {}) } }));
   return true;
 }
@@ -51,8 +51,28 @@ export function spotifyMenu(uri: string, e: MouseEvent, song?: Within): boolean 
 let asked: { uri: string; song?: Within; at: number } | null = null;
 /** the menu open for a song in a playlist */
 let current: { menu: Element; song: Within } | null = null;
-let last = '(none yet)';
-export const menuReport = (): string => last;
+/** the last right-click anywhere, until a menu is there: a cover's and Spotify's own are timed too, to compare with */
+let pressed: { on: string; at: number } | null = null;
+/** how long each took: until the menu was there, and until it was drawn */
+const took: { on: string; ms: number; drawn: number }[] = [];
+export const menuReport = (): string =>
+  took.length ? took.map((t) => `${t.on} ${t.ms}/${t.drawn || '?'} ms`).join(' | ') : '(none yet)';
+/** when the button was pressed: a window busy with something else gets to it later, and that is waited for too */
+const since = (e: MouseEvent) => (e.isTrusted && e.timeStamp > 0 ? e.timeStamp : performance.now());
+export function rightClicked(e: MouseEvent): void {
+  if (!e.isTrusted) return;
+  const t = e.target instanceof Element ? e.target : null;
+  pressed = { on: t?.closest('.acc-page') ? 'a cover' : t?.closest('[id^="nibify"], .nib-drop, .nib-pull') ? 'in nibify' : "Spotify's own", at: since(e) };
+}
+function note(on: string, at: number): void {
+  pressed = null;
+  const now = performance.now();
+  if (now - at > SOON_MS) return;
+  const one = { on, ms: Math.round(now - at), drawn: 0 };
+  took.push(one);
+  if (took.length > 10) took.shift();
+  requestAnimationFrame(() => requestAnimationFrame(() => (one.drawn = Math.round(performance.now() - at))));
+}
 
 const SOON_MS = 4000;
 const REMOVES = /^(remove from (this )?playlist|fjern fra (denne )?spillelist(en|a)?)$/i;
@@ -79,8 +99,9 @@ export function fillIn(menu: Element): void {
     if (song) current = { menu, song };
     const about = (window as unknown as { nibMenuUsed?: string }).nibMenuUsed ?? 'unknown';
     const how = !song ? '' : song.removePlaylistItems ? `, Remove: ${itemsOf(menu).some((i) => REMOVES.test(says(i))) ? "Spotify's own" : 'added by nibify'}` : ', in a playlist nibify thinks is not yours to change';
-    last = `${song ? 'a song in a playlist' : 'another'}, menu: ${about}, there after ${Math.round(ms)} ms${how}`;
-    requestAnimationFrame(() => requestAnimationFrame(() => (last += `, drawn after ${Math.round(performance.now() - at)} ms`)));
+    note(`${song ? 'a song in a playlist' : 'in a record'} (${about}${how})`, at);
+  } else if (pressed && itemsOf(menu).length) {
+    note(pressed.on, pressed.at);
   }
   if (current?.menu !== menu) return;
   const { removePlaylistItems, openAlbum } = current.song;

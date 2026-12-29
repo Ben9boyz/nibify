@@ -5,7 +5,7 @@
 // as on its pages (legible.ts). Found by what they are (a menu or a list box, and the box round it), not by class names.
 import { currentPage, makeLegible, pageIsLight } from './legible';
 import { timed } from './lag';
-import { fillIn } from './menu';
+import { fillIn, rightClicked } from './menu';
 
 const MENUS = '[role="menu"], [role="listbox"]';
 /** the box round a menu is no more than this much bigger than the menu, on any side */
@@ -83,10 +83,12 @@ export function startMenus(): () => void {
   watch.observe(document.body, { childList: true, subtree: true });
   const press = (e: Event) => (pressed = e.target instanceof Element ? e.target : null);
   document.addEventListener('pointerdown', press, true);
+  document.addEventListener('contextmenu', rightClicked, true);
   document.addEventListener('keydown', press, true);
   return () => {
     watch.disconnect();
     document.removeEventListener('pointerdown', press, true);
+    document.removeEventListener('contextmenu', rightClicked, true);
     document.removeEventListener('keydown', press, true);
     pressed = null;
   };
