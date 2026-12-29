@@ -21,7 +21,7 @@
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
   import { pointedAt, pointedAway } from '../lib/pointed';
-  import { compact, outOn, addedWhen, clock, lengthOf, short } from '../lib/format';
+  import { compact, full, outOn, addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
@@ -726,7 +726,7 @@
 {/snippet}
 {#snippet explicit(song: AlbumSong)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{/snippet}
 {#snippet popularity(n: number | undefined)}<span class="known" aria-hidden="true" title={!n ? undefined : n === loudest ? `The most played song in this ${what}` : `Played ${Math.max(1, Math.round((n / loudest) * 100))}% as much as this ${what}’s most played song`}><i style:width="{n ? Math.max(3, (n / loudest) * 100) : 0}%"></i></span>{/snippet}
-{#snippet figure(n: number | undefined)}<span class="all" title={n ? `Played ${n.toLocaleString('en')} times on Spotify` : undefined}>{n ? compact(n) : ''}</span>{/snippet}
+{#snippet figure(n: number | undefined)}<span class="all" title={n ? `Played ${full(n)} times on Spotify` : undefined}>{n ? compact(n) : ''}</span>{/snippet}
 {#snippet adder(song: AlbumSong)}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
@@ -814,7 +814,7 @@
                   {#if has('album')}<span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>{/if}
                   {#if dated}<span class="when">{song.addedAt ? addedWhen(song.addedAt) : ''}</span>{/if}
                   {#if popular}{@const n = streamed.get(song.uri)}<span class="st">{#if has('bar')}{@render popularity(n)}{/if}{#if has('streams')}{@render figure(n)}{/if}</span>{/if}
-                  {#if counted && has('plays')}<span class="pl">{plays.get(song.uri)?.toLocaleString('en') ?? ''}</span>{/if}
+                  {#if counted && has('plays')}<span class="pl">{plays.has(song.uri) ? full(plays.get(song.uri)!) : ''}</span>{/if}
                   <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
                 </div>
               </li>
@@ -829,12 +829,13 @@
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
+                {@const guests = featured(song)}
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
-                    <span class="t" class:crew={featured(song).length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
+                    <span class="t" class:crew={guests.length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if guests.length}<small class="a">{guests.length < song.artists.length ? 'with ' : ''}{@render artistLinks(guests)}</small>{/if}</span>
                     {#if loudest}{#if has('bar')}{@render popularity(song.streams)}{/if}{#if has('streams')}{@render figure(song.streams)}{/if}{/if}
-                    {#if counted && has('plays')}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${plays.get(song.uri)!.toLocaleString('en')} times`}` : undefined}>{plays.get(song.uri) ? `You ${plays.get(song.uri)!.toLocaleString('en')}×` : ''}</span>{/if}
+                    {#if counted && has('plays')}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${full(plays.get(song.uri)!)} times`}` : undefined}>{plays.get(song.uri) ? `You ${full(plays.get(song.uri)!)}×` : ''}</span>{/if}
                     <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
                   </div>
                 </li>
@@ -1418,13 +1419,13 @@
     /* (a thin line, with some height to point at) */
     height: 20px;
     padding: 8px 0;
-    border-radius: 10px;
     background: color-mix(in srgb, var(--nib-ink) 9%, transparent) content-box;
+    border-radius: 2px / 10px;
   }
   .known i {
     display: block;
     height: 100%;
-    border-radius: inherit;
+    border-radius: 2px;
     background: color-mix(in srgb, var(--nib-brass) 62%, transparent);
   }
   .e {

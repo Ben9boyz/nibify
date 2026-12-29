@@ -15,6 +15,9 @@ export function lengthOf(ms: number): string {
 /** A large number, short: 950, 12.3K, 84.1M, 1.2B */
 const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 export const compact = (n: number): string => COMPACT.format(n);
+/** …and whole: 84,104,223 (one formatter for them all: toLocaleString looks one up each time) */
+const FULL = new Intl.NumberFormat('en');
+export const full = (n: number): string => FULL.format(n);
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** When an album came out: 2021, Mar 2021 or Mar 4, 2021, by how much of it is known ("2021-03-04") */
