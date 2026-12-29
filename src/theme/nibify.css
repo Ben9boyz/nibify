@@ -456,6 +456,52 @@ body.nibify .acc-page .nib-hold.is-held::after,
   bottom: 0;
   height: 3px;
 }
+/* what was just put in a playlist, with Undo beside it (src/lib/undo.ts) */
+.nib-undo {
+  position: fixed;
+  z-index: 9500;
+  left: 50%;
+  translate: -50%;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border: 1px solid var(--nib-line);
+  border-radius: 12px;
+  color: var(--nib-ink);
+  background: var(--nib-panel);
+  box-shadow: 0 12px 32px var(--nib-shadow);
+  font: 600 14px/1.3 'Manrope', sans-serif;
+  animation: nib-pins-in 0.16s ease-out;
+}
+.nib-undo span {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.nib-undo button {
+  flex: none;
+  margin-right: -10px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--nib-on-brass);
+  background: var(--nib-brass);
+  font: 700 13px/1.2 'Manrope', sans-serif;
+  cursor: pointer;
+}
+.nib-undo button:hover {
+  filter: brightness(1.08);
+}
+.nib-undo button:focus-visible {
+  outline: 2px solid var(--nib-ink);
+  outline-offset: 2px;
+}
 /* (quiet text on glass, or large and alone on the room, has less to stand out from: a little nearer the ink) */
 body.nibify :is(.acc-page, .nib-pins) :is(.acc-liked, .acc-slot, .acc-empty),
 body.nibify .acc-page .acc-axis-opt:not(.is-on, :hover) {

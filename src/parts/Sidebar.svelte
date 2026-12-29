@@ -20,6 +20,7 @@
   import { createQueue } from '../lib/queue.svelte';
   import { flyTo } from '../lib/fly';
   import { openFullScreen } from '../lib/fullscreen';
+  import { offerUndo } from '../lib/undo';
   import { pageOf } from '../lib/uri';
   import { settings } from '../lib/settings.svelte';
   import { chipText, heldText, isOn, MINUTES } from '../lib/lock';
@@ -92,6 +93,13 @@
       () => say("Spotify didn't take that. Try again."),
     );
 
+  /** the song into a playlist, with Undo beside the word of it when it can be undone */
+  const addTo = (p: { uri: string; name: string }, t: { uri: string }) =>
+    void spotify.addToPlaylist(p.uri, [t.uri]).then(
+      (from) => (from === null ? say(`Added to ${p.name}`) : offerUndo(spotify, { uri: p.uri, uris: [t.uri], from, text: `Added to ${p.name}` })),
+      () => say("Spotify didn't take that. Try again."),
+    );
+
   const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
   const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
@@ -112,7 +120,7 @@
       ...menu,
       entries: [
         toQueue,
-        ...lists.map((p, i): MenuEntry => ({ label: p.name, icon: 'crate', separated: i === 0, run: () => tried(spotify.addToPlaylist(p.uri, [t.uri]), `Added to ${p.name}`) })),
+        ...lists.map((p, i): MenuEntry => ({ label: p.name, icon: 'crate', separated: i === 0, run: () => addTo(p, t) })),
       ],
     };
   }

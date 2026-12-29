@@ -1,0 +1,88 @@
+// "2 songs added to Mood · Undo": said at the foot of the window for a moment after songs are put in a playlist, dropped on
+// it or by a menu. A cover is small, and the one beside it easily hit. Undo, or ⌘Z / Ctrl+Z while it shows, takes them
+// out again (adapter: takeBack, which only ever looks past where the playlist ended before). The 2D view asks by an event
+// ('nibify:added'), and says it itself, as Spotify does, when nobody answers.
+import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+
+export interface Added {
+  /** the playlist, the songs put in it, and how many it had before */
+  uri: string;
+  uris: string[];
+  from: number;
+  text: string;
+  undo?: string;
+  undone?: string;
+  sorry?: string;
+}
+
+const SHOWN_MS = 7000;
+let put = () => {};
+
+/** Says it, with Undo beside it, in place of the last one. */
+export function offerUndo(spotify: SpotifyAdapter, added: Added): void {
+  put();
+  const box = document.createElement('div');
+  box.className = 'nib-undo';
+  box.setAttribute('role', 'status');
+  const text = box.appendChild(document.createElement('span'));
+  text.textContent = added.text;
+  const button = box.appendChild(document.createElement('button'));
+  button.type = 'button';
+  button.textContent = added.undo ?? 'Undo';
+  // (over the player, however tall it is)
+  const bar = document.querySelector('.Root__now-playing-bar')?.getBoundingClientRect();
+  box.style.bottom = `${bar && bar.height && bar.top > innerHeight / 2 ? innerHeight - bar.top + 16 : 96}px`;
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const gone = () => {
+    clearTimeout(timer);
+    window.removeEventListener('keydown', onKey, true);
+    box.remove();
+    if (put === gone) put = () => {};
+  };
+  const wait = (ms = SHOWN_MS) => {
+    clearTimeout(timer);
+    timer = setTimeout(gone, ms);
+  };
+  const undo = async () => {
+    window.removeEventListener('keydown', onKey, true);
+    clearTimeout(timer);
+    button.remove();
+    try {
+      await spotify.takeBack(added.uri, added.uris, added.from);
+      text.textContent = added.undone ?? 'Taken out again';
+    } catch {
+      text.textContent = added.sorry ?? "Couldn't take it out again";
+    }
+    if (box.isConnected) wait(3000);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+    // (in a box you type in, it's that box's)
+    if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void undo();
+  };
+  button.addEventListener('click', () => void undo());
+  // (not taken away from under the hand)
+  box.addEventListener('pointerenter', () => clearTimeout(timer));
+  box.addEventListener('pointerleave', () => wait(button.isConnected ? 3000 : 1500));
+  window.addEventListener('keydown', onKey, true);
+  document.body.appendChild(box);
+  put = gone;
+  wait();
+}
+
+/** Hears the 2D view. */
+export function startUndo(spotify: SpotifyAdapter): Unsubscribe {
+  const on = (e: Event) => {
+    e.preventDefault();
+    offerUndo(spotify, (e as CustomEvent<Added>).detail);
+  };
+  window.addEventListener('nibify:added', on);
+  return () => {
+    window.removeEventListener('nibify:added', on);
+    put();
+  };
+}

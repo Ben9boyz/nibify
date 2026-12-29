@@ -171,7 +171,11 @@ export interface SpotifyAdapter {
   transferTo(deviceId: string): Promise<void>;
   /** The listener's playlists that songs can be added to. */
   playlists(): Promise<PlaylistRef[]>;
-  addToPlaylist(playlistUri: string, uris: string[]): Promise<void>;
+  /** Puts songs at the end of a playlist. Comes to how many it had before, for `takeBack`; null when that can't be told. */
+  addToPlaylist(playlistUri: string, uris: string[]): Promise<number | null>;
+  /** Takes songs just added out again: only those past the first `from`. Rejects, with nothing taken out, when they
+   *  aren't there. */
+  takeBack(playlistUri: string, uris: string[], from: number): Promise<void>;
   /** The library's folders and playlists, as a tree (#20). */
   libraryTree(): Promise<LibraryNode[]>;
   /** Opens Spotify's own right-click menu for a library playlist or folder where the pointer is (#15). False when Spotify

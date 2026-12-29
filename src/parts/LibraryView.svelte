@@ -11,6 +11,7 @@
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
   import { coverSizes } from '../lib/imageUrl';
   import { settings } from '../lib/settings.svelte';
+  import { offerUndo } from '../lib/undo';
   import { pageOf } from '../lib/uri';
   import { tick } from 'svelte';
   import type { LibraryNode, SpotifyAdapter } from '../spotify/adapter';
@@ -186,8 +187,10 @@
       const have = new Set((await spotify.playlist(n.uri).catch(() => null))?.songs.map((t) => t.uri) ?? []);
       const fresh = [...new Set([...songs, ...fromAlbums])].filter((u) => !have.has(u));
       if (!fresh.length) return say(`Already in ${n.name}`);
-      await spotify.addToPlaylist(n.uri, fresh);
-      say(`Added ${fresh.length === 1 ? '1 song' : `${fresh.length} songs`} to ${n.name}`);
+      const from = await spotify.addToPlaylist(n.uri, fresh);
+      const text = `Added ${fresh.length === 1 ? '1 song' : `${fresh.length} songs`} to ${n.name}`;
+      if (from === null) say(text);
+      else offerUndo(spotify, { uri: n.uri, uris: fresh, from, text });
     } catch {
       say(`Couldn't add to ${n.name}`);
     }

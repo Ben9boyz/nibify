@@ -724,11 +724,24 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (!inside(find((await R.getContents({}))?.items)?.items)) throw new Error('Spotify refused the move');
     },
     async addToPlaylist(playlistUri, uris) {
+      const P = safe(() => Spicetify.Platform.PlaylistAPI, null);
+      const had = typeof P?.remove === 'function' ? await Promise.resolve(safe(() => P.getContents(playlistUri, { limit: 1 }), null)).catch(() => null) : null;
       try {
         await Spicetify.Platform.PlaylistAPI.add(playlistUri, uris, { after: 'end' });
       } catch {
         await web('post', `/playlists/${playlistUri.split(':').pop()}/tracks`, { uris });
       }
+      return typeof had?.totalLength === 'number' ? had.totalLength : null;
+    },
+    async takeBack(playlistUri, uris, from) {
+      const P = Spicetify.Platform.PlaylistAPI;
+      const r = await P.getContents(playlistUri, { offset: from, limit: uris.length + 50 });
+      const past: any[] = r?.items ?? [];
+      // (more than there can be past there: it was read from the top, and the same song further up isn't ours to take)
+      if (typeof r?.totalLength !== 'number' || past.length > r.totalLength - from) throw new Error("can't tell which were added");
+      const ours = past.filter((i) => i?.uid && uris.includes(i.uri)).map(({ uri, uid }) => ({ uri, uid }));
+      if (!ours.length) throw new Error('not there any more');
+      await P.remove(playlistUri, ours);
     },
     async lyrics(track) {
       if (lyricsSeen.has(track.uri)) return lyricsSeen.get(track.uri)!;

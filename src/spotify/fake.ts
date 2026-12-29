@@ -299,7 +299,16 @@ export function createFakeSpotify(
       return [...playlists].map(([uri, p]) => ({ uri, name: p.name }));
     },
     async addToPlaylist(uri, uris) {
-      playlists.get(uri)?.uris.push(...uris);
+      const list = playlists.get(uri)?.uris;
+      const from = list?.length ?? null;
+      list?.push(...uris);
+      listeners.playlist.forEach((cb) => cb(uri));
+      return from;
+    },
+    async takeBack(uri, uris, from) {
+      const list = playlists.get(uri)?.uris;
+      if (!list?.slice(from).some((u) => uris.includes(u))) throw new Error('not there');
+      list.splice(from, list.length, ...list.slice(from).filter((u) => !uris.includes(u)));
       listeners.playlist.forEach((cb) => cb(uri));
     },
     onPlaylistChange: (cb) => on(listeners.playlist, cb),

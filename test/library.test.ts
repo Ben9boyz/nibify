@@ -589,7 +589,7 @@ describe("Spotify's library, made iTunes-style", () => {
     await fireEvent.drop(row('Rain'), { dataTransfer: drag({ 'text/x-spotify-tracks': 'spotify:track:a,spotify:track:old,spotify:track:b' }) });
     await vi.waitFor(async () => expect(await inRain(spotify)).toEqual(['spotify:track:old', 'spotify:track:a', 'spotify:track:b']));
     expect(row('Rain').classList.contains('drop')).toBe(false);
-    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('Added 2 songs to Rain'));
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('Added 2 songs to RainUndo'));
   });
 
   it("an album dropped on a playlist adds its songs, disc by disc, in order", async () => {

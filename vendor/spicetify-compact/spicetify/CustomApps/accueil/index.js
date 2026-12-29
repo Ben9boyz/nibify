@@ -164,6 +164,9 @@ const EN = {
   "Clic droit → Épingler sur l'accueil": "Right-click → Pin to home",
   "Glisse une pochette ici": "Drag a cover here",
   "Lâcher pour épingler": "Drop to pin",
+  "Annuler": "Undo",
+  "Retiré de {name}": "Taken out of {name} again",
+  "Impossible de le retirer": "Couldn't take it out again",
   "Maintiens ici pour les ouvrir": "Hold here to open them",
   "Lâcher pour remplacer": "Drop to swap",
   "Déjà épinglé": "Already pinned",
@@ -1144,11 +1147,19 @@ async function addToPlaylist(pl, uris) {
   const P = Spicetify.Platform.PlaylistAPI;
   try {
     uris = (await Promise.all(uris.map((u) => (u.startsWith("spotify:album:") ? nibAlbumSongs(u) : [u])))).flat();
-    const have = new Set(((await P.getContents(pl.uri)).items || []).map((i) => i.uri));
+    const was = await P.getContents(pl.uri);
+    const have = new Set((was.items || []).map((i) => i.uri));
     const fresh = uris.filter((u) => !have.has(u));
     if (!fresh.length) return notify(tr("Déjà dans {name}", { name: pl.name }));
     await P.add(pl.uri, fresh, { after: "end" });
-    notify(tr(fresh.length > 1 ? "{n} titres ajoutés à {name}" : "{n} titre ajouté à {name}", { n: fresh.length, name: pl.name }));
+    const text = tr(fresh.length > 1 ? "{n} titres ajoutés à {name}" : "{n} titre ajouté à {name}", { n: fresh.length, name: pl.name });
+    // nibify: with Undo beside it (src/lib/undo.ts), when it can be undone and Nibify is there to say so
+    const from = was.totalLength;
+    nibDrag.undo = typeof P.remove !== "function" ? "no remove" : typeof from === "number" ? "offered" : "no length";
+    if (typeof from === "number" && typeof P.remove === "function" && !window.dispatchEvent(new CustomEvent("nibify:added", { cancelable: true, detail: {
+      uri: pl.uri, uris: fresh, from, text, undo: tr("Annuler"), undone: tr("Retiré de {name}", { name: pl.name }), sorry: tr("Impossible de le retirer"),
+    } }))) return;
+    notify(text);
   } catch (e) {
     notify(tr("Ajout impossible : ") + errMsg(e), true);
   }
@@ -2780,7 +2791,8 @@ function PinnedHeroes({ main }) {
   useEffect(() => {
     const read = () => {
       const r = nibLifted && heroes.current?.getBoundingClientRect();
-      const at = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      // (what's there but the places themselves, still up from before)
+      const at = r && document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).find((el) => !el.closest(".nib-pins"));
       const view = r && !(at && heroes.current.contains(at)) && document.querySelector(".Root__main-view")?.getBoundingClientRect();
       if (nibLifted) nibDrag.places = view ? "over the view" : "at the top";
       setTray(view ? { left: view.left + view.width / 2, top: view.top + 16, maxWidth: view.width - 32 } : null);
@@ -3689,7 +3701,7 @@ function useNibHold({ away, open, back }) {
       else if (performance.now() < until) requestAnimationFrame(put);
     };
     // (told once the tab has changed: a playlist can be in both)
-    requestAnimationFrame(() => { if (back) tell("back"); put(); });
+    requestAnimationFrame(() => { if (back) tell("back"); put(); if (!back && nibLifted) window.dispatchEvent(new Event("nibify:lifted")); });
     return was;
   };
   useEffect(() => {
