@@ -62,6 +62,16 @@ it('a song twice in a playlist plays from the one pressed', async () => {
   expect(played).toHaveBeenLastCalledWith(LIST, a.uri);
 });
 
+it('a middle click on a name opens no window', async () => {
+  const LIST = 'spotify:playlist:mid';
+  const spotify = createFakeSpotify({ playlists: [{ uri: LIST, name: 'Mid', songs: [fakeTrack('Song', 'spotify:album:x')] }] } as any);
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  const name = await screen.findByRole('link', { name: 'Song' });
+  // (false: what the browser does by itself was stopped)
+  expect(name.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))).toBe(false);
+  expect(name.dispatchEvent(new MouseEvent('auxclick', { button: 2, bubbles: true, cancelable: true }))).toBe(true);
+});
+
 it('a playlist opened again shows its songs at once, then what came since, glowing', async () => {
   const LIST = 'spotify:playlist:again';
   const [a, b] = [fakeTrack('Old', 'spotify:album:x'), fakeTrack('Fresh', 'spotify:album:x')];

@@ -391,7 +391,8 @@
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
-<section class="drop" class:sleeve={variant === 'sleeve'} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what}>
+<!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
+<section class="drop" class:sleeve={variant === 'sleeve'} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back (Esc)"><Icon name="back" size={17} /></button>{/if}
   <!-- (while it plays, a press on it goes to the song that's playing) -->
