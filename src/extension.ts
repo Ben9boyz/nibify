@@ -5,6 +5,7 @@ import fonts from './theme/fonts.css?inline';
 import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
 import { startAhead } from './lib/ahead';
+import { startFreezes } from './lib/freezes';
 import { startSongTimes } from './lib/songTimes';
 import { dressCards } from './twod/cards';
 import { startArrows } from './twod/arrows';
@@ -75,6 +76,7 @@ whenReady(() => {
   // and the next song's cover is read while this one plays
   part('next cover', () => startAhead(spotify));
   part('song times', () => startSongTimes(spotify));
+  part('freezes', () => startFreezes(spotify));
   // what nibify.css once asked with :has(…), marked on the elements instead (marks.ts)
   part('Spotify’s own names', () => startSets());
   part('marks', () => startMarks());
