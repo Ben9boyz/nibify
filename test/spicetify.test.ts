@@ -282,6 +282,15 @@ describe('the Spicetify adapter', () => {
       const spotify = createSpicetifyAdapter();
       expect([...(await spotify.playlistStreams('spotify:playlist:p', songs))]).toEqual([['spotify:track:1', 10], ['spotify:track:2', 20]]);
       expect(asked).toEqual(list ? ['spotify:playlist:p', 'spotify:album:b'] : ['spotify:album:a', 'spotify:album:b']);
+      // (one Spotify has no count for isn't asked about again; and nothing is, once the playlist is closed)
+      asked.length = 0;
+      const odd = [{ uri: 'spotify:track:9', album: { uri: 'spotify:album:a' } }];
+      if (list) continue;
+      await spotify.playlistStreams('spotify:playlist:p', odd, AbortSignal.abort());
+      expect(asked).toEqual([]);
+      await spotify.playlistStreams('spotify:playlist:p', odd);
+      await spotify.playlistStreams('spotify:playlist:p', odd);
+      expect(asked).toEqual(['spotify:album:a']);
     }
   });
 

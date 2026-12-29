@@ -249,6 +249,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   let streamsHow = '(not asked)';
   /** the counts found so far: a playlist opened again has them at once */
   const streamsOf = new Map<string, number>();
+  /** the songs Spotify was asked about and had no count for: not asked again until Spotify starts again */
+  const countless = new Set<string>();
   /** counts the records played from here: a later press ends the looking after an earlier one */
   let pressed = 0;
   // A song played by the place it had as its playlist was last read: changed since on another device, that place may be
@@ -631,10 +633,10 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     // Spotify's playlists come without how much their songs are played. Its own requests may tell (their names aren't
     // sure from one version to the next, so what comes back is read wherever it is); else the songs' albums do, as they
     // do for an album opened here.
-    async playlistStreams(uri, songs) {
+    async playlistStreams(uri, songs, gone) {
       const G = Spicetify.GraphQL;
       const locale = safe(() => Spicetify.Locale.getLocale(), '') ?? '';
-      const missing = () => songs.filter((s) => s.uri.startsWith('spotify:track:') && !streamsOf.has(s.uri));
+      const missing = () => songs.filter((s) => s.uri.startsWith('spotify:track:') && !streamsOf.has(s.uri) && !countless.has(s.uri));
       const keep = (t: any) => {
         const uri = t?.uri ?? t?._uri;
         if (uri && Number(t.playcount) > 0) streamsOf.set(uri, Number(t.playcount));
@@ -643,13 +645,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const each = async <T>(of: T[], ask: (x: T) => Promise<void>) => {
         const left = [...of];
         await Promise.all(Array.from({ length: 4 }, async () => {
-          for (let x = left.shift(); x !== undefined; x = left.shift()) await ask(x).catch(() => {});
+          for (let x = left.shift(); x !== undefined && !gone?.aborted; x = left.shift()) await ask(x).catch(() => {});
         }));
       };
       const how: string[] = [];
       for (const name of ['fetchPlaylist', 'fetchPlaylistContents']) {
         const def = safe(() => G.Definitions[name], null);
-        if (!def || !missing().length) continue;
+        if (!def || !missing().length || gone?.aborted) continue;
         const PAGE = 100;
         const read = async (offset: number) => {
           const items = (await G.Request(def, { uri, offset, limit: PAGE, enableWatchFeedEntrypoint: false }))?.data?.playlistV2?.content?.items ?? [];
@@ -662,15 +664,17 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         how.push(`${name} ${before - missing().length}`);
       }
       const albums = [...new Set(missing().map((s) => s.album.uri).filter((a) => a.startsWith('spotify:album:')))].slice(0, 120);
-      if (albums.length && G?.Definitions?.getAlbum) {
+      if (albums.length && G?.Definitions?.getAlbum && !gone?.aborted) {
         const before = missing().length;
         await each(albums, async (album) => {
           const a = (await G.Request(G.Definitions.getAlbum, { uri: album, locale, offset: 0, limit: 50 }))?.data?.albumUnion;
-          for (const it of (a?.tracksV2 ?? a?.tracks)?.items ?? []) keep(it?.track);
+          if (!a) return;
+          for (const it of (a.tracksV2 ?? a.tracks)?.items ?? []) keep(it?.track);
+          for (const s of songs) if (s.album.uri === album && !streamsOf.has(s.uri)) countless.add(s.uri);
         });
         how.push(`${albums.length} albums ${before - missing().length}`);
       }
-      streamsHow = `${how.join(', ') || 'known already'}, ${missing().length} of ${songs.length} without`;
+      streamsHow = `${how.join(', ') || 'known already'}, ${songs.filter((s) => !streamsOf.has(s.uri)).length} of ${songs.length} without`;
       return new Map(songs.flatMap((s) => (streamsOf.has(s.uri) ? [[s.uri, streamsOf.get(s.uri)!] as const] : [])));
     },
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the

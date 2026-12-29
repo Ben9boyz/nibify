@@ -208,13 +208,13 @@
   let asking = $state(true);
   $effect(() => {
     if (!isList || !album?.songs.length || !(has('streams') || has('bar'))) return;
-    let current = true;
+    const closed = new AbortController();
     spotify
-      .playlistStreams(uri, album.songs)
-      .then((found) => current && (streamed = found))
+      .playlistStreams(uri, album.songs, closed.signal)
+      .then((found) => !closed.signal.aborted && (streamed = found))
       .catch(() => {})
-      .finally(() => current && (asking = false));
-    return () => (current = false);
+      .finally(() => !closed.signal.aborted && (asking = false));
+    return () => closed.abort();
   });
   const has = (column: SongColumn) => !settings[isList ? 'listWithout' : 'albumWithout'].includes(column);
   // ── by a column: its heading is pressed ──
