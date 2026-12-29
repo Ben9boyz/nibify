@@ -18,6 +18,7 @@
   // Home/End jump, Esc or Tab closes and focus goes back to the button, and it always stays inside the window.
   // A click anywhere else closes it.
   import { tick } from 'svelte';
+  import { searchable, wordsOf } from '../lib/finds';
   import Icon from './Icon.svelte';
 
   let {
@@ -25,8 +26,23 @@
     entries,
     anchor,
     empty = 'Nothing here yet',
+    find,
     onclose,
-  }: { title: string; entries: MenuEntry[]; anchor: HTMLElement | null; empty?: string; onclose: () => void } = $props();
+  }: {
+    title: string;
+    entries: MenuEntry[];
+    anchor: HTMLElement | null;
+    empty?: string;
+    /** a long one gets a field to type in, which says this */
+    find?: string;
+    onclose: () => void;
+  } = $props();
+
+  const FEW = 9;
+  let typed = $state('');
+  const long = $derived(!!find && entries.length > FEW);
+  const words = $derived(wordsOf(typed));
+  const shown = $derived(long && words.length ? entries.filter((e) => words.every((w) => searchable(e.label).includes(w))) : entries);
 
   let box = $state<HTMLElement>();
   let left = $state(8);
@@ -38,10 +54,12 @@
     if (!box) return;
     const r = anchor?.getBoundingClientRect();
     const [width, height] = [box.offsetWidth, box.offsetHeight];
+    // (it keeps its size as fewer are found: opened upwards, it would let go of its button)
+    if (long) box.style.minHeight = `${height}px`;
     left = Math.max(8, Math.min((r ? r.left + r.width / 2 : 8) - width / 2, innerWidth - width - 8));
     const below = r ? r.bottom + 6 : 8;
     top = below + height > innerHeight - 8 && r ? Math.max(8, r.top - height - 6) : below;
-    void tick().then(() => box?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus());
+    void tick().then(() => box?.querySelector<HTMLElement>('input, [role^="menuitem"]')?.focus({ preventScroll: true }));
   });
 
   // (the button is taken first: closing unmounts the menu, and its props go with it)
@@ -58,6 +76,7 @@
   }
 
   function onkeydown(e: KeyboardEvent): void {
+    const typing = e.target instanceof HTMLInputElement;
     const items = [...(box?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to = (i: number): void => {
@@ -65,7 +84,11 @@
       items[(i + items.length) % items.length]?.focus();
     };
     if (e.key === 'ArrowDown') to(at + 1);
-    else if (e.key === 'ArrowUp') to(at - 1);
+    else if (e.key === 'ArrowUp') to(at < 0 ? -1 : at - 1);
+    else if (typing && e.key === 'Enter' && shown[0]) {
+      e.preventDefault();
+      choose(shown[0]);
+    } else if (typing && (e.key === 'Home' || e.key === 'End')) return;
     else if (e.key === 'Home') to(0);
     else if (e.key === 'End') to(items.length - 1);
     else if (e.key === 'Escape' || e.key === 'Tab') {
@@ -87,21 +110,23 @@
 <!-- the draft's .menu, .mh and hr -->
 <div class="menu" role="menu" aria-label={title} bind:this={box} style:left="{left}px" style:top="{top}px" tabindex="-1" {onkeydown}>
   <p class="mh">{title}</p>
-  {#each entries as e, i (i)}
-    {#if e.separated}<hr />{/if}
+  {#if long}<input type="text" bind:value={typed} placeholder={find} aria-label={find} autocomplete="off" spellcheck="false" />{/if}
+  {#each shown as e, i (i)}
+    {#if e.separated && shown === entries}<hr />{/if}
     <button role={e.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" onclick={() => choose(e)}>
       {#if e.icon}<Icon name={e.icon} size={16} />{/if}<span>{e.label}</span>{#if e.checked}<i class="on" aria-hidden="true"><Icon name="check" size={14} /></i>{/if}
     </button>
   {:else}
-    <p class="mh none">{empty}</p>
+    <p class="mh none">{typed ? `Nothing called “${typed.trim()}”` : empty}</p>
   {/each}
 </div>
 
 <style>
   .menu {
+    box-sizing: border-box;
     position: fixed;
     z-index: 78;
-    width: 240px;
+    width: 254px;
     background: var(--nib-panel);
     border: 1px solid color-mix(in srgb, var(--nib-ink) 14%, transparent);
     border-radius: 12px;
@@ -110,7 +135,7 @@
     /* the draft's pop, without the drop: it opens where it is placed, inside the window */
     animation: open 0.14s ease-out;
     transform-origin: top center;
-    max-height: min(420px, calc(100% - 16px));
+    max-height: min(434px, calc(100% - 16px));
     overflow: auto;
     outline: none;
     color: var(--nib-ink);
@@ -130,6 +155,30 @@
     font: 600 14px 'Manrope', sans-serif;
     text-align: left;
     cursor: pointer;
+  }
+  /* (it stays put as the list under it scrolls) */
+  input {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px;
+    margin-bottom: 4px;
+    padding: 0 12px;
+    border: 1px solid var(--nib-line);
+    border-radius: 8px;
+    background: var(--nib-panel);
+    color: var(--nib-ink);
+    font: 500 13px 'Manrope', sans-serif;
+  }
+  input::placeholder {
+    color: var(--nib-muted);
+    opacity: 1;
+  }
+  input:focus {
+    outline: none;
+    border-color: var(--nib-brass);
   }
   button:hover,
   button:focus-visible {

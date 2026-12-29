@@ -14,6 +14,9 @@
   import { doubles } from '../lib/doubles';
   import { onDestroy, tick, untrack } from 'svelte';
   import Cover from './Cover.svelte';
+  import { typedIn } from '../lib/focus';
+  import Menu, { type MenuEntry } from './Menu.svelte';
+  import { intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
   import { addedWhen, clock, lengthOf, short } from '../lib/format';
@@ -322,6 +325,7 @@
   const inOrder = $derived(isList ? listed : order);
   const unpick = () => {
     anchor = null;
+    lists = null;
     if (picked.size) picked = new Set();
   };
   // (the record read anew, or another: they aren't its songs any more)
@@ -351,6 +355,35 @@
     const many = uris.length === 1 ? 'The song' : `${uris.length} songs`;
     void tryTo('add them to the queue', queueUp(spotify, uris, `${many} added to the queue`, first ? (uris.length === 1 ? 'Plays next' : `${uris.length} songs play next`) : undefined), unpick);
   }
+  // (…or into one of your playlists: in the sleeve their covers are behind it, not there to drop on)
+  let lists = $state.raw<MenuEntry[] | null>(null);
+  let toList = $state<HTMLButtonElement>();
+  async function chooseList(): Promise<void> {
+    if (lists) return void (lists = null);
+    const songs = pickedSongs().map((s) => s.uri);
+    const { lately, all } = await playlistsFor(spotify, isList ? uri : undefined).catch(() => ({ lately: [], all: [] }));
+    if (!picked.size) return;
+    lists = [...lately, ...all].map((p, i) => ({
+      label: p.name,
+      icon: 'crate',
+      separated: !!lately.length && i === lately.length,
+      run: async () => void ((await intoPlaylist(spotify, p, songs)) && unpick()),
+    }));
+  }
+  /** a menu goes on the page itself (the record would cut it off), in the record's own colours */
+  const onPage = (node: HTMLElement) => {
+    for (let up = toList?.parentElement ?? null; up && up !== document.body; up = up.parentElement)
+      for (const k of up.style) if (k.startsWith('--nib-') && !node.style.getPropertyValue(k)) node.style.setProperty(k, up.style.getPropertyValue(k));
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
+  };
+  /** a right-click on one of several: Spotify's own menu is for one song only, so what can be done with them all */
+  const songMenu = (song: AlbumSong) => (e: MouseEvent) => {
+    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e);
+    e.preventDefault();
+    e.stopPropagation();
+    if (!lists) void chooseList();
+  };
   /** a row dragged: with the others, when it's one of those picked */
   const dragSong = (song: AlbumSong) => (e: DragEvent) => {
     if (picked.size < 2 || !picked.has(song)) return spotify.dragLibraryItem(e, song.uri, song.name);
@@ -386,10 +419,16 @@
   /** Ctrl+F (⌘F) finds a song in the playlist that's open, as on Spotify's own pages */
   function findHere(e: KeyboardEvent): void {
     // (Esc lets go of the picked songs first; the record closes with the next)
-    if (e.key === 'Escape' && picked.size && !document.querySelector('[aria-modal="true"], #nibify-settings-panel')) {
+    if (e.key === 'Escape' && picked.size && !lists && !document.querySelector('[aria-modal="true"], #nibify-settings-panel')) {
       e.preventDefault();
       e.stopPropagation();
       return unpick();
+    }
+    if (e.key.toLowerCase() === 'a' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && picked.size && !lists && !typedIn(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      picked = new Set(inOrder);
+      return;
     }
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     // (not one under another sheet, on a view behind another page, or under full screen or Settings)
@@ -518,7 +557,7 @@
             {#each listed.slice(from, from + span) as song, k (from + k)}
               {@const i = from + k}
               <li class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
-                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
                     {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
@@ -541,7 +580,7 @@
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
-                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
@@ -557,8 +596,12 @@
           <span role="status">{picked.size === 1 ? '1 song' : `${picked.size} songs`}</span>
           <button type="button" onclick={() => queuePicked(true)}>Play next</button>
           <button type="button" onclick={() => queuePicked()}>Add to queue</button>
+          <button type="button" bind:this={toList} onclick={chooseList} aria-haspopup="menu" aria-expanded={!!lists}>Add to playlist…</button>
           <button class="off" type="button" onclick={unpick} aria-label="Let go of them" title="Let go of them (Esc)"><Icon name="x" size={14} /></button>
         </div>
+        {#if lists}
+          <div use:onPage><Menu title="Add {picked.size === 1 ? 'it' : 'them'} to…" entries={lists} anchor={toList ?? null} find="Find a playlist" empty="No playlists of your own" onclose={() => (lists = null)} /></div>
+        {/if}
       {/if}
     {:else if failed}
       <p class="calm">Couldn't read this {what} just now. <button class="again" type="button" onclick={again}>Try again</button></p>

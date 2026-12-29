@@ -7,8 +7,10 @@
   const mac = /mac/i.test(navigator.platform);
   const FIND = mac ? ['⌘', 'F'] : ['Ctrl', 'F'];
   const UNDO = mac ? ['⌘', 'Z'] : ['Ctrl', 'Z'];
+  const ALL = mac ? ['⌘', 'A'] : ['Ctrl', 'A'];
   const DRAGS: [string, string][] = [
     ['A song onto a playlist’s cover', 'Put in that playlist'],
+    ['Several songs you picked', 'All of them, to the same places'],
     ['A song held over My playlists', 'Takes you there, to drop it'],
     ['A cover up to the top', 'Pinned'],
     ['A song, a cover or a pin onto the player', 'Added to the queue, or played next'],
@@ -36,7 +38,10 @@
         [FIND, 'Find a song in a long playlist'],
         [['↑', '↓'], 'From song to song'],
         [['Enter'], 'Play the song you’re on, or the first one found'],
-        [['Esc'], 'Back, or close it'],
+        [[mac ? '⌘' : 'Ctrl', 'Click'], 'Pick several songs'],
+        [['Shift', 'Click'], 'Pick all the songs as far as there'],
+        [ALL, 'Pick them all, once you’ve picked one'],
+        [['Esc'], 'Let go of them; back, or close it'],
       ],
     ],
     [

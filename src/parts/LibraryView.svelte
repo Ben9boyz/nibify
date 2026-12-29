@@ -11,7 +11,8 @@
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
   import { coverSizes } from '../lib/imageUrl';
   import { settings } from '../lib/settings.svelte';
-  import { offer, offerUndo } from '../lib/undo';
+  import { intoPlaylist } from '../lib/intoPlaylist';
+  import { offer } from '../lib/undo';
   import { pageOf } from '../lib/uri';
   import { tick } from 'svelte';
   import type { LibraryNode, SpotifyAdapter } from '../spotify/adapter';
@@ -204,13 +205,7 @@
     try {
       // (an album's songs, disc by disc, in order)
       const fromAlbums = (await Promise.all(albums.map((a) => spotify.album(a)))).flatMap((a) => [...a.songs].sort((x, y) => x.disc - y.disc || x.n - y.n).map((t) => t.uri));
-      const have = new Set((await spotify.playlist(n.uri).catch(() => null))?.songs.map((t) => t.uri) ?? []);
-      const fresh = [...new Set([...songs, ...fromAlbums])].filter((u) => !have.has(u));
-      if (!fresh.length) return say(`Already in ${n.name}`);
-      const from = await spotify.addToPlaylist(n.uri, fresh);
-      const text = `Added ${fresh.length === 1 ? '1 song' : `${fresh.length} songs`} to ${n.name}`;
-      if (from === null) say(text);
-      else offerUndo(spotify, { uri: n.uri, uris: fresh, from, text });
+      await intoPlaylist(spotify, n, [...songs, ...fromAlbums], say);
     } catch {
       say(`Couldn't add to ${n.name}`);
     }

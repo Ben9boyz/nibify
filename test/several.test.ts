@@ -1,5 +1,5 @@
 // Several songs picked in an open record (parts/AlbumDrop.svelte): ⌘ or Ctrl, Shift, dragged and queued together.
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import { createFakeSpotify, fakeTrack, type FakeSpotify } from '../src/spotify/fake';
 
@@ -65,9 +65,48 @@ it('dragged, one of them takes the others along; another row goes alone', async 
   expect(held['text/x-spotify-tracks']).toBe(songs[0]!.uri);
 });
 
+it('⌘A picks them all, once one is picked; before that, and in a field, it does as always', async () => {
+  expect(await fireEvent.keyDown(document.body, { key: 'a', metaKey: true })).toBe(true);
+  expect(picked()).toEqual([]);
+  await fireEvent.click(row('Two'), { metaKey: true });
+  expect(await fireEvent.keyDown(document.body, { key: 'a', metaKey: true })).toBe(false);
+  expect(picked()).toHaveLength(5);
+});
+
 it('Esc lets go of them first, and only then is the record closed', async () => {
   await fireEvent.click(row('Two'), { metaKey: true });
   expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(false);
   expect(picked()).toEqual([]);
   expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(true);
+});
+
+it('put in a playlist of yours, found by typing: those it has already are left out, and Undo is there', async () => {
+  const mine = Array.from({ length: 12 }, (_, i) => ({ uri: `spotify:playlist:m${i}`, name: i === 7 ? 'Åse’s mix' : `Mine ${i}`, songs: i === 7 ? [songs[1]!] : [] }));
+  cleanup();
+  spotify = createFakeSpotify({ catalog: songs, playlists: [{ uri: LIST, name: 'P', songs }, ...mine] } as any);
+  render(AlbumDrop, { spotify, uri: LIST, onclose });
+  await screen.findByTitle('Play from Five');
+  await fireEvent.click(row('Two'), { metaKey: true });
+  await fireEvent.click(row('Four'), { metaKey: true });
+  // (right-clicked, one of several offers it for them all)
+  await fireEvent.contextMenu(row('Four'));
+  const field = await screen.findByRole('textbox', { name: 'Find a playlist' });
+  // (not the one they're in)
+  expect(screen.queryByRole('menuitem', { name: 'P' })).toBeNull();
+  await fireEvent.input(field, { target: { value: 'ase' } });
+  expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Åse’s mix']);
+  const add = vi.spyOn(spotify, 'addToPlaylist');
+  await fireEvent.keyDown(field, { key: 'Enter' });
+  await waitFor(() => expect(add).toHaveBeenCalledWith('spotify:playlist:m7', [songs[3]!.uri]));
+  await waitFor(() => expect(document.querySelector('.nib-undo')?.textContent).toContain('Added 1 song to Åse’s mix'));
+  expect(picked()).toEqual([]);
+  // (the next time, the one used last is first)
+  await fireEvent.click(row('One'), { metaKey: true });
+  await fireEvent.click(screen.getByRole('button', { name: 'Add to playlist…' }));
+  await screen.findByRole('textbox', { name: 'Find a playlist' });
+  expect(screen.getAllByRole('menuitem')[0]!.textContent).toBe('Åse’s mix');
+  // (Esc takes the list away, then lets go of the songs)
+  await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Find a playlist' }), { key: 'Escape' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(picked()).toEqual(['One']);
 });
