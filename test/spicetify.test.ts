@@ -278,7 +278,7 @@ describe('the Spicetify adapter', () => {
               artists: { items: [{ uri: 'spotify:artist:b', profile: { name: 'beabadoobee' } }] },
               coverArt: { sources: [{ url: 'https://i.scdn.co/image/small', width: 64 }, { url: 'https://i.scdn.co/image/big', width: 640 }] },
               discs: { items: [{ number: 1, tracks: { totalCount: 2 } }, { number: 2, tracks: { totalCount: 1 } }] },
-              tracksV2: { totalCount: 3, items: [track('spotify:track:1', 'One', 1), track('spotify:track:2', 'Two', 2), track('spotify:track:3', 'Three', 1)] },
+              tracksV2: { totalCount: 3, items: [track('spotify:track:1', 'One', 1), track('spotify:track:2', 'Two', 2, { playcount: '84104223', contentRating: { label: 'EXPLICIT' } }), track('spotify:track:3', 'Three', 1, { playcount: '0', contentRating: { label: 'NONE' } })] },
             },
           },
         };
@@ -286,6 +286,7 @@ describe('the Spicetify adapter', () => {
     };
     s.CosmosAsync = { get: async () => ({}) };
     const album = await createSpicetifyAdapter().album('spotify:album:lw');
+    expect(album.songs.map((t) => [t.streams, t.explicit])).toEqual([[undefined, undefined], [84104223, true], [undefined, undefined]]);
     expect(asked[0]).toEqual([{ name: 'getAlbum' }, 'spotify:album:lw', 0]);
     expect(album.name).toBe('Loveworm');
     expect(album.coverUrl).toBe('https://i.scdn.co/image/big');

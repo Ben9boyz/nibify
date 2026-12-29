@@ -21,7 +21,7 @@
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
   import { pointedAt, pointedAway } from '../lib/pointed';
-  import { addedWhen, clock, lengthOf, short } from '../lib/format';
+  import { compact, addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
@@ -348,6 +348,8 @@
     };
   });
   const counted = $derived(!!album?.songs.some((x) => plays.get(x.uri)));
+  /** an album's songs next to its most played one, by everyone */
+  const loudest = $derived(Math.max(0, ...(isList ? [] : (album?.songs ?? []).map((s) => s.streams ?? 0))));
   const heard = $derived(counted ? playsOf(album!.songs, plays) : null);
   /** a playlist whose songs say when they were added gets the Date added column */
   const dated = $derived(!!album?.songs.some((x) => x.addedAt));
@@ -363,9 +365,8 @@
   const total = $derived(album?.songs.reduce((sum, s) => sum + s.durationMs, 0) ?? 0);
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
-  /** on an album, a song's artists when they aren't just the album's (a feature, a split) */
-  const featured = (song: { artists: { name: string; uri: string }[] }) =>
-    album && song.artists.map((a) => a.uri).join() !== album.artists.map((a) => a.uri).join() ? song.artists : null;
+  /** on an album, those on a song who aren't the album's own: its guests (or whose it is, on a split or a collection) */
+  const featured = (song: { artists: { name: string; uri: string }[] }) => song.artists.filter((a) => !album?.artists.some((own) => own.uri === a.uri));
 
   // names open their pages (an artist's, the discography), a right-click opens Spotify's own menu for what's under it
   const hrefOf = (uri: string) => discographyOf(uri) ?? pageOf(uri);
@@ -786,7 +787,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" use:begin class:long={album.songs.length > LONG}>
+        <div class="songs" use:begin class:known-too={!!loudest} class:mine-too={counted} class:long={album.songs.length > LONG}>
           {#each discs as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
@@ -794,7 +795,12 @@
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
-                    <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
+                    <span class="t">{@render link(song.uri, song.name)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
+                    {#if loudest}
+                      <span class="known" aria-hidden="true"><i style:width="{Math.max(3, ((song.streams ?? 0) / loudest) * 100)}%"></i></span>
+                      <span class="all" title={song.streams ? `Played ${song.streams.toLocaleString('en')} times on Spotify` : undefined}>{song.streams ? compact(song.streams) : ''}</span>
+                    {/if}
+                    {#if counted}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${plays.get(song.uri)!.toLocaleString('en')} times`}` : undefined}>{plays.get(song.uri) ? `You ${plays.get(song.uri)!.toLocaleString('en')}×` : ''}</span>{/if}
                     <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>
                   </div>
                 </li>
@@ -1139,11 +1145,9 @@
     columns: 2 300px;
     column-gap: 32px;
   }
-  /* (a wide window: two still, no wider than a song's name and its length stay near each other, and a little larger) */
+  /* (a wide window: two still, a little larger, with more told of each song between its name and its length) */
   @container (min-width: 1240px) {
     .songs:not(.table) {
-      /* (room, not a narrower list: it scrolls under the hand all the way out, its bar at the edge) */
-      padding-right: max(0px, 100cqw - 1400px);
       column-gap: 64px;
       font-size: 15px;
     }
@@ -1352,6 +1356,79 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* an album's song: how much it's played, by everyone (a line against the album's most played, and the figure) and by you.
+     As much of it as there's room for: the name comes first */
+  :is(.known, .all, .mine) {
+    display: none;
+    color: var(--nib-muted);
+    font-size: 12.5px;
+    font-weight: 400;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .known {
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--nib-ink) 9%, transparent);
+    overflow: hidden;
+  }
+  .known i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--nib-brass) 62%, transparent);
+  }
+  .e {
+    display: inline-grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    margin-left: 8px;
+    border-radius: 3px;
+    background: var(--nib-glass2);
+    color: var(--nib-muted);
+    font: 700 9.5px/1 'Manrope', sans-serif;
+    text-decoration: none;
+    vertical-align: 1px;
+  }
+  @container (min-width: 860px) {
+    .known-too .song {
+      grid-template-columns: 26px minmax(0, 1fr) 52px auto;
+    }
+    .all {
+      display: block;
+    }
+  }
+  @container (min-width: 1240px) {
+    .known-too .song {
+      grid-template-columns: 26px minmax(0, 1fr) clamp(60px, 7cqw, 150px) 52px auto;
+    }
+    .mine-too .song {
+      grid-template-columns: 26px minmax(0, 1fr) 72px auto;
+    }
+    .known-too.mine-too .song {
+      grid-template-columns: 26px minmax(0, 1fr) clamp(60px, 7cqw, 150px) 52px 72px auto;
+    }
+    :is(.known, .mine) {
+      display: block;
+    }
+  }
+  /* (the sleeve's one column has the room sooner) */
+  @container (min-width: 700px) {
+    .sleeve .known-too:not(.long) .song {
+      grid-template-columns: 26px minmax(0, 1fr) 110px 52px auto;
+    }
+    .sleeve .mine-too:not(.long) .song {
+      grid-template-columns: 26px minmax(0, 1fr) 72px auto;
+    }
+    .sleeve .known-too.mine-too:not(.long) .song {
+      grid-template-columns: 26px minmax(0, 1fr) 110px 52px 72px auto;
+    }
+    .sleeve .songs:not(.long, .table) :is(.known, .all, .mine) {
+      display: block;
+    }
   }
   /* a playlist song's artist, after its name */
   .a {

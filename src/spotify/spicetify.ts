@@ -525,6 +525,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
               coverUrl,
               disc: t.discNumber ?? discOf[i] ?? 1,
               n: t.trackNumber ?? i + 1,
+              ...(Number(t.playcount) > 0 ? { streams: Number(t.playcount) } : {}),
+              ...(t.contentRating?.label === 'EXPLICIT' ? { explicit: true } : {}),
             };
           }),
         };
@@ -554,6 +556,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             coverUrl,
             disc: t.disc_number ?? 1,
             n: t.track_number ?? i + 1,
+            ...(t.explicit ? { explicit: true } : {}),
           })),
         };
       };

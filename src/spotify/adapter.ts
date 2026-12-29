@@ -73,6 +73,9 @@ export interface AlbumSong extends Track {
   addedAt?: number;
   /** in a playlist: which row it is (the same song can be there twice) */
   uid?: string;
+  /** on an album: how often it's been played, by everyone, where Spotify says */
+  streams?: number;
+  explicit?: boolean;
 }
 
 /** One row of a playlist. */

@@ -12,6 +12,10 @@ export function lengthOf(ms: number): string {
   return ms < 3_600_000 ? clock(ms) : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
 }
 
+/** A large number, short: 950, 12.3K, 84.1M, 1.2B */
+const COMPACT = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+export const compact = (n: number): string => COMPACT.format(n);
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** A playlist song's Date added, as Spotify says it: "3 days ago" for the last four weeks, then "Mar 4, 2024". */
 export function addedWhen(at: number, now = Date.now()): string {
