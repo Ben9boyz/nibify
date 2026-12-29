@@ -806,11 +806,12 @@
   .drop {
     /* its own cover, blurred (lib/room.svelte.ts gives it, already blurred, so it costs nothing to draw), under the
        panel's colour: seen round the sleeve, gone where the songs are read */
-    --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 55%, transparent) 0, color-mix(in srgb, var(--nib-panel) 78%, transparent) 180px, var(--nib-panel) 330px);
+    --art: 252px;
+    --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 55%, transparent) 0, color-mix(in srgb, var(--nib-panel) 78%, transparent) calc(var(--art) * 0.7), var(--nib-panel) calc(var(--art) * 1.3));
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template: 'slv head' auto 'slv songs' minmax(0, 1fr) / 252px minmax(0, 1fr);
+    grid-template: 'slv head' auto 'slv songs' minmax(0, 1fr) / var(--art) minmax(0, 1fr);
     column-gap: 72px;
     /* no taller than the view (src/twod/drop.ts works it out; less the margins): the songs shrink to fit and scroll
        inside, with their own scrollbar */
@@ -1738,6 +1739,13 @@
     /* (the headings under the ×, not behind it) */
     .drop.sleeve .body {
       padding-top: 30px;
+    }
+  }
+  /* a large screen: a larger cover, which there was only an empty column under */
+  @container nib-drop (min-width: 1500px) {
+    .drop:not(.sleeve) {
+      --art: 340px;
+      column-gap: 92px;
     }
   }
   /* little room (a small window, or the side panel open; the room is the drop-down's own, src/theme/nibify.css): the
