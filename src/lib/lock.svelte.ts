@@ -255,7 +255,13 @@ async function openSheet(mode: Sheet['mode'], uri: string, songUri: string | nul
   const late = () => isLocked() || (mode === 'lock' && (!!locks.sheet || lockableNow(s.nowPlaying()) !== uri));
   if (late()) return;
   const album = await recordOf(s, uri).catch(() => null);
-  if (!album || spotify !== s || late()) return;
+  if (spotify !== s || late()) return;
+  if (!album) {
+    // (nothing to ask with, and the play was held back for the question: it just plays, not nothing at all)
+    if (mode !== 'start') return;
+    asked = uri;
+    return tryTo('play that', playRecord(s, uri, songUri ?? undefined));
+  }
   const { choice: usual, remembered } = lastChoice();
   const choice = mode === 'start' && shuffled.uri === uri && Date.now() - shuffled.at < 5000 ? { ...usual, order: 'shuffle' as const } : usual;
   shuffled = { uri: '', at: 0 };
@@ -445,7 +451,8 @@ export function startLocks(s: SpotifyAdapter, { tickMs = 1000 } = {}): Unsubscri
     locks.lock = kept;
     locks.mode = 'intentional';
     void songsOf(kept.uri).then(
-      (list) => spotify === s && (songs = list),
+      // (not over the songs of another record, locked since)
+      (list) => void (spotify === s && locks.lock?.uri === kept.uri && (songs = list)),
       () => {},
     );
   } else if (kept) set(null);

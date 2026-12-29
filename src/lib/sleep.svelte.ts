@@ -1,6 +1,7 @@
 // The sleep timer (the bottom bar's moon, the sidebar's): the music stops after a while, or when the song or the record ends. In its
 // last seconds it fades out, then pauses, and the volume goes back to where it was, so the next play is as loud as ever.
-import type { Repeat, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import type { NowPlaying, Repeat, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { CROSSFADE_MS, RESTART_AFTER_MS } from './lock';
 
 export const SLEEP_MINUTES = [15, 30, 45, 60, 90] as const;
 export const FADE_MS = 10_000;
@@ -16,6 +17,11 @@ let spotify: SpotifyAdapter | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
 /** the record it stops at the end of: its songs, once Spotify has said (`first` starts it), and those heard since */
 let record: { uri: string; songs: Set<string>; first: string | null; heard: Set<string> } | null = null;
+/** the song to stop at the end of, as it nears it, and the one that comes after: with a crossfade Spotify is on the
+ *  next one seconds before the end (it was never stopped then) */
+let ending: { uri: string; next: string | null; seen: number } | null = null;
+/** so long after it was last seen, a song near its end is no longer the one before this */
+const JUST_MS = 5_000;
 /** the volume it's fading from */
 let loud: number | null = null;
 
@@ -28,6 +34,7 @@ function off(): void {
   timer = undefined;
   sleep.at = null;
   record = null;
+  ending = null;
 }
 /** the album that's playing as an album, or null (a playlist, a radio, nothing) */
 export function recordOn(): string | null {
@@ -62,10 +69,22 @@ export function sleepOff(): void {
   unfade();
 }
 
+/** the song it was to stop at the end of has just given way to the next (or, repeated, to itself) */
+function ended({ track, positionMs, repeat }: NowPlaying): boolean {
+  if (!ending || !track || Date.now() - ending.seen > JUST_MS) return false;
+  if (track.uri === ending.uri) return repeat === 'track' && positionMs < RESTART_AFTER_MS;
+  // (something else put on by hand isn't the end of it)
+  return !ending.next || ending.next === track.uri;
+}
+function nearing(uri: string): void {
+  const { queued, nextFrom } = spotify!.queue();
+  ending = { uri, next: (queued[0] ?? nextFrom[0])?.track.uri ?? null, seen: Date.now() };
+}
+
 /** how long is left before the music stops; null when there's nothing to stop at (no song on) */
 function left(): number | null {
   if (typeof sleep.at === 'number') return sleep.at - Date.now();
-  const { track, positionMs, shuffle, repeat } = spotify!.nowPlaying();
+  const { track, positionMs, shuffle, repeat, paused } = spotify!.nowPlaying();
   if (!track?.durationMs) return null;
   const ms = track.durationMs - positionMs - LAST_MS;
   if (sleep.at === 'record') {
@@ -75,18 +94,19 @@ function left(): number | null {
     else {
       if (on !== record?.uri) putOn(on);
       record!.heard.add(track.uri);
-      if (ms < FADE_MS && !lastOfRecord(shuffle, repeat)) return FADE_MS;
+      if (ms < CROSSFADE_MS && !lastOfRecord(shuffle, repeat)) return FADE_MS;
     }
   }
+  if (ms < CROSSFADE_MS && !paused) nearing(track.uri);
   return ms;
 }
 
 function look(): void {
   if (!spotify || sleep.at === null) return;
   sleep.now = Date.now();
-  const ms = left();
-  if (ms === null) return;
   const now = spotify.nowPlaying();
+  const ms = ended(now) ? 0 : left();
+  if (ms === null) return;
   if (ms <= 0) {
     off();
     if (!now.paused) spotify.togglePlay();

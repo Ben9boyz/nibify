@@ -46,12 +46,38 @@ describe('the sleep timer', () => {
     spotify.playTo(96_000);
     vi.advanceTimersByTime(500);
     expect(spotify.nowPlaying().volume).toBeLessThan(0.8);
-    spotify.play(songs, 'spotify:album:sun', 1);
+    spotify.play(songs, 'spotify:album:moon', 2);
     vi.advanceTimersByTime(500);
     expect(spotify.nowPlaying()).toMatchObject({ volume: 0.8, paused: false });
-    spotify.playTo(299_500);
+    spotify.playTo(99_500);
     vi.advanceTimersByTime(1000);
     expect(spotify.nowPlaying()).toMatchObject({ paused: true, volume: 0.8 });
+  });
+
+  it('with a crossfade, the next song comes before the end of the one before: it stops there, song or record', async () => {
+    const spotify = start();
+    sleepIn('song');
+    spotify.playTo(89_000); // 11 s left, and Spotify is on its way to the next
+    vi.advanceTimersByTime(500);
+    spotify.play(songs, 'spotify:album:sun', 1);
+    vi.advanceTimersByTime(1000);
+    expect(spotify.nowPlaying()).toMatchObject({ paused: true, volume: 0.8 });
+    expect(sleep.at).toBeNull();
+
+    const all = [...songs, fakeTrack('Something like it', 'spotify:album:other', 100_000)];
+    spotify.play(all, 'spotify:album:sun', 1);
+    sleepIn('record');
+    await vi.advanceTimersByTimeAsync(500);
+    spotify.playTo(289_000);
+    vi.advanceTimersByTime(500);
+    spotify.play(all, 'spotify:album:sun', 2); // (still the record)
+    vi.advanceTimersByTime(1000);
+    expect(spotify.nowPlaying().paused).toBe(false);
+    spotify.playTo(89_000);
+    vi.advanceTimersByTime(500);
+    spotify.play(all, 'spotify:album:sun', 3);
+    vi.advanceTimersByTime(1000);
+    expect(spotify.nowPlaying().paused).toBe(true);
   });
 
   it('turned off in the middle of the fade, the music is as loud as it was', () => {

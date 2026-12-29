@@ -524,6 +524,17 @@ describe('a playlist, when Settings → Player says playlists can be locked', ()
     expect(spotify.nowPlaying().contextUri).toBe('spotify:playlist:mix');
   });
 
+  it('a record that could not be read just plays: the button never does nothing', async () => {
+    playing();
+    setMode('intentional');
+    setLockAsk('popup');
+    vi.spyOn(spotify, 'album').mockRejectedValue(new Error('offline'));
+    const plays = vi.spyOn(spotify, 'playAlbum').mockResolvedValue();
+    expect(spotify.playFromSpotify(moon, 'spotify:album:moon')).toBe(false);
+    await waitFor(() => expect(plays).toHaveBeenCalledWith('spotify:album:moon', undefined));
+    expect(locks.sheet).toBeNull();
+  });
+
   it('the pop-up asks before a playlist plays, offering the whole playlist', async () => {
     playing();
     setLockPlaylists(true);
