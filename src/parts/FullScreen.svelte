@@ -25,7 +25,7 @@
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
   import Cover from './Cover.svelte';
   import { lookFor } from '../lib/pictures';
-  import Icon from './Icon.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
   import Words from './Words.svelte';
   import RecordLook from './RecordLook.svelte';
@@ -61,9 +61,9 @@
   const songAt = $derived(place?.index ?? -1);
   // ── the right-hand side: the words, or the queue; as you left it ──
   type Side = 'words' | 'queue';
-  const SIDES: [Side, string][] = [
-    ['words', 'Lyrics'],
-    ['queue', 'Queue'],
+  const SIDES: [Side, string, IconName][] = [
+    ['words', 'Lyrics', 'lyrics'],
+    ['queue', 'Queue', 'queue'],
   ];
   const SIDE_KEY = 'nibify:full-side';
   // svelte-ignore state_referenced_locally (fixed while it's open)
@@ -310,6 +310,9 @@
             </button>
           {/if}
           <span class="ways">
+            <span class="sides" role="group" aria-label="Beside the record">
+              {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id} type="button" aria-label={name} aria-pressed={side === id} title={name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
+            </span>
             <button class="cb sm" class:on={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
           </span>
@@ -318,10 +321,7 @@
     </div>
 
     <div class="side" class:under={picking}>
-      <div class="sides" role="group" aria-label="Beside the record">
-        {#each SIDES as [id, name] (id)}<button type="button" aria-pressed={side === id} onclick={() => turnTo(id)}>{name}</button>{/each}
-      </div>
-      <section class="words" class:lists={side !== 'words'} aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
+      <section class="words" aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
         {#if side === 'words'}
           <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={rows.length > 1 ? line : undefined} />
         {:else if rows.length}{@render line()}{:else}<p class="none">Nothing on.</p>{/if}
@@ -617,9 +617,10 @@
   .ways {
     flex: none;
     display: flex;
-    gap: calc(4 * var(--px));
+    align-items: center;
+    gap: 0;
     margin-left: auto;
-    padding: calc(4 * var(--px));
+    padding: calc(3 * var(--px));
     border-radius: 999px;
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
@@ -855,6 +856,20 @@
     gap: calc(12 * var(--px));
   }
   /* (records are being chosen over it: it isn't seen cut in half beside them) */
+  .side :is(.tracks, .none) {
+    animation: up 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes up {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .side :is(.tracks, .none) {
+      animation: none;
+    }
+  }
   .side {
     transition:
       opacity 0.2s,
@@ -864,38 +879,13 @@
     opacity: 0;
     visibility: hidden;
   }
-  /* what's there, the words or the queue: said as a heading is, not one more pill of buttons */
+  /* which it is, the words or the queue: two icons with Look and ✕, the one that's on marked as shuffle is */
   .sides {
-    flex: none;
     display: flex;
-    gap: calc(22 * var(--px));
-    padding-left: calc(12 * var(--px));
-  }
-  .sides button {
-    position: relative;
-    padding: calc(4 * var(--px)) 0 calc(9 * var(--px));
-    border: 0;
-    background: none;
-    color: var(--nib-muted);
-    font: 500 calc(21 * var(--px)) / 1.2 'Fraunces', serif;
-    transition: color 0.2s;
-  }
-  .sides button::after {
-    content: '';
-    position: absolute;
-    inset: auto 0 0;
-    height: calc(3 * var(--px));
-    border-radius: 9px;
-    background: var(--nib-brass);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.25, 1);
-  }
-  .sides button:is(:hover, [aria-pressed='true']) {
-    color: var(--nib-ink);
-  }
-  .sides button[aria-pressed='true']::after {
-    transform: none;
+    margin-right: calc(3 * var(--px));
+    padding-right: calc(3 * var(--px));
+    /* (a hairline, shorter than the glass is high) */
+    background: linear-gradient(color-mix(in srgb, var(--nib-ink) 16%, transparent) 0 0) 100% 50% / 1px 50% no-repeat;
   }
   .none {
     margin: 0;
@@ -909,11 +899,6 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-  }
-  /* (a list hangs from the switch that chose it) */
-  .words.lists {
-    justify-content: flex-start;
-    padding-top: calc(10 * var(--px));
   }
   /* no words: the record's own songs, as on the back of its sleeve */
   .tracks {
