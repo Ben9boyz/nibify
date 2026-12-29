@@ -99,7 +99,7 @@ async function takeOut(spotify: SpotifyAdapter, uris: Set<string>, had: Set<stri
   let found = mine();
   if (!found.length) throw new Error('none of them there');
   for (let i = 0; found.length && i < 40; i++) {
-    for (const q of found) await spotify.removeFromQueue(q.uid);
+    await spotify.removeFromQueue(found.map((q) => q.uid));
     await new Promise((r) => setTimeout(r, 120));
     found = mine();
   }

@@ -59,7 +59,7 @@
       queue.refresh();
     };
     after(
-      Promise.all(gone.map((e) => spotify.removeFromQueue(e.uid))).then(() =>
+      spotify.removeFromQueue(gone.map((e) => e.uid)).then(() =>
         offer({ what: `queue ${gone.length}`, text, undone: 'Back in the queue', sorry: "Couldn't put it back", back }),
       ),
     );

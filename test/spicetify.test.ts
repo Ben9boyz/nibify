@@ -150,6 +150,12 @@ describe('the Spicetify adapter', () => {
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u3' }], { before: { uri: 'spotify:track:a', uid: 'u1' } }]);
     await spotify.moveInQueue('u1', 5);
     expect(calls.at(-1)).toEqual(['reorderQueue', [{ uri: 'spotify:track:a', uid: 'u1' }], { after: { uri: 'spotify:track:a', uid: 'u3' } }]);
+    // several at once, in one call; none of them there, none
+    const before = calls.length;
+    await spotify.removeFromQueue(['u1', 'u3', 'gone']);
+    expect(calls.slice(before)).toEqual([['removeFromQueue', [{ uri: 'spotify:track:a', uid: 'u1' }, { uri: 'spotify:track:a', uid: 'u3' }]]]);
+    await spotify.removeFromQueue('gone');
+    expect(calls).toHaveLength(before + 1);
   });
 
   it('moves the music back to this computer as Spotify does (pullToLocal), and elsewhere by transferPlayback', async () => {

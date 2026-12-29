@@ -122,10 +122,6 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     liked: safe(() => Player.getHeart(), false),
   });
   const queue = (): Queue => readQueue(Spicetify.Queue?.nextTracks);
-  const find = (uid: string) => {
-    const q = queue();
-    return [...q.queued, ...q.nextFrom].find((e) => e.uid === uid);
-  };
   const ref = (e: QueueEntry) => ({ uri: e.track.uri, uid: e.uid });
   // Spotify's own Web API, through Spicetify (a fallback where the desktop app's own API is missing)
   const web = (method: 'get' | 'post' | 'put', path: string, body?: unknown) => Spicetify.CosmosAsync[method](`https://api.spotify.com/v1${path}`, body);
@@ -175,8 +171,10 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     },
     addToQueue: (uris) => Spicetify.addToQueue(uris.map((uri) => ({ uri }))),
     async removeFromQueue(uid) {
-      const e = find(uid);
-      if (e) await Spicetify.removeFromQueue([ref(e)]);
+      const uids = new Set([uid].flat());
+      const q = queue();
+      const gone = [...q.queued, ...q.nextFrom].filter((e) => uids.has(e.uid));
+      if (gone.length) await Spicetify.removeFromQueue(gone.map(ref));
     },
     async moveInQueue(uid, to) {
       const list = queue().queued;

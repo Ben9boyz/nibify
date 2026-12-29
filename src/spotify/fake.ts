@@ -229,7 +229,7 @@ export function createFakeSpotify(
       emitQueue();
     },
     async removeFromQueue(uid) {
-      queued = queued.filter((e) => e.uid !== uid);
+      queued = queued.filter((e) => ![uid].flat().includes(e.uid));
       emitQueue();
     },
     async moveInQueue(uid, to) {
