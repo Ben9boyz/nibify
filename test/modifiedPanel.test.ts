@@ -197,6 +197,66 @@ describe("modified Spotify's Now Playing panel", () => {
     expect([showsVideo(), waits()]).toEqual([false, false]);
   });
 
+  // (the owner's ask: the panel resized, and resized back, between two songs; and before the next one's words were there)
+  describe('as the song changes', () => {
+    const list = [fakeTrack('One', 'spotify:album:a', 100_000), fakeTrack('Two', 'spotify:album:b', 100_000), fakeTrack('Three', 'spotify:album:c', 100_000)].map((s) => ({ ...s, coverUrl: null }));
+    const video = () => document.querySelector('.main-nowPlayingView-nowPlayingWidget video')!;
+    /** when Spotify answers for each song's words */
+    let answer: Record<string, (l: Lyrics | null) => void>;
+    function playing(canvas: boolean) {
+      setPlayer('modified');
+      spotifyPage(canvas);
+      const spotify = createFakeSpotify({});
+      answer = {};
+      spotify.lyrics = (t) => new Promise((done) => (answer[t.name] = done));
+      spotify.play(list, 'spotify:album:a');
+      stop = startPlayerMode(spotify, { sidebar: document.createElement('div'), openPanel: () => {}, everyMs: 50 });
+      flushSync();
+      return spotify;
+    }
+    const to = (spotify: ReturnType<typeof createFakeSpotify>, i: number) => {
+      spotify.play(list, 'spotify:album:a', i);
+      flushSync();
+    };
+
+    it("a Canvas after a song without comes only once the song's words have been answered for", async () => {
+      const spotify = playing(false);
+      to(spotify, 1);
+      video().setAttribute('src', 'blob:two');
+      vi.advanceTimersByTime(400);
+      expect(showsVideo()).toBe(false);
+      answer.Two!(null);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(showsVideo()).toBe(true);
+    });
+
+    it('words that never come hold nothing up for long', () => {
+      const spotify = playing(false);
+      to(spotify, 1);
+      video().setAttribute('src', 'blob:two');
+      vi.advanceTimersByTime(1400);
+      expect(showsVideo()).toBe(false);
+      vi.advanceTimersByTime(200);
+      expect(showsVideo()).toBe(true);
+    });
+
+    it("the song before's words keep their room while the next one's are found", async () => {
+      const spotify = playing(false);
+      answer.One!(SYNCED);
+      await waitFor(() => expect(panelWords()?.querySelectorAll('li')).toHaveLength(3));
+      to(spotify, 1);
+      const kept = panelWords()!.querySelector('ol')!;
+      expect(kept.classList.contains('going')).toBe(true);
+      expect((kept as HTMLElement).inert).toBe(true);
+      answer.Two!({ ...SYNCED, lines: SYNCED.lines.slice(0, 2) });
+      await waitFor(() => expect(panelWords()?.querySelectorAll('li')).toHaveLength(2));
+      expect(panelWords()!.querySelector('ol')!.classList.contains('going')).toBe(false);
+      to(spotify, 2);
+      answer.Three!(null);
+      await waitFor(() => expect(panelWords()?.querySelector('ol')).toBeNull());
+    });
+  });
+
   it("Spotify's Switch to video stays right under the video, over the song's name", () => {
     setPlayer('modified');
     begin({ canvas: true });
@@ -397,7 +457,7 @@ describe("the modified panel's look (the theme, read as text)", () => {
   });
 
   it("hides Spotify's Canvas only visually under the turntable, never unmounting it", () => {
-    const under = rule("body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host)");
+    const under = rule("body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last)");
     expect(under).toMatch(/opacity:\s*0/);
     expect(under).not.toMatch(/display:\s*none/);
   });

@@ -7,7 +7,7 @@
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Words from './Words.svelte';
 
-  let { spotify, player }: { spotify: SpotifyAdapter; player: Player } = $props();
+  let { spotify, player, onanswer }: { spotify: SpotifyAdapter; player: Player; onanswer?: (uri: string, has: boolean) => void } = $props();
 
   const seek = (ms: number) => {
     spotify.seek(ms);
@@ -16,11 +16,12 @@
 </script>
 
 <section class="nib-np-words" aria-label="Lyrics">
-  <Words {spotify} track={player.now.track} positionMs={player.now.positionMs} onseek={seek} small />
+  <Words {spotify} track={player.now.track} positionMs={player.now.positionMs} onseek={seek} {onanswer} small />
 </section>
 
 <style>
   .nib-np-words {
+    position: relative;
     display: flex;
     flex-direction: column;
     color: var(--nib-ink);

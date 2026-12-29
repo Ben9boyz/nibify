@@ -247,7 +247,7 @@
         <div class="below">
           <div class="row">
             {#if leftOn}<span class="meta">{leftOn}</span>{/if}
-            <span class="vol" style:--done="{volume}%">
+            <span class="vol" style:--part={volume / 100}>
               <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
               <input type="range" aria-label="Volume" min="0" max="100" step="1" value={volume} oninput={(e) => {
                   loudness(valueOf(e) / 100);
@@ -608,7 +608,7 @@
   .segs button:focus-visible::before {
     inset: calc(7 * var(--px)) 0;
   }
-  /* the seek bar and the volume, drawn as the sidebar's */
+  /* the seek bar, and the volume over it */
   .bar,
   .vol input {
     display: block;
@@ -644,6 +644,35 @@
   .vol:hover input::-webkit-slider-thumb,
   input:focus-visible::-webkit-slider-thumb {
     opacity: 1;
+  }
+  /* the volume: the bottom bar's (nibify.css), a groove with a mixer's upright knob on it, on a piece of the pill's glass */
+  .vol input {
+    height: calc(24 * var(--px));
+  }
+  .vol input::-webkit-slider-runnable-track {
+    --lit: calc(5 * var(--px) + (100% - 10 * var(--px)) * var(--part));
+    height: calc(6 * var(--px));
+    background:
+      linear-gradient(90deg, var(--nib-brass) var(--lit), transparent var(--lit)),
+      color-mix(in srgb, var(--nib-ink) 13%, transparent);
+    box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent);
+  }
+  .vol input::-webkit-slider-thumb {
+    width: calc(10 * var(--px));
+    height: calc(20 * var(--px));
+    margin-top: calc(-7 * var(--px));
+    border-radius: calc(4 * var(--px));
+    background:
+      linear-gradient(var(--nib-brass), var(--nib-brass)) center / 60% calc(2 * var(--px)) no-repeat,
+      var(--nib-knob);
+    box-shadow:
+      0 0 0 1px var(--nib-knob-rim),
+      0 3px 8px -2px rgba(0, 0, 0, 0.7);
+    opacity: 1;
+    transition: scale 160ms ease-out;
+  }
+  .vol:hover input::-webkit-slider-thumb {
+    scale: 1.15;
   }
   .times {
     display: flex;
@@ -808,10 +837,17 @@
   }
   .vol {
     flex: 1 1 calc(150 * var(--px));
-    max-width: calc(220 * var(--px));
+    max-width: calc(240 * var(--px));
     display: flex;
     align-items: center;
     gap: calc(6 * var(--px));
+    box-sizing: border-box;
+    padding: calc(2 * var(--px)) calc(16 * var(--px)) calc(2 * var(--px)) calc(4 * var(--px));
+    border-radius: 999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 8%, transparent),
+      0 10px 20px -12px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
   }
 
   /* the words: a column that fades out at its ends, the sung line large and bright, the ones gone by dimmer */

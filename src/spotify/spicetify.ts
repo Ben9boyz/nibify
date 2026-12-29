@@ -63,6 +63,7 @@ function toTrack(item: any): Track | null {
     durationMs: item.duration?.milliseconds ?? (Number(meta.duration) || 0),
     coverUrl: coverHttps(meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url),
     ...(String(item.mediaType ?? meta['media.type'] ?? '').toLowerCase().includes('video') ? { isVideo: true } : {}),
+    ...(meta['canvas.url'] ? { hasCanvas: true as const } : {}),
     ...(meta.associated_video_id || meta.video_association ? { videoLink: `${meta.associated_video_id ?? ''} ${meta.video_association ?? ''}`.trim() } : {}),
   };
 }

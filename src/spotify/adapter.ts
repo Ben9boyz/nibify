@@ -19,6 +19,8 @@ export interface Track {
   isVideo?: boolean;
   /** what Spotify tells of this song's music video (its id or uri), when it has one */
   videoLink?: string;
+  /** Spotify says it has a Canvas (not said: not known) */
+  hasCanvas?: true;
 }
 
 export interface NowPlaying {

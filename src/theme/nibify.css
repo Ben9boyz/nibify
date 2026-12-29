@@ -1546,7 +1546,7 @@ body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] {
   height: auto !important;
   aspect-ratio: auto !important;
 }
-body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host) {
+body.nibify.nib-modified:not(.nib-np-video) [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last) {
   position: absolute !important;
   inset: 0;
   opacity: 0 !important;
@@ -1561,7 +1561,7 @@ body.nibify.nib-modified .nib-np-deck-host {
 body.nibify.nib-modified [data-nib-np='widget'] {
   position: relative;
 }
-body.nibify.nib-modified [data-nib-np='widget'] > :not(.nib-np-deck-host) {
+body.nibify.nib-modified [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last) {
   transition: opacity 0.5s ease;
 }
 body.nibify.nib-modified .nib-np-deck-host {
@@ -1578,7 +1578,14 @@ body.nibify.nib-modified.nib-np-video .nib-np-deck-host {
   scale: 0.95;
   pointer-events: none;
 }
-body.nibify.nib-modified.nib-np-wait [data-nib-np='widget'] > :not(.nib-np-deck-host) {
+/* (the Canvas that was, its last picture: src/lib/lastPicture.ts. Over both, till one of them is there to fade to) */
+body.nibify.nib-modified .nib-np-last {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+body.nibify.nib-modified.nib-np-wait [data-nib-np='widget'] > :not(.nib-np-deck-host, .nib-np-last) {
   opacity: 0;
   transition-duration: 0.12s;
 }
@@ -1724,9 +1731,9 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true'])::after {
   background-color: var(--nib-brass) !important;
 }
-/* the song's line and the volume's: a groove cut in the bar, lit as far as it's got. Each has a small play
-   button to hold. Both are drawn on the lit part, at its
-   very end, so they're where it is whatever Spotify does with a knob of its own, which is kept out of sight; and Spotify's
+/* the volume's line: a groove cut in the bar, lit as far as it's got, with a mixer's upright knob to hold. That is drawn
+   on the lit part, at its very end, so it's where that is whatever Spotify does with a knob of its own, which is kept out
+   of sight (the song's line has none: further down); and Spotify's
    boxes in the line that aren't the groove (its knob, its time) get no ground: each was a square there.
    (No glow and no record on it: the owner's word.) */
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg {
@@ -1769,17 +1776,20 @@ body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor {
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressFillColor {
   background: color-mix(in srgb, var(--nib-ink) 18%, transparent) !important;
 }
-/* what's held, always there: made as the play button is */
-body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor::after {
+/* what's held, always there: made as the play button is, upright as a mixer's, a line across it (full screen's has the same:
+   src/parts/FullScreen.svelte) */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-fillColor::after {
   content: '';
   position: absolute;
-  right: -7px;
+  right: -5px;
   top: 50%;
-  width: 14px;
-  height: 14px;
-  margin-top: -7px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--nib-brass) 0 2.2px, transparent 2.8px), var(--nib-knob);
+  width: 10px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--nib-brass), var(--nib-brass)) center / 6px 2px no-repeat,
+    var(--nib-knob);
   box-shadow:
     0 0 0 1px var(--nib-knob-rim),
     0 3px 8px -2px rgba(0, 0, 0, 0.7);
@@ -1788,6 +1798,20 @@ body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor::after {
 }
 body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor::after {
   scale: 1.15;
+}
+/* the song's line: full screen's, thin and plain, and nothing standing on it */
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {
+  height: 4px !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg > .x-progressBar-progressBarTrack {
+  background: color-mix(in srgb, var(--nib-ink) 14%, transparent) !important;
+  box-shadow: none;
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar > div > .playback-progressbar:first-child .x-progressBar-progressBarBg > .x-progressBar-progressBarTrack {
+  clip-path: inset(0 round 2px);
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-fillColor {
+  background: var(--nib-cream) !important;
 }
 /* the volume, on a piece of the same glass as the buttons, with full screen's speaker (src/playerMode.svelte.ts says when
    it's off) */
@@ -1836,8 +1860,8 @@ body.nibify.nib-bar .Root__now-playing-bar .progress-bar__slider,
 body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg > div:not(.x-progressBar-progressBarTrack) {
   opacity: 0 !important;
 }
-/* (the lit part's sooner start: as far from its time as the other end is from its own) */
-body.nibify.nib-bar .Root__now-playing-bar .playback-bar > [data-testid='playback-position'] + div {
+/* (the hilt: as far from its time as the other end is from its own) */
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar > [data-testid='playback-position'] + div > div:first-child:not(.playback-progressbar) {
   margin-left: 8px;
 }
 body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-'] {

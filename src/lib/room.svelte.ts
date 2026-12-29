@@ -319,6 +319,16 @@ function across(change: () => void, text: boolean): void {
 /** `#rrggbb` as the browser would write it */
 const rgbOf = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
+/** a Canvas shows in the Now Playing panel: its edges fade into the dark, so the room is dark round it, whatever the cover's
+ *  (or Tune the room's) brightness */
+let canvasDark = $state(false);
+let dim: ((on: boolean) => void) | null = null;
+export function holdDark(on: boolean): void {
+  if (untrack(() => canvasDark) === on) return;
+  if (dim) dim(on);
+  else canvasDark = on;
+}
+
 export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () => void {
   const root = document.documentElement;
   const read = opts.colours ?? coverColours;
@@ -368,7 +378,14 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   });
 
   const stopEffects = $effect.root(() => {
-    const inkOf = (tone: CoverTone | null) => (roomFor(chosenTone(tone, roomSettings), roomSettings.scheme, roomSettings) ?? PLAIN).ink;
+    const choice = $derived(canvasDark ? { ...roomSettings, scheme: 'dark' as const } : roomSettings);
+    const inkOf = (tone: CoverTone | null, how = choice) => (roomFor(chosenTone(tone, how), how.scheme, how) ?? PLAIN).ink;
+    dim = (on) => {
+      const change = () => (canvasDark = on);
+      const [before, after] = untrack(() => [inkOf(look?.tone ?? null), inkOf(look?.tone ?? null, on ? { ...roomSettings, scheme: 'dark' } : roomSettings)]);
+      if (before === after) change();
+      else across(change, true);
+    };
     const turns = (to: CoverTone | null) => untrack(() => apart(rgbOf(inkOf(look?.tone ?? null)), rgbOf(inkOf(to))) > SEEN);
     let look = $state.raw<{ tone: CoverTone | null; palette: Palette | null; blur: string | null; shows: [string, string] | null } | null>(null);
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
@@ -393,10 +410,10 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         read,
       );
     });
-    const tone = $derived(chosenTone(look?.tone ?? null, roomSettings));
+    const tone = $derived(chosenTone(look?.tone ?? null, choice));
     $effect(() => {
       toneNow = tone;
-      const g = roomFor(tone, roomSettings.scheme, roomSettings);
+      const g = roomFor(tone, choice.scheme, choice);
       paint(g);
       // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
       const over = coverGlowNow() && look?.blur && look.shows ? overCover(g ?? PLAIN, look.shows, veilNow().room) : null;
@@ -432,6 +449,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   });
 
   return () => {
+    dim = null;
     stopEffects();
     offSong();
     noted.disconnect();

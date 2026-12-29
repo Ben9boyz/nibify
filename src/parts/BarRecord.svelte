@@ -9,8 +9,9 @@
   import { openFullScreen } from '../lib/fullscreen';
   import { createPlayer } from '../lib/player.svelte';
   import { coverHttps, midCover } from '../lib/imageUrl';
+  import { heldRecord } from '../lib/heldRecord.svelte';
   import { settings } from '../lib/settings.svelte';
-  import type { SpotifyAdapter } from '../spotify/adapter';
+  import type { SpotifyAdapter, Track } from '../spotify/adapter';
   import Sleeve from './Sleeve.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
@@ -28,9 +29,11 @@
     openFullScreen();
   };
 
-  const track = $derived(player.now.track);
   // (56 pixels wide: the 300-pixel copy, which its colours are read from too, is there much sooner than the whole cover)
-  const image = $derived(midCover(coverHttps(track?.coverUrl)) ?? track?.coverUrl);
+  const small = (t: Track | null) => midCover(coverHttps(t?.coverUrl)) ?? t?.coverUrl;
+  const held = heldRecord(() => player.now, (now) => small(now.track));
+  const track = $derived(held.on.track);
+  const image = $derived(small(track));
 </script>
 
 <svelte:window onclickcapture={press} />

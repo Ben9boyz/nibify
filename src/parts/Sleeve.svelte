@@ -48,7 +48,7 @@
 
 <span class="sleeve" data-size={size} class:holds={record} style:--out={out} style:--scale={size === '45' ? SINGLE_SCALE : 1}>
   {#if record}<span class="slot"><Vinyl image={image ?? null} {thumb} {title} {label} {palette} {spinning} {size} {press} {labelStyle} /></span>{/if}
-  <span class="jacket">{#if image || title}<Cover src={image} {title} class="front" cors />{/if}</span>
+  <span class="jacket">{#if image || title}<Cover src={image} {title} class="front" cors fades />{/if}</span>
 </span>
 
 <style>

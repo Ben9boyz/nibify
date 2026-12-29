@@ -18,6 +18,7 @@
     paused = false,
     onseek,
     small = false,
+    onanswer,
     instead,
   }: {
     spotify: SpotifyAdapter;
@@ -29,6 +30,8 @@
     onseek: (ms: number) => void;
     /** the Now Playing panel's size */
     small?: boolean;
+    /** Spotify has said (or couldn't be asked) whether this song has words */
+    onanswer?: (uri: string, has: boolean) => void;
     /** shown under the note when the song has no words */
     instead?: Snippet;
   } = $props();
@@ -58,6 +61,18 @@
   });
   const lyrics = $derived(words?.state === 'here' && words.uri === track?.uri ? words.lyrics : null);
   const sung = $derived(lineAt(lyrics, positionMs));
+  // (the panel: the song before's stay, out of sight, while this one's are found. The card shrank to a line and grew
+  // back at every song, and all under it with it.)
+  let before = $state.raw<Lyrics | null>(null);
+  $effect(() => {
+    if (lyrics) before = lyrics;
+    else if (words && words.state !== 'finding') before = null;
+  });
+  const drawn = $derived(lyrics ?? (small && track && (words?.state === 'finding' || words?.uri !== track.uri) ? before : null));
+  $effect(() => {
+    const w = words;
+    if (w && w.state !== 'finding') untrack(() => onanswer?.(w.uri, w.state === 'here'));
+  });
 
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let list = $state<HTMLElement>();
@@ -67,6 +82,8 @@
   $effect(() => {
     const i = sung;
     const el = list;
+    if (!lyrics) placed = null;
+    else if (el && i < 0 && placed !== el) el.scrollTop = 0;
     if (!el || i < 0 || Date.now() < readingUntil) return;
     const line = el.children[i] as HTMLElement | undefined;
     if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm || settings.lite || placed !== el ? 'auto' : 'smooth' });
@@ -85,11 +102,11 @@
 <div class="words" class:small class:synced={lyrics?.synced}>
   {#if !track}
     <p class="quiet">Words will come with the music.</p>
-  {:else if lyrics}
-    <ol bind:this={list} onwheel={reading} ontouchmove={reading}>
-      {#each lyrics.lines as line, i (i)}
+  {:else if drawn}
+    <ol bind:this={list} class:going={!lyrics} inert={!lyrics} onwheel={reading} ontouchmove={reading}>
+      {#each drawn.lines as line, i (i)}
         <li class:sung={i === sung} class:past={sung >= 0 && i < sung} class:pause={!line.text}>
-          {#if lyrics.synced}
+          {#if drawn.synced}
             <button type="button" onclick={() => seek(line.ms)} aria-current={i === sung ? 'true' : undefined}>{line.text || '♪'}</button>
           {:else}
             {line.text || ' '}
@@ -97,7 +114,8 @@
         </li>
       {/each}
     </ol>
-    {#if lyrics.provider}<p class="credit">Lyrics by {lyrics.provider}</p>{/if}
+    {#if drawn.provider}<p class="credit" class:going={!lyrics}>Lyrics by {drawn.provider}</p>{/if}
+    {#if !lyrics}<p class="quiet late" aria-live="polite">Finding the words…</p>{/if}
   {:else if words?.state === 'finding'}
     <p class="quiet" aria-live="polite">Finding the words…</p>
   {:else}
@@ -156,6 +174,24 @@
     height: 240px;
     padding: 100px 0;
     font-size: 19px;
+  }
+  .small :is(ol, .credit) {
+    transition: opacity 0.35s ease;
+  }
+  .small .going {
+    opacity: 0;
+    transition-duration: 0.2s;
+  }
+  /* (said only when they take long, in the empty room they'll have) */
+  .late {
+    position: absolute;
+    top: 108px;
+    animation: late 0.4s 1.5s ease both;
+  }
+  @keyframes late {
+    from {
+      opacity: 0;
+    }
   }
   li {
     /* (room for the sung line, a little larger than the rest) */

@@ -13,17 +13,18 @@
 <script lang="ts">
   import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
+  import { heldRecord } from '../lib/heldRecord.svelte';
   import { settings } from '../lib/settings.svelte';
   import type { Track } from '../spotify/adapter';
   import Sleeve from './Sleeve.svelte';
   import Turntable from './Turntable.svelte';
 
   let {
-    track,
+    track: playing,
     paused,
     needle = null,
-    record = '',
-    size = 'lp',
+    record: nextRecord = '',
+    size: nextSize = 'lp',
     tilt = { x: 0, y: 0, sheen: -30, live: false },
     el = $bindable(),
   }: {
@@ -37,6 +38,12 @@
     tilt?: Tilt;
     el?: HTMLElement;
   } = $props();
+
+  // (another record comes on once its cover is there: sleeve, record and room at one moment)
+  const held = heldRecord(() => ({ track: playing, record: nextRecord, size: nextSize }));
+  const track = $derived(held.on.track);
+  const record = $derived(held.on.record);
+  const size = $derived(held.on.size);
 
   const artist = $derived(track?.artists[0] ?? null);
   const album = $derived(track?.album.uri || track?.album.name || '');

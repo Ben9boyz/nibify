@@ -9,6 +9,11 @@
 import { every } from './lib/beat';
 import { mount, unmount, untrack } from 'svelte';
 import { overCanvas } from './lib/overCanvas';
+import { coverColours } from './lib/coverColours';
+import { oneMove } from './lib/oneMove';
+import { hasCanvas, noteCanvas, noteWait } from './lib/canvases';
+import { holdDark } from './lib/room.svelte';
+import { lastPicture, type LastPicture } from './lib/lastPicture';
 import { createPlayer } from './lib/player.svelte';
 import { startSeekTime } from './lib/seekTime';
 import { settings } from './lib/settings.svelte';
@@ -88,8 +93,20 @@ export function canvasPlaying(): boolean {
   return !!video && !video.error && !!(video.getAttribute('src') || video.querySelector('source[src]'));
 }
 
-/** a Canvas following another is given this long to show, before the turntable comes back meanwhile */
-const NEXT_CANVAS_MS = 300;
+/** A Canvas taken away: how long the panel keeps its size and the turntable waits, its last picture standing there meanwhile.
+ *  Till the next song's shows, when it has one or it's on its way (`COMING_MS`, so nothing is stuck should it never); no
+ *  time at all when it has none; long enough to see, when that isn't known (`UNKNOWN_MS`). With no picture to stand
+ *  there: only for one on its way, and briefly. */
+const COMING_MS = 5000;
+const UNKNOWN_MS = 2000;
+const EMPTY_MS = 300;
+/** a song with no Canvas by now has none */
+const NONE_MS = 4000;
+/** the last picture fading off what comes after it */
+const OFF_MS = 480;
+/** A new song's cover and words: nothing in the panel moves till they're there, and then all at once. No longer than this. */
+const SETTLE_MS = 1500;
+const HELD = 'nib-held';
 const GLIDE = { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' };
 
 /** The turntable and the Canvas change places: they fade across each other (nibify.css), and the song's name and all
@@ -98,7 +115,7 @@ function changePlaces(shows: boolean): void {
   const column = document.querySelector<HTMLElement>(`${NOW_PLAYING} .nib-np-column`);
   const glides = column?.animate && !document.hidden && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const from = glides ? column.getBoundingClientRect().top : 0;
-  if (glides) for (const a of column.getAnimations?.() ?? []) if (a.id === 'nib-glide') a.cancel();
+  for (const a of column?.getAnimations?.() ?? []) if (a.id === 'nib-glide' || a.id === HELD) a.cancel();
   document.body.classList.toggle('nib-np-video', shows);
   if (!glides) return;
   const by = from - column.getBoundingClientRect().top;
@@ -108,6 +125,13 @@ function changePlaces(shows: boolean): void {
 /** modified Spotify's own parts in Spotify's Now Playing panel, kept there as React redraws it */
 function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   const player = createPlayer(spotify, 250);
+  /** the last song whose words Spotify has answered for */
+  let words = { uri: '', has: false };
+  let answered = () => {};
+  const onanswer = (uri: string, has: boolean) => {
+    words = { uri, has };
+    answered();
+  };
   const stops = [
     { Part: NowPlayingDeck, cls: 'nib-np-deck-host', spot: WIDGET, first: true },
     { Part: NowPlayingWords, cls: 'nib-np-words-host', spot: LYRICS, first: false },
@@ -118,7 +142,7 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
     // The part is mounted a level in, so Svelte's own handlers, on its root, act before the press is stopped here.)
     for (const type of ['click', 'pointerdown', 'mousedown'] as const) host.addEventListener(type, (e) => e.stopPropagation());
     const root = host.appendChild(document.createElement('div'));
-    const app = mount(Part, { target: root, props: { spotify, player } });
+    const app = mount(Part, { target: root, props: { spotify, player, onanswer } });
     const stop = keepInside(host, () => (markNowPlaying(), document.querySelector(spot)), { first, everyMs });
     return () => {
       stop();
@@ -133,43 +157,158 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
   // turntable stays until then. Once shown it stays, whatever it says of itself: a loop starting over has none for a moment
   let shown: { el: HTMLVideoElement; src: string } | null = null;
   let waits: ReturnType<typeof setTimeout> | undefined;
-  let waited = false;
+  /** since when the one shown is gone (0: it isn't) */
+  let lostAt = 0;
+  /** its last picture, and how far down the song's name stood */
+  let last: LastPicture | null = null;
+  let stood = 0;
+  const column = () => document.querySelector<HTMLElement>(`${NOW_PLAYING} .nib-np-column`);
+  /** the Canvas there's a picture of, already */
+  let taken = '';
+  const calm = () => document.documentElement.classList.contains('nib-lite') || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const take = () => {
+    const widget = document.querySelector(WIDGET);
+    if (lostAt || !shown?.el.isConnected || !widget || document.hidden) return;
+    const picture = lastPicture(shown.el, widget);
+    if (!picture) return;
+    last = picture;
+    taken = shown.src;
+    stood = column()?.offsetTop ?? 0;
+  };
+  /** the song, since when, and what was playing in the panel as it began */
+  let song = { uri: spotify.nowPlaying().track?.uri ?? '', since: Date.now(), src: '' };
+  // the panel as the song changes: its cards stay where they are till the song's things are there (SETTLE_MS at most)
+  const cards = oneMove();
+  let settled = true;
+  let covered = true;
+  let settles: ReturnType<typeof setTimeout> | undefined;
+  const ready = () =>
+    settled || Date.now() - song.since >= SETTLE_MS || (covered && words.uri === song.uri && (!words.has || !!document.querySelector(LYRICS)));
+  /** … and the Canvas or the turntable is the new song's own */
+  const settle = () => {
+    if (settled || !ready()) return;
+    const late = Date.now() - song.since >= SETTLE_MS;
+    if (!late && (shown ? shown.src === song.src : hasCanvas(spotify.nowPlaying().track) === true)) return;
+    settled = true;
+    clearTimeout(settles);
+    cards.release();
+  };
+  /** its last picture in its place, and the song's name kept where it was */
+  const hold = () => {
+    const widget = document.querySelector(WIDGET);
+    if (!last || !widget) return;
+    last.put(widget);
+    const under = column();
+    const by = under ? stood - under.offsetTop : 0;
+    if (!under?.animate || under.getAnimations?.().some((a) => a.id === HELD)) return;
+    if (Math.abs(by) > 0.5) under.animate({ transform: [`translateY(${by}px)`, `translateY(${by}px)`] }, { duration: 1, fill: 'forwards', id: HELD });
+  };
   const video = () =>
     untrack(() => {
-      const el = settings.canvasVideo && canvasPlaying() ? markNowPlaying()!.querySelector('video')! : null;
+      const widget = markNowPlaying();
+      watch(widget);
+      const el = settings.canvasVideo && canvasPlaying() ? widget!.querySelector('video')! : null;
       const src = el ? el.currentSrc || el.src : '';
-      if (el && (el.readyState >= 2 || (shown?.el === el && shown.src === src))) shown = { el, src };
-      else {
-        // (the next song's Canvas, on its way: not the turntable in between, unless it takes a while)
-        if (el && shown && !waited) {
+      const had = !!shown;
+      cards.watch(column());
+      const kept = !!el && shown?.el === el && shown.src === src && !lostAt;
+      const here = !!el && (el.readyState >= 2 || (shown?.el === el && shown.src === src));
+      // (a Canvas after a song without: when the rest is there too)
+      if (here && !shown && !ready()) return;
+      if (here && (kept || ready() || !last)) shown = { el: el!, src };
+      else if (shown && settings.canvasVideo) {
+        // (the next song's Canvas, on its way, or none: not the turntable in between, unless it takes a while)
+        lostAt ||= Date.now();
+        hold();
+        const has = el ? true : hasCanvas(spotify.nowPlaying().track);
+        const coming = lostAt + (last ? (here || has === false ? 0 : has ? COMING_MS : UNKNOWN_MS) : el ? EMPTY_MS : 0) - Date.now();
+        const left = last && !ready() ? Math.max(coming, song.since + SETTLE_MS - Date.now()) : coming;
+        if (left > 0) {
           body.add('nib-np-wait');
-          waits ??= setTimeout(() => {
-            waits = undefined;
-            waited = true;
-            video();
-          }, NEXT_CANVAS_MS);
+          clearTimeout(waits);
+          waits = setTimeout(video, left);
           return;
         }
+        noteWait(`none came (${has === undefined ? 'not known' : has ? 'expected' : 'known to have none'}, ${last ? 'its picture stood' : 'no picture to stand'} ${Date.now() - lostAt} ms)`);
         shown = null;
-      }
+      } else shown = null;
       clearTimeout(waits);
       waits = undefined;
-      waited = false;
+      const back = lostAt > 0 && !!shown;
+      if (back) noteWait(`the next came after ${Date.now() - lostAt} ms${last ? '' : ', no picture to stand'}`);
+      // (it went and came: this song's own, if the very same)
+      if (back) song.src = '';
+      lostAt = 0;
       body.remove('nib-np-wait');
       const shows = !!shown;
-      if (body.contains('nib-np-video') !== shows) changePlaces(shows);
+      // (another Canvas in its place: the name may stand elsewhere under this one)
+      if (body.contains('nib-np-video') !== shows || back) changePlaces(shows);
+      if (had && last?.there) {
+        last.leave(calm() ? 0 : OFF_MS);
+        last = null;
+      }
+      settle();
+      // (whether this song has one: seen now, or clear by now)
+      if (shown ? src !== song.src || Date.now() - song.since > NONE_MS : widget && settings.canvasVideo && !document.hidden && Date.now() - song.since > NONE_MS) noteCanvas(song.uri, shows);
+      holdDark(shows || (settings.canvasVideo && hasCanvas(spotify.nowPlaying().track) === true));
+      // (one to stand there however suddenly it goes. Once: it's taken again as the song changes, when there's time)
+      if (shown && shown.src !== taken) take();
       // (its text coloured by the video behind it; nobody sees it in a hidden window or under full screen)
-      if (!document.hidden && !document.body.classList.contains('nib-full')) over.look(shows ? (markNowPlaying()?.querySelector('video') ?? null) : null);
+      if (!document.hidden && !document.body.classList.contains('nib-full')) over.look(shows ? (widget?.querySelector('video') ?? null) : null);
     });
+  // (Spotify takes the video away, or gives it another, in the middle of a change: seen before that's drawn)
+  let watched: Element | null = null;
+  const swaps = new MutationObserver(() => shown && video());
+  const watch = (widget: Element | null) => {
+    if (widget === watched) return;
+    watched = widget;
+    swaps.disconnect();
+    if (!widget) return;
+    swaps.observe(widget, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    if (widget.parentElement) swaps.observe(widget.parentElement, { childList: true });
+  };
+  answered = video;
   video();
   const timer = every(timed('player: video', video), everyMs);
   // (and the moment a video there has a picture, or starts on another)
   const onVideo = (e: Event) => e.target instanceof HTMLVideoElement && e.target.closest(NOW_PLAYING) && video();
   const said = ['loadstart', 'loadeddata', 'error'] as const;
   for (const type of said) document.addEventListener(type, onVideo, true);
+  // (its picture is taken as the song changes, while it's still there)
+  const offSong = spotify.onSongChange((now) => {
+    take();
+    const uri = now.track?.uri ?? '';
+    if (uri !== song.uri) {
+      song = { uri, since: Date.now(), src: shown?.src ?? '' };
+      // (on to the next while waiting: that one's own time)
+      if (lostAt) lostAt = Date.now();
+      const cover = now.track?.coverUrl;
+      covered = !cover;
+      const there = () => {
+        if (song.uri !== uri) return;
+        covered = true;
+        video();
+      };
+      settled = document.hidden || !uri;
+      if (settled) cards.release();
+      else cards.hold();
+      if (cover) void coverColours(cover).then(there, there);
+      clearTimeout(settles);
+      settles = setTimeout(video, SETTLE_MS);
+    }
+    video();
+  });
   return () => {
     timer();
     clearTimeout(waits);
+    clearTimeout(settles);
+    answered = () => {};
+    cards.stop();
+    for (const a of column()?.getAnimations?.() ?? []) if (a.id === HELD) a.cancel();
+    swaps.disconnect();
+    offSong();
+    last?.leave(0);
+    holdDark(false);
     for (const type of said) document.removeEventListener(type, onVideo, true);
     over.stop();
     stops.forEach((stop) => stop());

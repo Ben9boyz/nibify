@@ -2,7 +2,7 @@
 import { flushSync } from 'svelte';
 import type { CoverTone } from '../src/lib/ground';
 import { contrast } from '../src/lib/ground';
-import { accentOnNibify, chosenTone, roomFor, roomSettings, setAccent, setBackground, setRoomScheme, SPOTIFY_GREEN, startRoom } from '../src/lib/room.svelte';
+import { accentOnNibify, chosenTone, holdDark, roomFor, roomSettings, setAccent, setBackground, setRoomScheme, SPOTIFY_GREEN, startRoom } from '../src/lib/room.svelte';
 import { setCoverGlow } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -40,6 +40,24 @@ function begin(hour = 13) {
 }
 
 describe('the room', () => {
+  it('is dark round a Canvas, whatever the cover, and goes back when it is gone', async () => {
+    const spotify = begin();
+    spotify.play([withCover('Rumours', 'cover:cream')], null);
+    await settle();
+    vi.advanceTimersByTime(2000);
+    await settle();
+    expect(root.dataset.ground).toBe('light');
+    holdDark(true);
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(root.dataset.ground).toBe('dark');
+    expect(contrast(token('--nib-ink'), token('--nib-room'))).toBeGreaterThan(4.5);
+    holdDark(false);
+    vi.advanceTimersByTime(1000);
+    await settle();
+    expect(root.dataset.ground).toBe('light');
+  });
+
   it("its quiet text reads where the cover shows through, and goes back when the cover isn't behind it", async () => {
     const spotify = createFakeSpotify();
     setRoomScheme('dark');

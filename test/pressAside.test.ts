@@ -68,10 +68,12 @@ describe('a pressing drawn aside', () => {
 });
 
 // Read back from the graphics card, a picture has the window stand still until the card gets to it: 1.2 s on the owner's.
-it('no canvas is put on the graphics card, as each is read back', async () => {
+it("no canvas that's read back is put on the graphics card", async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
   const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(ts|svelte)$/.test(f));
   const asked = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/getContext\('2d'[^)]*\)/g)].map((m) => `${f}: ${m[0]}`));
   expect(asked.length).toBeGreaterThan(3);
-  expect(asked.filter((a) => !a.includes('willReadFrequently: true'))).toEqual([]);
+  // (a Canvas's last picture is only shown; from the video to memory and back would be the slow way)
+  expect(readFileSync('src/lib/lastPicture.ts', 'utf8')).not.toMatch(/getImageData|toBlob|toDataURL/);
+  expect(asked.filter((a) => !a.includes('willReadFrequently: true') && !/lastPicture\.ts/.test(a))).toEqual([]);
 });

@@ -65,7 +65,7 @@ export function readVideo(video: HTMLVideoElement, g: CanvasRenderingContext2D |
     g.globalAlpha = 1;
     g.drawImage(video, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, COLS, ROWS);
     const all = video.closest('.main-nowPlayingView-canvasContainer, .nib-np-widget');
-    for (const el of all?.querySelectorAll('div') ?? []) if (!el.contains(video) && !el.closest('.nib-np-deck-host') && !shade(g, el)) return null;
+    for (const el of all?.querySelectorAll('div') ?? []) if (!el.contains(video) && !el.closest('.nib-np-deck-host, .nib-np-last') && !shade(g, el)) return null;
     const px = g.getImageData(0, 0, COLS, ROWS).data;
     return Array.from({ length: ROWS }, (_, row) => {
       let sum = 0;

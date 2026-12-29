@@ -1,0 +1,97 @@
+// The Now Playing panel's cards (lyrics, the queue, the artist …) as the song changes. Spotify takes some away and adds
+// others whenever each has loaded, and everything under them jumped each time. Between `hold` and `release` the cards stay where
+// they stood, and a new one isn't seen yet; then all glide to their places in one move, the new ones fading in. A card
+// that grows or goes at any other time has the ones under it glide too. Transforms only: nothing is laid out for it.
+
+const HELD = 'nib-card-held';
+const GLIDE = 'nib-card-glide';
+const MOVE: KeyframeAnimationOptions = { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)', id: GLIDE };
+
+const ours = (el: Element) => (el.getAnimations?.() ?? []).filter((a) => a.id === HELD || a.id === GLIDE);
+const calm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+export interface OneMove {
+  /** the column the cards are in, as React has it now (null: none) */
+  watch(column: HTMLElement | null): void;
+  hold(): void;
+  release(): void;
+  stop(): void;
+}
+
+export function oneMove(): OneMove {
+  let column: HTMLElement | null = null;
+  let held = false;
+  /** where each stood when last looked at, down the column */
+  let stood = new Map<HTMLElement, number>();
+  /** … and as the hold began */
+  let from: Map<HTMLElement, number> | null = null;
+
+  /** (what's laid out as a card of its own: the wrapper round Spotify's sections isn't, nibify.css) */
+  const cards = () =>
+    [...(column?.children ?? [])].flatMap((el) => (el.classList.contains('nib-np-sections') ? [...el.children] : [el])).filter((el): el is HTMLElement => el instanceof HTMLElement && el.offsetHeight > 0);
+  const places = () => {
+    const top = column && column.offsetParent === (column.firstElementChild as HTMLElement | null)?.offsetParent ? column.offsetTop : 0;
+    return new Map(cards().map((el) => [el, el.offsetTop - top]));
+  };
+  const clear = (el: Element) => ours(el).forEach((a) => a.cancel());
+
+  const looked = () => {
+    const now = places();
+    if (!document.hidden && column?.animate) {
+      if (held) {
+        from ??= stood;
+        for (const [el, at] of now) {
+          clear(el);
+          const was = from.get(el);
+          if (was === undefined) el.animate({ opacity: [0, 0] }, { duration: 1, fill: 'forwards', id: HELD });
+          else if (Math.abs(was - at) > 0.5) el.animate({ transform: [`translateY(${was - at}px)`, `translateY(${was - at}px)`] }, { duration: 1, fill: 'forwards', id: HELD });
+        }
+      } else if (stood.size && !calm()) move(stood, now);
+    }
+    stood = now;
+  };
+  const move = (before: Map<HTMLElement, number>, now: Map<HTMLElement, number>) => {
+    for (const [el, at] of now) {
+      const was = before.get(el);
+      if (was === undefined) el.animate({ opacity: [0, 1] }, MOVE);
+      else if (Math.abs(was - at) > 0.5) {
+        clear(el);
+        el.animate({ transform: [`translateY(${was - at}px)`, 'none'] }, MOVE);
+      }
+    }
+  };
+  // (told after the layout and before the drawing: nothing is laid out an extra time, and no jump is seen)
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(looked) : null;
+
+  const release = () => {
+    if (!held) return;
+    held = false;
+    const before = from;
+    from = null;
+    if (!before) return;
+    const now = places();
+    for (const el of now.keys()) clear(el);
+    if (!document.hidden && column?.animate && !calm()) move(before, now);
+    stood = now;
+  };
+  return {
+    watch(next) {
+      if (next === column) return;
+      sizes?.disconnect();
+      cards().forEach(clear);
+      column = next;
+      stood = new Map();
+      from = null;
+      if (next) sizes?.observe(next);
+    },
+    hold() {
+      held = true;
+    },
+    release,
+    stop() {
+      sizes?.disconnect();
+      cards().forEach(clear);
+      column = null;
+    },
+  };
+}
