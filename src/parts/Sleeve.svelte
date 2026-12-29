@@ -76,7 +76,8 @@
     /* (after the disc, so in front of it) */
     display: block;
     aspect-ratio: 1;
-    border-radius: 3%;
+    /* (card, cut nearly square) */
+    border-radius: 1.6%;
     overflow: hidden;
     container-type: inline-size;
     /* (an empty sleeve: no cover, no name) */
@@ -90,6 +91,21 @@
     box-shadow:
       6px 0 12px -4px rgba(0, 0, 0, 0.7),
       0 10px 24px -10px rgba(0, 0, 0, 0.7);
+  }
+  /* printed card, not a flat picture: light falling across it, its lit top and left edges, the fold of its spine, and the
+     dark mouth on the right that the record comes out of */
+  .jacket::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.2), rgba(255, 255, 255, 0.16) 0.8%, rgba(0, 0, 0, 0.12) 1.7%, transparent 3%, transparent 98.6%, rgba(0, 0, 0, 0.22)),
+      linear-gradient(118deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 32%, transparent 46%, rgba(0, 0, 0, 0.09));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.24);
   }
   .jacket :global(.front) {
     width: 100%;

@@ -100,13 +100,22 @@
   /* fixed colour: the shadow its edge throws on the record beside it */
   .slv :global(.jacket) {
     box-shadow:
-      6px 0 12px -4px rgba(0, 0, 0, 0.7),
-      0 10px 24px -10px rgba(0, 0, 0, 0.7);
+      2px 1px 3px rgba(0, 0, 0, 0.4),
+      7px 3px 14px -4px rgba(0, 0, 0, 0.6),
+      0 14px 28px -12px rgba(0, 0, 0, 0.7);
+    transition: box-shadow 0.6s;
   }
   /* pressed: the sleeve comes in front of the turntable, over its record */
   .slv.front {
     z-index: 4;
     transform: translate3d(8%, -2%, 60px) scale(1.04);
+  }
+  /* (lifted off the record: its shadow falls further out, and softer) */
+  .slv.front :global(.jacket) {
+    box-shadow:
+      3px 2px 5px rgba(0, 0, 0, 0.32),
+      16px 10px 30px -6px rgba(0, 0, 0, 0.55),
+      0 26px 44px -16px rgba(0, 0, 0, 0.6);
   }
   @media (prefers-reduced-motion: reduce) {
     .slv {

@@ -193,7 +193,7 @@
   {/if}
 
   <div class="stage">
-    <div class="deckcell"><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} {tilt} /></div>
+    <div class="deckcell" class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} {tilt} /></div>
 
     <div class="np">
       <div class="above">
@@ -457,7 +457,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.95fr);
     grid-template-areas: 'deck np words';
-    gap: clamp(20px, 3vw, 56px);
+    gap: clamp(20px, 3vw, 92px);
     align-items: center;
     padding: clamp(28px, 5vh, 64px) clamp(24px, 4vw, 72px);
   }
@@ -467,6 +467,10 @@
     }
   }
   /* nibify-old's deck (parts/Deck.svelte), the whole rig tilting after the mouse */
+  .deckcell.plinth {
+    /* (its body reaches out past the record: not up to the words beside it) */
+    padding-right: 4%;
+  }
   .deckcell {
     animation: settle 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
     grid-area: deck;

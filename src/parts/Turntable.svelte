@@ -61,6 +61,8 @@
   // and the whole turntable was drawn again on every frame)
   const angle = $derived(blank || empty ? 0 : Math.round(armAngle(needle, playing, size) * 10) / 10)
   const id = $props.id()
+  /** the arm's tube, a slow S from its bearing to its head */
+  const TUBE = 'M215 25 C215.6 70 219.4 96 218.6 128 C218 152 216.4 167.6 210.6 176.6'
 
   // a record changed for the next one: the old one lifts off the platter, the new one drops onto it
   const calm = (node: Element): boolean => !!node.ownerDocument.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -77,7 +79,20 @@
 
 <div class="vy" data-arm={arm} role="img" aria-label={description}>
   {#if deck !== 'none'}
-    <div class="body" data-deck={deck} aria-hidden="true"><span class="mat"></span></div>
+    <div class="body" data-deck={deck} aria-hidden="true">
+      <span class="mat"></span>
+      <!-- the pitch slider, the lamp and the start button, in the corners the record and the arm leave free -->
+      <svg class="knobs" viewBox="-7.2 -4.4 254.4 228.8" class:lit={playing && !blank}>
+        <rect x="233.4" y="104" width="3.2" height="62" rx="1.6" fill="rgba(0,0,0,.55)" />
+        <path d="M229.5 135h1.8M238.7 135h1.8M230 112h1.2M230 158h1.2M238.8 112h1.2M238.8 158h1.2" class="mark" />
+        <rect x="230.2" y="131.4" width="9.6" height="7.2" rx="1.6" class="cap" />
+        <path d="M231 135h8" stroke="rgba(0,0,0,.45)" stroke-width=".8" />
+        <circle cx="231" cy="208.5" r="8.4" fill="rgba(0,0,0,.4)" />
+        <circle cx="231" cy="207.8" r="7.4" class="cap" />
+        <circle cx="231" cy="207.8" r="5.2" fill="none" stroke="rgba(0,0,0,.16)" stroke-width=".7" />
+        <circle cx="215" cy="208" r="1.9" class="lamp" />
+      </svg>
+    </div>
   {/if}
   {#if !empty}
     {#key record}
@@ -97,19 +112,61 @@
         <stop offset="0" stop-color="#4c443e" />
         <stop offset="1" stop-color="#151210" />
       </radialGradient>
+      <linearGradient id="{id}m" x1=".15" y1="0" x2=".85" y2="1">
+        <stop offset="0" stop-color="#d9d6d0" />
+        <stop offset=".45" stop-color="#77736d" />
+        <stop offset=".6" stop-color="#4c4945" />
+        <stop offset="1" stop-color="#a19d96" />
+      </linearGradient>
+      <linearGradient id="{id}w" x1="0" x2="1">
+        <stop offset="0" stop-color="#0f0d0c" />
+        <stop offset=".3" stop-color="#6b645e" />
+        <stop offset=".55" stop-color="#2b2724" />
+        <stop offset="1" stop-color="#0d0b0a" />
+      </linearGradient>
+      <linearGradient id="{id}h" x1="0" x2="1">
+        <stop offset="0" stop-color="#4d4742" />
+        <stop offset=".5" stop-color="#26221f" />
+        <stop offset="1" stop-color="#141110" />
+      </linearGradient>
     </defs>
-    <circle cx="216" cy="30" r="21" fill="rgba(0,0,0,.35)" />
-    <circle cx="215" cy="25" r="20" fill="url(#{id}r)" />
-    <circle cx="215" cy="25" r="20" fill="none" stroke="rgba(255,255,255,.1)" />
-    <circle cx="215" cy="25" r="12" fill="none" stroke="rgba(255,255,255,.06)" />
+    <!-- the bearing it turns on: a turned metal ring round a dark well -->
+    <circle cx="217" cy="30" r="22" fill="rgba(0,0,0,.18)" />
+    <circle cx="216" cy="28" r="21" fill="rgba(0,0,0,.28)" />
+    <circle cx="215" cy="25" r="20" fill="url(#{id}m)" />
+    <circle cx="215" cy="25" r="17.6" fill="url(#{id}r)" />
+    <circle cx="215" cy="25" r="17.6" fill="none" stroke="rgba(0,0,0,.5)" stroke-width=".8" />
+    <circle cx="215" cy="25" r="12.5" fill="none" stroke="rgba(255,255,255,.07)" />
     <g class="arm" style:transform="rotate({angle}deg)" data-angle={angle}>
-      <rect x="208" y="3" width="14" height="16" rx="3" fill="#141110" transform="rotate(-8 215 25)" />
-      <rect x="209.5" y="5" width="3" height="12" rx="1.5" fill="rgba(255,255,255,.12)" transform="rotate(-8 215 25)" />
-      <path d="M215 25 L215 170 L207 182" stroke="rgba(0,0,0,.35)" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(3 5)" />
-      <path d="M215 25 L215 170 L207 182" stroke="url(#{id}b)" stroke-width="4.4" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-      <rect x="197" y="177" width="16" height="11" rx="2" fill="#181513" transform="rotate(30 205 183)" />
-      <circle cx="215" cy="25" r="5.5" fill="url(#{id}b)" />
-      <circle cx="214" cy="24" r="1.8" fill="rgba(255,255,255,.6)" />
+      <!-- its shadow on the record, soft at the edge -->
+      <g fill="none" stroke="rgba(0,0,0,.17)" stroke-linecap="round" transform="translate(4 6)">
+        <path d={TUBE} stroke-width="8" />
+        <path d={TUBE} stroke-width="4.6" />
+        <path d="M209.4 178.4 L202.8 188.3" stroke-width="10" />
+      </g>
+      <!-- the counterweight on its stub, ribbed for the fingers -->
+      <rect x="213.2" y="2" width="3.6" height="20" fill="url(#{id}b)" />
+      <rect x="206.5" y="-1" width="17" height="14.5" rx="2.6" fill="url(#{id}w)" />
+      <path d="M207 2h16M207 4.4h16M207 6.8h16" stroke="rgba(0,0,0,.4)" stroke-width=".8" />
+      <rect x="206.5" y="9.6" width="17" height="1.5" fill="url(#{id}b)" />
+      <!-- the tube: its dark edge, the metal, and the light along it -->
+      <path d={TUBE} stroke="rgba(0,0,0,.55)" stroke-width="5.2" fill="none" stroke-linecap="round" />
+      <path d={TUBE} stroke="url(#{id}b)" stroke-width="4.2" fill="none" stroke-linecap="round" />
+      <path d={TUBE} stroke="rgba(255,255,255,.5)" stroke-width=".9" fill="none" stroke-linecap="round" transform="translate(-.8 0)" />
+      <!-- the headshell with its finger lift, the cartridge under it and the needle at its nose -->
+      <g transform="translate(210.4 176.8) rotate(33.7)">
+        <path d="M4.6 6.5 Q9.5 7 10.6 3.4" fill="none" stroke="var(--a1)" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M-.9 13 h1.8 l-.5 3.4 h-.8z" fill="#f3efe8" />
+        <path d="M-3.4 0 H3.4 L5.4 5 V12.4 Q5.4 14.2 3.6 14.2 H-3.6 Q-5.4 14.2 -5.4 12.4 V5 Z" fill="url(#{id}h)" stroke="rgba(255,255,255,.3)" stroke-width=".6" />
+        <path d="M-5.1 11 H5.1 V12.4 Q5.1 13.9 3.6 13.9 H-3.6 Q-5.1 13.9 -5.1 12.4 Z" fill="var(--a1)" />
+        <path d="M-2.4 3.6 V8.6 M2.4 3.6 V8.6" stroke="rgba(0,0,0,.6)" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M-2 3.6 V8.6 M2.8 3.6 V8.6" stroke="rgba(255,255,255,.18)" stroke-width=".4" />
+        <rect x="-2.9" y="-3" width="5.8" height="4" rx="1" fill="url(#{id}b)" stroke="rgba(0,0,0,.4)" stroke-width=".5" />
+      </g>
+      <!-- the yoke that holds it -->
+      <rect x="207.5" y="20.5" width="15" height="9" rx="2.4" fill="url(#{id}h)" stroke="rgba(255,255,255,.16)" stroke-width=".6" />
+      <circle cx="215" cy="25" r="5.2" fill="url(#{id}b)" stroke="rgba(0,0,0,.45)" stroke-width=".6" />
+      <circle cx="213.8" cy="23.6" r="1.5" fill="rgba(255,255,255,.7)" />
     </g>
   </svg>
 </div>
@@ -145,24 +202,42 @@
   .body {
     position: absolute;
     inset: -2% -3%;
-    border-radius: 14px;
+    border-radius: 12px;
     transform: translateZ(-10px);
-    box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.55), 0 10px 18px -8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+    /* fixed colour: light and shade on it (lit along its top edge; its front seen as a darker lip below) */
+    --lit: rgba(255, 255, 255, 0.22);
+    --lip: rgba(0, 0, 0, 0.42);
+    box-shadow:
+      0 34px 54px -22px rgba(0, 0, 0, 0.6),
+      0 12px 20px -8px rgba(0, 0, 0, 0.42),
+      inset 0 1.5px 0 var(--lit),
+      inset 1px 0 0 rgba(255, 255, 255, 0.07),
+      inset -1px 0 0 rgba(0, 0, 0, 0.2),
+      inset 0 -5px 0 -1px var(--lip),
+      inset 0 -6px 0 -1px rgba(255, 255, 255, 0.09);
   }
   .body[data-deck='wood'] {
-    /* fixed colour: walnut */
+    /* fixed colour: walnut, oiled: its grain in three widths, darker toward the edges */
     background:
-      repeating-linear-gradient(100deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 9px, rgba(255, 255, 255, 0.035) 9px 11px, transparent 11px 17px),
-      linear-gradient(115deg, #5e3519, #8a5a32 38%, #6b3f1f 62%, #4d2a13);
+      radial-gradient(120% 90% at 30% 10%, rgba(255, 214, 160, 0.2), transparent 60%),
+      repeating-linear-gradient(91.5deg, transparent 0 3px, rgba(40, 16, 2, 0.13) 3.6px 4.2px, transparent 5px 8px),
+      repeating-linear-gradient(88.6deg, transparent 0 17px, rgba(30, 12, 2, 0.2) 21px, transparent 24px 41px),
+      repeating-linear-gradient(90.6deg, transparent 0 61px, rgba(255, 205, 150, 0.09) 74px, rgba(25, 9, 1, 0.2) 92px, transparent 104px 131px),
+      linear-gradient(100deg, #5a3218, #85532d 30%, #724421 55%, #8a5830 74%, #512c14);
   }
   .body[data-deck='black'] {
-    /* fixed colour: black lacquer */
-    background: linear-gradient(135deg, #2c2927, #161413 55%, #22201e);
+    /* fixed colour: black lacquer, a window's light lying across it */
+    background:
+      linear-gradient(112deg, transparent 46%, rgba(255, 255, 255, 0.075) 58%, rgba(255, 255, 255, 0.025) 71%, transparent 71.4%),
+      linear-gradient(140deg, #35312e, #171513 52%, #242120);
   }
   .body[data-deck='white'] {
     /* fixed colour: white lacquer */
-    background: linear-gradient(135deg, #f4f1ec, #dcd6cd 60%, #ebe6df);
-    box-shadow: 0 30px 50px -20px rgba(0, 0, 0, 0.45), 0 10px 18px -8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+    --lit: rgba(255, 255, 255, 0.95);
+    --lip: rgba(70, 55, 40, 0.26);
+    background:
+      linear-gradient(112deg, transparent 46%, rgba(255, 255, 255, 0.5) 58%, rgba(255, 255, 255, 0.18) 71%, transparent 71.4%),
+      linear-gradient(140deg, #f6f3ee, #ddd7ce 58%, #ece8e1);
   }
   .mat {
     /* fixed colour: the platter's rubber mat, just wider than the record (the platter's box, as .plat, in the plinth's) */
@@ -173,7 +248,63 @@
     aspect-ratio: 1;
     border-radius: 50%;
     background: radial-gradient(circle, #2a2826 0 30%, #1a1918 31% 100%);
-    box-shadow: 0 0 0 3px rgba(150, 150, 150, 0.35), 0 4px 10px rgba(0, 0, 0, 0.5);
+  }
+  /* the platter itself, turned aluminium, and the dots round its edge that a strobe holds still at the right speed (so
+     they do stand still) */
+  .mat::before,
+  .mat::after {
+    /* fixed colour: metal */
+    content: '';
+    position: absolute;
+    inset: -3.4%;
+    border-radius: 50%;
+    z-index: -1;
+    background: conic-gradient(from 20deg, #8d8983, #e6e3dd 9%, #85817b 20%, #5d5a55 34%, #b5b1aa 48%, #ece9e3 58%, #7b7771 70%, #55524e 84%, #8d8983);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.45),
+      0 6px 14px rgba(0, 0, 0, 0.5);
+  }
+  .mat::after {
+    /* fixed colour: the dots */
+    inset: -2.6%;
+    background: repeating-conic-gradient(rgba(20, 17, 15, 0.75) 0 1deg, transparent 1.3deg 2.7deg, rgba(20, 17, 15, 0.75) 3deg);
+    box-shadow: none;
+    -webkit-mask: radial-gradient(circle closest-side, transparent 97.6%, #000 98% 99.6%, transparent 100%);
+    mask: radial-gradient(circle closest-side, transparent 97.6%, #000 98% 99.6%, transparent 100%);
+  }
+  .knobs {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .cap {
+    /* fixed colour: brushed metal */
+    fill: #cbc7c0;
+    stroke: rgba(255, 255, 255, 0.55);
+    stroke-width: 0.6;
+  }
+  .mark {
+    /* fixed colour: painted on the body */
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.4);
+    stroke-width: 0.7;
+  }
+  .body[data-deck='white'] .mark {
+    /* fixed colour: painted on the body */
+    stroke: rgba(50, 40, 30, 0.5);
+  }
+  .lamp {
+    /* fixed colour: a small red lamp, lit while the record turns */
+    fill: #4a1713;
+    stroke: rgba(0, 0, 0, 0.45);
+    stroke-width: 0.6;
+  }
+  .lit .lamp {
+    /* fixed colour: the lamp, lit */
+    fill: #ff5a3c;
+    stroke: rgba(255, 90, 60, 0.35);
+    stroke-width: 2.4;
   }
   .plat {
     display: grid;
