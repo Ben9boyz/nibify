@@ -158,7 +158,15 @@ describe('the full-screen player', () => {
     await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Find an album or a playlist' })).toBeNull());
     expect(document.querySelector('.full')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
-    await fireEvent.input(screen.getByRole('textbox', { name: 'Find an album or a playlist' }), { target: { value: 'orsted' } });
+    // (the arrows go from the search among the records and back)
+    const again = screen.getByRole('textbox', { name: 'Find an album or a playlist' });
+    await fireEvent.keyDown(again, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByTitle('Play Ørsted'));
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(screen.getByTitle('Play Other'));
+    await fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(again);
+    await fireEvent.input(again, { target: { value: 'orsted' } });
     await waitFor(() => expect(screen.queryByTitle('Play Other')).toBeNull());
     await fireEvent.click(await screen.findByTitle('Play Ørsted'));
     expect(plays).toHaveBeenCalledWith('spotify:album:x');

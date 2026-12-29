@@ -99,6 +99,20 @@
     open = false;
     void tryTo(`play ${r.name}`, spotify.playAlbum(r.uri), onplay);
   }
+  /** with the arrows from the search down among the records, about in them, and up again */
+  function about(e: KeyboardEvent): void {
+    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 }[e.key];
+    const inField = e.target === field;
+    if (!by || !list || e.altKey || e.ctrlKey || e.metaKey || (inField && e.key !== 'ArrowDown')) return;
+    const all = [...list.querySelectorAll<HTMLElement>('.rec')];
+    const at = all.indexOf(e.target as HTMLElement);
+    if (!inField && at < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (inField) all[0]?.focus();
+    else if (at + by < 0) field?.focus();
+    else (all[at + by] ?? all.at(-1))?.focus();
+  }
   const first = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || !search) return;
     e.preventDefault();
@@ -119,7 +133,8 @@
 </div>
 
 {#if open}
-  <div class="picker" role="group" aria-label="Choose another record" transition:fly={{ x: 40, duration: calm ? 0 : 240 }}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div class="picker" role="group" aria-label="Choose another record" onkeydown={about} transition:fly={{ x: 40, duration: calm ? 0 : 240 }}>
     <div class="top">
       <label><Icon name="search" size={16} /><input type="text" bind:this={field} bind:value={search} onkeydown={first} placeholder="Find a record" aria-label="Find an album or a playlist" spellcheck="false" autocomplete="off" /></label>
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
@@ -294,7 +309,8 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    width: min(400px, calc(100% - 48px));
+    /* (no wider than what's beside the controls: they stay in reach) */
+    width: clamp(288px, 27cqi, 400px);
     padding: 16px 16px 0;
     border-radius: 22px;
     overflow: hidden;
@@ -428,6 +444,12 @@
     grid-column: 1 / -1;
     margin: 24px 8px;
     color: var(--nib-muted);
+  }
+  /* (narrow, the song under the turntable: beside the record, off the end of the bars) */
+  @container (max-width: 760px) {
+    .edge {
+      top: 180px;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .slip,
