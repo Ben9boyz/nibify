@@ -14,6 +14,9 @@ const TELLING = [...DRAG_TYPES.filter((t) => t !== 'text/plain'), PIN_DRAG];
 /** Liked Songs, as the 2D view's pin and as Spotify's own row carry it; thousands of songs, often: the newest go in */
 const LIKED = /accueil:liked|collection[:/]tracks/;
 const LIKED_MOST = 100;
+const SPOTIFYS = /spotify:|accueil:|open\.spotify\.com/;
+const FITS = /(track|episode|album|playlist)[/:]|accueil:liked|collection[:/]tracks/;
+const saidIn = (dt: DataTransfer | null) => [PIN_DRAG, ...DRAG_TYPES].map((t) => dt?.getData(t) ?? '').join(' ');
 /** no word of the drag for so long: it's over (what's dragged may be gone, and then nothing says so) */
 const QUIET_MS = 900;
 /** said to be on its way when it takes longer than this */
@@ -37,6 +40,9 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
   let quiet: ReturnType<typeof setTimeout> | undefined;
   /** lifted from the player itself (Spotify's bar lets its song be dragged): let go there by a slip, it's not queued */
   let own = false;
+  /** what's dragged is an artist, a show or a folder, read as the drag starts (later the browser tells only the kinds
+   *  of data): nothing to queue, so the player doesn't offer */
+  let unfit = false;
 
   const over = () => {
     clearTimeout(quiet);
@@ -63,15 +69,23 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     document.body.appendChild(place);
   };
   const takes = (e: DragEvent) => {
-    if (own) return false;
+    if (own || unfit) return false;
     const types = e.dataTransfer?.types ?? [];
     return TELLING.some((t) => types.includes(t));
   };
   const playerAt = (e: Event) => (e.target instanceof Element ? e.target.closest(PLAYER) : null);
 
-  const dragstart = (e: DragEvent) => void (own = !!playerAt(e));
+  const dragstart = (e: DragEvent) => {
+    own = !!playerAt(e);
+    unfit = false;
+  };
+  /** (after whoever fills the drag) */
+  const filled = (e: DragEvent) => {
+    const said = saidIn(e.dataTransfer);
+    unfit = SPOTIFYS.test(said) && !FITS.test(said);
+  };
   const dragend = () => {
-    own = false;
+    own = unfit = false;
     over();
   };
   const dragover = (e: DragEvent) => {
@@ -101,16 +115,14 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
     e.stopPropagation();
     // (what it carries can only be read now)
     const asked = songsIn(spotify, e.dataTransfer!);
-    const said = [PIN_DRAG, ...DRAG_TYPES].map((t) => e.dataTransfer!.getData(t)).join(' ');
-    const spotifys = /spotify:|accueil:|open\.spotify\.com/.test(said);
-    const known = /(track|episode|album|playlist)[/:]/.test(said) || LIKED.test(said);
+    const said = saidIn(e.dataTransfer);
     // (a long playlist takes a moment to read)
     const slow = setTimeout(() => offer({ what: 'queueing', text: 'Adding to the queue…' }), SLOW_MS);
     try {
       const uris = await asked;
       if (!uris.length) {
         // (an artist, a show, a folder; an empty playlist. Something that isn't Spotify's at all: nothing said)
-        if (spotifys) offer({ what: 'queued 0', text: known ? 'No songs in that to queue' : 'Songs, albums and playlists can go in the queue' });
+        if (SPOTIFYS.test(said)) offer({ what: 'queued 0', text: FITS.test(said) ? 'No songs in that to queue' : 'Songs, albums and playlists can go in the queue' });
         return;
       }
       const text = LIKED.test(said) && uris.length > 1 ? `Your ${uris.length} newest liked songs added to the queue` : uris.length === 1 ? 'Added to the queue' : `${uris.length} songs added to the queue`;
@@ -124,12 +136,14 @@ export function startQueueDrop(spotify: SpotifyAdapter): Unsubscribe {
   window.addEventListener('dragover', dragover, true);
   window.addEventListener('drop', drop, true);
   window.addEventListener('dragstart', dragstart, true);
+  window.addEventListener('dragstart', filled);
   window.addEventListener('dragend', dragend, true);
   return () => {
     over();
     window.removeEventListener('dragover', dragover, true);
     window.removeEventListener('drop', drop, true);
     window.removeEventListener('dragstart', dragstart, true);
+    window.removeEventListener('dragstart', filled);
     window.removeEventListener('dragend', dragend, true);
   };
 }

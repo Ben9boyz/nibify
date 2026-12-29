@@ -160,3 +160,19 @@ describe('with songs queued already', () => {
     expect(undoReport()).toBe("queued 1, couldn't be put first (1 there): offered");
   });
 });
+
+it("an artist picked up isn't offered the player at all; the next drag is", async () => {
+  const { inside, outside } = begin();
+  const pick = async (held: Record<string, string>) => {
+    const dt = { dataTransfer: drag(held) };
+    await fireEvent.dragStart(outside, dt);
+    const taken = !(await fireEvent.dragOver(inside, dt));
+    const lit = !!place();
+    await fireEvent.dragEnd(outside);
+    return [taken, lit];
+  };
+  expect(await pick({ 'text/uri-list': 'https://open.spotify.com/artist/z' })).toEqual([false, false]);
+  expect(await pick({ 'application/x-accueil-pin': 'spotify:artist:z' })).toEqual([false, false]);
+  expect(await pick({ 'text/uri-list': 'https://open.spotify.com/album/two' })).toEqual([true, true]);
+  expect(await pick({ 'application/x-accueil-pin': 'accueil:liked' })).toEqual([true, true]);
+});
