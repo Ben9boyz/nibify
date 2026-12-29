@@ -254,6 +254,7 @@ export function createFakeSpotify(
     playReport() {
       return { fake: true, guards: guards.size };
     },
+    playedReport: () => ({ pressed: '(none yet)', read: '(none yet)' }),
     needsReport: () => ({ missing: [], queue: `${queued.length} queued` }),
     panelReport() {
       return { fake: true };

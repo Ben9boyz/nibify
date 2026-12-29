@@ -380,6 +380,8 @@ describe('the Spicetify adapter', () => {
     await spotify.playAlbum(LIST, 'spotify:track:c');
     await wait();
     expect(plays).toEqual([2]); // (nothing had moved: played once, read once)
+    expect(spotify.playedReport().pressed).toMatch(/^place 2 \(remembered\) in playlist, started after \d+ ms$/);
+    expect(spotify.playedReport().read).toMatch(/^4 songs in \d+ ms$/);
     expect(getContents).toHaveBeenCalledTimes(1);
     uris = ['spotify:track:new', ...uris];
     // (its old place holds the song that's playing already: nothing seems to start)
@@ -394,6 +396,7 @@ describe('the Spicetify adapter', () => {
     await wait();
     expect(plays.slice(-2)).toEqual([1, 2]);
     expect(S.Player.data.item.uri).toBe('spotify:track:b');
+    expect(spotify.playedReport().pressed).toMatch(/ANOTHER song started after \d+ ms, it had moved to 2: played from there$/);
     // (the same song by another of its addresses isn't another song)
     relinked = 'spotify:track:c-too';
     const n = plays.length;

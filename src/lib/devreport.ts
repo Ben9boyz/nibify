@@ -11,7 +11,7 @@ import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 
-const REPORT_BUILD = 15;
+const REPORT_BUILD = 16;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
 /** the 2D view's own word on it (vendor accueil's nibDrag) */
@@ -154,6 +154,9 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
     `canvas video: ${videoReport()}`,
+    // (whether the song pressed is the one that started, though its place in the playlist was remembered)
+    `last song pressed: ${spotify.playedReport().pressed}`,
+    `last playlist read: ${spotify.playedReport().read}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,

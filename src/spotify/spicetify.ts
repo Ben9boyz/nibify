@@ -152,24 +152,34 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     }
     return null;
   };
+  /** (for the Report) */
+  let playedHow = '(none yet)';
+  let readHow = '(none yet)';
   /** counts the records played from here: a later press ends the looking after an earlier one */
   let pressed = 0;
   // A song played by the place it had as its playlist was last read: changed since on another device, that place may be
   // another song's. When it isn't the one that starts, the playlist is read again, and played from where the
   // song is now; only when it has moved, so nothing is ever started twice in vain.
   const rightSong = async (uri: string, song: string, copy: number, index: number, before: string | undefined, still: () => boolean): Promise<void> => {
-    if (!uri.startsWith('spotify:playlist:') || before === song) return;
+    if (before === song) return void (playedHow += ', it was playing already');
+    const t = performance.now();
     let now = before;
     for (let i = 0; i < 15 && still() && now === before; i++) {
       await new Promise((r) => setTimeout(r, 100));
       now = playing()?.uri;
     }
     // (nothing new started: its old place may hold the song that was playing already)
-    if (!still() || !now || now === song || contextOf() !== uri) return;
+    if (!still()) return;
+    const ms = Math.round(performance.now() - t);
+    playedHow += now === song ? `, started after ${ms} ms` : now === before ? `, nothing new started in ${ms} ms` : `, ANOTHER song started after ${ms} ms`;
+    if (!uri.startsWith('spotify:playlist:') || !now || now === song || contextOf() !== uri) return;
     orders.delete(uri);
     await adapter.playlist(uri);
     const at = placeIn(uri, song, copy);
-    if (still() && at >= 0 && at !== index) await Player.playUri(uri, {}, { skipTo: { uri: song, index: at } });
+    if (!still()) return;
+    const moved = at >= 0 && at !== index;
+    playedHow += moved ? `, it had moved to ${at}: played from there` : `, still at ${at} when read again: left as it was`;
+    if (moved) await Player.playUri(uri, {}, { skipTo: { uri: song, index: at } });
   };
   const nowPlaying = (): NowPlaying => ({
     track: withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0)),
@@ -460,6 +470,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const PAGE = 500;
       const read = (offset: number) => P.getContents(uri, { offset, limit: PAGE });
       const about = Promise.resolve(safe(() => P.getMetadata?.(uri), null)).catch(() => null);
+      const t = performance.now();
       const first = await read(0);
       let items: any[] = first?.items ?? [];
       if (items.length >= PAGE && first.totalLength > items.length) {
@@ -470,6 +481,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         // (it doesn't say how many there are: on until a page isn't full)
         for (let page = items; page.length === PAGE && items.length < 10_000; items = items.concat(page)) page = (await read(items.length))?.items ?? [];
       }
+      readHow = `${items.length} songs in ${Math.round(performance.now() - t)} ms`;
       keepOrder(uri, items.map((t: any) => t?.uri));
       const meta = await about;
       return {
@@ -520,6 +532,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }, null),
       };
     },
+    playedReport: () => ({ pressed: playedHow, read: readHow }),
     needsReport() {
       const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
       const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);
@@ -622,13 +635,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           index = placeIn(uri, fromSongUri, copy);
         }
         if (index >= 0) skipTo.index = index;
-        if (remembered) {
-          const mine = ++pressed;
-          const before = playing()?.uri;
-          await Player.playUri(uri, {}, { skipTo });
-          void rightSong(uri, fromSongUri, copy, index, before, () => mine === pressed).catch(() => {});
-          return;
-        }
+        const mine = ++pressed;
+        const before = playing()?.uri;
+        playedHow = `place ${index}${remembered ? ' (remembered)' : ''} in ${uri.split(':')[1]}`;
+        await Player.playUri(uri, {}, { skipTo });
+        void rightSong(uri, fromSongUri, copy, index, before, () => mine === pressed).catch(() => {});
+        return;
       }
       pressed++;
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
