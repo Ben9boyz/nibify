@@ -87,3 +87,19 @@ it('a pin taken off comes back where it was, unless the pins have changed since'
   expect(pins).toEqual(['a', 'c', 'd']);
   window.removeEventListener('nibify:undo', on);
 });
+
+it('what was taken out of Later comes back where it was, under what was added since', () => {
+  const core = readFileSync('vendor/spicetify-compact/spicetify/Extensions/accueil-core.js', 'utf8');
+  const part = core.slice(core.indexOf('  const removeLater'), core.indexOf('  const inLater'));
+  let later = ['a', 'b', 'c'].map((uri) => ({ uri }));
+  const remove = new Function('readLater', 'writeLater', 'accueilT', `${part}\nreturn removeLater;`)(() => later, (l: typeof later) => (later = l), (s: string) => s) as (uris: string[]) => void;
+  let back = () => {};
+  const on = (e: Event) => void (back = (e as CustomEvent).detail.back);
+  window.addEventListener('nibify:undo', on);
+  remove(['a', 'c']);
+  expect(later.map((i) => i.uri)).toEqual(['b']);
+  later = [{ uri: 'new' }, ...later];
+  back();
+  expect(later.map((i) => i.uri)).toEqual(['new', 'a', 'b', 'c']);
+  window.removeEventListener('nibify:undo', on);
+});

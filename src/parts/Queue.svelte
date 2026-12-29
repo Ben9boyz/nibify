@@ -9,6 +9,7 @@
   Rows are keyed by Spotify's uid, and every change goes by uid: the same song queued twice is two rows.
 -->
 <script lang="ts">
+  import { offer } from '../lib/undo';
   import type { QueueEntry, SpotifyAdapter } from '../spotify/adapter';
   import type { LiveQueue } from '../lib/queue.svelte';
   import { lengthOf } from '../lib/format';
@@ -39,12 +40,36 @@
     );
 
   const jump = (e: QueueEntry) => after(spotify.jumpTo(e.uid), `Playing ${e.track.name}`);
-  const remove = (e: QueueEntry) => after(spotify.removeFromQueue(e.uid), `${e.track.name} taken out of the queue`);
+  /** Taken out, and said with Undo beside it: they go back in, a single one to where it was. */
+  function takeOut(gone: QueueEntry[], text: string): void {
+    if (!gone.length) return;
+    const at = queued.indexOf(gone[0]!);
+    const back = async () => {
+      const had = new Set(spotify.queue().queued.map((e) => e.uid));
+      await spotify.addToQueue(gone.map((e) => e.track.uri));
+      // (it's added last; Spotify's queue has it a moment later)
+      for (let i = 0; gone.length === 1 && at < had.size && i < 20; i++) {
+        const mine = spotify.queue().queued.find((e) => !had.has(e.uid) && e.track.uri === gone[0]!.track.uri);
+        if (mine) {
+          await spotify.moveInQueue(mine.uid, at);
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      queue.refresh();
+    };
+    after(
+      Promise.all(gone.map((e) => spotify.removeFromQueue(e.uid))).then(() =>
+        offer({ what: `queue ${gone.length}`, text, undone: 'Back in the queue', sorry: "Couldn't put it back", back }),
+      ),
+    );
+  }
+  const remove = (e: QueueEntry) => takeOut([e], `${e.track.name} taken out of the queue`);
   const move = (e: QueueEntry, to: number) => {
     if (to < 0 || to >= queued.length) return;
     after(spotify.moveInQueue(e.uid, to), `${e.track.name} moved to ${to + 1} of ${queued.length}`);
   };
-  const clear = () => after(Promise.all(queued.map((e) => spotify.removeFromQueue(e.uid))).then(() => {}), 'Queue cleared');
+  const clear = () => takeOut([...queued], queued.length === 1 ? 'Queue cleared' : `Queue cleared, ${queued.length} songs`);
 
   // dragging: which row is lifted (by uid), and where it would land
   let dragging = $state<string | null>(null);

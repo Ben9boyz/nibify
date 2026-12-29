@@ -31,6 +31,7 @@ const ACCUEIL_EN = {
   "Retiré de l'accueil": "Taken off home",
   "Annuler": "Undo",
   "De retour": "Back again",
+  "Retiré de « Plus tard »": "Taken out of Later",
   "Les épingles ont changé depuis": "The pins have changed since",
   "Accueil complet (3 emplacements, Titres likés compris) : retire une épingle d'abord": "Home is full (3 slots, Liked Songs included): unpin one first",
   "Ajouté à « Plus tard »": "Added to Later",
@@ -327,7 +328,19 @@ function accueilSetting(key, fallback) {
     if (added.length) writeLater([...added, ...readLater()]);
     Spicetify.showNotification?.(added.length ? (added.length > 1 ? accueilT("{n} éléments ajoutés à « Plus tard »", { n: added.length }) : accueilT("Ajouté à « Plus tard »")) : accueilT("Déjà dans « Plus tard »"));
   }
-  const removeLater = (uris) => writeLater(readLater().filter((i) => !uris.includes(i.uri)));
+  const removeLater = (uris) => {
+    const was = readLater();
+    writeLater(was.filter((i) => !uris.includes(i.uri)));
+    if (!was.some((i) => uris.includes(i.uri))) return;
+    // nibify: said with Undo beside it (src/lib/undo.ts): back where they were, with whatever was added since on top
+    window.dispatchEvent(new CustomEvent("nibify:undo", { cancelable: true, detail: {
+      what: "later " + uris.length, text: accueilT("Retiré de « Plus tard »"), undo: accueilT("Annuler"), undone: accueilT("De retour"),
+      back: () => {
+        const now = readLater(), of = (i) => now.find((n) => n.uri === i.uri);
+        writeLater([...now.filter((n) => !was.some((i) => i.uri === n.uri)), ...was.filter((i) => uris.includes(i.uri) || of(i)).map((i) => of(i) || i)]);
+      },
+    } }));
+  };
   const inLater = (uri) => readLater().some((i) => i.uri === uri);
 
   // Marque « écouté » ce qui passe en lecture (le titre, ou l'album / la playlist lancés).

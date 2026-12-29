@@ -204,6 +204,22 @@ describe('the Nibify sidebar', () => {
       await waitFor(() => expect(rows()).toEqual(['Snow']));
     });
 
+    it('Undo puts one back where it was, and a cleared queue back in order, after what was queued since', async () => {
+      const spotify = await queued('Rain', 'Snow', 'Sun');
+      const names = () => spotify.queue().queued.map((e) => e.track.name.toLowerCase());
+      await fireEvent.click(screen.getByRole('button', { name: 'Remove Snow from the queue' }));
+      await fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(names()).toEqual(['rain', 'snow', 'sun']));
+      await screen.findByText('Back in the queue');
+      await fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+      await waitFor(() => expect(names()).toEqual([]));
+      expect(await screen.findByText('Queue cleared, 3 songs')).toBeTruthy();
+      await spotify.addToQueue([spotify.nowPlaying().track!.uri]);
+      const now = names();
+      await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(names()).toEqual([...now, 'rain', 'snow', 'sun']));
+    });
+
     it('takes a song out with ×, the right copy when it is queued twice', async () => {
       const spotify = await queued('Rain', 'Snow', 'Rain');
       const [, , second] = spotify.queue().queued;
