@@ -132,13 +132,19 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   // Gone from the 2D view to another page with a record open: back there, it's opened again, the page scrolled as it was.
   // (An artist's discography lies over the view, which stays as it is behind it: there it never closed.)
   let at = spotify.location();
-  let left: { at: string; uri: string; was: number; songs: number } | null = null;
+  interface Left {
+    at: string;
+    uri: string;
+    was: number;
+    songs: number;
+  }
+  let left: Left | null = null;
   /** how far the open record's own songs are scrolled */
   const songsAt = (host: ParentNode | null) => host?.querySelector('.songs')?.scrollTop ?? 0;
   let finding: ReturnType<typeof setTimeout> | undefined;
   const REOPEN_MS = 4000;
   const behind = (el: Element) => !!el.closest<HTMLElement>('.nib-home-kept')?.style.display;
-  const reopen = (back: NonNullable<typeof left>, until = Date.now() + REOPEN_MS) => {
+  const reopen = (back: Left, until = Date.now() + REOPEN_MS) => {
     clearTimeout(finding);
     // (Spotify swapped the whole view out at once: the one that was open went with it)
     if (open && !open.card.isConnected) close(false, false);
@@ -165,6 +171,18 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was, songs: songsAt(open.host) };
   };
   const offNav = spotify.onNavigate(moved2d);
+  // A song held over the My playlists tab opens it, and once it's dropped you're back in the tab you came from (compact's
+  // useNibHold): the drop-down it was dragged out of too, its songs scrolled as they were.
+  let sprung: Left | null = null;
+  const onSpring = (e: Event) => {
+    if ((e as CustomEvent<string>).detail === 'out') sprung = open && { at, uri: open.uri, was: open.was, songs: songsAt(open.host) };
+    else if (sprung) {
+      const back = sprung;
+      sprung = null;
+      finding = setTimeout(() => reopen(back), 0);
+    }
+  };
+  window.addEventListener('nibify:spring', onSpring);
   /** whether the menu that's open was opened on the record that's out, rather than on something behind it */
   let within = false;
   const onReach = (e: Event) => {
@@ -393,6 +411,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     clearTimeout(dwell);
     clearTimeout(finding);
     offNav();
+    window.removeEventListener('nibify:spring', onSpring);
     document.removeEventListener('contextmenu', onReach, true);
     document.removeEventListener('pointerdown', onReach, true);
     window.removeEventListener('nibify:discography', onDiscography);

@@ -66,6 +66,18 @@ describe.each([
     await waitFor(() => expect(document.querySelector(`${box} .songs`)?.scrollTop).toBe(840));
   });
 
+  it('is there again after a song of it was dropped on a playlist in My playlists, the tab changed and back', async () => {
+    const tab = (detail: string) => window.dispatchEvent(new CustomEvent('nibify:spring', { detail }));
+    document.querySelector(`${box} .songs`)!.scrollTop = 840;
+    tab('out');
+    document.querySelector('.nib-home-kept')!.innerHTML = '';
+    if (opens === 'drop') await waitFor(() => expect(document.querySelector(box)).toBeNull());
+    document.querySelector('.nib-home-kept')!.innerHTML = `<div class="acc-grid"><div class="acc-card" data-uri="${uri}" tabindex="0"><div class="acc-cover"></div><div class="acc-name">Harbour</div></div></div>`;
+    tab('back');
+    await waitFor(() => expect(document.querySelector(`${box} .songs`)?.scrollTop).toBe(840));
+    expect(document.querySelectorAll(box)).toHaveLength(1);
+  });
+
   it('closed by you, stays closed', async () => {
     await fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => expect(document.querySelector(box)).toBeNull());

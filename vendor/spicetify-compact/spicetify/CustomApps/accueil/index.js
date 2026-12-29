@@ -164,6 +164,7 @@ const EN = {
   "Clic droit → Épingler sur l'accueil": "Right-click → Pin to home",
   "Glisse une pochette ici": "Drag a cover here",
   "Lâcher pour épingler": "Drop to pin",
+  "Maintiens ici pour les ouvrir": "Hold here to open them",
   "Lâcher pour remplacer": "Drop to swap",
   "Déjà épinglé": "Already pinned",
   "{a} remplace {b}": "{a} pinned in place of {b}",
@@ -1066,13 +1067,21 @@ function nibAdding() {
   clearTimeout(nibAddingSoon);
   nibAddingSoon = setTimeout(() => {
     document.body.classList.add("nib-adding");
+    window.dispatchEvent(new CustomEvent("nibify:adding", { detail: true }));
     // (the mouse moves by itself again only when the drag is over, whatever became of what was dragged)
-    window.addEventListener("pointermove", nibAdded, { capture: true, once: true });
+    window.addEventListener("pointermove", nibOver, { capture: true, once: true });
   }, 60);
 }
 function nibAdded() {
   clearTimeout(nibAddingSoon);
+  if (!document.body.classList.contains("nib-adding")) return;
   document.body.classList.remove("nib-adding");
+  window.dispatchEvent(new CustomEvent("nibify:adding", { detail: false }));
+}
+// (an album let go nowhere after its tab changed: what it was dragged from is gone, and says nothing)
+function nibOver() {
+  nibAdded();
+  if (nibLifted) { nibLifted = null; window.dispatchEvent(new Event("nibify:lifted")); }
 }
 function nibStarted(e) {
   if (nibLifted) return;
@@ -3649,6 +3658,74 @@ function useNibPlace(view, tab) {
   }, []);
 }
 
+// nibify: songs or an album dragged in another tab: held over « My playlists » for a moment, it opens, so they can be
+// dropped on one; let go, you're back in the tab you came from. The tabs scrolled out of sight, a place to hold them
+// over shows at the foot of the view. `open` and `back` change the tab; `away`: it's another tab than My playlists.
+const NIB_HOLD = 450;
+function useNibHold({ away, open, back }) {
+  const nav = useRef(null);
+  const now = useRef({});
+  now.current = { away, open, back };
+  const [held, setHeld] = useState(false);
+  const [foot, setFoot] = useState(null);
+  const timer = useRef(0);
+  const sprung = useRef(false);
+  const top = useRef(0);
+  const leave = () => { clearTimeout(timer.current); setHeld(false); };
+  // changes the tab, scrolled to `to` once it's tall enough; how far down it was
+  const go = (change, to) => {
+    let el = nav.current?.parentElement;
+    while (el && !/auto|scroll/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    const was = el?.scrollTop ?? 0;
+    // (nibify's drop-down in the tab goes with it, and comes back with it: src/twod/drop.ts)
+    const tell = (detail) => window.dispatchEvent(new CustomEvent("nibify:spring", { detail }));
+    const back = to === null;
+    if (back) to = top.current; else tell("out");
+    change();
+    const until = performance.now() + 1500;
+    const put = () => {
+      if (!el) return;
+      if (el.scrollHeight - el.clientHeight >= to - 1) el.scrollTop = to;
+      else if (performance.now() < until) requestAnimationFrame(put);
+    };
+    // (told once the tab has changed: a playlist can be in both)
+    requestAnimationFrame(() => { if (back) tell("back"); put(); });
+    return was;
+  };
+  useEffect(() => {
+    let after = 0;
+    const read = (e) => {
+      clearTimeout(after);
+      leave();
+      setFoot(null);
+      if (!e.detail) {
+        // (a moment, to see it land)
+        if (sprung.current) after = setTimeout(() => { if (sprung.current) go(now.current.back, null); sprung.current = false; }, 900);
+        return;
+      }
+      if (!now.current.away || !nav.current) return;
+      const r = nav.current.getBoundingClientRect();
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const view = !(at && nav.current.contains(at)) && document.querySelector(".Root__main-view")?.getBoundingClientRect();
+      if (view) setFoot({ left: view.left + view.width / 2, bottom: window.innerHeight - view.bottom + 24 });
+    };
+    window.addEventListener("nibify:adding", read);
+    return () => { clearTimeout(after); clearTimeout(timer.current); window.removeEventListener("nibify:adding", read); };
+  }, []);
+  const hold = away ? {
+    onDragEnter: () => {
+      if (!document.body.classList.contains("nib-adding")) return;
+      clearTimeout(timer.current);
+      setHeld(true);
+      timer.current = setTimeout(() => { leave(); setFoot(null); sprung.current = true; top.current = go(now.current.open, 0); }, NIB_HOLD);
+    },
+    onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); },
+  } : {};
+  const place = foot && away && Spicetify.ReactDOM?.createPortal?.(
+    h("div", { className: "nib-to-lists" + (held ? " is-held" : ""), style: foot, ...hold }, tr("Mes playlists"), h("small", null, tr("Maintiens ici pour les ouvrir"))), document.body);
+  return { nav, held, hold, place, stay: () => { sprung.current = false; } };
+}
+
 function AccueilApp() {
   nibAsked();
   const [main, setMain] = useState(nibTabs.main);
@@ -3670,6 +3747,12 @@ function AccueilApp() {
   useEffect(() => { fetchHome("music-chip").catch(() => {}); }, []);
   const path = usePath();
   const later = useLater();
+  const from = useRef(null);
+  const spring = useNibHold({
+    away: main !== "music" || tab.id !== "playlists",
+    open: () => { from.current = { main, sub }; setMain("music"); setSub({ ...sub, music: "playlists" }); },
+    back: () => { if (from.current) { setMain(from.current.main); setSub(from.current.sub); } },
+  });
 
   const disco = path.match(/^\/accueil\/discographie\/([A-Za-z0-9]+)/);
   // nibify: the page over the 2D view, if any; the view itself is kept behind it (nibKeep)
@@ -3713,11 +3796,13 @@ function AccueilApp() {
     h("header", { className: "acc-header" },
       h("nav", { className: "acc-main-tabs", "aria-label": "Music or podcasts" },
         MAIN_TABS.map((m) =>
-          h("button", { key: m.id, className: "acc-main-tab" + (main === m.id ? " is-on" : ""), onClick: () => setMain(m.id) }, m.label))),
+          h("button", { key: m.id, className: "acc-main-tab" + (main === m.id ? " is-on" : ""), onClick: () => { spring.stay(); setMain(m.id); }, ...(m.id === "music" && main !== "music" ? spring.hold : {}) }, m.label))),
       h(PinnedHeroes, { main })),
-    h("nav", { className: "acc-subnav is-tabs" },
+    spring.place,
+    h("nav", { className: "acc-subnav is-tabs", ref: spring.nav },
       // « Plus tard » n'apparaît que si la liste contient quelque chose (ou si on est dessus).
-      tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : ""), onClick: () => { if (t.id !== tab.id) nibShort(t.id); setSub({ ...sub, [main]: t.id }); } },
+      tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : "") + (main === "music" && t.id === "playlists" && t.id !== tab.id ? " nib-hold" + (spring.held ? " is-held" : "") : ""),
+          ...(main === "music" && t.id === "playlists" ? spring.hold : {}), onClick: () => { spring.stay(); if (t.id !== tab.id) nibShort(t.id); setSub({ ...sub, [main]: t.id }); } },
         t.label, t.id === "later" && later.length > 0 && h("span", { className: "acc-chip-n" }, later.length))),
       h("span", { className: "acc-subnav-end" },
         h("button", { className: "acc-icon-btn", title: tr("Stats"), "aria-label": tr("Stats"), onClick: () => Spicetify.Platform.History.push("/accueil/stats") }, h(ChartIcon)),
