@@ -18,10 +18,10 @@ it('names a guest once and never the artist, and says how much each song is play
   render(AlbumDrop, { spotify, uri, shown: { name: 'Sun', coverUrl: null }, onclose: () => {} } as never);
   await screen.findByText('Together');
   await vi.waitFor(() => expect(screen.getByText('You 2×')).toBeTruthy());
-  expect(document.querySelector('.crew .a')!.textContent).toBe('with Ada, Bo, Cy, Dee, Eve');
+  expect(document.querySelector('.crew .a')!.textContent).toBe('Ada, Bo, Cy, Dee, Eve');
   expect(document.querySelector('.meta')!.textContent!.replace(/\u00a0/g, ' ')).toBe('2021 · 4 songs · 6:40 · 2 plays by you · 92.5M on Spotify');
   const said = [...document.querySelectorAll('.song')].map((r) => [r.querySelector('.a')?.textContent ?? '', r.querySelector('.all')?.textContent, !!r.querySelector('.e'), r.querySelector<HTMLElement>('.known i')!.style.width]);
-  expect(said.map((s) => s.slice(0, 3))).toEqual([['', '84.1M', true], ['with Guest Star', '8.4M', false], ['', '', false], ['with Ada, Bo, Cy, Dee, Eve', '', false]]);
+  expect(said.map((s) => s.slice(0, 3))).toEqual([['', '84.1M', true], ['Guest Star', '8.4M', false], ['', '', false], ['Ada, Bo, Cy, Dee, Eve', '', false]]);
   expect(said.map((s) => Math.round(parseFloat(s[3] as string)))).toEqual([100, 10, 0, 0]);
 });
 

@@ -833,7 +833,7 @@
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
-                    <span class="t" class:crew={guests.length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if guests.length}<small class="a">{guests.length < song.artists.length ? 'with ' : ''}{@render artistLinks(guests)}</small>{/if}</span>
+                    <span class="t" class:crew={guests.length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if guests.length}<small class="a">{@render artistLinks(guests)}</small>{/if}</span>
                     {#if loudest}{#if has('bar')}{@render popularity(song.streams)}{/if}{#if has('streams')}{@render figure(song.streams)}{/if}{/if}
                     {#if counted && has('plays')}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${full(plays.get(song.uri)!)} times`}` : undefined}>{plays.get(song.uri) ? `You ${full(plays.get(song.uri)!)}×` : ''}</span>{/if}
                     <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
