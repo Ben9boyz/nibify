@@ -1439,7 +1439,8 @@
   /* the back of a record pulled out: the whole box, the sleeve and its name down the left, the songs the height of
      it on the right */
   .drop.sleeve {
-    --wall: linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 48%, transparent) 0, color-mix(in srgb, var(--nib-panel) 76%, transparent) 22%, var(--nib-panel) 36%);
+    /* (…and a little more of it under the cover, where the name and the buttons are read) */
+    --wall: linear-gradient(180deg, transparent 38%, color-mix(in srgb, var(--nib-panel) 42%, transparent) 60%), linear-gradient(90deg, color-mix(in srgb, var(--nib-panel) 48%, transparent) 0, color-mix(in srgb, var(--nib-panel) 76%, transparent) 22%, var(--nib-panel) 36%);
     grid-template: 'slv songs' auto 'head songs' minmax(0, 1fr) / minmax(260px, 30%) minmax(0, 1fr);
     column-gap: clamp(48px, 6%, 96px);
     height: 100%;

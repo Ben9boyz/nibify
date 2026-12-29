@@ -57,7 +57,7 @@ const SPOTIFY_LIGHT: CoverTone = { main: '#f6f6f6', accent: SPOTIFY_GREEN, light
 const NIBIFY: CoverTone = { main: '#292420', accent: '#d6a84e', light: 0.15 };
 
 /** nibify's own room as nibify.css has it, where no cover's colours are put on the window */
-const PLAIN = { ground: '#292420', ink: '#f3ece1', muted: '#a89c8d' };
+const PLAIN = { ground: '#292420', ink: '#f3ece1', muted: '#b9ad9e' };
 /** how much the room's colour veils the cover behind it, at least (nibify.css --nib-veil, --nib-page-veil) */
 const VEIL = { full: { room: 0.45, page: 0.6 }, faint: { room: 0.7, page: 0.82 } };
 const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'full'];

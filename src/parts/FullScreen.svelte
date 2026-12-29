@@ -202,7 +202,7 @@
           <h1 title={track?.name}>{track ? track.name : 'The platter is empty.'}</h1>
         </div>
         {#if track}
-          <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span class="on">&nbsp;· {track.album.name}</span></p>
+          <p class="by" title="{track.artists.map((a) => a.name).join(', ')} · {track.album.name}">{track.artists.map((a) => a.name).join(', ')}<span>&nbsp;· {track.album.name}</span></p>
 
           {#if place}
             <div class="segs" class:many={place.count > 40} role="group" aria-label={place.discs > 1 ? `Disc ${place.disc.number}` : 'The whole record'}>
@@ -569,9 +569,6 @@
     line-clamp: 2;
     overflow: hidden;
   }
-  .by .on {
-    opacity: 0.85;
-  }
   /* the record (this disc), one segment per song, filled as it plays; each drops the needle on its song */
   .segs {
     display: flex;
@@ -873,7 +870,7 @@
     font-weight: 700;
   }
   .tracks [aria-current] .no {
-    color: var(--nib-brass);
+    color: color-mix(in srgb, var(--nib-brass) 60%, var(--nib-ink));
   }
   .tracks .name {
     overflow: hidden;

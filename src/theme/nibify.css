@@ -34,7 +34,7 @@
 @property --nib-muted {
   syntax: '<color>';
   inherits: true;
-  initial-value: #a89c8d;
+  initial-value: #b9ad9e;
 }
 @property --nib-brass {
   syntax: '<color>';
@@ -117,7 +117,7 @@
   --nib-amb: #a8521f;
   --nib-room: #0000;
   --nib-ink: #f3ece1;
-  --nib-muted: #a89c8d;
+  --nib-muted: #b9ad9e;
   --nib-brass: #d6a84e;
   --nib-on-brass: #1a1512;
   --nib-danger: #e2876b;

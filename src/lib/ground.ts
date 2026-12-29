@@ -228,7 +228,7 @@ export function groundFor(tone: CoverTone | null): Ground | null {
 }
 
 /** quiet text reads on the room as painted by at least this */
-const QUIET = 4.6
+const QUIET = 5.05
 /** A small square picture (RGBA bytes, `size` wide) blurred about as much as the room's cover is: worked out from the
  *  pixels already read for the colours, as reading the blurred picture back off its canvas took 2 ms of a song change */
 export function softened(data: Uint8ClampedArray, size: number): Uint8ClampedArray {
