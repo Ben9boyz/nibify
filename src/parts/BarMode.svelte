@@ -1,6 +1,6 @@
 <!--
-  In Spotify's bottom bar, beside the lock (BarTools): whether you listen Free or in Intentional, seen at a glance, and
-  one press for the other, nothing need be playing. For now, as the sidebar's choice is: Settings → Player says what Spotify
+  In Spotify's bottom bar, on the lock's top right corner as a notification sits (BarLock): whether you listen Free or in Intentional, seen at a glance, and
+  one press for the other: lit in Intentional, an empty ring in Free, nothing need be playing. For now, as the sidebar's choice is: Settings → Player says what Spotify
   opens in. What the change means shows over it for a moment. Free isn't taken while a lock holds: the lock says so.
 -->
 <script lang="ts">
@@ -9,7 +9,7 @@
 
   const on = $derived(locks.mode === 'intentional');
   const means = $derived(
-    !on ? 'Free: everything just plays.' : settings.lockAsk === 'popup' ? 'Intentional: you’re asked how to listen as you play an album.' : 'Intentional: once an album plays, the lock asks if you want it.',
+    !on ? 'Free: everything just plays.' : settings.lockAsk === 'popup' ? 'Intentional: you’re asked about the lock whenever you start an album.' : 'Intentional: once an album plays, the lock asks if you want it.',
   );
   let told = $state(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -23,55 +23,53 @@
 
 <span class="hold">
   <button type="button" class="nib-bar-mode" class:on role="switch" aria-checked={on} aria-label="Intentional listening" title={on ? 'Intentional is on. Press to listen free' : 'Listening free. Press for Intentional'} onclick={turn}>
-    <!-- (a mark to aim at: its middle fills in as you aim) -->
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.6" /><circle class="mid" cx="12" cy="12" r="4.2" /></svg>
+    <i aria-hidden="true"></i>
   </button>
   {#if told}<span class="said" role="status">{means}</span>{/if}
 </span>
 
 <style>
   .hold {
-    position: relative;
-    display: inline-flex;
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    z-index: 2;
   }
-  /* (round and muted until hovered, as the theme makes Spotify's own buttons here: nibify.css) */
+  /* (more to press than is seen) */
   button {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 20px;
+    height: 20px;
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: none;
-    color: var(--nib-muted);
     cursor: pointer;
-  }
-  button:hover {
-    color: var(--nib-ink);
-    background: var(--nib-glass);
   }
   button:focus-visible {
     outline: 2px solid var(--nib-brass);
-    outline-offset: 2px;
+    outline-offset: 0;
   }
-  svg {
-    stroke: currentColor;
-    stroke-width: 2;
+  i {
+    box-sizing: border-box;
+    width: 9px;
+    height: 9px;
+    border: 1.75px solid var(--nib-muted);
+    border-radius: 50%;
+    transition:
+      scale 0.28s cubic-bezier(0.3, 1.6, 0.5, 1),
+      background-color 0.16s,
+      border-color 0.16s;
   }
-  .mid {
-    fill: currentColor;
-    stroke: none;
-    scale: 0.32;
-    transform-origin: center;
-    transition: scale 0.28s cubic-bezier(0.3, 1.6, 0.5, 1);
+  button:hover i {
+    border-color: var(--nib-ink);
+    scale: 1.3;
   }
-  /* (on the icon itself: the theme colours the bar's buttons) */
-  .on svg {
-    color: var(--nib-brass);
-  }
-  .on .mid {
-    scale: 1;
+  .on i,
+  .on:hover i {
+    border-color: var(--nib-brass);
+    background: var(--nib-brass);
   }
   .said {
     position: absolute;
@@ -93,7 +91,7 @@
     transform: translateX(-50%);
   }
   @media (prefers-reduced-motion: reduce) {
-    .mid {
+    i {
       transition: none;
     }
   }

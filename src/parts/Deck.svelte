@@ -1,13 +1,19 @@
 <!--
   nibify-old's deck: the sleeve leaning on the turntable, the record on the platter and the arm crossing it as its
-  side plays, the whole rig tilting as `tilt` says. Pressing the sleeve brings it in front of the turntable; the record
-  stays on the platter, so the sleeve is drawn empty (Settings → Record keeps the choice). The full-screen player's deck, and the
+  side plays, the whole rig tilting as `tilt` says. The sleeve lies over the record, or beside it, as Settings →
+  Record says; pressing it moves it to the other, for that record: the next one starts as set. The record stays on the
+  platter, so the sleeve is drawn empty. The full-screen player's deck, and the
   one at the top of Spotify's Now Playing panel in modified Spotify.
 -->
+<script lang="ts" module>
+  /** the album whose sleeve was moved by hand (in the panel and full screen alike) */
+  const moved = $state({ album: '' });
+</script>
+
 <script lang="ts">
   import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
-  import { setSleeveFront, settings } from '../lib/settings.svelte';
+  import { settings } from '../lib/settings.svelte';
   import type { Track } from '../spotify/adapter';
   import Sleeve from './Sleeve.svelte';
   import Turntable from './Turntable.svelte';
@@ -33,13 +39,19 @@
   } = $props();
 
   const artist = $derived(track?.artists[0] ?? null);
+  const album = $derived(track?.album.uri || track?.album.name || '');
+  const front = $derived(settings.sleeveOver !== (!!album && moved.album === album));
+  $effect(() => {
+    // (another record on: this one starts as set too, when it's played again)
+    if (album && moved.album && moved.album !== album) moved.album = '';
+  });
   const label = $derived(`${artist?.name ?? ''} ★ ${track?.album.name ?? ''} ★`);
 </script>
 
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
     {#if track}
-      <button class="slv" data-size={size} class:front={settings.sleeveFront} type="button" onclick={() => setSleeveFront(!settings.sleeveFront)} aria-pressed={settings.sleeveFront} aria-label={settings.sleeveFront ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
+      <button class="slv" data-size={size} class:front type="button" onclick={() => (moved.album = moved.album === album ? '' : album)} aria-pressed={front} aria-label={front ? 'Put the sleeve back beside the turntable' : 'Bring the sleeve in front of the turntable'}>
         <Sleeve image={track.coverUrl} title={track.album.name} {size} />
       </button>
       <div class="tt">

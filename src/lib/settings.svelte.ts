@@ -110,8 +110,8 @@ export interface Settings {
   libraryDynamic: boolean;
   /** the deck's tilt mode: follow the mouse, or stay static */
   tiltMode: TiltMode;
-  /** the sleeve sits in front of the turntable by default */
-  sleeveFront: boolean;
+  /** the sleeve sits over the record on the turntable (a press on it moves it for that record alone: Deck.svelte) */
+  sleeveOver: boolean;
   /** modified Spotify: a song's Canvas video plays at the top of Spotify's Now Playing panel in place of the
    *  turntable; off, the turntable is always there (#19, the owner's ask) */
   canvasVideo: boolean;
@@ -191,7 +191,7 @@ export function loadSettings(): Settings {
     autoCollapse: saved.autoCollapse === true,
     libraryDynamic: saved.libraryDynamic === true,
     tiltMode: saved.tiltMode === 'static' ? 'static' : 'mouse',
-    sleeveFront: saved.sleeveFront !== false,
+    sleeveOver: saved.sleeveOver !== false,
     canvasVideo: saved.canvasVideo !== false,
     panelTurntable: saved.panelTurntable !== false,
   };
@@ -357,8 +357,8 @@ export function setTiltMode(tiltMode: TiltMode): void {
   settings.tiltMode = tiltMode;
   save();
 }
-export function setSleeveFront(sleeveFront: boolean): void {
-  settings.sleeveFront = sleeveFront;
+export function setSleeveOver(sleeveOver: boolean): void {
+  settings.sleeveOver = sleeveOver;
   save();
 }
 export function setSingles45(singles45: boolean): void {

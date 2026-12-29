@@ -209,7 +209,7 @@ describe("the bottom bar's turntable and lock", () => {
     await fireEvent.click(mode());
     expect(locks.mode).toBe('intentional');
     expect(mode().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText(/you’re asked how to listen/)).toBeTruthy();
+    expect(screen.getByText(/asked about the lock/)).toBeTruthy();
     // (the record playing already isn't asked about)
     await new Promise((r) => setTimeout(r, 40));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -267,9 +267,10 @@ describe("the bottom bar's turntable and lock", () => {
     expect(document.querySelector('#nibify-full')).toBeTruthy();
   });
 
-  it('the lock sits after the turntable and the way you listen', () => {
+  it('the lock sits after the turntable, the way you listen on its corner', () => {
     begin('original');
-    expect([...tools()!.querySelectorAll('button')].slice(0, 3).map((b) => b.getAttribute('aria-label'))).toEqual(['Full-screen turntable', 'Intentional listening', 'Lock this record']);
+    expect([...tools()!.querySelectorAll('button')].slice(0, 3).map((b) => b.getAttribute('aria-label'))).toEqual(['Full-screen turntable', 'Lock this record', 'Intentional listening']);
+    expect(tools()!.querySelector('.nib-bar-mode')!.closest('.lock')).toBeTruthy();
   });
 
   // (the lock dialog: the pop-up's lock half)

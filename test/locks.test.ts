@@ -135,7 +135,7 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     expect(JSON.parse(localStorage.getItem('nibify:start-choice')!)).toMatchObject({ order: 'shuffle', lock: 'album' });
   });
 
-  it('a song pressed (not the whole album) just plays, unasked, and is not asked about after', async () => {
+  it('a song pressed, in the middle of an album, plays at once, and the lock is asked about over it; once for that album', async () => {
     playing();
     off = startSheet();
     setMode('intentional');
@@ -143,8 +143,27 @@ describe('the start question as a pop-up (Lock is asked: as you press play, the 
     locks.sheet = null;
     expect(spotify.playFromSpotify(moon, 'spotify:album:moon', 1)).toBe(true);
     expect(song()).toBe('Moon two');
+    expect(await screen.findByRole('dialog', { name: 'Lock Fake Album' })).toBeTruthy();
+    expect(song()).toBe('Moon two');
+    await fireEvent.keyDown(window, { key: 'Escape' });
+    expect(spotify.playFromSpotify(moon, 'spotify:album:moon', 0)).toBe(true);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('an album found standing still is asked about once it plays; never in Free', async () => {
+    playing();
+    off = startSheet();
+    setMode('free');
+    spotify.playFromSpotify(moon, 'spotify:album:moon', 1);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    spotify.togglePlay();
+    setMode('intentional');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    spotify.togglePlay();
+    expect(await screen.findByRole('dialog', { name: 'Lock Fake Album' }, { timeout: 2500 })).toBeTruthy();
   });
 
   it('Not now (or Esc) plays nothing; No lock plays it free', async () => {
@@ -528,6 +547,8 @@ describe('a playlist, when Settings → Player says playlists can be locked', ()
     playing();
     setMode('intentional');
     setLockAsk('popup');
+    await new Promise((r) => setTimeout(r, 30));
+    locks.sheet = null; // (the album already playing, asked about)
     vi.spyOn(spotify, 'album').mockRejectedValue(new Error('offline'));
     const plays = vi.spyOn(spotify, 'playAlbum').mockResolvedValue();
     expect(spotify.playFromSpotify(moon, 'spotify:album:moon')).toBe(false);

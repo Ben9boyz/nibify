@@ -3,12 +3,13 @@
   nothing is locked: pressed, it opens the lock dialog (the pop-up's lock half, StartSheet) for the record playing. A
   closed one while a lock holds: pressed, it says what the lock is doing. With the lock asked after it starts, it glows,
   asking. In Free too: a lock chosen there switches to Intentional, where locks hold. What the lock says (a refused
-  skip) shows over it for a moment.
+  skip) shows over it for a moment. On its corner: Free or Intentional (BarMode).
 -->
 <script lang="ts">
   import { heldText, isOn, lockLeft, lockStatus } from '../lib/lock';
   import { askToLock, locks } from '../lib/lock.svelte';
   import { settings } from '../lib/settings.svelte';
+  import BarMode from './BarMode.svelte';
 
   const locked = $derived(isOn(locks.lock, locks.now));
   const asking = $derived(!locked && !!locks.ask);
@@ -58,6 +59,7 @@
     <!-- (one padlock, whose shackle drops shut) -->
     <svg class="pad" viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true"><path class="shackle" d="M8 11.5V8a4 4 0 0 1 8 0v3.5" /><rect x="5" y="10.5" width="14" height="10" rx="2.4" /></svg>
   </button>
+  <BarMode />
   {#if said}
     <span class="said" class:on={locked} role="status">{said}</span>
   {/if}

@@ -1561,6 +1561,13 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-
   background: none !important;
   transition: background 120ms, color 120ms;
 }
+/* (Free or Intentional, on the lock's corner: small, and no ground of its own) */
+body.nibify.nib-bar .Root__now-playing-bar .nib-bar-tools.nib-bar-tools .lock button.nib-bar-mode:not(#x) {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 0 !important;
+  background: none !important;
+}
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']):hover {
   color: var(--nib-ink) !important;
   background: var(--nib-glass) !important;

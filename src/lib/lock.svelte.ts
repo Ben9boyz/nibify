@@ -76,6 +76,8 @@ function lastChoice(): { choice: StartChoice; remembered: boolean } {
 }
 /** the album last asked about (asked once per album started; switching to Intentional asks again) */
 let asked: string | null = null;
+/** the record being left for one started from the pop-up: Spotify says it's playing for a moment more, and it isn't asked about */
+let leaving: string | null = null;
 
 let spotify: SpotifyAdapter | null = null;
 /** the locked record's songs, in order (asked of Spotify once per lock) */
@@ -103,12 +105,9 @@ function allow(play: PlayRequest): boolean {
   const lock = locks.lock;
   if (!s || own || locks.mode !== 'intentional') return true;
   // no lock on, and the pop-up asked for: a whole album (its play button, no song pressed) asks first, and plays once
-  // answered; a song pressed just plays, unasked
+  // answered; a song pressed plays at once, and is asked about as it does (`check`)
   if (!isLocked() && settings.lockAsk === 'popup' && lockable(play.contextUri)) {
-    if (play.songUri) {
-      asked = play.contextUri;
-      return true;
-    }
+    if (play.songUri) return true;
     void openSheet('start', play.contextUri, null);
     return false;
   }
@@ -314,6 +313,8 @@ export async function goSheet(): Promise<void> {
   if (sh.mode === 'start') {
     // (first, then played, or it starts in the order it was in)
     await s.setShuffle(order === 'shuffle').catch(() => {});
+    const from = lockableNow(s.nowPlaying());
+    leaving = from === sh.uri ? null : from;
     asked = sh.uri;
     await tryTo('play that', playRecord(s, sh.uri, sh.songUri ?? undefined));
   }
@@ -385,20 +386,15 @@ function check(): void {
     // (wherever it sounds: this computer may be steering another one)
     const uri = lockableNow(now);
     if (locks.ask && locks.ask.uri !== uri) locks.ask = null;
-    if (t && uri && uri !== asked) {
+    if (uri && uri === leaving) return;
+    leaving = null;
+    // (found standing still, as Spotify opens: asked about once it plays)
+    if (t && uri && uri !== asked && !(settings.lockAsk === 'popup' && now.paused)) {
       asked = uri;
       const source = sourceOf(uri);
-      // (the pop-up missed it, or it was asked in the sidebar: the lock half alone, the record playing on; only for
-      // the whole record, which starts at its first song (a shuffled playlist at any): a song pressed isn't asked about)
+      // (already playing, from whichever of its songs: the lock half alone, the record playing on)
       if (settings.lockAsk === 'popup') {
-        void recordOf(s, uri).then(
-          (a) => {
-            const first = [...a.songs].sort((x, y) => x.disc - y.disc || x.n - y.n)[0];
-            const whole = first?.uri === t.uri || (source === 'playlist' && s.nowPlaying().shuffle);
-            if (whole && !locks.lock && locks.mode === 'intentional') void openSheet('lock', uri, t.uri);
-          },
-          () => {},
-        );
+        void openSheet('lock', uri, t.uri);
       } else if (source === 'album') locks.ask = { uri, name: t.album.name, source };
       else
         void s.playlist(uri).then(

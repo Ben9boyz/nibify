@@ -2,7 +2,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { lineAt } from '../src/lib/lyrics';
-import { loadSettings, setArm, setDeck, setSleeveFront, settings } from '../src/lib/settings.svelte';
+import { loadSettings, setArm, setDeck, setSleeveOver, settings } from '../src/lib/settings.svelte';
 import type { Lyrics } from '../src/spotify/adapter';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -254,8 +254,8 @@ describe('the record and the player, changed in full screen', () => {
   });
 
   it('pressing the sleeve brings it in front of the turntable; pressed again, it goes back; there is one record, on the platter', async () => {
-    const was = settings.sleeveFront;
-    setSleeveFront(false);
+    const was = settings.sleeveOver;
+    setSleeveOver(false);
     const s = setup();
     stop = s.stop;
     openFullScreen();
@@ -269,7 +269,7 @@ describe('the record and the player, changed in full screen', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Put the sleeve back beside the turntable' }));
     expect(sleeve.classList.contains('front')).toBe(false);
     expect(document.querySelector('.full .plat')).toBeTruthy();
-    setSleeveFront(was);
+    setSleeveOver(was);
   });
 });
 
