@@ -799,9 +799,9 @@
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
-                    <span class="t">{@render link(song.uri, song.name)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
+                    <span class="t" class:crew={featured(song).length > 2}>{@render link(song.uri, song.name)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
                     {#if loudest}
-                      <span class="known" aria-hidden="true"><i style:width="{song.streams ? Math.max(3, (song.streams / loudest) * 100) : 0}%"></i></span>
+                      <span class="known" aria-hidden="true" title={!song.streams ? undefined : song.streams === loudest ? 'The most played song on this album' : `Played ${Math.max(1, Math.round((song.streams / loudest) * 100))}% as much as this album’s most played song`}><i style:width="{song.streams ? Math.max(3, (song.streams / loudest) * 100) : 0}%"></i></span>
                       <span class="all" title={song.streams ? `Played ${song.streams.toLocaleString('en')} times on Spotify` : undefined}>{song.streams ? compact(song.streams) : ''}</span>
                     {/if}
                     {#if counted}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${plays.get(song.uri)!.toLocaleString('en')} times`}` : undefined}>{plays.get(song.uri) ? `You ${plays.get(song.uri)!.toLocaleString('en')}×` : ''}</span>{/if}
@@ -1373,10 +1373,12 @@
     font-variant-numeric: tabular-nums;
   }
   .known {
-    height: 4px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--nib-ink) 9%, transparent);
-    overflow: hidden;
+    /* (a thin line, with some height to point at) */
+    height: 20px;
+    padding: 8px 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--nib-ink) 9%, transparent) content-box;
+    clip-path: inset(8px 0 round 2px);
   }
   .known i {
     display: block;
@@ -1440,6 +1442,17 @@
     color: var(--nib-muted);
     font-size: 12px;
     font-weight: 400;
+  }
+  /* (many of them: on a line of their own under the name, or two, so every one is there) */
+  .t.crew {
+    padding: 3px 0;
+    white-space: normal;
+    text-wrap: pretty;
+  }
+  .crew .a {
+    display: block;
+    margin: 1px 0 0;
+    line-height: 1.4;
   }
   .d {
     color: var(--nib-muted);
