@@ -21,7 +21,7 @@
   import { tiltFor, type Tilt } from '../lib/palette';
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
-  import { FULL_CANVAS, FULL_CANVAS_HINTS, setFullCanvas, settings, type FullCanvas as CanvasPlace } from '../lib/settings.svelte';
+  import { settings } from '../lib/settings.svelte';
   import { chipText, isOn } from '../lib/lock';
   import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Repeat, SpotifyAdapter } from '../spotify/adapter';
@@ -31,7 +31,6 @@
   import Deck from './Deck.svelte';
   import FullCanvas from './FullCanvas.svelte';
   import Words from './Words.svelte';
-  import Chips from './Chips.svelte';
   import RecordLook from './RecordLook.svelte';
   import HeldSleeve from './HeldSleeve.svelte';
   import RecordPicker from './RecordPicker.svelte';
@@ -184,7 +183,7 @@
   $effect(() => {
     if (!track) holding = false;
   });
-  /** the song's Canvas plays behind it all: the song's name and its buttons make room for it, down at the foot */
+  /** the song's Canvas plays behind it all: nothing moves for it, a shade comes up behind the song's name */
   let film = $state(false);
   /** Tab was used: the focus is where you put it, so Space presses that button, as anywhere */
   let tabbing = false;
@@ -261,7 +260,6 @@
   {#if settings.fullCanvas === 'room'}<FullCanvas {track} paused={now.paused} on="room" bind:shows={film} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
-      <Chips label="Canvas" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: CanvasPlace) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
       <RecordLook cover={track?.coverUrl ?? null} />
     </div>
   {/if}
@@ -565,16 +563,6 @@
     /* (nothing on: in the middle) */
     .idle .above {
       justify-content: center;
-    }
-  }
-  /* A Canvas behind it all: the song and its buttons go down to the foot, the picture free above them. The record stays
-     where it is. */
-  @container (min-width: 1180.02px) {
-    .below {
-      transition: flex-grow 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
-    }
-    .film .below {
-      flex-grow: 0.0001;
     }
   }
   /* (the room's shade behind the song, as soft: its name may lie over a bright picture) */

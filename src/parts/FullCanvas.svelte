@@ -1,6 +1,6 @@
 <!--
-  The song's Canvas in full screen (lib/canvasMirror), as Settings → Player → Full screen says: behind the record and the
-  buttons (these move down to leave it freer: FullScreen), melting into the room on every side; or on the cover itself. It
+  The song's Canvas in full screen (lib/canvasMirror), as Settings → Turntable → Canvas videos says: behind the record and
+  the buttons, melting into the room on every side; or on the cover itself. It
   fades in once it's there and out as the song goes; a song without one leaves everything as it was.
 -->
 <script lang="ts">

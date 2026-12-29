@@ -80,9 +80,9 @@ export const FULL_CANVAS = [
   ['off', 'Off'],
 ] as const;
 export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
-  room: 'A song’s video plays softly behind the turntable, when it has one.',
-  cover: 'The album’s cover comes alive, when the song has a video.',
-  off: 'The record alone.',
+  room: 'In full screen, a song’s video plays softly behind the turntable.',
+  cover: 'In full screen, a song’s video plays on the album’s cover.',
+  off: 'In full screen, the record alone.',
 };
 
 export interface Settings {

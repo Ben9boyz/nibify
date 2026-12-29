@@ -3,7 +3,7 @@
   asked and what it does. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { FULL_CANVAS, FULL_CANVAS_HINTS, setCanvasVideo, setFullCanvas, setPanelTurntable, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type FullCanvas, type ListenMode, type PlayerPlace } from '../lib/settings.svelte';
+  import { setCanvasVideo, setPanelTurntable, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type PlayerPlace } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
@@ -43,11 +43,6 @@
     <Switch label="Turntable" hint="Off: just the cover, its record turning beside it." on={settings.panelTurntable} onflip={setPanelTurntable} />
   </section>
 {/if}
-
-<section>
-  <h4>Full screen</h4>
-  <Chips label="Canvas videos" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: FullCanvas) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
-</section>
 
 <section>
   <h4>How you listen</h4>
