@@ -1537,6 +1537,29 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpaus
     0 8px 22px -6px rgba(0, 0, 0, 0.8),
     0 0 26px -6px color-mix(in srgb, var(--nib-amb) 60%, transparent);
 }
+/* round it the dots of a platter's edge, that a strobe holds still; pointed at, it's given a push, and lit */
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] {
+  position: relative;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']::before {
+  /* fixed colour: the mask's (it cuts a ring) */
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--nib-ink) 0 4deg, transparent 5deg 14deg, var(--nib-ink) 15deg);
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.6px), black calc(100% - 2px) calc(100% - 0.6px), transparent);
+  opacity: 0.3;
+  pointer-events: none;
+  transition:
+    rotate 0.9s cubic-bezier(0.15, 0.7, 0.2, 1),
+    opacity 200ms;
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause']:hover::before {
+  background: repeating-conic-gradient(var(--nib-brass) 0 4deg, transparent 5deg 14deg, var(--nib-brass) 15deg);
+  rotate: 90deg;
+  opacity: 0.95;
+}
 body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] svg {
   fill: var(--nib-on-knob) !important;
 }
@@ -1582,26 +1605,124 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-pressed='true'], [data-active='true'])::after {
   background-color: var(--nib-brass) !important;
 }
-/* the progress and the volume: a thin line in the room's ink, brass as far as it's got, a knob under the hand */
+/* the song's line and the volume's: a groove cut in the bar, lit as far as it's got, with a light at the needle. Under the
+   hand it opens, and the light becomes what's held: a small record on the song's, a fader's cap on the volume's (as the
+   turntable's pitch slider). Both are drawn on the lit part, at its very end, so they're where it is whatever Spotify does
+   with a knob of its own, which is kept out of sight; and Spotify's boxes in the line that aren't the groove (its knob, its
+   time) get no ground: each was a square there */
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg {
+  top: 3px !important;
+  height: 6px !important;
+  background: none !important;
+}
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg > div {
-  background: color-mix(in srgb, var(--nib-ink) 12%, transparent) !important;
-  border-radius: 2px;
+  background: none !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg > .x-progressBar-progressBarTrack {
+  height: 100% !important;
+  overflow: visible !important;
+  /* (the lit part comes in from the left, cut there to the groove's round end; what stands at its own end is free above,
+     below and to the right) */
+  clip-path: polygon(0 2.2px, 0.7px 0.8px, 2.2px 0, 2.2px -16px, calc(100% + 16px) -16px, calc(100% + 16px) calc(100% + 16px), 2.2px calc(100% + 16px), 2.2px 100%, 0.7px calc(100% - 0.8px), 0 calc(100% - 2.2px));
+  border-radius: 3px;
+  background:
+    linear-gradient(transparent 50%, color-mix(in srgb, var(--nib-ink) 9%, transparent) 50% 67%, transparent 67%),
+    color-mix(in srgb, var(--nib-ink) 13%, transparent) !important;
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent);
+  transition: background-color 180ms;
+}
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-sliderArea {
+  height: 100% !important;
+  overflow: visible !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar :is(.x-progressBar-fillColor, .x-progressBar-progressFillColor) {
+  height: 100% !important;
+  border-radius: 0 3px 3px 0;
 }
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor {
-  background: var(--nib-brass) !important;
+  /* fixed colour: the light along its top and at its end */
+  position: relative;
+  background:
+    linear-gradient(color-mix(in srgb, white 26%, transparent), transparent 45%),
+    linear-gradient(90deg, transparent calc(100% - 90px), color-mix(in srgb, white 30%, transparent)),
+    color-mix(in srgb, var(--nib-brass) 88%, transparent) !important;
+}
+:root[data-ground='light'] body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor {
+  /* fixed colour: the light along its top; in a light room its end is the strongest instead */
+  background:
+    linear-gradient(color-mix(in srgb, white 22%, transparent), transparent 45%),
+    linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 72%, transparent) calc(100% - 160px), var(--nib-brass)) !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressFillColor {
-  background: color-mix(in srgb, var(--nib-brass) 45%, transparent) !important;
+  background: color-mix(in srgb, var(--nib-ink) 18%, transparent) !important;
 }
-body.nibify.nib-bar .Root__now-playing-bar .progress-bar__slider {
-  width: 12px !important;
-  height: 12px !important;
-  background: var(--nib-brass) !important;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--nib-shadow) 60%, transparent) !important;
+/* its light on the bar round it */
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor::before {
+  content: '';
+  position: absolute;
+  right: -20px;
+  top: 50%;
+  width: 40px;
+  height: 26px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--nib-brass) 46%, transparent), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+  transition: opacity 180ms;
 }
-/* (the volume's knob in the ink, as the sidebar's) */
-body.nibify.nib-bar .Root__now-playing-bar .volume-bar .progress-bar__slider {
-  background: var(--nib-ink) !important;
+/* the needle's light; pointed at, the record: its label, its grooves, a glint across it */
+body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor::after {
+  /* fixed colour: a record is black, in any room */
+  content: '';
+  position: absolute;
+  right: -10px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #0d0b0a 0 1.2px, transparent 1.6px),
+    radial-gradient(circle, var(--nib-brass) 0 3.6px, transparent 4.1px),
+    conic-gradient(from 20deg, transparent, rgb(255 255 255 / 0.34) 9%, transparent 20% 50%, rgb(255 255 255 / 0.26) 59%, transparent 70%),
+    repeating-radial-gradient(circle, #191614 0 0.9px, #2c2724 1.2px 1.6px);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.14),
+    0 3px 9px -1px rgb(0 0 0 / 0.65);
+  opacity: 0;
+  rotate: -200deg;
+  scale: 0.3;
+  pointer-events: none;
+  transition:
+    scale 260ms cubic-bezier(0.3, 1.5, 0.5, 1),
+    rotate 420ms cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 120ms;
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor::after {
+  opacity: 1;
+  rotate: 0deg;
+  scale: 1;
+}
+body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor::before {
+  opacity: 1;
+}
+/* the volume's: a fader's cap, ribbed, a line across its middle */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-fillColor::after {
+  /* fixed colour: the cap, as the turntable's own */
+  right: -5px;
+  width: 10px;
+  height: 20px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, transparent calc(50% - 0.75px), #f3ece1 calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)),
+    linear-gradient(90deg, #5b534c, #37312d 30% 70%, #211d1a);
+  rotate: 0deg;
+}
+/* Spotify's own knob: ours stands there; and its own time over the song's line: ours is there (src/lib/seekTime.ts) */
+body.nibify.nib-bar .Root__now-playing-bar .progress-bar__slider,
+body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg > div:not(.x-progressBar-progressBarTrack) {
+  opacity: 0 !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-'] {
   color: var(--nib-muted) !important;
@@ -1647,16 +1768,8 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid^='playback-']:is([data-t
 body.nibify.nib-bar .Root__now-playing-bar .playback-bar:hover :is([data-testid='playback-position'], [data-testid='playback-duration']) {
   color: var(--nib-ink) !important;
 }
-body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg {
-  border-radius: 4px;
-  transition: transform 140ms ease-out;
-}
-body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within) .x-progressBar-progressBarBg {
-  transform: scaleY(1.5);
-}
-/* (the knob is in the line: not stretched with it) */
-body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within) .progress-bar__slider {
-  scale: 1 0.6667;
+body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-progressBarTrack {
+  background-color: color-mix(in srgb, var(--nib-ink) 20%, transparent) !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls {
   gap: 4px;
@@ -1703,10 +1816,10 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container']:h
 .nib-seek-time {
   position: fixed;
   z-index: 1001;
-  translate: -50% calc(-100% - 6px);
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: var(--nib-panel);
+  translate: -50% calc(-100% - 11px);
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--nib-raised);
   color: var(--nib-ink);
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
@@ -1714,6 +1827,17 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container']:h
   font: 700 12px/1.3 'Manrope', sans-serif;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+.nib-seek-time::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 0.5px);
+  left: 50%;
+  width: 10px;
+  height: 5px;
+  margin-left: -5px;
+  background: inherit;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 
 /* (room beside the art for the record peeking out) */
@@ -2441,6 +2565,12 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
 }
 @media (prefers-reduced-motion: reduce) {
   body.nibify .main-nowPlayingView-container > * {
+    transition: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.nibify.nib-bar .Root__now-playing-bar :is(.x-progressBar-fillColor, [data-testid='control-button-playpause'])::before,
+  body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor::after {
     transition: none;
   }
 }
