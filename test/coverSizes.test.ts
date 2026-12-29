@@ -56,3 +56,9 @@ describe('smaller covers', () => {
     }
   });
 });
+
+it('no picture in the 2D view is loaded whole for a small place: they all go through nibCover', () => {
+  const own = [...accueil.matchAll(/h\("img", \{([^}]*)/g)].map((m) => m[1]!.trim());
+  expect(own.length).toBeGreaterThan(7);
+  expect(own.filter((p) => !p.startsWith('...nibCover('))).toEqual([]);
+});

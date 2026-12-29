@@ -2251,7 +2251,7 @@ function RefineProposal({ p, onCreated, onUndone, onIgnore }) {
       h("button", { className: "acc-sort", onClick: onIgnore }, tr("Ignorer"))),
     h("div", { className: "acc-refine-list", ref: list },
       (big && !all ? p.members.slice(0, 24) : p.members).map((m) => h("button", { key: m.uri, className: "acc-refine-pl" + (off.has(m.uri) ? " is-off" : ""), title: off.has(m.uri) ? tr("Remettre dans la proposition") : tr("Retirer de la proposition"), onClick: () => toggle(m.uri) },
-        m.img ? h("img", { src: m.img, alt: "" }) : h("span", { className: "acc-refine-noimg" }),
+        m.img ? h("img", { ...nibCover(m.img), alt: "" }) : h("span", { className: "acc-refine-noimg" }),
         h("span", null, m.name))),
       big && h("button", { className: "acc-link acc-refine-all", "aria-expanded": all, onClick: () => { setAll(!all); if (all) setTimeout(() => list.current?.parentElement.scrollIntoView({ block: "nearest" })); } }, all ? tr("Réduire") : tr("Tout afficher ({n})", { n: p.members.length }))));
 }
@@ -2314,7 +2314,7 @@ function TidyPanel({ onClose }) {
   const pct = (x) => `${Math.round(x.share * 100)} %`;
 
   const row = (x, reason, action) => h("div", { key: x.uri, className: "acc-tidy-row" },
-    h("div", { className: "acc-tidy-img", onClick: () => openUri(x.uri) }, x.img && h("img", { src: x.img, alt: "" })),
+    h("div", { className: "acc-tidy-img", onClick: () => openUri(x.uri) }, x.img && h("img", { ...nibCover(x.img), alt: "" })),
     h("div", { className: "acc-tidy-text" },
       h("a", { className: "acc-tidy-name", onClick: () => openUri(x.uri) }, x.name),
       h("div", { className: "acc-sub" }, reason)),
@@ -2755,7 +2755,7 @@ function Discography({ id }) {
     const chip = (t, label, n) => n > 0 && h("button", { key: t, className: "acc-schip" + (type === t ? " is-on" : ""), onClick: () => setType(t) }, label, h("span", { className: "acc-chip-n" }, n));
     return h("section", { className: "acc-section" },
       h("div", { className: "acc-disco-head" },
-        d.avatar && h("img", { className: "acc-disco-avatar", src: d.avatar, alt: "" }),
+        d.avatar && h("img", { ...nibCover(d.avatar), className: "acc-disco-avatar", alt: "" }),
         h("div", null,
           h("div", { className: "acc-disco-kicker" }, tr("Discographie complète")),
           h("h1", { className: "acc-disco-name" }, d.name || tr("Artiste")),
@@ -2904,7 +2904,7 @@ function PinHero({ item, reorder, drag, swap }) {
   const { handlers, cls: dragCls } = pinDrag(item.uri, reorder, drag, droppable ? drop : null);
   const cls = "acc-liked" + (over || swap ? " is-drop" : "") + dragCls;
   return withMenu(item.uri, h("div", { className: cls, "data-pin": item.uri, onClick: open, title: tr("{name} — glisser pour réorganiser", { name: item.name }), ...handlers },
-    h("div", { className: "acc-liked-art" + (isSeason ? " is-season" : "") }, img ? h("img", { src: img, alt: "" }) : null),
+    h("div", { className: "acc-liked-art" + (isSeason ? " is-season" : "") }, img ? h("img", { ...nibCover(img), alt: "" }) : null),
     h("div", { className: "acc-liked-text" },
       h("div", { className: "acc-liked-title" }, title),
       h("div", { className: "acc-sub" }, swap ? tr("Lâcher pour remplacer") : over ? tr("Lâcher pour ajouter") : sub)),
@@ -3353,7 +3353,7 @@ function StatRow({ i, kind, e, count }) {
   const row = h("div", { className: "acc-srow" + (playable(uri) ? " is-link" : ""), "data-drags": playable(uri) ? uri : undefined, onClick: open },
     h("span", { className: "acc-srow-rank" + (i < 3 ? " is-top" : "") }, i + 1),
     h("div", { className: "acc-srow-img" + (kind === "artist" ? " is-round" : "") },
-      img && h("img", { src: img, alt: "", loading: "lazy", draggable: false }),
+      img && h("img", { ...nibCover(img), alt: "", draggable: false }),
       playable(uri) && kind !== "artist" && h("button", { className: "acc-srow-play", "aria-label": tr("Lire ") + title, onClick: (ev) => { ev.stopPropagation(); play(uri); } }, h(PlayIcon))),
     h("div", { className: "acc-srow-text" },
       h("div", { className: "acc-srow-title" }, title || "—"),
@@ -3542,7 +3542,7 @@ function SpotifyTopRow({ i, item, round }) {
   return withMenu(item.uri, h("div", { className: "acc-srow is-link", "data-drags": item.uri, onClick: () => openUri(item.uri) },
     h("span", { className: "acc-srow-rank" + (i < 3 ? " is-top" : "") }, i + 1),
     h("div", { className: "acc-srow-img" + (round ? " is-round" : "") },
-      item.img && h("img", { src: item.img, alt: "", loading: "lazy", draggable: false }),
+      item.img && h("img", { ...nibCover(item.img), alt: "", draggable: false }),
       !round && h("button", { className: "acc-srow-play", "aria-label": tr("Lire ") + item.name, onClick: (ev) => { ev.stopPropagation(); play(item.uri); } }, h(PlayIcon))),
     h("div", { className: "acc-srow-text" },
       h("div", { className: "acc-srow-title" }, item.name),
