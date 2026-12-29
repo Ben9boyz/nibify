@@ -16,7 +16,7 @@
   import { coverSizes, tinyCover } from '../lib/imageUrl';
   import Cover from './Cover.svelte';
   import { onceDrawn, typedIn } from '../lib/focus';
-  import { heardKey, onTop } from '../lib/onTop';
+  import { heardKey, onTop, shows } from '../lib/onTop';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
@@ -415,7 +415,7 @@
     // (what was changed there shows here as its window goes)
     if (!(await editDetails(spotify, uri, box))) return say('Spotify didn’t open its Edit details. Try the playlist’s own page.');
     const stop = every(() => {
-      if (document.querySelector('[role="dialog"][aria-modal="true"], .GenericModal')) return;
+      if (shows('[role="dialog"][aria-modal="true"], .GenericModal')) return;
       stop();
       for (const ms of [300, 2500]) setTimeout(() => window.dispatchEvent(new CustomEvent('nibify:edited', { detail: uri })), ms);
     }, 500);

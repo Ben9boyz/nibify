@@ -1,5 +1,6 @@
 // What lies over everything else and has the keys to itself: Esc closes it and nothing under it, and Ctrl+F stays out.
-// Only what can be seen counts: a window Spotify leaves in the page, hidden, kept both keys from an open album.
+// Only what can be seen counts: a window Spotify leaves in the page, hidden, kept both keys from an open album (its "Welcome to Studio", in the owner's
+// Report).
 const OVER =
   '[aria-modal="true"], .GenericModal, [role="menu"], #nibify-settings-panel, #nibify-full:not(.nib-leaving), [role="dialog"][aria-label="Takanaka"]';
 
@@ -10,7 +11,9 @@ const seen = (el: Element): boolean =>
   el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false &&
   (!drawn() || [el, ...el.querySelectorAll('*')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; }));
 
-export const onTop = (): Element | null => [...document.querySelectorAll(OVER)].find(seen) ?? null;
+/** the first of these that can be seen */
+export const shows = (what: string): Element | null => [...document.querySelectorAll(what)].find(seen) ?? null;
+export const onTop = (): Element | null => shows(OVER);
 
 // ── for the Report: the last Esc and Ctrl+F, and what became of them ──
 const last: { esc?: string; find?: string } = {};

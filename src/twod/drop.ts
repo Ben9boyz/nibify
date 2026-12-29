@@ -67,8 +67,6 @@ const MIN_HEIGHT = 240;
 /** flipped to one: the one after it is read ahead once this one has come in */
 const AHEAD_MS = 260;
 const REPEAT_MS = 220;
-/** what has the keys to itself while it's open */
-const BUSY = '[role="menu"], [aria-modal="true"], #nibify-settings-panel, #nibify-full:not(.nib-leaving)';
 
 /** In a small window: how far to scroll the page so the drop-down shows (0: it already does), and how tall it may be
  *  (the whole view, less a gap at each end; then its songs scroll inside it). `drop` and `view` are on screen. */
@@ -274,7 +272,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (!host || typedIn(e.target)) return;
     // (an artist's discography over it has covers of its own to go through; a menu or a dialog has its own keys)
     const through = (pulled ?? open!.app).flipping();
-    if (!through || document.querySelector(BUSY)) return;
+    if (!through || onTop()) return;
     const on = e.target instanceof HTMLElement ? e.target : null;
     if (on && on !== document.body && on !== open?.card && on !== pulled?.card && !host.contains(on)) return;
     e.preventDefault();

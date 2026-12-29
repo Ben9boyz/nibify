@@ -3,6 +3,7 @@
 //
 // That window is Spotify's, and nothing says how to open it but its own buttons. So it's opened by one of them: the item in
 // the playlist's own menu, which nibify opens out of sight and presses; where there's none, the cover on its own page.
+import { shows } from './onTop';
 import { mount, unmount } from 'svelte';
 import BigCover from '../parts/BigCover.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
@@ -38,7 +39,7 @@ const seek = async <T>(find: () => T | null | undefined, ms: number): Promise<T 
     await new Promise((r) => setTimeout(r, 30));
   }
 };
-const dialog = () => document.querySelector('[role="dialog"][aria-modal="true"], .main-playlistEditDetailsModal-container, .GenericModal');
+const dialog = () => shows('[role="dialog"][aria-modal="true"], .main-playlistEditDetailsModal-container, .GenericModal');
 
 /** Opens Spotify's own "Edit details" of a playlist of yours. False: neither way was there. */
 export async function editDetails(spotify: SpotifyAdapter, uri: string, at: Element): Promise<boolean> {
