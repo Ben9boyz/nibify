@@ -419,7 +419,7 @@ describe('the Spicetify adapter', () => {
     await wait();
     expect(plays).toEqual([2]); // (nothing had moved: played once, read once)
     expect(spotify.playedReport().pressed).toMatch(/^place 2 \(remembered\) in playlist, started after \d+ ms$/);
-    expect(spotify.playedReport().read).toMatch(/^4 songs in \d+ ms$/);
+    expect(spotify.playedReport().read).toMatch(/^4 songs in \d+ ms, whose it is \d+ ms after$/);
     expect(getContents).toHaveBeenCalledTimes(1);
     uris = ['spotify:track:new', ...uris];
     // (its old place holds the song that's playing already: nothing seems to start)

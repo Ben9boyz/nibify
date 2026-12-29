@@ -502,11 +502,10 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         // (it doesn't say how many there are: on until a page isn't full)
         for (let page = items; page.length === PAGE && items.length < 10_000; items = items.concat(page)) page = (await read(items.length))?.items ?? [];
       }
-      readHow = `${items.length} songs in ${Math.round(performance.now() - t)} ms`;
-      keepOrder(uri, items.map((t: any) => t?.uri));
       const songsAt = performance.now();
+      keepOrder(uri, items.map((t: any) => t?.uri));
       const [meta, editable] = await Promise.all([about, may]);
-      readHow += `, whose it is ${Math.round(performance.now() - songsAt)} ms after`;
+      readHow = `${items.length} songs in ${Math.round(songsAt - t)} ms, whose it is ${Math.round(performance.now() - songsAt)} ms after`;
       return {
         uri,
         name: meta?.name ?? '',
