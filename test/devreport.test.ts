@@ -1,10 +1,26 @@
 // The whole-page report (the Report button at the top, while nibify is being made): Spotify's page as it is now, as
 // a tree, short enough to paste.
-import { startWholeReport, treeOf, wholeReport } from '../src/lib/devreport';
+import { drawnBy, startWholeReport, treeOf, wholeReport } from '../src/lib/devreport';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 describe('the whole-page report', () => {
   beforeAll(() => (document.elementFromPoint = () => null));
+  it('says whether the graphics card draws Spotify, or the processor', () => {
+    const asked = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
+    const card = (name: string) => {
+      const lose = vi.fn();
+      asked.mockReturnValue({ getExtension: (n: string) => (n === 'WEBGL_lose_context' ? { loseContext: lose } : { UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => name } as never);
+      return lose;
+    };
+    const lose = card('ANGLE (NVIDIA, NVIDIA GeForce GTX 1060 Direct3D11)');
+    expect(drawnBy()).toBe('the graphics card, ANGLE (NVIDIA, NVIDIA GeForce GTX 1060 Direct3D11)');
+    expect(lose).toHaveBeenCalled(); // (given back: the 3D view needs one of the few there are)
+    card('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device), SwiftShader driver)');
+    expect(drawnBy()).toContain('the PROCESSOR');
+    asked.mockReturnValue(null);
+    expect(drawnBy()).toContain('the PROCESSOR');
+    asked.mockRestore();
+  });
   it('draws the page as a tree, each part by its names, with its own words cut short', () => {
     document.body.innerHTML = '<div class="Root__main-view"><section data-testid="x" aria-label="Songs"><h1 class="t">A rather long title that goes on and on and on</h1></section></div>';
     const lines = treeOf(document.querySelector('.Root__main-view')!, { depth: 5 });

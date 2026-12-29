@@ -184,11 +184,11 @@
     width: 83.33%;
     height: 90.9%;
     transform-style: preserve-3d;
-    /* the record sits above the platter */
-    --lift: 16px;
   }
   /* a 45: the smaller record in the middle of the platter */
   .plat > :global(.vinyl) {
+    /* (it sits above the platter, lifted whole: lifted off its own shadow, its layers were put together one by one on every frame) */
+    transform: translateZ(16px);
     width: calc(var(--scale) * 100%);
   }
   .tarm {

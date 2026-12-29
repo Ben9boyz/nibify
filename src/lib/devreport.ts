@@ -25,6 +25,21 @@ function pinned(): string {
 }
 /** How full Spotify's storage is (when it's full, pins and settings stop being saved without a word), and what of
  *  nibify's takes the most. Of the rest only the size: Spotify's names for things can hold who you are. */
+/** Who draws Spotify: with its hardware acceleration off (or no driver for the card) the processor does it all, and everything is slow. */
+export function drawnBy(): string {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    if (!gl) return 'the PROCESSOR (no WebGL)';
+    const names = gl.getExtension('WEBGL_debug_renderer_info');
+    const by = String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 120);
+    // (given back at once: the 3D view needs one too, and there are few)
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return `${/swiftshader|llvmpipe|software|basic render/i.test(by) ? 'the PROCESSOR' : 'the graphics card'}, ${by}`;
+  } catch (e) {
+    return `(failed: ${String(e).slice(0, 80)})`;
+  }
+}
+
 /** The 2D view's covers: how many of each kind and size are loaded, and how large they're shown (a kind is the start of a
  *  picture's address, the same for everyone's; which picture it is isn't said). */
 export function coversLoaded(): string {
@@ -136,6 +151,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   const spotifys = right ? [...right.children].filter((c) => c.id !== 'nibify-sidebar') : [];
   const head = [
     `nibify whole report ${REPORT_BUILD} · nibify ${__NIB_BUILD__} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
+    `drawn by: ${drawnBy()} · ${devicePixelRatio} screen pixels to one · ${navigator.hardwareConcurrency} processor threads`,
     `body ${document.body.className}`,
     `columns ${(() => {
       const top = document.querySelector('.Root__top-container');

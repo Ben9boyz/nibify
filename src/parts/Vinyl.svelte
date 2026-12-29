@@ -155,7 +155,6 @@
     display: block;
     aspect-ratio: 1;
     container-type: inline-size;
-    transform-style: preserve-3d;
     /* where the label starts and the grooves end (an LP: a 45% label) */
     --lbl: 27.5%;
   }
@@ -177,8 +176,6 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    /* the turntable lifts it off the platter */
-    transform: translateZ(var(--lift, 0px));
   }
   .vinyl[data-size='45'] .rec {
     -webkit-mask: radial-gradient(circle closest-side, transparent 0 21%, #000 21.8%);
