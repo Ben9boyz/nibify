@@ -1139,6 +1139,15 @@
     columns: 2 300px;
     column-gap: 32px;
   }
+  /* (a wide window: two still, no wider than a song's name and its length stay near each other, and a little larger) */
+  @container (min-width: 1240px) {
+    .songs:not(.table) {
+      /* (room, not a narrower list: it scrolls under the hand all the way out, its bar at the edge) */
+      padding-right: max(0px, 100cqw - 1400px);
+      column-gap: 64px;
+      font-size: 15px;
+    }
+  }
   /* a long list reads row by row (left to right, then down), so scrolling keeps its order */
   .songs.long {
     columns: auto;
@@ -1772,6 +1781,12 @@
     .drop:not(.sleeve) {
       --art: 340px;
       column-gap: 92px;
+    }
+  }
+  @container nib-drop (min-width: 2000px) {
+    .drop:not(.sleeve) {
+      --art: 440px;
+      column-gap: 104px;
     }
   }
   /* little room (a small window, or the side panel open; the room is the drop-down's own, src/theme/nibify.css): the
