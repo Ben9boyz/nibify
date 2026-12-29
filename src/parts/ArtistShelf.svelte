@@ -156,7 +156,10 @@
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     gap: 22px;
     /* the same however many there are, so nothing under it moves as they come in */
-    height: min(620px, calc(var(--nib-drop-max, 100000px) - 40px));
+    /* (as tall as the record it was opened from, which keeps its place under it; no taller for having many, or it would
+       grow as they come in: `.covers` counts for nothing) */
+    min-height: min(620px, calc(var(--nib-drop-max, 100000px) - 40px));
+    max-height: calc(var(--nib-drop-max, 100000px) - 40px);
     margin: 18px 2px 22px;
     padding: 28px 32px 0;
     border-radius: 20px;
@@ -170,6 +173,8 @@
   }
   .shelf.sleeve {
     height: 100%;
+    min-height: 0;
+    max-height: none;
     margin: 0;
     padding: 40px 44px 0;
     border-radius: inherit;
@@ -321,9 +326,16 @@
     gap: 22px 18px;
     margin: 0 -14px;
     padding: 6px 14px 28px;
+    contain: size;
     min-height: 0;
     overflow-y: auto;
     list-style: none;
+  }
+  @container nib-drop (min-width: 1500px) {
+    .covers {
+      grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+      gap: 26px 22px;
+    }
   }
   .sleeve .covers {
     grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
