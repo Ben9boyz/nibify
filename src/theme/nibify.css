@@ -1688,13 +1688,27 @@ body.nibify .nib-on :is(.acc-play, .acc-tile-play, .acc-round:not(.is-ghost)) > 
 }
 body.nibify .nib-on :is(.acc-play, .acc-tile-play, .acc-round:not(.is-ghost))::before {
   content: '';
-  width: 13px;
-  height: 15px;
-  background: linear-gradient(90deg, currentColor 36%, transparent 36% 64%, currentColor 64%);
+  box-sizing: border-box;
+  width: 12px;
+  height: 13px;
+  border: solid currentColor;
+  border-width: 0 4px;
+  border-radius: 1px;
 }
-body.nibify .nib-on .acc-tile-play::before {
-  width: 10px;
-  height: 12px;
+/* (as tall as the ▶ it stands in for, on a large cover and a small one: it was a fifth larger) */
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-play, .acc-round:not(.is-ghost)) > svg[fill='currentColor'] {
+  width: 21px;
+  height: 21px;
+}
+body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile-play > svg {
+  width: 16px;
+  height: 16px;
+}
+/* (as particular as the rule above, or it lost to it, and a small cover had the large one's ⏸) */
+body.nibify .nib-on .acc-tile-play:not(.is-ghost)::before {
+  width: 9px;
+  height: 10px;
+  border-width: 0 3px;
 }
 /* Every cover costs a little at each step of a scroll, in sight or not, which hundreds of them add up to: a ▶ that
    isn't shown isn't drawn either (still reached with Tab from its cover), and a picture that has just loaded has only
@@ -1877,9 +1891,35 @@ body.nibify.nib-modified .nib-np-words-host {
 body.nibify .nib-asleep {
   content-visibility: hidden;
 }
+/* a music video lifted over nibify's full screen (src/lib/film.ts): all of the window, black round it, whatever size and place
+   Spotify has given it */
+.nib-film:popover-open {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  transform: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  object-fit: contain !important;
+  /* fixed colour: black round a film, as in any cinema */
+  background: black !important;
+  animation: nib-film 0.45s ease;
+}
+@keyframes nib-film {
+  from {
+    opacity: 0;
+  }
+}
 
-/* over a playing Canvas (src/lib/overCanvas.ts): text and cards in the room's colours held light or dark by what the
-   video shows behind them, not by the room. The video's foot melts into the room under the cards, so each of
+/* over a playing Canvas (src/lib/overCanvas.ts): text and cards in the room's colours of the dark room, white, whatever
+   the room is: the video is shaded under them. The video's foot melts into the room under the cards, so each of
    them has one ground from top to foot; text on the video itself has a soft shade of its own ground round it. */
 body.nibify.nib-modified .Root__right-sidebar [data-nib-over] {
   color: var(--nib-ink);

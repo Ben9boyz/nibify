@@ -73,7 +73,7 @@
     position: absolute;
     inset: 0;
     z-index: 1;
-    background: linear-gradient(180deg, transparent 33%, color-mix(in srgb, var(--nib-room) 40%, transparent) 40%, color-mix(in srgb, var(--nib-room) 66%, transparent) 46%, color-mix(in srgb, var(--nib-room) 80%, transparent) 56%, color-mix(in srgb, var(--nib-room) 90%, transparent) 74%);
+    background: linear-gradient(180deg, transparent 8%, color-mix(in srgb, var(--nib-room) 22%, transparent) 16%, color-mix(in srgb, var(--nib-room) 52%, transparent) 24%, color-mix(in srgb, var(--nib-room) 68%, transparent) 31%, color-mix(in srgb, var(--nib-room) 76%, transparent) 40%, color-mix(in srgb, var(--nib-room) 76%, transparent) 66%, color-mix(in srgb, var(--nib-room) 60%, transparent) 80%, color-mix(in srgb, var(--nib-room) 60%, transparent));
   }
   .room::before {
     transition: opacity 0.6s ease;

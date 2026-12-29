@@ -22,11 +22,14 @@ function sleepBehind(): () => void {
   const views = [...document.querySelectorAll<HTMLElement>(canvas ? `${BEHIND.replace('.Root__right-sidebar, ', '')}, ${OURS}` : BEHIND)].map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
   for (const { view, size } of views) {
     view.style.containIntrinsicSize = size;
-    view.classList.add('nib-asleep');
+    // (the one a music video is lifted out of stays up: asleep, the video isn't drawn either, lib/film.ts)
+    view.dataset.nibBehind = '';
+    if (!view.querySelector('.nib-film')) view.classList.add('nib-asleep');
   }
   return () => {
     for (const { view } of views) {
       view.classList.remove('nib-asleep');
+      delete view.dataset.nibBehind;
       view.style.containIntrinsicSize = '';
     }
   };

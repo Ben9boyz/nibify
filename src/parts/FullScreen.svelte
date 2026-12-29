@@ -24,12 +24,15 @@
   import { settings } from '../lib/settings.svelte';
   import { chipText, isOn } from '../lib/lock';
   import { locks, lockedStep } from '../lib/lock.svelte';
-  import type { Album, Repeat, ShelfRecord, SpotifyAdapter } from '../spotify/adapter';
+  import type { Album, Repeat, ShelfRecord, SpotifyAdapter, Track } from '../spotify/adapter';
   import Cover from './Cover.svelte';
   import { hasCanvas } from '../lib/canvases';
   import { patiently } from '../lib/patient';
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
+  import { filmOn, filmSwitch } from '../lib/film';
+  import { every } from '../lib/beat';
+  import Film from './Film.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
   import FullCanvas from './FullCanvas.svelte';
@@ -195,7 +198,7 @@
   };
 
   // ── at rest: the mouse still for a while as the music plays, the pointer goes (the controls went too: they stay now) ──
-  const REST_MS = 4000;
+  const REST_MS = 1600;
   let still = $state(false);
   /** gone about with Tab, till the mouse moves: what has the focus stays plain to see */
   let tabbed = $state(false);
@@ -270,6 +273,27 @@
     picking = false;
     void tryTo(`play ${rec.name}`, mixed ? spotify.playShuffled(rec.uri) : spotify.playAlbum(rec.uri, uri ?? itsSongs?.songs[0]?.uri), () => (player.refresh(), queue.refresh()));
   }
+  // ── the song's music video, when one is on: it takes the whole window; Esc is back to the record ──
+  let film = $state.raw<HTMLVideoElement | null>(null);
+  /** the song has one, by Spotify's own switch */
+  let hasFilm = $state(false);
+  /** put away for this song, the video going on */
+  let backFrom = $state<string | null>(null);
+  const lookFilm = () => {
+    film = track ? filmOn(track.isVideo) : null;
+    hasFilm = !!film || !!filmSwitch();
+  };
+  onDestroy(every(lookFilm, 400));
+  onMount(lookFilm);
+  const watching = $derived(!!film && !!track && backFrom !== track.uri);
+  function toFilm(): void {
+    backFrom = null;
+    if (!film) filmSwitch()?.click();
+  }
+  function filmOff(): void {
+    backFrom = track?.uri ?? null;
+    filmSwitch()?.click();
+  }
   let held = $state<{ back(): void }>();
   const putBack = () => {
     holding = false;
@@ -328,7 +352,8 @@
     e.preventDefault();
     e.stopPropagation();
     // (Esc closes what's open over it first)
-    if (held) held.back();
+    if (watching) backFrom = track!.uri;
+    else if (held) held.back();
     else if (picking) picking = false;
     else if (looking) looking = false;
     else onclose();
@@ -354,6 +379,20 @@
   });
 </script>
 
+{#snippet timeline(track: Track)}
+  <span class="bar" class:mute={!track.durationMs} style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
+    <input type="range" aria-label="Seek" disabled={!track.durationMs} min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
+      onchange={(e) => {
+        seekTo(valueOf(e));
+        dragging = null;
+      }} />
+  </span>
+  <!-- (the DJ talking has no length: nothing to follow or to wind to) -->
+  <span class="times"><span class:mute={!track.durationMs} aria-hidden="true">{clock(at)}</span>
+    {#if isOn(locks.lock, locks.now)}<span class="lk" title="Locked to what’s playing. Its time left"><Icon name="lock" size={12} />{chipText(locks.lock, locks.now)}</span>{/if}
+    <span class:mute={!track.durationMs} aria-hidden="true">{clock(track.durationMs)}</span></span>
+{/snippet}
+
 <!-- (a press on the empty room puts away what's open over it; Esc does the same from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
@@ -365,6 +404,9 @@
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
   {#if settings.coverGlow}<div class="nib-dance" class:column {@attach dance}></div>{/if}
   {#key glow}{#if glow && !settings.coverGlow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
+  {#if watching && film && track}
+    {#key film}<Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onback={() => (backFrom = track.uri)} onoff={filmSwitch() ? filmOff : undefined} {onclose}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>{/key}
+  {/if}
   {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
@@ -408,17 +450,7 @@
             </div>
           {/if}
 
-          <span class="bar" class:mute={!track.durationMs} style:--done="{track.durationMs ? (at / track.durationMs) * 100 : 0}%">
-            <input type="range" aria-label="Seek" disabled={!track.durationMs} min="0" max={track.durationMs} step="1000" value={at} oninput={(e) => (dragging = valueOf(e))}
-              onchange={(e) => {
-                seekTo(valueOf(e));
-                dragging = null;
-              }} />
-          </span>
-          <!-- (the DJ talking has no length: nothing to follow or to wind to) -->
-          <span class="times"><span class:mute={!track.durationMs} aria-hidden="true">{clock(at)}</span>
-            {#if isOn(locks.lock, locks.now)}<span class="lk" title="Locked to what’s playing. Its time left"><Icon name="lock" size={12} />{chipText(locks.lock, locks.now)}</span>{/if}
-            <span class:mute={!track.durationMs} aria-hidden="true">{clock(track.durationMs)}</span></span>
+          {@render timeline(track)}
         {:else}
           <p class="by">Pick a record and it will spin here.</p>
         {/if}
@@ -450,6 +482,7 @@
                   }} />
               </span>
             {/if}
+            {#if hasFilm}<button class="cb sm" type="button" onclick={toFilm} aria-label="Music video" title="Watch the music video"><Icon name="film" size={18} /></button>{/if}
             <button class="cb sm" class:sel={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
           </span>
@@ -713,15 +746,12 @@
       flex: none;
     }
   }
-  /* (a Canvas in the middle: the turntable on its left, the words on its right, and on its foot, where it's darkest, the name
-     and the buttons. The mouse still, the buttons leave, and the name and the bars go down to its foot, so the video is what's
-     seen; it all comes up again as the mouse moves there; the records at the right edge, as it moves anywhere) */
+  /* (a Canvas in the middle: the turntable on its left, the words on its right, and the name and the buttons on it. The mouse still, the buttons leave, and the name and the bars go down to its foot, so the video is what's
+     seen; as the mouse moves there it all comes up to where it is without a Canvas; the records at the right edge, as it moves
+     anywhere) */
   @container (min-width: 1180.02px) {
     .stage.middle {
       grid-template-columns: minmax(0, 1fr) min(calc(56.25vh * 0.86), 31%) minmax(0, 1fr);
-    }
-    .middle .np {
-      align-self: end;
     }
     .middle .above {
       transition: translate 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
@@ -734,10 +764,6 @@
     }
     .middle .head {
       --title: calc(44 * var(--px));
-    }
-    .middle .above,
-    .middle .below {
-      flex: none;
     }
     .middle.quiet .above {
       translate: 0 calc(var(--sink) * 1px);
