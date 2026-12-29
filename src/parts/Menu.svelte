@@ -27,6 +27,7 @@
     anchor,
     empty = 'Nothing here yet',
     find,
+    make,
     onclose,
   }: {
     title: string;
@@ -35,14 +36,19 @@
     empty?: string;
     /** a long one gets a field to type in, which says this */
     find?: string;
+    /** what's typed, when nothing is called just that, can be made: this makes the entry for it */
+    make?: (name: string) => MenuEntry;
     onclose: () => void;
   } = $props();
 
   const FEW = 9;
   let typed = $state('');
-  const long = $derived(!!find && entries.length > FEW);
+  const long = $derived(!!find && (!!make || entries.length > FEW));
   const words = $derived(wordsOf(typed));
-  const shown = $derived(long && words.length ? entries.filter((e) => words.every((w) => searchable(e.label).includes(w))) : entries);
+  const found = $derived(long && words.length ? entries.filter((e) => words.every((w) => searchable(e.label).includes(w))) : entries);
+  const name = $derived(typed.trim());
+  const called = (s: string) => searchable(s).split('\n')[0];
+  const shown = $derived(make && name && !entries.some((e) => called(e.label) === called(name)) ? [...found, make(name)] : found);
 
   let box = $state<HTMLElement>();
   let left = $state(8);
@@ -112,8 +118,8 @@
   <p class="mh">{title}</p>
   {#if long}<input type="text" bind:value={typed} placeholder={find} aria-label={find} autocomplete="off" spellcheck="false" />{/if}
   {#each shown as e, i (i)}
-    {#if e.separated && shown === entries}<hr />{/if}
-    <button role={e.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" onclick={() => choose(e)}>
+    {#if shown === entries ? e.separated : i > 0 && i === found.length}<hr />{/if}
+    <button role={e.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" class:first={i === 0 && !!name} onclick={() => choose(e)}>
       {#if e.icon}<Icon name={e.icon} size={16} />{/if}<span>{e.label}</span>{#if e.checked}<i class="on" aria-hidden="true"><Icon name="check" size={14} /></i>{/if}
     </button>
   {:else}
@@ -180,6 +186,8 @@
     outline: none;
     border-color: var(--nib-brass);
   }
+  /* (what Enter takes, while you type) */
+  input:focus ~ .first,
   button:hover,
   button:focus-visible {
     background: var(--nib-glass);

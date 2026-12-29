@@ -16,7 +16,7 @@
   import Cover from './Cover.svelte';
   import { typedIn } from '../lib/focus';
   import Menu, { type MenuEntry } from './Menu.svelte';
-  import { intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
+  import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
   import { addedWhen, clock, lengthOf, short } from '../lib/format';
@@ -370,6 +370,10 @@
       run: async () => void ((await intoPlaylist(spotify, p, songs)) && unpick()),
     }));
   }
+  const inNew = (name: string): MenuEntry => {
+    const songs = pickedSongs().map((s) => s.uri);
+    return { label: `New playlist “${name}”`, icon: 'plus', run: async () => void ((await intoNewPlaylist(spotify, name, songs)) && unpick()) };
+  };
   /** a menu goes on the page itself (the record would cut it off), in the record's own colours */
   const onPage = (node: HTMLElement) => {
     for (let up = toList?.parentElement ?? null; up && up !== document.body; up = up.parentElement)
@@ -600,7 +604,7 @@
           <button class="off" type="button" onclick={unpick} aria-label="Let go of them" title="Let go of them (Esc)"><Icon name="x" size={14} /></button>
         </div>
         {#if lists}
-          <div use:onPage><Menu title="Add {picked.size === 1 ? 'it' : 'them'} to…" entries={lists} anchor={toList ?? null} find="Find a playlist" empty="No playlists of your own" onclose={() => (lists = null)} /></div>
+          <div use:onPage><Menu title="Add {picked.size === 1 ? 'it' : 'them'} to…" entries={lists} anchor={toList ?? null} find="Find one, or name a new one" make={inNew} empty="Name one to make it" onclose={() => (lists = null)} /></div>
         {/if}
       {/if}
     {:else if failed}

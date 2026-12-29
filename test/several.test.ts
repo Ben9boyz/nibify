@@ -90,10 +90,13 @@ it('put in a playlist of yours, found by typing: those it has already are left o
   await fireEvent.click(row('Four'), { metaKey: true });
   // (right-clicked, one of several offers it for them all)
   await fireEvent.contextMenu(row('Four'));
-  const field = await screen.findByRole('textbox', { name: 'Find a playlist' });
+  const field = await screen.findByRole('textbox', { name: 'Find one, or name a new one' });
   // (not the one they're in)
   expect(screen.queryByRole('menuitem', { name: 'P' })).toBeNull();
   await fireEvent.input(field, { target: { value: 'ase' } });
+  expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Åse’s mix', 'New playlist “ase”']);
+  // (called just that: no second one)
+  await fireEvent.input(field, { target: { value: 'åses mix' } });
   expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Åse’s mix']);
   const add = vi.spyOn(spotify, 'addToPlaylist');
   await fireEvent.keyDown(field, { key: 'Enter' });
@@ -103,10 +106,32 @@ it('put in a playlist of yours, found by typing: those it has already are left o
   // (the next time, the one used last is first)
   await fireEvent.click(row('One'), { metaKey: true });
   await fireEvent.click(screen.getByRole('button', { name: 'Add to playlist…' }));
-  await screen.findByRole('textbox', { name: 'Find a playlist' });
+  await screen.findByRole('textbox', { name: 'Find one, or name a new one' });
   expect(screen.getAllByRole('menuitem')[0]!.textContent).toBe('Åse’s mix');
   // (Esc takes the list away, then lets go of the songs)
-  await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Find a playlist' }), { key: 'Escape' });
+  await fireEvent.keyDown(screen.getByRole('textbox', { name: 'Find one, or name a new one' }), { key: 'Escape' });
   expect(screen.queryByRole('menu')).toBeNull();
+  expect(picked()).toEqual(['One']);
+});
+
+it('put in a new playlist, named where you look for one', async () => {
+  await fireEvent.click(row('Four'), { metaKey: true });
+  await fireEvent.click(row('Two'), { metaKey: true });
+  await fireEvent.click(screen.getByRole('button', { name: 'Add to playlist…' }));
+  const field = await screen.findByRole('textbox', { name: 'Find one, or name a new one' });
+  await fireEvent.input(field, { target: { value: ' Late walks ' } });
+  await fireEvent.keyDown(field, { key: 'Enter' });
+  await waitFor(() => expect(document.querySelector('.nib-undo')?.textContent).toContain('Made Late walks, with 2 songs'));
+  const made = (await spotify.playlists()).find((p) => p.name === 'Late walks')!;
+  expect((await spotify.playlist(made.uri)).songs.map((t) => t.name)).toEqual(['Two', 'Four']);
+  expect(picked()).toEqual([]);
+  // (Spotify refuses: said, and they're still picked)
+  vi.spyOn(spotify, 'makePlaylist').mockRejectedValue(new Error('no'));
+  await fireEvent.click(row('One'), { metaKey: true });
+  await fireEvent.click(screen.getByRole('button', { name: 'Add to playlist…' }));
+  const again = await screen.findByRole('textbox', { name: 'Find one, or name a new one' });
+  await fireEvent.input(again, { target: { value: 'Other' } });
+  await fireEvent.keyDown(again, { key: 'Enter' });
+  await waitFor(() => expect(document.querySelector('.nib-undo')?.textContent).toContain("Couldn't make Other"));
   expect(picked()).toEqual(['One']);
 });

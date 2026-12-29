@@ -29,6 +29,22 @@ export async function intoPlaylist(spotify: SpotifyAdapter, list: PlaylistRef, u
   }
 }
 
+/** …and in one made for them. Nothing to undo: it would leave an empty one. */
+export async function intoNewPlaylist(spotify: SpotifyAdapter, name: string, uris: readonly string[]): Promise<boolean> {
+  let made: PlaylistRef | null = null;
+  try {
+    made = await spotify.makePlaylist(name);
+    const all = [...new Set(uris)];
+    await spotify.addToPlaylist(made.uri, all);
+    atFoot(`Made ${name}, with ${all.length === 1 ? '1 song' : `${all.length} songs`}`);
+    lately = [made.uri, ...lately].slice(0, 3);
+    return true;
+  } catch {
+    atFoot(made ? `Made ${name}, but couldn't put the songs in it` : `Couldn't make ${name}`);
+    return false;
+  }
+}
+
 /** The playlists songs can be put in, `but` for one; the ones used last come first. */
 export async function playlistsFor(spotify: SpotifyAdapter, but?: string): Promise<{ lately: PlaylistRef[]; all: PlaylistRef[] }> {
   const all = (await spotify.playlists()).filter((p) => p.uri !== but);

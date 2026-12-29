@@ -174,6 +174,8 @@ export interface SpotifyAdapter {
   transferTo(deviceId: string): Promise<void>;
   /** The listener's playlists that songs can be added to. */
   playlists(): Promise<PlaylistRef[]>;
+  /** Makes a playlist of the listener's, first in the library, with nothing in it. Rejects when it didn't come about. */
+  makePlaylist(name: string): Promise<PlaylistRef>;
   /** Puts songs at the end of a playlist. Comes to how many it had before, for `takeBack`; null when that can't be told. */
   addToPlaylist(playlistUri: string, uris: string[]): Promise<number | null>;
   /** Takes songs just added out again: only those past the first `from`. Rejects, with nothing taken out, when they

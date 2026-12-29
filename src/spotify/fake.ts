@@ -301,6 +301,11 @@ export function createFakeSpotify(
     async playlists(): Promise<PlaylistRef[]> {
       return [...playlists].map(([uri, p]) => ({ uri, name: p.name }));
     },
+    async makePlaylist(name) {
+      const uri = `spotify:playlist:made${playlists.size}`;
+      playlists.set(uri, { name, uris: [] });
+      return { uri, name };
+    },
     async addToPlaylist(uri, uris) {
       const list = playlists.get(uri)?.uris;
       const from = list?.length ?? null;

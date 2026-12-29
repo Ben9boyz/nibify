@@ -547,4 +547,18 @@ describe('playlists and discographies', () => {
       expect(held['text/uri-list']).toBe('https://open.spotify.com/track/a\nhttps://open.spotify.com/track/b');
     }
   });
+
+  it('a new playlist is found in the library, among others of the same name, when Spotify says nothing of it', async () => {
+    stubSpicetify();
+    const items: any[] = [{ type: 'folder', uri: 'f', items: [{ type: 'playlist', uri: 'spotify:playlist:old', name: 'Mix' }] }];
+    const S = (globalThis as any).Spicetify;
+    S.Platform.RootlistAPI = {
+      getContents: async () => ({ items: [...items] }),
+      createPlaylist: vi.fn(async (name: string) => void setTimeout(() => items.unshift({ type: 'playlist', uri: 'spotify:playlist:new', name }), 300)),
+    };
+    expect(await createSpicetifyAdapter().makePlaylist('Mix')).toEqual({ uri: 'spotify:playlist:new', name: 'Mix' });
+    expect(S.Platform.RootlistAPI.createPlaylist).toHaveBeenCalledWith('Mix', { before: 'start' });
+    S.Platform.RootlistAPI.createPlaylist = async () => 'spotify:playlist:told';
+    expect((await createSpicetifyAdapter().makePlaylist('B')).uri).toBe('spotify:playlist:told');
+  });
 });

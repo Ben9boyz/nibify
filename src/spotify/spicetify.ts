@@ -834,6 +834,26 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (!inside(find((await R.getContents({}))?.items)?.items)) throw new Error('Spotify refused the move');
     },
     rememberPlaces: async (uris) => rememberPlaces(Spicetify.Platform.RootlistAPI, uris),
+    async makePlaylist(name) {
+      const R = Spicetify.Platform.RootlistAPI;
+      const all = async () => {
+        const out: any[] = [];
+        const walk = (items: any[] = []) => items.forEach((i) => (i?.type === 'playlist' && out.push(i), i?.items && walk(i.items)));
+        walk((await R.getContents({}))?.items);
+        return out;
+      };
+      const had = new Set((await all()).map((p) => p.uri));
+      const made: any = await R.createPlaylist(name, { before: 'start' });
+      // (what it comes to isn't the same in every Spotify: found in the library, which may take a moment to have it)
+      const uri = typeof made === 'string' ? made : made?.uri;
+      if (/^spotify:playlist:/.test(uri ?? '')) return { uri, name };
+      for (let i = 0; i < 12; i++) {
+        const found = (await all()).find((p) => !had.has(p.uri) && p.name === name);
+        if (found) return { uri: found.uri, name };
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      throw new Error("the new playlist isn't in the library");
+    },
     async addToPlaylist(playlistUri, uris) {
       const P = safe(() => Spicetify.Platform.PlaylistAPI, null);
       const had = typeof P?.remove === 'function' ? await Promise.resolve(safe(() => P.getContents(playlistUri, { limit: 1 }), null)).catch(() => null) : null;
