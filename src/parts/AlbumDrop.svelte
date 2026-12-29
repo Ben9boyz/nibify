@@ -365,8 +365,12 @@
   const total = $derived(album?.songs.reduce((sum, s) => sum + s.durationMs, 0) ?? 0);
   const name = $derived(album?.name || shown.name);
   const cover = $derived(album?.coverUrl ?? shown.coverUrl);
-  /** on an album, those on a song who aren't the album's own: its guests (or whose it is, on a split or a collection) */
-  const featured = (song: { artists: { name: string; uri: string }[] }) => song.artists.filter((a) => !album?.artists.some((own) => own.uri === a.uri));
+  /** on an album, those on a song who aren't the album's own: its guests (or whose it is, on a split or a collection). Not
+   *  one its name tells already: "Tidal (feat. Guest Star)" */
+  const featured = (song: { name: string; artists: { name: string; uri: string }[] }) => {
+    const told = song.name.toLowerCase().split(/[([]| - |\bfeat\b|\bft\b/).slice(1).join(' ');
+    return song.artists.filter((a) => !album?.artists.some((own) => own.uri === a.uri) && !told.includes(a.name.toLowerCase()));
+  };
 
   // names open their pages (an artist's, the discography), a right-click opens Spotify's own menu for what's under it
   const hrefOf = (uri: string) => discographyOf(uri) ?? pageOf(uri);
@@ -797,7 +801,7 @@
                     {@render number(song)}{@render progress(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{#if featured(song).length}<small class="a">{featured(song).length < song.artists.length ? 'with ' : ''}{@render artistLinks(featured(song))}</small>{/if}</span>
                     {#if loudest}
-                      <span class="known" aria-hidden="true"><i style:width="{Math.max(3, ((song.streams ?? 0) / loudest) * 100)}%"></i></span>
+                      <span class="known" aria-hidden="true"><i style:width="{song.streams ? Math.max(3, (song.streams / loudest) * 100) : 0}%"></i></span>
                       <span class="all" title={song.streams ? `Played ${song.streams.toLocaleString('en')} times on Spotify` : undefined}>{song.streams ? compact(song.streams) : ''}</span>
                     {/if}
                     {#if counted}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${plays.get(song.uri)!.toLocaleString('en')} times`}` : undefined}>{plays.get(song.uri) ? `You ${plays.get(song.uri)!.toLocaleString('en')}×` : ''}</span>{/if}
