@@ -5,6 +5,7 @@
 // Opened from the 2D view, the 2D view stays underneath as you left it (Spotify swaps it out, so a still copy of it,
 // taken as you leave), a little dimmed; a click on it closes the sleeve, as nibify's own did. Only when an album opens
 // in Spotify's sleeve (settings pagesFloat); otherwise pages fill the main view.
+import { typedIn } from './focus';
 import { mount, unmount } from 'svelte';
 import PageSleeve from '../parts/PageSleeve.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -340,7 +341,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
   const onEsc = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented || !document.body.classList.contains('nib-sleeve')) return;
     const t = e.target as Element | null;
-    if (t?.closest?.('input, textarea, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+    if (typedIn(t) || t?.closest?.('[role="dialog"], [role="menu"]')) return;
     e.preventDefault();
     close();
   };

@@ -3,6 +3,7 @@
 // out again (adapter: takeBack, which only ever looks past where the playlist ended before). The 2D view asks by an event
 // ('nibify:added'), and says it itself, as Spotify does, when nobody answers. A pin taken off, or that another took the
 // place of, comes back the same way ('nibify:undo').
+import { typedIn } from './focus';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 interface Words {
@@ -116,7 +117,7 @@ function open(): NonNullable<typeof shown> {
   const onKey = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !(stack.length || busy)) return;
     // (in a box you type in, it's that box's)
-    if ((e.target as Element | null)?.closest?.('input, textarea, [contenteditable="true"]')) return;
+    if (typedIn(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     void undo();

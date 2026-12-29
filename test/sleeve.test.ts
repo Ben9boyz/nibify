@@ -39,13 +39,14 @@ describe('the sleeve', () => {
   });
 
   it('and with Esc, unless something else takes Esc or you are typing', async () => {
-    document.body.innerHTML = '<div class="Root__main-view"></div><input id="q">';
+    document.body.innerHTML = '<div class="Root__main-view"></div><input id="q"><input id="v" type="range">';
     const spotify = createFakeSpotify({ start: '/accueil' });
     stop = startSleeve(spotify);
     spotify.navigate('/album/a');
     await fireEvent.keyDown(document.getElementById('q')!, { key: 'Escape' });
     expect(spotify.location()).toBe('/album/a');
-    await fireEvent.keyDown(window, { key: 'Escape' });
+    // (the volume touched last: nothing is typed there)
+    await fireEvent.keyDown(document.getElementById('v')!, { key: 'Escape' });
     expect(spotify.location()).toBe('/accueil');
   });
 

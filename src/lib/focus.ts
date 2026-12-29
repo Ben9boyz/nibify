@@ -5,6 +5,11 @@ const STOPS = 'a[href], button:not(:disabled), input:not(:disabled), select:not(
 // (.sheet.under: a record with another laid over it, parts/RecordStack.svelte, out of reach before it's out of sight)
 const seen = (el: HTMLElement) => el.tabIndex >= 0 && !el.closest('[inert], .sheet.under') && (typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true }));
 
+/** Whether it's a box you type in, which keeps its own keys. A slider or a switch is an input too, but nothing is typed
+ *  there: the volume touched last, ⌘Z and Esc went nowhere. */
+export const typedIn = (t: EventTarget | null): boolean =>
+  t instanceof Element && !!t.closest('input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"], [type="color"]), textarea, [contenteditable="true"]');
+
 /** Puts the focus on the panel itself, so the next Tab is its first button (and an Enter held down presses none). */
 export function stepInto(panel: HTMLElement): void {
   panel.tabIndex = -1;

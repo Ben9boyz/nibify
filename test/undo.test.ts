@@ -26,6 +26,15 @@ it('takes out what was added, by its button', async () => {
   expect(await songs(s)).toEqual([old.uri]);
 });
 
+it('⌘Z works with the volume touched last: a slider is not a box you type in', async () => {
+  const s = fake();
+  const back = vi.spyOn(s, 'takeBack');
+  const slider = document.body.appendChild(Object.assign(document.createElement('input'), { type: 'range' }));
+  offerUndo(s, { uri: LIST, uris: [NEW], from: 1, text: 'Added' });
+  await fireEvent.keyDown(slider, { key: 'z', metaKey: true });
+  expect(back).toHaveBeenCalled();
+});
+
 it('⌘Z does too while it shows, not in a box you type in, nor once it has gone', async () => {
   vi.useFakeTimers();
   const s = fake();
