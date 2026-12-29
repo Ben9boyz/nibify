@@ -156,6 +156,8 @@ it("Shuffle that Spotify does well is left to it, and the Report says what playe
   const { play, a } = record((s) => [4, 1, 8, 2, 6, 9].map((i) => s[i]!));
   await a.playShuffled('spotify:album:x');
   await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(/songs mixed; places played after Shuffle: \d+ of 10, repeat off/), 4000);
+  // (and what was lined up as each began)
+  await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(/at each: \d+ then 5 2 9 3 7 of 6/), 2000);
   expect(play).not.toHaveBeenCalled();
   delete (globalThis as any).Spicetify;
 });

@@ -208,6 +208,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     }
     return null;
   };
+  /** …and that list is what Spotify plays from now, not the record itself */
+  const playsDealt = () => CONTEXTS.some(([, read]) => safe(read, null) === dealt?.from);
   /** nibify's own list on its way: the press it's for was let through already */
   let dealing = false;
   /** A record's songs in an order of nibify's own, for when Spotify's shuffle doesn't. Played from an address Spotify
@@ -232,15 +234,25 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     }
   };
   /** the songs that came after Shuffle was pressed, by their places in the record (for the Report: a loop shows) */
-  let after: { uri: string; order: readonly string[]; places: number[] } | null = null;
+  let after: { uri: string; order: readonly string[]; places: number[]; lined: string[] } | null = null;
   let following = false;
   const follow = (uri: string, order: readonly string[]) => {
-    after = { uri, order, places: [] };
+    after = { uri, order, places: [], lined: [] };
     if (following) return;
     following = true;
     Player.addEventListener?.('songchange', () => {
       const now = playing()?.uri;
-      if (after && followed === pressed && after.places.length < 12 && now && contextOf() === after.uri) after.places.push(after.order.indexOf(now) + 1);
+      if (after && followed === pressed && after.places.length < 12 && now && contextOf() === after.uri) {
+        const mine = after;
+        const place = (u: string) => mine.order.indexOf(u) + 1;
+        const at = mine.places.push(place(now)) - 1;
+        // (what Spotify means to play next, once it has said so: a loop is in there before it's heard)
+        setTimeout(() => {
+          const { queued, nextFrom } = queue();
+          const next = nextFrom.slice(0, 5).map((e) => place(e.track.uri));
+          mine.lined[at] = `${mine.places[at]}${dealt?.uri === mine.uri && playsDealt() ? ' (nibify’s mix)' : ''}${safe(() => Player.getShuffle(), false) ? '' : ' (shuffle off)'} then ${queued.length ? `${queued.length} queued, ` : ''}${next.join(' ') || 'nothing'} of ${nextFrom.length}`;
+        }, 700);
+      }
     });
   };
   /** (for the Report) */
@@ -711,7 +723,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }, null),
       };
     },
-    playedReport: () => ({ pressed: playedHow + shuffledHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}` : ''), read: readHow, streams: streamsHow }),
+    playedReport: () => ({ pressed: playedHow + shuffledHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}${after.lined.some(Boolean) ? `; at each: ${after.lined.filter(Boolean).join(' | ')}` : ''}` : ''), read: readHow, streams: streamsHow }),
     needsReport() {
       const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
       const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);
