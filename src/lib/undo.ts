@@ -20,8 +20,8 @@ export interface Added extends Words {
 export interface Undoable extends Words {
   /** what it's of, for the Report */
   what?: string;
-  /** puts it back; throws when it can't be any more */
-  back(): unknown;
+  /** puts it back; throws when it can't be any more. Not there: nothing to undo, only said */
+  back?(): unknown;
 }
 
 /** how the last one went, for the Report (no names) */
@@ -44,9 +44,9 @@ let shown: { box: HTMLElement; show(a: Undoable): void; gone(): void } | null = 
 /** Says it, with Undo beside it, over the last one. */
 export function offer(added: Undoable): void {
   if (shown && !shown.box.isConnected) shown.gone();
-  stack.push(added);
+  if (added.back) stack.push(added);
   if (stack.length > MOST) stack.shift();
-  last = `${added.what ?? '?'}: offered`;
+  last = `${added.what ?? '?'}: ${added.back ? 'offered' : 'nothing to undo'}`;
   (shown ??= open()).show(added);
 }
 
@@ -69,7 +69,7 @@ function open(): NonNullable<typeof shown> {
     clearTimeout(next);
     text.textContent = a.text;
     button.textContent = a.undo ?? 'Undo';
-    button.hidden = false;
+    button.hidden = !a.back;
     // (over the player, however tall it is)
     const bar = document.querySelector('.Root__now-playing-bar')?.getBoundingClientRect();
     box.style.bottom = `${bar && bar.height && bar.top > innerHeight / 2 ? innerHeight - bar.top + 16 : 96}px`;
@@ -90,7 +90,7 @@ function open(): NonNullable<typeof shown> {
       clearTimeout(next);
       button.hidden = true;
       try {
-        await a.back();
+        await a.back!();
         last = `${what}: undone`;
         text.textContent = a.undone ?? 'Undone';
       } catch (e) {

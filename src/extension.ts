@@ -18,6 +18,7 @@ import { startWholeReport } from './lib/devreport';
 import { startLagReport } from './lib/lag';
 import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
+import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
 import { startPictures } from './lib/pictures';
 import { startSets } from './lib/sets';
@@ -75,6 +76,7 @@ whenReady(() => {
   part('marks', () => startMarks());
   part('pictures', () => startPictures());
   part('undo', () => startUndo(spotify));
+  part('dropped on the player', () => startQueueDrop(spotify));
   part('playlists put back', () => startPlaces((uris) => spotify.rememberPlaces(uris)));
   // Lite mode, for slow computers (#16): no blur outside full screen
   part('Lite mode', () => startLite());

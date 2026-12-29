@@ -1,0 +1,63 @@
+// Dropped on the player: into the queue (src/lib/queueDrop.ts).
+import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { startQueueDrop } from '../src/lib/queueDrop';
+import { startUndo } from '../src/lib/undo';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const song = (n: string, disc = 1, k = 1) => ({ ...fakeTrack(n, 'spotify:album:two'), uri: `spotify:track:${n}`, disc, n: k });
+const album = { uri: 'spotify:album:two', name: 'Two', artists: [], coverUrl: null, songs: [song('b1', 2, 1), song('a2', 1, 2), song('a1', 1, 1)] };
+const drag = (held: Record<string, string>) => ({ types: Object.keys(held), getData: (t: string) => held[t] ?? '', dropEffect: 'none' });
+let stops: (() => void)[] = [];
+function begin() {
+  document.body.innerHTML = '<div class="Root__now-playing-bar"><button id="in">x</button></div><p id="out">y</p>';
+  const bar = document.querySelector<HTMLElement>('.Root__now-playing-bar')!;
+  for (const k of ['offsetWidth', 'offsetHeight']) Object.defineProperty(bar, k, { value: 90 });
+  const spotify = createFakeSpotify({ albums: [album], playlists: [{ uri: 'spotify:playlist:p', name: 'P', songs: [song('x'), song('y')] }] });
+  stops = [startQueueDrop(spotify), startUndo(spotify)];
+  return { spotify, inside: document.getElementById('in')!, outside: document.getElementById('out')!, names: () => spotify.queue().queued.map((q) => q.track.uri.split(':')[2]) };
+}
+afterEach(() => stops.forEach((s) => s()));
+const place = () => document.querySelector('.nib-to-queue');
+
+it('songs go in, and out again by Undo; what was queued stays', async () => {
+  const { spotify, inside, names } = begin();
+  await spotify.addToQueue(['spotify:track:one']);
+  const dt = drag({ 'text/x-spotify-tracks': 'spotify:track:one\nspotify:track:three' });
+  await fireEvent.dragOver(inside, { dataTransfer: dt });
+  expect(place()?.classList.contains('is-over')).toBe(true);
+  await fireEvent.drop(inside, { dataTransfer: dt });
+  expect(place()).toBeNull();
+  await waitFor(() => expect(names()).toEqual(['one', 'one', 'three']));
+  expect(await screen.findByText('2 songs added to the queue')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(names()).toEqual(['one']));
+});
+
+it('an album goes in disc by disc, a playlist as it is', async () => {
+  const { inside, names } = begin();
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/uri-list': 'https://open.spotify.com/album/two' }) });
+  await waitFor(() => expect(names()).toEqual(['a1', 'a2', 'b1']));
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/uri-list': 'https://open.spotify.com/playlist/p' }) });
+  await waitFor(() => expect(names()).toEqual(['a1', 'a2', 'b1', 'x', 'y']));
+});
+
+it("anywhere else it's left alone, and so are a pin and a row of the queue being moved", async () => {
+  const { inside, outside, names } = begin();
+  const dt = drag({ 'text/x-spotify-tracks': 'spotify:track:three' });
+  expect(await fireEvent.dragOver(outside, { dataTransfer: dt })).toBe(true);
+  expect(place()?.classList.contains('is-over')).toBe(false);
+  expect(await fireEvent.drop(outside, { dataTransfer: dt })).toBe(true);
+  for (const held of <Record<string, string>[]>[{ 'text/plain': 'spotify:track:three' }, { 'application/x-accueil-pin': 'spotify:album:two', 'text/uri-list': 'https://open.spotify.com/album/two' }]) {
+    expect(await fireEvent.dragOver(inside, { dataTransfer: drag(held) })).toBe(true);
+    expect(place()).toBeNull();
+  }
+  expect(names()).toEqual([]);
+});
+
+it('says so when Spotify refuses, with nothing to undo', async () => {
+  const { spotify, inside } = begin();
+  vi.spyOn(spotify, 'addToQueue').mockRejectedValue(new Error('no'));
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/x-spotify-tracks': 'spotify:track:three' }) });
+  expect(await screen.findByText("Couldn't add that to the queue")).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
