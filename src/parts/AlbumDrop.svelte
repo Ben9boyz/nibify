@@ -74,6 +74,8 @@
   onDestroy(() => player.stop());
 
   let album = $state.raw<Album | null>(null);
+  /** its songs weren't there yet as it opened: they come in where their places were drawn */
+  let came = $state(false);
   let failed = $state(false);
   let reading: Patient | undefined;
   const again = () => {
@@ -81,12 +83,14 @@
     failed = false;
     reading?.again();
   };
+  const opened = performance.now();
   $effect(() => {
     const wanted = uri;
     reading = patiently((fresh) => (fresh && forgetRecord(spotify, wanted), readRecord(spotify, wanted)), {
       got: (a) => {
         onfill?.();
         failed = false;
+        came = !album && performance.now() - opened > 120;
         album = a;
         void tick().then(() => onready?.());
       },
@@ -390,8 +394,12 @@
   <header oncontextmenu={menu(uri)}>
     <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
-      {#if album.artists.length}<p class="by">{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
-      <p class="meta">{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
+      {#if album.artists.length}<p class="by" class:came>{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
+      <p class="meta" class:came>{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
+    {:else if !failed}
+      <!-- (their lines kept free, so the buttons under them stay where they are as the songs come) -->
+      <p class="by" aria-hidden="true">&nbsp;<i class="line" style:width="8em"></i></p>
+      <p class="meta" aria-hidden="true">&nbsp;<i class="line" style:width="11em"></i></p>
     {/if}
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
@@ -420,7 +428,7 @@
           <ol class="rows" bind:this={rows} style:min-height="{listed.length * ROW}px" style:padding-top="{from * ROW}px">
             {#each listed.slice(from, from + span) as song, k (from + k)}
               {@const i = from + k}
-              <li class:rise={!settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
+              <li class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
                 <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
@@ -443,7 +451,7 @@
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
-                <li class:rise={i < RISING} style:--i={i < RISING ? i : undefined}>
+                <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
@@ -459,8 +467,9 @@
       <p class="calm">Couldn't read this {what} just now. <button class="again" type="button" onclick={again}>Try again</button></p>
     {:else}
       <!-- (where the songs will be, while Spotify is asked) -->
-      <div class="wait" role="status" aria-label="Taking the record out…">
-        {#each { length: 8 } as _, i (i)}<span class="bar" style:--i={i} style:width="{88 - ((i * 23) % 37)}%"></span>{/each}
+      <div class="wait" class:list={isList} role="status" aria-label="Taking the record out…">
+        {#if isList}<span class="top"></span>{/if}
+        {#each { length: isList || variant === 'sleeve' ? 12 : 8 } as _, i (i)}<span class="soon" style:--i={i}>{#if isList}<i class="pic"></i>{/if}<span class="bar" style:width="{(isList ? 46 : 62) - ((i * 23) % 31)}%"></span></span>{/each}
       </div>
     {/if}
   </div>
@@ -772,6 +781,15 @@
   .rise {
     animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: calc(60ms + var(--i) * 22ms);
+  }
+  /* (out of the bars that stood there, all at once: from nothing, one after another, it blinked) */
+  :is(li, p).came {
+    animation: come 260ms ease-out;
+  }
+  @keyframes come {
+    from {
+      opacity: 0.3;
+    }
   }
   .disc {
     margin: 0 0 10px;
@@ -1125,18 +1143,59 @@
     transform: none;
     cursor: default;
   }
+  /* (each where a song's row will be, and as tall) */
   .wait {
-    display: grid;
-    align-content: start;
-    gap: 22px;
-    padding: 12px;
+    --row: 40px;
+    max-height: 100%;
+    overflow: hidden;
+    -webkit-mask: linear-gradient(var(--nib-panel) 35%, transparent);
+    mask: linear-gradient(var(--nib-panel) 35%, transparent);
   }
-  .bar {
-    height: 14px;
-    border-radius: 7px;
-    background: var(--nib-glass2);
+  .drop.sleeve .wait {
+    --row: 48px;
+  }
+  .drop .wait.list {
+    --row: 56px;
+  }
+  .top {
+    display: block;
+    box-sizing: border-box;
+    height: 35px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--nib-line);
+  }
+  .soon {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: var(--row);
+    padding: 0 12px 0 50px;
     animation: breathe 0.9s ease-in-out infinite alternate;
     animation-delay: calc(var(--i) * 90ms);
+  }
+  .list .soon {
+    padding-left: 62px;
+  }
+  .pic {
+    flex: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 6px;
+    background: var(--nib-glass2);
+  }
+  .line {
+    display: inline-block;
+    height: 9px;
+    margin-left: -0.25em;
+    border-radius: 5px;
+    vertical-align: middle;
+    background: var(--nib-glass2);
+    animation: breathe 0.9s ease-in-out infinite alternate;
+  }
+  .bar {
+    height: 12px;
+    border-radius: 6px;
+    background: var(--nib-glass2);
   }
   @keyframes breathe {
     to {
@@ -1271,7 +1330,9 @@
   @media (prefers-reduced-motion: reduce) {
     .drop,
     .rise,
-    .bar,
+    :is(li, p).came,
+    .line,
+    .soon,
     .eq i {
       animation: none;
     }
