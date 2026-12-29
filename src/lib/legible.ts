@@ -200,7 +200,8 @@ export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuie
   });
   watch.observe(document.body, { childList: true, subtree: true });
   const timer = every(pass, everyMs);
-  pass();
+  // (the first look too: at once, it had Spotify's whole page laid out in the middle of nibify's start)
+  soon();
   return () => {
     watch.disconnect();
     document.removeEventListener('scroll', onScroll, { capture: true });

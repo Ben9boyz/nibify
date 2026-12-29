@@ -115,8 +115,14 @@ describe('keeping pages legible', () => {
     document.body.innerHTML = `<div class="Root__main-view">${PAGE}</div>`;
     document.documentElement.dataset.ground = 'light';
     let own = false;
-    stop = startLegible({ ownView: () => own, everyMs: 5 });
+    stop = startLegible({ ownView: () => own, everyMs: 1000, quietMs: 5 });
+    // (not in the middle of nibify's start: just after)
+    expect(document.querySelector('.nib-ink')).toBeNull();
+    await new Promise((r) => setTimeout(r, 20));
     expect(document.querySelector('.q1')!.classList.contains('nib-ink')).toBe(true);
+    stop();
+    stop = startLegible({ ownView: () => own, everyMs: 5, quietMs: 5 });
+    await new Promise((r) => setTimeout(r, 20));
     // the page in its own cover's room, dark
     document.querySelector<HTMLElement>('.main-view-container')!.dataset.nibPage = 'dark';
     await new Promise((r) => setTimeout(r, 20));

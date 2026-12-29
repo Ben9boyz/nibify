@@ -1060,6 +1060,8 @@
   /* (there it lies over the songs: the last of them can be scrolled out from under it) */
   .drop.sleeve.picking .songs {
     padding-bottom: 64px;
+    /* (and the arrows scroll the song they reach clear of it) */
+    scroll-padding-bottom: 72px;
   }
   .picked span {
     margin-right: 10px;
