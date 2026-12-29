@@ -64,7 +64,7 @@ export function leftOff(uri: string, songs: readonly { uri: string; durationMs: 
 
 /** Puts it on again from there, in its own order. */
 export async function goOn(spotify: SpotifyAdapter, uri: string, { song, ms }: Place): Promise<void> {
-  if (spotify.nowPlaying().shuffle) await spotify.setShuffle(false);
+  if (spotify.nowPlaying().shuffle) await spotify.setShuffle(false).catch(() => {});
   await spotify.playAlbum(uri, song);
   // (only once it's that song that plays: a lock may have kept another one on, which isn't to be wound)
   for (let i = 0; i < 60; i++) {

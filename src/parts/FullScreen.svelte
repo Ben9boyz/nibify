@@ -33,6 +33,7 @@
   import { filmOn, filmSwitch } from '../lib/film';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
+  import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
   import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
   import FullCanvas from './FullCanvas.svelte';
@@ -184,8 +185,6 @@
     spotify.seek(ms);
     player.refresh();
   };
-  const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
-  const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const like = () => {
     if (!track) return;
     // (by the L key alone, with no heart to show it: said)
@@ -458,11 +457,11 @@
       {#if track}
         <div class="desk">
           <div class="pill">
-            <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
+            <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
             <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
             <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
             <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>
-            <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
+            <button class="cb sm" class:sel={now.repeat !== 'off'} class:cant={!repeatNext(now)} data-one={now.repeat === 'track'} type="button" onclick={() => pressRepeat(spotify, player.refresh)} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}><Icon name="repeat" size={18} /></button>
           </div>
         </div>
       {/if}
@@ -1017,6 +1016,10 @@
   .cb.sm:hover,
   .cb.sel {
     color: var(--nib-brass);
+  }
+  /* (Spotify doesn't allow it for what's playing, lib/modes.ts) */
+  .cb.cant {
+    opacity: 0.38;
   }
   .cb.sel::after {
     content: '';

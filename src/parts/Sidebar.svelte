@@ -28,6 +28,7 @@
   import { lockMenu, lockReport, lockableNow, locks, lockNow, lockedStep, notNow, setMode } from '../lib/lock.svelte';
   import type { Device, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import SleepButton from './SleepButton.svelte';
+  import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import ArtistCard from './ArtistCard.svelte';
@@ -101,8 +102,6 @@
       () => say("Spotify didn't take that. Try again."),
     );
 
-  const REPEAT_NEXT: Record<Repeat, Repeat> = { off: 'context', context: 'track', track: 'off' };
-  const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
   const volume = $derived(now.muted ? 0 : Math.round(now.volume * 100));
 
   // the open menu: ＋'s "Add to…" or the devices, under the button that opened it
@@ -212,13 +211,13 @@
       </span>
       <span class="pk-time" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
       <span class="pk-ctl">
-        <button class="cb sm" class:sel={now.shuffle} type="button" onclick={act(() => spotify.setShuffle(!now.shuffle))} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={16} /></button>
+        <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={16} /></button>
         <button class="cb" type="button" onclick={stepOr('previous')} aria-label="Previous"><Icon name="prev" size={18} /></button>
         <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}>
           <Icon name={now.paused ? 'play' : 'pause'} size={18} />
         </button>
         <button class="cb" type="button" onclick={stepOr('next')} aria-label="Next"><Icon name="next" size={18} /></button>
-        <button class="cb sm" class:sel={now.repeat !== 'off'} data-one={now.repeat === 'track'} type="button" onclick={act(() => spotify.setRepeat(REPEAT_NEXT[now.repeat]))} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}>
+        <button class="cb sm" class:sel={now.repeat !== 'off'} class:cant={!repeatNext(now)} data-one={now.repeat === 'track'} type="button" onclick={() => pressRepeat(spotify, player.refresh)} aria-label={REPEAT_SAID[now.repeat]} title={REPEAT_SAID[now.repeat]}>
           <Icon name="repeat" size={16} />
         </button>
       </span>
@@ -495,6 +494,10 @@
   .cb.sel,
   .cb.sel:hover {
     color: var(--nib-brass);
+  }
+  /* (Spotify doesn't allow it for what's playing, lib/modes.ts) */
+  .cb.cant {
+    opacity: 0.38;
   }
   .cb.sel::after {
     content: '';

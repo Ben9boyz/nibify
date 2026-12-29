@@ -26,7 +26,9 @@ import { refused } from './say';
 import { keysReport } from './onTop';
 import { settings } from './settings.svelte';
 import { mirrorReport } from './canvasMirror';
+import { modesReport } from './modes';
 import { filmReport } from './film';
+import { danceReport } from './dance';
 
 const REPORT_BUILD = 19;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while nibify runs */
@@ -228,6 +230,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (its lines, so it can be drawn as Spotify's before the DJ has been on)
     `Spotify's DJ picture: ${spotify.stored('nibify:dj-icon') ?? 'not seen yet'}`,
     `Canvas in full screen: ${settings.fullCanvas}; ${mirrorReport()}`,
+    `shuffle and repeat: ${modesReport(spotify.nowPlaying())}`,
+    `Live background: ${danceReport()}`,
     `Music video in full screen: ${filmReport()}`,
     `keys last pressed: ${keysReport()}`,
     ...needs(spotify),

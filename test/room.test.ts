@@ -439,4 +439,30 @@ describe('the live background', () => {
       top.remove();
     }
   });
+
+  it('goes as fast as the song, and swells more the faster it is', async () => {
+    const { dance, danceAt, danceReport, swellOf } = await import('../src/lib/dance');
+    const top = (bpm: number) => Math.max(...swellOf(0, bpm).map((k) => Number(k.scale)));
+    expect(top(60)).toBeLessThan(top(120));
+    expect(top(120)).toBeLessThan(top(170));
+    const made: { playbackRate: number }[] = [];
+    const real = Element.prototype.animate;
+    Element.prototype.animate = function () {
+      const m = { playState: 'idle', playbackRate: 1, currentTime: 0, play() {}, pause() {}, cancel() {} };
+      made.push(m);
+      return m as unknown as Animation;
+    };
+    const stopIt = dance(document.createElement('div'));
+    try {
+      danceAt(165);
+      expect(made.map((m) => m.playbackRate)).toEqual([1.5, 1.5, 1.5, 1.5]);
+      expect(danceReport()).toContain('165 beats');
+      // (not known: the steady one again)
+      danceAt(null);
+      expect(made[0]!.playbackRate).toBe(1);
+    } finally {
+      stopIt();
+      Element.prototype.animate = real;
+    }
+  });
 });

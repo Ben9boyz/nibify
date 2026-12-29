@@ -32,6 +32,8 @@ export interface NowPlaying {
   paused: boolean;
   shuffle: boolean;
   repeat: Repeat;
+  /** what Spotify doesn't allow while this plays (its own radio, the DJ); left out: all of it's allowed */
+  cant?: { shuffle?: true; repeatAll?: true; repeatOne?: true };
   /** 0..1 */
   volume: number;
   muted: boolean;
@@ -204,7 +206,8 @@ export interface SpotifyAdapter {
   seek(ms: number): void;
   /** Done once Spotify has it on (or off): what's played after it is then shuffled from its first song. */
   setShuffle(on: boolean): Promise<void>;
-  setRepeat(mode: Repeat): void;
+  /** Resolves once Spotify has it so; rejects when it won't. */
+  setRepeat(mode: Repeat): Promise<void>;
   setVolume(volume: number): void;
   toggleMute(): void;
   /** ♥: puts the song in Liked Songs, or takes it out. */
@@ -269,6 +272,8 @@ export interface SpotifyAdapter {
   rememberPlaces(uris: string[]): Promise<() => Promise<void>>;
   /** The song's lyrics; null when Spotify has none for it. Rejects when Spotify can't be asked. */
   lyrics(track: Track): Promise<Lyrics | null>;
+  /** A song's tempo, beats a minute, as Spotify has measured it; null: it has none (an episode, a file of yours). */
+  tempo(uri: string): Promise<number | null>;
   /** Spotify's own full-screen buttons (the bottom bar's, the Now Playing panel's Expand) are caught and call `cb`
    *  instead, so they open Nibify's full-screen player (#10). */
   onFullScreenButton(cb: () => void): Unsubscribe;

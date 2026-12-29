@@ -258,10 +258,10 @@ body.nibify .Root__top-container > .nib-dance {
   width: 68vw;
   height: 68vw;
   background:
-    linear-gradient(color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent), color-mix(in srgb, var(--nib-room) var(--nib-veil), transparent)),
+    linear-gradient(color-mix(in srgb, var(--nib-room) var(--nib-dance-veil, var(--nib-veil)), transparent), color-mix(in srgb, var(--nib-room) var(--nib-dance-veil, var(--nib-veil)), transparent)),
     var(--nib-cover, none) center / cover no-repeat;
-  -webkit-mask-image: radial-gradient(closest-side, var(--nib-ink) 30%, transparent);
-  mask-image: radial-gradient(closest-side, var(--nib-ink) 30%, transparent);
+  -webkit-mask-image: radial-gradient(closest-side, var(--nib-ink) 42%, transparent);
+  mask-image: radial-gradient(closest-side, var(--nib-ink) 42%, transparent);
   will-change: transform;
 }
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */

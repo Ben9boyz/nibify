@@ -40,7 +40,7 @@ export function fakeTrack(name: string, albumUri = 'spotify:album:fake', ms = 18
 const RESTART_AFTER_MS = 3_000;
 
 export function createFakeSpotify(
-  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; discographies?: Discography[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'>; library?: LibraryNode[]; streams?: Record<string, number> } = {},
+  opts: { start?: string; catalog?: Track[]; albums?: Album[]; artists?: ArtistInfo[]; discographies?: Discography[]; playlists?: { uri: string; name: string; songs: (Track & { addedAt?: number })[] }[]; stored?: Record<string, string>; lyrics?: Record<string, Lyrics | null | 'fails'>; library?: LibraryNode[]; streams?: Record<string, number>; tempos?: Record<string, number>; cant?: NowPlaying['cant'] } = {},
 ): FakeSpotify {
   const artists = new Map<string, ArtistInfo>((opts.artists ?? []).map((a) => [a.uri, a]));
   const copied: string[] = [];
@@ -114,7 +114,7 @@ export function createFakeSpotify(
   const current = () => fromQueue ?? tracks[index] ?? null;
   const nowPlaying = (): NowPlaying => {
     const track = current();
-    return { ...state, track, liked: !!track && liked.has(track.uri) };
+    return { ...state, ...(opts.cant ? { cant: opts.cant } : {}), track, liked: !!track && liked.has(track.uri) };
   };
   const queue = (): Queue => ({
     queued: queued.map((e) => ({ ...e })),
@@ -225,9 +225,10 @@ export function createFakeSpotify(
       state.positionMs = Math.min(Math.max(0, ms), length);
     },
     async setShuffle(on: boolean) {
+      if (opts.cant?.shuffle) throw new Error('shuffle stayed as it was');
       state.shuffle = on;
     },
-    setRepeat(mode: Repeat) {
+    async setRepeat(mode: Repeat) {
       state.repeat = mode;
     },
     setVolume(volume) {
@@ -410,6 +411,9 @@ export function createFakeSpotify(
     async rememberPlaces() {
       const was = library;
       return async () => void (library = was);
+    },
+    async tempo(uri) {
+      return opts.tempos?.[uri] ?? null;
     },
     async lyrics(track) {
       // (songs not listed have none)

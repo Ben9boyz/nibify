@@ -82,7 +82,7 @@ describe('the Spicetify adapter', () => {
     const { calls } = stubSpicetify();
     const spotify = createSpicetifyAdapter();
     spotify.previous();
-    spotify.setRepeat('context');
+    void spotify.setRepeat('context').catch(() => {});
     spotify.setVolume(3);
     spotify.replace('/accueil');
     expect(calls).toEqual([['back'], ['setRepeat', 1], ['setVolume', 1], ['replace', '/accueil']]);
@@ -650,5 +650,51 @@ describe('playlists and discographies', () => {
     expect(S.Platform.RootlistAPI.createPlaylist).toHaveBeenCalledWith('Mix', { before: 'start' });
     S.Platform.RootlistAPI.createPlaylist = async () => 'spotify:playlist:told';
     expect((await createSpicetifyAdapter().makePlaylist('B')).uri).toBe('spotify:playlist:told');
+  });
+});
+
+describe('shuffle, repeat and a song\'s tempo', () => {
+  afterEach(() => delete (globalThis as Record<string, unknown>).Spicetify);
+
+  it('says what Spotify does not allow for what is playing, and nothing when it allows all', () => {
+    stubSpicetify();
+    const S = (globalThis as any).Spicetify;
+    const spotify = createSpicetifyAdapter();
+    expect(spotify.nowPlaying().cant).toBeUndefined();
+    S.Player.data.restrictions = { canToggleShuffle: false, canToggleRepeatContext: false, canToggleRepeatTrack: true };
+    expect(spotify.nowPlaying().cant).toEqual({ shuffle: true, repeatAll: true });
+  });
+
+  it('repeat waits until Spotify has it so, and rejects when it stays as it was', async () => {
+    stubSpicetify();
+    const S = (globalThis as any).Spicetify;
+    let at = 0;
+    S.Player.getRepeat = () => at;
+    S.Player.setRepeat = (to: number) => void setTimeout(() => (at = to), 60);
+    const spotify = createSpicetifyAdapter();
+    await spotify.setRepeat('context');
+    expect(spotify.nowPlaying().repeat).toBe('context');
+    S.Player.setRepeat = () => {};
+    await expect(spotify.setRepeat('track')).rejects.toThrow('repeat stayed');
+  });
+
+  it('reads the tempo; null for a song it is not known for, and for what is no song', async () => {
+    stubSpicetify();
+    (globalThis as any).Spicetify.Platform.AuthorizationAPI = { getState: () => ({ token: { accessToken: 't' } }) };
+    const real = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      asked.push(url);
+      return url.endsWith('known') ? { ok: true, status: 200, json: async () => ({ audio_features: [{ tempo: 128.02 }] }) } : { ok: false, status: 404 };
+    }) as any;
+    try {
+      const spotify = createSpicetifyAdapter();
+      expect(await spotify.tempo('spotify:track:known')).toBe(128.02);
+      expect(await spotify.tempo('spotify:track:other')).toBeNull();
+      expect(await spotify.tempo('spotify:episode:e')).toBeNull();
+      expect(asked).toHaveLength(2);
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

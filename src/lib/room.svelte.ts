@@ -8,7 +8,7 @@
 //    the clock) or a colour of your own, as Settings says; the accent too. Between songs the last room holds for a
 //    moment, so it never flashes
 //  - Settings can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
-import { dance, danceTo, danceWas } from './dance';
+import { dance, danceAt, danceTo, danceWas } from './dance';
 import { every } from './beat';
 import { flushSync, untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
@@ -65,7 +65,10 @@ const NIBIFY: CoverTone = { main: '#292420', accent: '#d6a84e', light: 0.15 };
 const PLAIN = { ground: '#292420', ink: '#f3ece1', muted: '#b9ad9e' };
 /** how much the room's colour veils the cover behind it, at least (nibify.css --nib-veil, --nib-page-veil) */
 const VEIL = { full: { room: 0.45, page: 0.6 }, faint: { room: 0.7, page: 0.82 } };
+/** …and on the two pieces of it that move (lib/dance.ts): thinner, so they're seen; as much as the text needs all the same */
+const DANCE_VEIL = 0.55;
 const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'full'];
+const tempos = new Map<string, number | null>();
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 type Choice = Pick<Settings, 'background' | 'backgroundColour' | 'accent' | 'accentColour' | 'scheme'>;
@@ -398,7 +401,12 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   // Spotify's songchange can fire before its player data has the new song, so the cover is read again on a light
   // tick too, as the sidebar's player is: the room never stays a song behind
   let cover = $state<string | null>(spotify.nowPlaying().track?.coverUrl ?? null);
-  const look = () => (cover = spotify.nowPlaying().track?.coverUrl ?? null);
+  let song = $state<string | null>(spotify.nowPlaying().track?.uri ?? null);
+  const look = () => {
+    const track = spotify.nowPlaying().track;
+    cover = track?.coverUrl ?? null;
+    song = track?.uri ?? null;
+  };
   const offSong = spotify.onSongChange(look);
   // (behind the window, over its still picture: lib/dance.ts)
   let searching = $state(spotify.location().startsWith('/search'));
@@ -477,10 +485,14 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       paint(g);
       // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
       const shows = theme?.shows ?? (roomSettings.coverGlow && look?.blur ? look.shows : null);
-      const over = shows ? overCover(g ?? PLAIN, shows, veilNow().room) : null;
+      const moving = roomSettings.coverMoves && !theme;
+      const over = shows ? overCover(g ?? PLAIN, shows, veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
       if (over) {
         set('--nib-muted', over.muted);
-        set('--nib-veil', percent(over.veil));
+        // (the still one under them more than it was, so they stand out from it)
+        set('--nib-veil', percent(moving ? Math.max(over.veil, veilNow().room + 0.12) : over.veil));
+        if (moving) set('--nib-dance-veil', percent(over.veil));
+        else root.style.removeProperty('--nib-dance-veil');
       } else root.style.removeProperty('--nib-veil');
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
@@ -528,6 +540,29 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       void roomSettings.coverMoves;
       danceTo(!spotify.nowPlaying().paused);
     });
+    // as fast as the song is: asked for once it has stayed a moment, kept for as long as Spotify runs
+    $effect(() => {
+      const uri = song;
+      if (!roomSettings.coverMoves || !uri) return;
+      const known = tempos.get(uri);
+      if (known !== undefined) return danceAt(known);
+      let gone = false;
+      const soon = setTimeout(() => {
+        spotify.tempo(uri).then(
+          (bpm) => {
+            if (tempos.size > 400) tempos.clear();
+            tempos.set(uri, bpm);
+            if (!gone) danceAt(bpm);
+          },
+          // (Spotify couldn't be asked: a steady one, and asked again the next time it plays)
+          () => gone || danceAt(null),
+        );
+      }, 600);
+      return () => {
+        gone = true;
+        clearTimeout(soon);
+      };
+    });
   });
 
   return () => {
@@ -546,7 +581,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-muted']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
   };

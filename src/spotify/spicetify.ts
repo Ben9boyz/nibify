@@ -293,6 +293,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     playedHow += moved ? `, it had moved to ${at}: played from there` : `, still at ${at} when read again: left as it was`;
     if (moved) await Player.playUri(uri, {}, { skipTo: { uri: song, index: at } });
   };
+  /** what Spotify says can't be changed while this plays */
+  const cant = (): Pick<NowPlaying, 'cant'> => {
+    const may = safe(() => (Player.data as any)?.restrictions ?? Player.origin?._state?.restrictions, null);
+    if (!may) return {};
+    const no = { ...(may.canToggleShuffle === false ? { shuffle: true as const } : {}), ...(may.canToggleRepeatContext === false ? { repeatAll: true as const } : {}), ...(may.canToggleRepeatTrack === false ? { repeatOne: true as const } : {}) };
+    return Object.keys(no).length ? { cant: no } : {};
+  };
   const nowPlaying = (): NowPlaying => ({
     track: withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0)),
     contextUri: contextOf(),
@@ -300,6 +307,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     paused: !safe(() => Player.isPlaying(), false),
     shuffle: safe(() => Player.getShuffle(), false),
     repeat: REPEATS[safe(() => Player.getRepeat(), 0)] ?? 'off',
+    ...cant(),
     volume: safe(() => Player.getVolume(), 0),
     muted: safe(() => Player.getMute(), false),
     liked: safe(() => Player.getHeart(), false),
@@ -344,8 +352,16 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const own = Player.origin;
       await (typeof own?.setShuffle === 'function' ? own.setShuffle(on) : Player.setShuffle(on));
       for (let i = 0; i < 30 && safe(() => Player.getShuffle(), on) !== on; i++) await new Promise((r) => setTimeout(r, 50));
+      if (safe(() => Player.getShuffle(), on) !== on) throw new Error('shuffle stayed as it was');
     },
-    setRepeat: (mode) => Player.setRepeat(REPEATS.indexOf(mode)),
+    async setRepeat(mode) {
+      const is = () => safe(() => Player.getRepeat(), -1);
+      const to = REPEATS.indexOf(mode);
+      const own = Player.origin;
+      await (typeof own?.setRepeat === 'function' ? own.setRepeat(to) : Player.setRepeat(to));
+      for (let i = 0; i < 30 && is() !== to; i++) await new Promise((r) => setTimeout(r, 50));
+      if (is() !== to) throw new Error(`repeat stayed at ${is()}`);
+    },
     setVolume: (v) => Player.setVolume(Math.min(Math.max(0, v), 1)),
     toggleMute: () => Player.toggleMute(),
     async setLiked(uri, on) {
@@ -837,7 +853,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
     },
     async playShuffled(uri) {
-      await this.setShuffle(true);
+      // (refused on Spotify's own radio: on once the list plays, below)
+      await this.setShuffle(true).catch(() => {});
       if (!orders.has(uri)) await (uri.startsWith('spotify:playlist:') ? this.playlist(uri) : this.album(uri)).catch(() => {});
       const order = orders.get(uri)?.uris ?? [];
       const others = order.filter((u) => u !== playing()?.uri);
@@ -861,7 +878,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         if (contextOf() !== uri) return void (shuffledHow += '; shuffle: not playing, left as it was');
         const started = there();
         const kept = safe(() => Player.getShuffle(), true);
-        if (!kept) await this.setShuffle(true);
+        if (!kept) await this.setShuffle(true).catch(() => {});
         // (the songs to come are there a moment after the first)
         await wait(500);
         const coming = () => queue().nextFrom.map((q) => q.track.uri);
@@ -879,7 +896,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         await wait(700);
         for (let i = 0; i < 10 && ours() && few(); i++) await wait(100);
         if (!ours() || dealt?.from !== list || contextOf() !== uri || !few() || !coming().length) return;
-        await this.setShuffle(false);
+        await this.setShuffle(false).catch(() => {});
         shuffledHow += `, still only ${new Set(coming()).size} to come: Spotify's shuffle turned off`;
       })().catch((e) => void (shuffledHow += `, failed: ${e?.message ?? e}`));
     },
@@ -1177,6 +1194,18 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const rows = songs.map(({ uri, uid }) => ({ uri, uid }));
       if (!rows.length || rows.some((r) => !r.uid) || (after && !after.uid)) throw new Error("can't tell which rows they are");
       await Spicetify.Platform.PlaylistAPI.move(playlistUri, rows, after ? { after: { uri: after.uri, uid: after.uid } } : { before: 'start' });
+    },
+    // (the service Moods reads its songs from too)
+    async tempo(uri) {
+      const id = /^spotify:track:(\w+)$/.exec(uri)?.[1];
+      if (!id) return null;
+      const token = Spicetify.Platform?.AuthorizationAPI?.getState?.()?.token?.accessToken;
+      if (!token) throw new Error('tempo: no token');
+      const r = await fetch(`https://spclient.wg.spotify.com/audio-attributes/v1/audio-features?ids=${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`tempo: HTTP ${r.status}`);
+      const bpm = Number((await r.json())?.audio_features?.[0]?.tempo);
+      return bpm > 0 ? bpm : null;
     },
     async lyrics(track) {
       if (lyricsSeen.has(track.uri)) return lyricsSeen.get(track.uri)!;
