@@ -1,6 +1,7 @@
 // The whole-page report (the Report button at the top, while nibify is being made): Spotify's page as it is now, as
 // a tree, short enough to paste.
-import { drawnBy, startWholeReport, treeOf, wholeReport } from '../src/lib/devreport';
+import { drawnBy } from '../src/lib/drawnBy';
+import { startWholeReport, treeOf, wholeReport } from '../src/lib/devreport';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 describe('the whole-page report', () => {

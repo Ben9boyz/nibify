@@ -30,6 +30,15 @@ describe('the one ⚙', () => {
     expect(document.activeElement).toBe(gear());
   });
 
+  it('says so when the processor draws Spotify, not the graphics card', async () => {
+    const asked = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    open();
+    await fireEvent.click(gear());
+    expect(screen.queryByText(/hardware acceleration/)).toBeNull(); // (not while it opens)
+    expect(await screen.findByText(/hardware acceleration/)).toBeTruthy();
+    asked.mockRestore();
+  });
+
   it('Tab goes round inside it, not on to what lies behind', async () => {
     open();
     await fireEvent.click(gear());

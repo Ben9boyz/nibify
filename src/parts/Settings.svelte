@@ -7,6 +7,7 @@
   "Everything else" opens that view's own panel, whose button is hidden now.
 -->
 <script lang="ts">
+  import { drawnSlowly } from '../lib/drawnBy';
   import { keepInside } from '../lib/focus';
   import { tick, untrack } from 'svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
@@ -68,6 +69,12 @@
   const OPENS_FILLED = 'Spotify’s own page for it fills the view, as any Spotify page. Back goes home.';
   // the side opened on, and the views' settings as they were when it opened (the panel is new each time)
   const here = untrack(() => spotify.location());
+  // (asked when the panel has opened: the first time takes a moment)
+  let slowly = $state(false);
+  $effect(() => {
+    const t = setTimeout(() => (slowly = drawnSlowly()), 400);
+    return () => clearTimeout(t);
+  });
   let side = $state<Side>(here.startsWith('/cd-shelf') ? '3d' : here.startsWith('/accueil') ? '2d' : 'room');
 
   let twoD = $state<TwoD>(untrack(() => read2D(spotify)));
@@ -145,6 +152,7 @@
 
   <div class="lite">
     <Switch label="Lite mode" hint="For a slow computer: no blur, straight covers, and albums open as Spotify’s own page." on={settings.lite} onflip={setLite} />
+    {#if slowly}<p class="slowly">Your graphics card isn’t in use. Turn on hardware acceleration in Spotify’s own settings, and start Spotify again.</p>{/if}
   </div>
 
 {#snippet perRow(label: string, of: 'playlists' | 'albums', n: number)}
@@ -343,6 +351,24 @@
     padding: 14px 16px;
     border-radius: 14px;
     background: var(--nib-glass);
+  }
+  .slowly {
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--nib-line);
+    color: var(--nib-ink);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  /* (a low window: in place of what Lite mode does, or it lay over the last sides) */
+  @media (max-height: 760px) {
+    .lite:has(.slowly) :global(small) {
+      display: none;
+    }
+    .slowly {
+      margin-top: 8px;
+      padding-top: 8px;
+    }
   }
 
   .body {

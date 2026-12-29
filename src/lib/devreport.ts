@@ -4,6 +4,7 @@
 // test ids, labels), where it lies, what hides it, and the first words of its own text. Long lists show their first
 // two and how many more; icons' drawings are left out. Spotify's right panel is in it too, even while the sidebar
 // hides it. Pictures by their host only.
+import { drawnBy } from './drawnBy';
 import { videoReport } from './restVideo';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
@@ -23,23 +24,6 @@ function pinned(): string {
   if (!d) return '(the 2D view has not been opened)';
   return Object.entries(d).map(([k, v]) => `${k} ${String(v).slice(0, 60)}`).join(' · ') || '(none yet)';
 }
-/** How full Spotify's storage is (when it's full, pins and settings stop being saved without a word), and what of
- *  nibify's takes the most. Of the rest only the size: Spotify's names for things can hold who you are. */
-/** Who draws Spotify: with its hardware acceleration off (or no driver for the card) the processor does it all, and everything is slow. */
-export function drawnBy(): string {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl');
-    if (!gl) return 'the PROCESSOR (no WebGL)';
-    const names = gl.getExtension('WEBGL_debug_renderer_info');
-    const by = String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 120);
-    // (given back at once: the 3D view needs one too, and there are few)
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return `${/swiftshader|llvmpipe|software|basic render/i.test(by) ? 'the PROCESSOR' : 'the graphics card'}, ${by}`;
-  } catch (e) {
-    return `(failed: ${String(e).slice(0, 80)})`;
-  }
-}
-
 /** The 2D view's covers: how many of each kind and size are loaded, and how large they're shown (a kind is the start of a
  *  picture's address, the same for everyone's; which picture it is isn't said). */
 export function coversLoaded(): string {
@@ -54,6 +38,8 @@ export function coversLoaded(): string {
   return [...kinds].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${n} × ${k}`).join(' | ') || 'none here';
 }
 
+/** How full Spotify's storage is (when it's full, pins and settings stop being saved without a word), and what of
+ *  nibify's takes the most. Of the rest only the size: Spotify's names for things can hold who you are. */
 export function savedHere(store: Storage = localStorage): string {
   try {
     let all = 0;
