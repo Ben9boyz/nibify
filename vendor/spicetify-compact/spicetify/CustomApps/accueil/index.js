@@ -3627,7 +3627,7 @@ function nibKeep(away) {
     const next = requestAnimationFrame(put);
     return () => cancelAnimationFrame(next);
   }, [away]);
-  return { shown: seen.current, props: { ref: view, className: "nib-home-kept" + (back.current ? " nib-back" : ""), style: away ? { display: "none" } : undefined } };
+  return { shown: seen.current, left, props: { ref: view, className: "nib-home-kept" + (back.current ? " nib-back" : ""), style: away ? { display: "none" } : undefined } };
 }
 
 // nibify: back from one of Spotify's own pages (an album, an artist) you stand where you were. The view is drawn anew
@@ -3706,13 +3706,24 @@ function useNibHold({ away, open, back }) {
   };
   useEffect(() => {
     let after = 0;
-    const read = (e) => {
+    // (you go on here, pressing or scrolling something: you stay. Undo aside)
+    const busy = (e) => {
+      if (e.target?.closest?.(".nib-undo")) return;
+      sprung.current = false;
+      wait(false);
+    };
+    const wait = (on) => {
       clearTimeout(after);
+      for (const n of ["pointerdown", "wheel"]) window[on ? "addEventListener" : "removeEventListener"](n, busy, { capture: true, passive: true });
+      if (on) after = setTimeout(() => { wait(false); if (sprung.current) go(now.current.back, null); sprung.current = false; }, 900);
+    };
+    const read = (e) => {
+      wait(false);
       leave();
       setFoot(null);
       if (!e.detail) {
         // (a moment, to see it land)
-        if (sprung.current) after = setTimeout(() => { if (sprung.current) go(now.current.back, null); sprung.current = false; }, 900);
+        if (sprung.current) wait(true);
         return;
       }
       if (!now.current.away || !nav.current) return;
@@ -3722,7 +3733,7 @@ function useNibHold({ away, open, back }) {
       if (view) setFoot({ left: view.left + view.width / 2, bottom: window.innerHeight - view.bottom + 24 });
     };
     window.addEventListener("nibify:adding", read);
-    return () => { clearTimeout(after); clearTimeout(timer.current); window.removeEventListener("nibify:adding", read); };
+    return () => { wait(false); clearTimeout(timer.current); window.removeEventListener("nibify:adding", read); };
   }, []);
   const hold = away ? {
     onDragEnter: () => {
@@ -3761,9 +3772,26 @@ function AccueilApp() {
   const later = useLater();
   const from = useRef(null);
   const spring = useNibHold({
-    away: main !== "music" || tab.id !== "playlists",
-    open: () => { from.current = { main, sub }; setMain("music"); setSub({ ...sub, music: "playlists" }); },
-    back: () => { if (from.current) { setMain(from.current.main); setSub(from.current.sub); } },
+    away: main !== "music" || tab.id !== "playlists" || path !== "/accueil",
+    open: () => {
+      // (from a page over the tabs, a discography or Stats: out of it, and into it again afterwards)
+      const page = path === "/accueil" ? null : path;
+      from.current = { main, sub, page, left: kept.left.current };
+      setMain("music");
+      setSub({ ...sub, music: "playlists" });
+      if (page) Spicetify.Platform.History.push("/accueil");
+    },
+    back: () => {
+      if (!from.current) return;
+      setMain(from.current.main);
+      setSub(from.current.sub);
+      if (from.current.page && Spicetify.Platform.History.location.pathname === "/accueil") {
+        Spicetify.Platform.History.goBack();
+        // (the tabs under it are where they were too, once it lies over them again)
+        const { left } = from.current;
+        setTimeout(() => { if (left) kept.left.current = left; }, 300);
+      }
+    },
   });
 
   const disco = path.match(/^\/accueil\/discographie\/([A-Za-z0-9]+)/);
