@@ -1011,6 +1011,14 @@
   .songs .song[aria-pressed='true'] {
     background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
   }
+  /* (the quiet text a little nearer the ink, on that tint) */
+  .drop .songs .song[aria-pressed='true'] :is(.a, .alb, .d, .n, .pl, .when) {
+    color: color-mix(in srgb, var(--nib-muted) 60%, var(--nib-ink));
+  }
+  /* (…and the playing song's own colour) */
+  .songs .song[aria-pressed='true'][aria-current='true'] {
+    color: color-mix(in srgb, var(--nib-brass) 30%, var(--nib-ink));
+  }
   .picked {
     position: absolute;
     z-index: 3;
@@ -1071,7 +1079,7 @@
   .song[aria-current='true'] {
     background: color-mix(in srgb, var(--nib-brass) 12%, transparent);
     /* (on its own tint: a little nearer the ink, to stand out from it) */
-    color: color-mix(in srgb, var(--nib-brass) 82%, var(--nib-ink));
+    color: color-mix(in srgb, var(--nib-brass) 72%, var(--nib-ink));
     font-weight: 700;
   }
   /* how far the playing song is, along its row's foot, between its rounded corners */
