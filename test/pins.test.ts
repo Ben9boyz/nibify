@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs';
 
 const code = readFileSync('vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js', 'utf8');
 const cut = (a: string, b: string) => code.slice(code.indexOf(a), code.indexOf(b, code.indexOf(a)));
-const lift = new Function(`${cut('const DRAG_TYPES', '// Props de cible')}
-  return nibLift;`.replace(/window\.addEventListener[\s\S]*?(?=\n\s*return nibLift)/, ''))() as (dt: unknown) => string | null;
+const lift = new Function(`${cut('const DRAG_TYPES', '// (how the last drag went')}\n  return nibLift;`)() as (dt: unknown) => string | null;
 const dt = (held: Record<string, string>) => ({ types: Object.keys(held), getData: (t: string) => held[t] ?? '' });
 
 it('an album, a playlist, an artist or a folder is something to pin; a song, or a pin being moved, is not', () => {
@@ -34,4 +33,35 @@ ${cut('function nibPin', 'function PinHero')}\nreturn nibPin;`)({ AccueilCore: c
   // a saved pin that can't be found any more shows nowhere, so it gives its place up
   pin('spotify:album:n', null, both.slice(0, 1));
   expect(core.setPins).toHaveBeenLastCalledWith(['spotify:playlist:a', 'accueil:liked']);
+});
+
+it('while songs or an album are dragged the playlists are told; not for a playlist, and not once it is let go', () => {
+  vi.useFakeTimers();
+  // (its own window, so its listeners go with the test)
+  const win = new EventTarget();
+  new Function('window', cut('const DRAG_TYPES', '// Props de cible'))(win);
+  const adding = () => document.body.classList.contains('nib-adding');
+  const drag = (held: Record<string, string>) => {
+    win.dispatchEvent(Object.assign(new Event('dragstart'), { dataTransfer: dt(held) }));
+    vi.advanceTimersByTime(100);
+  };
+  const end = () => (win.dispatchEvent(new Event('dragend')), vi.advanceTimersByTime(100));
+  drag({ 'text/x-spotify-tracks': 'spotify:track:t' });
+  expect(adding()).toBe(true);
+  end();
+  expect(adding()).toBe(false);
+  drag({ 'text/uri-list': 'https://open.spotify.com/album/abc' });
+  expect(adding()).toBe(true);
+  end();
+  drag({ 'text/uri-list': 'https://open.spotify.com/playlist/abc' });
+  expect(adding()).toBe(false);
+  end();
+  // let go before it had begun, or what was dragged went away under it
+  win.dispatchEvent(Object.assign(new Event('dragstart'), { dataTransfer: dt({ 'text/x-spotify-tracks': 'spotify:track:t' }) }));
+  end();
+  expect(adding()).toBe(false);
+  drag({ 'text/x-spotify-tracks': 'spotify:track:t' });
+  win.dispatchEvent(new Event('pointermove'));
+  expect(adding()).toBe(false);
+  vi.useRealTimers();
 });

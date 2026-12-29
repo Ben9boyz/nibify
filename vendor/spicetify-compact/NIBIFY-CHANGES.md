@@ -46,3 +46,4 @@ Each change is marked `nibify:` in the code.
 | back to a long grid | `spicetify/CustomApps/accueil/index.js` | on the way back only the covers down to where you were are drawn at once, the rest load after (`SectionlessGrid`). |
 | a mood's ▶ plays all of it | `spicetify/CustomApps/accueil/index.js` | the mix has an address of its own (`nibMixUri`), not the first playlist's, which Spotify played instead; Spotify's shuffle is on before a mix or Liked Songs starts (`nibShuffle`); if the list isn't taken, it's queued. |
 | the chosen style or mood stays in sight | `spicetify/CustomApps/accueil/index.js` | when it would be folded behind +N, it comes right after All (`FitRow`). |
+| songs dragged: where they can go | `spicetify/CustomApps/accueil/index.js` | while songs or an album are dragged, playlists that can't take them step back (`nibAdding`; how it looks is in nibify.css); a shared playlist you may add to takes them too (`takes`). |

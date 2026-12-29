@@ -917,6 +917,7 @@ async function fetchPlaylists() {
       name: i.name,
       img: i.images?.[0]?.url || null,
       baseSub: i.isOwnedBySelf ? tr("Toi") : i.owner?.name || i.madeForName || "Playlist",
+      takes: !!(i.isOwnedBySelf || i.isCollaborative || i.canAdd), // nibify: songs can be put in it (a shared one of someone else's too)
       group: i.isOwnedBySelf ? "self" : i.owner?.uri === "spotify:user:spotify" ? "spotify" : "others",
       lastPlayedAt: i.lastPlayedAt || "",
     }));
@@ -1059,12 +1060,27 @@ function nibLift(dt) {
 }
 // (how the last drag went, for nibify's report: src/lib/devreport.ts)
 const nibDrag = (window.nibDrag = { });
+// (while songs or an album are dragged, the playlists they can't go in step back: CSS, .nib-adding)
+let nibAddingSoon = 0;
+function nibAdding() {
+  clearTimeout(nibAddingSoon);
+  nibAddingSoon = setTimeout(() => {
+    document.body.classList.add("nib-adding");
+    // (the mouse moves by itself again only when the drag is over, whatever became of what was dragged)
+    window.addEventListener("pointermove", nibAdded, { capture: true, once: true });
+  }, 60);
+}
+function nibAdded() {
+  clearTimeout(nibAddingSoon);
+  document.body.classList.remove("nib-adding");
+}
 function nibStarted(e) {
   if (nibLifted) return;
   const card = e.target?.closest?.(":is(.acc-card, .acc-tile)[data-uri]");
   const read = nibLift(e.dataTransfer);
   nibLifted = (read && card && nibUriOf(card.dataset.uri)) || read;
   nibDrag.read = nibLifted ? nibLifted.split(":").at(-2) : "nothing to pin in it";
+  if (nibLifted ? nibLifted.startsWith("spotify:album:") : e.dataTransfer && draggedUris(e.dataTransfer).length) nibAdding();
   // (a moment later: a drag whose page changes as it starts is given up by the browser)
   if (nibLifted) setTimeout(() => window.dispatchEvent(new Event("nibify:lifted")));
 }
@@ -1079,6 +1095,7 @@ window.addEventListener("dragstart", (e) => {
 window.addEventListener("dragstart", nibStarted);
 for (const end of ["dragend", "drop"]) window.addEventListener(end, (e) => {
   if (end === "drop") nibDrag.letGo = e.target?.closest?.(".nib-pins, .acc-heroes") ? "among the pins" : `on ${e.target?.className?.toString().split(" ")[0] || e.target?.tagName}`;
+  nibAdded();
   if (!nibLifted) return; setTimeout(() => { nibLifted = null; window.dispatchEvent(new Event("nibify:lifted")); });
 }, true);
 
@@ -1760,7 +1777,7 @@ function Tile({ card, showOwner }) {
   // playing) and can be reached and opened from the keyboard.
   const open = () => openUri(card.uri);
   return withMenu(card.uri, h("div", { className: "acc-tile" + (over ? " is-drop" : ""), onClick: open, title: tip, "data-uri": card.uri, tabIndex: 0,
-      onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }, ...(card.group === "self" ? drop : {}) },
+      onKeyDown: (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }, "data-takes": card.takes ? "" : undefined, ...(card.takes ? drop : {}) },
     h("div", { className: "acc-tile-img" },
       card.img ? h("img", { ...nibCover(card.img), alt: "", draggable: false }) : null,
       card.when ? h("span", { className: "acc-tile-n" }, card.when) : card.n > 0 && readSettings().showPlays && h("span", { className: "acc-tile-n" }, card.n),

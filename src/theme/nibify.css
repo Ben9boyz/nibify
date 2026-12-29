@@ -1706,6 +1706,14 @@ body.nibify .acc-more {
   transform: none;
 }
 
+/* songs or an album are being dragged (accueil's nibAdding): the playlists they can't go in step back */
+body.nibify.nib-adding .acc-page .acc-tile {
+  transition: opacity 180ms ease;
+}
+body.nibify.nib-adding .acc-page .acc-tile:not([data-takes]) {
+  opacity: 0.28;
+}
+
 /* something is being dragged out of it: it steps aside, so what's behind can be dropped on.
    (By `translate`, never `transform`: with that one eased, lying flat a frame after its turn made it turn over again.) */
 .nib-pull.out,
