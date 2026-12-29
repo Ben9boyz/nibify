@@ -41,17 +41,27 @@ it('an album goes in disc by disc, a playlist as it is', async () => {
   await waitFor(() => expect(names()).toEqual(['a1', 'a2', 'b1', 'x', 'y']));
 });
 
-it("anywhere else it's left alone, and so are a pin and a row of the queue being moved", async () => {
+it("anywhere else it's left alone, and so is a row of the queue being moved", async () => {
   const { inside, outside, names } = begin();
   const dt = drag({ 'text/x-spotify-tracks': 'spotify:track:three' });
   expect(await fireEvent.dragOver(outside, { dataTransfer: dt })).toBe(true);
   expect(place()?.classList.contains('is-over')).toBe(false);
   expect(await fireEvent.drop(outside, { dataTransfer: dt })).toBe(true);
-  for (const held of <Record<string, string>[]>[{ 'text/plain': 'spotify:track:three' }, { 'application/x-accueil-pin': 'spotify:album:two', 'text/uri-list': 'https://open.spotify.com/album/two' }]) {
+  for (const held of <Record<string, string>[]>[{ 'text/plain': 'spotify:track:three' }]) {
     expect(await fireEvent.dragOver(inside, { dataTransfer: drag(held) })).toBe(true);
     expect(place()).toBeNull();
   }
   expect(names()).toEqual([]);
+});
+
+it('a pin of the 2D view goes in too; Liked Songs and artists there do not, and it says so', async () => {
+  const { inside, names } = begin();
+  const pin = (uri: string) => ({ dataTransfer: drag({ 'application/x-accueil-pin': uri }) });
+  await fireEvent.drop(inside, pin('spotify:playlist:p'));
+  await waitFor(() => expect(names()).toEqual(['x', 'y']));
+  await fireEvent.drop(inside, pin('accueil:liked'));
+  expect(await screen.findByText('Songs, albums and playlists can go in the queue')).toBeTruthy();
+  expect(names()).toEqual(['x', 'y']);
 });
 
 it('says so when Spotify refuses, with nothing to undo', async () => {
@@ -60,4 +70,14 @@ it('says so when Spotify refuses, with nothing to undo', async () => {
   await fireEvent.drop(inside, { dataTransfer: drag({ 'text/x-spotify-tracks': 'spotify:track:three' }) });
   expect(await screen.findByText("Couldn't add that to the queue")).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+it("an artist can't go in, and it says what can; a picture from elsewhere is left without a word", async () => {
+  const { inside, names } = begin();
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/uri-list': 'https://example.com/cat.png' }) });
+  await new Promise((r) => setTimeout(r, 20));
+  expect(screen.queryByRole('status')).toBeNull();
+  await fireEvent.drop(inside, { dataTransfer: drag({ 'text/uri-list': 'https://open.spotify.com/artist/z' }) });
+  expect(await screen.findByText('Songs, albums and playlists can go in the queue')).toBeTruthy();
+  expect(names()).toEqual([]);
 });
