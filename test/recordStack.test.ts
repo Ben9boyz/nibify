@@ -121,3 +121,16 @@ it("a cover of the 2D view can be picked up, by itself, not by a button on it", 
   expect(drag(card).get('text/uri-list')).toBe('https://open.spotify.com/playlist/p');
   stop();
 });
+
+it("the rows of Stats and of your tops are dragged as covers are, as what they are", async () => {
+  document.body.innerHTML =
+    '<div class="acc-srow" data-drags="spotify:track:one"><img alt="" draggable="false"><div class="acc-srow-title">Harbour one</div></div><div class="acc-srow"><b>no address</b></div>';
+  const stop = startDrags(spotifyWith());
+  const [song, none] = [...document.querySelectorAll<HTMLElement>('.acc-srow')];
+  await fireEvent.pointerDown(song!.querySelector('img')!, { button: 0 });
+  await fireEvent.pointerDown(none!, { button: 0 });
+  expect(song!.draggable).toBe(true);
+  expect(none!.draggable).toBeFalsy();
+  expect([...drag(song!).values()].join(' ')).toContain('one');
+  stop();
+});

@@ -3213,10 +3213,11 @@ function StatRow({ i, kind, e, count }) {
     : kind === "track" || kind === "album" ? [tr(e.plays > 1 ? "{n} écoutes" : "{n} écoute", { n: fmtNum(e.plays) }), fmtDur(e.ms)]
     : [fmtDur(e.ms)];
   const open = () => { if (playable(uri)) openUri(uri); };
-  const row = h("div", { className: "acc-srow" + (playable(uri) ? " is-link" : ""), onClick: open },
+  // nibify: data-drags, what it's dragged as (src/twod/drag.ts), here and in SpotifyTopRow
+  const row = h("div", { className: "acc-srow" + (playable(uri) ? " is-link" : ""), "data-drags": playable(uri) ? uri : undefined, onClick: open },
     h("span", { className: "acc-srow-rank" + (i < 3 ? " is-top" : "") }, i + 1),
     h("div", { className: "acc-srow-img" + (kind === "artist" ? " is-round" : "") },
-      img && h("img", { src: img, alt: "", loading: "lazy" }),
+      img && h("img", { src: img, alt: "", loading: "lazy", draggable: false }),
       playable(uri) && kind !== "artist" && h("button", { className: "acc-srow-play", "aria-label": tr("Lire ") + title, onClick: (ev) => { ev.stopPropagation(); play(uri); } }, h(PlayIcon))),
     h("div", { className: "acc-srow-text" },
       h("div", { className: "acc-srow-title" }, title || "—"),
@@ -3396,10 +3397,10 @@ function fetchSpotifyTops(range) {
 }
 
 function SpotifyTopRow({ i, item, round }) {
-  return withMenu(item.uri, h("div", { className: "acc-srow is-link", onClick: () => openUri(item.uri) },
+  return withMenu(item.uri, h("div", { className: "acc-srow is-link", "data-drags": item.uri, onClick: () => openUri(item.uri) },
     h("span", { className: "acc-srow-rank" + (i < 3 ? " is-top" : "") }, i + 1),
     h("div", { className: "acc-srow-img" + (round ? " is-round" : "") },
-      item.img && h("img", { src: item.img, alt: "", loading: "lazy" }),
+      item.img && h("img", { src: item.img, alt: "", loading: "lazy", draggable: false }),
       !round && h("button", { className: "acc-srow-play", "aria-label": tr("Lire ") + item.name, onClick: (ev) => { ev.stopPropagation(); play(item.uri); } }, h(PlayIcon))),
     h("div", { className: "acc-srow-text" },
       h("div", { className: "acc-srow-title" }, item.name),
