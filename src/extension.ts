@@ -18,6 +18,7 @@ import { startLegible } from './lib/legible';
 import { startMenus } from './lib/menus';
 import { startPageReport } from './lib/pagereport';
 import { startWholeReport } from './lib/devreport';
+import { startSearchDrop } from './lib/searchDrop';
 import { startLagReport } from './lib/lag';
 import { startMarks } from './lib/marks';
 import { startUndo } from './lib/undo';
@@ -117,6 +118,8 @@ whenReady(() => {
   part('lag report', () => startLagReport(spotify));
   // Spotify's drop-downs in the room's colours, or the open page's own
   part('drop-downs', () => startMenus());
+  // and what drops down under the search, on a solid sheet
+  part('search drop-down', () => startSearchDrop());
   // how many covers to a row, and where their names go (Tune the room → 2D covers)
   part('2D covers', () => startGridLook());
   // the long grids load on as you scroll, no Show more to press

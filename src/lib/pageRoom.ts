@@ -60,9 +60,10 @@ export function startPageRooms(spotify: SpotifyAdapter, { everyMs = 500 } = {}):
     // (the header's picture as it is now: a playlist's often loads after its page is drawn)
     const image = uri && !room ? headerImage() : null;
     if (uri && image) void warmPage(uri, image).then((r) => r && paintPage());
-    const target = room && page;
-    for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (el !== target && !el.closest('.nib-drop, .nib-pull')) paintOwn(el, null);
-    if (target && (target.dataset.nibPage !== room.scheme || target.style.getPropertyValue('--nib-room') !== room.vars['--nib-room'])) paintOwn(target, room);
+    // (and the bar Spotify brings down over the page as it scrolls, beside it: the page's name is on it)
+    const targets = room ? [page, main?.querySelector<HTMLElement>('.main-topBar-container')].filter((el) => !!el) : [];
+    for (const el of document.querySelectorAll<HTMLElement>('[data-nib-page]')) if (!targets.includes(el) && !el.closest('.nib-drop, .nib-pull')) paintOwn(el, null);
+    for (const el of targets) if (el.dataset.nibPage !== room!.scheme || el.style.getPropertyValue('--nib-room') !== room!.vars['--nib-room']) paintOwn(el, room);
     // (marked at once, before it's first drawn: marks.ts)
     refreshMarks();
   });

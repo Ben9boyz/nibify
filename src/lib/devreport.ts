@@ -6,6 +6,7 @@
 // hides it. Pictures by their host only.
 import { drawnBy } from './drawnBy';
 import { videoReport } from './restVideo';
+import { searchDropReport } from './searchDrop';
 import { seekTimeReport } from './seekTime';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
@@ -19,7 +20,7 @@ import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 
-const REPORT_BUILD = 16;
+const REPORT_BUILD = 17;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while the button is there */
 let lastDrag = '(none yet)';
 /** the 2D view's own word on it (vendor accueil's nibDrag) */
@@ -205,6 +206,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `the window stood still:\n  ${freezes()}`,
     `canvas video: ${videoReport()}`,
     `Spotify's own time over the song's line: ${seekTimeReport()}`,
+    `what last dropped down under the search: ${searchDropReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,
     `last playlist read: ${spotify.playedReport().read}`,

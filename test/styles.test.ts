@@ -102,3 +102,18 @@ it("the bar's shuffle, back, forward, repeat and speaker are full screen's own i
   const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replaceAll('%3C', '<').replaceAll('%3E', '>');
   for (const name of ['shuffle', 'prev', 'next', 'repeat', 'vol', 'mute'] as const) expect(css).toContain(ICONS[name].replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"').replaceAll('"', "'"));
 });
+
+// (it was see-through on Spotify's own pages, by a rule for the others that counted for more: dark words on the dark room)
+it("an album's page is painted in its own colours over the rule that has Spotify's other pages see-through", () => {
+  const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const style = document.head.appendChild(document.createElement('style'));
+  // (in the order they stand in)
+  const rules = [...css.matchAll(/[^{}]*\{[^{}]*\}/g)].map(([r]) => r).filter((r) => /nib-theirs\.nib-theirs :is\(\.main-view-container|\.main-view-container\[data-nib-page\]\[data-nib-page\] \{/.test(r));
+  expect(rules).toHaveLength(2);
+  style.textContent = rules.map((r) => r.replace(/background:\s*linear[^;]*;/, 'background: rgb(1, 2, 3) !important;')).join('');
+  document.body.className = 'nibify';
+  document.body.innerHTML = '<div class="Root__main-view nib-theirs"><div class="main-view-container nib-entity" data-nib-page="light"></div></div>';
+  expect(getComputedStyle(document.querySelector('.main-view-container')!).backgroundColor).toBe('rgb(1, 2, 3)');
+  style.remove();
+  document.body.className = '';
+});

@@ -8,7 +8,7 @@ describe("a record's page in its own colours", () => {
     const room = await import('../src/lib/room.svelte');
     const own = { scheme: 'light' as const, vars: { '--nib-room': '#f0e0e8', '--nib-page-cover': 'url("data:image/webp;base64,AAA")' } };
     const warm = vi.spyOn(room, 'pageRoomNow').mockImplementation((uri) => (uri === 'spotify:album:beatopia' ? own : null));
-    document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"></div></div>';
+    document.body.innerHTML = '<div class="Root__main-view"><header class="main-topBar-container"></header><div class="main-view-container"></div></div>';
     const spotify = createFakeSpotify({ start: '/accueil' });
     // (the tick far off: only the page being drawn may paint it)
     const stop = startPageRooms(spotify, { everyMs: 60_000 });
@@ -18,6 +18,9 @@ describe("a record's page in its own colours", () => {
     const page = document.querySelector<HTMLElement>('.main-view-container')!;
     expect(page.dataset.nibPage).toBe('light');
     expect(page.style.getPropertyValue('--nib-page-cover')).toContain('data:image');
+    // (the bar with the page's name, beside the page, in the same room)
+    const bar = document.querySelector<HTMLElement>('.main-topBar-container')!;
+    expect(bar.dataset.nibPage).toBe('light');
     stop();
     warm.mockRestore();
   });

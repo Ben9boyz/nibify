@@ -7,6 +7,7 @@
 //   .Root__main-view.nib-theirs       it isn't: a page of Spotify's own is
 //   .main-view-container.nib-entity   it holds an album's, a playlist's or an artist's page
 //   .main-view-container.nib-acc      it holds the 2D view
+//   .nib-filters                      the search page's row of Songs, Albums, Artists…, which stays at the top
 import type { Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 
@@ -38,6 +39,10 @@ export const refreshMarks = timed('marks', (): void => {
       // (the 2D view has no such page in it: not looked for there)
       mark(page, 'nib-entity', !twoD && !!page.querySelector(ENTITY));
       mark(page, 'nib-acc', twoD);
+      // (its class is scrambled: known by the row of filters in it, set in Spotify's page margins)
+      const row = twoD ? null : page.querySelector('main .contentSpacing > .search-searchCategory-contentArea')?.parentElement?.parentElement;
+      for (const old of [...page.getElementsByClassName('nib-filters')]) if (old !== row) mark(old, 'nib-filters', false);
+      if (row) mark(row, 'nib-filters', true);
     }
   }
 });
@@ -64,6 +69,6 @@ export function startMarks(): Unsubscribe {
     classes?.disconnect();
     classes = null;
     if (frame) cancelAnimationFrame(frame);
-    for (const n of ['nib-acc', 'nib-theirs', 'nib-entity']) for (const el of document.querySelectorAll(`.${n}`)) el.classList.remove(n);
+    for (const n of ['nib-acc', 'nib-theirs', 'nib-entity', 'nib-filters']) for (const el of document.querySelectorAll(`.${n}`)) el.classList.remove(n);
   };
 }

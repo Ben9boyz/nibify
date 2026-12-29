@@ -23,6 +23,13 @@ describe('the marks', () => {
     expect(page.classList.contains('nib-entity')).toBe(false);
   });
 
+  it("marks the search page's row of filters, whatever Spotify calls it", async () => {
+    document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"><main><div><div class="WLAk85"><div class="x contentSpacing"><div class="search-searchCategory-contentArea"></div></div></div><div class="contentSpacing"></div></div></main></div></div>';
+    stop = startMarks();
+    expect(document.querySelector('.WLAk85')!.classList.contains('nib-filters')).toBe(true);
+    expect(document.querySelectorAll('.nib-filters')).toHaveLength(1);
+  });
+
   it('puts a mark back when React sets the classes afresh', async () => {
     document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"><section data-testid="album-page"></section></div></div>';
     stop = startMarks();

@@ -291,6 +291,28 @@ body.nibify.nib-bar .Root__now-playing-bar * {
   --decorative-base: var(--nib-ink);
   --decorative-subdued: var(--nib-line);
 }
+/* What drops down under the search (found by where it is, src/lib/searchDrop.ts): one solid sheet from top to foot. Its
+   surface was the top bar's glass, so the covers behind showed through its lower rows */
+body.nibify.nibify .nib-search-drop {
+  background: var(--nib-panel) !important;
+}
+body.nibify.nibify .nib-search-drop .nib-search-in {
+  background: none !important;
+}
+body.nibify.nibify .nib-search-drop,
+body.nibify.nibify .nib-search-drop * {
+  --background-base: transparent;
+  --background-elevated-base: transparent;
+  --background-elevated-highlight: var(--nib-glass2);
+  --background-elevated-press: var(--nib-glass2);
+  --background-highlight: var(--nib-glass2);
+  --background-tinted-base: var(--nib-glass);
+  --background-tinted-highlight: var(--nib-glass2);
+  --text-base: var(--nib-ink);
+  --text-subdued: var(--nib-muted);
+  --essential-base: var(--nib-ink);
+  --essential-subdued: var(--nib-muted);
+}
 body.nibify .Root__main-view.nib-acc,
 body.nibify .Root__main-view.nib-acc .main-view-container,
 body.nibify .Root__main-view.nib-acc .main-view-container__scroll-node {
@@ -1119,6 +1141,17 @@ body.nibify.nib-friends .Root__right-sidebar * {
 }
 body.nibify.nib-friends .Root__right-sidebar {
   background: var(--nib-dark-room, var(--nib-bg)) !important;
+}
+
+/* (their songs and the small icons beside them are Spotify's own see-through white: gone in a light room) */
+:root[data-ground='light'] body.nibify.nib-modified.nib-friends .Root__right-sidebar li :is(p, p *) {
+  color: var(--nib-muted) !important;
+}
+:root[data-ground='light'] body.nibify.nib-modified.nib-friends .Root__right-sidebar li p svg {
+  fill: var(--nib-muted) !important;
+}
+:root[data-ground='light'] body.nibify.nib-modified.nib-friends .Root__right-sidebar li p.encore-text-body-small-bold a {
+  color: var(--nib-ink) !important;
 }
 
 /* Spotify's other pages (What's New, search, a show, a genre…): on the room itself, as the 2D view is, not on
@@ -2229,11 +2262,55 @@ body.nibify .Root__main-view :is(.main-entityHeader-backgroundColor, .main-entit
 }
 /* A page opened anywhere but the 2D view (search, the library) fills the main view as Spotify's does, not floating;
    in its own picture's room as the sleeve is (src/lib/pageRoom.ts), its picture blurred behind it, veiled. */
-body.nibify.nibify .Root__main-view .main-view-container[data-nib-page] {
+/* (its attribute twice: told once, the rule that has Spotify's other pages see-through won over it, and the page stood in its
+   own ink on the room's ground: dark on dark, the owner's Report) */
+body.nibify.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-page] {
   background:
     linear-gradient(color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent), color-mix(in srgb, var(--nib-sleeve-ground) var(--nib-page-veil), transparent)),
     var(--nib-page-cover, none) center / cover no-repeat,
     var(--nib-sleeve-ground) !important;
+}
+/* The bar that comes down over such a page as it's scrolled, with its name: on the page's own ground too, not the colour
+   Spotify took from the cover (src/lib/pageRoom.ts puts the page's room on it) */
+body.nibify.nibify .Root__main-view .main-topBar-background {
+  background: var(--nib-sleeve-ground) !important;
+}
+/* What stays at the top as a page scrolls (a song list's column names; the search's Songs, Albums, Artists…): the page's own
+   ground behind it, softly ending, so the rows don't run through its words. Only while it's stuck, where the browser can
+   tell */
+body.nibify .Root__main-view .main-trackList-trackListHeader,
+body.nibify .Root__main-view .nib-filters {
+  container-type: scroll-state;
+}
+body.nibify .Root__main-view .main-trackList-trackListHeader::before,
+body.nibify .Root__main-view .nib-filters::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--nib-sleeve-ground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s linear;
+}
+body.nibify .Root__main-view .nib-filters::before {
+  inset: 0 0 -14px;
+  -webkit-mask-image: linear-gradient(var(--nib-ink) calc(100% - 22px), transparent);
+  mask-image: linear-gradient(var(--nib-ink) calc(100% - 22px), transparent);
+}
+@container scroll-state(stuck: top) {
+  body.nibify .Root__main-view .main-trackList-trackListHeader::before,
+  body.nibify .Root__main-view .nib-filters::before {
+    opacity: 1;
+  }
+}
+@supports not (container-type: scroll-state) {
+  body.nibify .Root__main-view .nib-filters::before {
+    opacity: 1;
+  }
+  body.nibify .Root__main-view .main-trackList-trackListHeader::before {
+    opacity: 0.92;
+  }
 }
 /* A header picture across the top (an artist's photo, a playlist's banner such as a Radio's): Spotify keeps it still
    under the page and covered it with its own wash as you scrolled, a wash the room has taken away. Here it fades out
@@ -2343,6 +2420,23 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
 #nibify-lag-report {
   left: calc(50% + 38px);
   translate: none;
+}
+/* (out of the search's way: they lay on its words. Beside it where the window is wide enough, else gone while it's typed in) */
+@media (min-width: 1500px) {
+  #nibify-lag-report,
+  #nibify-dev-report {
+    top: 21px;
+    left: calc(50% - 286px);
+    translate: -100% 0;
+  }
+  #nibify-dev-report {
+    left: calc(50% - 338px);
+  }
+}
+@media (max-width: 1499px) {
+  :is(#nibify-lag-report, #nibify-dev-report).nib-aside {
+    display: none;
+  }
 }
 
 /* The playing song's bars in a song list: Spotify's own is a green GIF, which no colour reaches. Its picture is moved
