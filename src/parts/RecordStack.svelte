@@ -7,6 +7,8 @@
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { pageRoomNow, paintOwn, warmPage } from '../lib/room.svelte';
+  import { onceDrawn, stepInto } from '../lib/focus';
+  import { readRecord } from '../lib/records';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import type { Flip } from '../twod/pull';
   import AlbumDrop from './AlbumDrop.svelte';
@@ -49,6 +51,10 @@
     shown: Shown;
     /** what it was opened from, which gets the focus back */
     from: HTMLElement | null;
+    /** a record out of a discography: those it stood among */
+    among?: readonly { uri: string; name: string; coverUrl: string | null }[];
+    /** flipped to, from that side */
+    way?: -1 | 1;
   }
   const GONE_MS = 220;
   let ids = 0;
@@ -57,7 +63,7 @@
   /** the top one, on its way off */
   let leaving = $state(false);
   let off: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(off));
+  onDestroy(() => (clearTimeout(off), clearTimeout(covered), focusing()));
   let box: HTMLElement;
 
   const still = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,17 +81,20 @@
   /** takes off at once one that was on its way */
   const settle = () => {
     clearTimeout(off);
+    clearTimeout(covered);
+    // (flipped a moment ago: the one before is still there, under the one laid over it)
+    if (sheets.at(-1)?.way && sheets.at(-2)?.kind === 'record' && sheets.length > 3) sheets = sheets.toSpliced(-2, 1);
     if (!leaving) return;
     leaving = false;
     sheets = sheets.slice(0, -1);
   };
 
-  async function open(kind: Sheet['kind'], uri: string, shown: Shown): Promise<void> {
+  async function open(kind: Sheet['kind'], uri: string, shown: Shown, among?: Sheet['among']): Promise<void> {
     settle();
     const from = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement : null;
     // (the artist whose discography this record came from: that's under it already)
     if (sheets.at(-2)?.uri === uri) return void back();
-    await change([...sheets, { id: ++ids, kind, uri, shown, from }]);
+    await change([...sheets, { id: ++ids, kind, uri, shown, from, among }]);
     box.querySelector<HTMLElement>('.sheet:last-child .back')?.focus({ preventScroll: true });
   }
 
@@ -96,7 +105,13 @@
     if (sheets.length < 2) return false;
     leaving = true;
     off = setTimeout(
-      () => void change(sheets.slice(0, -1)).then(() => gone.from?.isConnected && box.contains(document.activeElement ?? null) === false && gone.from.focus({ preventScroll: true })),
+      () =>
+        void change(sheets.slice(0, -1)).then(() => {
+          // (flipped on since: the cover of the one you ended on, wherever the discography is scrolled)
+          const on = gone.way ? box.querySelector<HTMLElement>(`.sheet:last-child [data-record="${CSS.escape(gone.uri)}"]`) : gone.from;
+          if (gone.way) on?.scrollIntoView?.({ block: 'nearest' });
+          if (on?.isConnected && !box.contains(document.activeElement)) on.focus({ preventScroll: true });
+        }),
       still() ? 0 : GONE_MS,
     );
     return true;
@@ -105,6 +120,47 @@
   /** An artist's discography over what's there (Spotify's right-click asked for it, twod/drop.ts). */
   export function artist(uri: string): void {
     if (sheets[top]?.uri !== uri) void open('artist', uri, { name: '', coverUrl: null });
+  }
+
+  const FLIP_MS = 340;
+  let covered: ReturnType<typeof setTimeout> | undefined;
+  let focusing = () => {};
+  /** the record before or after the top one, among those it came from */
+  const beside = (way: -1 | 1) => {
+    const { among, uri } = sheets.at(-1)!;
+    const i = among?.findIndex((r) => r.uri === uri) ?? -1;
+    return i < 0 ? undefined : among![i + way];
+  };
+  const readOn = (way: -1 | 1) => {
+    const next = beside(way);
+    if (!next) return;
+    readRecord(spotify, next.uri).catch(() => {});
+    if (next.coverUrl) void warmPage(next.uri, next.coverUrl);
+  };
+  /** through an artist's records, one opened from their discography: laid over the one before, which then goes */
+  const amongThem: Flip = {
+    can: (way) => !!beside(way),
+    ahead: readOn,
+    go(way, button = false) {
+      settle();
+      const next = beside(way);
+      if (!next) return;
+      const { among } = sheets.at(-1)!;
+      void change([...sheets, { id: ++ids, kind: 'record', uri: next.uri, shown: { name: next.name, coverUrl: next.coverUrl }, from: null, among, way }]);
+      covered = setTimeout(() => (settle(), readOn(way)), FLIP_MS);
+      focusing();
+      focusing = onceDrawn(() => {
+        const pressed = button && box.querySelector<HTMLElement>(`.sheet:last-child .flip${way > 0 ? '.next' : ':not(.next)'}:not(:disabled)`);
+        const panel = box.closest<HTMLElement>('.nib-drop, .nib-pull');
+        if (pressed) pressed.focus({ preventScroll: true });
+        else if (panel) stepInto(panel);
+      });
+    },
+  };
+  /** what the arrow keys flip through now: the covers in the view, an artist's records, or nothing (a discography) */
+  export function flipping(): Flip | undefined {
+    const now = sheets[top]!;
+    return top === 0 ? flip : now.kind === 'record' ? amongThem : undefined;
   }
 
   /** a record opened from a discography is in its own cover's colours, as the first is (drop.ts, pull.ts) */
@@ -118,7 +174,7 @@
 
 <div class="stack" class:sleeve={variant === 'sleeve'} class:deep={sheets.length > 1} bind:this={box}>
   {#each sheets as sheet, i (sheet.id)}
-    <div class="sheet" class:under={i < top} class:over={i > 0} class:leaving={i > top} inert={i > top} use:dress={sheet}>
+    <div class="sheet" class:under={i < top} class:over={i > 0} class:leaving={i > top} inert={i > top} class:flipped={!!sheet.way} style:--side={sheet.way === -1 ? -1 : undefined} use:dress={sheet}>
       {#if sheet.kind === 'record'}
         <AlbumDrop
           {spotify}
@@ -130,11 +186,11 @@
           {onready}
           start={i ? 0 : start}
           onback={i ? back : undefined}
-          flip={i ? undefined : flip}
+          flip={i ? amongThem : flip}
           onartist={(uri, name) => void open('artist', uri, { name, coverUrl: null })}
         />
       {:else}
-        <ArtistShelf {spotify} {variant} uri={sheet.uri} name={sheet.shown.name} {onclose} onback={back} onrecord={(uri, shown) => void open('record', uri, shown)} />
+        <ArtistShelf {spotify} {variant} uri={sheet.uri} name={sheet.shown.name} {onclose} onback={back} onrecord={(uri, shown, among) => void open('record', uri, shown, among)} />
       {/if}
     </div>
   {/each}
@@ -176,7 +232,7 @@
   @keyframes lay {
     from {
       opacity: 0;
-      transform: translateX(36px);
+      transform: translateX(calc(36px * var(--side, 1)));
     }
     22% {
       opacity: 1;

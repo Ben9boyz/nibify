@@ -544,7 +544,7 @@
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
 <section class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
-  {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back (Esc)"><Icon name="back" size={17} /></button>{/if}
+  {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back to the discography (Esc)"><Icon name="crate" size={17} /></button>{/if}
   {#if flip}
     <button class="x flip" type="button" disabled={!ends[0]} onpointerenter={reach(-1)} onclick={() => flip.go(-1, true)} aria-label="The one before" title="The one before (←)"><Icon name="back" size={16} /></button>
     <button class="x flip next" type="button" disabled={!ends[1]} onpointerenter={reach(1)} onclick={() => flip.go(1, true)} aria-label="The next one" title="The next one (→)"><Icon name="forward" size={16} /></button>
@@ -765,6 +765,13 @@
   }
   .flip.next {
     right: 56px;
+  }
+  /* (from a discography: Back stands between them and the ×) */
+  .back ~ .flip {
+    right: 136px;
+  }
+  .back ~ .flip.next {
+    right: 100px;
   }
   .flip:hover {
     color: var(--nib-ink);
@@ -1516,6 +1523,9 @@
   /* (a long name ends before the buttons by the ×) */
   .drop:not(.sleeve) .flip ~ header h3 {
     padding-right: 72px;
+  }
+  .drop:not(.sleeve) .back ~ header h3 {
+    padding-right: 116px;
   }
   .drop.sleeve header {
     margin: 32px 0 0;

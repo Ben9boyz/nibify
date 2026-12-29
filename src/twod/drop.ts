@@ -106,7 +106,7 @@ interface Open {
   card: HTMLElement;
   grid: HTMLElement;
   host: HTMLElement;
-  app: ReturnType<typeof mount> & { back(): boolean; artist(uri: string): void };
+  app: ReturnType<typeof mount> & { back(): boolean; artist(uri: string): void; flipping(): Flip | undefined };
   sized: ResizeObserver | null;
   moved: MutationObserver;
   scroller: HTMLElement;
@@ -267,7 +267,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     const host = pulled ? document.querySelector<HTMLElement>('.nib-pull') : open && !behind(open.grid) ? open.host : null;
     if (!host || typedIn(e.target)) return;
     // (an artist's discography over it has covers of its own to go through; a menu or a dialog has its own keys)
-    if (host.querySelector('.stack.deep') || document.querySelector(BUSY)) return;
+    const through = (pulled ?? open!.app).flipping();
+    if (!through || document.querySelector(BUSY)) return;
     const on = e.target instanceof HTMLElement ? e.target : null;
     if (on && on !== document.body && on !== open?.card && on !== pulled?.card && !host.contains(on)) return;
     e.preventDefault();
@@ -275,7 +276,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (held down: no quicker than they can be seen)
     if (e.repeat && performance.now() - flipped < REPEAT_MS) return;
     flipped = performance.now();
-    flip.go(e.key === 'ArrowRight' ? 1 : -1);
+    through.go(e.key === 'ArrowRight' ? 1 : -1);
   };
   const slide = slider(() => (open ? open.host : null));
   const place = (counted?: number) => {

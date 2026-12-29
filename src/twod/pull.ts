@@ -52,6 +52,8 @@ export interface Pulled {
   swap(card: HTMLElement, shown: Shown, way: -1 | 1): boolean;
   /** One step back inside it, from an artist's discography; false when it's at the record itself. */
   back(): boolean;
+  /** What the arrow keys flip through in it now, if anything. */
+  flipping(): Flip | undefined;
   /** Opens an artist's discography in it. */
   artist(uri: string): void;
   /** Puts it back; resolves once it's in its slot. `leaving`: a page opened from it, so it just goes. */
@@ -195,6 +197,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       return card;
     },
     back: () => record.app.back(),
+    flipping: () => record.app.flipping(),
     artist: (uri) => record.app.artist(uri),
     swap(next, shown, way) {
       if (closing || !box.classList.contains('out')) return false;

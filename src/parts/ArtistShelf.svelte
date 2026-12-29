@@ -29,7 +29,8 @@
     variant?: 'drop' | 'sleeve';
     onclose: (leaving?: boolean) => void;
     onback: () => void;
-    onrecord: (uri: string, shown: { name: string; coverUrl: string | null }) => void;
+    /** `among`: the records in sight, in their order, to flip through */
+    onrecord: (uri: string, shown: { name: string; coverUrl: string | null }, among: readonly Release[]) => void;
   } = $props();
 
   let shelf = $state.raw<Discography | null>(null);
@@ -129,7 +130,7 @@
           <li class={came && !only ? 'came' : 'rise'} style:--i={Math.min(i, RISING)}>
             <!-- svelte-ignore a11y_no_static_element_interactions (as the 2D view's own cards) -->
             <div class="card" class:playing={r.uri === playing} draggable="true" ondragstart={(e) => drag(e, r)} onpointerenter={() => ahead(r)} onpointerleave={() => clearTimeout(dwell)} oncontextmenu={(e) => spotifyMenu(r.uri, e)}>
-              <button class="open" type="button" onclick={() => onrecord(r.uri, { name: r.name, coverUrl: r.coverUrl })} title={r.name}>
+              <button class="open" type="button" onclick={() => onrecord(r.uri, { name: r.name, coverUrl: r.coverUrl }, shownNow)} data-record={r.uri} title={r.name}>
                 <span class="pic"><Cover src={r.coverUrl} title={r.name} /></span>
                 <span class="nm">{r.name}</span>
                 <small>{about(r)}</small>

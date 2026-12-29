@@ -47,6 +47,40 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     setAlbumOpens('drop');
   });
 
+  it("flips through an artist's records, one opened from their discography, and back is at the one you ended on", async () => {
+    await fireEvent.click(document.querySelector('.x')!);
+    stop();
+    const Z = album('z', 'Lagoon');
+    spotify = createFakeSpotify({ start: '/accueil', albums: [X, Y, Z], discographies: [{ ...band, imageUrl: null, releases: [release(Z, 'album'), release(Y, 'single')] }] });
+    stop = startDrops(spotify);
+    document.querySelectorAll('.nib-pull, .nib-pull-dim').forEach((el) => el.remove());
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await fireEvent.click(await screen.findByRole('link', { name: 'Sea Band' }));
+    const cover = (a: typeof X) => document.querySelector<HTMLElement>(`[data-record="${a.uri}"]`)!;
+    await screen.findByText('2 releases');
+    await fireEvent.click(cover(Z));
+    const wait = () => new Promise((r) => setTimeout(r, 420));
+    const top = () => [...document.querySelectorAll('.sheet:not(.under) h3')].map((h) => h.textContent).join();
+    await wait();
+    expect(top()).toBe('Lagoon');
+    await fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    await wait();
+    expect([top(), sheets()]).toEqual(['Pier', 3]);
+    // (the last of them)
+    await fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    await wait();
+    expect([top(), sheets()]).toEqual(['Pier', 3]);
+    await fireEvent.click(document.querySelector('.sheet:last-child [aria-label="The one before"]')!);
+    await wait();
+    expect([top(), sheets()]).toEqual(['Lagoon', 3]);
+    await fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    // (at once, the old one still on its way under)
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    await wait();
+    expect([top(), sheets()]).toEqual(['Sea Band', 2]);
+    expect(document.activeElement).toBe(cover(Y));
+  });
+
   it("an artist's name opens their discography in it: no page opens, the record waits under it, and back is there", async () => {
     const song = screen.getByText('Harbour one');
     const name = screen.getByRole('link', { name: 'Sea Band' });
