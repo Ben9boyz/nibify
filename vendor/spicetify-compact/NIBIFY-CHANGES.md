@@ -43,3 +43,4 @@ Each change is marked `nibify:` in the code.
 | lines in any room | `spicetify/CustomApps/accueil/index.js` | the see-through whites in its styles (frames, lines, chips) are the room's ink, so they show in a light room too. |
 | search as you'd type it | `spicetify/CustomApps/accueil/index.js` | orsted finds Ørsted, dont finds Don’t, acdc finds AC/DC (`nibFold`, `nibBare`); each name's text is worked out once. |
 | asked again by itself | `spicetify/CustomApps/accueil/index.js` | a page that couldn't be read is read again by itself, a few times and when the network is back; no answer for 20 s counts as failed; an empty home isn't kept (`useAsync`, `fetchHome`). |
+| back to a long grid | `spicetify/CustomApps/accueil/index.js` | on the way back only the covers down to where you were are drawn at once, the rest load after (`SectionlessGrid`). |

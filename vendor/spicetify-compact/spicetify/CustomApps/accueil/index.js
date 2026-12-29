@@ -2254,8 +2254,23 @@ function SectionlessGrid({ items, list, pull }) {
     pulled.current = pull;
     if (at >= 0) nibPull(pull.uri);
   }, [pull, n]);
+  // nibify: more of them are loaded than you've seen (nibify's twod/more.ts loads ahead), and on the way back all were
+  // drawn at once: left, only as many are kept as reach down to where you were, and the rest load again after
+  const box = useRef(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!list || !el) return;
+    return () => {
+      const cards = el.querySelectorAll(":scope > .acc-card");
+      if (cards.length <= 48 || !el.offsetParent || el.querySelector(":scope > .nib-drop")) return;
+      const down = window.innerHeight + 400;
+      let a = 0, b = cards.length; // (the first one below that)
+      while (a < b) { const m = (a + b) >> 1; if (cards[m].getBoundingClientRect().top < down) a = m + 1; else b = m; }
+      try { sessionStorage.setItem("nibify:accueil-more:" + list, String(Math.max(48, Math.ceil(a / 48) * 48))); } catch {}
+    };
+  }, []);
   return h(React.Fragment, null,
-    h(Grid, { items: items.slice(0, n) }),
+    h(Grid, { items: items.slice(0, n), box }),
     items.length > n && h("div", { className: "acc-more" }, h("button", { className: "acc-chip", onClick: () => setN(n + 96) }, tr("Afficher plus ({n} restants)", { n: items.length - n }))));
 }
 
