@@ -26,7 +26,7 @@
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
   import { spotifyMenu } from '../lib/menu';
   import { pageOf } from '../lib/uri';
-  import type { Album, SpotifyAdapter } from '../spotify/adapter';
+  import type { Album, AlbumSong, SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
@@ -231,7 +231,7 @@
     }
     if (e.key === 'Enter' && found?.length && !e.isComposing) {
       e.preventDefault();
-      play(listed[0]!.uri);
+      play(listed[0]);
       return;
     }
     if (e.key !== 'Escape') return;
@@ -300,20 +300,20 @@
   // dragged out: a song onto a playlist, the queue or a page; the record (by its sleeve) up to the pins, or a folder
   const drag = (uri: string, name: string) => (e: DragEvent) => spotify.dragLibraryItem(e, uri, name);
   const menu = (uri: string) => (e: MouseEvent) => void spotifyMenu(uri, e);
-  function rowKey(e: KeyboardEvent, uri: string): void {
+  function rowKey(e: KeyboardEvent, song: AlbumSong): void {
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       // (to the next song, from anywhere on this one; up from the first is the search)
-      const song = e.currentTarget as HTMLElement;
-      const songs = [...song.closest('.songs')!.querySelectorAll<HTMLElement>('.song')];
+      const row = e.currentTarget as HTMLElement;
+      const songs = [...row.closest('.songs')!.querySelectorAll<HTMLElement>('.song')];
       e.preventDefault();
       e.stopPropagation();
-      const to = songs.indexOf(song) + (e.key === 'ArrowDown' ? 1 : -1);
+      const to = songs.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1);
       (to < 0 ? field : songs[to])?.focus();
       return;
     }
     if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
-    play(uri);
+    play(song);
   }
   let rows = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
@@ -354,7 +354,11 @@
     // (on first, then played: at the same moment, it began in its own order)
     void tryTo(`shuffle this ${what}`, spotify.setShuffle(true).then(() => (wantsShuffle(uri), spotify.playAlbum(uri))), player.refresh);
   };
-  const play = (from?: string) => void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from), player.refresh);
+  const play = (from?: AlbumSong) => {
+    // (in a playlist twice: from the one that was pressed)
+    const copy = from ? order.slice(0, Math.max(0, order.indexOf(from))).filter((s) => s.uri === from.uri).length : 0;
+    void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from?.uri, ...(copy ? [copy] : [])), player.refresh);
+  };
   const goBack = () => left && void tryTo('go on from there', goOn(spotify, uri, left), player.refresh);
   const toggle = () => {
     if (!playsThis) return play();
@@ -441,7 +445,7 @@
             {#each listed.slice(from, from + span) as song, k (from + k)}
               {@const i = from + k}
               <li class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
-                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song)} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
                     {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
@@ -464,7 +468,7 @@
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
                 <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
-                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song.uri)} onkeydown={(e) => rowKey(e, song.uri)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
+                  <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={drag(song.uri, song.name)} aria-current={song.uri === playingSong} onclick={() => play(song)} onkeydown={(e) => rowKey(e, song)} oncontextmenu={menu(song.uri)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
                     <span class="t">{@render link(song.uri, song.name)}{#if featured(song)}<small class="a">{@render artistLinks(featured(song)!)}</small>{/if}</span>
                     <span class="d">{@render adder(song)}{clock(song.durationMs)}</span>

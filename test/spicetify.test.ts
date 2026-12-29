@@ -345,11 +345,19 @@ describe('the Spicetify adapter', () => {
     await spotify.playAlbum('spotify:playlist:p', 'spotify:track:2');
     expect(calls).toContainEqual(['playUri', 'spotify:playlist:p', {}, { skipTo: { uri: 'spotify:track:2', index: 3 } }]);
     expect(getContents).toHaveBeenCalledTimes(1);
+    // (one that's in it twice: the copy asked for; more than there are, the first)
+    uris.push('spotify:track:1');
+    await spotify.playlist('spotify:playlist:p');
+    for (const [copy, index] of [[1, 4], [7, 0]]) {
+      await spotify.playAlbum('spotify:playlist:p', 'spotify:track:1', copy);
+      expect(calls).toContainEqual(['playUri', 'spotify:playlist:p', {}, { skipTo: { uri: 'spotify:track:1', index } }]);
+    }
+    expect(getContents).toHaveBeenCalledTimes(2);
     // (a song it didn't have as it was read: read again)
     uris.unshift('spotify:track:new');
     await spotify.playAlbum('spotify:playlist:p', 'spotify:track:new');
     expect(calls).toContainEqual(['playUri', 'spotify:playlist:p', {}, { skipTo: { uri: 'spotify:track:new', index: 0 } }]);
-    expect(getContents).toHaveBeenCalledTimes(2);
+    expect(getContents).toHaveBeenCalledTimes(3);
   });
 
   it.each([true, false])('reads a very long playlist whole, in order (it says how many: %s)', async (says) => {

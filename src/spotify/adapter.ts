@@ -214,8 +214,9 @@ export interface SpotifyAdapter {
   /** Every skip and seek on this computer (Spotify's own buttons and keys, and next/previous/seek here) is asked of
    *  `allow` first; refused, it doesn't happen. */
   guardSkips(allow: (skip: SkipKind) => boolean): Unsubscribe;
-  /** Plays an album or a playlist, from its first song or from `fromSongUri`. */
-  playAlbum(uri: string, fromSongUri?: string): Promise<void>;
+  /** Plays an album or a playlist, from its first song or from `fromSongUri`; when that song is in it more than once,
+   *  from its first or from the one with `copy` of it before it. */
+  playAlbum(uri: string, fromSongUri?: string, copy?: number): Promise<void>;
   // navigation inside Spotify
   location(): string;
   navigate(path: string): void;

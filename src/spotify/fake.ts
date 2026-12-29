@@ -290,11 +290,12 @@ export function createFakeSpotify(
       });
       return { uri, name: p.name, artists: [], coverUrl: null, songs };
     },
-    async playAlbum(uri, fromSongUri) {
+    async playAlbum(uri, fromSongUri, copy = 0) {
       const album = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);
       if (!allowed(uri, fromSongUri ?? null)) return;
       const ordered = [...album.songs].sort((a, b) => a.disc - b.disc || a.n - b.n);
-      this.play(ordered, uri, Math.max(0, ordered.findIndex((t) => t.uri === fromSongUri)));
+      const places = ordered.flatMap((t, i) => (t.uri === fromSongUri ? [i] : []));
+      this.play(ordered, uri, places[copy] ?? places[0] ?? 0);
     },
     async playlists(): Promise<PlaylistRef[]> {
       return [...playlists].map(([uri, p]) => ({ uri, name: p.name }));

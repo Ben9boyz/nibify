@@ -1,0 +1,63 @@
+// The 2D view's own lists read page by page (nibAllPages in the vendored accueil/index.js), and a song that's in a
+// playlist twice.
+import { readFileSync } from 'node:fs';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import AlbumDrop from '../src/parts/AlbumDrop.svelte';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+const code = readFileSync('vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js', 'utf8');
+const start = code.indexOf('const NIB_PAGE');
+const { nibAllPages } = new Function(`${code.slice(start, code.indexOf('async function fetchPlaylists', start))} return { nibAllPages };`)() as any;
+
+const library = (n: number) => Array.from({ length: n }, (_, i) => ({ uri: `u${i}` }));
+function reader(all: { uri: string }[], most = 200) {
+  const r = { asked: [] as number[], together: 0, now: 0 };
+  return Object.assign(r, {
+    read: async (offset: number, limit: number) => {
+      r.asked.push(offset);
+      r.together = Math.max(r.together, ++r.now);
+      await new Promise((done) => setTimeout(done, offset === 200 ? 5 : 1));
+      r.now--;
+      return { items: all.slice(offset, offset + Math.min(limit, most)), totalLength: all.length };
+    },
+  });
+}
+
+it.each([0, 3, 200, 201, 950])('all %i are read, in order', async (n) => {
+  const r = reader(library(n));
+  expect(await nibAllPages(r.read)).toEqual(library(n));
+  expect(r.asked.length).toBe(Math.max(1, Math.ceil(n / 200)));
+});
+
+it('the pages after the first are read at once; ones Spotify makes shorter still give all', async () => {
+  const r = reader(library(950));
+  await nibAllPages(r.read);
+  expect(r.together).toBe(4);
+  expect(await nibAllPages(reader(library(950), 50).read)).toEqual(library(950));
+});
+
+it('one in two pages (it moved as they were read) is there once', async () => {
+  const all = library(300);
+  all[250] = all[10]!;
+  expect((await nibAllPages(reader(all).read)).length).toBe(299);
+});
+
+it('a page that fails fails the whole, to be asked again', async () => {
+  const r = reader(library(950));
+  await expect(nibAllPages((o: number, l: number) => (o === 400 ? Promise.reject(new Error('no')) : r.read(o, l)))).rejects.toThrow('no');
+});
+
+it('a song twice in a playlist plays from the one pressed', async () => {
+  const LIST = 'spotify:playlist:twice';
+  const a = fakeTrack('Again', 'spotify:album:x');
+  const b = fakeTrack('Between', 'spotify:album:x');
+  const spotify = createFakeSpotify({ playlists: [{ uri: LIST, name: 'Twice', songs: [a, b, a, b] }] } as any);
+  const played = vi.spyOn(spotify, 'playAlbum');
+  render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+  const rows = await screen.findAllByTitle('Play from Again');
+  expect(rows).toHaveLength(2);
+  await fireEvent.click(rows[1]!);
+  expect(played).toHaveBeenLastCalledWith(LIST, a.uri, 1);
+  await fireEvent.click(rows[0]!);
+  expect(played).toHaveBeenLastCalledWith(LIST, a.uri);
+});

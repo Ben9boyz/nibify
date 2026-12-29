@@ -906,16 +906,34 @@ function readPlays() {
   try { return JSON.parse(Spicetify.LocalStorage.get(PLAYS_KEY) || "{}"); } catch { return {}; }
 }
 
+// nibify: all of a list in the library: its first page says how many there are, the rest are asked for all at once (it
+// was one page after another). A page that comes back short (Spotify may give fewer than asked) is read on from there.
+const NIB_PAGE = 200;
+async function nibAllPages(read) {
+  const from = async (offset, end) => {
+    const out = [];
+    let total = end;
+    while (offset < end) {
+      const r = await read(offset, NIB_PAGE);
+      const items = r.items || [];
+      out.push(...items);
+      offset += items.length;
+      total = r.totalLength;
+      if (!items.length || offset >= total) break;
+    }
+    return { out, offset, total };
+  };
+  const first = await from(0, 1);
+  const rest = [];
+  if (first.offset) for (let at = first.offset; at < first.total; at += NIB_PAGE) rest.push(from(at, Math.min(at + NIB_PAGE, first.total)));
+  const seen = new Set();
+  // (each once: one that moved up as they were read would be in two pages)
+  return [first, ...(await Promise.all(rest))].flatMap((p) => p.out).filter((i) => !seen.has(i.uri) && seen.add(i.uri));
+}
+
 async function fetchPlaylists() {
   const L = Spicetify.Platform.LibraryAPI;
-  const all = [];
-  for (let offset = 0; ; ) {
-    const r = await L.getContents({ filters: ["2"], sortOrder: L.getRecentsSortOrderId?.() ?? "6", flattenTree: true, limit: 200, offset });
-    const items = r.items || [];
-    all.push(...items);
-    offset += items.length;
-    if (!items.length || offset >= r.totalLength) break;
-  }
+  const all = await nibAllPages((offset, limit) => L.getContents({ filters: ["2"], sortOrder: L.getRecentsSortOrderId?.() ?? "6", flattenTree: true, limit, offset }));
   return all
     .filter((i) => i.type === "playlist")
     .map((i) => ({
@@ -931,14 +949,7 @@ async function fetchPlaylists() {
 
 async function fetchAlbums() {
   const L = Spicetify.Platform.LibraryAPI;
-  const all = [];
-  for (let offset = 0; ; ) {
-    const r = await L.getContents({ filters: ["0"], sortOrder: L.getRecentsSortOrderId?.() ?? "6", limit: 200, offset });
-    const items = r.items || [];
-    all.push(...items);
-    offset += items.length;
-    if (!items.length || offset >= r.totalLength) break;
-  }
+  const all = await nibAllPages((offset, limit) => L.getContents({ filters: ["0"], sortOrder: L.getRecentsSortOrderId?.() ?? "6", limit, offset }));
   return all
     .filter((i) => i.type === "album")
     .map((i) => {
@@ -1376,15 +1387,18 @@ function Section({ title, items, limit: about }) {
 // ever), but is taken all the same if it comes after all.
 const NIB_SLOW = 20000;
 const NIB_AGAIN = [4000, 12000, 40000];
-function useAsync(fn, deps) {
-  const [state, setState] = useState({ loading: true });
+// `kept` (your playlists, your albums): what was read last shows at once, and is read again behind it; only when
+// something has changed since is the page drawn again.
+const nibKeptLists = { playlists: {}, albums: {} };
+function useAsync(fn, deps, kept) {
+  const [state, setState] = useState(() => (kept?.data ? { data: kept.data } : { loading: true }));
   const retry = useRef(null);
   useEffect(() => {
     let alive = true, done = false, asked = 0, tries = 0, timer = null;
     const failed = (error) => {
       clearTimeout(timer);
       warn("chargement", error);
-      setState({ error });
+      if (!kept?.data) setState({ error });
       if (tries < NIB_AGAIN.length) timer = setTimeout(ask, NIB_AGAIN[tries++], true);
     };
     const ask = (quietly) => {
@@ -1393,12 +1407,22 @@ function useAsync(fn, deps) {
       if (!quietly) setState((s) => ({ ...s, loading: true, error: null }));
       timer = setTimeout(() => failed(new Error("no answer")), NIB_SLOW);
       Promise.resolve().then(fn).then(
-        (data) => { if (alive && !done) { done = true; clearTimeout(timer); setState({ data }); } },
+        (data) => {
+          if (!alive || done) return;
+          done = true;
+          clearTimeout(timer);
+          if (kept) {
+            const text = JSON.stringify(data);
+            if (kept.data && kept.text === text) return;
+            Object.assign(kept, { data, text });
+          }
+          setState({ data });
+        },
         (error) => { if (alive && !done && mine === asked) failed(error); });
     };
     const online = () => { if (!done) { tries = 0; ask(true); } };
     retry.current = () => { done = false; tries = 0; ask(false); };
-    ask(false);
+    ask(!!kept?.data);
     window.addEventListener("online", online);
     return () => { alive = false; clearTimeout(timer); window.removeEventListener("online", online); };
   }, deps);
@@ -2248,7 +2272,7 @@ function TidyPanel({ onClose }) {
 }
 
 function MyPlaylists() {
-  const state = useAsync(fetchPlaylists, []);
+  const state = useAsync(fetchPlaylists, [], nibKeptLists.playlists);
   const [sort, setSort] = useNibSort("playlists", PLAYLIST_SORTS, "top");
   const [search, setSearch] = useNibSearch("playlists");
   const [style, setStyle] = useNibKept("style:playlists", "all", true);
@@ -2299,7 +2323,7 @@ const ALBUM_SORTS = [
 ];
 
 function MyAlbums() {
-  const state = useAsync(fetchAlbums, []);
+  const state = useAsync(fetchAlbums, [], nibKeptLists.albums);
   const [sort, setSort] = useNibSort("albums", ALBUM_SORTS, "recent");
   const [search, setSearch] = useNibSearch("albums");
   const [style, setStyle] = useNibKept("style:albums", "all", true);

@@ -117,10 +117,14 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     orders.set(uri, { at: Date.now(), uris });
     if (orders.size > 12) orders.delete(orders.keys().next().value!);
   };
-  /** where a song is in a record read lately; -1 when it isn't known */
-  const placeIn = (uri: string, song: string): number => {
+  /** where a song (its nth copy) is in a record read lately; -1 when it isn't known */
+  const placeIn = (uri: string, song: string, copy: number): number => {
     const known = orders.get(uri);
-    return known && Date.now() - known.at < ORDER_MS ? known.uris.indexOf(song) : -1;
+    if (!known || Date.now() - known.at >= ORDER_MS) return -1;
+    const first = known.uris.indexOf(song);
+    let at = first;
+    for (let n = 0; n < copy && at >= 0; n++) at = known.uris.indexOf(song, at + 1);
+    return at < 0 ? first : at;
   };
 
   // Where the playing song is: Player.data.item, but Spicetify sets Player.data only after its first look at the
@@ -587,15 +591,15 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         on = null;
       };
     },
-    async playAlbum(uri, fromSongUri) {
+    async playAlbum(uri, fromSongUri, copy = 0) {
       let skipTo: { uri: string; index?: number } | undefined;
       if (fromSongUri) {
         skipTo = { uri: fromSongUri };
-        let index = placeIn(uri, fromSongUri);
+        let index = placeIn(uri, fromSongUri, copy);
         if (index < 0) {
           // (reading it takes its order down; when it can't be read: the uri alone)
           await (uri.startsWith('spotify:playlist:') ? this.playlist(uri) : this.album(uri)).catch(() => {});
-          index = placeIn(uri, fromSongUri);
+          index = placeIn(uri, fromSongUri, copy);
         }
         if (index >= 0) skipTo.index = index;
       }
