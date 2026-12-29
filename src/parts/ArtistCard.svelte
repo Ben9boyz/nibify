@@ -4,30 +4,41 @@
   their whole About as Spotify's pop-up does (AboutArtist.svelte). Nothing at all when Spotify says nothing.
 -->
 <script lang="ts">
+  import { patiently, type Patient } from '../lib/patient';
   import type { ArtistInfo, SpotifyAdapter } from '../spotify/adapter';
   import AboutArtist from './AboutArtist.svelte';
 
   let { spotify, uri, onopen }: { spotify: SpotifyAdapter; uri: string; onopen: (uri: string, from?: Element) => void } = $props();
 
-  const known = new Map<string, Promise<ArtistInfo | null>>();
+  const known = new Map<string, ArtistInfo>();
+  const MOST = 30;
   let info = $state.raw<ArtistInfo | null>(null);
   let popped = $state(false);
+  let reading: Patient | undefined;
 
   $effect(() => {
     const u = uri;
     popped = false;
-    let current = true;
-    if (!known.has(u)) known.set(u, spotify.artist(u).catch(() => null));
-    void known.get(u)!.then((a) => current && (info = a));
-    return () => {
-      current = false;
-    };
+    const read = known.get(u);
+    if (read) return void (info = read);
+    // (nothing said counts as not come: asked for a few times more, quietly)
+    reading = patiently(() => spotify.artist(u).then((a) => a ?? Promise.reject(new Error('nothing about them'))), {
+      got: (a) => {
+        known.set(u, (info = a));
+        if (known.size > MOST) known.delete(known.keys().next().value!);
+      },
+      failed: () => {},
+    });
+    return reading.stop;
   });
+  const again = () => info?.uri !== uri && reading?.again();
 
   /** Spotify's story comes with its own links in it: read as plain text */
   const plain = (html: string): string => new DOMParser().parseFromString(html, 'text/html').body.textContent?.trim() ?? '';
   const bio = $derived(info ? plain(info.bio) : '');
 </script>
+
+<svelte:window ononline={again} />
 
 {#if info && info.uri === uri}
   <section class="card about" aria-label="About the artist">

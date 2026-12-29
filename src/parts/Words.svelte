@@ -8,6 +8,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { lineAt } from '../lib/lyrics';
   import type { Lyrics, SpotifyAdapter, Track } from '../spotify/adapter';
+  import { patiently, type Patient } from '../lib/patient';
 
   let {
     spotify,
@@ -34,20 +35,23 @@
   // (asked again only when the song changes)
   type Found = { uri: string; state: 'finding' | 'none' | 'failed' } | { uri: string; state: 'here'; lyrics: Lyrics };
   let words = $state.raw<Found | null>(null);
+  let asking: Patient | undefined;
+  const again = () => {
+    if (words?.state !== 'failed') return;
+    words = { uri: words.uri, state: 'finding' };
+    asking?.again();
+  };
   const songUri = $derived(track?.uri ?? null);
   $effect(() => {
     if (!songUri) return;
     const t = untrack(() => track)!;
     if (untrack(() => words?.uri) === t.uri) return;
     words = { uri: t.uri, state: 'finding' };
-    let current = true;
-    spotify.lyrics(t).then(
-      (lyrics) => current && (words = lyrics ? { uri: t.uri, state: 'here', lyrics } : { uri: t.uri, state: 'none' }),
-      () => current && (words = { uri: t.uri, state: 'failed' }),
-    );
-    return () => {
-      current = false;
-    };
+    asking = patiently(() => spotify.lyrics(t), {
+      got: (lyrics) => (words = lyrics ? { uri: t.uri, state: 'here', lyrics } : { uri: t.uri, state: 'none' }),
+      failed: () => (words = { uri: t.uri, state: 'failed' }),
+    });
+    return asking.stop;
   });
   const lyrics = $derived(words?.state === 'here' && words.uri === track?.uri ? words.lyrics : null);
   const sung = $derived(lineAt(lyrics, positionMs));
@@ -68,6 +72,9 @@
     onseek(ms);
   };
 </script>
+
+<!-- (the network's back: they're asked for by themselves) -->
+<svelte:window ononline={again} />
 
 <div class="words" class:small class:synced={lyrics?.synced}>
   {#if !track}
@@ -93,6 +100,7 @@
       {#if words?.state === 'failed'}
         <b>The words didn't come through.</b>
         <span>Spotify couldn't be asked for them just now. The music is still here.</span>
+        <button class="again" type="button" onclick={again}>Try again</button>
       {:else}
         <b>No words on this one.</b>
         <span>Just the groove. Lean back and listen.</span>
@@ -206,6 +214,19 @@
   }
   .small .quiet :is(.groove, span) {
     display: none;
+  }
+  .again {
+    margin-top: 6px;
+    padding: 6px 14px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--nib-ink);
+    background: var(--nib-glass);
+    font: 600 calc(14 * var(--px, 1px)) / 1.2 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .again:hover {
+    background: var(--nib-glass2);
   }
   .groove {
     width: 56px;

@@ -756,6 +756,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       if (r.status !== 404 && !r.ok) throw new Error(`lyrics: HTTP ${r.status}`);
       const lyrics = r.status === 404 ? null : readLyrics(await r.json());
       lyricsSeen.set(track.uri, lyrics);
+      if (lyricsSeen.size > 40) lyricsSeen.delete(lyricsSeen.keys().next().value!);
       return lyrics;
     },
     onFullScreenButton(cb) {
