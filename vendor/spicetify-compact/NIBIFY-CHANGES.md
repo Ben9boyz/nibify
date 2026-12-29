@@ -78,3 +78,4 @@ Each change is marked `nibify:` in the code.
 | moods told to full screen | `spicetify/CustomApps/accueil/index.js` | `nibify:moods` asks for the moods of a few songs, albums and playlists (`nibMoods`), once the library's own have been read |
 | folders within folders | `spicetify/CustomApps/accueil/index.js` | My playlists by folder goes as deep as your folders do (`nibFolder`, `nibGroupsIn`): one opened shows those in it as pills, with the way back up; what's folded away in a row of pills can't be tabbed to |
 | the top of a discography is nibify's | `spicetify/CustomApps/accueil/index.js` | the page asks for it (`nibify:artist-top`, `useNibArtistTop`): the artist's banner, popular songs and top albums, as in the drop-down and the sleeve; without nibify its own heading |
+| no Liked Songs among the pins | `spicetify/CustomApps/accueil/index.js` | its card is gone from the top of the 2D view (`usePins`, `PinnedHeroes`; `LikedHero` taken out) |

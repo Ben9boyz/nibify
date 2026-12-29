@@ -191,12 +191,51 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     ['PlayerAPI.getState', () => Spicetify.Platform?.PlayerAPI?.getState?.()?.context?.uri],
     ['track.metadata', () => playing()?.metadata?.context_uri],
   ];
+  const DEALT = 'nibify:dealt';
+  let dealt: { from: string; uri: string } | null = safe(() => JSON.parse(sessionStorage.getItem(DEALT) ?? 'null'), null);
+  /** the record a list nibify mixed is of; any other address as it is */
+  const recordFor = (uri: string): string => (dealt?.from === uri ? dealt.uri : uri);
   const contextOf = (): string | null => {
     for (const [, read] of CONTEXTS) {
       const v = safe(read, null);
-      if (typeof v === 'string' && v.startsWith('spotify:')) return v;
+      if (typeof v === 'string' && v.startsWith('spotify:')) return recordFor(v);
     }
     return null;
+  };
+  /** nibify's own list on its way: the press it's for was let through already */
+  let dealing = false;
+  /** A record's songs in an order of nibify's own, for when Spotify's shuffle doesn't. Played from an address Spotify
+   *  has nothing of its own for (from the record's own it plays the record, not the songs given); everything here still
+   *  says it's the record (`recordFor`). */
+  const deal = async (uri: string, order: readonly string[], first?: string): Promise<void> => {
+    const list = [...new Set(order)].filter((u) => u !== first);
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j]!, list[i]!];
+    }
+    if (first) list.unshift(first);
+    // (16 hexadecimal digits, new each time, or Spotify could take it for the list it has)
+    const made = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    dealt = { from: `spotify:user:${encodeURIComponent(Spicetify.Platform.username || 'nibify')}:folder:${made}`, uri };
+    safe(() => sessionStorage.setItem(DEALT, JSON.stringify(dealt)), undefined);
+    dealing = true;
+    try {
+      await Spicetify.Platform.PlayerAPI.play({ uri: dealt.from, pages: [{ items: list.slice(0, 1000).map((u) => ({ uri: u, type: 'track' })) }] }, { featureIdentifier: 'nibify' }, {});
+    } finally {
+      dealing = false;
+    }
+  };
+  /** the songs that came after Shuffle was pressed, by their places in the record (for the Report: a loop shows) */
+  let after: { uri: string; order: readonly string[]; places: number[] } | null = null;
+  let following = false;
+  const follow = (uri: string, order: readonly string[]) => {
+    after = { uri, order, places: [] };
+    if (following) return;
+    following = true;
+    Player.addEventListener?.('songchange', () => {
+      const now = playing()?.uri;
+      if (after && after.places.length < 12 && now && contextOf() === after.uri) after.places.push(after.order.indexOf(now) + 1);
+    });
   };
   /** (for the Report) */
   let playedHow = '(none yet)';
@@ -602,7 +641,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }, null),
       };
     },
-    playedReport: () => ({ pressed: playedHow, read: readHow }),
+    playedReport: () => ({ pressed: playedHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}` : ''), read: readHow }),
     needsReport() {
       const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
       const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);
@@ -674,8 +713,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         if (typeof api?.play !== 'function' || (on && on.api === api && api.play === on.wrapped)) return;
         const original = api.play;
         const wrapped = function (this: unknown, ...args: any[]) {
-          const play = { contextUri: args[0]?.uri ?? null, songUri: args[2]?.skipTo?.uri ?? null };
-          if (!safe(() => allow(play), true)) return Promise.resolve();
+          const play = { contextUri: args[0]?.uri ? recordFor(args[0].uri) : null, songUri: args[2]?.skipTo?.uri ?? null };
+          if (!dealing && !safe(() => allow(play), true)) return Promise.resolve();
           return original.apply(this, args);
         };
         try {
@@ -721,24 +760,36 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const order = orders.get(uri)?.uris ?? [];
       const others = order.filter((u) => u !== playing()?.uri);
       const first = others[Math.floor(Math.random() * others.length)];
+      const before = playing()?.uri;
       // (from one of its songs: with none said, Spotify began some at their first, shuffle on or not)
+      follow(uri, order);
       await this.playAlbum(uri, first);
       const mine = pressed;
       void (async () => {
         const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-        const still = () => mine === pressed && contextOf() === uri;
-        for (let i = 0; i < 20 && !(still() && (!first || playing()?.uri === first)); i++) await wait(100);
-        if (!still()) return void (playedHow += '; shuffle: not playing yet, left as it was');
+        const ours = () => mine === pressed;
+        // (another song than before: Spotify can play a song from another of its releases, under that one's address)
+        const there = () => contextOf() === uri && (!first || playing()?.uri !== before);
+        for (let i = 0; i < 20 && ours() && !there(); i++) await wait(100);
+        if (!ours()) return;
+        // (something else was started meanwhile, or a lock refused it: left as it is)
+        if (contextOf() !== uri) return void (playedHow += '; shuffle: not playing, left as it was');
+        const started = there();
         const kept = safe(() => Player.getShuffle(), true);
         if (!kept) await this.setShuffle(true);
         // (the songs to come are there a moment after the first)
         await wait(500);
-        const mixed = !inItsOrder(queue().nextFrom.map((q) => q.track.uri), order);
-        playedHow += `; shuffle: ${kept ? 'kept on' : 'TURNED OFF by Spotify, on again'}, ${mixed ? 'songs mixed' : 'songs IN ORDER, shuffled again'}`;
-        if (mixed || !still()) return;
-        await this.setShuffle(false);
-        await this.setShuffle(true);
-      })().catch(() => {});
+        const coming = () => queue().nextFrom.map((q) => q.track.uri);
+        const enough = Math.min(4, new Set(order).size - 1);
+        const few = () => new Set(coming().slice(0, 12)).size < enough;
+        for (let i = 0; i < 15 && ours() && started && few(); i++) await wait(100);
+        if (!ours() || contextOf() !== uri) return;
+        const wrong = !started ? 'the song did NOT change' : few() && coming().length ? `only ${new Set(coming()).size} songs to come` : inItsOrder(coming(), order) ? 'songs IN ORDER' : '';
+        playedHow += `; shuffle: ${kept ? 'kept on' : 'TURNED OFF by Spotify, on again'}, ${wrong || (coming().length ? 'songs mixed' : 'the songs to come could NOT be read')}`;
+        if (!wrong || order.length < 2) return;
+        await deal(uri, order, started ? playing()?.uri : first);
+        playedHow += ', mixed by nibify instead';
+      })().catch((e) => void (playedHow += `, failed: ${e?.message ?? e}`));
     },
     async playArtist(uri, from) {
       const mine = ++pressed;

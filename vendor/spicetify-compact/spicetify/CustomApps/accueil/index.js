@@ -1254,21 +1254,6 @@ async function addToPlaylist(pl, uris) {
   }
 }
 
-async function likeTracks(uris) {
-  const L = Spicetify.Platform.LibraryAPI;
-  const tracks = uris.filter((u) => u.startsWith("spotify:track:"));
-  if (!tracks.length) return notify(tr("Seuls les titres peuvent être likés"), true);
-  try {
-    const liked = await L.contains(...tracks);
-    const fresh = tracks.filter((u, i) => !liked[i]);
-    if (!fresh.length) return notify(tr(tracks.length > 1 ? "Déjà dans les titres likés" : "Déjà liké"));
-    await L.add({ uris: fresh });
-    notify(tr(fresh.length > 1 ? "{n} titres ajoutés aux titres likés" : "{n} titre ajouté aux titres likés", { n: fresh.length }));
-  } catch (e) {
-    notify("Like impossible : " + errMsg(e), true);
-  }
-}
-
 // ---------- santé ----------
 // API internes manquantes (vérifiées par accueil-core.js) : une mise à jour de Spotify les a
 // renommées ou retirées, certaines fonctions ne marchent plus.
@@ -2725,18 +2710,6 @@ function StyledSections({ sections, limit, list }) {
       : h("div", { className: "acc-empty" }, tr(axis === "moods" ? "Rien dans cette ambiance ici." : "Rien dans ce style ici.")));
 }
 
-function LikedHero({ reorder, drag }) {
-  const [over, drop] = useDrop(likeTracks);
-  const { handlers, cls } = pinDrag(LIKED_PIN, reorder, drag, drop);
-  return h("div", { className: "acc-liked" + (over ? " is-drop" : "") + cls, onClick: () => Spicetify.Platform.History.push("/collection/tracks"), title: tr("Titres likés — glisser pour réorganiser"), ...handlers },
-    h("div", { className: "acc-liked-art" }, h("svg", { viewBox: "0 0 24 24", width: 28, height: 28, fill: "#fff" }, h("path", { d: "M12 21s-7.5-4.6-9.6-9.2C.8 8.3 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.6 0 5.8 3.8 4.2 7.3C19.5 16.4 12 21 12 21z" }))),
-    h("div", { className: "acc-liked-text" },
-      h("div", { className: "acc-liked-title" }, tr("Titres likés")),
-      h("div", { className: "acc-sub" }, over ? tr("Lâcher pour liker") : tr("Lecture ou aléatoire"))),
-    h("button", { className: "acc-round is-ghost", title: tr("Lecture aléatoire"), onClick: (e) => { e.stopPropagation(); play(likedUri(), true); } }, h(ShuffleIcon)),
-    h("button", { className: "acc-round", title: tr("Lire"), onClick: (e) => { e.stopPropagation(); play(likedUri(), false); } }, h(PlayIcon)));
-}
-
 // Lance tout un dossier de style en aléatoire. Le lecteur ne sait pas lire un dossier par son
 // URI seule : on lui fournit la liste des titres, avec le dossier comme contexte.
 async function playFolder(folder) {
@@ -3042,8 +3015,8 @@ function usePins() {
     })();
     return () => { alive = false; };
   }, [uris.join("|")]);
-  const order = uris.includes(LIKED_PIN) ? uris : [...uris, LIKED_PIN];
-  return meta && order.map((u) => (u === LIKED_PIN ? { uri: LIKED_PIN, type: "liked" } : meta[u])).filter(Boolean);
+  // nibify: no Liked Songs among them (its place in the saved list is left alone)
+  return meta && uris.map((u) => meta[u]).filter(Boolean);
 }
 
 function pinLabel(item) {
@@ -3173,9 +3146,9 @@ function PinSlot({ ready, over }) {
 
 function PinnedHeroes({ main }) {
   const pinned = usePins();
-  // Musique : PIN_SLOTS épingles au plus à côté de Titres likés.
+  // Musique : PIN_SLOTS épingles au plus.
   let kept = 0;
-  const shown = (pinned || []).filter((i) => pinGroup(i) === main && (main !== "music" || i.type === "liked" || ++kept <= PIN_SLOTS));
+  const shown = (pinned || []).filter((i) => pinGroup(i) === main && (main !== "music" || ++kept <= PIN_SLOTS));
   const [drag, setDrag] = useState(null); // { uri, target, side }
   const reorder = {
     start: (uri) => setDrag({ uri }),
@@ -3185,7 +3158,7 @@ function PinnedHeroes({ main }) {
       const core = window.AccueilCore;
       if (drag?.target && drag.target !== drag.uri && core?.setPins) {
         const saved = core.readPins() || [];
-        const list = (saved.includes(LIKED_PIN) ? saved : [...saved, LIKED_PIN]).filter((u) => u !== drag.uri);
+        const list = saved.filter((u) => u !== drag.uri);
         let i = list.indexOf(drag.target);
         i = i < 0 ? list.length : i + (drag.side === "after" ? 1 : 0);
         list.splice(i, 0, drag.uri);
@@ -3215,7 +3188,7 @@ function PinnedHeroes({ main }) {
     return () => window.removeEventListener("nibify:lifted", read);
   }, []);
   // Musique : les places libres s'affichent en pointillé, pour montrer qu'on choisit ce qui va là.
-  const free = main === "music" && pinned ? Math.max(0, PIN_SLOTS - shown.filter((i) => i.type !== "liked").length) : 0;
+  const free = main === "music" && pinned ? Math.max(0, PIN_SLOTS - shown.length) : 0;
   const slots = Array.from({ length: Math.min(1, free) }, (_, k) => h(PinSlot, { key: "slot" + k, ready: !!lifted, over: spot === "" && k === 0 }));
   const spotAt = (e) => {
     if (free || main !== "music") return "";
@@ -3242,15 +3215,12 @@ function PinnedHeroes({ main }) {
       setSpot(null);
     },
   };
-  const cards = shown.map((i) => (i.type === "liked" ? h(LikedHero, { key: i.uri, reorder, drag }) : h(PinHero, { key: i.uri, item: i, reorder, drag, swap: !!spot && spot === i.uri })));
-  const likedAt = shown.findIndex((i) => i.type === "liked");
-  if (likedAt >= 0) cards.splice(likedAt, 0, ...slots); else cards.push(...slots);
+  const cards = [...shown.map((i) => h(PinHero, { key: i.uri, item: i, reorder, drag, swap: !!spot && spot === i.uri })), ...slots];
   const portal = Spicetify.ReactDOM?.createPortal;
   return h("div", { className: "acc-heroes", ref: heroes, ...pinDrop },
     cards,
     tray && portal?.(h("div", { className: "nib-pins", style: tray, ...pinDrop }, cards), document.body),
-    main === "podcasts" && pinned && !shown.length && h("div", { className: "acc-pin-hint" }, tr("Clic droit sur une émission ou un livre audio → « Épingler sur l'accueil » pour le retrouver ici.")),
-    !pinned && main === "music" && h(LikedHero, { reorder, drag }));
+    main === "podcasts" && pinned && !shown.length && h("div", { className: "acc-pin-hint" }, tr("Clic droit sur une émission ou un livre audio → « Épingler sur l'accueil » pour le retrouver ici.")));
 }
 
 async function fetchAudiobooks() {

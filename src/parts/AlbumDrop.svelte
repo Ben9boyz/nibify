@@ -1139,19 +1139,13 @@
     columns: 2 300px;
     column-gap: 32px;
   }
-  /* (a wide window: three, so a song's name and its length stay near each other) */
-  @container (min-width: 1240px) {
-    .songs {
-      columns: 3 340px;
-    }
-  }
   /* a long list reads row by row (left to right, then down), so scrolling keeps its order */
   .songs.long {
     columns: auto;
   }
   .songs.long .disc {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(max(300px, 24%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(max(300px, 34%), 1fr));
     column-gap: 32px;
   }
   .songs.long .dh {
