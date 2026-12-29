@@ -119,6 +119,8 @@ export interface Settings {
   fullCanvas: FullCanvas;
   /** the buttons over a Canvas in the middle come up at the foot of the video, not where they are without one */
   canvasLow: boolean;
+  /** the line round an album's or playlist's cover, for how far you are (twod/cards). Off, it's still remembered (Continue) */
+  coverLine: boolean;
   /** a record's own sound over the music (lib/vinylSound) */
   vinylSound: VinylSound;
   /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
@@ -230,6 +232,7 @@ export function loadSettings(): Settings {
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     fullCanvas: saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
     canvasLow: saved.canvasLow === true,
+    coverLine: saved.coverLine !== false,
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,
@@ -354,6 +357,10 @@ export function setRandomFrom(presses: readonly Press[]): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setCoverLine(coverLine: boolean): void {
+  settings.coverLine = coverLine;
   save();
 }
 export function setCanvasLow(canvasLow: boolean): void {

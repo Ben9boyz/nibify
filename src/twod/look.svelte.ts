@@ -2,6 +2,7 @@
 // data-nib-albums-row, with their counts as --nib-playlists-row and --nib-albums-row, on the root; nothing for as many
 // as fit; data-nib-rows-linked while the two are kept the same) and where the names go (.nib-names-over). The look is
 // nibify.css's. When a count changes, the covers on screen glide to their new places.
+import { untrack } from 'svelte';
 import { settings } from '../lib/settings.svelte';
 
 const GRIDS = '.acc-page :is(.acc-grid, .acc-tiles) > *';
@@ -33,7 +34,8 @@ function glide(from: Map<HTMLElement, DOMRect>): void {
   }
 }
 
-export function startGridLook(): () => void {
+/** `lined`: the line round covers was switched on or off. */
+export function startGridLook(lined: () => void = () => {}): () => void {
   const root = document.documentElement;
   const row = (kind: 'playlists' | 'albums', n: number) => {
     const key = kind === 'playlists' ? 'nibPlaylistsRow' : 'nibAlbumsRow';
@@ -58,6 +60,12 @@ export function startGridLook(): () => void {
       first = false;
       lay(perRow, perRowAlbums, rowsLinked);
       if (from?.size) glide(from);
+    });
+    let was = untrack(() => settings.coverLine);
+    $effect(() => {
+      if (settings.coverLine === was) return;
+      was = settings.coverLine;
+      untrack(lined);
     });
     $effect(() => {
       // (a class only while they are over: rules for a class that isn't there are passed over at once)

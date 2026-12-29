@@ -37,25 +37,25 @@
   }
   .groove :global(section > :nth-child(2)) {
     border-top-width: 1px;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--sk-row-r, 14px) var(--sk-row-r, 14px) 0 0;
   }
   .groove :global(section > :last-child) {
-    border-radius: 0 0 14px 14px;
+    border-radius: 0 0 var(--sk-row-r, 14px) var(--sk-row-r, 14px);
   }
   .groove :global(section > :nth-child(2):last-child) {
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
   }
   /* (a card with no heading over it) */
   .groove :global(.bare > :first-child) {
     border-top-width: 1px;
-    border-radius: 14px 14px 0 0;
+    border-radius: var(--sk-row-r, 14px) var(--sk-row-r, 14px) 0 0;
   }
   .groove :global(.bare > :nth-child(2)) {
     border-top-width: 0;
     border-radius: 0;
   }
   .groove :global(.bare > :only-child) {
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
   }
   .groove :global(h4) {
     margin: 0 0 12px 2px;

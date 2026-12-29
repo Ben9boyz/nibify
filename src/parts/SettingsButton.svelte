@@ -79,7 +79,7 @@
     width: min(1060px, calc(100vw - 24px));
     /* (the same height on every side, so nothing jumps) */
     height: min(1120px, calc(100vh - 72px));
-    border-radius: 16px;
+    border-radius: var(--sk-panel-r, 16px);
     overflow: hidden;
     box-shadow:
       inset 0 0 0 1px var(--nib-line),

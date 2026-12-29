@@ -110,10 +110,11 @@ whenReady(() => {
     on: () => !spotify.nowPlaying().paused,
     pause: () => spotify.togglePlay(),
     play: (uri) => playRecord(spotify, uri),
-    round: roundOf,
+    round: (uri) => (settings.coverLine ? roundOf(uri) : null),
     rev: () => rounds,
   });
-  onRounds(() => (rounds++, cards.refresh()));
+  const lined = () => (rounds++, cards.refresh());
+  onRounds(lined);
   spotify.onSongChange(() => cards.refresh());
   spotify.onPlayPause(() => cards.refresh());
   every(() => cards.refresh(), 1000);
@@ -142,7 +143,7 @@ whenReady(() => {
   // and what drops down under the search, on a solid sheet
   part('search drop-down', () => startSearchDrop());
   // how many covers to a row, and where their names go (Settings → 2D covers)
-  part('2D covers', () => startGridLook());
+  part('2D covers', () => startGridLook(lined));
   // the long grids load on as you scroll, no Show more to press
   part('2D more', () => startAutoMore());
   // the player: Spotify's bottom bar and Now Playing panel, made nibify's

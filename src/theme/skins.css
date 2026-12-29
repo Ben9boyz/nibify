@@ -74,13 +74,8 @@
   background: var(--sk-panel) !important;
   box-shadow: var(--sk-panel-edge) !important;
 }
-/* the playing album's own light in it: under its cover in the bar, and round it among the others (--nib-aura, room.svelte.ts) */
-:root[data-nib-scene] body.nibify.nib-bar .main-nowPlayingBar-container,
-:root[data-nib-scene] body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--nib-aura, var(--nib-brass)) var(--sk-aura, 34%), transparent), transparent 36%),
-    var(--sk-panel) !important;
-}
+/* the playing album's own light round it among the others (--nib-aura, room.svelte.ts). Never in the player bar: that one
+   is the theme's own, whatever is playing */
 :root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-cover, .acc-tile-img) {
   --nib-halo: var(--sk-halo, 0 0 34px 8px color-mix(in srgb, var(--nib-aura, var(--nib-brass)) 85%, transparent));
 }
@@ -149,7 +144,7 @@
   background: none !important;
 }
 
-/* ── Midnight: dark glass, the northern lights along its upper edge in the album's colour; the song a comet ── */
+/* ── Midnight: dark glass, the northern lights along its upper edge; the song a comet ── */
 :root[data-nib-scene='midnight'] {
   --nib-display: 'Marcellus';
   --sk-track: 0.02em;
@@ -159,7 +154,8 @@
   --sk-slab: color-mix(in srgb, var(--nib-brass) 11%, transparent);
   --sk-slab-line: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  --sk-north: var(--nib-aura, var(--nib-brass));
+  /* fixed colour: northern light */
+  --sk-north: #5fdcc0;
   --sk-panel:
     linear-gradient(90deg, transparent 4%, var(--sk-north) 30%, var(--nib-brass) 62%, transparent 96%) top / 100% 1.5px no-repeat,
     radial-gradient(60% 70px at 42% 0, color-mix(in srgb, var(--sk-north) 30%, transparent), transparent) no-repeat,
@@ -460,25 +456,31 @@
 /* ── Starlight: hardly there: thin lines, wide lettering, a point of light where the song is ── */
 :root[data-nib-scene='starlight'] {
   --nib-display: 'Italiana';
+  /* (only darker or paler than the sky, which has the album's colours: never a colour of its own over them) */
+  --sk-night: var(--nib-shadow);
   --sk-title: 32px;
   --sk-track: 0.05em;
   --sk-btn: transparent;
-  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 26%, transparent);
-  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-brass) 26%, transparent);
-  --sk-slab: color-mix(in srgb, var(--nib-room) 40%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-ink) 20%, transparent);
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-night) 40%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-brass) 26%, transparent);
-  --sk-panel: color-mix(in srgb, var(--nib-room) 52%, transparent);
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  --sk-panel: color-mix(in srgb, var(--sk-night) 44%, transparent);
   --sk-panel-r: 18px;
-  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-brass) 16%, transparent);
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
   --sk-play: var(--nib-ink);
   --sk-play-ink: var(--nib-room);
   --sk-play-edge: none;
   --sk-h: 3px;
-  --sk-fill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-brass) 70%, transparent) 70%, var(--nib-ink));
-  --sk-groove: color-mix(in srgb, var(--nib-brass) 18%, transparent);
+  --sk-fill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 70%, transparent) 70%, var(--nib-ink));
+  --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
   --sk-cover-r: 3px;
-  --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-brass) 16%, transparent);
+  --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
+}
+
+:root[data-nib-scene='starlight'][data-ground='light'] {
+  --sk-night: var(--nib-room);
 }
 
 :root[data-nib-scene='starlight'] body.nibify .acc-page .acc-title::after {
@@ -487,7 +489,7 @@
   width: 0.5em;
   height: 0.5em;
   margin-left: 14px;
-  background: var(--nib-brass);
+  background: var(--nib-ink);
   clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
 }
 
@@ -549,7 +551,6 @@
   --sk-title: 26px;
   --sk-track: -0.02em;
   --sk-tilt: 0;
-  --sk-aura: 0%;
   --sk-halo: 0 0 0 0 transparent;
   --sk-btn: color-mix(in srgb, var(--nib-ink) 6%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--nib-ink) 14%, transparent);
@@ -609,7 +610,6 @@
   --sk-weight: 700;
   --sk-title: 24px;
   --sk-tilt: 0;
-  --sk-aura: 0%;
   --sk-halo: 0 0 0 0 transparent;
   --sk-btn: var(--sk-tone);
   --sk-btn-on: var(--sk-tone-on);

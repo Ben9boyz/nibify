@@ -1,6 +1,6 @@
 // Tune the room → 2D covers: how many covers to a row, and whether their names sit under them or show on hover.
 import { flushSync } from 'svelte';
-import { loadSettings, setLabels, setPerRow, setRowsLinked } from '../src/lib/settings.svelte';
+import { loadSettings, setCoverLine, setLabels, setPerRow, setRowsLinked } from '../src/lib/settings.svelte';
 import { startGridLook } from '../src/twod/look.svelte';
 
 const root = document.documentElement;
@@ -61,6 +61,17 @@ describe('the 2D covers', () => {
     expect(loadSettings().perRow).toBe(20);
     setPerRow(1);
     expect(loadSettings().perRow).toBe(3);
+  });
+
+  it('has the line round covers until it is switched off, at once and for good', () => {
+    const lined = vi.fn();
+    stop = startGridLook(lined);
+    flushSync();
+    expect([loadSettings().coverLine, lined.mock.calls.length]).toEqual([true, 0]);
+    setCoverLine(false);
+    flushSync();
+    expect([loadSettings().coverLine, lined.mock.calls.length]).toEqual([false, 1]);
+    setCoverLine(true);
   });
 
   it('hands everything back when stopped', () => {

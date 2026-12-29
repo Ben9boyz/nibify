@@ -29,7 +29,7 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setCoverLine, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import KeysTab from './KeysTab.svelte';
@@ -184,6 +184,7 @@
             </div>
             <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
             {@render compact('showPlays')}
+            <Switch label="Progress around covers" hint="A line for how far you are in an album or playlist." on={settings.coverLine} onflip={setCoverLine} />
           </section>
           <section>
             <h4>Opening an album</h4>
@@ -246,11 +247,22 @@
     display: grid;
     grid-template: 'head head' auto 'sides body' minmax(0, 1fr) 'slowly body' auto / 244px minmax(0, 1fr);
     height: 100%;
-    background: var(--nib-texture, none), var(--nib-panel);
+    position: relative;
+    isolation: isolate;
+    background: var(--nib-panel);
     color: var(--nib-ink);
     font: 16px/1.4 'Manrope', sans-serif;
     /* (what a setting does: smaller than its name, and as easy to read) */
     --set-said: color-mix(in srgb, var(--nib-ink) 80%, transparent);
+  }
+  /* (what the theme's own panels are made of, over it) */
+  .settings::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background: var(--sk-panel, var(--nib-texture, none));
   }
   .head {
     grid-area: head;
@@ -267,7 +279,7 @@
   .ib {
     width: 38px;
     height: 38px;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     border: 0;
     padding: 0;
     background: var(--nib-glass);
@@ -301,7 +313,7 @@
     height: var(--h);
     padding: 0 16px;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     background: none;
     color: var(--set-said);
     font: 600 16px/1.2 'Manrope', sans-serif;
@@ -327,7 +339,7 @@
     left: 16px;
     right: 16px;
     height: var(--h);
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     background: var(--nib-glass2);
     transform: translateY(calc(var(--at) * 100%));
     transition: transform 0.3s cubic-bezier(0.3, 1.2, 0.5, 1);

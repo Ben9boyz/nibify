@@ -140,12 +140,14 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   float turn = t * 0.0016, cs = cos(turn), sn = sin(turn);
   vec2 v = p - pole;
   vec2 q = vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y) + 9.0;
-  vec3 c = mix(dn(vec3(0.05, 0.058, 0.115), vec3(0.915, 0.92, 0.965)), dn(vec3(0.018, 0.02, 0.05), vec3(0.965, 0.96, 0.985)), smoothstep(0.0, 1.0, p.y));
+  // (the whole sky in the album's colours: one low down, the other high up)
+  float sky = 0.95 - 0.8 * day;
+  vec3 c = mix(aura(dn(vec3(0.12, 0.135, 0.25), vec3(0.88, 0.885, 0.95)), one, sky), aura(dn(vec3(0.05, 0.056, 0.125), vec3(0.94, 0.935, 0.975)), two, sky), smoothstep(-0.05, 0.95, p.y + 0.22 * (cloud(q * 0.9 + t * 0.004) - 0.5)));
   float across = dot(q - 9.0, vec2(0.5, 0.866)) + 0.13 + 0.09 * (cloud(q * 1.3) - 0.5);
   float band = exp(-across * across * 16.0);
   float dust = cloud(q * 3.1 + 5.0);
   float milk = band * (0.35 + 0.9 * smoothstep(0.32, 0.75, dust));
-  vec3 hue = mix(aura(dn(vec3(0.15, 0.15, 0.27), vec3(0.8, 0.8, 0.95)), one, 0.7), aura(dn(vec3(0.21, 0.13, 0.25), vec3(0.93, 0.82, 0.93)), two, 0.7), smoothstep(0.35, 0.65, noise(q * 1.7)));
+  vec3 hue = mix(aura(dn(vec3(0.17, 0.17, 0.3), vec3(0.8, 0.8, 0.95)), one, 0.95 - 0.62 * day), aura(dn(vec3(0.23, 0.15, 0.27), vec3(0.93, 0.82, 0.93)), two, 0.95 - 0.62 * day), smoothstep(0.35, 0.65, noise(q * 1.7)));
   c = mix(c + hue * milk * (1.0 - 0.55 * band * smoothstep(0.5, 0.72, cloud(q * 2.3 + 11.0))), mix(c, hue, 0.75 * milk), day);
   float s = field(q, 21.0, t, 0.0) + field(q, 38.0, t, 17.0) + (0.55 + 0.8 * band) * field(q, 74.0, t, 31.0) + band * 0.8 * field(q, 120.0, t, 53.0);
   c += (dn(vec3(0.9, 0.93, 1.0), vec3(-0.5, -0.47, -0.36))) * s;
@@ -159,8 +161,8 @@ vec3 scene(vec2 p, float wide, float t, float px) {
     if (hash(at + 23.0) > 0.62) joined = min(joined, line1(g, a, star(at + vec2(0.0, 1.0))));
     node = min(node, length(g - a));
   }
-  float where1 = smoothstep(0.45, 0.62, noise(q * 1.25 + 2.0));
-  c += dn(vec3(0.3, 0.34, 0.46), vec3(-0.27, -0.25, -0.17)) * where1 * (0.5 * smoothstep(1.4, 0.4, joined / (4.6 * px)) + 1.0 * smoothstep(0.02, 0.008, node));
+  float where1 = smoothstep(0.3, 0.52, noise(q * 1.25 + 2.0));
+  c += dn(vec3(0.5, 0.53, 0.6), vec3(-0.42, -0.4, -0.3)) * where1 * (0.62 * smoothstep(1.7, 0.5, joined / (4.6 * px)) + 0.1 * exp(-joined * 60.0) + 1.3 * smoothstep(0.024, 0.01, node) + 0.3 * exp(-node * 34.0));
   // the chart's rings, round the pole
   float far = length(v);
   float ring = min(abs(fract(far * 3.4) - 0.5) / 3.4, 1.0);

@@ -33,6 +33,10 @@ describe('a theme', () => {
     expect(laid).toMatch(/pointer-events: none/);
   });
 
+  it('and the player bar is the theme’s own, never in the playing album’s colour', () => {
+    for (const [, rule] of skins.matchAll(/\.main-nowPlayingBar-container[^{]*\{([^}]*)\}/g)) expect(rule).not.toMatch(/--nib-aura/);
+  });
+
   it('and no two have the same lettering', () => {
     const fonts = Object.keys(SCENES).map((n) => block(n).match(/--nib-display: ([^;]*)/)?.[1]);
     expect(new Set(fonts).size).toBe(fonts.length);

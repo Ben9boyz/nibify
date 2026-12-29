@@ -129,6 +129,7 @@ describe('▶ on a cover, and how far you are', () => {
     rev++;
     cards.refresh();
     expect(one.dataset.nibFar).toBe('all');
+    // (turned off in Settings, or cleared)
     far = null;
     rev++;
     cards.refresh();
