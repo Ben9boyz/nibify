@@ -21,7 +21,7 @@ const NEEDS: [string, string][] = [
   ['Platform.PlayerAPI.skipToNext', 'the lock on skipping'],
   ['Platform.PlaylistAPI.getContents', 'opening playlists'],
   ['Platform.PlaylistAPI.add', 'songs into playlists'],
-  ['Platform.PlaylistAPI.remove', 'Undo of songs put in a playlist'],
+  ['Platform.PlaylistAPI.remove', 'songs out of playlists, and Undo of songs put in'],
   ['Platform.RootlistAPI.getContents', 'the library'],
   ['Platform.RootlistAPI.move', 'Tidy up, library folders and their Undo'],
   ['Platform.RootlistAPI.createPlaylist', 'new playlists'],
@@ -196,6 +196,18 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   const queue = (): Queue => readQueue(Spicetify.Queue?.nextTracks);
   const ref = (e: QueueEntry) => ({ uri: e.track.uri, uid: e.uid });
   // Spotify's own Web API, through Spicetify (a fallback where the desktop app's own API is missing)
+  /** (a Spotify whose playlist doesn't say whose it is: as the library has it) */
+  const mayEdit = async (uri: string): Promise<boolean> => {
+    const seek = (items: any[] = []): any => {
+      for (const i of items) {
+        if (i?.uri === uri) return i;
+        const inside = i?.items && seek(i.items);
+        if (inside) return inside;
+      }
+    };
+    const it = seek((await Promise.resolve(safe(() => Spicetify.Platform.RootlistAPI.getContents({}), null)).catch(() => null))?.items);
+    return !!(it && (it.isOwnedBySelf || it.isCollaborative || it.canAdd));
+  };
   const web = (method: 'get' | 'post' | 'put', path: string, body?: unknown) => Spicetify.CosmosAsync[method](`https://api.spotify.com/v1${path}`, body);
 
   const listen = (event: string) => (cb: (now: NowPlaying) => void) => {
@@ -502,7 +514,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             disc: 1,
             n: i + 1,
             ...addedOf(t),
+            ...(t.uid ? { uid: t.uid } : {}),
           })),
+        editable: !!(meta?.isOwnedBySelf || meta?.isCollaborative || meta?.canAdd || meta?.permissions?.canEditItems) || (meta?.isOwnedBySelf === undefined && (await mayEdit(uri))),
       };
     },
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the
@@ -873,6 +887,23 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const ours = past.filter((i) => i?.uid && uris.includes(i.uri)).map(({ uri, uid }) => ({ uri, uid }));
       if (!ours.length) throw new Error('not there any more');
       await P.remove(playlistUri, ours);
+    },
+    async removeFromPlaylist(playlistUri, songs) {
+      const rows = songs.map(({ uri, uid }) => ({ uri, uid }));
+      if (!rows.length || rows.some((r) => !r.uid)) throw new Error("can't tell which rows they are");
+      await Spicetify.Platform.PlaylistAPI.remove(playlistUri, rows);
+    },
+    async putBack(playlistUri, places) {
+      const P = Spicetify.Platform.PlaylistAPI;
+      for (const { uris, after } of places) {
+        // (its neighbour gone meanwhile, or a Spotify that won't put songs there: better at the end than not at all)
+        const there = after ? (after.uid ? { after: { uri: after.uri, uid: after.uid } } : { after: 'end' }) : { before: 'start' };
+        try {
+          await P.add(playlistUri, uris, there);
+        } catch {
+          await P.add(playlistUri, uris, { after: 'end' });
+        }
+      }
     },
     async lyrics(track) {
       if (lyricsSeen.has(track.uri)) return lyricsSeen.get(track.uri)!;

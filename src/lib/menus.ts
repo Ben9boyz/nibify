@@ -66,6 +66,8 @@ export function startMenus(): () => void {
         if (menu) found.add(menu);
         continue;
       }
+      // (nor are there any in an open record: every song that came by as it was scrolled was searched for them)
+      if ((c.target as Element).closest?.('.nib-drop, .nib-pull')) continue;
       for (const n of c.addedNodes) {
         if (!(n instanceof Element)) continue;
         if (n.matches(MENUS)) found.add(n);

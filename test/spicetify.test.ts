@@ -135,7 +135,7 @@ describe('the Spicetify adapter', () => {
     S.addToQueue = () => {};
     S.Queue = { nextTracks: ['u1', 'u1', 'u2'].map((uid) => ({ contextTrack: { uri: 'spotify:track:a', uid, metadata: { title: 'A' } }, provider: 'queue' })) };
     const { missing, queue } = createSpicetifyAdapter().needsReport();
-    expect(missing).toContain('Platform.PlaylistAPI.remove (Undo of songs put in a playlist)');
+    expect(missing).toContain('Platform.PlaylistAPI.remove (songs out of playlists, and Undo of songs put in)');
     expect(missing.join()).not.toMatch(/reorderQueue|addToQueue/);
     expect(queue).toBe('3 queued (2 with an id of their own), 0 after; ways: clearQueue, reorderQueue');
     const spotify = createSpicetifyAdapter();

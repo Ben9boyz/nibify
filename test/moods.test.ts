@@ -59,6 +59,26 @@ describe('the mood of a record', () => {
     expect(moodsOf(many('Chill', 1), even, { uri: 'spotify:album:single', name: '' })).toEqual(['Chill']);
   });
 
+  // (loud guitars over the singing: Spotify measures that as nearly without a voice)
+  const wall = () => near(song(0.9, 0.35, 0.33, { tempo: 130, acousticness: 0.01, instrumentalness: 0.75 }));
+  const fusion = () => near(song(0.78, 0.7, 0.6, { tempo: 118, acousticness: 0.15, instrumentalness: 0.85 }));
+  const score = () => near(song(0.22, 0.12, 0.25, { acousticness: 0.85, instrumentalness: 0.9 }));
+  const battle = () => near(song(0.82, 0.25, 0.4, { acousticness: 0.1, instrumentalness: 0.88 }));
+  const sung = () => near(song(0.42, 0.3, 0.42, { acousticness: 0.3, instrumentalness: 0.02 }));
+  const of = (...parts: [() => Song, number][]) => parts.flatMap(([make, n]) => Array.from({ length: n }, make));
+  const album = { uri: 'spotify:album:a', name: 'A' };
+  const libraries = () => [even, ...['Chill', 'Intense', 'Feel good'].map((most) => library({ ...Object.fromEntries(Object.keys(KINDS).map((k) => [k, 6])), [most]: 500 }))];
+
+  it('Focus is calm music without a voice: no heavy rock, fusion or battle music, however few its words', () => {
+    for (const idx of libraries()) {
+      expect(moodsOf(of([wall, 13]), idx, album)[0]).toBe('Intense');
+      for (const loud of [of([wall, 13]), of([wall, 8], [sung, 5]), of([fusion, 9]), of([battle, 12], [score, 6]), of([score, 4], [sung, 6])]) expect(moodsOf(loud, idx, album)).not.toContain('Concentration');
+      // (nor Chill, however much louder the rest of your library is)
+      for (const loud of [wall, fusion, battle]) expect(moodsOf(of([loud, 12]), idx, album)).not.toContain('Chill');
+      expect(moodsOf(of([score, 14], [battle, 3]), idx, album)).toContain('Concentration');
+    }
+  });
+
   it("a hair's difference in a song hardly moves it", () => {
     const a = trackMoods(song(0.6, 0.5, 0.6), even.steps);
     const b = trackMoods(song(0.61, 0.51, 0.61), even.steps);

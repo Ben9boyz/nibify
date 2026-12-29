@@ -8,8 +8,9 @@ import { timed } from '../lib/lag';
 const MAX_TILT = 2.5;
 const CARDS = '.acc-card[data-uri], .acc-tile[data-uri]';
 /** the cards this change put on the page */
+// (an open record holds none: its songs, put in as they're scrolled, aren't searched for them)
 const broughtBy = (c: MutationRecord): HTMLElement[] =>
-  [...c.addedNodes].flatMap((n) => (!(n instanceof HTMLElement) ? [] : n.matches(CARDS) ? [n] : [...n.querySelectorAll<HTMLElement>(CARDS)]));
+  (c.target as Element).closest?.('.nib-drop, .nib-pull') ? [] : [...c.addedNodes].flatMap((n) => (!(n instanceof HTMLElement) ? [] : n.matches(CARDS) ? [n] : [...n.querySelectorAll<HTMLElement>(CARDS)]));
 
 /** An album's tilt in degrees, from its uri: the same every time it's drawn, between −2.5 and 2.5. */
 export function tiltFor(uri: string): number {

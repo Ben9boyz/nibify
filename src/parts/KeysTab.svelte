@@ -42,6 +42,7 @@
         [[mac ? '⌘' : 'Ctrl', 'Click'], 'Pick several songs'],
         [['Shift', 'Click'], 'Pick all the songs as far as there'],
         [['Shift', '↑', '↓'], 'Pick more or fewer, from the song you’re on'],
+        [['Delete'], 'Take them (or the song you’re on) out of a playlist of yours'],
         [ALL, 'Pick them all, once you’ve picked one'],
         [['Esc'], 'Let go of them; back, or close it'],
       ],

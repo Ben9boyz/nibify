@@ -558,7 +558,7 @@ async function styleOf(card, idx) {
 const MOODS = ["Dansant", "Festif", "Intense", "Feel good", "Chill", "Doux / Mélancolique", "Acoustique", "Concentration"];
 const VARIED = "Variée";
 const MOOD_KEY = "accueil:moods";
-const MOOD_V = 2;
+const MOOD_V = 3; // (3: Focus is calm)
 const MOOD_TTL = 7 * 86400000;
 let moodIndexPromise = null;
 let moodProgress = null; // { done, total } pendant la construction de l'index
@@ -619,7 +619,8 @@ async function moodTracks(uri, all = false) {
 // nibify: how moods are decided. Before, a song fell into one mood by a few hard cut-offs (a hair over a line was another
 // mood) and a playlist took its most common one, so nearly everything came out as the library's commonest. Now:
 // - A song is described by all that tells: energy with loudness, mood (valence), danceability, tempo, acousticness,
-//   instrumentalness, speech, major or minor; each mostly as Spotify measures it, a third by where it stands in your library.
+//   instrumentalness, speech, major or minor; each as Spotify measures it, and a little by where it stands in your library (more of
+//   that, and heavy rock was Chill to someone with much of it).
 // - Each mood is a point among those, with what matters to it weighing more, and a song belongs to each by how near it
 //   lies: 60 % this, 25 % that.
 // - An album or playlist adds its songs up, and what counts is what it has more of than your library as a whole does.
@@ -654,17 +655,22 @@ function moodRank(v, steps) {
   for (let i = 1; i < steps.length; i++) if (v < steps[i]) return (i - 1 + (v - steps[i - 1]) / (steps[i] - steps[i - 1] || 1)) / (steps.length - 1);
   return 1;
 }
+// Focus is quiet as well as without a voice, by Spotify's own measure and not by where it stands in your library: loud
+// guitars that bury the singing (Siamese Dream), fusion and battle music are measured as nearly without a voice too.
+// 0 to 1, half way at 0.52 energy and at 0.45 instrumental
+const quietly = (x, most) => 1 / (1 + Math.exp(((x.energy ?? 0.5) - most) * 20));
+const calmly = (x) => quietly(x, 0.52) / (1 + Math.exp((0.45 - (x.instrumentalness ?? 0)) * 12));
 // how much a song is of each mood: { mood: share }, adding up to 1
 function trackMoods(x, steps) {
   const rank = (k) => moodRank(x[k] ?? steps[k][10], steps[k]);
-  const mix = (k) => (x[k] ?? 0.5) * 0.65 + rank(k) * 0.35;
-  const at = [mix("energy") * 0.8 + rank("loudness") * 0.2, mix("valence"), mix("danceability"), rank("tempo"), x.acousticness ?? 0.3, x.instrumentalness ?? 0, x.speechiness ?? 0.05];
+  const mix = (k) => (x[k] ?? 0.5) * 0.9 + rank(k) * 0.1;
+  const at = [mix("energy") * 0.9 + rank("loudness") * 0.1, mix("valence"), mix("danceability"), rank("tempo"), x.acousticness ?? 0.3, x.instrumentalness ?? 0, x.speechiness ?? 0.05];
   const out = {};
   let sum = 0;
   for (const [mood, p] of Object.entries(MOOD_POINTS)) {
     let far = 0, weight = 0;
     p.by.forEach((w, i) => { far += w * (at[i] - p.at[i]) ** 2; weight += w; });
-    out[mood] = Math.exp((-26 * far) / weight) * (x.mode === 0 ? p.minor : 1);
+    out[mood] = Math.exp((-26 * far) / weight) * (x.mode === 0 ? p.minor : 1) * (mood === "Concentration" ? calmly(x) : mood === "Chill" ? quietly(x, 0.68) : 1);
     sum += out[mood];
   }
   for (const m of Object.keys(out)) out[m] = sum ? out[m] / sum : 1 / MOODS.length;
@@ -680,9 +686,11 @@ const moodShares = (features, steps) => {
 function moodsOf(features, idx, card) {
   if (features.length < (card.uri.startsWith("spotify:album:") ? 1 : 3)) return null;
   const share = moodShares(features, idx.steps);
+  const named = card.uri.startsWith("spotify:playlist:") ? moodWords(card.name) : [];
+  // (to work to, most of it has to be: a few quiet ones between the loud don't make it so)
+  if (!named.includes("Concentration") && features.filter((x) => calmly(x) > 0.5).length < features.length * 0.55) share["Concentration"] = 0;
   const score = MOODS.map((m) => [m, share[m] * Math.min(3, share[m] / Math.max(0.03, idx.usual[m])) ** 0.7]);
   const sum = score.reduce((n, [, v]) => n + v, 0) || 1;
-  const named = card.uri.startsWith("spotify:playlist:") ? moodWords(card.name) : [];
   const ranked = score.map(([m, v]) => [m, v / sum + (named.includes(m) ? 0.22 : 0)]).sort((a, b) => b[1] - a[1]);
   if (ranked[0][1] < 0.2) return [VARIED];
   return ranked.filter(([, v], i) => i === 0 || (i === 1 && v >= 0.2 && v >= ranked[0][1] * 0.6)).map(([m]) => m);
@@ -1287,6 +1295,9 @@ function withMenu(uri, el, extra = {}) {
 // add-to-playlist button, no menu at all). Inside MenuGuard: a menu that can't draw is no menu rather than a crash.
 function ItemMenu({ type, uri, extra }) {
   const RC = Spicetify.ReactComponent;
+  // (a song in a playlist open in Nibify: Spotify's song menu itself, told which playlist and row, so "Remove from
+  // this playlist" is there)
+  if (extra.contextUri && RC.TrackMenu && !badMenus.has("song")) return h(MenuGuard, { kind: "song" }, h(RC.TrackMenu, { uri, ...extra }));
   const dispatcher = !badMenus.has("dispatcher") && window.AccueilCore?.findItemMenu?.();
   if (dispatcher) return h(MenuGuard, { kind: "dispatcher" }, h(dispatcher, { item: { type, uri, isPlayable: true, ...extra } }));
   if (RC[FALLBACK_MENUS[type]]) return h(RC[FALLBACK_MENUS[type]], { uri });
@@ -1314,7 +1325,7 @@ class MenuGuard extends React.Component {
 }
 
 // nibify: Spotify's menu for Nibify's own rows (the album and playlist drop-downs, src/lib/menu.ts). Nibify asks
-// with the window event nibify:menu { uri, x, y }; this puts a 1px spot there, inside compact's React (where
+// with the window event nibify:menu { uri, x, y, song? (a song in a playlist: what Spotify's song menu is told) }; this puts a 1px spot there, inside compact's React (where
 // Spotify's menus find what they need), wrapped as compact wraps its cards, and right-clicks it.
 function NibifyMenuHost() {
   const [at, setAt] = useState(null);
@@ -1329,7 +1340,7 @@ function NibifyMenuHost() {
     spot.current.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 2 }));
   }, [at]);
   return h("span", { "data-nib-menu-host": "" },
-    at && withMenu(at.uri, h("span", { key: at.n, ref: spot, style: { position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" } })));
+    at && withMenu(at.uri, h("span", { key: at.n, ref: spot, style: { position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" } }), at.song));
 }
 
 // nibify: a cover loads the smallest of Spotify's copies that's sharp at the size it's shown (an album's, an artist's

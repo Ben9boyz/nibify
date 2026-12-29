@@ -7,6 +7,7 @@
 import { videoReport } from './restVideo';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
+import { outReport } from './outOfPlaylist';
 import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
@@ -174,6 +175,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
+    `last songs out of a playlist: ${outReport()}`,
     `canvas video: ${videoReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,

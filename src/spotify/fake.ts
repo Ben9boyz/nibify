@@ -71,7 +71,7 @@ export function createFakeSpotify(
     { id: 'pc', name: 'This computer', type: 'computer', active: true },
     { id: 'kitchen', name: 'Kitchen', type: 'speaker', active: false },
   ];
-  const playlists = new Map<string, { name: string; uris: string[] }>([
+  const playlists = new Map<string, { name: string; uris: string[]; theirs?: boolean }>([
     ['spotify:playlist:rainy', { name: 'Rainy days', uris: [] }],
     ['spotify:playlist:road', { name: 'Road trip', uris: [] }],
   ]);
@@ -287,9 +287,9 @@ export function createFakeSpotify(
       if (!p) throw new Error(`no playlist ${uri}`);
       const songs = p.uris.map((u, i) => {
         const at = added.get(`${uri} ${u}`);
-        return { ...trackOf(u), disc: 1, n: i + 1, ...(at !== undefined ? { addedAt: at } : {}) };
+        return { ...trackOf(u), disc: 1, n: i + 1, uid: `row${i}`, ...(at !== undefined ? { addedAt: at } : {}) };
       });
-      return { uri, name: p.name, artists: [], coverUrl: null, songs };
+      return { uri, name: p.name, artists: [], coverUrl: null, songs, editable: !p.theirs };
     },
     async playAlbum(uri, fromSongUri, copy = 0) {
       const album = uri.startsWith('spotify:playlist:') ? await this.playlist(uri) : await this.album(uri);
@@ -312,6 +312,18 @@ export function createFakeSpotify(
       list?.push(...uris);
       listeners.playlist.forEach((cb) => cb(uri));
       return from;
+    },
+    async removeFromPlaylist(uri, songs) {
+      const list = playlists.get(uri)?.uris;
+      const rows = songs.map((s) => Number(s.uid?.slice(3)));
+      if (!list || !rows.length || rows.some((r, i) => list[r] !== songs[i]!.uri)) throw new Error('not there');
+      list.splice(0, list.length, ...list.filter((_, i) => !rows.includes(i)));
+      listeners.playlist.forEach((cb) => cb(uri));
+    },
+    async putBack(uri, places) {
+      const list = playlists.get(uri)!.uris;
+      for (const { uris, after } of places) list.splice(after ? list.indexOf(after.uri) + 1 : 0, 0, ...uris);
+      listeners.playlist.forEach((cb) => cb(uri));
     },
     async takeBack(uri, uris, from) {
       const list = playlists.get(uri)?.uris;

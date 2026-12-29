@@ -13,6 +13,7 @@
   import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { coverSizes, tinyCover } from '../lib/imageUrl';
   import Cover from './Cover.svelte';
   import { onceDrawn, typedIn } from '../lib/focus';
   import Menu, { type MenuEntry } from './Menu.svelte';
@@ -27,7 +28,8 @@
   import { goOn, leftOff } from '../lib/leftOff';
   import { tryTo } from '../lib/say';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
-  import { spotifyMenu } from '../lib/menu';
+  import { spotifyMenu, within } from '../lib/menu';
+  import { outOfPlaylist } from '../lib/outOfPlaylist';
   import { pageOf } from '../lib/uri';
   import type { Album, AlbumSong, SpotifyAdapter } from '../spotify/adapter';
   import type { Flip } from '../twod/pull';
@@ -184,8 +186,9 @@
   // Of a playlist only the songs in sight are there, with some to spare above and below, however long it is: the list is
   // as tall as all of them, and as it's scrolled the ones that come near are put in and the ones left behind taken out.
   const ROW = 56;
-  const STEP = 10;
-  const SPARE = 20;
+  /** put in this many at a time: more at once is a frame too long on a slow computer */
+  const STEP = 5;
+  const SPARE = 12;
   /** the first song in sight, in steps */
   let seen = $state(0);
   /** the opening is over: rows put in later just are there */
@@ -217,12 +220,52 @@
     return () => cancelAnimationFrame(more);
   });
   const from = $derived(Math.max(0, Math.min(seen - SPARE, listed.length - span)));
+  /** this many songs since the last look is flung, and it then looks so many ahead */
+  const FLUNG = 5;
+  const LEAD = SPARE - 4;
+  let lookedAt = 0;
   const look = (list: Element) => {
     // (a row being dragged stays, or the drag would never end)
-    if (!dragging) seen = Math.floor(list.scrollTop / ROW / STEP) * STEP;
+    // (flung: most of the spare ones lie where it's heading, or it would run past them)
+    const went = (list.scrollTop - lookedAt) / ROW;
+    lookedAt = list.scrollTop;
+    const lead = Math.abs(went) < FLUNG ? 0 : Math.sign(went) * LEAD;
+    if (!dragging) seen = Math.floor((list.scrollTop / ROW + lead) / STEP) * STEP;
     // (scrolled before it has settled: the spare ones are needed now)
     if (list.scrollTop > 0) spared = FULL;
+    clearTimeout(resting);
+    resting = setTimeout(() => sharpen(list), REST_MS);
   };
+  // A song's cover is 42 pixels, and Spotify's smallest is 64: enough on most screens, but on one with twice the dots the
+  // browser takes the 300 one, for every song that flies by. There the small one comes first, and the sharp one once
+  // you've stopped at it.
+  const REST_MS = 260;
+  const FINE = (globalThis.devicePixelRatio || 1) > 1.5;
+  let resting: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(resting));
+  /** (no small copy of it, or it wouldn't load: the whole one) */
+  const whole = (e: Event, song: AlbumSong) => {
+    const img = e.currentTarget as HTMLImageElement;
+    delete img.dataset.fine;
+    img.removeAttribute('srcset');
+    if (song.coverUrl && img.src !== song.coverUrl) img.src = song.coverUrl;
+  };
+  function sharpen(list: Element): void {
+    if (!FINE) return;
+    const view = list.getBoundingClientRect();
+    for (const img of list.querySelectorAll<HTMLImageElement>('img[data-fine]')) {
+      const { top, bottom } = img.getBoundingClientRect();
+      if (bottom < view.top || top > view.bottom) continue;
+      const fine = coverSizes(img.src);
+      delete img.dataset.fine;
+      if (fine) img.srcset = fine;
+    }
+  }
+  $effect(() => {
+    if (!settled || !rows?.parentElement) return;
+    const list = rows.parentElement;
+    resting = setTimeout(() => sharpen(list), REST_MS);
+  });
   function begin(list: HTMLElement): void {
     if (!start) return;
     settled = true;
@@ -384,6 +427,22 @@
     unpick();
     play(song);
   };
+  /** out of this playlist (with Undo): gone at once, and back when Spotify wouldn't */
+  async function takeOut(songs: AlbumSong[]): Promise<void> {
+    const was = album;
+    if (!isList || !was?.editable || !songs.length) return;
+    const gone = new Set(songs);
+    const rest = { ...was, songs: was.songs.filter((s) => !gone.has(s)).map((s, i) => ({ ...s, n: i + 1 })) };
+    // (opened by a menu before the playlist changed: found again by its row)
+    if (rest.songs.length === was.songs.length) {
+      const rows = new Set(songs.map((s) => s.uid));
+      songs = was.songs.filter((s) => s.uid && rows.has(s.uid));
+      return songs.length ? takeOut(songs) : undefined;
+    }
+    stayPicked(was.songs.filter((s) => !gone.has(s)), rest.songs);
+    album = rest;
+    if (!(await outOfPlaylist(spotify, { uri, name, songs: was.songs }, songs)) && album === rest) album = was;
+  }
   const pickedSongs = () => order.filter((s) => picked.has(s));
   function queuePicked(first = false): void {
     const uris = pickedSongs().map((s) => s.uri);
@@ -418,7 +477,7 @@
   };
   /** a right-click on one of several: Spotify's own menu is for one song only, so what can be done with them all */
   const songMenu = (song: AlbumSong) => (e: MouseEvent) => {
-    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e);
+    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e, isList && album ? within({ uri, name }, song, album.editable ? () => takeOut([song]) : undefined) : undefined);
     e.preventDefault();
     e.stopPropagation();
     if (!lists) void chooseList();
@@ -456,7 +515,12 @@
       (to < 0 ? field : songs[to])?.focus();
       return;
     }
-    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    if (e.target !== e.currentTarget) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && album?.editable && !e.repeat) {
+      e.preventDefault();
+      return void takeOut(picked.size ? pickedSongs() : [song]);
+    }
+    if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
     if (picks(e)) return pick(e, song);
     unpick();
@@ -613,7 +677,7 @@
                 <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
-                    {#if song.coverUrl}<Cover src={song.coverUrl} title={song.name} />{:else}<span class="ph" aria-hidden="true"></span>{/if}
+                    {#if song.coverUrl}{@const tiny = tinyCover(song.coverUrl)}{#if tiny}<img class="cover" src={tiny} data-fine={FINE ? '' : undefined} sizes="42px" loading="lazy" decoding="async" alt="" draggable="false" onerror={(e) => whole(e, song)} />{:else}<Cover src={song.coverUrl} title={song.name} />{/if}{:else}<span class="ph" aria-hidden="true"></span>{/if}
                     <span class="t"><span class="nm">{@render link(song.uri, song.name)}</span><small class="a">{@render artistLinks(song.artists)}</small></span>
                   </span>
                   <span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>
@@ -650,6 +714,7 @@
           <button type="button" onclick={() => queuePicked(true)}>Play next</button>
           <button type="button" onclick={() => queuePicked()}>Add to queue</button>
           <button type="button" bind:this={toList} onclick={chooseList} aria-haspopup="menu" aria-expanded={!!lists}>Add to playlist…</button>
+          {#if album?.editable}<button type="button" onclick={() => takeOut(pickedSongs())} title="Take {picked.size === 1 ? 'it' : 'them'} out of this playlist (Delete)">Remove</button>{/if}
           <button class="off" type="button" onclick={unpick} aria-label="Let go of them" title="Let go of them (Esc)"><Icon name="x" size={14} /></button>
         </div>
         {#if lists}

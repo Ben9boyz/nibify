@@ -62,7 +62,7 @@ it('of a long playlist only the songs near where you are are there, as you scrol
   const list = document.querySelector('.table')!;
   // (as it opens, what a window can show; the spare ones once it has settled)
   expect(songs()).toHaveLength(Math.ceil(innerHeight / 56));
-  await waitFor(() => expect(songs()).toHaveLength(Math.ceil(innerHeight / 56) + 50), { timeout: 3000 });
+  await waitFor(() => expect(songs()).toHaveLength(Math.ceil(innerHeight / 56) + 29), { timeout: 3000 });
   const few = songs().length;
   for (const at of [100, 390, 0]) {
     list.scrollTop = at * 56;

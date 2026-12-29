@@ -23,6 +23,13 @@ export function coverSizes(url: string | null | undefined): string | null {
   return null;
 }
 
+/** The smallest of Spotify's copies of an album's cover, 64 pixels: for a small one that goes by quickly. Null: its sizes
+ *  aren't known. */
+export function tinyCover(url: string | null | undefined): string | null {
+  const album = /^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)(?:b273|1e02|4851)([0-9a-f]+)$/i.exec(url ?? '');
+  return album ? `${album[1]}4851${album[2]}` : null;
+}
+
 /** What a picture is, whichever of Spotify's sizes of it is asked for; any other address is its own. */
 export function pictureOf(url: string): string {
   const cover = /^https:\/\/i\.scdn\.co\/image\/(ab67616d0000|ab6761610000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);

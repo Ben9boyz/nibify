@@ -69,6 +69,14 @@ export interface AlbumSong extends Track {
   n: number;
   /** in a playlist: when it was added (ms since 1970), where Spotify says */
   addedAt?: number;
+  /** in a playlist: which row it is (the same song can be there twice) */
+  uid?: string;
+}
+
+/** Songs taken out of a playlist, and the one they came after (null: they were first). */
+export interface PutBack {
+  uris: string[];
+  after: { uri: string; uid?: string } | null;
 }
 
 /** An album and its songs (#9's drop-down). */
@@ -78,6 +86,8 @@ export interface Album {
   artists: Artist[];
   coverUrl: string | null;
   songs: AlbumSong[];
+  /** a playlist whose songs the listener may take out */
+  editable?: boolean;
 }
 
 /** What Spotify says about an artist (the sidebar's About the artist). `bio` may hold Spotify's links (HTML). */
@@ -181,6 +191,11 @@ export interface SpotifyAdapter {
   /** Takes songs just added out again: only those past the first `from`. Rejects, with nothing taken out, when they
    *  aren't there. */
   takeBack(playlistUri: string, uris: string[], from: number): Promise<void>;
+  /** Takes these rows of a playlist out of it, no other copies of the same songs. Rejects, with nothing taken out, when
+   *  it can't tell which rows they are. */
+  removeFromPlaylist(playlistUri: string, songs: readonly { uri: string; uid?: string }[]): Promise<void>;
+  /** …and in again where they were; at the end when the song they came after is gone. */
+  putBack(playlistUri: string, places: readonly PutBack[]): Promise<void>;
   /** The library's folders and playlists, as a tree (#20). */
   libraryTree(): Promise<LibraryNode[]>;
   /** Opens Spotify's own right-click menu for a library playlist or folder where the pointer is (#15). False when Spotify
