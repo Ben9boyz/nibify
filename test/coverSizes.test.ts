@@ -49,6 +49,35 @@ describe('smaller covers', () => {
     expect(pictureOf('data:image/png;base64,AA')).toBe('data:image/png;base64,AA');
   });
 
+  it('a new cover comes as its small copy first, then whole; the one before stays until then', async () => {
+    vi.useFakeTimers();
+    const ready: Record<string, () => void> = {};
+    Image.prototype.decode = function (this: HTMLImageElement) {
+      return new Promise<void>((done) => (ready[this.src] = done));
+    };
+    try {
+      const next = album.replace('0123', '3210');
+      const mid = next.replace('b273', '1e02');
+      const { rerender } = render(Cover, { src: album, title: 'Blue', cors: true });
+      const src = () => document.querySelector('img')!.getAttribute('src');
+      await rerender({ src: next });
+      // (a slow line, or computer: never an empty sleeve)
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(src()).toBe(album);
+      ready[mid]!();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(src()).toBe(mid);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(src()).toBe(mid);
+      ready[next]!();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(src()).toBe(next);
+    } finally {
+      vi.useRealTimers();
+      delete (Image.prototype as { decode?: unknown }).decode;
+    }
+  });
+
   it('a sleeve’s cover stays until the one after it is ready to be drawn', async () => {
     let ready = () => {};
     Image.prototype.decode = () => new Promise<void>((done) => (ready = done));

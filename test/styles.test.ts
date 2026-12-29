@@ -88,3 +88,10 @@ it('no rule goes by a sibling named only by its tag', () => {
   const inParts = parts.flatMap((p) => rules(p.css.replace(/\/\*[\s\S]*?\*\//g, ''))).filter((r) => r.includes(':global'));
   expect([...rules(theme), ...inParts]).toEqual([]);
 });
+
+// The sleeve turns over in 3D; left in 3D once it lay flat, it cost a third more on every frame its songs were scrolled.
+it('the sleeve is flat once it has turned over', () => {
+  const theme = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
+  expect(theme).toMatch(/\n\.nib-pull\.out \{[^}]*transform-style: flat;/);
+  expect(theme).toMatch(/\n\.nib-pull\.out \.nib-pull-back \{[^}]*backface-visibility: visible;/);
+});

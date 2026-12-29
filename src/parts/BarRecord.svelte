@@ -6,6 +6,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { createPlayer } from '../lib/player.svelte';
+  import { coverHttps, midCover } from '../lib/imageUrl';
   import { settings } from '../lib/settings.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Sleeve from './Sleeve.svelte';
@@ -17,10 +18,12 @@
   onDestroy(() => player.stop());
 
   const track = $derived(player.now.track);
+  // (56 pixels wide: the 300-pixel copy, which its colours are read from too, is there much sooner than the whole cover)
+  const image = $derived(midCover(coverHttps(track?.coverUrl)) ?? track?.coverUrl);
 </script>
 
 <span class="nib-bar-record" aria-hidden="true">
-  <Sleeve image={track?.coverUrl} title={track?.album.name ?? ''} record out={0.45} spinning={!!track && !player.now.paused} press={settings.press} labelStyle={settings.labelStyle} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
+  <Sleeve {image} title={track?.album.name ?? ''} record out={0.45} spinning={!!track && !player.now.paused} press={settings.press} labelStyle={settings.labelStyle} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
 </span>
 
 <style>

@@ -49,17 +49,22 @@ export function spotifyMenu(uri: string, e: MouseEvent, song?: Within): boolean 
 
 /** the last right-click in nibify's own rows, until its menu is there */
 let asked: { uri: string; song?: Within; at: number } | null = null;
+/** the last right-click: when it was heard (a busy window hears late), and when the menu's box was there, still empty */
+let heard = 0;
+let boxed = 0;
 /** the menu open for a song in a playlist */
 let current: { menu: Element; song: Within } | null = null;
 /** the last right-click anywhere, until a menu is there: a cover's and Spotify's own are timed too, to compare with */
 let pressed: { on: string; at: number } | null = null;
 /** how long each took: until the menu was there, and until it was drawn */
-const took: { on: string; ms: number; drawn: number }[] = [];
+const took: { on: string; ms: number; drawn: number; heard: number; box: number }[] = [];
 export const menuReport = (): string =>
-  took.length ? took.map((t) => `${t.on} ${t.ms}/${t.drawn || '?'} ms`).join(' | ') : '(none yet)';
+  took.length ? took.map((t) => `${t.on} ${t.ms}/${t.drawn || '?'} ms (heard after ${t.heard}, its empty box after ${t.box})`).join(' | ') : '(none yet)';
 /** when the button was pressed: a window busy with something else gets to it later, and that is waited for too */
 const since = (e: MouseEvent) => (e.isTrusted && e.timeStamp > 0 ? e.timeStamp : performance.now());
 export function rightClicked(e: MouseEvent): void {
+  heard = performance.now();
+  boxed = 0;
   if (!e.isTrusted) return;
   const t = e.target instanceof Element ? e.target : null;
   pressed = { on: t?.closest('.acc-page') ? 'a cover' : t?.closest('[id^="nibify"], .nib-drop, .nib-pull') ? 'in nibify' : "Spotify's own", at: since(e) };
@@ -68,7 +73,7 @@ function note(on: string, at: number): void {
   pressed = null;
   const now = performance.now();
   if (now - at > SOON_MS) return;
-  const one = { on, ms: Math.round(now - at), drawn: 0 };
+  const one = { on, ms: Math.round(now - at), drawn: 0, heard: Math.max(0, Math.round(heard - at)), box: Math.max(0, Math.round((boxed || now) - at)) };
   took.push(one);
   if (took.length > 10) took.shift();
   requestAnimationFrame(() => requestAnimationFrame(() => (one.drawn = Math.round(performance.now() - at))));
@@ -90,6 +95,7 @@ const says = (item: Element) => {
 
 /** One of Spotify's menus has opened, or been filled in further. */
 export function fillIn(menu: Element): void {
+  if (!boxed && (asked || pressed)) boxed = performance.now();
   if (asked && itemsOf(menu).length) {
     const { song, at } = asked;
     const ms = performance.now() - at;

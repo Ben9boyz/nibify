@@ -66,6 +66,13 @@ export function accentOfRecord(tone: CoverTone | null, palette: Palette): CoverT
 
 /** (by what the picture is: another size of the same cover is a shade off, and the record would be drawn again in it) */
 const cache = new Map<string, Promise<Look | null>>();
+/** the record's colours alone, there before the blurred cover is made */
+const dyes = new WeakMap<Promise<Look | null>, Promise<Look | null>>();
+/** A cover's colours for its record: all but the blurred picture, without waiting for that. */
+export const coverDyes = (url: string): Promise<Look | null> => {
+  const whole = coverColours(url);
+  return dyes.get(whole) ?? whole;
+};
 
 export const coverPalette = (url: string): Promise<Palette | null> => coverColours(url).then((l) => l?.palette ?? null);
 export const coverTone = (url: string): Promise<CoverTone | null> => coverColours(url).then((l) => l?.tone ?? null);
@@ -82,7 +89,11 @@ export function coverColours(given: string): Promise<Look | null> {
   if (known) return known;
   // (24 dots of it are looked at, and a small blurred one made: the whole picture was fetched and unpacked for that)
   const mid = midCover(url);
-  const p = mid && mid !== url ? read(mid).then((look) => look ?? read(url)) : read(url);
+  let early: (look: Look | null) => void = () => {};
+  const soon = new Promise<Look | null>((done) => (early = done));
+  const p = mid && mid !== url ? read(mid, early).then((look) => look ?? read(url, early)) : read(url, early);
+  dyes.set(p, soon);
+  void p.then(early);
   cache.set(picture, p);
   void p.then((look) => {
     const kind = /^https:\/\/([^/]+)\/(?:image\/)?([0-9a-z]{12})?/i.exec(url);
@@ -94,7 +105,7 @@ export function coverColours(given: string): Promise<Look | null> {
   return p;
 }
 
-function read(url: string): Promise<Look | null> {
+function read(url: string, early: (look: Look) => void): Promise<Look | null> {
   return new Promise((done) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -109,7 +120,9 @@ function read(url: string): Promise<Look | null> {
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
         const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
         const palette = paletteFromPixels(px);
-        done({ palette, tone: accentOfRecord(toneFromPixels(px), palette), blur: await blurOf(img), shows: extremes(softened(px, SIZE)) });
+        const look: Look = { palette, tone: accentOfRecord(toneFromPixels(px), palette), shows: extremes(softened(px, SIZE)) };
+        early(look);
+        done({ ...look, blur: await blurOf(img) });
       } catch {
         done(null); // a tainted canvas: the host didn't allow reading it
       }

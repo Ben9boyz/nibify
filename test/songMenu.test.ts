@@ -104,7 +104,7 @@ it('the report has the last ten, a cover’s and Spotify’s own to compare with
     await flush();
   }
   const all = menuReport().split(' | ');
-  expect(all.at(-2)).toMatch(/^a cover \d+\/(\d+|\?) ms$/);
+  expect(all.at(-2)).toMatch(/^a cover \d+\/(\d+|\?) ms \(heard after \d+, its empty box after \d+\)$/);
   expect(all.at(-1)).toMatch(/^Spotify's own \d+\//);
   expect(all.length).toBeLessThanOrEqual(10);
   // (a menu opened by a click is none)

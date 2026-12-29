@@ -9,6 +9,7 @@
   // never turns. Without a `palette` it reads the cover's colours itself. `blank` is the empty platter's black record;
   // `own` is nibify's own (the logo's): black with a brass label.
   import Cover from './Cover.svelte'
+  import { coverDyes } from '../lib/coverColours'
   import { BLANK_RECORD, NIBIFY_RECORD, type Palette } from '../lib/palette'
   import { lookFor } from '../lib/pictures'
   import { pictureOf } from '../lib/imageUrl'
@@ -55,16 +56,23 @@
   $effect(() => {
     const url = palette || blank || own ? null : (thumb ?? image)
     if (!url) return
-    return lookFor(url, (look) => {
-      if (look?.palette) read = { url, pal: look.palette }
-    })
+    return lookFor(
+      url,
+      (look) => {
+        if (look?.palette) read = { url, pal: look.palette }
+        // (it can't be read: not left in the one before's)
+        else read = picture = null
+      },
+      coverDyes,
+    )
   })
   // (another size of the same cover: the same colours, there already)
   const ours = $derived.by(() => {
     const url = thumb ?? image
     return !!read && !!url && pictureOf(read.url) === pictureOf(url)
   })
-  const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && ours ? read.pal : BLANK_RECORD)))
+  // (the record before keeps its own until the new one's are read: it went grey in between, long on a slow computer)
+  const colours = $derived(own ? NIBIFY_RECORD : (palette ?? (read && !blank && (thumb ?? image) ? read.pal : BLANK_RECORD)))
   const plain = $derived(blank || own)
   // (random: each album its own, always the same)
   const press = $derived<Press>(asked === 'random' ? shuffledPress(image ?? thumb ?? title) : asked)

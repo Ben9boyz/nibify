@@ -10,6 +10,7 @@ import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { drawnWhere } from './pressAside';
 import { colourReport } from './coverColours';
 import { menuReport } from './menu';
+import { songTimes } from './songTimes';
 import { outReport } from './outOfPlaylist';
 import { undoReport } from './undo';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
@@ -196,6 +197,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last songs out of a playlist, or moved in it: ${outReport()}`,
     // (which of Spotify's menus it was, how long it took, and whether a song could be taken out by it)
     `right-clicks, oldest first (menu there/drawn): ${menuReport()}`,
+    `song changes, oldest first: ${songTimes()}`,
     `canvas video: ${videoReport()}`,
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,

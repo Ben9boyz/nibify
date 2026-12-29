@@ -1912,6 +1912,8 @@ body.nibify .acc-more {
 .nib-pull.out {
   transform: none;
   will-change: auto;
+  /* (flat for good, or it was put together in 3D on every frame its songs were scrolled: a third of the work) */
+  transform-style: flat;
   box-shadow: 0 40px 80px -30px color-mix(in srgb, var(--nib-shadow) 90%, transparent);
 }
 .nib-pull.out .nib-pull-front {
@@ -1919,6 +1921,7 @@ body.nibify .acc-more {
 }
 .nib-pull.out .nib-pull-back {
   transform: none;
+  backface-visibility: visible;
 }
 
 /* songs or an album are being dragged (accueil's nibAdding): the playlists they can't go in step back */
