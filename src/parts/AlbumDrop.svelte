@@ -20,6 +20,7 @@
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
   import { discographyOf, warmDiscography } from '../lib/discography';
+  import { pointedAt, pointedAway } from '../lib/pointed';
   import { addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
@@ -666,7 +667,7 @@
 <!-- (the network's back: it's read by itself) -->
 <svelte:window ononline={again} onkeydowncapture={findHere} />
 
-{#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => warmDiscography(spotify, uri)} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
+{#snippet link(uri: string, text: string)}<a class="lnk" href={hrefOf(uri) ?? undefined} title={discographyOf(uri) ? `${text}: full discography` : undefined} onclick={(e) => go(e, uri)} draggable="false" onpointerenter={() => pointedAt(() => warmDiscography(spotify, uri))} onpointerleave={pointedAway} onfocus={() => warmDiscography(spotify, uri)} oncontextmenu={menu(uri)}>{text}</a>{/snippet}
 {#snippet artistLinks(artists: { name: string; uri: string }[])}{#each artists as a, i (i)}{#if i}{', '}{/if}{#if a.uri}{@render link(a.uri, a.name)}{:else}{a.name}{/if}{/each}{/snippet}
 {#snippet heading(by: Column, text: string, called: string, cls = '')}
   <span class={cls} role="columnheader" aria-sort={sort?.by === by ? runs(sort) : undefined}>

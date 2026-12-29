@@ -8,6 +8,7 @@
   import { discographyOf, readDiscography } from '../lib/discography';
   import { tryTo } from '../lib/say';
   import { spotifyMenu } from '../lib/menu';
+  import { pointedAt, pointedAway } from '../lib/pointed';
   import { readRecord } from '../lib/records';
   import { pageOf } from '../lib/uri';
   import type { Discography, Release, SpotifyAdapter } from '../spotify/adapter';
@@ -81,12 +82,8 @@
   };
   const drag = (e: DragEvent, r: Release) => spotify.dragLibraryItem(e, r.uri, r.name);
   // pointed at for a moment: its songs read ahead
-  let dwell: ReturnType<typeof setTimeout> | undefined;
-  const ahead = (r: Release) => {
-    clearTimeout(dwell);
-    dwell = setTimeout(() => readRecord(spotify, r.uri).catch(() => {}), 90);
-  };
-  $effect(() => () => clearTimeout(dwell));
+  const ahead = (r: Release) => pointedAt(() => void readRecord(spotify, r.uri).catch(() => {}));
+  $effect(() => pointedAway);
   const again = () => {
     if (!failed) return;
     failed = false;
@@ -129,7 +126,7 @@
         {#each shownNow as r, i (r.uri)}
           <li class={came && !only ? 'came' : 'rise'} style:--i={Math.min(i, RISING)}>
             <!-- svelte-ignore a11y_no_static_element_interactions (as the 2D view's own cards) -->
-            <div class="card" class:playing={r.uri === playing} draggable="true" ondragstart={(e) => drag(e, r)} onpointerenter={() => ahead(r)} onpointerleave={() => clearTimeout(dwell)} oncontextmenu={(e) => spotifyMenu(r.uri, e)}>
+            <div class="card" class:playing={r.uri === playing} draggable="true" ondragstart={(e) => drag(e, r)} onpointerenter={() => ahead(r)} onpointerleave={pointedAway} oncontextmenu={(e) => spotifyMenu(r.uri, e)}>
               <button class="open" type="button" onclick={() => onrecord(r.uri, { name: r.name, coverUrl: r.coverUrl }, shownNow)} data-record={r.uri} title={r.name}>
                 <span class="pic"><Cover src={r.coverUrl} title={r.name} /></span>
                 <span class="nm">{r.name}</span>

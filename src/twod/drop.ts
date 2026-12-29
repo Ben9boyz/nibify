@@ -12,6 +12,7 @@ import { albumOpensNow } from '../lib/settings.svelte';
 import { flyTo } from '../lib/fly';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
+import { pointedAt, pointedAway } from '../lib/pointed';
 import { readRecord } from '../lib/records';
 import { dressIn, warmPage } from '../lib/room.svelte';
 import { onceDrawn, stepInto, typedIn } from '../lib/focus';
@@ -63,8 +64,6 @@ export function columnsOf(grid: HTMLElement): number {
 
 const GAP = 16;
 const MIN_HEIGHT = 240;
-/** pointed at this long, a card's record is read ahead */
-const DWELL_MS = 90;
 /** flipped to one: the one after it is read ahead once this one has come in */
 const AHEAD_MS = 260;
 const REPEAT_MS = 220;
@@ -463,17 +462,20 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   };
 
   // a card pointed at for a moment: its songs and its colours, read ahead
-  let dwell: ReturnType<typeof setTimeout> | undefined;
   const onOver = (e: PointerEvent) => {
     const card = (e.target as Element | null)?.closest?.<HTMLElement>(ALBUM_CARD);
     if (!card || (e.relatedTarget instanceof Node && card.contains(e.relatedTarget))) return;
-    clearTimeout(dwell);
-    dwell = setTimeout(() => {
+    pointedAt(() => {
       const opens = albumOpensNow();
       if (card.isConnected && (opens === 'drop' || opens === 'sleeve')) readAhead(card);
-    }, DWELL_MS);
+    });
   };
-  const onOut = () => clearTimeout(dwell);
+
+  // (from its cover to its name it's still the same card)
+  const onOut = (e: PointerEvent) => {
+    const card = (e.target as Element | null)?.closest?.(ALBUM_CARD);
+    if (card && !(e.relatedTarget instanceof Node && card.contains(e.relatedTarget))) pointedAway();
+  };
 
   document.addEventListener('contextmenu', onReach, true);
   document.addEventListener('pointerdown', onReach, true);
@@ -500,7 +502,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     close(false);
     void pulled?.close();
     pulled = null;
-    clearTimeout(dwell);
+    pointedAway();
     clearTimeout(finding);
     clearTimeout(sizing);
     offNav();

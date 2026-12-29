@@ -24,11 +24,29 @@ describe('an artist named in the drop-down', () => {
     const name = await screen.findByRole('link', { name: 'Sea Band' });
     expect(name.getAttribute('href')).toBe('/accueil/discographie/sea');
     await fireEvent.pointerEnter(name);
-    expect(read).toHaveBeenCalledWith(band.uri);
+    await waitFor(() => expect(read).toHaveBeenCalledWith(band.uri));
     await fireEvent.click(name);
     expect(spotify.location()).toBe('/accueil/discographie/sea');
     expect(onclose).toHaveBeenCalledWith(true);
     expect(document.querySelector('.nib-flight')).toBeNull();
+  });
+
+  it('artists sliding by under a still pointer as the songs scroll are not read, nor one only passed over', async () => {
+    const spotify = fake(3);
+    const read = vi.spyOn(spotify, 'discography');
+    render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+    const names = await screen.findAllByRole('link', { name: 'Sea Band' });
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (const name of names) {
+      await fireEvent.pointerEnter(name);
+      for (let i = 0; i < 3; i++) {
+        document.body.dispatchEvent(new Event('scroll'));
+        await wait(40);
+      }
+      await fireEvent.pointerLeave(name);
+    }
+    await wait(300);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('does so in a playlist too, while a song still opens its own page', async () => {
@@ -108,6 +126,27 @@ describe('a record read ahead', () => {
     await fireEvent.pointerOver(y!);
     await fireEvent.pointerOut(y!);
     await fireEvent.pointerOver(x!);
+    await waitFor(() => expect(album).toHaveBeenCalled());
+    expect(album.mock.calls).toEqual([[URI]]);
+    stop();
+  });
+
+  it('covers that slide by under a still pointer are not read: the one it rests on is, once the page has stopped', async () => {
+    document.body.innerHTML = `<div class="acc-grid"><div class="acc-card" data-uri="spotify:album:y"></div><div class="acc-card" data-uri="${URI}"></div></div>`;
+    const spotify = fake();
+    const album = vi.spyOn(spotify, 'album');
+    const stop = startDrops(spotify);
+    const [y, x] = document.querySelectorAll('.acc-card');
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (const card of [y!, x!]) {
+      await fireEvent.pointerOver(card);
+      // (a slow computer: longer over each than a cover pointed at needs)
+      for (let i = 0; i < 4; i++) {
+        document.querySelector('.acc-grid')!.dispatchEvent(new Event('scroll'));
+        await wait(40);
+      }
+      expect(album).not.toHaveBeenCalled();
+    }
     await waitFor(() => expect(album).toHaveBeenCalled());
     expect(album.mock.calls).toEqual([[URI]]);
     stop();
