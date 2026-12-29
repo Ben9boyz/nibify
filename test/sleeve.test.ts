@@ -164,6 +164,31 @@ describe('the 2D view underneath', () => {
     expect(under()!.querySelector('.nib-home-copy')!.classList.contains('main-view-container')).toBe(true);
   });
 
+  it('with the window made another size, it lies as it is laid out now, not moved to where its cards were', async () => {
+    twoD();
+    let width = 1000;
+    let left = 40;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return (this.matches('.Root__main-view') ? { left: 0, top: 0, width, height: 700, bottom: 700 } : { left: this.closest('.nib-home-under') ? left : 40, top: 80, width: 160, height: 160, bottom: 240 }) as DOMRect;
+    });
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startSleeve(spotify);
+    spotify.navigate('/album/a');
+    const copy = under()!.querySelector<HTMLElement>('.nib-home-copy')!;
+    const change = async () => {
+      document.querySelector('.Root__main-view')!.append(document.createElement('i'));
+      await new Promise((r) => setTimeout(r, 40));
+    };
+    left = 43; // (nudged by Spotify's page coming in: put back)
+    await change();
+    expect(copy.style.translate).toMatch(/^-3px/);
+    width = 700;
+    left = 220;
+    await change();
+    expect(copy.style.translate).toBe('');
+    vi.restoreAllMocks();
+  });
+
   it('stays while you go on to another page in the sleeve', () => {
     twoD();
     const spotify = createFakeSpotify({ start: '/accueil' });

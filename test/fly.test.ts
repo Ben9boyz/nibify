@@ -1,7 +1,7 @@
 // Album opens → Spotify's page: the cover turns over into the sleeve Spotify's own page floats in; a name flies into the page's title;
 // Back to the 2D view turns the sleeve back over to the cover and slides it home into its slot.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { flight, flip, flyTo, startFlightsHome } from '../src/lib/fly';
+import { flight, flip, flyTo, holdPage, startFlightsHome } from '../src/lib/fly';
 import { setAlbumOpens } from '../src/lib/settings.svelte';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify } from '../src/spotify/fake';
@@ -195,6 +195,22 @@ describe('pulled out', () => {
     spotify.navigate('/accueil');
     await waitFor(() => expect(turns.length).toBe(1), { timeout: 100 });
     await waitFor(() => expect(document.querySelector<HTMLElement>('.nib-home-under .acc-cover')!.style.visibility).toBe(''));
+    home();
+  });
+
+  it('closed with ✕ or Esc, the page it carries home is copied once, not twice', async () => {
+    const spotify = createFakeSpotify({ start: '/accueil' });
+    stop = startDrops(spotify);
+    const home = startFlightsHome(spotify);
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await waitFor(() => expect(document.querySelector('.nib-flip')).toBeNull());
+    spotifyPage('<div class="main-view-container"><section data-testid="playlist-page">Songs</section></div>');
+    document.body.classList.add('nib-sleeve');
+    const copies = vi.spyOn(document.querySelector('.main-view-container')!, 'cloneNode');
+    holdPage();
+    spotify.navigate('/accueil');
+    expect(document.querySelector('.nib-flip-back .nib-flip-page')?.textContent).toBe('Songs');
+    expect(copies).toHaveBeenCalledTimes(1);
     home();
   });
 });

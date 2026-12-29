@@ -360,10 +360,9 @@ export function startFlightsHome(spotify: SpotifyAdapter): Unsubscribe {
     const to = sleeveBox();
     const flipper = flipperOf(to, '');
     flipper.style.transform = 'perspective(1800px) rotateY(180deg)';
-    // on its back, the page you were on, as you left it (taken now if Spotify hasn't swapped it out yet, else just
-    // before Back)
-    const fresh = pageStill();
-    const page = fresh ?? (held && Date.now() - held.at < 1500 ? held.still : null);
+    // on its back, the page you were on, as you left it (taken just before Back by ✕ and Esc, never copied twice: a
+    // long page is thousands of elements; else now, if Spotify hasn't swapped it out yet)
+    const page = held && Date.now() - held.at < 1500 ? held.still : pageStill();
     held = null;
     let pageTurn: Animation | null = null;
     if (page) {

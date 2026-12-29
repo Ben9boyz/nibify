@@ -377,6 +377,13 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
   const top = view.getBoundingClientRect().top;
   const mark = originals.findIndex((el) => el.matches('.acc-card, .acc-tile') && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().bottom > top);
   const markBox = mark >= 0 ? originals[mark]!.getBoundingClientRect() : null;
+  // (and the size of the view it was measured in: at another, the cards lie elsewhere)
+  const main = view.closest('.Root__main-view');
+  const sizeNow = () => {
+    const r = main?.getBoundingClientRect();
+    return r ? `${Math.round(r.width)} ${Math.round(r.height)}` : '';
+  };
+  const size = sizeNow();
   const markUri = mark >= 0 ? (originals[mark] as HTMLElement).dataset.uri : undefined;
   // (where it was scrolled: a copy starts at the top)
   const scrolled = originals.flatMap((el, i) => (el.scrollTop || el.scrollLeft ? [[i, el.scrollTop, el.scrollLeft] as const] : []));
@@ -415,6 +422,10 @@ export function homeUnder(onclick: () => void): { host: HTMLElement; align: () =
     const there = mark >= 0 ? all[mark]?.getBoundingClientRect() : null;
     // (not laid out, so nowhere to measure from: left as it is rather than thrown across the screen)
     if (!markBox || !there || !there.width || !markBox.width) return;
+    if (sizeNow() !== size) {
+      copy.style.translate = '';
+      return;
+    }
     // (measured with whatever move it already has, so lining it up again only ever adds what's still off)
     const [mx, my] = (copy.style.translate || '0px 0px').split(' ').map((v) => parseFloat(v) || 0);
     const dx = (mx ?? 0) + markBox.left - there.left;
