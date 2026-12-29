@@ -5,7 +5,7 @@
 // as on its pages (legible.ts). Found by what they are (a menu or a list box, and the box round it), not by class names.
 import { currentPage, makeLegible, pageIsLight } from './legible';
 import { timed } from './lag';
-import { fillIn, rightClicked } from './menu';
+import { fillIn, markRow, rightClicked } from './menu';
 
 const MENUS = '[role="menu"], [role="listbox"]';
 /** the box round a menu is no more than this much bigger than the menu, on any side */
@@ -57,6 +57,8 @@ export function dressMenu(menu: Element): void {
   makeLegible(box, { light: box.dataset.nibMenu === 'light' });
 }
 
+const MARKS = ['pointerdown', 'contextmenu', 'keydown', 'blur'] as const;
+
 export function startMenus(): () => void {
   const look = (changes: MutationRecord[]) => {
     const found = new Set<Element>();
@@ -85,11 +87,13 @@ export function startMenus(): () => void {
   document.addEventListener('pointerdown', press, true);
   document.addEventListener('contextmenu', rightClicked, true);
   document.addEventListener('keydown', press, true);
+  for (const t of MARKS) window.addEventListener(t, markRow, true);
   return () => {
     watch.disconnect();
     document.removeEventListener('pointerdown', press, true);
     document.removeEventListener('contextmenu', rightClicked, true);
     document.removeEventListener('keydown', press, true);
+    for (const t of MARKS) window.removeEventListener(t, markRow, true);
     pressed = null;
   };
 }

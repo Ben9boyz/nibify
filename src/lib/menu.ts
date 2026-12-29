@@ -69,6 +69,23 @@ export function rightClicked(e: MouseEvent): void {
   const t = e.target instanceof Element ? e.target : null;
   pressed = { on: t?.closest('.acc-page') ? 'a cover' : t?.closest('[id^="nibify"], .nib-drop, .nib-pull') ? 'in nibify' : "Spotify's own", at: since(e) };
 }
+/** what can be right-clicked and is worth marking: a song, a release, a cover */
+const ROWS = ':is(.nib-drop, .nib-pull) .song, .nib-drop .card, .nib-pull .card, .acc-page :is(.acc-tile, .acc-card)';
+let marked: Element | null = null;
+/** The row or cover under a right-click is marked as the button goes down, and for as long as its menu may be open:
+ *  Spotify's menus can be most of a second on their way, and it's seen at once that it was heard, and by what. The next
+ *  press, Escape, or the window left, and it goes. */
+export function markRow(e: Event): void {
+  const right = e.type === 'contextmenu' || (e instanceof MouseEvent && e.type === 'pointerdown' && e.button === 2);
+  if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return;
+  // (Spotify's own row, right-clicked by nibify for a cover's menu: the cover keeps its mark)
+  if (e.type === 'contextmenu' && !e.isTrusted) return;
+  const row = right && e.target instanceof Element ? e.target.closest(ROWS) : null;
+  if (row === marked) return;
+  marked?.removeAttribute('data-nib-asked');
+  row?.setAttribute('data-nib-asked', '');
+  marked = row;
+}
 function note(on: string, at: number): void {
   pressed = null;
   const now = performance.now();

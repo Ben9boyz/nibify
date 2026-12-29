@@ -92,3 +92,29 @@ describe("Spotify's drop-downs", () => {
     delete document.documentElement.dataset.ground;
   });
 });
+
+it('marks the row or cover right-clicked as the button goes down, until the next press, Escape or leaving the window', () => {
+  document.body.innerHTML = '<div class="nib-drop"><div class="song" id="a"><b></b></div><div class="song" id="b"></div></div><div class="acc-page"><div class="acc-tile" id="c"><img></div></div><p></p>';
+  const stop = startMenus();
+  const marked = () => [...document.querySelectorAll('[data-nib-asked]')].map((e) => e.id).join();
+  const press = (el: string, button: number) => document.querySelector(el)!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button }));
+  press('#a b', 2);
+  expect(marked()).toBe('a');
+  press('#c img', 2);
+  expect(marked()).toBe('c');
+  // (Spotify's own row right-clicked for it)
+  document.querySelector('p')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  expect(marked()).toBe('c');
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(marked()).toBe('');
+  press('#b', 2);
+  press('p', 0);
+  expect(marked()).toBe('');
+  press('#b', 0);
+  expect(marked()).toBe('');
+  press('#b', 2);
+  window.dispatchEvent(new Event('blur'));
+  expect(marked()).toBe('');
+  stop();
+});
