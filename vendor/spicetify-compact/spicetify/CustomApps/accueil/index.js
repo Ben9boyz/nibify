@@ -1660,15 +1660,21 @@ function StyleBar({ items, styles, also = {}, names, progress, value, onChange }
 function FitRow({ children }) {
   const ref = useRef(null);
   const [hidden, setHidden] = useState({ n: 0, on: false });
+  const told = useRef(hidden);
   const [open, setOpen] = useState(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
       const kids = [...el.children];
-      const top = kids[0]?.offsetTop ?? 0;
-      const off = kids.filter((k) => k.offsetTop > top + 4);
-      setHidden((p) => (p.n === off.length && p.on === off.some((k) => k.classList.contains("is-on")) ? p : { n: off.length, on: off.some((k) => k.classList.contains("is-on")) }));
+      const under = () => { const top = kids[0]?.offsetTop ?? 0; return kids.filter((k) => k.offsetTop > top + 4); };
+      // nibify: the chosen one, folded away with its ▶ and its count, comes right after the first instead
+      el.classList.remove("nib-chosen-first");
+      let off = under();
+      if (!open && off.some((k) => k.classList.contains("is-on"))) { el.classList.add("nib-chosen-first"); off = under(); }
+// (React asked only when it's another answer: asked each time, it could go round and round)
+      const on = off.some((k) => k.classList.contains("is-on"));
+      if (told.current.n !== off.length || told.current.on !== on) setHidden((told.current = { n: off.length, on }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -3901,6 +3907,9 @@ body:not(.nib-sleeve) header[data-testid="topbar"] { display: none !important; }
 .acc-chipbar-sep { flex: none; width: 1px; height: 18px; margin: 5px 2px 0; background: color-mix(in srgb, var(--nib-ink, #fff) 16%, transparent); }
 .acc-fit { flex: 0 1 auto; min-width: 0; max-height: 28px; overflow: hidden; }
 .acc-fit.is-open { max-height: none; }
+.nib-chosen-first > * { order: 2; }
+.nib-chosen-first > :first-child { order: 0; }
+.nib-chosen-first > .is-on { order: 1; }
 .acc-more-chip { flex: none; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--acc-sub); font: inherit; font-size: .8125rem; cursor: pointer; }
 .acc-more-chip:hover { color: var(--acc-text); background: var(--acc-chip); }
 .acc-more-chip.is-on { background: var(--acc-text); color: #000; }
