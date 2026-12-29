@@ -32,3 +32,31 @@ it('or when Try again is pressed', async () => {
   expect(screen.getByText('No words on this one.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
+
+it('are asked for again when the song goes for a moment and comes back, not looked for for ever', async () => {
+  const spotify = createFakeSpotify();
+  const asked = vi.spyOn(spotify, 'lyrics').mockReturnValueOnce(new Promise(() => {})).mockResolvedValue(LYRICS);
+  const props = { spotify, positionMs: 0, paused: false, onseek: () => {} };
+  const { rerender } = render(Words, { ...props, track } as any);
+  await rerender({ ...props, track: null });
+  await rerender({ ...props, track: { ...track } });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(screen.getByText('Here comes the light')).toBeTruthy();
+  // (found: the song gone and back doesn't ask a third time)
+  await rerender({ ...props, track: null });
+  await rerender({ ...props, track });
+  expect(asked).toHaveBeenCalledTimes(2);
+});
+
+it('open at the sung line at once; from then on they glide', async () => {
+  const went = vi.fn();
+  Element.prototype.scrollTo = went as any;
+  const spotify = createFakeSpotify();
+  vi.spyOn(spotify, 'lyrics').mockResolvedValue({ synced: true, provider: 'M', lines: [0, 1, 2, 3].map((i) => ({ ms: i * 1000, text: `line ${i}` })) });
+  const props = { spotify, track, paused: false, onseek: () => {} };
+  const { rerender } = render(Words, { ...props, positionMs: 2500 } as any);
+  await vi.advanceTimersByTimeAsync(10);
+  await rerender({ ...props, positionMs: 3500 } as any);
+  expect(went.mock.calls.map(([to]) => to.behavior)).toEqual(['auto', 'smooth']);
+  delete (Element.prototype as any).scrollTo;
+});

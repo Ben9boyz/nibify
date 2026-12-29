@@ -1,6 +1,7 @@
 // Where the playing song sits on its record: its album, asked of Spotify when the album changes, gives the disc, the
 // song's place on it, the needle's place and which record is on the platter. Shared by the full-screen player and
 // the turntable in Spotify's Now Playing panel. Call it while a part is being set up (it keeps an effect).
+import { patiently } from './patient';
 import { byDisc, needleAt, whereOnRecord, type PlaceOnRecord } from './byDisc';
 import type { Album, NowPlaying, SpotifyAdapter, Track } from '../spotify/adapter';
 import { untrack } from 'svelte';
@@ -22,14 +23,8 @@ export function onRecord(spotify: SpotifyAdapter, now: () => NowPlaying): OnReco
   $effect(() => {
     const uri = albumUri;
     if (!uri || untrack(() => album?.uri) === uri) return;
-    let current = true;
-    spotify.album(uri).then(
-      (a) => current && (album = a),
-      () => current && (album = null),
-    );
-    return () => {
-      current = false;
-    };
+    // (missed once, it's asked for again: the needle had no place for the rest of the album)
+    return patiently(() => spotify.album(uri), { got: (a) => (album = a), failed: () => (album = null) }).stop;
   });
   const discs = $derived(album && album.uri === track?.album.uri ? byDisc(album.songs) : null);
   const place = $derived(track && discs ? whereOnRecord(discs, track.uri, now().positionMs) : null);

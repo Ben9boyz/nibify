@@ -45,7 +45,9 @@
   $effect(() => {
     if (!songUri) return;
     const t = untrack(() => track)!;
-    if (untrack(() => words?.uri) === t.uri) return;
+    // (found, or none: kept. Still being looked for, the song was gone for a moment and the asking stopped with it: anew)
+    const had = untrack(() => words);
+    if (had?.uri === t.uri && (had.state === 'here' || had.state === 'none')) return;
     words = { uri: t.uri, state: 'finding' };
     asking = patiently(() => spotify.lyrics(t), {
       got: (lyrics) => (words = lyrics ? { uri: t.uri, state: 'here', lyrics } : { uri: t.uri, state: 'none' }),
@@ -59,12 +61,15 @@
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   let list = $state<HTMLElement>();
   let readingUntil = 0;
+  /** the list that's at its sung line already: the first time it's just there, it doesn't run down from the top */
+  let placed: HTMLElement | null = null;
   $effect(() => {
     const i = sung;
     const el = list;
     if (!el || i < 0 || Date.now() < readingUntil) return;
     const line = el.children[i] as HTMLElement | undefined;
-    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' });
+    if (line) el.scrollTo?.({ top: line.offsetTop - el.clientHeight / 2 + line.clientHeight / 2, behavior: calm || placed !== el ? 'auto' : 'smooth' });
+    placed = el;
   });
   const reading = () => (readingUntil = Date.now() + 4000);
   const seek = (ms: number) => {

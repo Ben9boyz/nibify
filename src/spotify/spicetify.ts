@@ -791,7 +791,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       // the source of Spotify's own Lyrics view, as compact's full-screen app asked it: 404 means none for this song
       const id = track.uri.split(':')[2];
       const token = Spicetify.Platform?.AuthorizationAPI?.getState?.()?.token?.accessToken;
-      if (!id || !track.uri.startsWith('spotify:track:') || !token) return null;
+      if (!id || !track.uri.startsWith('spotify:track:')) return null;
+      // (not signed in yet, just after a start: that's not a song without words)
+      if (!token) throw new Error('lyrics: no token');
       const r = await fetch(
         `https://spclient.wg.spotify.com/color-lyrics/v2/track/${id}/image/${encodeURIComponent(track.coverUrl ?? '')}?format=json&vocalRemoval=false&market=from_token`,
         { headers: { Authorization: `Bearer ${token}`, 'app-platform': 'WebPlayer' } },

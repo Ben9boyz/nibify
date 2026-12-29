@@ -59,6 +59,22 @@ describe('the full-screen player', () => {
     expect(document.querySelector('.full .vinyl.on')).toBeNull();
   });
 
+  it('an album that could not be read is asked for again: the needle finds its place', async () => {
+    vi.useFakeTimers();
+    try {
+      const s = setup();
+      stop = s.stop;
+      vi.spyOn(s.spotify, 'album').mockRejectedValueOnce(new Error('offline'));
+      openFullScreen();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(screen.queryByText(/^1 of 3/)).toBeNull();
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(screen.getByText(/^1 of 3/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes with Esc, before a page’s sleeve can take it as Back', async () => {
     const spotify = createFakeSpotify({ start: '/accueil' });
     spotify.play(songs, 'spotify:album:sun');
