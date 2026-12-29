@@ -61,6 +61,18 @@
     -webkit-mask-composite: source-in;
     mask-composite: intersect;
   }
+  /* A vignette, as Spotify has on its own: the whole of it a little into the room, its sides and foot most, so what flashes in it
+     is no brighter than a lamp behind the record. */
+  .room::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    --shade: var(--nib-room);
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--shade) 34%, transparent), transparent 26%, transparent 46%, color-mix(in srgb, var(--shade) 78%, transparent) 88%),
+      radial-gradient(ellipse 58% 54% at 50% 44%, transparent 22%, color-mix(in srgb, var(--shade) 46%, transparent) 62%, color-mix(in srgb, var(--shade) 88%, transparent) 100%),
+      color-mix(in srgb, var(--shade) 24%, transparent);
+  }
   /* fixed colour: the light along the cover's spine and edge, as on the picture under it */
   .cover {
     inset: 0;

@@ -335,9 +335,9 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
 }
 
 export interface PlayerModeOptions {
-  /** the sidebar's host */
-  sidebar: HTMLElement;
-  openPanel: () => void;
+  /** the sidebar player's host and its panel: not on offer any more (the owner has the Nibify player), kept for its tests */
+  sidebar?: HTMLElement;
+  openPanel?: () => void;
   everyMs?: number;
 }
 
@@ -387,11 +387,11 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
   };
 }
 
-export function startPlayerMode(spotify: SpotifyAdapter, { sidebar, openPanel, everyMs = 500 }: PlayerModeOptions): Unsubscribe {
+export function startPlayerMode(spotify: SpotifyAdapter, { sidebar, openPanel = () => {}, everyMs = 500 }: PlayerModeOptions = {}): Unsubscribe {
   const rest = startRestVideo(spotify, { everyMs });
   const stop = $effect.root(() => {
     $effect(() =>
-      settings.player === 'nibify' ? keepInRightPanel(sidebar, { open: openPanel, everyMs }) : startBar(spotify, everyMs, settings.player === 'modified'),
+      settings.player === 'nibify' && sidebar ? keepInRightPanel(sidebar, { open: openPanel, everyMs }) : startBar(spotify, everyMs, settings.player !== 'original'),
     );
   });
   return () => {

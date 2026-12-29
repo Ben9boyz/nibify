@@ -139,7 +139,7 @@ describe('the setup', () => {
     flushSync();
     const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
-    for (const heading of ['Your records on Home', 'Build your turntable', 'Where the music plays', 'That’s it']) {
+    for (const heading of ['Your records on Home', 'Build your turntable', 'How you like to listen', 'That’s it']) {
       await next();
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }

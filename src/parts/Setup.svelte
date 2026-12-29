@@ -26,7 +26,7 @@
     ['Colours', 'Pick your colours', 'The whole window changes as you pick.'],
     ['Home', 'Your records on Home', 'How your playlists and albums look, and how they open.'],
     ['Turntable', 'Build your turntable', 'It’s in the panel on the right, and in full screen.'],
-    ['Player', 'Where the music plays', 'The controls, and how you like to listen.'],
+    ['Player', 'How you like to listen', 'What the panel on the right shows, and how albums play.'],
     ['Ready', 'That’s it', 'A few things worth knowing.'],
   ] as const;
   const NAMES = [

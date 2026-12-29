@@ -91,7 +91,7 @@ describe('the one ⚙', () => {
     await tab('Colours');
     expect(headings()).toEqual(['The room’s colours']);
     await tab('Player');
-    expect(headings()).toEqual(['The player', 'The panel on the right', 'How you listen']);
+    expect(headings()).toEqual(['The panel on the right', 'How you listen']);
     await tab('Help');
     expect(headings()).toEqual(['If something’s wrong', 'Start over', 'Shortcuts']);
   });
@@ -123,7 +123,6 @@ describe('the one ⚙', () => {
     for (const g of ['Label', 'Singles', 'Tilt']) expect(group(g)).toBeTruthy();
     await tab('Player');
     expect(under(group('Spotify opens in'))).toBe('How you listen');
-    expect(under(group('The player is in'))).toBe('The player');
     await tab('Home');
     for (const s of ['Show it', 'Slide out of the way', 'Folders']) expect(under(toggle(s))).toBe('Library on the left');
     expect(under(screen.getByRole('slider', { name: 'Playlists per row' }))).toBe('Covers');
@@ -295,8 +294,7 @@ describe('the one ⚙', () => {
       expect(screen.queryByRole('radiogroup', { name: 'What can be locked' })).toBeNull();
       await pick('Spotify opens in', 'Intentional');
       await pick('Locking an album', 'Stays where you are');
-      await pick('The player is in', 'Original Spotify');
-      expect(saved()).toMatchObject({ startMode: 'intentional', lockFullScreen: false, player: 'original' });
+      expect(saved()).toMatchObject({ startMode: 'intentional', lockFullScreen: false });
     });
   });
 
@@ -323,17 +321,15 @@ describe('the one ⚙', () => {
       expect(loadSettings().player).toBe('modified');
       expect(read2D(createFakeSpotify()).splitPlaylists).toBe(false);
       localStorage.setItem('nibify:settings', JSON.stringify({ player: 'nibify' }));
-      expect(loadSettings().player).toBe('nibify');
+      // (the only one there is, whichever was kept)
+      expect(loadSettings().player).toBe('modified');
     });
 
-    it('Nibify player says what it does, and has the Canvas videos switch (kept), which the others lack', async () => {
+    it('Player has no choice of player, and the Canvas videos and Turntable switches, kept', async () => {
       open();
       await fireEvent.click(gear());
       await tab('Player');
-      await pick('The player is in', 'Sidebar player');
-      expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
-      await pick('The player is in', 'Nibify player');
-      expect(screen.getByText(/the turntable in the panel on the right/)).toBeTruthy();
+      expect(screen.queryByRole('radiogroup', { name: 'The player is in' })).toBeNull();
       const canvas = screen.getByRole('switch', { name: 'Canvas videos' });
       expect(canvas.getAttribute('aria-checked')).toBe('true');
       await fireEvent.click(canvas);
@@ -345,10 +341,6 @@ describe('the one ⚙', () => {
       await fireEvent.click(turntable);
       expect(saved().panelTurntable).toBe(false);
       await fireEvent.click(turntable);
-      await pick('The player is in', 'Original Spotify');
-      expect(screen.queryByRole('switch', { name: 'Canvas videos' })).toBeNull();
-      expect(screen.queryByRole('switch', { name: 'Turntable' })).toBeNull();
-      await pick('The player is in', 'Sidebar player');
     });
   });
 

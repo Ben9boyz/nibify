@@ -352,9 +352,11 @@
     text-align: left;
     cursor: default;
   }
+  /* (the one selected: its whole row) */
   .song:focus:not(:focus-visible) {
-    border-radius: 6px;
-    outline: 4px solid color-mix(in srgb, var(--nib-brass) 24%, transparent);
+    outline: none;
+  }
+  .qr:focus-within {
     background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
   }
   .song:focus-visible {

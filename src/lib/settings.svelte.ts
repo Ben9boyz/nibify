@@ -18,9 +18,6 @@ const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' &
 /** the player (#13): nibify's sidebar; Spotify's own Now Playing panel made nibify's ('modified'); or Spotify's own,
  *  as it is ('original'). Both Spotify ones use Spotify's bottom bar, with nibify's record in it. */
 export type PlayerPlace = 'nibify' | 'modified' | 'original';
-export const PLAYER_PLACES: readonly PlayerPlace[] = ['nibify', 'modified', 'original'];
-/** the stored Player, the two it had before (#14) carried over: the sidebar is nibify, the bar original Spotify */
-const playerOf = (v: unknown): PlayerPlace => (v === 'bar' ? 'original' : v === 'sidebar' ? 'nibify' : (PLAYER_PLACES.find((p) => p === v) ?? 'modified'));
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
@@ -199,7 +196,8 @@ export function loadSettings(): Settings {
     accent,
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
     scheme,
-    player: playerOf(saved.player),
+    // (the one there is now, whichever was kept)
+    player: 'modified',
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
     perRow: perRowOf(saved.perRow),
     // (before, one count did for both)

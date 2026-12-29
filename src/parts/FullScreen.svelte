@@ -326,7 +326,7 @@
     wake();
   }} onpointerleave={() => (pointer = null)}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
-  {#key glow}{#if glow}<div class="glow" transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
+  {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if settings.fullCanvas === 'room'}<FullCanvas {track} paused={now.paused} on="room" bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" role="group" aria-label="The record and the player">
@@ -538,6 +538,11 @@
     mask-image: radial-gradient(closest-side, var(--nib-ink) 35%, transparent);
     opacity: 0.34;
     pointer-events: none;
+    transition: opacity 0.9s;
+  }
+  /* (behind a Canvas, no brighter than its edges) */
+  .glow.column {
+    opacity: 0.12;
   }
   .lookpanel {
     position: absolute;

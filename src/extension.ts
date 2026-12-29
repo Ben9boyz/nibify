@@ -1,6 +1,5 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { every } from './lib/beat';
-import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
 import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
@@ -38,7 +37,6 @@ import { toast } from './lib/pagereport';
 import { startAutoMore } from './twod/more';
 import { startGridLook } from './twod/look.svelte';
 import { settings } from './lib/settings.svelte';
-import Sidebar from './parts/Sidebar.svelte';
 import { startPlayerMode } from './playerMode.svelte';
 import { startDrawnSlowly } from './lib/drawnSlowly';
 import { startLibrary } from './library.svelte';
@@ -133,11 +131,8 @@ whenReady(() => {
   part('2D covers', () => startGridLook());
   // the long grids load on as you scroll, no Show more to press
   part('2D more', () => startAutoMore());
-  const host = document.createElement('div');
-  host.id = 'nibify-sidebar';
-  mount(Sidebar, { target: host, props: { spotify } });
-  // the sidebar over Spotify's right panel, or Spotify's bottom bar with the record in it (Settings → Player)
-  startPlayerMode(spotify, { sidebar: host, openPanel: () => spotify.showNowPlayingPanel() });
+  // the player: Spotify's bottom bar and Now Playing panel, made nibify's
+  startPlayerMode(spotify);
   // nibify's full-screen turntable, with the words (#10): from the sidebar's record, ⤢ and lyrics, and Spotify's own
   // full-screen buttons
   part('full screen', () => startFullScreen(spotify));

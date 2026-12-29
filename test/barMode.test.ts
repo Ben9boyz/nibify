@@ -7,7 +7,7 @@ import { flushSync } from 'svelte';
 import { startFullScreen } from '../src/lib/fullscreen';
 import { lockNow, locks, setMode, startLocks, startSheet } from '../src/lib/lock.svelte';
 import { setLockAsk } from '../src/lib/settings.svelte';
-import { settings, setPlayer, loadSettings } from '../src/lib/settings.svelte';
+import { settings, setPlayer } from '../src/lib/settings.svelte';
 import { turntable } from '../src/lib/turntableSeen.svelte';
 import { startPlayerMode } from '../src/playerMode.svelte';
 import { keepInside } from '../src/spotify/keep';
@@ -71,8 +71,7 @@ describe('the Player setting', () => {
     return { spotify, sidebar, open };
   }
 
-  it('is nibify by default: the bar stays hidden and the sidebar keeps its panel open', () => {
-    expect(loadSettings().player).toBe('nibify');
+  it('the sidebar player: the bar stays hidden and the sidebar keeps its panel open', () => {
     const { sidebar } = begin();
     expect(document.body.classList.contains('nib-bar')).toBe(false);
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
@@ -155,24 +154,6 @@ describe('the Player setting', () => {
     expect(document.body.classList.contains('nib-bar')).toBe(false);
     expect(document.querySelector('.nib-bar-record')).toBeNull();
     expect(sidebar.parentElement?.className).toBe('Root__right-sidebar');
-  });
-});
-
-describe('the stored Player setting', () => {
-  const stored = (player: unknown) => {
-    localStorage.setItem('nibify:settings', JSON.stringify({ player }));
-    return loadSettings().player;
-  };
-  it('carries the old two values over: sidebar is nibify, bar is original Spotify', () => {
-    expect(stored('sidebar')).toBe('nibify');
-    expect(stored('bar')).toBe('original');
-  });
-  it('keeps the three choices, and anything else is the Nibify player (modified)', () => {
-    expect(stored('nibify')).toBe('nibify');
-    expect(stored('modified')).toBe('modified');
-    expect(stored('original')).toBe('original');
-    expect(stored('elsewhere')).toBe('modified');
-    expect(stored(undefined)).toBe('modified');
   });
 });
 

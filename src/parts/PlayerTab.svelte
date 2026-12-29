@@ -1,9 +1,9 @@
 <!--
-  Settings → Player. Where the player is; then how you listen: Free or Intentional (#7), and, in Intentional, how a lock is
+  Settings → Player. What the panel on the right shows; then how you listen: Free or Intentional (#7), and, in Intentional, how a lock is
   asked and what it does. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { setCanvasVideo, setPanelTurntable, setLockFullScreen, setLockPlaylists, setPlayer, setStartMode, settings, type ListenMode, type PlayerPlace } from '../lib/settings.svelte';
+  import { setCanvasVideo, setPanelTurntable, setLockFullScreen, setLockPlaylists, setStartMode, settings, type ListenMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Switch from './Switch.svelte';
 
@@ -19,30 +19,13 @@
     ['albums', 'Albums only'],
     ['both', 'Albums and playlists'],
   ] as const;
-  const PLACES = [
-    ['modified', 'Nibify player'],
-    ['nibify', 'Sidebar player'],
-    ['original', 'Original Spotify'],
-  ] as const;
-  const PLACE_HINTS: Record<PlayerPlace, string> = {
-    nibify: 'Nibify’s own sidebar, with no bar at the bottom.',
-    modified: 'The bottom bar, and the turntable in the panel on the right.',
-    original: 'The bottom bar with the record in it. The panel is Spotify’s.',
-  };
 </script>
 
 <section>
-  <h4>The player</h4>
-  <Chips label="The player is in" options={PLACES} value={settings.player} onpick={(v: PlayerPlace) => setPlayer(v)} hint={PLACE_HINTS[settings.player]} />
+  <h4>The panel on the right</h4>
+  <Switch label="Canvas videos" hint="A song’s video plays in place of the turntable, when it has one." on={settings.canvasVideo} onflip={setCanvasVideo} />
+  <Switch label="Turntable" hint="Off: just the cover, its record turning beside it." on={settings.panelTurntable} onflip={setPanelTurntable} />
 </section>
-
-{#if settings.player === 'modified'}
-  <section>
-    <h4>The panel on the right</h4>
-    <Switch label="Canvas videos" hint="A song’s video plays in place of the turntable, when it has one." on={settings.canvasVideo} onflip={setCanvasVideo} />
-    <Switch label="Turntable" hint="Off: just the cover, its record turning beside it." on={settings.panelTurntable} onflip={setPanelTurntable} />
-  </section>
-{/if}
 
 <section>
   <h4>How you listen</h4>

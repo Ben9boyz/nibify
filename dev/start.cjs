@@ -1,4 +1,4 @@
-// The built nibify.js (node build.mjs first) started in a bare stand-in for Spotify, once for each player: fails when a
+// The built nibify.js (node build.mjs first) started in a bare stand-in for Spotify, once for each player setting an earlier version may have left (all are the Nibify player now): fails when a
 // part couldn't start, when something nibify adds isn't there, or on any error; says what starting cost.
 //   NODE_PATH=$(npm root -g) node dev/start.cjs
 const { chromium } = require('playwright');
@@ -50,9 +50,9 @@ function standIn(player) {
       nibify: document.body.classList.contains('nibify'),
       room: !!document.documentElement.dataset.light,
       settings: !!document.querySelector('[id^="nibify"][id*="settings"], .nib-top-settings, [aria-label="Tune the room"], [title*="Tune the room"]'),
-      sidebar: !!document.querySelector('.Root__right-sidebar #nibify-sidebar *'),
+      player: document.body.classList.contains('nib-modified') && !document.querySelector('#nibify-sidebar *'),
     }));
-    const missing = ['nibify', 'room', 'settings', ...(player === 'nibify' ? ['sidebar'] : [])].filter((k) => !there[k]);
+    const missing = ['nibify', 'room', 'settings', 'player'].filter((k) => !there[k]);
     if (missing.length || said.length) bad = true;
     console.log(`${player}: ${Math.round(ms)} ms of work${missing.length ? `, MISSING ${missing.join(', ')}` : ', all there'}${said.length ? `, ERRORS\n  ${said.join('\n  ')}` : ''}`);
     await page.close();
