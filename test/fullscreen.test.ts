@@ -143,6 +143,20 @@ describe('the full-screen player', () => {
     expect(spotify.stored('nibify:full-side')).toBe('queue');
   });
 
+  it('… or neither: the one that’s on, pressed again, goes away, and stays so; the other brings it back', async () => {
+    const { spotify, stop: s } = setup({ [songs[0]!.uri]: SYNCED });
+    stop = s;
+    openFullScreen();
+    await screen.findByText('Here comes the light');
+    await fireEvent.click(screen.getByRole('button', { name: 'Lyrics' }));
+    await waitFor(() => expect(document.querySelector('.side')).toBeNull());
+    expect(document.querySelector('.stage.alone')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lyrics' }).getAttribute('aria-pressed')).toBe('false');
+    expect(spotify.stored('nibify:full-side')).toBe('none');
+    await fireEvent.click(screen.getByRole('button', { name: 'Queue' }));
+    await waitFor(() => expect(document.querySelector('.side')).toBeTruthy());
+  });
+
   it('another record is chosen without leaving: found by name, played, and Esc puts them back first', async () => {
     const { spotify, stop: s } = setup();
     stop = s;

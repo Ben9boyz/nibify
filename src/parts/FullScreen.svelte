@@ -73,7 +73,8 @@
   };
   // (the playing one kept in sight on a long record)
   const songAt = $derived(place?.index ?? -1);
-  // ── the right-hand side: the words, or the queue; as you left it ──
+  // ── the right-hand side: the words, or the queue, or neither (the one that's on, pressed again): the turntable and the controls
+  // then have the whole width; as you left it ──
   type Side = 'words' | 'queue';
   const SIDES: [Side, string, IconName][] = [
     ['words', 'Lyrics', 'lyrics'],
@@ -81,10 +82,13 @@
   ];
   const SIDE_KEY = 'nibify:full-side';
   // svelte-ignore state_referenced_locally (fixed while it's open)
-  let side = $state<Side>(SIDES.find(([id]) => id === spotify.stored(SIDE_KEY))?.[0] ?? 'words');
-  const turnTo = (to: Side) => {
-    side = to;
-    spotify.store(SIDE_KEY, to);
+  const kept = spotify.stored(SIDE_KEY);
+  let side = $state<Side | null>(kept === 'none' ? null : (SIDES.find(([id]) => id === kept)?.[0] ?? 'words'));
+  const turnTo = (pressed: Side) => {
+    const to = side === pressed ? null : pressed;
+    spotify.store(SIDE_KEY, to ?? 'none');
+    if (side && to) side = to;
+    else void moved(() => (side = to));
   };
   const MOST = 60;
   interface Row {
@@ -156,11 +160,12 @@
   let column = $state(false);
   let deckcell = $state<HTMLElement>();
   let np = $state<HTMLElement>();
-  async function toColumn(on: boolean): Promise<void> {
-    if (column === on) return;
+  const toColumn = (on: boolean) => (column === on ? undefined : moved(() => (column = on)));
+  /** the turntable and the controls glide from where they stood to where `change` puts them */
+  async function moved(change: () => void): Promise<void> {
     const parts = [deckcell, np].filter((el) => !!el);
     const from = parts.map((el) => el.getBoundingClientRect());
-    column = on;
+    change();
     await tick();
     if (calm) return;
     parts.forEach((el, i) => {
@@ -439,7 +444,7 @@
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
-  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:quiet inert={holding}>
+  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:alone={!side} class:quiet inert={holding}>
     <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
@@ -488,7 +493,7 @@
         <div class="foot">
           <span class="ways">
             <span class="sides" role="group" aria-label="Beside the record">
-              {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id} type="button" aria-label={name} aria-pressed={side === id} title={name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
+              {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id} type="button" aria-label={name} aria-pressed={side === id} title={side === id ? `Hide ${name.toLowerCase()}` : name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
             </span>
             {#if track}
               <span class="vol" style:--part={volume / 100} onwheel={(e) => (loudness((volume - Math.sign(e.deltaY) * 4) / 100), player.refresh())}>
@@ -505,7 +510,7 @@
           </span>
           {#if track && next}
             <!-- (the queue beside the record has it already: it fades away, its place kept) -->
-            <button class="next" class:away={side !== 'words'} type="button" onclick={() => jump(next.uid)} title="Play it now">
+            <button class="next" class:away={side === 'queue'} type="button" onclick={() => jump(next.uid)} title="Play it now">
               <!-- (from the record that's on: its cover and its artist are there already, unless this song is another's, as on a collection) -->
               {#if !sameRecord}<Cover src={next.track.coverUrl} title={next.track.name} class="pic" />{/if}
               <span class="nt"><small>Up next</small><b>{next.track.name}</b>{#if !sameRecord || next.track.artists[0]?.name !== track.artists[0]?.name}<span>{next.track.artists.map((a) => a.name).join(', ')}</span>{/if}</span>
@@ -515,13 +520,13 @@
       </div>
     </div>
 
-    <div class="side" class:under={picking}>
+    {#if side}<div class="side" class:under={picking}>
       <section class="words" aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
         {#if side === 'words'}
           <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={rows.length > 1 ? line : undefined} />
         {:else if rows.length}{@render line()}{:else}<p class="none">Nothing on.</p>{/if}
       </section>
-    </div>
+    </div>{/if}
     {#snippet line()}
       <ol class="tracks" class:more={rows.length > 9} bind:this={tracklist} aria-label={inOrder ? 'On this record' : 'Now and next'}>
         {#each rows as { key, track: t, no, disc, now: on, past, go } (key)}
@@ -739,6 +744,17 @@
       justify-content: center;
     }
   }
+  /* (neither words nor queue: the two of them in the middle, larger) */
+  @container (min-width: 1180.02px) {
+    .stage.alone {
+      grid-template-columns: minmax(0, calc(940 * var(--px))) minmax(0, calc(560 * var(--px)));
+      grid-template-areas: 'deck np';
+      justify-content: center;
+    }
+    .alone .deckcell {
+      max-width: min(100%, calc(76vh * 1.42));
+    }
+  }
   /* (a Canvas on the left: turntable, name and buttons one under the other beside it) */
   @container (min-width: 1180.02px) {
     .stage.column {
@@ -755,6 +771,10 @@
       --under: 436;
       max-width: min(100%, calc((87vh - var(--under) * var(--px)) * 1.42));
     }
+    .stage.column.alone {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+      grid-template-areas: 'film deck' 'film np';
+    }
     .column .head {
       --title: calc(44 * var(--px));
     }
@@ -769,6 +789,10 @@
   @container (min-width: 1180.02px) {
     .stage.middle {
       grid-template-columns: minmax(0, 1fr) min(calc(56.25vh * 0.86), 31%) minmax(0, 1fr);
+      grid-template-areas: 'deck np words';
+    }
+    .middle.alone .deckcell {
+      max-width: calc(800 * var(--px));
     }
     /* (or, if Settings says so, at its foot) */
     .middle.low .np {
@@ -845,6 +869,7 @@
     will-change: transform;
   }
   h1 small {
+    margin-left: 0.25em;
     font: italic 400 max(0.36em, calc(19 * var(--px)))/1 'Fraunces', serif;
     letter-spacing: 0;
     color: var(--nib-muted);
@@ -1326,6 +1351,12 @@
       align-items: start;
       overflow: auto;
     }
+    .stage.alone {
+      grid-template-rows: auto;
+      grid-template-areas: 'deck np';
+      align-content: center;
+      align-items: center;
+    }
     .deckcell {
       align-self: center;
     }
@@ -1340,6 +1371,10 @@
         align-items: center;
         overflow: visible;
       }
+      .stage.alone {
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        grid-template-areas: 'deck np';
+      }
     }
   }
   @container (max-width: 760px) {
@@ -1348,6 +1383,11 @@
       grid-template-rows: auto auto 320px;
       grid-template-areas: 'deck' 'np' 'words';
       overflow: auto;
+    }
+    .stage.alone {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      grid-template-areas: 'deck' 'np';
     }
     .deckcell {
       max-width: 420px;

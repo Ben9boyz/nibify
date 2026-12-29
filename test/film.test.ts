@@ -1,6 +1,6 @@
 // A song's music video in nibify's full screen: Spotify's own video, lifted over everything, and put back.
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
-import { filmOn, filmReport, songSwitch, turnFilmOff } from '../src/lib/film';
+import { bigViewUp, filmOn, filmReport, leaveBigView, songSwitch, startLeavingBigView, turnFilmOff } from '../src/lib/film';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -106,5 +106,38 @@ describe('a music video in full screen', () => {
     video('.VideoPlayer__container');
     expect(await turnFilmOff(spotify, 100)).toBe(true);
     expect([spotify.nowPlaying().track?.uri, spotify.nowPlaying().positionMs]).toEqual([song[1]!.uri, 40_000]);
+  });
+
+  // (Spotify's row in its big view, as in the owner's picture: … ⛶ and its way out, the last)
+  const big = (label = '') => {
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    main.style.display = 'none';
+    document.querySelector('.Root__right-sidebar')!.innerHTML = `<div><button aria-label="Lyrics"></button><button>Switch to video</button><button aria-label="More"></button><button aria-label="Enter Full screen"></button><button id="out" aria-label="${label}"></button></div>`;
+    const out = document.querySelector('#out')!;
+    out.addEventListener('click', () => (pressed(), (main.style.display = '')));
+  };
+  it('Spotify’s big view is put away once the video is over: the page you were on again', async () => {
+    const off = startLeavingBigView(spotify, { everyMs: 10, restMs: 40 });
+    const v = video('.VideoPlayer__container');
+    big('Minimize Now Playing view');
+    await new Promise((r) => setTimeout(r, 90));
+    expect(pressed).not.toHaveBeenCalled();
+    v.remove();
+    await waitFor(() => expect(bigViewUp()).toBe(false));
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(filmReport()).toContain('put away by "Minimize Now Playing view"');
+    // (opened by you after, with no video: yours)
+    big();
+    await new Promise((r) => setTimeout(r, 90));
+    expect(bigViewUp()).toBe(true);
+    off();
+  });
+  it('… in any language: the last of the row its video switch is in; and what it tried is said when it stays', async () => {
+    big('Liten visning');
+    expect(await leaveBigView(50)).toBe(true);
+    document.querySelector<HTMLElement>('.Root__main-view')!.style.display = 'none';
+    document.querySelector('.Root__right-sidebar')!.innerHTML = '';
+    expect(await leaveBigView(50)).toBe(false);
+    expect(filmReport()).toContain('NOT put away (tried: nothing');
   });
 });

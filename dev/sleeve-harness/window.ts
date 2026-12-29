@@ -20,6 +20,8 @@ import { startLibrary } from '../../src/library.svelte';
 import { startDrawnSlowly } from '../../src/lib/drawnSlowly';
 import { startSetup, openSetup } from '../../src/lib/setup.svelte';
 import { startSettingsButton } from '../../src/settingsButton';
+import { startPodcasts } from '../../src/podcasts';
+import { startTopBar } from '../../src/topBar';
 import * as settings from '../../src/lib/settings.svelte';
 import { startPlayerMode } from '../../src/playerMode.svelte';
 import { startSleep, sleepIn } from '../../src/lib/sleep.svelte';
@@ -101,8 +103,8 @@ const card = (i: number) => {
 };
 document.body.insertAdjacentHTML(
   'afterbegin',
-  `<div id="main" class="Root__top-container" style="display:grid;grid-template:56px minmax(0,1fr) / 250px minmax(0,1fr) 320px;height:100vh">
-  <header class="Root__globalNav" style="grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;padding:0 16px"><button data-testid="user-widget-link" style="width:32px;height:32px;border-radius:50%"></button></header>
+  `<div id="main" class="Root__top-container" style="display:grid;grid-template:64px minmax(0,1fr) / 250px minmax(0,1fr) 320px;height:100vh">
+  <header class="Root__globalNav" style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:0 151px 0 16px"><div style="display:flex;align-items:center;gap:8px"><button class="custom-navlink custom-navlinks-active" aria-label="Home" style="width:48px;height:48px;border-radius:50%"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></button><button class="custom-navlink" aria-label="CD Shelf" style="width:48px;height:48px;border-radius:50%"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 .01 0M12 10a2 2 0 1 0 .01 0"/></svg></button></div><form><input placeholder="What do you want to play?" style="width:480px;height:44px;border:0;border-radius:99px;padding:0 20px;background:var(--nib-glass);color:var(--nib-ink)"></form><div style="display:flex;align-items:center;gap:16px"><button aria-label="What's New" style="background:none;border:0;padding:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 17V11a6 6 0 0 1 12 0v6zM10 20h4"/></svg></button><button aria-label="Friend Activity" style="background:none;border:0;padding:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5a3 3 0 1 0 .01 0M5 20a7 7 0 0 1 14 0"/></svg></button><button data-testid="user-widget-link" aria-label="me" style="width:48px;height:48px;border-radius:50%"><img alt="" src="${covers[3]}" style="width:32px;height:32px;border-radius:50%"></button></div></header>
   <nav id="Desktop_LeftSidebar_Id" class="Root__nav-bar" style="grid-area:2/1;min-height:0;display:flex;flex-direction:column"><nav class="main-navBar-mainNav" style="flex:1;min-height:0"><div class="main-yourLibraryX-libraryContainer" style="height:100%;overflow:auto"><div class="main-yourLibraryX-rootListHeader"></div></div></nav></nav>
   <div class="Root__main-view" style="grid-area:2/2;font-family:Manrope;color:var(--nib-ink);position:relative;overflow:hidden"><div class="main-view-container" style="height:100%"><div class="main-view-container__scroll-node" style="height:100%;overflow-y:auto"><div class="acc-page" style="padding:32px 24px"><section class="acc-section"><h2 class="acc-title">Albums</h2><div class="acc-grid" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:22px">${covers.map((_, i) => card(i)).join('')}</div></section></div></div></div></div>
   <div class="Root__right-sidebar" id="right" style="grid-area:2/3;min-height:0"></div></div>`,
@@ -192,7 +194,11 @@ if (!q.has('bar')) {
 startFullScreen(spotify);
 startLocks(spotify);
 startSheet();
+// (Windows' own shade over the window's corner)
+if (q.has('win')) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;top:0;right:0;width:135px;height:64px;z-index:2147483640;pointer-events:none;background:#00000087"></div>');
 startSettingsButton(spotify);
+startPodcasts(spotify);
+startTopBar({ windows: q.has('win') });
 // time passes
 setInterval(() => !spotify.nowPlaying().paused && spotify.playTo(spotify.nowPlaying().positionMs + 200), 200);
 Object.assign(window, { nib: { spotify, settings, sleepIn, openFullScreen, albums, play: (a = 0, s = 0) => spotify.play(albums[a]!.songs, albums[a]!.uri, s) } });

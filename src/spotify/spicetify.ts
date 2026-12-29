@@ -1,4 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
+import { bigViewUp } from '../lib/film';
 import { every } from '../lib/beat';
 import { rememberPlaces } from '../lib/putBack';
 import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, PopularSong, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
@@ -1235,6 +1236,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       ].join(', ');
       const click = (e: MouseEvent) => {
         if (!(e.target as Element | null)?.closest?.(BUTTONS)) return;
+        // (in Spotify's own big view that place is its way out)
+        if (bigViewUp()) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         cb();

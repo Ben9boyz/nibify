@@ -7,7 +7,7 @@ import { keepBefore } from './spotify/keep';
 
 /** the profile button: Spotify marks it; older Spotify has only its class */
 const PROFILE = ['[data-testid="user-widget-link"]', '.main-userWidget-box', 'button[data-testid="user-widget-avatar"]'];
-const profile = () => PROFILE.map((s) => document.querySelector(s)).find(Boolean) ?? null;
+export const profile = () => PROFILE.map((s) => document.querySelector(s)).find(Boolean) ?? null;
 
 export function startSettingsButton(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const host = document.createElement('div');

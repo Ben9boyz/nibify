@@ -1,7 +1,9 @@
 // A song's music video in nibify's full screen: Spotify's very own video, wherever in the window Spotify has it. It can't be
 // drawn again as a Canvas is (it may be protected: the copy is black), nor moved (it would stop): it's lifted to the top of
 // the window where it stands, and put back down after (nibify.css .nib-film). It carries the sound.
-import type { SpotifyAdapter } from '../spotify/adapter';
+import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+import { every } from './beat';
+import { timed } from './lag';
 import { videoOf } from './lock';
 import { isCanvas } from './restVideo';
 import { say } from './say';
@@ -68,9 +70,60 @@ export async function turnFilmOff(spotify: SpotifyAdapter, waitMs = 2500): Promi
 let ended = '';
 const turned = (how: string): true => ((ended = `; turned off: ${how}`), true);
 
+// ── Spotify's own big view (its panel over the whole main view): it opens it for a video, and leaves it up, its words in it,
+// once the video is off. Nibify's full screen is the big view here, so it's put away: back on the page you were on ──
+/** is it up: Spotify's main view is hidden for as long */
+export const bigViewUp = (): boolean => {
+  const main = document.querySelector('.Root__main-view');
+  return !!main && getComputedStyle(main).display === 'none';
+};
+const SMALLER = /minimi[sz]e|collapse|exit|shrink|minimer|forminsk|avslutt/i;
+/** what may put it away, the likeliest first: the button that says so, else the last of the row the video's switch is in */
+function waysOut(): HTMLElement[] {
+  const all = spotifys().filter((b) => !b.closest('.Root__now-playing-bar, .Root__globalNav, #global-nav-bar, .Root__nav-bar') && !(b as HTMLButtonElement).disabled);
+  const named = all.filter((b) => SMALLER.test(b.getAttribute('aria-label') ?? ''));
+  // (the smallest view first, before leaving a whole screen it isn't in)
+  named.sort((a, b) => Number(/full ?screen|fullskjerm/i.test(called(a))) - Number(/full ?screen|fullskjerm/i.test(called(b))));
+  let row = (songSwitch() ?? filmSwitch() ?? all.find((b) => /switch to video/i.test(called(b))))?.parentElement ?? null;
+  while (row && row.querySelectorAll('button').length < 4) row = row.parentElement;
+  const last = row ? [...row.querySelectorAll<HTMLElement>('button')].at(-1) : undefined;
+  return [...new Set([...named, ...(last ? [last] : [])])];
+}
+let out = '';
+export async function leaveBigView(waitMs = 900): Promise<boolean> {
+  if (!bigViewUp()) return true;
+  const ways = waysOut();
+  for (const b of ways.slice(0, 3)) {
+    const by = called(b).slice(0, 40);
+    b.click();
+    if (await until(() => !bigViewUp(), waitMs)) return (out = `; Spotify's big view put away by "${by}"`), true;
+  }
+  out = `; Spotify's big view NOT put away (tried: ${ways.map((b) => called(b).slice(0, 30) || '(no name)').join(', ') || 'nothing'}; its buttons: ${spotifys()
+    .filter((b) => b.closest('.Root__right-sidebar, .main-nowPlayingView-container'))
+    .map((b) => called(b).slice(0, 30))
+    .slice(0, 14)
+    .join(', ')})`;
+  return false;
+}
+/** Puts it away once a video that was on is over: turned off, or a song without one after it. */
+export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, restMs = 1200 } = {}): Unsubscribe {
+  let seen = 0;
+  return every(
+    timed('after a music video', () => {
+      const { track } = spotify.nowPlaying();
+      if (filmOn(track?.isVideo)) return void (seen = Date.now());
+      // (from one video to the next there's none for a moment)
+      if (!seen || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
+      seen = 0;
+      void leaveBigView();
+    }),
+    everyMs,
+  );
+}
+
 /** for the Report */
 let last = '(none yet)';
-export const filmReport = (): string => `${last}${ended}; Spotify's switch: ${called(songSwitch() ?? filmSwitch() ?? document.createElement('i')).slice(0, 40) || 'not there'}; videos: ${[...document.querySelectorAll('video')].map((v) => `${v.videoWidth}×${v.videoHeight}${v.muted ? ' silent' : ''}${v.loop ? ' loops' : ''} ${Number.isFinite(v.duration) ? `${Math.round(v.duration)} s` : 'length unknown'}`).join(', ') || 'none'}`;
+export const filmReport = (): string => `${last}${ended}${out}; Spotify's switch: ${called(songSwitch() ?? filmSwitch() ?? document.createElement('i')).slice(0, 40) || 'not there'}; videos: ${[...document.querySelectorAll('video')].map((v) => `${v.videoWidth}×${v.videoHeight}${v.muted ? ' silent' : ''}${v.loop ? ' loops' : ''} ${Number.isFinite(v.duration) ? `${Math.round(v.duration)} s` : 'length unknown'}`).join(', ') || 'none'}`;
 
 /** Lifts it over everything; what it returns puts it back down. */
 export function liftFilm(video: HTMLVideoElement): () => void {

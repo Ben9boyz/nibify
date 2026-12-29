@@ -35,7 +35,7 @@
   aria-label="Settings"
   aria-expanded={open}
   aria-controls="nibify-settings-panel"
-  title="Settings"><Icon name="tune" size={18} /></button
+  title="Settings"><Icon name="tune" size={20} /></button
 >
 </span>
 {#if open}
@@ -50,8 +50,8 @@
     font: 14px 'Manrope', sans-serif;
   }
   .gear {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     border: 0;
     border-radius: 50%;
     background: var(--nib-glass);

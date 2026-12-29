@@ -317,6 +317,73 @@ body.nibify.nib-bar .Root__now-playing-bar * {
   --decorative-base: var(--nib-ink);
   --decorative-subdued: var(--nib-line);
 }
+/* The top bar's buttons (src/topBar.ts finds them): each as large, on the same glass, with an icon as large, the same room
+   between them, whoever made it. The one whose page is open is brighter */
+body.nibify.nibify .nib-top-row {
+  gap: 8px !important;
+}
+body.nibify.nibify .nib-top-round,
+body.nibify.nibify .nib-top-me {
+  box-sizing: border-box !important;
+  flex: none !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  display: grid !important;
+  place-items: center !important;
+  background: var(--nib-glass) !important;
+  color: var(--nib-ink) !important;
+  opacity: 1 !important;
+  transform: none !important;
+  transition:
+    background-color 0.2s,
+    color 0.2s !important;
+}
+body.nibify.nibify .nib-top-round:hover,
+body.nibify.nibify .nib-top-me:hover {
+  background: var(--nib-glass2) !important;
+}
+body.nibify.nibify .nib-top-round.nib-top-on {
+  background: color-mix(in srgb, var(--nib-ink) 20%, transparent) !important;
+}
+body.nibify.nibify .nib-top-round :is(span, div) {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+body.nibify.nibify .nib-top-round svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+body.nibify.nibify :is(.nib-top-round, .nib-top-me):focus-visible {
+  outline: 2px solid var(--nib-brass);
+  outline-offset: 2px;
+}
+/* Windows' corner (– ▢ ✕, 135 × 64 px): its own shade over the page there leaves 47% of the light, so the page is lit that much
+   more under it and it's gone. (White can't be lit more: in a light room the corner is a lighter grey, not gone) */
+body.nib-win::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 2147483000;
+  width: calc(135px / var(--nib-zoom, 1));
+  height: calc(64px / var(--nib-zoom, 1));
+  pointer-events: none;
+  backdrop-filter: brightness(2.13);
+}
+@media (display-mode: fullscreen) {
+  body.nib-win::after {
+    display: none;
+  }
+}
 /* What drops down under the search (found by where it is, src/lib/searchDrop.ts): one solid sheet from top to foot. Its
    surface was the top bar's glass, so the covers behind showed through its lower rows */
 body.nibify.nibify .nib-search-drop {
@@ -2653,6 +2720,8 @@ body.nibify .nib-library-view-host .acc-tile-name {
 #nibify-settings {
   display: inline-flex;
   align-items: center;
+}
+:not(.nib-top-row) > #nibify-settings {
   margin-right: 8px;
 }
 /* Podcasts, beside the 3D shelf's CD (src/podcasts.ts): as large and as quiet as that one, lit where you are */

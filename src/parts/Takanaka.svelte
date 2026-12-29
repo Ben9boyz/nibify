@@ -121,13 +121,13 @@
 
 <style>
   .taka {
-    height: 32px;
-    padding: 0 12px;
+    height: 40px;
+    padding: 0 16px;
     border: 0;
     border-radius: 999px;
     background: var(--nib-glass);
-    box-shadow: inset 0 0 0 1px var(--nib-line);
     color: var(--nib-ink);
+    transition: background 0.2s;
     font: 800 12px/1 'Manrope', sans-serif;
     letter-spacing: 0.08em;
     cursor: pointer;
