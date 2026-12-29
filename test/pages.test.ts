@@ -94,3 +94,42 @@ it('a playlist opened again shows its songs at once, then what came since, glowi
   expect(read).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();
 });
+
+describe('covers in batches (useNibBatches)', () => {
+  const from = code.indexOf('const NIB_BATCH');
+  // (React's hooks, as much as it takes: what it gives at first, and after each wait)
+  const drawn = (items: unknown[], place?: { top: number }) => {
+    if (place) sessionStorage.setItem('place', JSON.stringify(place));
+    const kept: any[] = [];
+    let at = 0;
+    let wait: (() => void) | null = null;
+    const useState = (first: any) => {
+      const i = at++;
+      if (!(i in kept)) kept[i] = typeof first === 'function' ? first() : first;
+      return [kept[i], (v: any) => void (kept[i] = v)];
+    };
+    const run = new Function('useState', 'useEffect', 'setTimeout', 'NIB_PLACE', `${code.slice(from, code.indexOf('function Grid(', from))} return useNibBatches;`)(
+      useState, (f: () => void) => f(), (f: () => void) => void (wait = f), 'place') as (items: unknown[]) => unknown[];
+    const seen: number[] = [];
+    do {
+      const go = wait as (() => void) | null;
+      wait = null;
+      go?.();
+      at = 0;
+      seen.push(run(items).length);
+    } while (wait);
+    sessionStorage.clear();
+    return seen;
+  };
+  const list = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  it('a big library first shows those in sight; an ordinary one all of them', () => {
+    expect(drawn(list(88))).toEqual([88]);
+    expect(drawn(list(600))).toEqual([120, 240, 360, 480, 600]);
+  });
+  it('coming back to somewhere far down, all are there at once', () => {
+    expect(drawn(list(600), { top: 3000 })).toEqual([600]);
+    // (a little way down: enough to reach there)
+    expect(drawn(list(600), { top: 40 })[0]).toBe(240);
+  });
+});

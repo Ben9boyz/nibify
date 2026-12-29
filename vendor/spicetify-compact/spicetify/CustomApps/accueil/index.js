@@ -1363,11 +1363,17 @@ function Card({ card }) {
 // nibify: (a card is drawn anew only when it changes: a grid that grows had every one drawn again)
 const CardKept = React.memo(Card);
 // nibify: many covers back at once (a search emptied in a big library) come in batches: what's in sight straight away, the
-// rest a few at a time behind it, so nothing stands still for them. As a page opens they're all there, as before: it may
-// have to be scrolled to where you were.
+// rest a few at a time behind it, so nothing stands still for them.
 const NIB_BATCH = 120;
+/** how many covers are drawn at first: a batch, or as many as reach down to the place you're coming back to */
+const nibFirst = () => {
+  let top = 0;
+  try { top = JSON.parse(sessionStorage.getItem(NIB_PLACE))?.top || 0; } catch {}
+  return NIB_BATCH * (top ? Math.ceil((top + window.innerHeight) / 600) : 1);
+};
 function useNibBatches(items) {
-  const [n, setN] = useState(Infinity);
+  // (a big library's first time too)
+  const [n, setN] = useState(() => (items.length > nibFirst() * 1.5 ? nibFirst() : Infinity));
   const [was, setWas] = useState(items.length);
   if (was !== items.length) {
     setWas(items.length);
@@ -3787,7 +3793,8 @@ const NIB_PLACE = "nibify:accueil-place";
 function useNibPlace(view, tab) {
   const on = useRef(tab);
   on.current = tab;
-  useEffect(() => {
+  // (before it's drawn: it showed at the top for a moment first)
+  useLayoutEffect(() => {
     const H = Spicetify.Platform.History;
     let place = null;
     const note = (e) => {
