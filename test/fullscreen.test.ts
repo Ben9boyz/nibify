@@ -176,7 +176,7 @@ describe('the full-screen player', () => {
     expect(plays).toHaveBeenCalledWith('spotify:album:x');
   });
 
-  it('the crate shows what fits the song too, and opens again on the kind you had last', async () => {
+  it('the crate opens on what fits the song each time, and a search from there looks through everything', async () => {
     const { spotify, stop: s } = setup();
     stop = s;
     const rec = (id: string) => ({ uri: `spotify:album:${id}`, name: id, by: 'B', imageUrl: 'https://x/' + id });
@@ -185,11 +185,16 @@ describe('the full-screen player', () => {
     spotify.store('accueil:moods', JSON.stringify({ items: { [song]: ['Intense'], 'spotify:album:Calm': ['Chill'], 'spotify:album:Loud': ['Intense'] } }));
     openFullScreen();
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
-    await fireEvent.click(screen.getByRole('button', { name: 'Fits this song' }));
+    const fits = () => screen.getByRole('button', { name: 'Fits this song' }).getAttribute('aria-pressed');
+    expect(fits()).toBe('true');
     expect(await screen.findByTitle('Play Loud')).toBeTruthy();
+    await fireEvent.input(screen.getByRole('textbox', { name: 'Find an album or a playlist' }), { target: { value: 'calm' } });
+    expect(await screen.findByTitle('Play Calm')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Albums' }));
+    expect(fits()).toBe('false');
     await fireEvent.click(screen.getByRole('button', { name: 'Put them back' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Choose another record' }));
-    expect(screen.getByRole('button', { name: 'Fits this song' }).getAttribute('aria-pressed')).toBe('true');
+    expect(fits()).toBe('true');
   });
 
   it('Play next puts a record after the song, before what is queued, and leaves the crate open', async () => {

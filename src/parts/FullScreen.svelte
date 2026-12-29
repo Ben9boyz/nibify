@@ -316,7 +316,8 @@
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
           </span>
           {#if track && next}
-            <button class="next" type="button" onclick={() => jump(next.uid)} title="Play it now">
+            <!-- (the queue beside the record has it already: it fades away, its place kept) -->
+            <button class="next" class:away={side !== 'words'} type="button" onclick={() => jump(next.uid)} title="Play it now">
               <Cover src={next.track.coverUrl} title={next.track.name} class="pic" />
               <span class="nt"><small>Up next</small><b>{next.track.name}</b><span>{next.track.artists.map((a) => a.name).join(', ')}</span></span>
             </button>
@@ -799,6 +800,16 @@
     border-radius: calc(12 * var(--px));
     background: none;
     text-align: left;
+    transition:
+      opacity 0.35s ease,
+      visibility 0s;
+  }
+  .next.away {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.35s ease,
+      visibility 0s 0.35s;
   }
   .next:hover {
     background: var(--nib-glass);

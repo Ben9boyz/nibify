@@ -20,17 +20,12 @@
   let { spotify, still, now, open = $bindable(false), onplay }: { spotify: SpotifyAdapter; still: boolean; /** what's on */ now: OnNow | null; open?: boolean; onplay: () => void } = $props();
 
   const playing = $derived(now?.from ?? []);
-  const KINDS = [['albums', 'Albums'], ['playlists', 'Playlists'], ['fits', 'Fits this song']] as const;
+  const KINDS = [['fits', 'Fits this song'], ['albums', 'Albums'], ['playlists', 'Playlists']] as const;
   type Kind = (typeof KINDS)[number][0];
   let shelf = $state.raw<Record<'albums' | 'playlists', ShelfRecord[]> | null>(null);
   let failed = $state(false);
-  // (the one you had last)
-  const KEPT = 'nibify:crate';
-  let kind = $state<Kind>(untrack(() => KINDS.find(([id]) => id === spotify.stored(KEPT))?.[0] ?? 'albums'));
-  function choose(id: Kind): void {
-    kind = id;
-    spotify.store(KEPT, id);
-  }
+  // (what fits the song each time it's opened, whichever you had last; the albums when there's nothing to go by)
+  let chosen = $state<Kind | null>(null);
   let search = $state('');
   let field = $state<HTMLInputElement>();
   let edge = $state<HTMLButtonElement>();
@@ -77,9 +72,12 @@
   const FITS = 40;
   const fits = $derived.by(() => {
     void found3;
-    return kind === 'fits' && open && shelf && now ? byVibe(shelf, now, (told ??= known(spotify))).slice(0, FITS) : [];
+    return (chosen ?? 'fits') === 'fits' && open && shelf && now ? byVibe(shelf, now, (told ??= known(spotify))).slice(0, FITS) : [];
   });
-  const all = $derived(kind === 'fits' ? fits : (shelf?.[kind] ?? []));
+  const kind = $derived<Kind>(chosen ?? (shelf && !fits.length ? 'albums' : 'fits'));
+  /** (looked for from there, it's among everything you have: only so many fit the song) */
+  const every = $derived(shelf ? [...shelf.albums, ...shelf.playlists] : []);
+  const all = $derived(kind !== 'fits' ? (shelf?.[kind] ?? []) : search.trim() ? every : fits);
   const texts = $derived(all.map((r) => searchable(`${r.name} ${r.by}`)));
   const found = $derived.by(() => {
     const words = wordsOf(search);
@@ -115,6 +113,7 @@
   }
 
   function show(): void {
+    chosen = null;
     open = true;
     void read();
   }
@@ -189,7 +188,7 @@
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
     </div>
     <div class="kinds" role="group" aria-label="What to choose from">
-      {#each KINDS as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => choose(id)}>{name}</button>{/each}
+      {#each KINDS as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => (chosen = id)}>{name}</button>{/each}
     </div>
     {#if at}
       <div class="crate" onwheel={wheel}>

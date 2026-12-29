@@ -16,6 +16,7 @@
   import { coverSizes, tinyCover } from '../lib/imageUrl';
   import Cover from './Cover.svelte';
   import { onceDrawn, typedIn } from '../lib/focus';
+  import { heardKey, onTop } from '../lib/onTop';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
@@ -176,7 +177,9 @@
   // ── find a song in a long playlist: by its name, its artists or its album ──
   const FINDS = 15;
   const empty = $derived(album?.songs.length === 0);
-  const canFind = $derived(isList && (album?.songs.length ?? 0) > FINDS);
+  /** (Ctrl+F in a shorter one, or in a record that fills the view, brings the field) */
+  let asked = $state(false);
+  const canFind = $derived((isList && (album?.songs.length ?? 0) > FINDS) || asked);
   let find = $state('');
   /** (worked out at the first letter typed, and kept: a playlist can have thousands) */
   const texts = $derived((album?.songs ?? []).map((s) => searchable(`${s.name} ${s.artists.map((a) => a.name).join(' ')} ${s.album.name}`)));
@@ -370,6 +373,8 @@
   const heard = $derived(counted ? playsOf(album!.songs, plays) : null);
   /** a playlist whose songs say when they were added gets the Date added column */
   const dated = $derived(has('added') && !!album?.songs.some((x) => x.addedAt));
+  /** those with the song looked for */
+  const inView = $derived(isList || !found ? discs : discs.map((d) => ({ ...d, tracks: d.tracks.filter((s) => found.includes(s)) })).filter((d) => d.tracks.length));
   const headed = $derived(discHeadings(discs));
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
   const playingSong = $derived(player.now.track?.uri ?? null);
@@ -430,7 +435,7 @@
   let before: ReadonlySet<AlbumSong> = new Set();
   const picks = (e: MouseEvent | KeyboardEvent) => e.metaKey || e.ctrlKey || e.shiftKey;
   /** as they're listed */
-  const inOrder = $derived(isList ? listed : order);
+  const inOrder = $derived(isList || found ? listed : order);
   const unpick = () => {
     anchor = null;
     before = new Set();
@@ -651,10 +656,18 @@
   }
   let rows = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
+  let section = $state<HTMLElement>();
   /** Ctrl+F (⌘F) finds a song in the playlist that's open, as on Spotify's own pages */
   function findHere(e: KeyboardEvent): void {
+    // (Esc empties the field before it closes anything: heard here, as Spotify can keep the key on its way in)
+    if (e.key === 'Escape' && e.target === field && find) {
+      e.preventDefault();
+      e.stopPropagation();
+      find = '';
+      return;
+    }
     // (Esc lets go of the picked songs first; the record closes with the next)
-    if (e.key === 'Escape' && picked.size && !lists && !document.querySelector('[aria-modal="true"], #nibify-settings-panel')) {
+    if (e.key === 'Escape' && picked.size && !lists && !onTop()) {
       e.preventDefault();
       e.stopPropagation();
       return unpick();
@@ -668,14 +681,18 @@
     }
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     // (not one under another sheet, on a view behind another page, or under full screen or Settings)
-    if (!field || field.closest('[inert], .sheet.under') || field.checkVisibility?.() === false || document.querySelector('[aria-modal="true"], #nibify-settings-panel')) return;
+    const here = section;
+    if (!here || here.closest('[inert], .sheet.under') || here.checkVisibility?.() === false || onTop()) return;
+    // (a short record in a drop-down: the key is the 2D view's own search, twod/arrows.ts)
+    if (!field && !((variant === 'sleeve' || isList) && (album?.songs.length ?? 0) > 1)) return;
     e.preventDefault();
     e.stopPropagation();
-    field.focus();
-    field.select();
+    heardKey('find', 'in the record');
+    asked = true;
+    void tick().then(() => (field?.focus(), field?.select()));
   }
   /** where the playing song is in a long playlist (-1: it isn't) */
-  const playingAt = $derived(canFind && playingSong ? album!.songs.findIndex((s) => s.uri === playingSong) : -1);
+  const playingAt = $derived(isList && canFind && playingSong ? album!.songs.findIndex((s) => s.uri === playingSong) : -1);
   const NEAR = 600;
   async function toPlaying(): Promise<void> {
     find = '';
@@ -708,10 +725,16 @@
   };
   const goBack = () => left && void tryTo('go on from there', goOn(spotify, uri, left), player.refresh);
   const toggle = () => {
-    if (!playsThis) return play();
     spotify.togglePlay();
     player.refresh();
   };
+  /** Play: always from its start, or in any order while Spotify's shuffle is on. Where you were has a button of its own */
+  const begins = () => {
+    if (player.now.shuffle && order.length > 1) return shufflePlay();
+    play(order[0]);
+  };
+  /** that button: paused in this one, its song goes on; else where you left off in it */
+  const resumes = $derived(playsThis && !going && player.now.track ? player.now.track.name : null);
 </script>
 
 <!-- (the network's back: it's read by itself) -->
@@ -732,7 +755,7 @@
 {#snippet number(song: { uri: string; n: number })}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
-<section class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
+<section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:picking={!!picked.size} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
   {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back to the discography (Esc)"><Icon name="crate" size={17} /></button>{/if}
   {#if flip}
@@ -773,9 +796,10 @@
       <p class="meta" aria-hidden="true">&nbsp;<i class="line" style:width="11em"></i></p>
     {/if}
     <div class="acts">
-      <button class="pri" type="button" disabled={empty} onclick={toggle}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : playsThis ? 'Resume' : `Play ${what}`}</button>
+      <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : `Play ${what}`}</button>
       <button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>
-      {#if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
+      {#if resumes}<button class="ghost" type="button" onclick={toggle} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
+      {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
       {#if canFind}
         <label class="find"><Icon name="search" size={15} /><input type="text" placeholder="Find a song" aria-label="Find a song in {name}" bind:value={find} bind:this={field} title="Find a song (Ctrl+F or ⌘F)" onkeydown={findKey} spellcheck="false" autocomplete="off" />{#if find}<button type="button" onclick={() => (find = '')} aria-label="Empty the field"><Icon name="x" size={13} /></button>{/if}</label>
@@ -825,7 +849,7 @@
         </div>
       {:else}
         <div class="songs" use:begin class:long={album.songs.length > LONG}>
-          {#each discs as disc (disc.number)}
+          {#each inView as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
@@ -842,6 +866,7 @@
               {/each}
             </ol>
           {/each}
+          {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {/if}
       {#if picked.size}

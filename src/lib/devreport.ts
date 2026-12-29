@@ -23,6 +23,7 @@ import { editReport } from './bigCover';
 import { podcastsReport } from '../podcasts';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
+import { keysReport } from './onTop';
 
 const REPORT_BUILD = 19;
 /** what the last drag in the window carried (its kinds, and the first words of each), heard while nibify runs */
@@ -221,6 +222,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last play counts: ${spotify.playedReport().streams}`,
     // (compact's own check of Spotify, ten seconds after it starts: its banner is taken out)
     `the 2D view misses in Spotify: ${(window as { AccueilCore?: { missing?: string[] } }).AccueilCore?.missing?.join(', ') || 'nothing'}`,
+    `keys last pressed: ${keysReport()}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     // (a record's own colours, taken out: its cover has to be readable, not only shown)

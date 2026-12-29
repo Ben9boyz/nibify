@@ -17,6 +17,7 @@ import { dressIn, warmPage } from '../lib/room.svelte';
 import { onceDrawn, stepInto, typedIn } from '../lib/focus';
 import { slider } from './slide';
 import { inSight } from './arrows';
+import { heardKey, onTop } from '../lib/onTop';
 import { pullOut, type Flip, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
@@ -430,21 +431,24 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     e.stopPropagation();
     toggle(card);
   };
-  const onEsc = (e: KeyboardEvent) => {
-    if (open && behind(open.grid)) return;
+  // Esc is heard on its way in, before Spotify has the key, which can keep it. A window or a menu over the record has it
+  // instead; songs picked in the record and a field being typed in go first, and what they leave closes it on the way out.
+  let kept = false;
+  const escape = (e: KeyboardEvent, out: boolean) => {
+    if (e.key !== 'Escape' || (out && !kept)) return;
+    const wait = e.defaultPrevented ? 'used already' : !(open || pulled) ? 'nothing open' : open && behind(open.grid) ? 'behind a page' : onTop() ? 'something over it' : '';
+    const first = out || wait ? '' : typedIn(e.target) && !((e.target as Element).closest('.nib-pull, .nib-drop') && !(e.target as HTMLInputElement).value) ? 'in a field' : document.querySelector(':is(.nib-pull, .nib-drop) .drop.picking') ? 'songs picked' : '';
+    heardKey('esc', wait || first || 'closed it');
+    kept = !!first;
+    if (wait || first) return;
+    e.preventDefault();
+    e.stopPropagation();
     // (from an artist's discography, one step back first)
-    // (a window over it, Spotify's Edit details, takes it first)
-    if (e.key === 'Escape' && document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-    if (e.key === 'Escape' && pulled && !e.defaultPrevented) {
-      e.preventDefault();
-      if (!pulled.back()) putBack();
-      return;
-    }
-    if (e.key === 'Escape' && open && !e.defaultPrevented) {
-      e.preventDefault();
-      if (!open.app.back()) close();
-    }
+    if (pulled) return void (pulled.back() || putBack());
+    if (!open!.app.back()) close();
   };
+  const onEsc = (e: KeyboardEvent) => escape(e, false);
+  const onEscOut = (e: KeyboardEvent) => escape(e, true);
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const card = cardOf(e);
@@ -481,7 +485,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   document.addEventListener('pointerout', onOut, { passive: true });
   document.addEventListener('click', onClick, true);
   document.addEventListener('keydown', onKey, true);
-  window.addEventListener('keydown', onEsc);
+  window.addEventListener('keydown', onEsc, true);
+  window.addEventListener('keydown', onEscOut);
   // (first: on the open one's own cover the arrows would go from cover to cover, arrows.ts)
   window.addEventListener('keydown', onFlip, true);
   // (another height: it's never taller than the view, its songs scroll. Once the window is let be: all of it is styled again)
@@ -512,7 +517,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     document.removeEventListener('pointerout', onOut);
     document.removeEventListener('click', onClick, true);
     document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('keydown', onEsc);
+    window.removeEventListener('keydown', onEsc, true);
+    window.removeEventListener('keydown', onEscOut);
     window.removeEventListener('keydown', onFlip, true);
     focusing();
     clearTimeout(nextOne);

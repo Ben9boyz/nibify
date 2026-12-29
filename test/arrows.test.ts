@@ -49,6 +49,17 @@ it("Ctrl+F is the 2D view's search, and Down from it the first cover", async () 
   stop();
 });
 
+it("on a side of the 2D view with no search of its own, Ctrl+F is Spotify's at the top", async () => {
+  document.body.innerHTML = '<input data-testid="search-input"><div class="acc-page"></div>';
+  const stop = startArrows();
+  expect(await fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true })).toBe(false);
+  expect(document.activeElement).toBe(document.querySelector('input'));
+  document.querySelector('.acc-page')!.remove();
+  (document.activeElement as HTMLElement).blur();
+  expect(await fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true })).toBe(true);
+  stop();
+});
+
 it('Enter in the search presses Enter on the first cover found; with nothing looked for or found, nothing', async () => {
   document.body.innerHTML = '<div class="acc-page"><label class="acc-search"><input type="search"></label><div class="acc-tile" tabindex="0"></div></div>';
   const field = document.querySelector('input')!;

@@ -16,6 +16,7 @@ interface Box {
 }
 const middle = (b: Box) => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 });
 
+import { heardKey, onTop } from '../lib/onTop';
 /** which of `boxes` an arrow leads to from the one at `at` (-1: none that way). Sideways is the one before or after,
  *  on to the next row; up and down, the nearest in the closest row (covers lie a little askew, so a row is rough). */
 export function toward(key: string, at: number, boxes: Box[]): number {
@@ -40,8 +41,13 @@ export function startArrows(): () => void {
   // (an open playlist's own search comes first: parts/AlbumDrop.svelte hears the keys before this does)
   const search = (e: KeyboardEvent) => {
     if (e.key.toLowerCase() !== 'f' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.defaultPrevented) return;
-    if (document.querySelector('[aria-modal="true"], .nib-pull, #nibify-settings-panel')) return;
-    const field = [...document.querySelectorAll<HTMLInputElement>('.acc-page .acc-search input')].find(inSight);
+    if (onTop() || document.querySelector('.nib-pull')) return heardKey('find', 'left alone');
+    // (a side of the 2D view with no search of its own: Spotify's, at the top)
+    const page = [...document.querySelectorAll('.acc-page')].some((p) => inSight(p as HTMLElement));
+    const field =
+      [...document.querySelectorAll<HTMLInputElement>('.acc-page .acc-search input')].find(inSight) ??
+      (page ? [...document.querySelectorAll<HTMLInputElement>('input[data-testid="search-input"]')].find(inSight) : undefined);
+    heardKey('find', field ? (field.dataset.testid ? "Spotify's search" : 'the search') : 'no field here');
     if (!field) return;
     e.preventDefault();
     e.stopPropagation();

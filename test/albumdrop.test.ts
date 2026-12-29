@@ -62,15 +62,46 @@ describe('an artist named in the drop-down', () => {
   });
 });
 
-it('the play button plays the record, then pauses and resumes it', async () => {
+it('Play plays the record from its start each time; paused in it, Continue goes on with its song', async () => {
   const spotify = fake();
   render(AlbumDrop, { spotify, uri: URI, onclose: () => {} });
   await screen.findByText('Song 1');
   await fireEvent.click(screen.getByRole('button', { name: 'Play album' }));
   await fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
   expect(spotify.nowPlaying().paused).toBe(true);
-  await fireEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+  await fireEvent.click(await screen.findByRole('button', { name: 'Continue: Song 1' }));
   expect(spotify.nowPlaying().paused).toBe(false);
+  // (the last thing played, as after a restart: loaded, and paused in the middle)
+  await fireEvent.click(screen.getByTitle('Play from Song 2'));
+  await waitFor(() => expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Song 2'));
+  await fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  await screen.findByRole('button', { name: 'Continue: Song 2' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Play album' }));
+  await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ paused: false, track: { uri: song(1).uri } }));
+  // with shuffle on, in any order
+  await spotify.setShuffle(true);
+  await fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+  const shuffled = vi.spyOn(spotify, 'playShuffled');
+  await screen.findByRole('button', { name: 'Continue: Song 1' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Play album' }));
+  expect(shuffled).toHaveBeenCalledWith(URI);
+});
+
+it('Ctrl+F brings a field in an album that fills the view, and leaves only what is looked for', async () => {
+  render(AlbumDrop, { spotify: fake(), uri: URI, variant: 'sleeve', onclose: () => {} });
+  await screen.findByText('Song 1');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  // (a window Spotify leaves in the page, hidden, doesn't count)
+  document.body.insertAdjacentHTML('beforeend', '<div id="old" aria-hidden="true"><div role="dialog" aria-modal="true"></div></div>');
+  await fireEvent.keyDown(document.body, { key: 'f', ctrlKey: true });
+  document.querySelector('#old')!.remove();
+  const field = await screen.findByRole('textbox', { name: /Find a song/ });
+  await waitFor(() => expect(document.activeElement).toBe(field));
+  await fireEvent.input(field, { target: { value: 'song 2' } });
+  expect(screen.queryByText('Song 1')).toBeNull();
+  expect(screen.queryByText('Song 2')).not.toBeNull();
+  await fireEvent.input(field, { target: { value: 'zzz' } });
+  expect(screen.getByRole('status').textContent).toContain('Nothing in here');
 });
 
 it('of a long playlist only the songs near where you are are there, as you scroll through all of them', async () => {

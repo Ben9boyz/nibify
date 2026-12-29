@@ -89,6 +89,22 @@ describe('an album pulled out', () => {
     expect(pulled()).toBeNull();
   });
 
+  it('Esc closes it though Spotify keeps the key for itself, or leaves a hidden window in the page; one that shows has it first', async () => {
+    const keeps = (e: Event) => (e.preventDefault(), e.stopImmediatePropagation());
+    document.addEventListener('keydown', keeps, true);
+    document.body.insertAdjacentHTML('beforeend', '<div id="hid" aria-hidden="true"><div role="dialog" aria-modal="true"></div></div><div id="shows" role="dialog" aria-modal="true"></div>');
+    await fireEvent.click(card());
+    await settle();
+    await fireEvent.keyDown(pulled()!, { key: 'Escape' });
+    await settle();
+    expect(pulled()).not.toBeNull();
+    document.querySelector('#shows')!.remove();
+    await fireEvent.keyDown(pulled()!, { key: 'Escape' });
+    await settle();
+    expect(pulled()).toBeNull();
+    document.removeEventListener('keydown', keeps, true);
+  });
+
   it('takes the keyboard with it, and keeps Tab inside until it goes back', async () => {
     card().focus();
     await fireEvent.keyDown(card(), { key: 'Enter' });
