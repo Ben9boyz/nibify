@@ -616,6 +616,10 @@ body.nibify .acc-page .acc-dd-opt {
 body.nibify .acc-page .acc-dd-opt:is(:hover, :focus-visible) {
   background: var(--nib-glass);
 }
+body.nibify .acc-page .acc-dd-opt:focus-visible {
+  outline: 2px solid var(--nib-brass);
+  outline-offset: -2px;
+}
 body.nibify .acc-page .acc-dd-opt.is-on {
   color: var(--nib-brass);
   font-weight: 700;

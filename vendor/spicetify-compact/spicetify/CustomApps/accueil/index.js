@@ -1544,11 +1544,29 @@ function Dropdown({ label, options, value, onChange, className = "", title }) {
     document.addEventListener("keydown", close);
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
   }, [open]);
-  return h("div", { className: "acc-dd " + className, ref },
-    h("button", { className: "acc-dd-btn", title, "aria-haspopup": "listbox", "aria-expanded": open, onClick: () => setOpen(!open) }, label, h(ChevronIcon)),
+  // nibify: the arrow keys, from the chosen one on; Home and End; Escape and a choice go back to the button (it was
+  // lost with the menu before); Tab leaves and closes.
+  const onKeyDown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const btn = ref.current.querySelector(".acc-dd-btn");
+    const opts = [...ref.current.querySelectorAll(".acc-dd-opt")];
+    const at = opts.indexOf(document.activeElement);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Tab") return void (open && setTimeout(() => { if (!ref.current?.contains(document.activeElement)) setOpen(false); }));
+    if (e.key === "Escape") { if (open) { e.preventDefault(); e.stopPropagation(); btn.focus(); setOpen(false); } return; }
+    if (!step && !(open && (e.key === "Home" || e.key === "End"))) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!open) return void setOpen("keys");
+    const to = e.key === "Home" ? 0 : e.key === "End" ? opts.length - 1 : at < 0 ? Math.max(0, opts.findIndex((o) => o.getAttribute("aria-selected") === "true")) : (at + step + opts.length) % opts.length;
+    opts[to]?.focus();
+  };
+  useEffect(() => { if (open === "keys") (ref.current.querySelector(".acc-dd-opt[aria-selected=true]") || ref.current.querySelector(".acc-dd-opt"))?.focus(); }, [open]);
+  return h("div", { className: "acc-dd " + className, ref, onKeyDown },
+    h("button", { className: "acc-dd-btn", title, "aria-haspopup": "listbox", "aria-expanded": !!open, onClick: (e) => setOpen(open ? false : e.detail ? true : "keys") }, label, h(ChevronIcon)),
     open && h("div", { className: "acc-dd-menu", role: "listbox" },
       options.map((o) => h("button", { key: o.id, role: "option", "aria-selected": o.id === value, className: "acc-dd-opt" + (o.id === value ? " is-on" : ""), title: o.title,
-        onClick: () => { onChange(o.id); setOpen(false); } }, o.label, o.id === value && h(CheckIcon)))));
+        onClick: (e) => { if (!e.detail) ref.current.querySelector(".acc-dd-btn").focus(); onChange(o.id); setOpen(false); } }, o.label, o.id === value && h(CheckIcon)))));
 }
 
 // Tri des barres d'outils : un menu au lieu d'une rangée de boutons.
