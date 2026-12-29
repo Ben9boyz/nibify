@@ -6,6 +6,7 @@
 import * as esbuild from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { build as vite } from 'vite';
+import { spreadSheet } from './scripts/spread.mjs';
 
 const DIST = 'dist';
 const COMPACT = 'vendor/spicetify-compact/spicetify';
@@ -17,10 +18,10 @@ mkdirSync(`${DIST}/Themes/Nibify`, { recursive: true });
 // 1. The Nibify extension.
 await vite({ logLevel: 'warn' });
 
-// 2. The theme: compact's rules first, Nibify's after so they win.
+// 2. The theme: compact's rules first, Nibify's after so they win; its rules spread out, so the browser can file them.
 writeFileSync(
   `${DIST}/Themes/Nibify/user.css`,
-  `${readFileSync(`${COMPACT}/Themes/Compact/user.css`, 'utf8')}\n/* ---- nibify ---- */\n${readFileSync('src/theme/nibify.css', 'utf8')}`,
+  spreadSheet(`${readFileSync(`${COMPACT}/Themes/Compact/user.css`, 'utf8')}\n/* ---- nibify ---- */\n${readFileSync('src/theme/nibify.css', 'utf8')}`),
 );
 cpSync(`${COMPACT}/Themes/Compact/color.ini`, `${DIST}/Themes/Nibify/color.ini`);
 

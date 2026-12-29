@@ -1,6 +1,6 @@
 // Tune the room → 2D covers, on the page: how many playlists and how many albums to a row (data-nib-playlists-row and
 // data-nib-albums-row, with their counts as --nib-playlists-row and --nib-albums-row, on the root; nothing for as many
-// as fit; data-nib-rows-linked while the two are kept the same) and where the names go (data-nib-labels). The look is
+// as fit; data-nib-rows-linked while the two are kept the same) and where the names go (.nib-names-over). The look is
 // nibify.css's. When a count changes, the covers on screen glide to their new places.
 import { settings } from '../lib/settings.svelte';
 
@@ -60,12 +60,13 @@ export function startGridLook(): () => void {
       if (from?.size) glide(from);
     });
     $effect(() => {
-      root.dataset.nibLabels = settings.labels;
+      // (a class only while they are over: rules for a class that isn't there are passed over at once)
+      root.classList.toggle('nib-names-over', settings.labels === 'hover');
     });
   });
   return () => {
     stop();
     lay(0, 0, false);
-    delete root.dataset.nibLabels;
+    root.classList.remove('nib-names-over');
   };
 }

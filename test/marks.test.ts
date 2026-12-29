@@ -56,3 +56,16 @@ describe('the marks', () => {
     }
   });
 });
+
+it("the main view says when it shows a page of Spotify's own, and only then", async () => {
+  document.body.innerHTML = '<div class="Root__main-view"><div class="main-view-container"><div class="acc-page"></div></div></div>';
+  const stop = startMarks();
+  const main = document.querySelector('.Root__main-view')!;
+  expect(main.classList.contains('nib-theirs')).toBe(false);
+  document.querySelector('.acc-page')!.remove();
+  await new Promise((r) => setTimeout(r, 60));
+  expect(main.classList.contains('nib-theirs')).toBe(true);
+  expect(main.classList.contains('nib-acc')).toBe(false);
+  stop();
+  expect(main.className).toBe('Root__main-view');
+});

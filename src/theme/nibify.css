@@ -1142,12 +1142,15 @@ body.nibify.nib-friends .Root__right-sidebar {
 /* Spotify's other pages (What's New, search, a show, a genre…): on the room itself, as the 2D view is, not on
    Spotify's black; its surfaces glass over the room, its text the room's ink (as in the top bar). Album, playlist and
    artist pages float in the sleeve instead (below). */
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc),
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :is(.main-view-container, .main-view-container__scroll-node) {
+body.nibify:not(.nib-sleeve) .Root__main-view.nib-theirs:not(.nib-page-still),
+body.nibify:not(.nib-sleeve) .Root__main-view.nib-theirs:not(.nib-page-still) :is(.main-view-container, .main-view-container__scroll-node) {
   background: transparent !important;
 }
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc),
-body.nibify:not(.nib-sleeve) .Root__main-view:not(.nib-page-still, .nib-acc) :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
+/* (`.nib-theirs`, and not "no .nib-acc": a rule for everything in a view that has a class is passed over at once where
+   there is none. Told by a class that isn't there, it was tried on all of Spotify's window, 2D view or not, each time the
+   room's colours changed: each part up through all it lies in, for a set) */
+body.nibify:not(.nib-sleeve) .Root__main-view.nib-theirs:not(.nib-page-still),
+body.nibify:not(.nib-sleeve) .Root__main-view.nib-theirs:not(.nib-page-still) :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -1791,7 +1794,7 @@ body.nibify .nib-library-view-host .acc-tile-name {
 }
 /* … and their names only on hover (or keyboard focus): they rise in over the cover's foot on a soft shade, leaving
    room for ▶ at the right */
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card .acc-cover, .acc-tile .acc-tile-img)::after {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card .acc-cover, .acc-tile .acc-tile-img)::after {
   content: '';
   position: absolute;
   inset: 45% 0 0;
@@ -1800,7 +1803,7 @@ body.nibify .nib-library-view-host .acc-tile-name {
   transition: opacity 200ms;
   pointer-events: none;
 }
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) :is(.acc-name, .acc-sub, .acc-tile-name) {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) :is(.acc-name, .acc-sub, .acc-tile-name) {
   /* fixed colour: text over a cover, on its shade */
   position: absolute;
   left: 20px;
@@ -1816,30 +1819,30 @@ body.nibify .nib-library-view-host .acc-tile-name {
     transform 200ms;
   pointer-events: none;
 }
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-name {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-name {
   bottom: 38px;
 }
 /* (a tile has no padding and only its name, which may take two lines) */
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile {
   position: relative;
 }
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile .acc-tile-name {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile .acc-tile-name {
   left: 8px;
   right: 46px;
   bottom: 8px;
 }
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-sub {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-sub {
   bottom: 20px;
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-card:is(:hover, :focus-visible) .acc-cover::after,
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile:is(:hover, :focus-visible) .acc-tile-img::after,
-:root[data-nib-labels='hover'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible) :is(.acc-name, .acc-sub, .acc-tile-name) {
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-card:is(:hover, :focus-visible) .acc-cover::after,
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile:is(:hover, :focus-visible) .acc-tile-img::after,
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible) :is(.acc-name, .acc-sub, .acc-tile-name) {
   opacity: 1;
   transform: none;
 }
-:root[data-nib-labels='hover'] body.nibify .acc-page .acc-card .acc-cover {
+:root.nib-names-over body.nibify .acc-page .acc-card .acc-cover {
   margin-bottom: 0;
 }
 

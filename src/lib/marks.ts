@@ -4,6 +4,7 @@
 // on the owner's slow computer that froze the window most of the time (the Lag button's comparison). Here they're
 // asked once a frame at most, and the mark changes only when the answer does. Read by nibify.css.
 //   .Root__main-view.nib-acc          the 2D view is in it (.acc-page)
+//   .Root__main-view.nib-theirs       it isn't: a page of Spotify's own is
 //   .Root__main-view.nib-home-under-on the 2D view's still copy lies under the page (> .nib-home-under)
 //   .Root__main-view.nib-cover-page   a page in it wears its own blurred cover (--nib-page-cover)
 //   .main-view-container.nib-entity   it holds an album's, a playlist's or an artist's page
@@ -30,7 +31,9 @@ export const refreshMarks = timed('marks', (): void => {
     // (by class name, which the browser keeps at hand: a search that finds nothing goes through the whole page, and My
     // albums can be thousands of covers)
     const pages = [...main.getElementsByClassName('main-view-container')] as HTMLElement[];
-    mark(main, 'nib-acc', main.getElementsByClassName('acc-page').length > 0);
+    const ours = main.getElementsByClassName('acc-page').length > 0;
+    mark(main, 'nib-acc', ours);
+    mark(main, 'nib-theirs', !ours);
     mark(main, 'nib-home-under-on', !!main.querySelector(':scope > .nib-home-under'));
     mark(main, 'nib-cover-page', pages.some((p) => p.getAttribute('style')?.includes('--nib-page-cover')));
     for (const page of pages) {
@@ -65,6 +68,6 @@ export function startMarks(): Unsubscribe {
     classes?.disconnect();
     classes = null;
     if (frame) cancelAnimationFrame(frame);
-    for (const n of ['nib-acc', 'nib-home-under-on', 'nib-cover-page', 'nib-entity']) for (const el of document.querySelectorAll(`.${n}`)) el.classList.remove(n);
+    for (const n of ['nib-acc', 'nib-theirs', 'nib-home-under-on', 'nib-cover-page', 'nib-entity']) for (const el of document.querySelectorAll(`.${n}`)) el.classList.remove(n);
   };
 }

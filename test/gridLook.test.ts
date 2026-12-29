@@ -21,7 +21,7 @@ describe('the 2D covers', () => {
     stop = startGridLook();
     flushSync();
     expect(root.dataset.nibPlaylistsRow).toBeUndefined();
-    expect(root.dataset.nibLabels).toBe('under');
+    expect(root.classList.contains('nib-names-over')).toBe(false);
   });
 
   it('can be so many to a row, and their names only on hover; remembered', () => {
@@ -31,7 +31,7 @@ describe('the 2D covers', () => {
     flushSync();
     expect(root.dataset.nibPlaylistsRow).toBe('7');
     expect(root.style.getPropertyValue('--nib-playlists-row')).toBe('7');
-    expect(root.dataset.nibLabels).toBe('hover');
+    expect(root.classList.contains('nib-names-over')).toBe(true);
     expect(loadSettings()).toMatchObject({ perRow: 7, labels: 'hover' });
   });
 
@@ -69,7 +69,7 @@ describe('the 2D covers', () => {
     flushSync();
     stop();
     expect(root.dataset.nibPlaylistsRow).toBeUndefined();
-    expect(root.dataset.nibLabels).toBeUndefined();
+    expect(root.classList.contains('nib-names-over')).toBe(false);
     expect(root.style.getPropertyValue('--nib-playlists-row')).toBe('');
   });
 });

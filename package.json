@@ -19,6 +19,7 @@
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "jsdom": "^31.2.0",
+    "postcss": "^8.5.35",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "three": "^0.185.1",

@@ -534,7 +534,7 @@ describe("Spotify's library, made iTunes-style", () => {
     const both = (r: { sel: string }) => r.sel.includes('.acc-page') && r.sel.includes('.nib-library-view-host');
     expect(rules.some((r) => both(r) && /rotate\(var\(--nib-tilt/.test(r.body))).toBe(true);
     expect(rules.some((r) => both(r) && r.sel.includes('.nib-playing') && /box-shadow/.test(r.body))).toBe(true);
-    expect(rules.some((r) => both(r) && r.sel.includes("data-nib-labels='hover'") && r.sel.includes('.acc-tile-name'))).toBe(true);
+    expect(rules.some((r) => both(r) && r.sel.includes(".nib-names-over") && r.sel.includes('.acc-tile-name'))).toBe(true);
     // (but not the 2D view's covers to a row: the library is narrow)
     expect(rules.some((r) => r.sel.includes('data-nib-per-row') && r.sel.includes('.nib-library-view-host'))).toBe(false);
   });
