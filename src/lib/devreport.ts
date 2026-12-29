@@ -218,6 +218,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (whether the song pressed is the one that started, though its place in the playlist was remembered)
     `last song pressed: ${spotify.playedReport().pressed}`,
     `last playlist read: ${spotify.playedReport().read}`,
+    `last play counts: ${spotify.playedReport().streams}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     // (a record's own colours, taken out: its cover has to be readable, not only shown)

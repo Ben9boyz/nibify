@@ -674,7 +674,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         });
         how.push(`${albums.length} albums ${before - missing().length}`);
       }
-      streamsHow = `${how.join(', ') || 'known already'}, ${songs.filter((s) => !streamsOf.has(s.uri)).length} of ${songs.length} without`;
+      // (opened again, they're known: how they were found is still what's told)
+      if (how.length) streamsHow = `${how.join(', ')}, ${songs.filter((s) => !streamsOf.has(s.uri)).length} of ${songs.length} without`;
       return new Map(songs.flatMap((s) => (streamsOf.has(s.uri) ? [[s.uri, streamsOf.get(s.uri)!] as const] : [])));
     },
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the

@@ -319,8 +319,8 @@ export interface SpotifyAdapter {
   panelReport(): Record<string, unknown>;
   /** What nibify asks of Spotify that this Spotify hasn't got, and what goes without it; and how the queue reads. */
   needsReport(): { missing: string[]; queue: string };
-  /** How the last song pressed in a record started, and how long Spotify took to give the last playlist (no names). */
-  playedReport(): { pressed: string; read: string };
+  /** How the last song pressed in a record started, and how long Spotify took to give the last playlist, and where its songs' play counts came from (no names). */
+  playedReport(): { pressed: string; read: string; streams: string };
   /** Spotify's version, or '?'. */
   version(): string;
   /** Puts `text` on the clipboard; resolves once it's there, rejects if it can't. */

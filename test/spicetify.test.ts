@@ -291,6 +291,13 @@ describe('the Spicetify adapter', () => {
       await spotify.playlistStreams('spotify:playlist:p', odd);
       await spotify.playlistStreams('spotify:playlist:p', odd);
       expect(asked).toEqual(['spotify:album:a']);
+      // (how it went is in the Report, with nothing of what they're called)
+      await spotify.playlistStreams('spotify:playlist:p', songs);
+      asked.length = 0;
+      await spotify.playlistStreams('spotify:playlist:p', songs.slice(0, 2));
+      expect(asked).toEqual([]);
+      const { wholeReport } = await import('../src/lib/devreport');
+      expect(await wholeReport(spotify)).toMatch(/last play counts: 1 albums 0, 1 of 3 without/);
     }
   });
 
