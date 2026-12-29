@@ -293,6 +293,26 @@ describe('the Spicetify adapter', () => {
     expect(album.songs.map((t) => [t.name, t.disc, t.n, t.durationMs])).toEqual([['One', 1, 1, 1000], ['Two', 1, 2, 2000], ['Three', 2, 1, 1000]]);
   });
 
+  it('a long album: the pages after the first are asked for all at once, and stay in order', async () => {
+    stubSpicetify();
+    const s = (globalThis as any).Spicetify;
+    let going = 0;
+    let most = 0;
+    s.GraphQL = {
+      Definitions: { getAlbum: { name: 'getAlbum' } },
+      Request: async (_: unknown, { offset }: any) => {
+        most = Math.max(most, ++going);
+        await new Promise((r) => setTimeout(r, 40 - offset / 10));
+        going--;
+        const items = Array.from({ length: Math.min(50, 180 - offset) }, (_, i) => ({ track: { uri: `spotify:track:${offset + i}`, name: `${offset + i}`, trackNumber: offset + i + 1, discNumber: 1 } }));
+        return { data: { albumUnion: { name: 'Box', tracksV2: { totalCount: 180, items } } } };
+      },
+    };
+    const album = await createSpicetifyAdapter().album('spotify:album:box');
+    expect(album.songs.map((t) => t.name)).toEqual(Array.from({ length: 180 }, (_, i) => `${i}`));
+    expect(most).toBe(3);
+  });
+
   it('an album that comes back empty is a failure, not "0 songs"', async () => {
     stubSpicetify();
     const s = (globalThis as any).Spicetify;

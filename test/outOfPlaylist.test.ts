@@ -129,6 +129,17 @@ describe("in Spotify's own", () => {
     expect((await others.s.playlist(LIST)).editable).toBe(false);
     expect((await start({ name: 'M' }).s.playlist(LIST)).editable).toBe(true);
   });
+  it('the library is asked whose they are once for all the playlists opened within a minute', async () => {
+    const { RootlistAPI, s } = start({ name: 'M', isOwnedBySelf: false });
+    for (const uri of [LIST, 'spotify:playlist:other', LIST]) await s.playlist(uri);
+    expect(RootlistAPI.getContents).toHaveBeenCalledTimes(1);
+    expect((await s.playlist(LIST)).editable).toBe(true);
+    expect((await s.playlist('spotify:playlist:other')).editable).toBe(false);
+    const later = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    await s.playlist(LIST);
+    expect(RootlistAPI.getContents).toHaveBeenCalledTimes(2);
+    later.mockRestore();
+  });
   it('moved after another, or to the top; never a row it cannot tell', async () => {
     const { api, s } = start({});
     const [a, b] = [{ uri: 'spotify:track:a', uid: 'u0' }, { uri: 'spotify:track:b', uid: 'u1' }];

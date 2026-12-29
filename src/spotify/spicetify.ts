@@ -202,7 +202,10 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   const ref = (e: QueueEntry) => ({ uri: e.track.uri, uid: e.uid });
   // Spotify's own Web API, through Spicetify (a fallback where the desktop app's own API is missing)
   /** (a Spotify whose playlist doesn't say whose it is: as the library has it) */
+  // (all of the library is read for it, and the songs wait for the answer: kept a minute, not asked for each one opened)
+  let library: { at: number; tree: Promise<any> } | null = null;
   const mayEdit = async (uri: string): Promise<boolean> => {
+    if (!library || Date.now() - library.at > 60_000) library = { at: Date.now(), tree: Promise.resolve(safe(() => Spicetify.Platform.RootlistAPI.getContents({}), null)).catch(() => (library = null)) };
     const seek = (items: any[] = []): any => {
       for (const i of items) {
         if (i?.uri === uri) return i;
@@ -210,7 +213,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         if (inside) return inside;
       }
     };
-    const it = seek((await Promise.resolve(safe(() => Spicetify.Platform.RootlistAPI.getContents({}), null)).catch(() => null))?.items);
+    const it = seek((await library.tree)?.items);
     return !!(it && (it.isOwnedBySelf || it.isCollaborative || it.canAdd));
   };
   const web = (method: 'get' | 'post' | 'put', path: string, body?: unknown) => Spicetify.CosmosAsync[method](`https://api.spotify.com/v1${path}`, body);
@@ -413,15 +416,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         const G = Spicetify.GraphQL;
         if (!G?.Definitions?.getAlbum) return null;
         const locale = safe(() => Spicetify.Locale?.getLocale?.(), 'en');
-        let a: any = null;
-        let items: any[] = [];
-        for (let offset = 0; ; offset += 50) {
-          const res = await G.Request(G.Definitions.getAlbum, { uri, locale, offset, limit: 50 });
-          a = res?.data?.albumUnion;
-          const page = a?.tracksV2 ?? a?.tracks;
-          items = items.concat(page?.items ?? []);
-          if (!page?.items?.length || items.length >= (page.totalCount ?? 0)) break;
-        }
+        // (the first page says how many there are: the others all at once)
+        const read = async (offset: number) => (await G.Request(G.Definitions.getAlbum, { uri, locale, offset, limit: 50 }))?.data?.albumUnion;
+        const songsOf = (x: any) => x?.tracksV2 ?? x?.tracks;
+        const a: any = await read(0);
+        const rest: Promise<any>[] = [];
+        for (let offset = 50; offset < (songsOf(a)?.totalCount ?? 0); offset += 50) rest.push(read(offset));
+        const items: any[] = [a, ...(await Promise.all(rest))].flatMap((x) => songsOf(x)?.items ?? []);
         if (!a || !items.length) return null;
         // (a song that doesn't say its disc: from the album's discs, in order, by how many songs each holds)
         const discOf: number[] = [];
@@ -503,7 +504,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       }
       readHow = `${items.length} songs in ${Math.round(performance.now() - t)} ms`;
       keepOrder(uri, items.map((t: any) => t?.uri));
-      const meta = await about;
+      const songsAt = performance.now();
+      const [meta, editable] = await Promise.all([about, may]);
+      readHow += `, whose it is ${Math.round(performance.now() - songsAt)} ms after`;
       return {
         uri,
         name: meta?.name ?? '',
@@ -523,7 +526,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             ...addedOf(t),
             ...(t.uid ? { uid: t.uid } : {}),
           })),
-        editable: await may,
+        editable,
       };
     },
     // Player.playUri hands its options to PlayerAPI.play, whose skipTo starts the album at a song. Spotify wants the
@@ -865,6 +868,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       };
       const had = new Set((await all()).map((p) => p.uri));
       const made: any = await R.createPlaylist(name, { before: 'start' });
+      library = null;
       // (what it comes to isn't the same in every Spotify: found in the library, which may take a moment to have it)
       const uri = typeof made === 'string' ? made : made?.uri;
       if (/^spotify:playlist:/.test(uri ?? '')) return { uri, name };
