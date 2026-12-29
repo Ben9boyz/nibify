@@ -1,6 +1,7 @@
 // Where you left off in each album and playlist: the song and how far into it, so its drop-down can put the needle back
 // there ("Continue"). Taken down as it plays in its own order: shuffled, there's no place to go back to. Kept on this
 // computer only.
+import { every } from './beat';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 
@@ -109,10 +110,10 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
     write(NOW_KEY, [[uri, place]]);
   };
   look();
-  const timer = setInterval(timed('where you left off', look), LOOK_MS);
+  const timer = every(timed('where you left off', look), LOOK_MS);
   const off = spotify.onSongChange(look);
   return () => {
-    clearInterval(timer);
+    timer();
     off();
   };
 }

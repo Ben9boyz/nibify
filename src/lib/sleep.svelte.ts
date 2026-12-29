@@ -1,5 +1,6 @@
 // The sleep timer (the bottom bar's moon, the sidebar's): the music stops after a while, or when the song or the record ends. In its
 // last seconds it fades out, then pauses, and the volume goes back to where it was, so the next play is as loud as ever.
+import { every } from './beat';
 import type { NowPlaying, Repeat, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { CROSSFADE_MS, RESTART_AFTER_MS } from './lock';
 
@@ -14,7 +15,7 @@ type At = number | 'song' | 'record' | null;
 export const sleep = $state<{ at: At; now: number }>({ at: null, now: 0 });
 
 let spotify: SpotifyAdapter | null = null;
-let timer: ReturnType<typeof setInterval> | undefined;
+let timer: (() => void) | undefined;
 /** the record it stops at the end of: its songs, once Spotify has said (`first` starts it), and those heard since */
 let record: { uri: string; songs: Set<string>; first: string | null; heard: Set<string> } | null = null;
 /** the song to stop at the end of, as it nears it, and the one that comes after: with a crossfade Spotify is on the
@@ -30,7 +31,8 @@ const unfade = () => {
   loud = null;
 };
 function off(): void {
-  clearInterval(timer);
+  timer?.();
+  timer = undefined;
   timer = undefined;
   sleep.at = null;
   record = null;
@@ -124,7 +126,7 @@ export function sleepIn(when: number | 'song' | 'record'): void {
   sleep.now = Date.now();
   sleep.at = typeof when === 'number' ? sleep.now + when * 60_000 : when;
   if (when === 'record') look();
-  timer = setInterval(look, LOOK_MS);
+  timer = every(look, LOOK_MS);
 }
 
 /** what's left, short, for the button: "24", "song", "record" */

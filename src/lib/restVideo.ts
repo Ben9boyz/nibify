@@ -3,6 +3,7 @@
 // does as a song plays. So it rests while it's covered, and plays on once it can be seen: when Settings → Player shows
 // it, or in the 3D view, whose TV mirrors it. Never a music video, which carries the sound itself; and Spotify has the
 // last word: one it keeps starting again is let be.
+import { every } from './beat';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { VIEW_PATHS } from '../home';
 import { timed } from './lag';
@@ -72,13 +73,13 @@ export function startRestVideo(spotify: SpotifyAdapter, { everyMs = 500 } = {}):
   // (the full screen closing, the panel's video shown: said on the body, so it moves at once, not on the next look)
   const watch = new MutationObserver(look);
   watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  const timer = setInterval(timed('player: hidden video', look), everyMs);
+  const timer = every(timed('player: hidden video', look), everyMs);
   const off = spotify.onNavigate((to) => {
     path = to;
     look();
   });
   return () => {
-    clearInterval(timer);
+    timer();
     watch.disconnect();
     off();
     for (const v of [...resting.keys()]) wake(v);

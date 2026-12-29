@@ -1,4 +1,5 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
+import { every } from '../lib/beat';
 import { rememberPlaces } from '../lib/putBack';
 import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
@@ -589,9 +590,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }
       };
       put();
-      const again = setInterval(put, 2000);
+      const again = every(put, 2000);
       return () => {
-        clearInterval(again);
+        again();
         for (const [name, w] of on) if (w.api[name] === w.wrapped) w.api[name] = w.original;
         on.clear();
       };
@@ -616,9 +617,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }
       };
       put();
-      const again = setInterval(put, 2000);
+      const again = every(put, 2000);
       return () => {
-        clearInterval(again);
+        again();
         if (on && on.api.play === on.wrapped) on.api.play = on.original;
         on = null;
       };
@@ -811,9 +812,9 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         off = () => undo.forEach((u) => u());
       };
       put();
-      const again = setInterval(put, 5000);
+      const again = every(put, 5000);
       return () => {
-        clearInterval(again);
+        again();
         waiting.forEach((t) => clearTimeout(t));
         off();
       };

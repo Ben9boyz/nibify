@@ -2,6 +2,7 @@
 // The sidebar sits on top of Spotify's Now Playing panel rather than replacing it, so Spotify's own Canvas
 // <video> stays mounted underneath (the 3D TV corner mirrors its frames). The theme hides what's beneath.
 // React closes, re-renders and replaces that panel at will, so a light timer puts the sidebar back.
+import { every } from '../lib/beat';
 import type { Unsubscribe } from './adapter';
 import { timed } from '../lib/lag';
 
@@ -32,9 +33,9 @@ export function keepInRightPanel(host: HTMLElement, { open, everyMs = 500, retry
     open();
   };
   check();
-  const timer = setInterval(timed('right panel: sidebar in place', check), everyMs);
+  const timer = every(timed('right panel: sidebar in place', check), everyMs);
   return () => {
-    clearInterval(timer);
+    timer();
     host.remove();
   };
 }
@@ -101,7 +102,7 @@ export function panelReport(): Record<string, unknown> {
  *  for a moment first. The next press turns it off, and it's off again when Spotify's panel closes or once it shows
  *  its Now Playing again. Option-click on the button calls `report` instead (for the
  *  owner to paste back) and leaves Spotify alone. */
-export function letFriendsShow({ everyMs = 400, report }: { everyMs?: number; report?: () => void } = {}): Unsubscribe {
+export function letFriendsShow({ everyMs = 500, report }: { everyMs?: number; report?: () => void } = {}): Unsubscribe {
   let pressed = false;
   // what the panel held as the button was pressed: once it holds something else, Spotify has shown its Friend Activity
   let before: Element[] | null = null;
@@ -150,9 +151,9 @@ export function letFriendsShow({ everyMs = 400, report }: { everyMs?: number; re
   };
   document.addEventListener('click', click, true);
   check();
-  const timer = setInterval(timed('right panel: Friend Activity', check), everyMs);
+  const timer = every(timed('right panel: Friend Activity', check), everyMs);
   return () => {
-    clearInterval(timer);
+    timer();
     watch.disconnect();
     document.removeEventListener('click', click, true);
     document.body.classList.remove('nib-friends');

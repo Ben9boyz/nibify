@@ -14,6 +14,7 @@
   Still to come: the lock (#7).
 -->
 <script lang="ts">
+  import { every } from '../lib/beat';
   import { onDestroy } from 'svelte';
   import { clock, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
@@ -54,8 +55,8 @@
     if (d?.id !== away?.id || d?.name !== away?.name) away = d;
   };
   // svelte-ignore state_referenced_locally
-  const awayTimer = setInterval(lookAway, Math.max(tickMs, 1000));
-  onDestroy(() => clearInterval(awayTimer));
+  const awayTimer = every(lookAway, Math.max(tickMs, 1000));
+  onDestroy(awayTimer);
 
   const now = $derived(player.now);
   const track = $derived(now.track);

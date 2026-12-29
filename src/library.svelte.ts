@@ -5,6 +5,7 @@
 // header (read as Playlists, with its Create), search and sort and view picker kept, in the room's colours. With
 // nibify's own list in place of Spotify's (parts/LibraryView.svelte), in whichever view Spotify's picker is set to, its
 // folders opening in it, or flat with Folders off (#20). Off, it's as before.
+import { every } from './lib/beat';
 import { mount, unmount } from 'svelte';
 import { settings } from './lib/settings.svelte';
 import { libraryView, type LibraryView as View } from './lib/libraryTree';
@@ -34,8 +35,8 @@ function holdToPlaylists(everyMs: number): Unsubscribe {
     chip.click();
   };
   check();
-  const timer = setInterval(timed('library: placing', check), everyMs);
-  return () => clearInterval(timer);
+  const timer = every(timed('library: placing', check), everyMs);
+  return timer;
 }
 
 function startHead(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
@@ -96,9 +97,9 @@ function watchView(view: Shown, everyMs: number): Unsubscribe {
     if (as.sort !== view.sort) view.sort = as.sort;
   };
   read();
-  const timer = setInterval(timed('library: reading', read), everyMs);
+  const timer = every(timed('library: reading', read), everyMs);
   return () => {
-    clearInterval(timer);
+    timer();
     resized?.disconnect();
   };
 }

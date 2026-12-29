@@ -8,6 +8,7 @@
 //    the clock) or a colour of your own, as Tune the room says; the accent too. Between songs the last room holds for a
 //    moment, so it never flashes
 //  - Tune the room can also hold the room light or dark (nibify's own): the cover's colours, at that lightness
+import { every } from './beat';
 import { untrack } from 'svelte';
 import { coverColours, type Look } from './coverColours';
 import { lookFor } from './pictures';
@@ -91,7 +92,7 @@ const EVERY_MS = 5 * 60_000;
 /** how long the last record's room stays when Spotify reports no cover (it does, for a moment, between songs) */
 const HOLD_MS = 1500;
 /** how often the cover is read again */
-const TICK_MS = 700;
+const TICK_MS = 500;
 
 /** each of the room's colours, and the nibify.css token it goes to */
 const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
@@ -300,7 +301,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   const noted = new MutationObserver(notePaint);
   noted.observe(root, { attributes: true });
   notePaint();
-  const timer = setInterval(day, EVERY_MS);
+  const timer = every(day, EVERY_MS);
   document.addEventListener('visibilitychange', shown);
   window.addEventListener('focus', day);
 
@@ -311,7 +312,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
   const look = () => (cover = spotify.nowPlaying().track?.coverUrl ?? null);
   const offSong = spotify.onSongChange(look);
   // (hidden, the event is enough: looked at again as the window is shown)
-  const ticker = setInterval(() => document.hidden || look(), TICK_MS);
+  const ticker = every(() => document.hidden || look(), TICK_MS);
 
   const paint = timed('room colours', (g: Ground | null) => {
     if (!g) {
@@ -390,8 +391,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     offSong();
     noted.disconnect();
     clearTimeout(looking);
-    clearInterval(ticker);
-    clearInterval(timer);
+    ticker();
+    timer();
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);

@@ -1,4 +1,5 @@
 // The Nibify extension, loaded by Spicetify on every page.
+import { every } from './lib/beat';
 import { mount } from 'svelte';
 import fonts from './theme/fonts.css?inline';
 import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
@@ -90,7 +91,7 @@ whenReady(() => {
   };
   const cards = dressCards({ playing: playingUris });
   spotify.onSongChange(() => cards.refresh());
-  setInterval(() => cards.refresh(), 1000);
+  every(() => cards.refresh(), 1000);
   // a click on an album card opens its songs under its row (#9)
   part('2D drop-down', () => startDrops(spotify));
   part('dragged covers', () => startDrags(spotify));

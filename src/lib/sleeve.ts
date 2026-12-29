@@ -5,6 +5,7 @@
 // Opened from the 2D view, the 2D view stays underneath as you left it (Spotify swaps it out, so a still copy of it,
 // taken as you leave), a little dimmed; a click on it closes the sleeve, as nibify's own did. Only when an album opens
 // in Spotify's sleeve (settings pagesFloat); otherwise pages fill the main view.
+import { every } from './beat';
 import { typedIn } from './focus';
 import { mount, unmount } from 'svelte';
 import PageSleeve from '../parts/PageSleeve.svelte';
@@ -169,7 +170,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     });
   });
   drawn.observe(document.body, { childList: true, subtree: true });
-  const dressTimer = setInterval(() => {
+  const dressTimer = every(() => {
     // (nobody's looking: it's all looked at again within a moment of coming back)
     if (document.hidden) return;
     // (the open page's name, for the arrow on the page after it)
@@ -353,7 +354,7 @@ export function startSleeve(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Un
     drawn.disconnect();
     document.removeEventListener('scroll', onScroll, { capture: true });
     cancelAnimationFrame(frame);
-    clearInterval(dressTimer);
+    dressTimer();
     undress();
     window.removeEventListener('keydown', onEsc);
     keep?.();

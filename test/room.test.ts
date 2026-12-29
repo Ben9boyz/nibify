@@ -26,7 +26,7 @@ beforeEach(() => {
   setBackground('album');
   setAccent('album');
   setRoomScheme('auto');
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'] });
 });
 afterEach(() => {
   stop();

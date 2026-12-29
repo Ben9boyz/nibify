@@ -2,6 +2,7 @@
 // light tick so the elapsed time moves. Spotify gives a new song object each time it's read; the one in hand is kept
 // while the song is the same, and all of it while nothing moved (paused), so nothing is drawn again for no reason. The
 // tick rests while the window is hidden.
+import { every } from './beat';
 import type { NowPlaying, SpotifyAdapter, Track } from '../spotify/adapter';
 import { timed } from './lag';
 
@@ -34,7 +35,7 @@ export function createPlayer(spotify: SpotifyAdapter, tickMs = 500): Player {
   };
   const offSong = spotify.onSongChange(refresh);
   const offPause = spotify.onPlayPause(refresh);
-  const timer = setInterval(timed('player: reading', () => document.hidden || refresh()), tickMs);
+  const timer = every(timed('player: reading', () => document.hidden || refresh()), tickMs);
   return {
     get now() {
       return now;
@@ -43,7 +44,7 @@ export function createPlayer(spotify: SpotifyAdapter, tickMs = 500): Player {
     stop() {
       offSong();
       offPause();
-      clearInterval(timer);
+      timer();
     },
   };
 }

@@ -9,6 +9,7 @@
 //  - on a light page, Spotify's small dark grey surfaces (pills, chips) are marked `nib-chip` and turned to glass.
 
 /** a colour as Chromium reports it (`rgb(…)`, `rgba(…)`, `color(srgb …)`), 0–255 and alpha 0–1; null for others */
+import { every } from './beat';
 import { timed } from './lag';
 
 export function parseColour(s: string): { r: number; g: number; b: number; a: number } | null {
@@ -198,12 +199,12 @@ export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuie
     if (changes.some((c) => (c.target as Element).closest?.('.Root__main-view'))) soon();
   });
   watch.observe(document.body, { childList: true, subtree: true });
-  const timer = setInterval(pass, everyMs);
+  const timer = every(pass, everyMs);
   pass();
   return () => {
     watch.disconnect();
     document.removeEventListener('scroll', onScroll, { capture: true });
-    clearInterval(timer);
+    timer();
     if (later) clearTimeout(later);
     unmarkLegible();
   };

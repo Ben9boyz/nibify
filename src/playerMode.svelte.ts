@@ -6,6 +6,7 @@
 //    room's colours and nibify's order of its sections (nibify.css), the full-screen turntable at its top, and its
 //    Lyrics preview's words drawn as full screen draws them. Spotify's Canvas video stays mounted under the turntable
 //    (the 3D TV corner reads it); while one plays and the setting lets it, it shows instead (body.nib-np-video).
+import { every } from './lib/beat';
 import { mount, unmount, untrack } from 'svelte';
 import { overCanvas } from './lib/overCanvas';
 import { createPlayer } from './lib/player.svelte';
@@ -116,9 +117,9 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
       if (!document.hidden && !document.body.classList.contains('nib-full')) over.look(shows ? (markNowPlaying()?.querySelector('video') ?? null) : null);
     });
   video();
-  const timer = setInterval(timed('player: video', video), everyMs);
+  const timer = every(timed('player: video', video), everyMs);
   return () => {
-    clearInterval(timer);
+    timer();
     over.stop();
     stops.forEach((stop) => stop());
     player.stop();
