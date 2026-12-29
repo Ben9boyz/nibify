@@ -11,6 +11,30 @@ let menuRoot: { unmount(): void } | null = null;
 /** Spotify's own drag handler, kept once asked for (dragLibraryItem) */
 let dragHandler: ((e: DragEvent, uris?: string[], label?: string) => void) | null = null;
 
+/** What's asked of Spotify, and what for: checked for the Report, since an update can take any of it away. */
+const NEEDS: [string, string][] = [
+  ['addToQueue', 'adding to the queue'],
+  ['removeFromQueue', 'taking out of the queue, its Undo'],
+  ['Platform.PlayerAPI.reorderQueue', 'Play next, moving songs in the queue'],
+  ['Platform.PlayerAPI.play', 'playing records, the lock'],
+  ['Platform.PlayerAPI.skipToNext', 'the lock on skipping'],
+  ['Platform.PlaylistAPI.getContents', 'opening playlists'],
+  ['Platform.PlaylistAPI.add', 'songs into playlists'],
+  ['Platform.PlaylistAPI.remove', 'Undo of songs put in a playlist'],
+  ['Platform.RootlistAPI.getContents', 'the library'],
+  ['Platform.RootlistAPI.move', 'Tidy up, library folders and their Undo'],
+  ['Platform.RootlistAPI.createPlaylist', 'new playlists'],
+  ['Platform.LibraryAPI.getContents', 'the 2D view'],
+  ['Platform.LibraryAPI.getTracks', 'Liked Songs into the queue'],
+  ['Platform.LibraryAPI.contains', 'liked songs'],
+  ['Platform.LibraryAPI.add', 'liking songs'],
+  ['Platform.History.push', 'opening pages'],
+  ['GraphQL.Request', 'home, albums and discographies'],
+  ['ReactHook.DragHandler', "Spotify's own drags (nibify's work without)"],
+  ['ReactDOM.createPortal', 'the places shown while dragging'],
+  ['LocalStorage.get', 'remembering settings'],
+];
+
 const REPEATS: Repeat[] = ['off', 'context', 'track'];
 
 /** True once the parts of Spicetify the adapter needs have loaded. */
@@ -449,6 +473,17 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           return { mediaType: item?.mediaType ?? null, meta: Object.fromEntries(Object.keys(meta).filter((k) => /video|media/i.test(k)).map((k) => [k, String(meta[k]).slice(0, 80)])) };
         }, null),
       };
+    },
+    needsReport() {
+      const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
+      const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);
+      // (Undo and Play next go by the queue's own ids: they must be there, and each its own)
+      const q = safe(queue, { queued: [], nextFrom: [] });
+      const uids = q.queued.map((e) => e.uid).filter(Boolean);
+      const api = safe(() => Spicetify.Platform?.PlayerAPI, null);
+      const ways = new Set<string>();
+      for (let p = api; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) for (const k of Object.getOwnPropertyNames(p)) if (/queue/i.test(k)) ways.add(k);
+      return { missing, queue: `${q.queued.length} queued (${new Set(uids).size} with an id of their own), ${q.nextFrom.length} after; ways: ${[...ways].sort().join(', ') || 'none'}` };
     },
     panelReport() {
       // every method an object offers, its prototypes' too (Spotify's APIs are classes)

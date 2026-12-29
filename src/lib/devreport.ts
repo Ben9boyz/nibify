@@ -73,6 +73,16 @@ export function treeOf(root: Element, { depth }: { depth: number }): string[] {
 
 const BUDGET = 60000;
 
+/** what this Spotify hasn't got of what nibify asks of it, and how its queue reads */
+function needs(spotify: SpotifyAdapter): string[] {
+  try {
+    const { missing, queue } = spotify.needsReport();
+    return [`missing in this Spotify: ${missing.join(' | ') || 'nothing'}`, `queue: ${queue}`];
+  } catch (e) {
+    return [`missing in this Spotify: (failed: ${String(e).slice(0, 120)})`];
+  }
+}
+
 export function wholeReport(spotify: SpotifyAdapter): string {
   const parts: [string, string[]][] = [];
   const at = (title: string, sel: string, depth: number) => {
@@ -142,6 +152,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     // (and how nibify's pins took it: seen though Spotify kept the event, where the places showed, where it was let go)
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
+    ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,
     `refused: ${refused.map((r) => `${Math.round((Date.now() - r.at) / 1000)} s ago, ${r.what}: ${r.why}`).join(' | ') || 'nothing'}`,
     // (a mood's or style's ▶ in the 2D view: did Spotify take the songs given?)

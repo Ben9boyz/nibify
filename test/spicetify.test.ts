@@ -127,6 +127,22 @@ describe('the Spicetify adapter', () => {
     expect(q.nextFrom.map((e) => e.track.name)).toEqual(['B', 'C']);
   });
 
+  it('names for the Report what this Spotify is missing and what goes without it, and how the queue reads', () => {
+    stubSpicetify();
+    const S = (globalThis as Record<string, any>).Spicetify;
+    class PlayerAPI { reorderQueue() {} clearQueue() {} }
+    S.Platform.PlayerAPI = new PlayerAPI();
+    S.addToQueue = () => {};
+    S.Queue = { nextTracks: ['u1', 'u1', 'u2'].map((uid) => ({ contextTrack: { uri: 'spotify:track:a', uid, metadata: { title: 'A' } }, provider: 'queue' })) };
+    const { missing, queue } = createSpicetifyAdapter().needsReport();
+    expect(missing).toContain('Platform.PlaylistAPI.remove (Undo of songs put in a playlist)');
+    expect(missing.join()).not.toMatch(/reorderQueue|addToQueue/);
+    expect(queue).toBe('3 queued (2 with an id of their own), 0 after; ways: clearQueue, reorderQueue');
+    const spotify = createSpicetifyAdapter();
+    delete S.Platform;
+    expect(spotify.needsReport().missing.length).toBeGreaterThan(10);
+  });
+
   it('gives the songs liked last, newest first, without what no longer plays', async () => {
     stubSpicetify();
     const song = (n: string, day: number, more = {}) => ({ uri: `spotify:track:${n}`, addedAt: `2026-01-0${day}T00:00:00Z`, ...more });

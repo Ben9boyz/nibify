@@ -237,6 +237,8 @@ export interface SpotifyAdapter {
   playReport(): Record<string, unknown>;
   /** What Spotify says about its right panel (which one is open, the ways to open one), for the Friend Activity report. */
   panelReport(): Record<string, unknown>;
+  /** What nibify asks of Spotify that this Spotify hasn't got, and what goes without it; and how the queue reads. */
+  needsReport(): { missing: string[]; queue: string };
   /** Spotify's version, or '?'. */
   version(): string;
   /** Puts `text` on the clipboard; resolves once it's there, rejects if it can't. */

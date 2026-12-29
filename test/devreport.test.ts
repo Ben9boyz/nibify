@@ -35,6 +35,7 @@ describe('the whole-page report', () => {
     const text = wholeReport(createFakeSpotify());
     const items = text.split('\n').find((l) => l.startsWith('library items:'))!;
     expect(items).toContain('misc.scdn.co/liked-songs/liked-songs-300.jpg');
+    expect(text).toContain('missing in this Spotify: nothing\nqueue: 0 queued');
     expect(items).toContain('Play Liked Songs');
     // (a cover's own address stays out: its host only, as everywhere)
     expect(items).not.toContain('ab67secret');

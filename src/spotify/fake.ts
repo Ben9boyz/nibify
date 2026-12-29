@@ -253,6 +253,7 @@ export function createFakeSpotify(
     playReport() {
       return { fake: true, guards: guards.size };
     },
+    needsReport: () => ({ missing: [], queue: `${queued.length} queued` }),
     panelReport() {
       return { fake: true };
     },
