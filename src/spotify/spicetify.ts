@@ -621,32 +621,38 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     },
     dragLibraryItem(e, uri, name) {
       // Spotify's own drag (Spicetify.ReactHook.DragHandler), which its queue, pages and folders take; it is a React
-      // hook, so it is asked for once, inside a component, and kept
-      if (!dragHandler) {
-        const { React, ReactDOM, ReactHook } = Spicetify;
-        if (!React || !ReactDOM || !ReactHook?.DragHandler) return;
-        const host = document.createElement('div');
-        host.hidden = true;
-        document.body.appendChild(host);
-        const Keep = () => {
-          dragHandler = ReactHook.DragHandler();
-          return null;
-        };
-        if (ReactDOM.flushSync && ReactDOM.createRoot) {
-          const root = ReactDOM.createRoot(host);
-          ReactDOM.flushSync(() => root.render(React.createElement(Keep)));
-        } else ReactDOM.render(React.createElement(Keep), host);
-      }
+      // hook, so it is asked for once, inside a component, and kept. Not every Spotify and Spicetify have it: whatever
+      // goes wrong with it, the drag is filled below (given up on here, a cover was dragged with nothing in it)
       try {
+        const { React, ReactDOM, ReactHook } = Spicetify;
+        if (!dragHandler && React && ReactDOM && typeof ReactHook?.DragHandler === 'function') {
+          const host = document.createElement('div');
+          host.hidden = true;
+          document.body.appendChild(host);
+          const Keep = () => {
+            try {
+              dragHandler = ReactHook.DragHandler();
+            } catch {
+              // (it isn't what it was: without it)
+            }
+            return null;
+          };
+          if (ReactDOM.flushSync && ReactDOM.createRoot) {
+            const root = ReactDOM.createRoot(host);
+            ReactDOM.flushSync(() => root.render(React.createElement(Keep)));
+          } else ReactDOM.render(React.createElement(Keep), host);
+        }
         dragHandler?.(e, [uri], name);
       } catch {
         // (filled below)
       }
-      // (what it left out: the song as the 2D view's playlists read it, and a link, as Spotify's own links drag)
+      // (what it left out: the song as the 2D view's playlists read it, and its link as Spotify's own drags have it)
       const dt = e.dataTransfer;
       if (!dt) return;
+      const link = `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`;
       if (/^spotify:(track|episode):/.test(uri) && !dt.getData('text/x-spotify-tracks')) dt.setData('text/x-spotify-tracks', uri);
-      if (!dt.getData('text/uri-list')) dt.setData('text/uri-list', `https://open.spotify.com/${uri.split(':').slice(-2).join('/')}`);
+      if (!dt.getData('text/uri-list')) dt.setData('text/uri-list', link);
+      if (!dt.getData('text/plain')) dt.setData('text/plain', link);
     },
     onPlaylistChange(cb) {
       // Told apart from what was only read: Spotify's own word where it gives one (PlaylistAPI's events), and every call

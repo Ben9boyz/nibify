@@ -1088,13 +1088,14 @@ function useDrop(accept, takesAlbums) {
   // nibify: an album's songs go in too (addToPlaylist reads them); another cover or a folder doesn't, and says so by not lighting up
   const ok = (e) => (nibLifted ? takesAlbums && nibLifted.startsWith("spotify:album:") : DRAG_TYPES.some((t) => e.dataTransfer.types.includes(t)));
   return [over, {
-    onDragOver: (e) => { if (!ok(e)) return; e.preventDefault(); if (!over) setOver(true); },
+    onDragOver: (e) => { nibDrag.cover = ok(e) ? "took it" : `didn't take ${[...e.dataTransfer.types].join()}`; if (!ok(e)) return; e.preventDefault(); if (!over) setOver(true); },
     onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); },
     onDrop: (e) => {
       if (!ok(e)) return;
       e.preventDefault();
       setOver(false);
       const uris = nibLifted ? [nibLifted] : draggedUris(e.dataTransfer);
+      nibDrag.songs = uris.length;
       if (uris.length) accept(uris);
     },
   }];

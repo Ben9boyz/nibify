@@ -401,4 +401,20 @@ describe('playlists and discographies', () => {
     expect(d.releases.length).toBe(51);
     expect(d.releases[0]).toEqual({ uri: 'spotify:album:a0', name: 'R0', coverUrl: 'big', kind: 'album', date: '2021-05-07', songs: 3 });
   });
+
+  it("a cover's drag is never empty: with Spicetify's drag helper missing or broken, it's filled all the same", () => {
+    for (const helper of [undefined, { DragHandler: () => { throw new Error('changed'); } }]) {
+      stubSpicetify();
+      Object.assign((globalThis as any).Spicetify, { ReactHook: helper, React: { createElement: (f: () => null) => f }, ReactDOM: { render: (f: () => null) => f() } });
+      for (const [uri, link, song] of [
+        ['spotify:playlist:p1', 'https://open.spotify.com/playlist/p1', ''],
+        ['spotify:track:t1', 'https://open.spotify.com/track/t1', 'spotify:track:t1'],
+      ] as const) {
+        const held: Record<string, string> = {};
+        const e = { dataTransfer: { getData: (t: string) => held[t] ?? '', setData: (t: string, v: string) => void (held[t] = v) } } as unknown as DragEvent;
+        createSpicetifyAdapter().dragLibraryItem(e, uri, 'It');
+        expect([held['text/uri-list'], held['text/plain'], held['text/x-spotify-tracks'] ?? '']).toEqual([link, link, song]);
+      }
+    }
+  });
 });
