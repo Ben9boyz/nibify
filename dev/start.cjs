@@ -16,9 +16,11 @@ const PAGE = `<!doctype html><style>${css}</style><body><div class="Root__top-co
   <div class="Root__now-playing-bar" style="grid-column:1/-1"><footer class="main-nowPlayingBar-container"><div class="main-nowPlayingBar-left"></div><div class="main-nowPlayingBar-center"></div><div class="main-nowPlayingBar-extraControls"><button data-testid="lyrics-button"></button></div></footer></div></div>`;
 
 /** in the page: as much of Spicetify as starting asks for, anything else answers to nothing */
-function standIn(player) {
+function standIn([player, first]) {
   localStorage.clear();
   localStorage.setItem('nibify:settings', JSON.stringify({ player }));
+  // (the setup, on the first start only, paints a picture of every theme)
+  if (!first) localStorage.setItem('nibify:setup', '1');
   const any = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : any()), apply: () => undefined });
   const item = { uri: 'spotify:track:1', name: 'Song', artists: [{ name: 'Band', uri: 'spotify:artist:b' }], album: { name: 'Record', uri: 'spotify:album:r' }, duration: { milliseconds: 200000 }, metadata: {} };
   window.Spicetify = {
@@ -31,14 +33,14 @@ function standIn(player) {
 (async () => {
   const browser = await chromium.launch();
   let bad = false;
-  for (const player of ['nibify', 'original', 'modified']) {
+  for (const player of ['nibify', 'original', 'modified', 'nibify, first start']) {
     const page = await browser.newPage({ viewport: { width: 1873, height: 1089 } });
     const said = [];
     page.on('pageerror', (e) => said.push(e.message.slice(0, 300)));
     page.on('console', (m) => m.type() === 'error' && said.push(m.text().slice(0, 300)));
     await page.route('https://xpui.app.spotify.com/**', (r) => r.fulfill({ body: PAGE, contentType: 'text/html' }));
     await page.goto('https://xpui.app.spotify.com/');
-    await page.evaluate(standIn, player);
+    await page.evaluate(standIn, [player.split(',')[0], player.includes('first')]);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Performance.enable');
     const cost = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000;

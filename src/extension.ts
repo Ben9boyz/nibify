@@ -1,5 +1,6 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { every } from './lib/beat';
+import { startLettering } from './lib/lettering';
 import fonts from './theme/fonts.css?inline';
 import { homeChanged, ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
@@ -75,10 +76,7 @@ whenReady(() => {
 
   // The sidebar, in Spotify's right panel, the same in 2D and 3D. The theme hides the bottom bar and the library.
   // nibify's type (Fraunces, Manrope), bundled in as data URLs.
-  const type = document.createElement('style');
-  type.id = 'nibify-fonts';
-  type.textContent = fonts;
-  document.head.appendChild(type);
+  startLettering(fonts);
 
   document.body.classList.add('nibify');
   // the room takes the playing cover's colour, or the clock's (#6)

@@ -43,16 +43,24 @@
   $effect(() => {
     const how = settings.scheme;
     let i = 0;
+    let gone = false;
     let t: ReturnType<typeof setTimeout>;
     const next = () => {
       const of = PAINTED_NAMES[i++];
       if (!of) return;
       const { scheme } = sideOf(of, how)!;
-      void sceneOf(of, scheme, 640, 320).then((url) => url && (scenes[`${of} ${scheme}`] = url));
-      t = setTimeout(next, 30);
+      // (a rest after each, before the next is begun: together they held up the page they're on)
+      void sceneOf(of, scheme, 480, 240).then((url) => {
+        if (gone) return;
+        if (url) scenes[`${of} ${scheme}`] = url;
+        t = setTimeout(next, 60);
+      });
     };
     t = setTimeout(next, 350);
-    return () => clearTimeout(t);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
   });
 
   let cards = $state<HTMLElement>();
