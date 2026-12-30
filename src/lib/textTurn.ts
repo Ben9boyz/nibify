@@ -30,7 +30,8 @@ function inSight(): Element[] {
       const el = n as Element;
       const tag = el.tagName.toLowerCase();
       if (tag === 'svg') return NodeFilter.FILTER_ACCEPT;
-      if (tag === 'script' || tag === 'style') return NodeFilter.FILTER_REJECT;
+      // (nor what sleeps behind full screen: asked where it is, all of it would be laid out for that)
+      if (tag === 'script' || tag === 'style' || el.classList.contains('nib-asleep')) return NodeFilter.FILTER_REJECT;
       // (a whole shelf further down, a view that's put away: nothing in it is looked at, nor asked where it is)
       const r = el.getBoundingClientRect();
       if (r.width && r.height ? r.bottom <= 0 || r.top >= h || r.right <= 0 || r.left >= w : el.checkVisibility?.() === false && getComputedStyle(el).display !== 'contents') return NodeFilter.FILTER_REJECT;
@@ -47,12 +48,22 @@ function inSight(): Element[] {
   return [...found];
 }
 
+/** the colours the room writes in, as they're set on the window */
+const INKS = ['--nib-ink', '--nib-muted', '--nib-brass', '--nib-cream', '--nib-on-cream', '--nib-on-brass'];
+const inks = () => {
+  const { style, dataset } = document.documentElement;
+  return [...INKS.map((k) => style.getPropertyValue(k)), dataset.ground, dataset.nibLook, dataset.nibScene].join();
+};
+
 /** Makes `change` (the room's new colours), and has the text in sight go there over `ms`. */
 export function turnText(change: () => void, ms: number, easing: string): void {
   const began = performance.now();
   const was = inSight().map((el) => [el, getComputedStyle(el).color] as const);
   const looked = performance.now() - began;
+  const wrote = inks();
   change();
+  // (only what's behind changed, its blur or whether it moves: not all read a second time to find that out)
+  if (inks() === wrote) return void (last = `the same colours, ${was.length} parts in sight, ${Math.round(looked)} ms`);
   // (a frame on, still before anything is drawn: what else answers to the new room, legible.ts, has by then)
   requestAnimationFrame(() => {
     // (all read, then all begun: one begun between two reads would have the next style the page again)

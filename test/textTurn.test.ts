@@ -32,6 +32,7 @@ describe('text turning with the room', () => {
     turnText(() => {
       for (const id of ['a', 'far']) document.getElementById(id)!.style.color = 'rgb(20, 10, 10)';
       document.getElementById('same')!.style.color = 'rgb(205, 82, 44)';
+      document.documentElement.style.setProperty('--nib-ink', '#140a0a');
     }, 480, 'linear');
     // (the change itself is made at once)
     expect(document.getElementById('a')!.style.color).toBe('rgb(20, 10, 10)');
@@ -45,5 +46,16 @@ describe('text turning with the room', () => {
     const asked = vi.mocked(Element.prototype.getBoundingClientRect).mock.contexts as Element[];
     expect(asked.some((el) => el.id === 'a')).toBe(true);
     expect(asked.some((el) => el.className === 'deep')).toBe(false);
+  });
+
+  it('reads nothing again when the room writes in the same colours, and nothing at all of what sleeps', async () => {
+    document.body.innerHTML = '<div class="nib-asleep"><p class="deep">behind full screen</p></div><p id="a">song</p>';
+    const read = vi.spyOn(window, 'getComputedStyle');
+    turnText(() => {}, 480, 'linear');
+    const once = read.mock.calls.length;
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(read.mock.calls.length).toBe(once);
+    expect(began).toEqual([]);
+    expect((vi.mocked(Element.prototype.getBoundingClientRect).mock.contexts as Element[]).some((el) => el.className === 'deep')).toBe(false);
   });
 });
