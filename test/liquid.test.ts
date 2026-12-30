@@ -1,5 +1,5 @@
 // Liquid Glass: the panes under the window's parts (src/lib/liquid.ts).
-import { bends, glassLooks, inside, layGlass } from '../src/lib/liquid';
+import { bends, glassDrawn, glassLooks, glassSpots, inside, layGlass } from '../src/lib/liquid';
 
 it('bends at the rim only, inward from whichever side is near', () => {
   expect(inside(0, 50, 200, 100, 18)).toEqual({ deep: 0, nx: 1, ny: 0 });
@@ -37,4 +37,20 @@ it('has the room’s picture of its own, and looks through only while the room f
   second();
   expect(through()).toBe(false);
   off();
+});
+
+it('leaves the bending to the moving art where the graphics card draws it, and says where the panes are', () => {
+  document.body.className = 'nibify nib-bar';
+  document.body.innerHTML = '<div class="Root__top-container"><div class="Root__main-view"></div><div class="Root__right-sidebar"></div></div>';
+  // (the panel is closed: no pane to see, none to draw)
+  document.querySelector('.Root__main-view')!.getBoundingClientRect = () => new DOMRect(8, 60, 900, 500);
+  glassDrawn(true);
+  const off = layGlass();
+  expect(glassSpots()).toEqual([8, 60, 900, 500]);
+  const drawn = () => document.querySelectorAll('.nib-pane[data-drawn]').length;
+  expect(drawn()).toBe(2);
+  glassDrawn(false);
+  expect(drawn()).toBe(0);
+  off();
+  expect(glassSpots()).toEqual([]);
 });

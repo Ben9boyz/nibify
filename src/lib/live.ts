@@ -7,6 +7,7 @@
 
 import type { Aura } from './aura';
 import { sceneCode } from './scenes';
+import { BEND, RIM, ROUND } from './rim';
 import { cardOf, shaderOf, type Shader } from './shade';
 import type { Painted } from './themes';
 
@@ -19,6 +20,10 @@ uniform float flow;
 uniform float strong;
 uniform vec3 room;
 uniform float veil;
+// Liquid Glass: 0 none, 1 in a dark room, 2 in a light one; and its panes (left, top, wide, high) in the window's own px
+uniform float glass;
+uniform vec2 win;
+uniform vec4 pane[4];
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -42,8 +47,11 @@ vec2 current(vec2 p) {
 }
 // where what is here now was \`ago\` seconds back, up the current
 vec2 back(vec2 p, float ago) {
-  float h = ago / 8.0;
+  // (only stirred, it doesn't go far: a couple of steps have it)
+  float steps = flow < 0.1 ? 2.0 : flow < 0.6 ? 5.0 : 8.0;
+  float h = ago / steps;
   for (int i = 0; i < 8; i++) {
+    if (float(i) >= steps) break;
     vec2 half1 = p - current(p) * h * 0.5;
     p -= current(half1) * h;
   }
@@ -64,14 +72,40 @@ vec3 carried(vec2 p, float reach, float round1, float size) {
   return mix(one, two, smoothstep(0.15, 0.85, abs(2.0 * a - 1.0)));
 }
 
+// a pane's thick rim, as lib/liquid.ts has it: how far inward the picture is looked at (px), and how much of this point is glass
+vec3 rim(vec2 at) {
+  vec3 bent = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec4 b = pane[i];
+    if (b.z <= 0.0) continue;
+    vec2 d = at - b.xy - 0.5 * b.zw;
+    vec2 q = abs(d) - 0.5 * b.zw + ${ROUND}.0;
+    vec2 far = max(q, 0.0);
+    float deep = ${ROUND}.0 - (min(q.x, q.y) > 0.0 ? length(far) : max(q.x, q.y));
+    if (deep < 0.0) continue;
+    vec2 to = min(q.x, q.y) > 0.0 ? normalize(far) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    float k = pow(1.0 - min(1.0, deep / ${RIM}.0), 2.4);
+    bent = vec3(-sign(d) * to * k * ${BEND}.0, min(1.0, deep));
+  }
+  return bent;
+}
+
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * size) / max(size.x, size.y);
+  vec3 lens = glass > 0.5 ? rim(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size * win) : vec3(0.0);
+  p += vec2(lens.x, -lens.y) / max(win.x, win.y);
   // (the cover itself keeps its place and is only stirred; the stream is carried far)
   vec3 c = carried(p, mix(0.4, 7.0, flow) * strong, mix(9.0, 14.0, flow), flow);
   // (two of it over each other are duller than either)
   c = clamp(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.3 * flow), 0.0, 1.0);
 
   c = mix(c, room, veil);
+  if (glass > 0.5) {
+    // (the art behind it all, toned as nibify.css --nib-tone has it; and through a pane as --nib-pane-tone does)
+    c = glass < 1.5 ? mix(c, room * 0.5, 0.46) : mix(c, room, 0.42);
+    vec3 seen = glass < 1.5 ? c * 0.88 : c;
+    c = mix(c, clamp(mix(vec3(dot(seen, vec3(0.213, 0.715, 0.072))), seen, glass < 1.5 ? 1.35 : 1.4), 0.0, 1.0), lens.z);
+  }
   // (a grain too fine to see, or so soft a picture shows its steps)
   c += (hash(gl_FragCoord.xy + fract(t)) - 0.5) / 160.0;
   gl_FragColor = vec4(c, 1.0);
@@ -91,6 +125,8 @@ export interface Scene {
   veil: number;
   /** 1: all stream; 0: the cover, under water */
   flow: number;
+  /** Liquid Glass, in a dark room or a light one: toned, and bent at the panes (`Moment.panes`), here */
+  glass?: 'dark' | 'light' | false;
 }
 export interface Moment {
   /** seconds, at the song's pace */
@@ -101,6 +137,8 @@ export interface Moment {
   lean?: readonly [number, number];
   /** how much it moves, 0 to 100 (50 where it isn't said) */
   strength?: number;
+  /** the panes of glass over it: left, top, wide and high of each, in the window's px (lib/liquid.ts) */
+  panes?: readonly number[];
 }
 export interface Painter {
   readonly canvas: HTMLCanvasElement;
@@ -119,7 +157,7 @@ const LIGHT_S = 0.9;
 /** how far the pointer has the nearest stars lean, of the window's height: some 4 pixels */
 const LEAN = 0.003;
 /** how large it is drawn, at most: a stream has nothing finer to show, water has; stars are drawn pixel for pixel */
-const WIDE = ({ flow, theme }: Scene) => (theme === 'starlight' ? 3840 : theme ? 1600 : flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
+const WIDE = ({ flow, theme, glass }: Scene) => (theme === 'starlight' ? 3840 : theme ? 1600 : glass ? 1280 : flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
 
 /** Draws into `floor`. Null where the graphics card can't (the pieces of lib/dance.ts move instead). */
 export function painter(floor: HTMLElement, lost: () => void): Painter | null {
@@ -198,6 +236,11 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
       gl.uniform2f(place('size'), canvas.width, canvas.height);
       gl.uniform1f(place('t'), at.t);
       gl.uniform1f(place('flow'), now.flow);
+      gl.uniform1f(place('glass'), now.glass ? (now.glass === 'dark' ? 1 : 2) : 0);
+      if (now.glass) {
+        gl.uniform2f(place('win'), box.w, box.h);
+        gl.uniform4fv(place('pane'), Array.from({ length: 16 }, (_, i) => at.panes?.[i] ?? 0));
+      }
       // (carried less far, too, or farther)
       gl.uniform1f(place('strong'), 0.5 + (at.strength ?? 50) / 100);
       if (now.theme) {

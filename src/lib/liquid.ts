@@ -9,17 +9,15 @@
 import type { Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 import { every } from './beat';
+import { BEND, RIM, ROUND } from './rim';
 
-/** what lies on glass, and how round its corners are */
-export const PANES: readonly [name: string, selector: string, round: number][] = [
-  ['library', 'body.nib-library .Root__nav-bar', 18],
-  ['page', '.Root__main-view', 18],
-  ['side', '.Root__right-sidebar', 18],
-  ['bar', "body.nib-bar .main-nowPlayingBar-container, body.nib-bar aside[data-testid='now-playing-bar']", 18],
+/** what lies on glass */
+export const PANES: readonly [name: string, selector: string][] = [
+  ['library', 'body.nib-library .Root__nav-bar'],
+  ['page', '.Root__main-view'],
+  ['side', '.Root__right-sidebar'],
+  ['bar', "body.nib-bar .main-nowPlayingBar-container, body.nib-bar aside[data-testid='now-playing-bar']"],
 ];
-/** how wide the bent rim is, and how far in it looks at the very edge (px) */
-const RIM = 30;
-const BEND = 46;
 /** the maps are drawn this much smaller: they're smooth */
 const FINER = 2;
 const SVG = 'http://www.w3.org/2000/svg';
@@ -81,11 +79,24 @@ const el = (name: string, attrs: Record<string, string>): SVGElement => {
 
 /** rooms on their way over to another now */
 let fading = 0;
-const see = (sheet: HTMLElement) => sheet.toggleAttribute('data-through', fading > 0);
+/** the moving art behind is drawn as seen through the panes already (lib/live.ts) */
+let bentBehind = false;
+const see = (sheet: HTMLElement) => {
+  sheet.toggleAttribute('data-through', fading > 0);
+  sheet.toggleAttribute('data-drawn', bentBehind);
+};
+const all = () => document.querySelectorAll<HTMLElement>('.nib-pane').forEach(see);
+export function glassDrawn(on: boolean): void {
+  if (on === bentBehind) return;
+  bentBehind = on;
+  all();
+}
+/** where the panes are: left, top, wide and high of each, in the window's px */
+let spots: number[] = [];
+export const glassSpots = (): readonly number[] => spots;
 /** The room behind starts to fade over to another; what it returns says it has. */
 export function glassLooks(): () => void {
   let on = true;
-  const all = () => document.querySelectorAll<HTMLElement>('.nib-pane').forEach(see);
   fading++;
   all();
   return () => {
@@ -105,7 +116,6 @@ interface Pane {
   image: SVGElement;
   /** the size its map was drawn for */
   size: string;
-  round: number;
 }
 
 /** Lays the panes while the look is on; what it returns takes them away. */
@@ -120,7 +130,7 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
       const [w, h] = [p.sheet.offsetWidth, p.sheet.offsetHeight];
       const size = `${w}×${h}`;
       if (!w || !h || size === p.size) continue;
-      const map = mapOf(w, h, p.round);
+      const map = mapOf(w, h, ROUND);
       if (!map) continue;
       p.size = size;
       p.image.setAttribute('href', map);
@@ -134,10 +144,13 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
     if (!holds) return;
     const zoom = (holds as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
     const from = holds.getBoundingClientRect();
+    spots = [];
     for (const p of panes.values()) {
       const r = p.of.getBoundingClientRect();
       const s = p.sheet.style;
-      s.display = r.width > 40 && r.height > 20 ? '' : 'none';
+      const shown = r.width > 40 && r.height > 20;
+      s.display = shown ? '' : 'none';
+      if (shown) spots.push(r.left / zoom, r.top / zoom, r.width / zoom, r.height / zoom);
       s.left = `${(r.left - from.left) / zoom}px`;
       s.top = `${(r.top - from.top) / zoom}px`;
       s.width = `${r.width / zoom}px`;
@@ -162,7 +175,7 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
   };
   const look = () => {
     const holds = root.querySelector('.Root__top-container');
-    for (const [name, selector, round] of PANES) {
+    for (const [name, selector] of PANES) {
       const of = root.querySelector(selector);
       const had = panes.get(name);
       if (had && (had.of !== of || had.sheet.parentElement !== holds)) drop(had);
@@ -175,13 +188,13 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
       sheet.className = 'nib-pane';
       sheet.setAttribute('aria-hidden', 'true');
       sheet.style.setProperty('--lens', `url(#${id})`);
-      sheet.style.borderRadius = `${round}px`;
+      sheet.style.borderRadius = `${ROUND}px`;
       const still = sheet.appendChild(document.createElement('div'));
       still.className = 'nib-still';
       const room = still.appendChild(document.createElement('i'));
       see(sheet);
       holds.appendChild(sheet);
-      panes.set(name, { name, of, sheet, room, image, size: '', round });
+      panes.set(name, { name, of, sheet, room, image, size: '' });
       sizes?.observe(of);
     }
     place();
@@ -196,6 +209,7 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
     window.removeEventListener('resize', place);
     sizes?.disconnect();
     for (const p of [...panes.values()]) drop(p);
+    spots = [];
     svg.remove();
   };
 }

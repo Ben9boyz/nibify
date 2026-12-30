@@ -5,6 +5,7 @@
 // painted with (nibify.css --nib-cover, veiled as the room is) drift and turn round each other instead. Still where the
 // computer asks for less motion.
 import { timed } from './lag';
+import { glassDrawn, glassSpots } from './liquid';
 import { painter, type Moment, type Painter, type Scene } from './live';
 import { SCENE_T } from './scenes';
 import { settings } from './settings.svelte';
@@ -78,7 +79,8 @@ const LEAN_S = 1.6;
 let pointer: [number, number] = [0, 0];
 let lean: [number, number] = [0, 0];
 const point = (e: PointerEvent) => (pointer = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2]);
-const moment = (): Moment => ({ t: time, going: way > 0, lean, strength });
+// (the panes are the window's: full screen has none)
+const moment = (): Moment => ({ t: time, going: way > 0, lean, strength, panes: scene?.glass && floors.length === 1 ? glassSpots() : [] });
 /** how long the last pictures took, all together: a card that can't keep up is asked for fewer pixels */
 const TIMED = 45;
 const SLOW_MS = 52;
@@ -122,6 +124,7 @@ function live(floor: Floor): void {
     floor.paint?.stop();
     floor.paint = null;
     delete floor.el.dataset.live;
+    if (floor === floors[0]) glassDrawn(false);
     return;
   }
   const paint = (floor.paint ??= painter(floor.el, () => {
@@ -135,6 +138,7 @@ function live(floor: Floor): void {
     if (floor.paint !== paint || !paint.ready()) return;
     paint.draw(moment());
     floor.el.dataset.live = '';
+    if (floor === floors[0]) glassDrawn(!!scene?.glass);
     each();
   });
 }
@@ -170,6 +174,7 @@ export function dance(floor: HTMLElement): () => void {
   return () => {
     const i = floors.indexOf(mine);
     if (i >= 0) floors.splice(i, 1);
+    if (!floors.length) glassDrawn(false);
     for (const m of mine.moves) m.cancel();
     mine.paint?.stop();
     mine.paint = null;

@@ -272,8 +272,8 @@ body.nibify .Root__top-container > .nib-dance {
   width: 100%;
   height: 100%;
 }
-/* (the moving art covers the still one, tone and all: its own) */
-:root[data-nib-look='glass'] .nib-dance::after {
+/* (the moving art covers the still one, tone and all: its own; the graphics card has it in the picture already) */
+:root[data-nib-look='glass'] .nib-dance:not([data-live])::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -325,16 +325,19 @@ body.nibify .Root__top-container > .nib-dance {
   position: absolute;
   background: var(--nib-paint);
 }
-/* the room moving, or fading over to another's: what's really behind */
-:root[data-nib-dance] .nib-pane,
+/* the room moving, or fading over to another's: what's really behind (`data-drawn`: bent there already, src/lib/live.ts) */
+:root[data-nib-dance='on'] .nib-pane:not([data-drawn]),
 .nib-pane[data-through] {
   backdrop-filter: blur(3px) var(--nib-pane-tone, saturate(1.4));
 }
-:root[data-nib-dance] .nib-pane[data-bent],
+:root[data-nib-dance='on'] .nib-pane[data-bent]:not([data-drawn]),
 .nib-pane[data-bent][data-through] {
   backdrop-filter: blur(3px) var(--lens) var(--nib-pane-tone, saturate(1.4));
 }
-:root[data-nib-dance] .nib-still,
+:root[data-nib-dance='on'] .nib-pane[data-drawn] {
+  backdrop-filter: none;
+}
+:root[data-nib-dance='on'] .nib-still,
 .nib-pane[data-through] > .nib-still {
   display: none;
 }

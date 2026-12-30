@@ -584,7 +584,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       } else root.style.removeProperty('--nib-veil');
       // (the same, moving: as much of the room's colour over it as its text needs)
       if (theme) return danceOf(scene && moving && over && scenes[version!] ? { theme: scene, light: !dark, aura, picture: '', room: (g ?? PLAIN).ground, veil: over.veil, flow: 0 } : null);
-      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: glass ? GLASS_VEIL.room : over.veil, flow: FLOW[blurNow()] } : null);
+      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: glass ? GLASS_VEIL.room : over.veil, flow: FLOW[blurNow()], glass: glass && (dark ? 'dark' : 'light') } : null);
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
