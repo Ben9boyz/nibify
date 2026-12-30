@@ -87,6 +87,31 @@
     }
     return { destroy: () => node.remove() };
   }
+  /** The video, once pressed, has the keyboard to itself: Esc closed nothing, and no key of nibify's or Spotify's was heard.
+   *  It gives it back once the pointer is off it, or a little later (its own menus close as it does). */
+  const KEEPS_MS = 3000;
+  $effect(() => {
+    const at = frame;
+    if (!at) return;
+    let later: ReturnType<typeof setTimeout> | undefined;
+    const back = () => {
+      clearTimeout(later);
+      if (document.activeElement === at) at.blur();
+    };
+    // (the window is told it's left as the video takes the keyboard)
+    const left = () => {
+      clearTimeout(later);
+      later = setTimeout(back, KEEPS_MS);
+    };
+    const over = (e: Event) => void (e.target !== at && back());
+    window.addEventListener('blur', left);
+    window.addEventListener('pointerover', over);
+    return () => {
+      clearTimeout(later);
+      window.removeEventListener('blur', left);
+      window.removeEventListener('pointerover', over);
+    };
+  });
   const onkeydown = (e: KeyboardEvent) => {
     // (before the album it may lie over; after Settings or full screen over it)
     if (!open || e.key !== 'Escape' || e.defaultPrevented || document.querySelector('#nibify-settings-panel, #nibify-full')) return;

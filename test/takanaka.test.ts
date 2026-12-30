@@ -72,6 +72,28 @@ describe('TAKANAKA', () => {
     main.remove();
   });
 
+  it('takes the keyboard back from the video once the pointer is off it, or a little later: Esc closes it again', async () => {
+    render(Takanaka, { spotify: createFakeSpotify(), fetcher: net() });
+    await open();
+    await waitFor(() => src());
+    const video = screen.getByTitle('Takanaka');
+    video.tabIndex = 0;
+    video.focus();
+    // (jsdom's iframe doesn't let go of it when told)
+    const back = vi.spyOn(video, 'blur');
+    await fireEvent.pointerOver(video);
+    expect(back).not.toHaveBeenCalled();
+    await fireEvent.pointerOver(document.body);
+    expect(back).toHaveBeenCalledTimes(1);
+    vi.useFakeTimers();
+    window.dispatchEvent(new Event('blur'));
+    vi.advanceTimersByTime(1000);
+    expect(back).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2100);
+    vi.useRealTimers();
+    expect(back).toHaveBeenCalledTimes(2);
+  });
+
   it('is as loud as Spotify says, and follows its volume and mute: YouTube is told', async () => {
     const spotify = createFakeSpotify();
     spotify.setVolume(0.3);
