@@ -330,6 +330,8 @@ const EN = {
   "Rangé par dossier": "Sorted by folder",
   "Hors dossier": "Not in a folder",
   "Dans aucun dossier": "Playlists that are in no folder",
+  "Aucun n'a encore sa place dans un dossier : un album va avec le dossier où ses artistes sont le plus.": "None of these has a folder yet: an album goes with the folder its artists are in most.",
+  "Tous vont avec {name}.": "All of these go with {name}.",
   "Un album va avec le dossier où ses artistes sont le plus": "An album goes with the folder its artists are in most",
   "À la racine de {name}": "Straight in {name}",
   "1 sous-dossier": "1 folder inside",
@@ -1977,8 +1979,10 @@ function StyleShelf({ items, what, styles, names, progress, value, onChange }) {
   if (progress) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Analyse des styles de ta bibliothèque… {done}/{total} playlists (une seule fois)", progress));
   if (!names.length) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style."));
   const options = [...names, MIXED].map((st) => [st, items.filter((c) => (styles[c.uri] ?? MIXED) === st)]).filter(([, list]) => list.length);
-  // (all of it in one: nothing to choose)
-  if (options.length < 2 && value === "all") return null;
+  // (all of it in one: nothing to choose;
+  // of albums that's said, once they've all been gone through: or it looked as if Folders did nothing)
+  if (options.length < 2 && value === "all") return what === "album" && items.every((c) => styles[c.uri]) && options[0]
+    ? h("div", { className: "acc-hint nib-shelf-hint" }, options[0][0] === MIXED ? tr("Aucun n'a encore sa place dans un dossier : un album va avec le dossier où ses artistes sont le plus.") : tr("Tous vont avec {name}.", { name: nibPlainName(tr(options[0][0])) })) : null;
   return h(Shelf, { label: tr("Dossiers") }, options.map(([st, list]) => h(Pocket, { key: st, label: nibPlainName(tr(st)), title: tr("Un album va avec le dossier où ses artistes sont le plus"), what, items: list, on: value === st, sign: h(FolderSign), pin: folders[st]?.uri,
     onPick: () => onChange(value === st ? "all" : st), onPlay: folders[st] && (() => playFolder(folders[st])) })));
 }
