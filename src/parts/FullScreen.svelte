@@ -1083,6 +1083,7 @@
     border-radius: var(--sk-slab-r, 999px);
     background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
     border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
+    box-shadow: var(--sk-slab-edge, none);
   }
   /* the seek bar, and the volume over it */
   .bar,
@@ -1141,10 +1142,10 @@
     margin-top: calc(-7 * var(--px));
     border-radius: calc(4 * var(--px));
     background:
-      linear-gradient(var(--nib-brass), var(--nib-brass)) center / 60% calc(2 * var(--px)) no-repeat,
-      var(--nib-knob);
+      linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% calc(2 * var(--px)) no-repeat,
+      var(--sk-play, var(--nib-knob));
     box-shadow:
-      0 0 0 1px var(--nib-knob-rim),
+      0 0 0 1px var(--sk-knob-rim, var(--nib-knob-rim)),
       0 3px 8px -2px rgba(0, 0, 0, 0.7);
     opacity: 1;
     transition: scale 160ms ease-out;
@@ -1175,7 +1176,7 @@
     border-radius: var(--sk-slab-r, 999px);
     background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
     border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
-    box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
+    box-shadow: var(--sk-slab-edge, 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7));
   }
   /* (the same room between one and the next, whichever is the larger: play is in the middle of the glass) */
   .pill {

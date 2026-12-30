@@ -8,6 +8,7 @@
 :root[data-nib-scene] {
   /* what a lit edge is: the text's own, in the dark */
   --sk-lit: var(--nib-ink);
+  --sk-knob-rim: transparent;
   --nib-amb-k: 0% !important;
   --nib-glow-k: 0% !important;
 }
@@ -45,7 +46,7 @@
   background: var(--sk-slab) !important;
   box-shadow: var(--sk-slab-edge) !important;
 }
-:root[data-nib-scene] body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-volumeBar) {
+:root[data-nib-scene] body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons {
   border-radius: var(--sk-slab-r, 999px);
   background: var(--sk-slab);
   box-shadow: var(--sk-slab-edge);
@@ -456,6 +457,7 @@
 /* ── Starlight: hardly there: thin lines, wide lettering, a point of light where the song is ── */
 :root[data-nib-scene='starlight'] {
   --nib-display: 'Italiana';
+  --sk-bar-name: 20px;
   /* (only darker or paler than the sky, which has the album's colours: never a colour of its own over them) */
   --sk-night: var(--nib-shadow);
   --sk-title: 32px;
@@ -645,7 +647,7 @@
 :root[data-nib-scene='spotify'] body.nibify.nib-bar aside[data-testid='now-playing-bar'] {
   background: var(--sk-window) !important;
 }
-:root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-volumeBar) {
+:root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) {
   background: none;
 }
 :root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor {
