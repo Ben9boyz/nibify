@@ -78,13 +78,21 @@ interface Found {
   strong: Set<string>;
 }
 
-/** Reads one stylesheet's rules, a few at a time. Returns why it can't be told, if it can't. */
-function* read(rules: CSSRuleList, names: string[], ours: Map<CSSStyleRule, string>, found: Found): Generator<undefined, string | undefined> {
+/** from its `start`th rule on */
+function* restOf(rules: CSSRuleList, start: number): Generator<CSSStyleRule> {
+  if (!start) return yield* rulesIn(rules);
+  for (let i = start; i < rules.length; i++) yield* rulesIn([rules[i]!]);
+}
+
+/** Reads one stylesheet's rules, a few at a time, from its `start`th. Returns why it can't be told, if it can't. */
+function* read(rules: CSSRuleList, start: number, names: Set<string>, ours: Map<CSSStyleRule, string>, found: Found): Generator<undefined, string | undefined> {
   let n = 0;
-  for (const rule of rulesIn(rules)) {
+  for (const rule of restOf(rules, start)) {
     if (++n % 200 === 0) yield undefined;
     if (ours.has(rule) || !rule.style?.length) continue;
-    const said = names.filter((name) => rule.style.getPropertyValue(name));
+    // (what it says is asked, not each of the names: a rule says a few things, and there are dozens of them)
+    const said: string[] = [];
+    for (let i = 0; i < rule.style.length; i++) if (names.has(rule.style[i]!)) said.push(rule.style[i]!);
     if (!said.length) continue;
     const loud = said.some((name) => rule.style.getPropertyPriority(name));
     for (const part of cut(rule.selectorText, /,/)) {
@@ -110,6 +118,8 @@ export function startNarrow(): () => void {
   /** how many rules each stylesheet had when read */
   const known = new Map<CSSStyleSheet, number>();
   let over = false;
+  /** the places the rules say now */
+  let placed = '';
   const rulesOf = (sheet: CSSStyleSheet): CSSRuleList | null => {
     try {
       return sheet.cssRules;
@@ -129,6 +139,10 @@ export function startNarrow(): () => void {
     // (each place its own selector: the browser files it by its class, and doesn't try it on the thousands of other parts of
     // a page. What lies right inside one is one selector for them all: each is tried on every part whatever it says.)
     const places = [...fewer([...found.at, ...sets, own]).map((at) => `:where(${at})`), `:where(:is(${[...fewer(found.strong), own].join(', ')}) > *)`];
+    // (another stylesheet, the same places: every rule said again is the whole page styled again)
+    const now = places.join(', ');
+    if (now === placed) return;
+    placed = now;
     const said = (part: string): string[] => {
       const before = WIDE.exec(part)?.[1];
       return before === undefined ? [part] : places.map((at) => part.replace(WIDE, () => before + at));
@@ -155,8 +169,11 @@ export function startNarrow(): () => void {
         continue;
       }
       if (known.get(sheet) === rules.length) continue;
-      known.set(sheet, rules.length);
-      const why = yield* read(rules, [...names], ours, found);
+      // (one that has grown, grew at its end)
+      const had = known.get(sheet) ?? 0;
+      const count = rules.length;
+      known.set(sheet, count);
+      const why = yield* read(rules, had < count ? had : 0, names, ours, found);
       if (why) return widen(why);
     }
     mark();
@@ -192,11 +209,12 @@ export function startNarrow(): () => void {
     yield* look();
   }
 
-  // the first time, in the window's spare moments; what comes later is little, and read before it's drawn
+  // the first time, in the window's spare moments; what comes later is mostly little, and read before it's drawn: as much of
+  // it as there's time for, the rest in spare moments too (a page's whole stylesheet at once stood still for 74 ms)
   let going: Generator<undefined, void> | null = first();
   const idle = (deadline?: IdleDeadline) => {
     if (over || !going) return;
-    const until = performance.now() + Math.min(6, Math.max(2, deadline?.timeRemaining() ?? 4));
+    const until = performance.now() + Math.min(6, Math.max(2, deadline?.timeRemaining() ?? 6));
     do {
       if (going.next().done) {
         going = null;
@@ -208,7 +226,8 @@ export function startNarrow(): () => void {
   const soon = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(idle, { timeout: 1000 }) : setTimeout(idle, 50));
   const again = () => {
     if (over || going) return;
-    for (const _ of look());
+    going = look();
+    idle();
   };
   const came = new MutationObserver((all) => {
     for (const m of all)

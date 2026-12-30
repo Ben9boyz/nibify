@@ -31,6 +31,25 @@ describe('the next cover', () => {
     expect(spotify.nowPlaying().track?.coverUrl).toBe('cover:a');
   });
 
+  it('of a song you point at in a list is read too, once you rest on it', async () => {
+    begin(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    read.mockClear();
+    const of = (id: string) => `https://i.scdn.co/image/ab67616d00004851${id}`;
+    document.body.innerHTML = `<div data-testid="tracklist-row"><img src="${of('aa')}"><b></b></div><div class="nib-pull"><div class="song"><img src="${of('bb')}"><b></b></div><div class="song"><b></b></div></div>`;
+    const [theirs, ours, bare] = document.querySelectorAll('b') as unknown as Element[];
+    const over = (el: Element) => el.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+    over(theirs!);
+    await vi.advanceTimersByTimeAsync(40);
+    over(ours!); // (the first was only passed over)
+    await vi.advanceTimersByTimeAsync(200);
+    over(ours!.parentElement!);
+    over(bare!);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(read.mock.calls).toEqual([['https://i.scdn.co/image/ab67616d0000b273bb']]);
+    document.body.innerHTML = '';
+  });
+
   it('is left alone while you skip through songs; a record that goes on is passed by', async () => {
     const spotify = begin(0);
     await vi.advanceTimersByTimeAsync(1000);

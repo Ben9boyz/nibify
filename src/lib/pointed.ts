@@ -6,23 +6,28 @@ const DWELL_MS = 90;
 /** a page that has scrolled this lately may be scrolling still */
 const STILL_MS = 150;
 
-let timer: ReturnType<typeof setTimeout> | undefined;
 let scrolledAt = -Infinity;
 let listening = false;
 const onScroll = () => (scrolledAt = performance.now());
 
-/** Pointed at: `then` is called if it still is in a moment. */
-export function pointedAt(then: () => void): void {
-  if (!listening) document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-  listening = true;
-  clearTimeout(timer);
-  const rested = () => {
-    const moving = scrolledAt + STILL_MS - performance.now();
-    if (moving > 0) timer = setTimeout(rested, moving);
-    else then();
+/** One thing at a time pointed at: `at` calls `then` if it still is in a moment, `away` when it no longer is. */
+export function pointing(): { at(then: () => void): void; away(): void } {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    at(then) {
+      if (!listening) document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+      listening = true;
+      clearTimeout(timer);
+      const rested = () => {
+        const moving = scrolledAt + STILL_MS - performance.now();
+        if (moving > 0) timer = setTimeout(rested, moving);
+        else then();
+      };
+      timer = setTimeout(rested, DWELL_MS);
+    },
+    away: () => clearTimeout(timer),
   };
-  timer = setTimeout(rested, DWELL_MS);
 }
 
-/** No longer pointed at. */
-export const pointedAway = (): void => clearTimeout(timer);
+/** What records and artists are pointed at with: from one to the next, the one before is forgotten. */
+export const { at: pointedAt, away: pointedAway } = pointing();

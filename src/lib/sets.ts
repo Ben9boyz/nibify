@@ -10,7 +10,7 @@ const FAMILIES = [
   { known: '.e-101111-legacy-list-row__header-side', name: /\.[\w-]*list-row__header-side(?:-flex)?(?![\w-])/g, but: '' },
 ];
 
-export function* rulesIn(list: CSSRuleList): Generator<CSSStyleRule> {
+export function* rulesIn(list: Iterable<CSSRule>): Generator<CSSStyleRule> {
   for (const rule of list) {
     if ('selectorText' in rule) yield rule as CSSStyleRule;
     const inner = (rule as CSSGroupingRule).cssRules;
