@@ -68,6 +68,19 @@ describe('a music video in full screen', () => {
     expect(film()).toBeNull();
   });
 
+  it('its button tells that the video is coming, and is pressed once', async () => {
+    openFullScreen();
+    const button = await screen.findByRole('button', { name: 'Music video' });
+    await fireEvent.click(button);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    await fireEvent.click(button);
+    expect(pressed).toHaveBeenCalledTimes(1);
+    video('.VideoPlayer__container');
+    document.querySelector<HTMLElement>('.Root__main-view')!.style.display = 'none';
+    await waitFor(() => expect(filmReport()).toMatch(/after the press: the video \d+ ms, its view \d+ ms/));
+    expect(button.getAttribute('aria-busy')).toBe('false');
+  });
+
   it('between two videos the screen is held for the next one', async () => {
     const v = video('.VideoPlayer__container');
     openFullScreen();

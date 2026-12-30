@@ -25,8 +25,8 @@
     padding: 0 16px 0 12px;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
-    /* (over any picture) */
-    background: color-mix(in srgb, var(--nib-panel) 72%, var(--nib-glass2));
+    /* (over any picture, and the names that scroll by under it: nothing shows through) */
+    background: linear-gradient(var(--nib-glass) 0 0), var(--nib-panel);
     color: var(--nib-ink);
     font: 600 13px/1 'Manrope', system-ui, sans-serif;
     cursor: pointer;
@@ -43,7 +43,7 @@
     transition: translate 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .back:hover {
-    background: color-mix(in srgb, var(--nib-panel) 60%, var(--nib-glass2));
+    background: linear-gradient(var(--nib-glass2) 0 0), var(--nib-panel);
   }
   .back:hover :global(svg) {
     translate: -3px 0;

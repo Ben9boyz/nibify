@@ -1,5 +1,6 @@
 // The real adapter: the only file in Nibify that touches `Spicetify.*`.
 import { bigViewUp, isExpanding } from '../lib/film';
+import { filmed, isStill } from './filmed';
 import { every } from '../lib/beat';
 import { rememberPlaces } from '../lib/putBack';
 import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, PopularSong, Queue, QueueEntry, RelatedArtist, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
@@ -102,6 +103,7 @@ export function biggest(sources: readonly any[] | null | undefined): string | nu
 function toTrack(item: any): Track | null {
   if (!item?.uri) return null;
   const meta = item.metadata ?? {};
+  const coverUrl = coverHttps(meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url);
   return {
     uri: item.uri,
     name: item.name ?? meta.title ?? '',
@@ -112,8 +114,8 @@ function toTrack(item: any): Track | null {
         : [],
     album: { name: item.album?.name ?? meta.album_title ?? '', uri: item.album?.uri ?? meta.album_uri ?? '' },
     durationMs: item.duration?.milliseconds ?? (Number(meta.duration) || 0),
-    coverUrl: coverHttps(meta.image_xlarge_url ?? meta.image_large_url ?? meta.image_url ?? item.album?.images?.[0]?.url),
-    ...(String(item.mediaType ?? meta['media.type'] ?? '').toLowerCase().includes('video') ? { isVideo: true } : {}),
+    coverUrl,
+    ...(isStill(coverUrl) || String(item.mediaType ?? meta['media.type'] ?? '').toLowerCase().includes('video') ? { isVideo: true } : {}),
     ...(meta['canvas.url'] ? { hasCanvas: true as const } : {}),
     ...(/^https:.*\.mp4/.test(meta['canvas.url'] ?? '') ? { canvasUrl: meta['canvas.url'] } : {}),
     ...(meta.associated_video_id || meta.video_association ? { videoLink: `${meta.associated_video_id ?? ''} ${meta.video_association ?? ''}`.trim() } : {}),
@@ -344,8 +346,17 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     const no = { ...(may.canToggleShuffle === false ? { shuffle: true as const } : {}), ...(may.canToggleRepeatContext === false ? { repeatAll: true as const } : {}), ...(may.canToggleRepeatTrack === false ? { repeatOne: true as const } : {}) };
     return Object.keys(no).length ? { cant: no } : {};
   };
+  /** the last that played and was no video: what a video that comes next may be of (filmed.ts) */
+  let song: Track | null = null;
+  const trackNow = (): Track | null => {
+    const track = withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0));
+    if (!track) return null;
+    const as = filmed(track, song);
+    if (!as.isVideo) song = as;
+    return as;
+  };
   const nowPlaying = (): NowPlaying => ({
-    track: withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0)),
+    track: trackNow(),
     contextUri: contextOf(),
     positionMs: safe(() => Player.getProgress(), 0),
     paused: !safe(() => Player.isPlaying(), false),

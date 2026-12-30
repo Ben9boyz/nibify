@@ -257,12 +257,12 @@
     width: 36px;
     height: 36px;
     border-radius: var(--sk-btn-r, 50%);
-    /* (over any picture) */
-    background: color-mix(in srgb, var(--nib-panel) 72%, var(--nib-glass2));
+    /* (over any picture, and the names that scroll by under it: nothing shows through) */
+    background: linear-gradient(var(--nib-glass) 0 0), var(--nib-panel);
     transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .x:hover {
-    background: color-mix(in srgb, var(--nib-panel) 60%, var(--nib-glass2));
+    background: linear-gradient(var(--nib-glass2) 0 0), var(--nib-panel);
     transform: rotate(90deg);
   }
   .covers {

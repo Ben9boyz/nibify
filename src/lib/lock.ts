@@ -186,7 +186,8 @@ export interface Named {
   isVideo?: boolean;
 }
 
-const bare = (name: string) =>
+/** a song's name without what's said after it ("(Official Video)", "- 2011 Remaster") */
+export const bare = (name: string) =>
   name
     .toLowerCase()
     .replace(/[([][^)\]]*[)\]]/g, '')

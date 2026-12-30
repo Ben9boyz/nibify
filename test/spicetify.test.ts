@@ -763,3 +763,15 @@ describe('shuffle, repeat and a song\'s tempo', () => {
     }
   });
 });
+
+it('a video switched to from its song keeps the song’s record and cover; the next song has its own', () => {
+  stubSpicetify();
+  const spotify = createSpicetifyAdapter();
+  const data = (globalThis as unknown as { Spicetify: { Player: { data: unknown } } }).Spicetify.Player.data as { item: Record<string, unknown> };
+  const song = spotify.nowPlaying().track!;
+  data.item = { ...data.item, uri: 'spotify:track:v', album: { name: 'Song', uri: 'spotify:album:single' }, metadata: { image_xlarge_url: 'spotify:image:ab6742d3000053b7' } };
+  for (let i = 0; i < 2; i++) expect(spotify.nowPlaying().track).toMatchObject({ uri: 'spotify:track:v', songUri: song.uri, isVideo: true, album: { uri: 'spotify:album:r' }, coverUrl: song.coverUrl });
+  data.item = { ...data.item, uri: 'spotify:track:2', name: 'Next', metadata: { image_xlarge_url: 'spotify:image:ab67616d0000b274' } };
+  expect(spotify.nowPlaying().track).toMatchObject({ uri: 'spotify:track:2', album: { uri: 'spotify:album:single' } });
+  expect(spotify.nowPlaying().track!.songUri).toBeUndefined();
+});

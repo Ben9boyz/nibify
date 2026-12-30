@@ -116,7 +116,7 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
       }
       on = uri;
       heard = 0;
-      first = now.track?.uri ?? null;
+      first = now.track?.songUri ?? now.track?.uri ?? null;
       return;
     }
     if (!kept(uri) || !now.track || now.paused || now.shuffle) return;
@@ -127,7 +127,9 @@ export function startLeftOff(spotify: SpotifyAdapter): Unsubscribe {
     heard += Math.min(since, 2 * LOOK_MS);
     if (heard < HEARD_MS) return;
     const left = Math.round(now.track.durationMs - now.positionMs);
-    const place: Place = { song: now.track.uri, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left, ...(first && now.track.uri !== first ? { moved: true } : {}) };
+    // (its video: the song it's of, which is the one on the record)
+    const song = now.track.songUri ?? now.track.uri;
+    const place: Place = { song, ms: Math.round(now.positionMs), at: Date.now(), name: now.track.name, left, ...(first && song !== first ? { moved: true } : {}) };
     all().set(uri, place);
     write(NOW_KEY, [[uri, place]]);
     changed();

@@ -34,7 +34,7 @@
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
   import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
-  import { bigViewUp, filmOn, filmShown, filmSwitch, toBigView, turnFilmOff } from '../lib/film';
+  import { bigViewUp, filmOn, filmShown, filmSwitch, filmTimed, toBigView, turnFilmOff } from '../lib/film';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
   import FilmWay from './FilmWay.svelte';
@@ -140,7 +140,7 @@
     // (all its discs, each song by its own number: the other discs' came from the queue, with covers where these have numbers)
     const all = byDisc(record.album?.songs ?? songs);
     const every = all.flatMap((d) => d.tracks.map((s, i) => ({ s, disc: all.length > 1 && i === 0 ? d.number : undefined })));
-    const on = every.findIndex(({ s }) => s.uri === track.uri);
+    const on = every.findIndex(({ s }) => s.uri === (track.songUri ?? track.uri));
     const line = every.map(({ s, disc }, i): Row => ({ key: `${s.uri} ${s.disc} ${s.n}`, track: s, no: s.n, disc, now: i === on, past: i < on, go: () => play(s.uri) }));
     return [...line.slice(0, on + 1), ...mine, ...line.slice(on + 1)];
   });
@@ -325,6 +325,18 @@
   let since = 0;
   let expanded = false;
   const EXPAND_MS = 500;
+  /** the button was pressed: looked for often, and Spotify's views woken meanwhile, unseen, or its own would come the later */
+  let asked = $state(0);
+  const ASKED_MS = 8000;
+  $effect(() => {
+    if (!asked) return;
+    onleaving?.(true);
+    const off = every(lookFilm, 60);
+    const late = setTimeout(notComing, ASKED_MS);
+    return () => (off(), clearTimeout(late));
+  });
+  const notComing = () => ((asked = 0), onleaving?.(false));
+  const came = (what: string) => asked && filmTimed(`${what} ${Math.round(performance.now() - asked)} ms`);
   const LIFT_MS = 2200;
   const PUT_AWAY_MS = 1500;
   const lookFilm = () => {
@@ -334,13 +346,17 @@
     if (where === 'lifted') return;
     const waited = Date.now() - since;
     if (bigViewUp()) {
-      if (where === 'ask') filmShown('in Spotify’s own view');
+      if (where === 'ask') {
+        filmShown('in Spotify’s own view');
+        came('its view');
+      }
       where = 'spotify';
+      asked = 0;
       since = Date.now();
     } else if (where === 'spotify') {
       // (you put its view away yourself, the video going on: you're in Spotify now)
       if (film && waited > PUT_AWAY_MS) onclose();
-    } else if (waited > LIFT_MS) where = 'lifted';
+    } else if (waited > LIFT_MS) (where = 'lifted'), asked && notComing();
     else if (!expanded && waited > EXPAND_MS) {
       expanded = true;
       toBigView();
@@ -349,6 +365,7 @@
   const findFilm = () => {
     const found = track ? filmOn(track.isVideo) : null;
     // (from one video to another Spotify has none for a moment: the screen is held for it, not given back to the record)
+    if (found && !film) came('the video');
     if (found) lastFilm = Date.now();
     else if (watching && Date.now() - lastFilm < (track?.isVideo ? 5000 : 1200)) {
       film = null;
@@ -375,7 +392,11 @@
   });
   function toFilm(): void {
     backFrom = null;
-    if (!film) filmSwitch()?.click();
+    const to = film || asked ? null : filmSwitch();
+    if (!to) return;
+    asked = performance.now();
+    filmTimed('');
+    to.click();
   }
   function filmOff(): void {
     // (the record is there at once, whatever Spotify takes to do it)
@@ -590,7 +611,7 @@
               </span>
             {/if}
             <span class="ends" class:four={hasFilm}>
-            {#if hasFilm}<button class="cb sm" type="button" onclick={toFilm} aria-label="Music video" title="Watch the music video"><Icon name="film" size={18} /></button>{/if}
+            {#if hasFilm}<button class="cb sm" type="button" class:coming={asked} aria-busy={!!asked} onclick={toFilm} aria-label="Music video" title={asked ? 'The video is on its way' : 'Watch the music video'}><Icon name="film" size={18} /></button>{/if}
             <button class="cb sm" class:sel={looking} bind:this={lookButton} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} onpointerenter={() => onleaving?.(true)} onpointerleave={() => onleaving?.(false)} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
             </span>
@@ -1312,6 +1333,19 @@
   /* (brighter under the mouse; the accent is only for what's on) */
   .cb.sm:hover {
     color: var(--nib-ink);
+  }
+  /* (the music video, asked for: Spotify takes a second or two to put it on) */
+  .cb.coming {
+    color: var(--nib-brass);
+    animation: coming 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes coming {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.35;
+    }
   }
   .cb.sel,
   .cb.sel:hover {

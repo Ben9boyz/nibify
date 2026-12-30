@@ -19,6 +19,8 @@ export interface Track {
   coverUrl: string | null;
   /** Spotify says this is a music video ("Switch to video") */
   isVideo?: boolean;
+  /** the song that video is of, whose record this then has (filmed.ts) */
+  songUri?: string;
   /** what Spotify tells of this song's music video (its id or uri), when it has one */
   videoLink?: string;
   /** Spotify says it has a Canvas (not said: not known) */

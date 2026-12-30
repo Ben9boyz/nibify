@@ -229,7 +229,7 @@
           {#if headed}<h3>Disc {disc.number}<span>{lengthOf(disc.ms)}</span></h3>{/if}
           <ol aria-label={headed ? `Disc ${disc.number}` : 'Songs'}>
             {#each disc.tracks as song (song.uri + song.n)}
-              {@const on = its && song.uri === track?.uri}
+              {@const on = its && song.uri === (track?.songUri ?? track?.uri)}
               {@const feat = guests(song.artists)}
               <li>
                 <button type="button" aria-current={on ? 'true' : undefined} aria-label={on ? (now.paused ? `Go on with ${song.name}` : `Pause ${song.name}`) : `Play ${song.name}`} title="Play {song.name}" onclick={twice(() => (on ? ontoggle() : begin(song.uri)))}>

@@ -406,7 +406,7 @@
   const single = $derived(variant === 'sleeve' && !isList && album?.songs.length === 1);
   const headed = $derived(discHeadings(discs));
   const playingHere = $derived(player.now.contextUri === uri || player.now.track?.album.uri === uri);
-  const playingSong = $derived(player.now.track?.uri ?? null);
+  const playingSong = $derived(player.now.track?.songUri ?? player.now.track?.uri ?? null);
   /** the record itself is what plays (not a song of it from somewhere else): the button then pauses it */
   const playsThis = $derived(player.now.contextUri === uri);
   const going = $derived(playsThis && !player.now.paused);

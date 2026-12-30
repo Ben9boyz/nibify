@@ -283,11 +283,12 @@ export function loadSettings(): Settings {
     coverLine: saved.coverLine === true && saved.coverLineAsked === true,
     coverLineAsked: true,
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
-    recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
+    recordGlow: saved.recordGlow === 'off' || saved.recordGlow === 'strong' ? saved.recordGlow : 'soft',
     singles45: saved.singles45 === true,
-    arm: ARMS.find((a) => a === saved.arm) ?? 'brass',
+    // (the turntable as the owner has it, for one who has chosen none: a soft glow, a black arm, an acrylic deck)
+    arm: ARMS.find((a) => a === saved.arm) ?? 'black',
     armShape: saved.armShape === 'straight' ? 'straight' : 'curved',
-    deck: DECKS.find((d) => d === saved.deck) ?? 'none',
+    deck: DECKS.find((d) => d === saved.deck) ?? 'acrylic',
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     // (always the pop-up now: with Intentional on you're always asked, the owner's ask. The other is out of Settings)
     lockAsk: 'popup',

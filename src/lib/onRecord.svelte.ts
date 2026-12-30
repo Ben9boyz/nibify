@@ -40,7 +40,7 @@ export function onRecord(spotify: SpotifyAdapter, now: () => NowPlaying): OnReco
     return patiently(() => spotify.album(uri), { got: (a) => (album = a), failed: () => ((album = null), (missed = uri)) }).stop;
   });
   const discs = $derived(album && album.uri === track?.album.uri ? byDisc(album.songs) : null);
-  const place = $derived(track && discs ? whereOnRecord(discs, track.uri, now().positionMs) : null);
+  const place = $derived(track && discs ? whereOnRecord(discs, track.songUri ?? track.uri, now().positionMs) : null);
   const needle = $derived(place ? needleAt(place) : null);
   const gaps = $derived.by(() => {
     let sum = 0;

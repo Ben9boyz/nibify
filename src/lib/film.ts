@@ -95,6 +95,15 @@ export function toBigView(): boolean {
 }
 /** for the Report: where the last video was shown */
 export const filmShown = (where: string): void => void (last = where);
+/** …and how long after the press the video was there, and the view it's in; '' as it's pressed */
+let took: string[] = [];
+export const filmTimed = (what: string): void => void (took = what ? [...took, what] : []);
+/** where the videos lie in the window, and what holds them (its lasting names) */
+const placeOf = (v: HTMLElement): string => {
+  const r = v.getBoundingClientRect();
+  const holder = v.closest<HTMLElement>('[class*="Root__"]');
+  return ` at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)} in ${[...(holder?.classList ?? [])].find((c) => c.startsWith('Root__')) ?? 'nothing known'}`;
+};
 const SMALLER = /minimi[sz]e|collapse|exit|shrink|minimer|forminsk|avslutt/i;
 /** what may put it away, the likeliest first: the button that says so, else the last of the row the video's switch is in */
 function waysOut(): HTMLElement[] {
@@ -141,7 +150,7 @@ export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, re
 
 /** for the Report */
 let last = '(none yet)';
-export const filmReport = (): string => `${last}${ended}${out}; Spotify's switch: ${called(songSwitch() ?? filmSwitch() ?? document.createElement('i')).slice(0, 40) || 'not there'}; videos: ${[...document.querySelectorAll('video')].map((v) => `${v.videoWidth}×${v.videoHeight}${v.muted ? ' silent' : ''}${v.loop ? ' loops' : ''} ${Number.isFinite(v.duration) ? `${Math.round(v.duration)} s` : 'length unknown'}`).join(', ') || 'none'}`;
+export const filmReport = (): string => `${last}${took.length ? `, after the press: ${took.join(', ')}` : ''}${ended}${out}; Spotify's switch: ${called(songSwitch() ?? filmSwitch() ?? document.createElement('i')).slice(0, 40) || 'not there'}; videos: ${[...document.querySelectorAll('video')].map((v) => `${v.videoWidth}×${v.videoHeight}${v.muted ? ' silent' : ''}${v.loop ? ' loops' : ''} ${Number.isFinite(v.duration) ? `${Math.round(v.duration)} s` : 'length unknown'}${placeOf(v)}`).join(', ') || 'none'}`;
 
 /** Lifts it over everything; what it returns puts it back down. */
 export function liftFilm(video: HTMLVideoElement): () => void {
