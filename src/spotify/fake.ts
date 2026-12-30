@@ -171,8 +171,13 @@ export function createFakeSpotify(
 
   const skipGuards = new Set<(k: 'next' | 'previous' | 'seek') => boolean>();
   const skipAllowed = (k: 'next' | 'previous' | 'seek') => [...skipGuards].every((g) => g(k));
-  const guards = new Set<(p: { contextUri: string | null; songUri: string | null }) => boolean>();
-  const allowed = (contextUri: string | null, songUri: string | null) => [...guards].every((g) => g({ contextUri, songUri }));
+  const guards = new Set<(p: { contextUri: string | null; songUri: string | null }) => boolean | (() => Promise<unknown>)>();
+  const allowed = (contextUri: string | null, songUri: string | null) => {
+    const says = [...guards].map((g) => g({ contextUri, songUri }));
+    if (says.some((s) => !s)) return false;
+    for (const first of says) if (typeof first === 'function') void first();
+    return true;
+  };
 
   return {
     playFromSpotify(list, contextUri, from) {

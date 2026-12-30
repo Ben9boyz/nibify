@@ -279,6 +279,46 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       }
     });
   };
+  /** Who's asked before a play. One wrapping for them all: two would each find the other's in its place, and go round it
+   *  again, every two seconds. */
+  const playGuards = new Set<Parameters<SpotifyAdapter['guardPlays']>[0]>();
+  let unguard: (() => void) | null = null;
+  const wrapPlay = (): (() => void) => {
+    let on: { api: any; original: any; wrapped: any } | null = null;
+    // (put on again whenever Spotify has put its own back, or the API object has been replaced)
+    const put = () => {
+      const api = safe(() => Spicetify.Platform?.PlayerAPI, null);
+      if (typeof api?.play !== 'function' || (on && on.api === api && api.play === on.wrapped)) return;
+      const original = api.play;
+      const wrapped = function (this: unknown, ...args: any[]) {
+        const go = () => original.apply(this, args);
+        if (dealing) return go();
+        const play = { contextUri: args[0]?.uri ? recordFor(args[0].uri) : null, songUri: args[2]?.skipTo?.uri ?? null };
+        const first: (() => Promise<unknown>)[] = [];
+        for (const allow of playGuards) {
+          const says = safe(() => allow(play), true);
+          if (!says) return Promise.resolve();
+          if (says !== true) first.push(says);
+        }
+        // (never waited for long: it's a press on Play)
+        return first.length ? Promise.race([Promise.allSettled(first.map((f) => f())), new Promise((r) => setTimeout(r, FIRST_MS))]).then(go) : go();
+      };
+      try {
+        api.play = wrapped;
+        on = { api, original, wrapped };
+      } catch {
+        // (a frozen API: the lock's watching still holds)
+      }
+    };
+    put();
+    const again = every(put, 2000, { unseen: true });
+    return () => {
+      again();
+      if (on && on.api.play === on.wrapped) on.api.play = on.original;
+      on = null;
+    };
+  };
+  const FIRST_MS = 800;
   /** (for the Report) */
   let playedHow = '(none yet)';
   /** how often it was asked for from here */
@@ -982,35 +1022,21 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         on.clear();
       };
     },
-    // (put on again whenever Spotify has put its own back, or the API object has been replaced)
     guardPlays(allow) {
-      let on: { api: any; original: any; wrapped: any } | null = null;
-      const put = () => {
-        const api = safe(() => Spicetify.Platform?.PlayerAPI, null);
-        if (typeof api?.play !== 'function' || (on && on.api === api && api.play === on.wrapped)) return;
-        const original = api.play;
-        const wrapped = function (this: unknown, ...args: any[]) {
-          const play = { contextUri: args[0]?.uri ? recordFor(args[0].uri) : null, songUri: args[2]?.skipTo?.uri ?? null };
-          if (!dealing && !safe(() => allow(play), true)) return Promise.resolve();
-          return original.apply(this, args);
-        };
-        try {
-          api.play = wrapped;
-          on = { api, original, wrapped };
-        } catch {
-          // (a frozen API: the lock's watching still holds)
-        }
-      };
-      put();
-      const again = every(put, 2000, { unseen: true });
+      playGuards.add(allow);
+      unguard ??= wrapPlay();
       return () => {
-        again();
-        if (on && on.api.play === on.wrapped) on.api.play = on.original;
-        on = null;
+        playGuards.delete(allow);
+        if (playGuards.size) return;
+        unguard?.();
+        unguard = null;
       };
     },
     async playAlbum(uri, fromSongUri, copy = 0) {
-      const shuffle = safe(() => Player.getShuffle(), false);
+      const was = safe(() => Player.getShuffle(), false);
+      const asked = shuffleAsked;
+      // (turned on or off by nibify just before it played, lentShuffle.ts: that's how it is to stay)
+      const shuffle = () => (asked === shuffleAsked ? was : safe(() => Player.getShuffle(), was));
       let skipTo: { uri: string; index?: number } | undefined;
       if (fromSongUri) {
         skipTo = { uri: fromSongUri };
@@ -1026,13 +1052,13 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         const before = playing()?.uri;
         playedHow = `place ${index}${remembered ? ' (remembered)' : ''} in ${uri.split(':')[1]}`;
         await Player.playUri(uri, {}, { skipTo });
-        if (followed !== mine) keepShuffle(shuffle, mine);
+        if (followed !== mine) keepShuffle(shuffle(), mine);
         void rightSong(uri, fromSongUri, copy, index, before, () => mine === pressed).catch(() => {});
         return;
       }
       const mine = ++pressed;
       await Player.playUri(uri, {}, skipTo ? { skipTo } : {});
-      if (followed !== mine) keepShuffle(shuffle, mine);
+      if (followed !== mine) keepShuffle(shuffle(), mine);
     },
     async playShuffled(uri) {
       // (refused on Spotify's own radio: on once the list plays, below)

@@ -39,6 +39,9 @@ export async function shuffleBack(spotify: SpotifyAdapter, next?: string): Promi
   if (spotify.nowPlaying().shuffle) await spotify.setShuffle(false).catch(() => {});
 }
 
+/** what else can be played from: not a song's music video, whose context is the song, nor Spotify's radio */
+const ANOTHER = /^spotify:(album|playlist|artist|show|user|collection)\b/;
+
 export function startLentShuffle(spotify: SpotifyAdapter): Unsubscribe {
   try {
     const uri = localStorage.getItem(KEY);
@@ -58,15 +61,18 @@ export function startLentShuffle(spotify: SpotifyAdapter): Unsubscribe {
       return;
     }
     // (between two songs there may be nothing, or for a moment something else; and on Spotify's radio it can't be turned)
-    if (!contextUri || cant?.shuffle || (!lent.there && !late) || ++lent.other < 2) return;
+    if (!ANOTHER.test(contextUri ?? '') || cant?.shuffle || (!lent.there && !late) || ++lent.other < 2) return;
     void shuffleBack(spotify);
   };
   // (Spotify's own button in the bar: playerMode.svelte.ts marks it)
   const onClick = (e: MouseEvent) => e.isTrusted !== false && e.target instanceof Element && e.target.closest('[data-nib-shuffle]') && shuffleIsYours();
   document.addEventListener('click', onClick, true);
+  // (started anywhere in Spotify: off before it plays, or an album's first song would be any of them)
+  const free = spotify.guardPlays(({ contextUri }) => !lent || contextUri === lent.uri || !ANOTHER.test(contextUri ?? '') || (() => shuffleBack(spotify, contextUri!)));
   const off = every(timed('lent shuffle', look), LOOK_MS, { unseen: true });
   return () => {
     off();
+    free();
     document.removeEventListener('click', onClick, true);
     lent = null;
   };

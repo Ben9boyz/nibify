@@ -310,8 +310,8 @@ export interface SpotifyAdapter {
    *  `gone`: the playlist was closed, no more is asked */
   playlistStreams(uri: string, songs: readonly { uri: string; album: { uri: string } }[], gone?: AbortSignal): Promise<Map<string, number>>;
   /** Every play started on this computer (Spotify's own buttons, the 2D view, playAlbum) is asked of `allow` first;
-   *  refused, it doesn't play at all. Another device's plays aren't seen. */
-  guardPlays(allow: (play: PlayRequest) => boolean): Unsubscribe;
+   *  refused, it doesn't play at all; answered with something to do, it plays once that's done. Another device's plays aren't seen. */
+  guardPlays(allow: (play: PlayRequest) => boolean | (() => Promise<unknown>)): Unsubscribe;
   /** Every skip and seek on this computer (Spotify's own buttons and keys, and next/previous/seek here) is asked of
    *  `allow` first; refused, it doesn't happen. */
   guardSkips(allow: (skip: SkipKind) => boolean): Unsubscribe;

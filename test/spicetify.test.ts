@@ -298,6 +298,17 @@ describe('the Spicetify adapter', () => {
       { contextUri: 'spotify:album:ok', songUri: null },
     ]);
     expect(played).toEqual([[{ uri: 'spotify:album:ok' }, {}, {}]]);
+    // (another one asked too, with something to do first; and what's refused by one has nothing done for it)
+    const did: string[] = [];
+    const wrapped = api.play;
+    const stopTwo = spotify.guardPlays(({ contextUri }) => async () => void did.push(`first ${contextUri}, ${played.length} played`));
+    expect(api.play).toBe(wrapped);
+    await api.play({ uri: 'spotify:artist:no' }, {}, {});
+    await api.play({ uri: 'spotify:album:ok' }, {}, {});
+    expect(did).toEqual(['first spotify:album:ok, 1 played']);
+    expect(played).toHaveLength(2);
+    stopTwo();
+    expect(api.play).toBe(wrapped);
     stop();
     expect(api.play).toBe(original);
   });

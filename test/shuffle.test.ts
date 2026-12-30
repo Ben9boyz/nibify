@@ -179,3 +179,16 @@ it('Play leaves Shuffle as it was: Spotify turning it on with the record is put 
   expect(S.Player.getShuffle()).toBe(true);
   delete (globalThis as any).Spicetify;
 });
+
+it('Shuffle turned off by nibify just before a record plays stays off: it isn’t put back as it was', async () => {
+  const { S, songs, a } = record((s) => s.slice(1, 7));
+  await S.Player.origin?.setShuffle?.(true);
+  S.Player.setShuffle?.(true);
+  expect(S.Player.getShuffle()).toBe(true);
+  const plays = S.Player.playUri;
+  S.Player.playUri = vi.fn(async (...args: unknown[]) => (await a.setShuffle(false), plays(...args)));
+  await a.playAlbum('spotify:album:x', songs[2]);
+  await new Promise((r) => setTimeout(r, 2300));
+  expect(S.Player.getShuffle()).toBe(false);
+  delete (globalThis as any).Spicetify;
+}, 6000);
