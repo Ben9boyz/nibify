@@ -676,6 +676,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     };
     const turns = (to: CoverTone | null) => untrack(() => apart(rgbOf(inkOf(look?.tone ?? null)), rgbOf(inkOf(to))) > SEEN);
     let look = $state.raw<Look | null>(null);
+    /** a cover has been read since the start */
+    let begun = false;
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
     $effect(() => {
       const url = cover;
@@ -704,9 +706,13 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
             // (the text in sight is looked for: once what Spotify is changing for the new song has been drawn, or the window is
             // laid out for the looking and again for the rest of it, 200 ms in the owner's Report)
             const text = turns(l?.tone ?? null);
-            if (text && untrack(() => look) && !document.hidden) waits = onceDrawn(() => across(now, true));
+            // (the first one, as Spotify starts: the window is just being built, and to look for its text in the middle of that had
+            // it all laid out once more, 87 of 105 ms in the owner's Report. There at once, with nothing to fade from)
+            if (text && !begun) now();
+            else if (text && untrack(() => look) && !document.hidden) waits = onceDrawn(() => across(now, true));
             else across(now, text);
           } else now();
+          begun = true;
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
           // (the clearer cover, where that was slow: over the blurred one, in the same colours)
           void l?.rest?.then((all) => all && !gone && ((best = all), across(now, false)));

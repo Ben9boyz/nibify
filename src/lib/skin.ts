@@ -192,6 +192,9 @@ function ruleOf({ selector, decls }: Rule): Part | null {
 const placeOf = ({ selector }: Rule): Part =>
   /acc-title|nib-np-info|nib-np-head|context-item-link/.test(selector) ? 'letters' : /acc-(card|tile|cover)/.test(selector) ? 'covers' : /playback/.test(selector) ? 'line' : /player-controls/.test(selector) ? 'slab' : 'panels';
 const MINE = ':root[data-nib-made]';
+/** Spotify's own greys are for its plain window: over a scene, which takes the album's colours, a solid one stays the theme's
+ *  brown or green beside them. There they're so much of the ink, clear, and by day a clear white, not a hard one. */
+const CLEAR_DARK: Decls = [['--sk-tone', 'color-mix(in srgb, var(--nib-ink) 8%, transparent)'], ['--sk-tone-on', 'color-mix(in srgb, var(--nib-ink) 15%, transparent)'], ['--sk-line-off', 'color-mix(in srgb, var(--nib-ink) 24%, transparent)']];
 // fixed colour: white, as clear as the light rooms' own glass
 const CLEAR: Decls = [['--sk-tone', 'color-mix(in srgb, #ffffff 50%, transparent)'], ['--sk-tone-on', 'color-mix(in srgb, #ffffff 82%, transparent)'], ['--sk-line-off', 'color-mix(in srgb, var(--nib-ink) 20%, transparent)']];
 const written = (selector: string, decls: Decls): string => (decls.length ? `${selector} { ${decls.map(([k, v]) => `${k}: ${v}`).join('; ')} }\n` : '');
@@ -235,8 +238,7 @@ export function skinOf(d: Design): string {
     }
     const size = d.dials.knobSize;
     if (size !== null) for (const [k, plain] of [['--sk-knob-w', 10], ['--sk-knob-h', 20]] as const) says.set(k, `${+((Number(says.get(k)) || plain) * (size / 100)).toFixed(1)}`);
-    // (Spotify's own white is for its white window: over a scene by day it's a clear white, not a hard one)
-    if (side === 'light' && isPainted(d.behind)) for (const [k, v] of CLEAR) if (says.has(k)) says.set(k, v);
+    if (isPainted(d.behind)) for (const [k, v] of side === 'light' ? CLEAR : CLEAR_DARK) if (says.has(k)) says.set(k, v);
     if (d.behind === 'spotify') for (const { selector, decls } of RULES) if (selector === homeOf('spotify') || (side === 'light' && selector === homeOf('spotify') + LIGHT)) for (const [k, v] of decls) if (k === '--sk-window' || k === '--nib-paint') says.set(k, v);
     // (each side by itself, or what only the dark says would be there by day too; and over glass, whose handle is said for it)
     css += written(MINE + (side === 'light' ? LIGHT : `:not(${LIGHT})`), [...says].filter(([k, v]) => v !== 'initial' || PART_OF.get(k) === 'knob'));

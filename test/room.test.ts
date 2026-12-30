@@ -115,7 +115,15 @@ describe('the room', () => {
       vi.advanceTimersByTime(0);
       await settle();
     };
+    // (nor at the first one of all, as Spotify starts, however light: the window is still being built)
+    await play('cream');
+    vi.advanceTimersByTime(20);
+    await settle();
+    expect(root.style.getPropertyValue('--nib-cover')).toContain('cream');
+    expect(looks).not.toHaveBeenCalled();
     await play('night');
+    vi.advanceTimersByTime(20);
+    await settle();
     looks.mockClear();
     await play('dusk');
     expect(root.style.getPropertyValue('--nib-cover')).toContain('dusk');

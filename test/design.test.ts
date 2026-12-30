@@ -175,3 +175,13 @@ it("the window's sheet of an own theme is the same rules, spread so the browser 
   }
   expect(filed(skinOf(madeAs('noir').design))).toContain(':is(.acc-tile)::after');
 });
+
+it('over a painted scene the bars and buttons are clear, so they go with the album’s light in it, not the theme’s own ground', () => {
+  for (const name of PAINTED_NAMES) {
+    const made = themeMade(name);
+    if (!made || made.parts.slab !== 'spotify') continue;
+    const tones = [...skinOf(made).matchAll(/--sk-tone(?:-on)?: ([^;}]+)/g)].map((m) => m[1]!);
+    expect(tones.length, name).toBeGreaterThan(3);
+    for (const t of tones) expect(t, name).toMatch(/transparent\)\s*$/);
+  }
+});
