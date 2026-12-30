@@ -164,6 +164,12 @@
     return top === 0 ? flip : now.kind === 'record' ? amongThem : undefined;
   }
 
+  /** what lies under that sheet (flipped on, the one before is still there for a moment: not that one) */
+  const under = (i: number): string => {
+    const to = sheets[i - 1];
+    return !to ? '' : sheets[i]!.instead === to.id ? under(i - 1) : to.shown.name;
+  };
+
   /** a record opened from a discography is in its own cover's colours, as the first is (drop.ts, pull.ts) */
   function dress(node: HTMLElement, sheet: Sheet) {
     const { coverUrl } = sheet.shown;
@@ -186,12 +192,13 @@
           {onready}
           start={i ? 0 : start}
           onback={i ? back : undefined}
-          flip={i ? amongThem : flip}
+          backTo={under(i)}
+          flip={i ? (sheet.among && sheet.among.length > 1 ? amongThem : undefined) : flip}
           onartist={(uri, name) => void open('artist', uri, { name, coverUrl: null })}
           onrecord={(uri, shown, among) => void open('record', uri, shown, among)}
         />
       {:else}
-        <ArtistShelf {spotify} {variant} uri={sheet.uri} name={sheet.shown.name} {onclose} onback={back} onrecord={(uri, shown, among) => void open('record', uri, shown, among)} />
+        <ArtistShelf {spotify} {variant} uri={sheet.uri} name={sheet.shown.name} {onclose} onback={back} backTo={under(i)} onrecord={(uri, shown, among) => void open('record', uri, shown, among)} />
       {/if}
     </div>
   {/each}

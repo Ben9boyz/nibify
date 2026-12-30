@@ -70,7 +70,7 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     await fireEvent.keyDown(document.body, { key: 'ArrowRight' });
     await wait();
     expect([top(), sheets()]).toEqual(['Pier', 3]);
-    await fireEvent.click(document.querySelector('.sheet:last-child [aria-label="The one before"]')!);
+    await fireEvent.click(document.querySelector('.sheet:last-child [aria-label="Previous album"]')!);
     await wait();
     expect([top(), sheets()]).toEqual(['Lagoon', 3]);
     await fireEvent.keyDown(document.body, { key: 'ArrowRight' });
@@ -136,11 +136,32 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
       await fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab', shiftKey: i % 2 === 0 });
       expect(covered.contains(document.activeElement)).toBe(false);
     }
-    await fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.click(screen.getByRole('button', { name: /^Back/ }));
     await waitFor(() => expect(sheets()).toBe(1));
     expect(song.isConnected).toBe(true); // (the very same, not drawn again: its scroll is where it was)
     expect(song.closest('.sheet.under')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(name));
+  });
+
+  it("a song's album in a playlist opens over it, with Back to the playlist and nothing beside it", async () => {
+    await fireEvent.click(document.querySelector('.x')!);
+    stop();
+    document.querySelectorAll('.nib-pull, .nib-pull-dim').forEach((el) => el.remove());
+    const list = 'spotify:playlist:mine';
+    spotify = createFakeSpotify({ start: '/accueil', albums: [X, Y], playlists: [{ uri: list, name: 'Rainy', songs: Y.songs.map((s) => ({ ...s, album: { name: 'Pier', uri: Y.uri } })) }] });
+    setAlbumOpens(opens, 'playlists');
+    stop = startDrops(spotify);
+    const card = document.querySelector<HTMLElement>('.acc-card')!;
+    card.dataset.uri = list;
+    card.title = 'Rainy';
+    card.querySelector('.acc-name')!.textContent = 'Rainy';
+    await fireEvent.click(card);
+    await fireEvent.click(await screen.findByRole('link', { name: 'Pier' }));
+    await waitFor(() => expect(document.querySelector('.sheet:not(.under) h3')?.textContent).toBe('Pier'));
+    expect(spotify.pages()).toEqual(['/accueil']);
+    expect(document.querySelector('.sheet:last-child .flip')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to Rainy' }));
+    await waitFor(() => expect(sheets()).toBe(1));
   });
 
   it('shows their popular songs, which play from them, their top albums, and the banner', async () => {

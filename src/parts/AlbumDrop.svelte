@@ -17,6 +17,7 @@
   import Cover from './Cover.svelte';
   import { onceDrawn, typedIn } from '../lib/focus';
   import { onFind } from '../lib/findKey';
+  import { linksHere } from '../lib/links';
   import { heardKey, onTop } from '../lib/onTop';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
@@ -40,6 +41,7 @@
   import { editDetails, showCover } from '../lib/bigCover';
   import type { Album, AlbumSong, SpotifyAdapter } from '../spotify/adapter';
   import type { Flip } from '../twod/pull';
+  import BackTo from './BackTo.svelte';
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
@@ -59,6 +61,7 @@
     onartist,
     onrecord,
     onback,
+    backTo = '',
     start = 0,
     flip,
   }: {
@@ -79,6 +82,8 @@
     onrecord?: (uri: string, shown: { name: string; coverUrl: string | null }, among: readonly { uri: string; name: string; coverUrl: string | null }[]) => void;
     /** it was opened from an artist's discography, or from another record: back there */
     onback?: () => void;
+    /** what's under it, where Back leads */
+    backTo?: string;
     /** its songs scrolled this far from the start: it was open so when you left for a page */
     start?: number;
     /** to the cover before (-1) or after (1) this one */
@@ -429,7 +434,13 @@
     unpick();
     const artist = discographyOf(uri);
     if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
-    leaveFor(uri);
+    openRecord(uri);
+  }
+  /** another record, a playlist's song's album: over this one, where links lead into nibify */
+  function openRecord(to: string): void {
+    const from = album?.songs.find((s) => s.album.uri === to);
+    if (to === uri || !from || !onrecord || !linksHere(to)) return leaveFor(to);
+    onrecord(to, { name: from.album.name, coverUrl: from.coverUrl }, []);
   }
   /** the cover, pressed: as on Spotify's own page, large, or your own playlist's details to change */
   const own = $derived(isList && !!album?.own);
@@ -627,7 +638,7 @@
   };
   /** a right-click on one of several: Spotify's own menu is for one song only, so what can be done with them all */
   const songMenu = (song: AlbumSong) => (e: MouseEvent) => {
-    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e, isList && album ? within({ uri, name }, song, album.editable ? () => takeOut([song]) : undefined, () => leaveFor(song.album.uri)) : undefined);
+    if (picked.size < 2 || !picked.has(song)) return void spotifyMenu(song.uri, e, isList && album ? within({ uri, name }, song, album.editable ? () => takeOut([song]) : undefined, () => openRecord(song.album.uri)) : undefined);
     e.preventDefault();
     e.stopPropagation();
     if (!lists) void chooseList();
@@ -792,10 +803,12 @@
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
 <section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:single class:picking={several} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
-  {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back" title="Back (Esc)"><Icon name="crate" size={17} /></button>{/if}
+  {#if onback}<BackTo to={backTo} {onback} />{/if}
   {#if flip}
-    <button class="x flip" type="button" disabled={!ends[0]} onpointerenter={reach(-1)} onclick={() => flip.go(-1, true)} aria-label="The one before" title="The one before (←)"><Icon name="back" size={16} /></button>
-    <button class="x flip next" type="button" disabled={!ends[1]} onpointerenter={reach(1)} onclick={() => flip.go(1, true)} aria-label="The next one" title="The next one (→)"><Icon name="forward" size={16} /></button>
+    <div class="pair">
+    <button class="flip" type="button" disabled={!ends[0]} onpointerenter={reach(-1)} onclick={() => flip.go(-1, true)} aria-label="Previous {what}" title="Previous {what} (←)"><Icon name="back" size={16} /></button>
+    <button class="flip next" type="button" disabled={!ends[1]} onpointerenter={reach(1)} onclick={() => flip.go(1, true)} aria-label="Next {what}" title="Next {what} (→)"><Icon name="forward" size={16} /></button>
+    </div>
   {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (it's a button wherever there's a cover to press) -->
   <div
@@ -1016,40 +1029,54 @@
     background: var(--nib-glass2);
     transform: rotate(90deg);
   }
-  .back {
+  /* the album or playlist before and after: one button in two halves, for they're one thing */
+  .pair {
+    position: absolute;
+    top: 16px;
     right: 60px;
+    z-index: 2;
+    display: flex;
+    overflow: clip;
+    border-radius: var(--sk-pill-r, 999px);
+    background: var(--nib-glass);
   }
-  .back:hover {
-    transform: translateX(-2px);
-  }
-  /* (quieter than the ×: no ground until they're pointed at) */
   .flip {
-    right: 92px;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 36px;
+    border: 0;
     background: none;
-    color: var(--nib-muted);
+    color: var(--nib-ink);
+    cursor: pointer;
   }
   .flip.next {
-    right: 56px;
-  }
-  /* (from a discography: Back stands between them and the ×) */
-  .back ~ .flip {
-    right: 136px;
-  }
-  .back ~ .flip.next {
-    right: 100px;
+    box-shadow: inset 1px 0 0 var(--nib-line);
   }
   .flip:hover {
-    color: var(--nib-ink);
-    transform: translateX(-2px);
+    background: var(--nib-glass2);
   }
-  .flip.next:hover {
-    transform: translateX(2px);
+  .flip:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: -3px;
+    border-radius: inherit;
+  }
+  .flip :global(svg) {
+    transition: translate 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .flip:hover :global(svg) {
+    translate: -2px 0;
+  }
+  .flip.next:hover :global(svg) {
+    translate: 2px 0;
   }
   .flip:disabled {
     background: none;
-    transform: none;
-    opacity: 0.3;
     cursor: default;
+  }
+  .flip:disabled :global(svg) {
+    opacity: 0.3;
+    translate: none;
   }
   /* opened from an artist's discography: laid over it, so no notch and nothing unfolding */
   .drop.nested {
@@ -2111,6 +2138,7 @@
     max-height: none;
     margin: 0;
     padding: 48px 40px 32px 48px;
+    --back: 48px;
     border-radius: inherit;
     animation: none;
     box-shadow: inset 0 0 0 1px var(--nib-line);
@@ -2119,11 +2147,18 @@
     display: none;
   }
   /* (a long name ends before the buttons by the ×) */
-  .drop:not(.sleeve) .flip ~ header h3 {
-    padding-right: 72px;
+  .drop:not(.sleeve) .pair ~ header h3 {
+    padding-right: 124px;
   }
-  .drop:not(.sleeve) .back ~ header h3 {
-    padding-right: 116px;
+  /* (Back's own line above it all) */
+  .drop.nested:not(.sleeve) {
+    padding-top: 68px;
+  }
+  .drop.nested.sleeve.sleeve {
+    padding-top: 72px;
+  }
+  .drop.nested:not(.sleeve) .slv ~ header h3 {
+    padding-right: 0;
   }
   .drop.sleeve header {
     /* (the name's own room above it, inside what scrolls) */
@@ -2165,6 +2200,7 @@
       .drop.sleeve {
         grid-template-columns: 38% minmax(0, 1fr);
         padding: 60px 56px 40px 64px;
+        --back: 64px;
       }
       .drop.sleeve:not(.single) .slv {
         width: min(100%, 50vh);
@@ -2298,7 +2334,7 @@
       padding-right: 48px;
     }
     /* (no room for them beside the name: the arrow keys do it) */
-    .flip {
+    .pair {
       display: none;
     }
     .drop:not(.sleeve) .find {
@@ -2323,7 +2359,7 @@
     .drop.sleeve h3 {
       padding-right: 48px;
     }
-    .flip {
+    .pair {
       display: none;
     }
     .drop.sleeve .find {

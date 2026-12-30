@@ -9,6 +9,7 @@
   import { pageOf } from '../lib/uri';
   import type { Discography, Release, SpotifyAdapter } from '../spotify/adapter';
   import ArtistTop from './ArtistTop.svelte';
+  import BackTo from './BackTo.svelte';
   import Icon from './Icon.svelte';
   import ReleaseCard, { KINDS } from './ReleaseCard.svelte';
 
@@ -19,6 +20,7 @@
     variant = 'drop',
     onclose,
     onback,
+    backTo = '',
     onrecord,
   }: {
     spotify: SpotifyAdapter;
@@ -27,6 +29,8 @@
     variant?: 'drop' | 'sleeve';
     onclose: (leaving?: boolean) => void;
     onback: () => void;
+    /** what's under it */
+    backTo?: string;
     /** `among`: the records in sight, in their order, to flip through */
     onrecord: (uri: string, shown: { name: string; coverUrl: string | null }, among: readonly Release[]) => void;
   } = $props();
@@ -77,7 +81,7 @@
 <svelte:window ononline={again} />
 
 <section class="shelf" class:sleeve={variant === 'sleeve'} aria-label="{called}, full discography">
-  <button class="back" type="button" onclick={onback} aria-label="Back" title="Back (Esc)"><Icon name="back" size={17} /></button>
+  <BackTo to={backTo} {onback} />
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close"><Icon name="x" size={17} /></button>
   <div class="all">
     <ArtistTop {spotify} {uri} {shelf} {called} {failed} {came} tall={variant === 'sleeve'} {onrecord} />
@@ -120,6 +124,7 @@
     position: relative;
     display: grid;
     --side: 32px;
+    --back: var(--side);
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     /* the same however many there are, so nothing under it moves as they come in */
     /* (as tall as the record it was opened from, which keeps its place under it; no taller for having many, or it would
@@ -239,7 +244,6 @@
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
-  .back,
   .x {
     position: absolute;
     z-index: 2;
@@ -254,16 +258,9 @@
     background: color-mix(in srgb, var(--nib-panel) 84%, transparent);
     transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
-  .back {
-    right: 60px;
-  }
   .x:hover {
     background: var(--nib-panel);
     transform: rotate(90deg);
-  }
-  .back:hover {
-    background: var(--nib-panel);
-    transform: translateX(-2px);
   }
   .covers {
     display: grid;
@@ -347,7 +344,6 @@
     .wait :is(span, i) {
       animation: none;
     }
-    .back,
     .x {
       transition: none;
     }

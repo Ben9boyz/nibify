@@ -64,13 +64,13 @@ describe.each(['sleeve', 'drop'] as const)('flipping through the covers (%s)', (
     await fireEvent.click(card('a'));
     await settle();
     const button = (name: string) => document.querySelector<HTMLButtonElement>(`.nib-pull-back:not(.leaving) [aria-label="${name}"], .nib-drop [aria-label="${name}"]`)!;
-    expect([button('The one before').disabled, button('The next one').disabled]).toEqual([true, false]);
-    button('The next one').focus();
-    await fireEvent.click(button('The next one'));
+    expect([button('Previous album').disabled, button('Next album').disabled]).toEqual([true, false]);
+    button('Next album').focus();
+    await fireEvent.click(button('Next album'));
     await settle();
     expect(open()).toBe('Record b');
     // (pressed again and again: it stays under your finger)
-    expect(document.activeElement).toBe(button('The next one'));
+    expect(document.activeElement).toBe(button('Next album'));
   });
 
   it("isn't for a field you type in, nor with ⌘ (Spotify's own next song)", async () => {

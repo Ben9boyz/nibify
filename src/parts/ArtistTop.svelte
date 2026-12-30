@@ -130,7 +130,7 @@
   }
   /* (with no banner there's nothing to see up there) */
   header.bare.bare {
-    height: 150px;
+    height: clamp(166px, 11cqi, 196px);
   }
   /* into the sheet itself, and on behind the first songs: whatever the picture, the name and they are on hardly
      anything but the sheet's own ground */

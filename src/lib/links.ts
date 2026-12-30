@@ -23,6 +23,9 @@ export interface OpenRecord {
   from: HTMLElement | null;
 }
 
+/** whether a link to that record opens it in nibify */
+export const linksHere = (uri: string): boolean => settings.home === 'nibify' && settings.nibLinks && /^spotify:(album|playlist):/.test(uri) && opensNow(uri) !== 'page';
+
 /** Opens it in nibify, when links lead there. False: Spotify's page is the place for it. */
 export function openInNibify(spotify: SpotifyAdapter, uri: string, from: Element | null = null): boolean {
   if (settings.home !== 'nibify' || !settings.nibLinks) return false;
@@ -32,7 +35,7 @@ export function openInNibify(spotify: SpotifyAdapter, uri: string, from: Element
     return true;
   }
   // (Spotify's own page was chosen for albums: for these too)
-  if (!/^spotify:(album|playlist):/.test(uri) || opensNow(uri) === 'page') return false;
+  if (!linksHere(uri)) return false;
   return !window.dispatchEvent(new CustomEvent<OpenRecord>(OPEN, { cancelable: true, detail: { uri, from: from instanceof HTMLElement ? from : null } }));
 }
 
