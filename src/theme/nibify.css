@@ -1848,11 +1848,13 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
 /* (…and on a label of the accent, where names stand under the covers: found from across a wide window, its art left clear) */
 :root:not(.nib-names-over) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing :is(.acc-name, .acc-tile-name) {
   width: fit-content;
-  max-width: calc(100% - 10px);
+  /* (as wide as the cover, no bolder than the others: a name that fits without the label fits on it) */
+  max-width: calc(100% - 2px);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  translate: 5px 3px;
+  font-weight: 600;
+  translate: 1px 3px;
   border-radius: 3px;
   color: var(--nib-on-brass);
   background: var(--nib-brass);

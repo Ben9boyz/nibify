@@ -645,10 +645,11 @@
   --sk-btn: transparent;
   --sk-btn-on: color-mix(in srgb, var(--nib-ink) 20%, transparent);
   --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
-  --sk-slab: color-mix(in srgb, var(--sk-night) 40%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-night) 56%, transparent);
   --sk-slab-line: transparent;
   --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
-  --sk-panel: color-mix(in srgb, var(--sk-night) 44%, transparent);
+  /* (the sky's still there behind, but no star's line runs through a word) */
+  --sk-panel: color-mix(in srgb, var(--sk-night) 74%, transparent);
   --sk-panel-r: 18px;
   --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
   --sk-play: var(--nib-ink);
@@ -673,6 +674,13 @@
   margin-left: 14px;
   background: var(--nib-ink);
   clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+}
+
+/* (its hairlines are thinner than a dot of the screen when small) */
+:root[data-nib-scene='starlight'] body.nibify .nib-np-info :is(h1, h2, [data-testid='context-item-link']),
+:root[data-nib-scene='starlight'] body.nibify .nib-np-head h2,
+:root[data-nib-scene='starlight'] body.nibify .Root__now-playing-bar [data-testid='context-item-link'] {
+  -webkit-text-stroke: 0.4px currentColor;
 }
 
 /* ── Jazz Bar: black lacquer inlaid with brass, two fine lines round everything as on a deco cabinet; a club's lettering ── */
