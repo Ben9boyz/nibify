@@ -1,6 +1,7 @@
 // Themes of your own: each ready-made one can be made again from its parts, and parts of several go together.
-import { cleanDesign, cleanOwn, DIAL_NAMES, DIALS, freshDesign, fromCode, madeAs, PARTS, thrown, toCode, type From } from '../src/lib/design';
+import { cleanDesign, cleanOwn, DIAL_NAMES, DIALS, freshDesign, fromCode, madeAs, PAINTED_PARTS, PARTS, thrown, toCode, type From } from '../src/lib/design';
 import { alike, dialNow, offers, partOf, rulesOf, saysOf, skinOf, split } from '../src/lib/skin';
+import { contrast } from '../src/lib/ground';
 import skins from '../src/theme/skins.css?raw';
 import { isPainted, PAINTED_NAMES, PLAIN_NAMES, THEME_NAMES } from '../src/lib/themes';
 
@@ -82,6 +83,27 @@ describe('parts of several', () => {
     // (a plain colour under another is no background at all)
     const panel = split(tokens(css, 'dark').get('--sk-panel')!, ',');
     expect(panel.every((l) => /gradient\(|url\(|^var\(--nib-texture/.test(l))).toBe(true);
+  });
+
+  it('a colour picked for a part: read on by night and by day, and nothing it lays on is left without', () => {
+    for (const base of ['nibify', 'noir', 'jazz'] as From[])
+      for (const part of PAINTED_PARTS)
+        for (const colour of ['#ffffff', '#000000', '#e23b2e', '#ffe14a']) {
+          const d = freshDesign();
+          for (const p of PARTS) d.parts[p] = base;
+          d.paints[part] = colour;
+          const css = skinOf(d);
+          const before = skinOf({ ...d, paints: freshDesign().paints });
+          for (const side of SIDES) {
+            const made = tokens(css, side);
+            const ink = side === 'dark' ? '#ece4d8' : '#2c2620';
+            const on = { panels: '--sk-panel', buttons: '--sk-btn', slab: '--sk-slab' }[part as 'panels'];
+            if (on) expect(contrast(made.get(on)!, ink)).toBeGreaterThanOrEqual(4.9);
+            if (part === 'play') expect(contrast(made.get('--sk-play')!, made.get('--sk-play-ink')!)).toBeGreaterThan(4);
+            for (const r of rulesOf(css)) for (const [k, v] of r.decls) for (const [, t] of v.matchAll(/var\((--sk-[\w-]+)\)/g)) expect([base, part, side, r.selector, k, t, made.has(t!) || before.includes(`${r.selector} {`) || r.decls.some(([o]) => o === t)]).toEqual([base, part, side, r.selector, k, t, true]);
+          }
+        }
+    expect(cleanDesign({ paints: { play: 'red;}', line: '#ABCDEF' } }).paints).toMatchObject({ play: null, line: '#abcdef' });
   });
 
   it('each part offers what differs, and what isn’t offered has its like', () => {

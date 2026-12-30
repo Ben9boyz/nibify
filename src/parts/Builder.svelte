@@ -5,11 +5,13 @@
 -->
 <script lang="ts">
   import { blendCss } from '../lib/blend';
-  import { DIALS, TEXTURES, type Behind, type Colours, type Design, type Dial as DialName, type From, type Part } from '../lib/design';
+  import { DIALS, TEXTURES, type Behind, type Colours, type Design, type Dial as DialName, type From, type PaintedPart, type Part } from '../lib/design';
+  import { coverTone } from '../lib/coverColours';
   import type { Blur } from '../lib/grade';
+  import { groundFor, type CoverTone, type Ground } from '../lib/ground';
   import { askLetters } from '../lib/lettering';
-  import { canUndo, change, codeNow, dropOwn, newOwn, pasteOwn, plainDials, renameOwn, setDesign, setDial, setPart, startFrom, surprise, undo } from '../lib/own.svelte';
-  import { changeRoom, groundOfLook } from '../lib/room.svelte';
+  import { canUndo, change, codeNow, dropOwn, newOwn, pasteOwn, plainDials, renameOwn, setDesign, setDial, setPaint, setPart, startFrom, surprise, undo } from '../lib/own.svelte';
+  import { changeRoom, groundOfLook, groundOfOwn } from '../lib/room.svelte';
   import { say } from '../lib/say';
   import { setAccent, setBackground, setCoverBlur, setCoverGlow, settings, type Accent, type Background, type Look } from '../lib/settings.svelte';
   import { alike, dialNow, offers, saysOf } from '../lib/skin';
@@ -80,10 +82,21 @@
     ['yes', 'Black and white'],
   ] as const;
 
+  // (what your own choice gives, whatever's on now; and the album's, which needs its cover's colours)
+  let tone = $state.raw<CoverTone | null>(null);
+  $effect(() => {
+    const url = cover;
+    let on = true;
+    if (url) void coverTone(url).then((t) => on && (tone = t), () => {});
+    return () => (on = false);
+  });
+  const mine = $derived(own ? groundOfOwn({ ...own, design: { ...own.design, colours: null } }, tone, settings.scheme) : null);
+  const album = $derived(groundFor(tone));
   const colourDots = (c: string): string => {
-    const g = c === OWN ? null : groundOfLook(c as Look, settings.scheme);
-    return g ? `--g:${g.ground};--a:${g.accent}` : '--g:var(--nib-room);--a:var(--nib-brass)';
+    const g = c === OWN ? mine : groundOfLook(c as Look, settings.scheme);
+    return dots(g);
   };
+  const dots = (g: Ground | null) => (g ? `--g:${g.ground};--a:${g.accent}` : '--g:var(--nib-room);--a:var(--nib-brass)');
   const behindPicture = (b: Behind): string => {
     if (b === 'cover') return cover ? `center / cover url("${cover}")` : 'linear-gradient(120deg, var(--nib-amb), var(--nib-room))';
     if (b === 'blend') return blendCss(design.blend);
@@ -128,6 +141,20 @@
     {#snippet before(f)}<PartPicture part={p} from={f} {side} {cover} />{/snippet}
   </Chips>
 {/snippet}
+{#snippet paint(p: PaintedPart, plain: string)}
+  {@const c = design.paints[p]}
+  <div class="row">
+    <span class="lbl">{plain} colour</span>
+    <span class="wells">
+      {#if c}
+        {@render well(`${plain} colour`, c, (to) => setPaint(p, to))}
+        <button type="button" class="quiet" aria-label="{plain} colour: as the theme" onclick={() => setPaint(p, null)}>As the theme</button>
+      {:else}
+        <button type="button" class="quiet" aria-label="Pick: {plain} colour" onclick={() => setPaint(p, (mine ?? album)?.accent ?? '#d6a84e')}>Pick…</button>
+      {/if}
+    </span>
+  </div>
+{/snippet}
 {#snippet well(label: string, value: string, onset: (c: string) => void)}
   <input class="well" type="color" aria-label={label} {value} oninput={(e) => onset(e.currentTarget.value)} />
 {/snippet}
@@ -153,7 +180,7 @@
     <summary>Start over from a ready-made look</summary>
     <div class="starts">
       {#each [['album', 'Nibify'], ['glass', 'Liquid Glass'], ...COLOURS.slice(1)] as [l, name] (l)}
-        <button type="button" onclick={() => room(() => startFrom(l as Look))}><i class="dots" style={colourDots(l === 'album' || l === 'glass' ? OWN : l!)}></i>{name}</button>
+        <button type="button" onclick={() => room(() => startFrom(l as Look))}><i class="dots" style={l === 'album' || l === 'glass' ? dots(album) : colourDots(l!)}></i>{name}</button>
       {/each}
     </div>
   </details>
@@ -237,16 +264,20 @@
       {@render dial('panelRound', 'Corners')}
       {#if design.parts.panels !== 'glass'}{@render dial('panelLine', 'Edge')}{@render dial('panelSolid', 'Solid')}{/if}
     </div>
+    {#if design.parts.panels !== 'glass'}{@render paint('panels', 'Panel')}{/if}
     {#if design.parts.panels !== 'glass'}
       <Chips label="Made of" options={STUFF} value={design.texture ?? 'theirs'} onpick={(t: string) => setDesign({ texture: t === 'theirs' ? null : (t as Design['texture']) })} />
     {/if}
   {:else if place === 'buttons'}
     {@render pieces('buttons')}
     <div class="dials">{@render dial('buttonRound', 'Corners')}</div>
+    {@render paint('buttons', 'Button')}
     {@render pieces('slab')}
     <div class="dials">{@render dial('slabRound', 'Corners')}</div>
+    {@render paint('slab', 'Row')}
     {@render pieces('play')}
     <div class="dials">{@render dial('playRound', 'Corners')}{@render dial('playGlow', 'Glow')}</div>
+    {@render paint('play', 'Play button')}
   {:else if place === 'covers'}
     {@render pieces('covers')}
     <div class="dials">{@render dial('coverRound', 'Corners')}{@render dial('coverShadow', 'Shadow')}{@render dial('coverTilt', 'Tilt')}{@render dial('coverHalo', 'Glow when playing')}</div>
@@ -254,8 +285,10 @@
   {:else}
     {@render pieces('line')}
     <div class="dials">{@render dial('lineHigh', 'Thickness')}</div>
+    {@render paint('line', 'Line')}
     {@render pieces('knob')}
     <div class="dials">{@render dial('knobSize', 'Handle size')}{@render dial('volumeHigh', 'Volume thickness')}</div>
+    {@render paint('knob', 'Volume')}
   {/if}
   <div class="row foot">
     <small>Everything you change is kept in this theme.</small>
@@ -401,6 +434,7 @@
   }
   .wells {
     display: flex;
+    align-items: center;
     gap: 10px;
   }
   small {

@@ -9,6 +9,9 @@ import { isPainted, PAINTED_NAMES, themeOf, THEME_NAMES, type Painted, type Them
 export type From = 'nibify' | 'spotify' | 'glass' | Theme;
 export const PARTS = ['letters', 'panels', 'buttons', 'slab', 'play', 'covers', 'line', 'knob'] as const;
 export type Part = (typeof PARTS)[number];
+/** the parts that can have a colour of their own, whoever's they are */
+export const PAINTED_PARTS = ['panels', 'buttons', 'slab', 'play', 'line', 'knob'] as const satisfies readonly Part[];
+export type PaintedPart = (typeof PAINTED_PARTS)[number];
 /** whose colours: a ready-made one's; null: the background and the accent as they're picked (settings) */
 export type Colours = Theme | 'spotify' | null;
 /** what's behind: the album's cover blurred, colours of your own run into each other, a theme's scene, Spotify's black, or nothing */
@@ -58,6 +61,8 @@ export interface Design {
   /** covers in black and white until they're under the hand or play: null as theirs are */
   grey: boolean | null;
   dials: Record<Dial, number | null>;
+  /** a part's own colour: null as it has it */
+  paints: Record<PaintedPart, string | null>;
 }
 export const BLEND = ['#5b2f86', '#c9553f', '#143a52', '#e0a955'];
 const all = (from: From) => Object.fromEntries(PARTS.map((p) => [p, from])) as Record<Part, From>;
@@ -74,6 +79,7 @@ export const PLAINEST: Design = {
   capitals: false,
   grey: null,
   dials: Object.fromEntries(DIAL_NAMES.map((d) => [d, null])) as Design['dials'],
+  paints: Object.fromEntries(PAINTED_PARTS.map((p) => [p, null])) as Design['paints'],
 };
 export const freshDesign = (): Design => structuredClone(PLAINEST);
 
@@ -91,6 +97,7 @@ export function cleanDesign(saved: unknown): Design {
   const d = freshDesign();
   const parts = (s.parts ?? {}) as Record<string, unknown>;
   const dials = (s.dials ?? {}) as Record<string, unknown>;
+  const paints = (s.paints ?? {}) as Record<string, unknown>;
   return {
     colours: s.colours === 'spotify' || (typeof s.colours === 'string' && themeOf(s.colours)) ? (s.colours as Colours) : null,
     accentToo: s.accentToo === true,
@@ -104,6 +111,7 @@ export function cleanDesign(saved: unknown): Design {
     capitals: s.capitals === true,
     grey: typeof s.grey === 'boolean' ? s.grey : null,
     dials: Object.fromEntries(DIAL_NAMES.map((k) => [k, within(dials[k], DIALS[k][0], DIALS[k][1])])) as Design['dials'],
+    paints: Object.fromEntries(PAINTED_PARTS.map((p) => [p, hexOr(paints[p], '') || null])) as Design['paints'],
   };
 }
 

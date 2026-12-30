@@ -3,7 +3,8 @@
 // rules with it, for light and dark; a part that stays nibify's takes none, and is as nibify.css has it. So whatever a theme
 // becomes there, a theme built from it does too.
 import skins from '../theme/skins.css?raw';
-import { DIALS, type Design, type Dial, type From, type Part, PARTS } from './design';
+import { composite, contrast } from './ground';
+import { DIALS, type Design, type Dial, type From, type Part, PARTS, type PaintedPart } from './design';
 import { MATERIAL } from './textures';
 import { isPainted, THEME_NAMES, PLAIN_NAMES } from './themes';
 
@@ -146,6 +147,27 @@ function turned(d: Design): Decls {
   if (d.font) out.push(['--nib-display', `'${d.font}'`]);
   return out;
 }
+/** what's written on a part, about: the room's ink */
+const INKS: Record<Side, string> = { dark: '#ece4d8', light: '#2c2620' };
+/** A colour picked, as dark or as light as the words on it need it: the same colour by night and by day. */
+export function legible(colour: string, side: Side, need = 7): string {
+  let c = colour;
+  for (let k = 0.05; contrast(c, INKS[side]) < need && k <= 1; k += 0.05) c = composite(side === 'dark' ? '#0c0a08' : '#ffffff', k, colour);
+  return c;
+}
+/** …and the colours that are picked for it by hand, over those */
+function painted(d: Design, side: Side): Decls {
+  const { panels, buttons, slab, play, line, knob } = d.paints;
+  const flat = (c: string) => `linear-gradient(${c}, ${c})`;
+  const out: Decls = [];
+  if (panels && d.parts.panels !== 'glass') out.push(['--sk-panel', legible(panels, side)]);
+  if (buttons) out.push(['--sk-btn', legible(buttons, side, 5)], ...(d.parts.buttons === 'nibify' ? [['--sk-btn-on', `color-mix(in srgb, var(--nib-ink) 16%, ${legible(buttons, side, 5)})`] as [string, string]] : []));
+  if (slab) out.push(['--sk-slab', legible(slab, side, 5)]);
+  if (play) out.push(['--sk-play', play], ['--sk-play-ink', contrast(play, '#14110e') > contrast(play, '#ffffff') ? '#14110e' : '#ffffff']);
+  if (line) out.push(['--sk-fill', flat(line)]);
+  if (knob) out.push(['--sk-knob', knob], ['--sk-vol-fill', flat(knob)]);
+  return out;
+}
 /** a panel's background with more under it: the room's own colour, or a material on top */
 function backed(value: string, d: Design, from: From): string {
   let layers = value === 'initial' ? [] : split(value, ',');
@@ -202,7 +224,7 @@ export function skinOf(d: Design): string {
     for (const p of PARTS) for (const [k, v] of partOf(p, from(p), side)) says.set(k, v);
     // (nibify's volume beside a theme's line would fill as that does)
     if (from('knob') === 'nibify' && from('line') !== 'nibify') says.set('--sk-vol-fill', 'linear-gradient(var(--nib-brass), var(--nib-brass))');
-    for (const [k, v] of dials) says.set(k, v);
+    for (const [k, v] of [...dials, ...painted(d, side)]) says.set(k, v);
     if (from('panels') !== 'glass') {
       const now = says.get('--sk-panel') ?? 'initial';
       const then = backed(now, d, from('panels'));
@@ -218,6 +240,8 @@ export function skinOf(d: Design): string {
     if (from(p) !== 'nibify' && from(p) !== 'glass') return /./;
     const on = (Object.keys(TURNS) as Dial[]).filter((k) => TURNS[k]![0] === p && d.dials[k] !== null).map((k) => TURNS[k]![1].source);
     if (p === 'letters' && (d.font || d.capitals)) on.push('^(font|letter-spacing)$');
+    // (the lines ask for theirs by themselves)
+    if (d.paints[p as PaintedPart] && p !== 'line' && p !== 'knob') on.push(p === 'slab' ? '^(background|border-radius)$' : '^(background|color|fill)$');
     if (p === 'panels' && d.texture && from(p) !== 'glass') on.push('^background$');
     if (from(p) === 'glass') return on.length ? new RegExp(on.filter((s) => s.includes('radius')).join('|') || '^$') : null;
     return on.length ? new RegExp(on.join('|')) : null;

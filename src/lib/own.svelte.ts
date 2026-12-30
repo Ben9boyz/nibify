@@ -1,6 +1,6 @@
 // The themes of your own, changed (Settings → Colours; what one is made of: design.ts). Whatever is changed goes into the one that's
 // on at once, so there's nothing to save; and can be taken back, step by step, for as long as Spotify runs.
-import { cleanOwn, freshDesign, fromCode, madeAs, nameOf, newId, thrown, toCode, type Design, type Dial, type From, type OwnParts, type Part } from './design';
+import { cleanOwn, freshDesign, fromCode, madeAs, nameOf, newId, thrown, toCode, type Design, type Dial, type From, type OwnParts, type PaintedPart, type Part } from './design';
 import { nextName, ownParts, partsOf, save, settings, type Look } from './settings.svelte';
 
 /** as they were before each change, the last at the end */
@@ -31,11 +31,12 @@ export function undo(): void {
 export const setDesign = (to: Partial<Design>): void => change(Object.keys(to).join(), () => Object.assign(settings.design, to));
 export const setPart = (part: Part, from: From): void => change(`part ${part}`, () => (settings.design.parts[part] = from));
 export const setDial = (dial: Dial, n: number | null): void => change(`dial ${dial}`, () => (settings.design.dials[dial] = n));
+export const setPaint = (part: PaintedPart, colour: string | null): void => change(`paint ${part}`, () => (settings.design.paints[part] = colour));
 /** All of it from another look, or thrown together. */
 export const startFrom = (look: Look): void => change('all', () => Object.assign(settings, madeAs(look)));
 export const surprise = (): void => change('all', () => Object.assign(settings, thrown()));
 /** the numbers as their parts have them again */
-export const plainDials = (): void => change('all dials', () => Object.assign(settings.design, { dials: freshDesign().dials, texture: null, grey: null, font: '', capitals: false }));
+export const plainDials = (): void => change('all dials', () => Object.assign(settings.design, { dials: freshDesign().dials, paints: freshDesign().paints, texture: null, grey: null, font: '', capitals: false }));
 
 /** Another theme of your own, on at once: made as the look that's on is. */
 export function newOwn(parts: OwnParts = settings.look === 'custom' ? ownParts() : madeAs(settings.look), name = nextName()): void {
