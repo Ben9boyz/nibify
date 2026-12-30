@@ -511,6 +511,11 @@ it('in full screen’s queue a song plays on one press, and Up next is the name 
   openFullScreen();
   expect(document.querySelector('.full .next')!.textContent).toMatch(/^\s*Up nextNoon$/);
   expect(document.querySelector('.full .next img, .full .next .pic')).toBeNull();
+  const away = () => document.querySelector('.full .next')!.classList.contains('away');
+  // (no words for this one: the queue is there in their place, and has the next one in it)
+  await waitFor(() => expect(away()).toBe(true));
+  await fireEvent.click(await screen.findByRole('button', { name: 'Lyrics' }));
+  await waitFor(() => expect(away()).toBe(false));
   await fireEvent.click(await screen.findByRole('button', { name: 'Queue' }));
   await fireEvent.click(await screen.findByTitle('Play Dusk'));
   await waitFor(() => expect(s.spotify.nowPlaying().track?.name).toBe('Dusk'));

@@ -2,6 +2,7 @@
 // has ended, the DJ), and its own buttons are dimmed there: so are nibify's, and pressed all the same, they say why. Repeat
 // goes past a way that isn't allowed to the next one. What a press came to is kept for the Report.
 import type { NowPlaying, Repeat, SpotifyAdapter } from '../spotify/adapter';
+import { shuffleIsYours } from './lentShuffle';
 import { say, tryTo } from './say';
 
 const ORDER: Repeat[] = ['off', 'context', 'track'];
@@ -26,6 +27,7 @@ export async function pressShuffle(spotify: SpotifyAdapter, after: () => void): 
   const now = spotify.nowPlaying();
   const to = !now.shuffle;
   if (now.cant?.shuffle) return note('shuffle: not allowed'), say('No shuffle on Spotify’s own radio. Play an album or a playlist.');
+  shuffleIsYours();
   await tryTo(`turn shuffle ${to ? 'on' : 'off'}`, spotify.setShuffle(to));
   const done = spotify.nowPlaying().shuffle === to;
   note(`shuffle ${to ? 'on' : 'off'}: ${done ? 'done' : 'NOT done'}`);

@@ -621,8 +621,8 @@
             </span>
           </span>
           {#if track && next}
-            <!-- (the queue beside the record has it already: it fades away, its place kept) -->
-            <button class="next" class:away={side === 'queue'} type="button" onclick={() => jump(next.uid)} title="Play it now">
+            <!-- (the queue beside the record has it already, as it does for a song without words: it fades away, its place kept) -->
+            <button class="next" class:away={side === 'queue' || !!tracklist} type="button" onclick={() => jump(next.uid)} title="Play it now">
               <!-- (from the record that's on: its cover and its artist are there already, unless this song is another's, as on a collection) -->
               {#if !sameRecord}<Cover src={next.track.coverUrl} title={next.track.name} class="pic" />{/if}
               <span class="nt"><small>Up next</small><b>{next.track.name}</b>{#if !sameRecord || next.track.artists[0]?.name !== track.artists[0]?.name}<span>{next.track.artists.map((a) => a.name).join(', ')}</span>{/if}</span>
