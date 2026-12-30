@@ -39,6 +39,8 @@
   import Film from './Film.svelte';
   import FilmWay from './FilmWay.svelte';
   import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
+  import { playRecord, playSong } from '../lib/playRecord';
+  import { WAY_SAID, wayNow } from '../lib/shuffleMemory.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
   import FullCanvas from './FullCanvas.svelte';
@@ -301,13 +303,13 @@
     other = track && rec.uri === track.album.uri ? null : { rec, from };
     holding = true;
   }
-  /** the record in your hands begins, from a song or as a whole (in any order while Shuffle is on); the crate goes back */
+  /** the record in your hands begins, from a song or as a whole (as Spotify has it, shuffled or not); the crate goes back */
   function begin(uri?: string): void {
     const rec = other?.rec;
     if (!rec) return void (track && uri && tryTo('play that', spotify.playAlbum(track.album.uri, uri), player.refresh));
-    const mixed = !uri && now.shuffle && (itsSongs?.songs.length ?? 2) > 1;
     picking = false;
-    void tryTo(`play ${rec.name}`, mixed ? spotify.playShuffled(rec.uri) : spotify.playAlbum(rec.uri, uri ?? itsSongs?.songs[0]?.uri), () => (player.refresh(), queue.refresh()));
+    const done = () => (player.refresh(), queue.refresh());
+    void (uri ? tryTo(`play ${rec.name}`, playSong(spotify, rec.uri, uri), done) : playRecord(spotify, rec.uri, done));
   }
   const title = $derived(titleOf(track?.name ?? 'The platter is empty.'));
   // ── the song's music video, when one is on: in Spotify's own big view, the smoothest there is, this one aside for as long
@@ -589,7 +591,7 @@
       {#if track}
         <div class="desk nib-lens">
           <div class="pill">
-            <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={18} /></button>
+            <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title={WAY_SAID[wayNow(now)]}><Icon name={now.smart ? 'smart' : 'shuffle'} size={18} /></button>
             <button class="cb" type="button" onclick={act(() => lockedStep('previous') || spotify.previous())} aria-label="Previous"><Icon name="prev" size={20} /></button>
             <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}><Icon name={now.paused ? 'play' : 'pause'} size={22} /></button>
             <button class="cb" type="button" onclick={act(() => lockedStep('next') || spotify.next())} aria-label="Next"><Icon name="next" size={20} /></button>

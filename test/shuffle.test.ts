@@ -162,33 +162,47 @@ it("Shuffle that Spotify does well is left to it, and the Report says what playe
   delete (globalThis as any).Spicetify;
 });
 
-it('Play leaves Shuffle as it was: Spotify turning it on with the record is put back, a press of your own is not', async () => {
+it('shuffled only if Spotify has it so: found off once it plays, it begins at its first song, and Shuffle is left alone', async () => {
   const { S, a, songs } = record((s) => s.slice(1));
   await a.setShuffle(false);
-  const plays = S.Player.playUri.getMockImplementation();
-  S.Player.playUri.mockImplementation(async (...args: any[]) => {
-    await plays(...args);
-    setTimeout(() => void S.Player.origin.setShuffle(true), 150);
-  });
-  await a.playAlbum('spotify:album:x', songs[0]);
-  await vi.waitFor(() => expect(a.playedReport().pressed).toMatch(/Spotify turned shuffle on with it, put back/), 2000);
-  await vi.waitFor(() => expect(S.Player.getShuffle()).toBe(false));
-  await a.playAlbum('spotify:album:x', songs[0]);
-  document.dispatchEvent(new Event('pointerdown'));
-  await new Promise((r) => setTimeout(r, 500));
-  expect(S.Player.getShuffle()).toBe(true);
-  delete (globalThis as any).Spicetify;
-});
-
-it('Shuffle turned off by nibify just before a record plays stays off: it isn’t put back as it was', async () => {
-  const { S, songs, a } = record((s) => s.slice(1, 7));
-  await S.Player.origin?.setShuffle?.(true);
-  S.Player.setShuffle?.(true);
-  expect(S.Player.getShuffle()).toBe(true);
-  const plays = S.Player.playUri;
-  S.Player.playUri = vi.fn(async (...args: unknown[]) => (await a.setShuffle(false), plays(...args)));
-  await a.playAlbum('spotify:album:x', songs[2]);
-  await new Promise((r) => setTimeout(r, 2300));
-  expect(S.Player.getShuffle()).toBe(false);
+  S.Player.data = { context: { uri: 'spotify:album:other' }, item: { uri: 'spotify:track:o' } };
+  const set = vi.spyOn(S.Player.origin, 'setShuffle');
+  await a.playShuffled('spotify:album:x', { asSpotify: true });
+  expect(set).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(S.Player.playUri).toHaveBeenCalledTimes(2), 3000);
+  expect(S.Player.playUri.mock.calls[1][2].skipTo.uri).toBe(songs[0]);
+  expect(set).not.toHaveBeenCalled();
+  expect(a.playedReport().pressed).toContain('Spotify has it off for this one');
   delete (globalThis as any).Spicetify;
 }, 6000);
+
+/** Spotify's own Shuffle in its bar, going round: off, on, and smart where there is any */
+function bar(S: any, has: boolean) {
+  document.body.innerHTML = '<div class="Root__now-playing-bar"><div class="player-controls__left"><button aria-label="Tilfeldig"></button><button data-testid="control-button-skip-back"></button></div></div>';
+  const button = document.querySelector('button')!;
+  S.Player.data.smartShuffle = false;
+  button.addEventListener('click', () => {
+    if (S.Player.data.smartShuffle) return void ((S.Player.data.smartShuffle = false), S.Player.origin.setShuffle(false));
+    if (S.Player.getShuffle()) return void (has ? (S.Player.data.smartShuffle = true) : S.Player.origin.setShuffle(false));
+    S.Player.origin.setShuffle(true);
+  });
+}
+it('Smart Shuffle: on by Spotify’s own button, off by it too; a record that has none is just shuffled', async () => {
+  const { S, a } = record((s) => s);
+  bar(S, true);
+  await a.setShuffle(false);
+  expect(await a.smartShuffle()).toBe(true);
+  expect(a.nowPlaying()).toMatchObject({ shuffle: true, smart: true });
+  await a.setShuffle(false);
+  expect(a.nowPlaying().shuffle).toBe(false);
+  expect(a.nowPlaying().smart).toBeUndefined();
+  await a.cycleShuffle();
+  await a.cycleShuffle();
+  expect(a.nowPlaying().smart).toBe(true);
+  bar(S, false);
+  await a.setShuffle(true);
+  expect(await a.smartShuffle()).toBe(false);
+  expect(a.nowPlaying().shuffle).toBe(true);
+  document.body.innerHTML = '';
+  delete (globalThis as any).Spicetify;
+});

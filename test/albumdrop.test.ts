@@ -84,7 +84,7 @@ it('Play plays the record from its start each time; paused in it, Continue goes 
   const shuffled = vi.spyOn(spotify, 'playShuffled');
   await screen.findByRole('button', { name: 'Continue: Song 1' });
   await fireEvent.click(screen.getByRole('button', { name: 'Play album' }));
-  expect(shuffled).toHaveBeenCalledWith(URI);
+  expect(shuffled).toHaveBeenCalledWith(URI, { asSpotify: true });
 });
 
 it('Ctrl+F brings a field in an album that fills the view, and leaves only what is looked for', async () => {

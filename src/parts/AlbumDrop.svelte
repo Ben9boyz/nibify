@@ -31,7 +31,8 @@
   import { forgetRecord, lastRead, readRecord } from '../lib/records';
   import { queueUp } from '../lib/queueUp';
   import { goOn, leftOff, onPlaces } from '../lib/leftOff';
-  import { playRecord } from '../lib/playRecord';
+  import { playRecord, playSong } from '../lib/playRecord';
+  import { nextWay, WAY_SAID, wayNow, wayOf } from '../lib/shuffleMemory.svelte';
   import { say, tryTo } from '../lib/say';
   import { every } from '../lib/beat';
   import { keepSort, nextSort, runs, sorted, sortOf, type Column, type Sort } from '../lib/sorted';
@@ -767,7 +768,7 @@
   const play = (from?: AlbumSong) => {
     // (in a playlist twice: from the one that was pressed)
     const copy = from ? order.slice(0, Math.max(0, order.indexOf(from))).filter((s) => s.uri === from.uri).length : 0;
-    void tryTo(from ? 'play that song' : `play this ${what}`, spotify.playAlbum(uri, from?.uri, ...(copy ? [copy] : [])), player.refresh);
+    void tryTo(from ? 'play that song' : `play this ${what}`, from ? playSong(spotify, uri, from.uri, ...(copy ? [copy] : [])) : spotify.playAlbum(uri), player.refresh);
   };
   const goBack = () => left && void tryTo('go on from there', goOn(spotify, uri, left), player.refresh);
   const toggle = () => {
@@ -779,7 +780,10 @@
     if (player.now.shuffle) await spotify.setShuffle(false).catch(() => {});
     toggle();
   };
-  /** Play: always from its start, or in any order while Spotify's shuffle is on. Where you were has a button of its own */
+  /** shuffled or not: as it plays now, or as it's to be played */
+  const way = $derived(playsThis ? wayNow(player.now) : wayOf(uri));
+  const mix = () => (playsThis ? void pressShuffle(spotify, player.refresh) : nextWay(uri));
+  /** Play: always from its start, or in any order when that's how Spotify has it. Where you were has a button of its own */
   const begins = () => {
     void playRecord(spotify, uri, player.refresh);
   };
@@ -851,8 +855,8 @@
       <p class="meta" aria-hidden="true">&nbsp;<i class="line" style:width="11em"></i></p>
     {/if}
     <div class="acts">
-      <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
-      {#if !single}<button class="mix" class:on={player.now.shuffle} class:cant={player.now.cant?.shuffle} type="button" disabled={empty || album?.songs.length === 1} onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={player.now.shuffle} title={album?.songs.length === 1 ? 'It has one song' : player.now.shuffle ? 'Shuffle is on' : 'Shuffle is off'}><Icon name="shuffle" size={20} /></button>{/if}
+      <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : way === 'off' ? 'From the start' : `${WAY_SAID[way]}: in any order`}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
+      {#if !single}<button class="mix" class:on={way !== 'off'} class:cant={playsThis && player.now.cant?.shuffle} type="button" disabled={empty || album?.songs.length === 1} onclick={mix} aria-label="Shuffle" aria-pressed={way !== 'off'} title={album?.songs.length === 1 ? 'It has one song' : WAY_SAID[way]}><Icon name={way === 'smart' ? 'smart' : 'shuffle'} size={20} /></button>{/if}
       {#if album && mine.known && canKeep(uri)}{@render keeper({ uri, name }, 'your library', 22)}{/if}
       {#if resumes}<button class="ghost" type="button" onclick={goOnHere} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
       {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}

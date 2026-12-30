@@ -225,16 +225,25 @@ describe('the drop-down', () => {
     expect(spotify.nowPlaying().track).toBeNull();
   });
 
-  it("Shuffle is Spotify's own, on or off: pressed, nothing starts, and Play then plays it in any order", async () => {
+  it('Shuffle of one that isn’t playing: how it is to be played, on, smart or off; nothing starts, and what plays keeps its own', async () => {
     const { spotify } = await open();
     const mixed = vi.spyOn(spotify, 'playShuffled');
+    const smart = vi.spyOn(spotify, 'smartShuffle');
     const shuffle = screen.getByRole('button', { name: 'Shuffle' });
+    // (never seen: as Spotify's own Play has a playlist)
+    expect(shuffle.title).toBe('Shuffle is on');
     await fireEvent.click(shuffle);
-    await waitFor(() => expect(shuffle.getAttribute('aria-pressed')).toBe('true'));
-    expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, track: null });
+    expect(shuffle.title).toBe('Smart Shuffle is on');
+    await fireEvent.click(shuffle);
+    expect(shuffle.getAttribute('aria-pressed')).toBe('false');
+    await fireEvent.click(shuffle);
+    await fireEvent.click(shuffle);
+    expect(spotify.nowPlaying()).toMatchObject({ shuffle: false, track: null });
     await fireEvent.click(screen.getByRole('button', { name: /Play playlist/ }));
     await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, contextUri: 'spotify:playlist:p' }));
-    expect(mixed).toHaveBeenCalledWith('spotify:playlist:p');
+    expect(mixed).toHaveBeenCalledWith('spotify:playlist:p', { asSpotify: false });
+    await waitFor(() => expect(smart).toHaveBeenCalled(), { timeout: 3000 });
+    await waitFor(() => expect(shuffle.title).toBe('Smart Shuffle is on'));
   });
 
   it("Shuffle follows the player's bar, and Continue turns it off", async () => {

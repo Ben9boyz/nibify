@@ -16,6 +16,7 @@ import type { MenuEntry } from '../parts/Menu.svelte';
 import type { Album, NowPlaying, PlayRequest, SkipKind, SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 import { tryTo } from './say';
+import { setWay } from './playRecord';
 
 // What can be locked: an album, and a playlist too when Settings → Player says so (a playlist's lock is a "CD":
 // it holds for the playlist's length, at most MAX_LOCK_S, as nibify-old's did).
@@ -321,12 +322,12 @@ export async function goSheet(): Promise<void> {
   }
   const { order, lock, mins } = sh.choice;
   if (sh.mode === 'start') {
-    // (first, then played, or it starts in the order it was in)
-    if (order !== 'shuffle' || sh.songUri) await s.setShuffle(order === 'shuffle').catch(() => {});
     const from = lockableNow(s.nowPlaying());
     leaving = from === sh.uri ? null : from;
     asked = sh.uri;
     await tryTo('play that', order === 'shuffle' && !sh.songUri ? shuffleRecord(s, sh.uri) : playRecord(s, sh.uri, sh.songUri ?? undefined));
+    // (once it plays: Spotify keeps Shuffle for each record, and before that it's the last one's)
+    if (order !== 'shuffle' || sh.songUri) void setWay(s, sh.uri, order === 'shuffle' ? 'on' : 'off');
   }
   if (lock === 'off' || justPlay) return;
   // (asked in Free, from the bottom bar: a lock holds only in Intentional, so it switches there, without asking again

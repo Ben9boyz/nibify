@@ -30,7 +30,7 @@ describe('shuffle and repeat', () => {
     await pressRepeat(spotify, () => {});
     expect(said()).toContain('repeat');
     expect(spotify.nowPlaying().repeat).toBe('off');
-    expect(modesReport(spotify.nowPlaying())).toMatch(/shuffle NO.*repeat: not allowed$/);
+    expect(modesReport(spotify.nowPlaying())).toMatch(/shuffle NO.*repeat: not allowed;/);
   });
 
   it('repeat goes past the one way that is not allowed', async () => {

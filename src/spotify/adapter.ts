@@ -35,6 +35,10 @@ export interface NowPlaying {
   positionMs: number;
   paused: boolean;
   shuffle: boolean;
+  /** … and it's Smart Shuffle (Spotify's own songs in between) */
+  smart?: true;
+  /** shuffled by nibify itself, Spotify's shuffle being off or not */
+  mixed?: true;
   repeat: Repeat;
   /** what Spotify doesn't allow while this plays (its own radio, the DJ); left out: all of it's allowed */
   cant?: { shuffle?: true; repeatAll?: true; repeatOne?: true };
@@ -216,6 +220,10 @@ export interface SpotifyAdapter {
   seek(ms: number): void;
   /** Done once Spotify has it on (or off): what's played after it is then shuffled from its first song. */
   setShuffle(on: boolean): Promise<void>;
+  /** Shuffle as Spotify's own button goes round: on, Smart Shuffle where what plays has it, off. */
+  cycleShuffle(): Promise<void>;
+  /** Smart Shuffle for what plays; where it has none, just shuffled. Whether it's on. */
+  smartShuffle(): Promise<boolean>;
   /** Resolves once Spotify has it so; rejects when it won't. */
   setRepeat(mode: Repeat): Promise<void>;
   setVolume(volume: number): void;
@@ -310,8 +318,8 @@ export interface SpotifyAdapter {
    *  `gone`: the playlist was closed, no more is asked */
   playlistStreams(uri: string, songs: readonly { uri: string; album: { uri: string } }[], gone?: AbortSignal): Promise<Map<string, number>>;
   /** Every play started on this computer (Spotify's own buttons, the 2D view, playAlbum) is asked of `allow` first;
-   *  refused, it doesn't play at all; answered with something to do, it plays once that's done. Another device's plays aren't seen. */
-  guardPlays(allow: (play: PlayRequest) => boolean | (() => Promise<unknown>)): Unsubscribe;
+   *  refused, it doesn't play at all. Another device's plays aren't seen. */
+  guardPlays(allow: (play: PlayRequest) => boolean): Unsubscribe;
   /** Every skip and seek on this computer (Spotify's own buttons and keys, and next/previous/seek here) is asked of
    *  `allow` first; refused, it doesn't happen. */
   guardSkips(allow: (skip: SkipKind) => boolean): Unsubscribe;
@@ -319,8 +327,9 @@ export interface SpotifyAdapter {
    *  from its first or from the one with `copy` of it before it. */
   playAlbum(uri: string, fromSongUri?: string, copy?: number): Promise<void>;
   /** Plays an album or a playlist by Spotify's own shuffle, from any song of it. Seen to once it plays: Spotify can turn
-   *  its shuffle off again, or keep the songs in their order, as it starts another record. */
-  playShuffled(uri: string): Promise<void>;
+   *  its shuffle off again, or keep the songs in their order, as it starts another record. `asSpotify`: only if that's how Spotify has this one; found not to be, it begins at
+   *  its first song, in order. */
+  playShuffled(uri: string, how?: { asSpotify?: boolean }): Promise<void>;
   /** Plays an artist, what's listened to the most first, or from one of those songs on, as their own page does. */
   playArtist(uri: string, from?: Pick<PopularSong, 'uri' | 'albumUri'>): Promise<void>;
   // navigation inside Spotify

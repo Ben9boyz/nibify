@@ -171,13 +171,8 @@ export function createFakeSpotify(
 
   const skipGuards = new Set<(k: 'next' | 'previous' | 'seek') => boolean>();
   const skipAllowed = (k: 'next' | 'previous' | 'seek') => [...skipGuards].every((g) => g(k));
-  const guards = new Set<(p: { contextUri: string | null; songUri: string | null }) => boolean | (() => Promise<unknown>)>();
-  const allowed = (contextUri: string | null, songUri: string | null) => {
-    const says = [...guards].map((g) => g({ contextUri, songUri }));
-    if (says.some((s) => !s)) return false;
-    for (const first of says) if (typeof first === 'function') void first();
-    return true;
-  };
+  const guards = new Set<(p: { contextUri: string | null; songUri: string | null }) => boolean>();
+  const allowed = (contextUri: string | null, songUri: string | null) => [...guards].every((g) => g({ contextUri, songUri }));
 
   return {
     playFromSpotify(list, contextUri, from) {
@@ -239,6 +234,15 @@ export function createFakeSpotify(
     async setShuffle(on: boolean) {
       if (opts.cant?.shuffle) throw new Error('shuffle stayed as it was');
       state.shuffle = on;
+      delete state.smart;
+    },
+    async cycleShuffle() {
+      if (state.shuffle && !state.smart && state.contextUri?.startsWith('spotify:playlist:')) await this.smartShuffle();
+      else await this.setShuffle(!state.shuffle);
+    },
+    async smartShuffle() {
+      state.shuffle = state.smart = true;
+      return true;
     },
     async setRepeat(mode: Repeat) {
       state.repeat = mode;
@@ -349,8 +353,8 @@ export function createFakeSpotify(
       const places = ordered.flatMap((t, i) => (t.uri === fromSongUri ? [i] : []));
       this.play(ordered, uri, places[copy] ?? places[0] ?? 0);
     },
-    async playShuffled(uri) {
-      await this.setShuffle(true);
+    async playShuffled(uri, { asSpotify = false } = {}) {
+      if (!asSpotify) await this.setShuffle(true);
       await this.playAlbum(uri);
     },
     async playArtist(uri, from) {

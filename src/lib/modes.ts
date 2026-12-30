@@ -2,8 +2,8 @@
 // has ended, the DJ), and its own buttons are dimmed there: so are nibify's, and pressed all the same, they say why. Repeat
 // goes past a way that isn't allowed to the next one. What a press came to is kept for the Report.
 import type { NowPlaying, Repeat, SpotifyAdapter } from '../spotify/adapter';
-import { shuffleIsYours } from './lentShuffle';
 import { say, tryTo } from './say';
+import { pressedTo, wayNow, waysReport } from './shuffleMemory.svelte';
 
 const ORDER: Repeat[] = ['off', 'context', 'track'];
 export const REPEAT_SAID: Record<Repeat, string> = { off: 'Repeat', context: 'Repeat all', track: 'Repeat one' };
@@ -21,16 +21,18 @@ const note = (what: string) => {
   pressed.push(what);
   if (pressed.length > 6) pressed.shift();
 };
-export const modesReport = (now: NowPlaying): string => `Spotify allows shuffle ${now.cant?.shuffle ? 'NO' : 'yes'}, repeat all ${now.cant?.repeatAll ? 'NO' : 'yes'}, repeat one ${now.cant?.repeatOne ? 'NO' : 'yes'}; pressed: ${pressed.join(' | ') || '(none yet)'}`;
+export const modesReport = (now: NowPlaying): string => `Spotify allows shuffle ${now.cant?.shuffle ? 'NO' : 'yes'}, repeat all ${now.cant?.repeatAll ? 'NO' : 'yes'}, repeat one ${now.cant?.repeatOne ? 'NO' : 'yes'}; pressed: ${pressed.join(' | ') || '(none yet)'}; ${waysReport()}; now ${wayNow(now)}`;
 
+/** off, on and, in a playlist, Smart Shuffle, as Spotify's own button goes round */
 export async function pressShuffle(spotify: SpotifyAdapter, after: () => void): Promise<void> {
   const now = spotify.nowPlaying();
-  const to = !now.shuffle;
   if (now.cant?.shuffle) return note('shuffle: not allowed'), say('No shuffle on Spotify’s own radio. Play an album or a playlist.');
-  shuffleIsYours();
-  await tryTo(`turn shuffle ${to ? 'on' : 'off'}`, spotify.setShuffle(to));
-  const done = spotify.nowPlaying().shuffle === to;
-  note(`shuffle ${to ? 'on' : 'off'}: ${done ? 'done' : 'NOT done'}`);
+  const list = !!now.contextUri?.startsWith('spotify:playlist:');
+  const was = wayNow(now);
+  await tryTo('change shuffle', list ? spotify.cycleShuffle() : spotify.setShuffle(!now.shuffle));
+  const is = spotify.nowPlaying();
+  note(`shuffle from ${was}: ${wayNow(is) === was ? 'NOT changed' : wayNow(is)}`);
+  pressedTo(is);
   after();
 }
 

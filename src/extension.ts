@@ -28,7 +28,7 @@ import { startQueueDrop } from './lib/queueDrop';
 import { startPlaces } from './lib/putBack';
 import { startLeftOff } from './lib/leftOff';
 import { onRounds, roundOf, startRounds } from './lib/round';
-import { startLentShuffle } from './lib/lentShuffle';
+import { startShuffleMemory } from './lib/shuffleMemory.svelte';
 import { playRecord } from './lib/playRecord';
 import { startVinylSound } from './lib/vinylSound';
 import { startHeard } from './lib/heard.svelte';
@@ -91,7 +91,7 @@ whenReady(() => {
   part('marks', () => startMarks());
   part('pictures', () => startPictures());
   part('undo', () => startUndo(spotify));
-  part('Shuffle lent to a playlist', () => startLentShuffle(spotify));
+  part('Shuffle as each record had it', () => startShuffleMemory(spotify));
   part('dropped on the player', () => startQueueDrop(spotify));
   part('playlists put back', () => startPlaces((uris) => spotify.rememberPlaces(uris)));
   // a record's own sound over the music, when Settings says so
@@ -110,7 +110,7 @@ whenReady(() => {
     playing: playingUris,
     on: () => !spotify.nowPlaying().paused,
     pause: () => spotify.togglePlay(),
-    play: (uri) => playRecord(spotify, uri, undefined, { mixed: true }),
+    play: (uri) => playRecord(spotify, uri),
     round: (uri) => (settings.coverLine ? roundOf(uri) : null),
     rev: () => rounds,
   });

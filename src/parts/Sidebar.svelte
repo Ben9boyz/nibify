@@ -29,6 +29,7 @@
   import type { Device, Repeat, SpotifyAdapter } from '../spotify/adapter';
   import SleepButton from './SleepButton.svelte';
   import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
+  import { WAY_SAID, wayNow } from '../lib/shuffleMemory.svelte';
   import Icon from './Icon.svelte';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import ArtistCard from './ArtistCard.svelte';
@@ -211,7 +212,7 @@
       </span>
       <span class="pk-time" aria-hidden="true"><span>{clock(at)}</span><span>{clock(track.durationMs)}</span></span>
       <span class="pk-ctl">
-        <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title="Shuffle"><Icon name="shuffle" size={16} /></button>
+        <button class="cb sm" class:sel={now.shuffle} class:cant={now.cant?.shuffle} type="button" onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={now.shuffle} title={WAY_SAID[wayNow(now)]}><Icon name={now.smart ? 'smart' : 'shuffle'} size={16} /></button>
         <button class="cb" type="button" onclick={stepOr('previous')} aria-label="Previous"><Icon name="prev" size={18} /></button>
         <button class="cb big" type="button" onclick={act(() => spotify.togglePlay())} aria-label={now.paused ? 'Play' : 'Pause'}>
           <Icon name={now.paused ? 'play' : 'pause'} size={18} />

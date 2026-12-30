@@ -16,6 +16,7 @@
   import { hugeCover, pictureOf } from '../lib/imageUrl';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { settings } from '../lib/settings.svelte';
+  import { WAY_SAID, wayOf } from '../lib/shuffleMemory.svelte';
   import { sizeOf } from '../lib/title';
   import type { Album, NowPlaying, ShelfRecord, Track } from '../spotify/adapter';
   import Cover from './Cover.svelte';
@@ -222,7 +223,7 @@
           <h2 title={rec.name} style:--fit={sizeOf(rec.name, 32)}>{rec.name}</h2>
           <p class="by" title={by}>{by}</p>
         </div>
-        {#if onto && !its && !(album && !count)}<button class="begin" type="button" onclick={() => begin()} aria-label="Play {rec.name}" title={now.shuffle ? 'Play it, in any order: Shuffle is on' : 'Play it'}><Icon name="play" size={20} /></button>{/if}
+        {#if onto && !its && !(album && !count)}<button class="begin" type="button" onclick={() => begin()} aria-label="Play {rec.name}" title={wayOf(rec.uri) === 'off' ? 'Play it' : `Play it, in any order: ${WAY_SAID[wayOf(rec.uri)]}`}><Icon name="play" size={20} /></button>{/if}
       </header>
       <div class="songs" class:two style:--size={size.toFixed(2)} bind:this={list}>
         {#each discs as disc (disc.number)}
