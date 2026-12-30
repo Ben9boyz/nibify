@@ -103,6 +103,8 @@ describe('the room', () => {
   // (finding the text in sight took 40 to 75 ms of every new record, the owner's Report, though it hardly changed)
   it('looks for the text to fade only where the ink changes: not from one dark record to another', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => setTimeout(cb, 16));
+    vi.stubGlobal('cancelAnimationFrame', clearTimeout);
     const looks = vi.spyOn(document, 'createTreeWalker');
     const spotify = createFakeSpotify();
     const tones: Record<string, CoverTone> = { night: NIGHT, dusk: { main: '#1c1420', accent: '#8040a0', light: 0.1 }, cream: CREAM };
@@ -119,7 +121,12 @@ describe('the room', () => {
     expect(root.style.getPropertyValue('--nib-cover')).toContain('dusk');
     expect(looks).not.toHaveBeenCalled();
     await play('cream');
+    // (once what Spotify changes for the song has been drawn: before, the window was laid out twice)
+    expect(looks).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20);
+    await settle();
     expect(looks).toHaveBeenCalled();
+    expect(root.style.getPropertyValue('--nib-cover')).toContain('cream');
     looks.mockRestore();
     vi.unstubAllGlobals();
   });

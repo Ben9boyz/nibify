@@ -864,7 +864,7 @@
   <div class="body">
     {#if empty}
       <p class="calm">{isList ? 'No songs in here yet.' : 'No songs on this one.'}</p>
-      {#if isList && album?.editable}<div class="songs table"><div class="besides"><Recommended {spotify} {uri} {name} songs={album.songs} {playingSong} onlink={go} /></div></div>{/if}
+      {#if isList && album?.editable}<div class="songs table alone"><div class="besides"><Recommended {spotify} {uri} {name} songs={album.songs} {playingSong} onlink={go} /></div></div>{/if}
     {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
@@ -1788,6 +1788,10 @@
   .besides {
     grid-column: 1 / -1;
     padding: 18px 12px 8px;
+  }
+  /* (in line with what's said over it) */
+  .songs.alone {
+    margin-left: -12px;
   }
   .drop:not(.sleeve) .songs:not(.table) .besides {
     height: 58px;

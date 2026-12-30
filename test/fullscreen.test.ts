@@ -104,7 +104,8 @@ describe('the full-screen player', () => {
     document.body.appendChild(before);
     before.focus();
     openFullScreen();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close full screen' }));
+    // (the view itself: on its ✕, opened by a key, there was a ring round that each time)
+    expect(document.activeElement).toBe(dialog());
     await fireEvent.keyDown(window, { key: 'Escape' });
     expect(document.activeElement).toBe(before);
   });

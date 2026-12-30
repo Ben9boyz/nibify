@@ -1,7 +1,7 @@
 <!--
   Under the songs of a playlist you can add to, as on Spotify's own pages: songs that go with it, ten at a time, each with
   Add, and Refresh for other ones. One that's added goes up into the playlist and the next takes its place. Read a moment
-  after the playlist has opened: one only passed by asks nothing of Spotify.
+  after the playlist has opened, and once they're near: one only passed by asks nothing of Spotify.
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -33,6 +33,7 @@
   } = $props();
 
   const WAIT_MS = 700;
+  const NEAR_PX = 900;
   const SHOWN = 10;
   /** (some to spare: Refresh and what follows an added one are there at once) */
   const READ = 30;
@@ -69,10 +70,26 @@
     }
     if (n === asked) busy = false;
   }
+  // (under hundreds of songs, only once they're scrolled near)
+  let box = $state<HTMLElement>();
   $effect(() => {
     void uri;
-    const soon = setTimeout(() => void untrack(read), WAIT_MS);
-    return () => (clearTimeout(soon), asked++);
+    const at = box;
+    if (!at) return;
+    let near: IntersectionObserver | undefined;
+    const soon = setTimeout(() => {
+      if (typeof IntersectionObserver !== 'function') return void untrack(read);
+      near = new IntersectionObserver(
+        (seen) => {
+          if (!seen.some((e) => e.isIntersecting)) return;
+          near?.disconnect();
+          void untrack(read);
+        },
+        { root: at.closest('.songs'), rootMargin: `${NEAR_PX}px 0px` },
+      );
+      near.observe(at);
+    }, WAIT_MS);
+    return () => (clearTimeout(soon), near?.disconnect(), asked++);
   });
 
   function refresh(): void {
@@ -96,7 +113,7 @@
   const enqueue = (t: Track) => void tryTo('add it to the queue', queueUp(spotify, [t.uri], `${short(t.name)} added to the queue`), () => (queued = t.uri));
 </script>
 
-{#if busy || failed || shown.length}
+<div bind:this={box}>{#if busy || failed || shown.length}
   <section aria-label="Recommended" aria-busy={busy}>
     <h4>Recommended</h4>
     <p>{failed ? "Spotify didn't answer just now." : songs.length ? "Based on what's in this playlist" : "Based on this playlist's name"}</p>
@@ -119,7 +136,7 @@
     {/if}
     <button class="more" class:busy type="button" disabled={busy} onclick={failed ? () => void read() : refresh}><Icon name="refresh" size={15} />{failed ? 'Try again' : 'Refresh'}</button>
   </section>
-{/if}
+{/if}</div>
 
 <style>
   section,

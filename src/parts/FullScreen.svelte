@@ -463,7 +463,8 @@
     };
   });
   onMount(() => {
-    x?.focus();
+    // (on the view itself, not on its ✕: opened by a key, that had a ring round it each time)
+    if (full) stepInto(full);
     wake();
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -632,6 +633,7 @@
 <style>
   /* the whole window: the room's paint, held a little darker, the cover's colours glowing behind the deck */
   .full {
+    outline: none;
     position: fixed;
     inset: 0;
     z-index: 9000;

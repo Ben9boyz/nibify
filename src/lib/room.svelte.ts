@@ -27,6 +27,7 @@ import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings
 import { sceneOf, sceneReady } from './scenes';
 import { blendOf } from './blend';
 import type { Design, OwnTheme } from './design';
+import { onceDrawn } from './focus';
 import { filed, skinOf, textureIn } from './skin';
 import { MATERIAL, textureOf } from './textures';
 import { isPainted, sideOf, themeOf, THEMES, type Painted, type Side } from './themes';
@@ -647,7 +648,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         }, HOLD_MS);
         return () => clearTimeout(later);
       }
-      return lookFor(
+      let waits: (() => void) | undefined;
+      const off = lookFor(
         url,
         (l) => {
           // (the DJ talking between two songs, whose picture can't be read: the room stays, it went dark and back each time)
@@ -657,12 +659,18 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
           if (l) playingIs(url);
           // (nor where the room goes by no album)
           const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album' || stageIn(roomSettings));
-          if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
-          else now();
+          if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) {
+            // (the text in sight is looked for: once what Spotify is changing for the new song has been drawn, or the window is
+            // laid out for the looking and again for the rest of it, 200 ms in the owner's Report)
+            const text = turns(l?.tone ?? null);
+            if (text && untrack(() => look) && !document.hidden) waits = onceDrawn(() => across(now, true));
+            else across(now, text);
+          } else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
         },
         read,
       );
+      return () => (off(), waits?.());
     });
     const tone = $derived(chosenTone(look?.tone ?? null, choice));
     const aura = $derived(lightOf(look, roomSettings));
