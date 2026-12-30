@@ -13,12 +13,31 @@ let opener: (() => void) | null = null;
 /** Spotify's views that sleep behind it: those the window's own grid gives their size */
 const BEHIND = '.Root__main-view, .Root__right-sidebar, .Root__nav-bar, .Root__now-playing-bar, .Root__globalNav, .Root__top-bar';
 
+/** Settings fills the window (parts/Settings.svelte): Spotify's views fade out behind it and sleep, all of them, and only the
+ *  room is left; what it returns brings them back. */
+export function clearBehind(): () => void {
+  const views = [...document.querySelectorAll<HTMLElement>(`${BEHIND}, body > .nib-pull, body > .nib-pull-dim`)];
+  const fades = views.map((v) => v.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: CLEAR_MS, fill: 'forwards', easing: 'ease-out' }));
+  let wake: (() => void) | null = null;
+  // (and the glass they lie on, which isn't in them: nibify.css)
+  document.body.classList.add('nib-cleared');
+  const t = setTimeout(() => (wake = sleepBehind(true)), CLEAR_MS);
+  return () => {
+    clearTimeout(t);
+    document.body.classList.remove('nib-cleared');
+    wake?.();
+    for (const f of fades) f?.cancel();
+    for (const v of views) v.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: CLEAR_MS, easing: 'ease-out' });
+  };
+}
+const CLEAR_MS = 200;
+
 const OURS = '.Root__right-sidebar .nib-np-deck';
 
 /** Puts them to sleep, each held at the size it has; what it returns wakes them. */
-function sleepBehind(): () => void {
+function sleepBehind(all = false): () => void {
   // (Spotify's panel stays up where its Canvas is shown again here: asleep, it may hold it still. What's nibify's in it sleeps)
-  const canvas = settings.fullCanvas !== 'off';
+  const canvas = !all && settings.fullCanvas !== 'off';
   const views = [...document.querySelectorAll<HTMLElement>(canvas ? `${BEHIND.replace('.Root__right-sidebar, ', '')}, ${OURS}` : BEHIND)].map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
   for (const { view, size } of views) {
     view.style.containIntrinsicSize = size;

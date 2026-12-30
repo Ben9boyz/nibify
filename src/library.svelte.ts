@@ -110,6 +110,32 @@ function watchView(view: Shown, everyMs: number): Unsubscribe {
   };
 }
 
+/** how far over the page Spotify's library lies once it's opened over it (px; beside it, it ends where the page starts) */
+const OVER = 80;
+/** Spotify's own library can be opened over the page: marked then (body.nib-library-wide), since it's see-through. */
+function watchWide(everyMs: number): Unsubscribe {
+  let nav: Element | null = null;
+  const resized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => read());
+  const read = () => {
+    const now = document.querySelector('.Root__nav-bar');
+    if (now !== nav) {
+      resized?.disconnect();
+      if (now) resized?.observe(now);
+      nav = now;
+    }
+    const page = document.querySelector('.Root__main-view');
+    const wide = !!now && !!page && now.getBoundingClientRect().right > page.getBoundingClientRect().left + OVER;
+    if (document.body.classList.contains('nib-library-wide') !== wide) document.body.classList.toggle('nib-library-wide', wide);
+  };
+  read();
+  const timer = every(timed('library: how wide', read), everyMs);
+  return () => {
+    timer();
+    resized?.disconnect();
+    document.body.classList.remove('nib-library-wide');
+  };
+}
+
 export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const view = $state<Shown>({ ...libraryView(null), collapsed: false });
   const stop = $effect.root(() => {
@@ -126,6 +152,9 @@ export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): U
       document.body.classList.toggle('nib-library-dynamic', on);
       // (and on the page itself, for nibify.css: once html:has(body…), asked again on every change in the window)
       document.documentElement.classList.toggle('nib-library-dynamic', on);
+    });
+    $effect(() => {
+      if (theirs) return watchWide(everyMs);
     });
     $effect(() => {
       if (ours) return watchView(view, everyMs);

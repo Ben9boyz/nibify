@@ -2,12 +2,13 @@
   Settings, the one ⚙'s panel. Down its left the places (Home, Turntable, Colours, Player, Help; the 3D shelf first of all, but
   only while you're at it); on its right that place's settings, in cards named after what they change: a name to the left,
   the choice to the right, large enough to read across a table. Only what's likely to be changed is in sight, the rest
-  behind More (the owner's asks). The turntable has a live preview at its top, unless full screen, which has the turntable
-  itself, is open. Home's and the shelf's own settings are kept where they always were and applied live (lib/views.ts);
+  behind More (the owner's asks). It fills the window; what's right of the choices shows what they do as they're made:
+  the window itself, small, or the turntable. The shelf's own change the shelf, which is seen there instead. Home's and the shelf's own settings are kept where they always were and applied live (lib/views.ts);
   the last row opens that view's own panel, whose button is hidden now.
 -->
 <script lang="ts">
   import { drawnSlowly } from '../lib/drawnBy';
+  import { clearBehind } from '../lib/fullscreen';
   import { keepInside } from '../lib/focus';
   import { tick, untrack } from 'svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
@@ -43,6 +44,7 @@
   import TurntablePreview from './TurntablePreview.svelte';
   import Switch from './Switch.svelte';
   import Ticks from './Ticks.svelte';
+  import WindowPreview from './WindowPreview.svelte';
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
@@ -77,8 +79,10 @@
   const pick3D = (key: string, value: unknown) => (threeD = set3D({ [key]: value }));
   let quality = $state<Quality>(readQuality());
 
-  /** full screen is open: the turntable is there to be seen already */
-  const full = document.body.classList.contains('nib-full');
+  // (Spotify's views away, so only the room is behind; the shelf's settings are judged by the shelf)
+  const cleared = $derived(side !== '3d');
+  $effect(() => (cleared ? clearBehind() : undefined));
+
   let box = $state<HTMLElement>();
   /** the cover of the record playing, which the small records take their colours from */
   let on = $state(untrack(() => spotify.nowPlaying().track?.coverUrl ?? null));
@@ -171,12 +175,13 @@
         {:else if side === 'player'}
           <PlayerTab />
         {:else if side === 'record'}
-          {#if !full}<TurntablePreview {spotify} />{/if}
-          <RecordLook cover={on} previewed={!full} />
+          <RecordLook cover={on} previewed />
         {:else if side === 'keys'}
           <KeysTab {onclose} />
         {:else if side === '2d'}
           <HomeChoice {spotify} />
+          <!-- (all of nibify's own covers, which with Spotify's Home aren't there: only what works then too is left) -->
+          {#if settings.home === 'nibify'}
           <section>
             <h4>Covers</h4>
             <div class="rows" class:linked={settings.rowsLinked}>
@@ -204,9 +209,10 @@
             <Ticks label="Songs in a playlist" options={LIST_COLUMNS} off={settings.listWithout} onflip={(c) => flipColumn('listWithout', c)} />
           </section>
           <LibraryTab />
+          {/if}
           <section class="bare">
             <More label="More">
-              {@render compact('splitPlaylists')}
+              {#if settings.home === 'nibify'}{@render compact('splitPlaylists')}{/if}
               {@render compact('seasons')}
               {@render compact('recordPlays')}
               <button type="button" class="more" onclick={everythingElse}><span>Import your plays, language…</span><Icon name="forward" size={16} /></button>
@@ -244,30 +250,54 @@
       </SettingCards>
     {/key}
   </div>
+  {#if side === 'record'}
+    <div class="stage"><TurntablePreview {spotify} big /></div>
+  {:else if side !== '3d'}
+    <div class="stage"><WindowPreview {spotify} near={side === 'player' ? 'panel' : ''} plays={!!twoD.showPlays} /></div>
+  {/if}
 </div>
 
 <style>
-  /* the back of a sleeve: the room's panel colour */
   .settings {
     display: grid;
-    grid-template: 'head head' auto 'sides body' minmax(0, 1fr) 'slowly body' auto / 244px minmax(0, 1fr);
+    grid-template: 'head head stage' auto 'sides body stage' minmax(0, 1fr) 'slowly body stage' auto / 244px clamp(470px, 36vw, 720px) minmax(0, 1fr);
     height: 100%;
     position: relative;
     isolation: isolate;
-    background: var(--nib-panel);
     color: var(--nib-ink);
     font: 16px/1.4 'Manrope', sans-serif;
     /* (what a setting does: smaller than its name, and as easy to read) */
     --set-said: color-mix(in srgb, var(--nib-ink) 80%, transparent);
   }
-  /* (what the theme's own panels are made of, over it) */
-  .settings::before {
+  /* the sheet the choices are on, in the room's panel colour, and over it what the theme's own panels are made of */
+  .settings::before,
+  .settings::after {
     content: '';
-    position: absolute;
+    grid-area: 1 / 1 / -1 / 3;
     z-index: -1;
-    inset: 0;
     pointer-events: none;
+    background: var(--nib-panel);
+    box-shadow:
+      1px 0 0 var(--nib-line),
+      24px 0 60px -30px color-mix(in srgb, var(--nib-shadow) 70%, transparent);
+  }
+  .settings::after {
     background: var(--sk-panel, var(--nib-texture, none));
+    box-shadow: none;
+  }
+  .stage {
+    grid-area: stage;
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+    /* (clear of Windows' own buttons) */
+    padding: 64px clamp(24px, 2.6vw, 72px);
+    animation: come 0.35s ease-out;
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+    }
   }
   .head {
     grid-area: head;
@@ -551,10 +581,24 @@
     outline-offset: 2px;
   }
 
+  /* less room: what they do over the choices */
+  @media (max-width: 1100px) {
+    .settings {
+      /* (the picture's height is the second row's alone, or the places went down with it) */
+      grid-template: 'head stage' 80px 'sides stage' minmax(30vh, auto) 'sides body' minmax(0, 1fr) / 214px minmax(0, 1fr);
+    }
+    .stage {
+      padding: 24px 28px 18px 12px;
+    }
+    .slowly {
+      display: none;
+    }
+  }
+
   /* a narrow window: the places along the top, a picture over each name */
   @media (max-width: 700px) {
     .settings {
-      grid-template: 'head' auto 'sides' auto 'slowly' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);
+      grid-template: 'head' auto 'sides' auto 'stage' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);
     }
     .head {
       padding: 16px 18px 10px;
@@ -582,9 +626,13 @@
       height: 56px;
       transform: translateX(calc(var(--at) * 100%));
     }
-    .slowly {
-      margin: 12px 12px 0;
-      padding: 10px 14px;
+    .settings::before,
+    .settings::after {
+      grid-column-end: 2;
+    }
+    .stage {
+      height: 32vh;
+      padding: 14px 12px 0;
     }
     .body {
       padding: 14px 12px 24px;

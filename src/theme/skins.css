@@ -78,14 +78,14 @@
   box-shadow: var(--sk-panel-edge) !important;
 }
 /* the library's search, Create and picker, from what the top bar's are */
-:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create'],
+:root[data-nib-scene] body.nibify.nib-left.nib-left .main-yourLibraryX-header button[aria-label='Create'],
 :root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton) {
   border: 0 !important;
   border-radius: var(--sk-btn-r, 50%) !important;
   background: var(--sk-btn) !important;
   box-shadow: var(--sk-btn-edge, none) !important;
 }
-:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create']:hover,
+:root[data-nib-scene] body.nibify.nib-left.nib-left .main-yourLibraryX-header button[aria-label='Create']:hover,
 :root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton):hover {
   background: var(--sk-btn-on) !important;
 }
@@ -166,7 +166,7 @@
   background: none !important;
 }
 
-/* ── Midnight: dark glass, the northern lights along its upper edge; the song a comet ── */
+/* ── Aurora: dark glass, the northern lights along its upper edge, in the playing album's colours; the song a comet ── */
 :root[data-nib-scene='midnight'] {
   --nib-display: 'Marcellus';
   --sk-slant: normal;
@@ -177,8 +177,8 @@
   --sk-slab: color-mix(in srgb, var(--nib-brass) 11%, transparent);
   --sk-slab-line: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  /* fixed colour: northern light */
-  --sk-north: #5fdcc0;
+  /* fixed colour: northern light, while no album lends it its own */
+  --sk-north: var(--nib-aura, #5fdcc0);
   --sk-panel:
     linear-gradient(90deg, transparent 4%, var(--sk-north) 30%, var(--nib-brass) 62%, transparent 96%) top / 100% 1.5px no-repeat,
     radial-gradient(60% 70px at 42% 0, color-mix(in srgb, var(--sk-north) 30%, transparent), transparent) no-repeat,
@@ -897,8 +897,9 @@
   --sk-row-r: 6px;
   /* fixed colour: Spotify's own window and groove */
   --sk-window: #000000;
-  --sk-tone: #1f1f1f;
-  --sk-tone-on: #2a2a2a;
+  /* (Spotify's own #1f1f1f and #2a2a2a on its black; on another room, as far up from that) */
+  --sk-tone: color-mix(in srgb, var(--nib-ink) 5.5%, var(--nib-room));
+  --sk-tone-on: color-mix(in srgb, var(--nib-ink) 10%, var(--nib-room));
   --sk-line-off: #4d4d4d;
   --nib-display: var(--encore-title-font-stack, 'Manrope');
   --sk-slant: normal;

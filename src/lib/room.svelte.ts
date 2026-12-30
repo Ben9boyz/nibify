@@ -44,6 +44,8 @@ type Of = { look?: RoomLook; design?: Design; coverGlow?: boolean };
 const madeOf = (s: Of): Design | null => (s.look === 'custom' && s.design) || null;
 /** whose colours the room is in; 'custom': the background and the accent as they're picked */
 const coloursIn = (s: Of): string => (s.look === 'custom' ? (s.design?.colours ?? 'custom') : (s.look ?? 'album'));
+/** …and whether that theme takes its accent from the album */
+const follows = (whose: string): boolean => !!themeOf(whose)?.follows;
 /** the scene behind it */
 const stageIn = (s: Of): Painted | null => {
   const of = s.look === 'custom' ? s.design?.behind : s.look;
@@ -82,7 +84,7 @@ export function roomFor(tone: CoverTone | null, scheme: RoomScheme, s: Pick<Choi
   const whose = coloursIn(s);
   const side = sideOf(whose, scheme);
   const theirs = whose === 'spotify' ? SPOTIFYS[scheme === 'light' ? 'light' : 'dark'] : side && roomOfSide(whose, side);
-  if (theirs) return madeOf(s)?.accentToo && tone ? { ...theirs, ...accentOn(theirs, tone.accent) } : theirs;
+  if (theirs) return tone && (madeOf(s)?.accentToo || (follows(whose) && tone.accent !== side!.accent)) ? { ...theirs, ...accentOn(theirs, tone.accent) } : theirs;
   if (scheme === 'auto') return groundFor(tone);
   if (!tone) return scheme === 'light' ? groundFor(CREAM) : null;
   const light = scheme === 'light' ? Math.max(tone.light, LIGHT_COVER) : Math.min(tone.light, LIGHT_COVER - 0.01);
@@ -196,7 +198,11 @@ export function chosenTone(cover: CoverTone | null, s: Choice): CoverTone | null
   const whose = coloursIn(s);
   const side = sideOf(whose, s.scheme);
   const accentOf = (own: string) => (s.accent === 'spotify' ? SPOTIFY_GREEN : s.accent === 'custom' ? s.accentColour : (cover?.accent ?? own));
-  if (side) return madeOf(s)?.accentToo ? { ...toneOfSide(side), accent: accentOf(side.accent) } : toneOfSide(side);
+  if (side) {
+    const own = toneOfSide(side);
+    if (madeOf(s)?.accentToo) return { ...own, accent: accentOf(side.accent) };
+    return follows(whose) && cover && chroma(cover.accent) >= GREYISH ? { ...own, accent: cover.accent } : own;
+  }
   if (s.look === 'custom' && whose === 'spotify') {
     const own = s.scheme === 'light' ? SPOTIFY_LIGHT : SPOTIFY_DARK;
     return madeOf(s)?.accentToo ? { ...own, accent: accentOf(own.accent) } : own;
@@ -315,7 +321,7 @@ export const HELD_KEYS = TOKENS.map(([, k]) => k);
  *  room (the Canvas video, lib/overCanvas.ts: always dark, its text white). */
 export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
   const own = sideOf(coloursIn(roomSettings), scheme);
-  const g = roomFor(own ? { ...toneOfSide(own), ...(madeOf(roomSettings)?.accentToo && toneNow ? { accent: toneNow.accent } : {}) } : (toneNow ?? (scheme === 'dark' ? NIBIFY : null)), scheme, roomSettings)!;
+  const g = roomFor(own ? { ...toneOfSide(own), ...((madeOf(roomSettings)?.accentToo || follows(coloursIn(roomSettings))) && toneNow ? { accent: toneNow.accent } : {}) } : (toneNow ?? (scheme === 'dark' ? NIBIFY : null)), scheme, roomSettings)!;
   return Object.fromEntries(TOKENS.map(([name, k]) => [k, g[name]]));
 }
 

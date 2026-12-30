@@ -11,8 +11,11 @@ const MENUS = '[role="menu"], [role="listbox"]';
 /** the box round a menu is no more than this much bigger than the menu, on any side */
 const SNUG = 24;
 
-/** nibify's own menus and Spotify's lists in its pages, which aren't drop-downs */
-const isOurs = (el: Element) => !!el.closest('[id^="nibify-"], .acc-page, .Root__main-view, .Root__right-sidebar');
+/** Spotify's library on the left (#15), which lies on the room, not on the open page */
+const LIBRARY = '.Root__nav-bar, #Desktop_LeftSidebar_Id';
+/** nibify's own menus, and Spotify's lists in its pages and its library, which aren't drop-downs (its library's row of filters
+ *  is a list box, and stood in a menu's box: the owner's picture) */
+const isOurs = (el: Element) => !!el.closest(`[id^="nibify-"], .acc-page, .Root__main-view, .Root__right-sidebar, ${LIBRARY}`);
 
 /** The box a drop-down's menu sits in: its outermost ancestor that is still snug round it (the portal's own box, with
  *  Spotify's background and shadow), never <body> or Spotify's app. */
@@ -27,8 +30,6 @@ export function menuBox(menu: Element): HTMLElement {
   return box;
 }
 
-/** Spotify's library on the left (#15), which lies on the room, not on the open page */
-const LIBRARY = '.Root__nav-bar, #Desktop_LeftSidebar_Id';
 /** what was last pressed (a click or a right-click), since a drop-down opens from it */
 let pressed: Element | null = null;
 const fromLibrary = () => !!(pressed ?? document.activeElement)?.closest?.(LIBRARY);

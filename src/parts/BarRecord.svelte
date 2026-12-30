@@ -1,5 +1,5 @@
 <!--
-  In Spotify's bottom bar: the album art. While the record turns in the Now Playing panel, just the album, flat in the bar, as
+  In Spotify's bottom bar: the album art. It's Spotify's own, unless "Record in the bottom bar" is on (Settings → Player). Then: while the record turns in the Now Playing panel, just the album, flat in the bar, as
   an open album's cover is; while it doesn't (a Canvas plays there, or the panel is shut), the album stands up out of the
   bar with its record turning beside it (the owner's ask). Spotify's own art stays underneath,
   see-through, still its button: a press opens nibify's full screen, with Shift what Spotify has it do (the Now Playing
@@ -44,7 +44,7 @@
   const SURE_MS = 400;
   /** the record's way back in (Sleeve's own) */
   const IN_MS = 500;
-  const wanted = $derived(!turntable.there || turntable.canvas);
+  const wanted = $derived(settings.barRecord && (!turntable.there || turntable.canvas));
   let up = $state(false);
   /** it's drawn: while it's out, and on its way in */
   let record = $state(false);
@@ -69,13 +69,14 @@
     let beside = el?.closest('[data-testid="cover-art-container"], .main-nowPlayingWidget-coverArt')?.nextElementSibling;
     for (; beside; beside = beside.nextElementSibling) beside.animate?.({ translate: [`${to ? -ROOM : ROOM}px 0`, '0 0'] }, { duration: IN_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
   }
-  onDestroy(() => document.body.classList.remove('nib-bar-up'));
+  $effect(() => void document.body.classList.toggle('nib-bar-disc', settings.barRecord));
+  onDestroy(() => document.body.classList.remove('nib-bar-up', 'nib-bar-disc'));
 </script>
 
 <svelte:window onclickcapture={press} />
 
 <span class="nib-bar-record" aria-hidden="true" bind:this={el}>
-  <Sleeve {image} title={track?.album.name ?? ''} {record} out={up ? 0.45 : 0} spinning={up && !!track && !player.now.paused} press={settings.press} labelStyle={settings.labelStyle} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />
+  {#if settings.barRecord}<Sleeve {image} title={track?.album.name ?? ''} {record} out={up ? 0.45 : 0} spinning={up && !!track && !player.now.paused} press={settings.press} labelStyle={settings.labelStyle} label="{track?.artists[0]?.name ?? ''} ★ {track?.album.name ?? ''} ★" />{/if}
 </span>
 
 <style>

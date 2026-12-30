@@ -9,11 +9,12 @@
   import { tiltFor, type Tilt } from '../lib/palette';
   import { settings } from '../lib/settings.svelte';
   import type { SpotifyAdapter, Track } from '../spotify/adapter';
+  import Cover from './Cover.svelte';
   import Deck from './Deck.svelte';
   import { PRESSINGS } from './RecordLook.svelte';
   import ThisRecord from './ThisRecord.svelte';
 
-  let { spotify }: { spotify: SpotifyAdapter } = $props();
+  let { spotify, big = false }: { spotify: SpotifyAdapter; /** by itself, as large as there's room for, and under it where a song's video plays (Settings) */ big?: boolean } = $props();
 
   /** what lies on it when nothing plays */
   const BLANK: Track = { uri: '', name: '', artists: [{ uri: '', name: 'nibify' }], album: { uri: 'nibify:blank', name: 'Nothing playing' }, durationMs: 0, coverUrl: null };
@@ -52,7 +53,7 @@
   }
 </script>
 
-<div class="preview" role="group" aria-label="Preview" onpointermove={follow} onpointerleave={() => (pointer = null)}>
+<div class="preview" class:big role="group" aria-label="Preview" onpointermove={follow} onpointerleave={() => (pointer = null)}>
   <div class="deckbox" class:plinth={settings.deck !== 'none'}>
     <Deck bind:el={deck} {track} paused={false} needle={record.needle ?? ARM} record="{record.onDeck || 'blank'}{small ? ' 45' : ''}" size={small ? '45' : 'lp'} gaps={record.gaps} {tilt} />
   </div>
@@ -64,6 +65,11 @@
       <span class="said">{small && !record.single ? 'A single looks like this' : now.track ? track.artists[0]?.name : 'Play something to see it in its colours'}</span>
     {/if}
   </div>
+  {#if big}
+    <div class="full" data-canvas={settings.fullCanvas} class:low={settings.canvasLow && settings.fullCanvas === 'room'} aria-hidden="true">
+      <i class="disc"></i><span class="video"><Cover src={track.coverUrl} title="" class="pic" /></span><span class="said1"><i></i><i></i><b></b></span>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -111,6 +117,152 @@
     color: var(--set-said, var(--nib-muted));
     font-size: 0.89em;
   }
+  /* by itself */
+  .big {
+    position: static;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    gap: 28px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    background: none;
+    container-type: size;
+  }
+  .big::before {
+    content: none;
+  }
+  .big .deckbox {
+    grid-column: 1 / -1;
+    align-self: center;
+    justify-self: center;
+    width: min(94cqw, calc((100cqh - 190px) * 1.25));
+  }
+  .big .album {
+    font-size: 30px;
+  }
+  /* full screen, small: the record, the song's name and its buttons, and the video where it's asked to be */
+  .full {
+    position: relative;
+    width: 232px;
+    aspect-ratio: 16 / 9;
+    border-radius: 10px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--nib-ink) 7%, var(--nib-room));
+    box-shadow: 0 0 0 1px var(--nib-line);
+  }
+  .full > * {
+    position: absolute;
+    transition: all 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .full .disc {
+    /* fixed colour: a black record */
+    background: radial-gradient(circle closest-side, var(--nib-brass) 0 32%, #171513 34%);
+    left: 16%;
+    top: 24%;
+    width: 27%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+  }
+  .video {
+    left: 39%;
+    top: 6%;
+    width: 22%;
+    height: 88%;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .video :global(.pic) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: sway 5s ease-in-out infinite alternate;
+  }
+  @keyframes sway {
+    from {
+      transform: scale(1.2) translateX(-6%);
+    }
+    to {
+      transform: scale(1.35) translateX(7%);
+    }
+  }
+  .said1 {
+    left: 58%;
+    top: 36%;
+    display: grid;
+    gap: 7px;
+    width: 26%;
+  }
+  .said1 i {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--nib-ink);
+  }
+  .said1 i + i {
+    width: 60%;
+    opacity: 0.5;
+  }
+  .said1 b {
+    justify-self: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--nib-brass);
+  }
+  [data-canvas='room'] .disc {
+    left: 6%;
+  }
+  [data-canvas='room'] .said1 {
+    left: 41.5%;
+    width: 17%;
+  }
+  .low .said1 {
+    top: 62%;
+  }
+  [data-canvas='beside'] .video {
+    left: 5%;
+  }
+  [data-canvas='beside'] .disc {
+    left: 33%;
+  }
+  [data-canvas='beside'] .said1 {
+    left: 67%;
+  }
+  [data-canvas='cover'] .video {
+    left: 12%;
+    top: 26%;
+    width: 24%;
+    height: 44%;
+  }
+  [data-canvas='off'] .video {
+    left: 12%;
+    top: 26%;
+    width: 24%;
+    height: 44%;
+    opacity: 0;
+  }
+  /* over the choices, in a smaller window: the turntable beside its name, as high as there's room for */
+  @media (max-width: 1100px) {
+    .big {
+      grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+    }
+    .big .deckbox {
+      grid-column: 1;
+      width: min(60cqw, calc(100cqh * 1.25));
+    }
+    .big .album {
+      font-size: 24px;
+    }
+    .full {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .video :global(.pic) {
+      animation: none;
+    }
+  }
   @container setting (max-width: 560px) {
     .preview {
       grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
@@ -123,7 +275,7 @@
   }
   /* a low window: smaller, or it was all there was to see */
   @media (max-height: 800px) {
-    .preview {
+    .preview:not(.big) {
       grid-template-columns: minmax(0, 210px) minmax(0, 1fr);
     }
   }

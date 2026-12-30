@@ -3,8 +3,9 @@
   asked and what it does. (The record and the turntable have their own tab, Record.)
 -->
 <script lang="ts">
-  import { setCanvasVideo, setPanelTurntable, setLockFullScreen, setLockPlaylists, setStartMode, settings, type ListenMode } from '../lib/settings.svelte';
+  import { setBarRecord, setCanvasVideo, setPanelTurntable, setLockFullScreen, setLockPlaylists, setStartMode, settings, type ListenMode } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
+  import More from './More.svelte';
   import Switch from './Switch.svelte';
 
   const MODES = [
@@ -34,4 +35,10 @@
     <Chips label="What can be locked" options={LOCKS} value={settings.lockPlaylists ? 'both' : 'albums'} onpick={(v: 'albums' | 'both') => setLockPlaylists(v === 'both')} hint={settings.lockPlaylists ? 'A playlist for 3 hours at most.' : 'Playlists just play.'} />
     <Chips label="Locking an album" options={ON_LOCK} value={settings.lockFullScreen ? 'full' : 'stay'} onpick={(v: 'full' | 'stay') => setLockFullScreen(v === 'full')} />
   {/if}
+</section>
+
+<section class="bare">
+  <More label="More">
+    <Switch label="Record in the bottom bar" hint="Peeks out from behind the cover, while none turns on the right. Off: Spotify’s plain cover." on={settings.barRecord} onflip={setBarRecord} />
+  </More>
 </section>

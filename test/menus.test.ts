@@ -25,6 +25,13 @@ describe("Spotify's drop-downs", () => {
     expect(box.querySelector('.nib-ink')).toBeNull();
   });
 
+  it("Spotify's row of filters in its library is a list box too, and no drop-down", async () => {
+    stop = startMenus();
+    document.body.insertAdjacentHTML('beforeend', '<nav class="Root__nav-bar"><div id="chips"><div role="listbox"><button role="option">Albums</button></div></div></nav>');
+    await flush();
+    expect(document.querySelector('.nib-menu')).toBeNull();
+  });
+
   it("a sub-menu opened to the side keeps its background (only its text showed: the owner's ask)", async () => {
     stop = startMenus();
     document.body.insertAdjacentHTML('beforeend', MENU);

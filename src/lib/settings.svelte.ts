@@ -128,6 +128,8 @@ export interface Settings {
   labelStyle: LabelStyle;
   recordGlow: RecordGlow;
   fullCanvas: FullCanvas;
+  /** it's off until it's asked for: what was kept before that wasn't anyone's choice (the owner's ask) */
+  fullCanvasAsked: true;
   /** the buttons over a Canvas in the middle come up at the foot of the video, not where they are without one */
   canvasLow: boolean;
   /** the line round an album's or playlist's cover, for how far you are (twod/cards). Off, it's still remembered (Continue) */
@@ -166,6 +168,9 @@ export interface Settings {
   listWithout: SongColumn[];
   /** the record looks a little way out of the cover in the drop-down and nibify's own sleeve */
   recordPeeks: boolean;
+  /** the bottom bar's album stands up out of it with its record beside it while none turns in the panel; off, the art is
+   *  Spotify's own, as Spotify has it (the owner's ask) */
+  barRecord: boolean;
   /** nibify's sleeve flies out of its slot and back (twod/pull); off, it's just there, and gone */
   sleeveFlies: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
@@ -253,7 +258,8 @@ export function loadSettings(): Settings {
     pressesKnown: PRESSES.length,
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
-    fullCanvas: saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
+    fullCanvas: saved.fullCanvasAsked === true && (saved.fullCanvas === 'room' || saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover') ? saved.fullCanvas : 'off',
+    fullCanvasAsked: true,
     canvasLow: saved.canvasLow === true,
     coverLine: saved.coverLine === true && saved.coverLineAsked === true,
     coverLineAsked: true,
@@ -277,6 +283,7 @@ export function loadSettings(): Settings {
     albumWithout: columnsOff(saved.albumWithout),
     listWithout: columnsOff(saved.listWithout),
     recordPeeks: saved.recordPeeks === true,
+    barRecord: saved.barRecord === true,
     sleeveFlies: saved.sleeveFlies !== false,
     library: saved.library === true,
     folders: saved.folders !== false,
@@ -362,6 +369,10 @@ export function setPlayer(player: PlayerPlace): void {
 }
 export function setRecordPeeks(recordPeeks: boolean): void {
   settings.recordPeeks = recordPeeks;
+  save();
+}
+export function setBarRecord(barRecord: boolean): void {
+  settings.barRecord = barRecord;
   save();
 }
 export function flipColumn(of: 'albumWithout' | 'listWithout', column: SongColumn): void {

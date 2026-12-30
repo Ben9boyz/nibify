@@ -165,7 +165,7 @@ describe('the setup', () => {
     }
     expect({ ...settings }).toEqual(before);
     await fireEvent.click(screen.getByRole('button', { name: 'Colours' }));
-    await fireEvent.click(screen.getByRole('radio', { name: /^Midnight/ }));
+    await fireEvent.click(screen.getByRole('radio', { name: /^Aurora/ }));
     expect(settings.look).toBe('midnight');
     await fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Start listening' }));

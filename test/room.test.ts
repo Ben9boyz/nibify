@@ -472,3 +472,27 @@ describe('the live background', () => {
     }
   });
 });
+
+describe('Aurora', () => {
+  const RED: CoverTone = { main: '#5a1010', accent: '#d03020', light: 0.2 };
+  const aurora = { ...roomSettings, look: 'midnight' as const, scheme: 'dark' as const };
+  const room = (cover: CoverTone | null, s: typeof aurora) => roomFor(chosenTone(cover, s), s.scheme, s)!;
+  const red = (c: string) => parseInt(c.slice(1, 3), 16) > parseInt(c.slice(3, 5), 16) + 40;
+
+  it('takes its accent from the album, readable on its own ground, by day too', () => {
+    const own = room(null, aurora);
+    expect(red(own.accent)).toBe(false);
+    for (const scheme of ['dark', 'light'] as const) {
+      const g = room(RED, { ...aurora, scheme: scheme as 'dark' });
+      expect(red(g.accent)).toBe(true);
+      expect(g.ground).toBe(room(null, { ...aurora, scheme: scheme as 'dark' }).ground);
+      expect(contrast(g.accent, g.ground)).toBeGreaterThan(3);
+    }
+  });
+
+  it('keeps its own for a grey cover; and no other theme goes by the album', () => {
+    expect(room({ main: '#222222', accent: '#888888', light: 0.2 }, aurora).accent).toBe(room(null, aurora).accent);
+    const forest = { ...aurora, look: 'forest' as never };
+    expect(room(RED, forest)).toEqual(room(null, forest));
+  });
+});

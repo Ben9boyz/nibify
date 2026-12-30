@@ -49,9 +49,12 @@ it('a music video, with sound or long, is left alone', async () => {
   expect(draws).not.toHaveBeenCalled();
 });
 
-it('is a choice, behind the record at first, and kept', () => {
+it('is a choice, off until it is asked for, and kept', () => {
   localStorage.clear();
-  expect(loadSettings().fullCanvas).toBe('room');
+  expect(loadSettings().fullCanvas).toBe('off');
+  // (kept from when it was on by itself: nobody asked)
+  localStorage.setItem('nibify:settings', JSON.stringify({ fullCanvas: 'room' }));
+  expect(loadSettings().fullCanvas).toBe('off');
   setFullCanvas('cover');
   expect(loadSettings().fullCanvas).toBe('cover');
   setFullCanvas('room');

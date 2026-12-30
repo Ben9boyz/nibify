@@ -186,6 +186,7 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
       filter.appendChild(el('feDisplacementMap', { in: 'SourceGraphic', in2: 'rim', scale: String(BEND * 2), xChannelSelector: 'R', yChannelSelector: 'G' }));
       const sheet = document.createElement('div');
       sheet.className = 'nib-pane';
+      sheet.dataset.of = name;
       sheet.setAttribute('aria-hidden', 'true');
       sheet.style.setProperty('--lens', `url(#${id})`);
       sheet.style.borderRadius = `${ROUND}px`;

@@ -9,7 +9,7 @@ type Seen = Record<'text' | 'record' | 'background', string>;
 const NAMES: (keyof Seen)[] = ['text', 'record', 'background'];
 
 const look = (): Seen => {
-  const img = document.querySelector<HTMLImageElement>('.nib-bar-record .jacket img');
+  const img = document.querySelector<HTMLImageElement>('.nib-bar-record .jacket img') ?? document.querySelector<HTMLImageElement>('[data-testid="cover-art-button"] img, .main-nowPlayingWidget-coverArt img');
   return {
     text: document.querySelector('.main-nowPlayingWidget-trackInfo')?.textContent ?? '',
     record: img?.complete && img.naturalWidth ? img.src : '',

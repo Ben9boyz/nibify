@@ -830,3 +830,28 @@ describe("Spotify's library, searched and flat", () => {
     expect(create?.body).toMatch(/var\(--nib-/);
   });
 });
+
+describe("Spotify's own library, opened over the page", () => {
+  it('marks the window while it lies over it, and not beside it', async () => {
+    const { setHome } = await import('../src/lib/settings.svelte');
+    document.body.innerHTML = '<nav class="Root__nav-bar"></nav><div class="Root__main-view"></div>';
+    const at = (left: number, right: number) => () => ({ left, right, top: 0, bottom: 900, width: right - left, height: 900, x: left, y: 0, toJSON() {} }) as DOMRect;
+    const nav = document.querySelector('.Root__nav-bar')!;
+    document.querySelector('.Root__main-view')!.getBoundingClientRect = at(436, 2118);
+    nav.getBoundingClientRect = at(8, 428);
+    setHome('spotify');
+    const stop = startLibrary(createFakeSpotify(), { everyMs: 20 });
+    flushSync();
+    const wide = () => document.body.classList.contains('nib-library-wide');
+    expect(wide()).toBe(false);
+    nav.getBoundingClientRect = at(8, 2118);
+    await vi.waitFor(() => expect(wide()).toBe(true));
+    nav.getBoundingClientRect = at(8, 428);
+    await vi.waitFor(() => expect(wide()).toBe(false));
+    nav.getBoundingClientRect = at(8, 2118);
+    await vi.waitFor(() => expect(wide()).toBe(true));
+    stop();
+    expect(wide()).toBe(false);
+    setHome('nibify');
+  });
+});

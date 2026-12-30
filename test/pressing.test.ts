@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { flushSync } from 'svelte';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
 import { isDrawn, painter, paintRows, pressOf, type Drawn } from '../src/lib/pressing';
-import { loadSettings, PRESSES, setLabelStyle, setPress, setRandomFrom, setRecordGlow } from '../src/lib/settings.svelte';
+import { loadSettings, PRESSES, setBarRecord, setLabelStyle, setPress, setRandomFrom, setRecordGlow } from '../src/lib/settings.svelte';
 import BarRecord from '../src/parts/BarRecord.svelte';
 import SettingsButton from '../src/parts/SettingsButton.svelte';
 import Sidebar from '../src/parts/Sidebar.svelte';
@@ -20,6 +20,7 @@ function playing() {
 }
 
 beforeEach(() => {
+  setBarRecord(true);
   localStorage.clear();
   setPress('glass');
   setRandomFrom(PRESSES);

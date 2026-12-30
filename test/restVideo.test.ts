@@ -47,14 +47,14 @@ describe("Spotify's Canvas under nibify's turntable", () => {
     document.body.classList.add('nib-np-video');
     await vi.advanceTimersByTimeAsync(0);
     expect(v.state.playing).toBe(true);
-    // (full screen shows it itself, unless Settings says not)
+    // (full screen shows it itself, where Settings says so)
+    setFullCanvas('room');
     document.body.classList.add('nib-full');
     await vi.advanceTimersByTimeAsync(0);
     expect(v.state.playing).toBe(true);
     setFullCanvas('off');
     await vi.advanceTimersByTimeAsync(1000);
     expect(v.state.playing).toBe(false);
-    setFullCanvas('room');
   });
 
   it("plays for the 3D view's TV", () => {

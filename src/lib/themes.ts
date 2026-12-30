@@ -20,6 +20,8 @@ export interface Side {
 export interface ThemeLook {
   name: string;
   said: string;
+  /** its accent is the playing album's too, not only the light in its scene; its own while nothing plays, or only greys */
+  follows?: true;
   /** the one it is when Settings leaves it to the look (Automatic) */
   scheme: 'light' | 'dark';
   dark: Side;
@@ -32,10 +34,12 @@ const lit = (one: string, other: string, top: string, foot: string) =>
   `linear-gradient(160deg, ${top}, ${foot})`;
 
 const PAINTED: Record<Painted, ThemeLook> = {
+  // (it was called Midnight, and is still kept under that name in Settings)
   midnight: {
-    name: 'Midnight',
-    said: 'Dark glass and northern light',
+    name: 'Aurora',
+    said: 'Northern light in the album’s colours',
     scheme: 'dark',
+    follows: true,
     dark: { ground: '#0d1112', accent: '#8fdcc2', backdrop: lit('#1d5a48', '#33204a', '#0a0d10', '#101617'), shows: ['#2f7a63', '#030406'] },
     light: { ground: '#e3eae6', accent: '#23705a', backdrop: lit('#c9ebdd', '#e6dcee', '#dde5e1', '#edf0ec'), shows: ['#fbfdfb', '#b9d3c8'] },
   },

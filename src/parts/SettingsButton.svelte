@@ -1,8 +1,9 @@
 <!--
-  TAKANAKA and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It turns a quarter as the panel opens under it;
-  Esc, ✕ or a click elsewhere closes it, and the focus goes back to ⚙.
+  TAKANAKA and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It opens Settings over all of the window;
+  Esc or ✕ closes it, and the focus goes back to ⚙.
 -->
 <script lang="ts">
+  import { flushSync } from 'svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Icon from './Icon.svelte';
   import Settings from './Settings.svelte';
@@ -12,18 +13,18 @@
 
   let open = $state(false);
   let gear = $state<HTMLButtonElement>();
-  let pop = $state<HTMLElement>();
   const close = () => {
-    open = false;
+    // (at once: ⚙ sleeps with the rest of the window until the panel is gone)
+    flushSync(() => (open = false));
     gear?.focus();
   };
-  function onpointerdown(e: PointerEvent): void {
-    const t = e.target as Node;
-    if (open && !pop?.contains(t) && !gear?.contains(t)) open = false;
-  }
+  /** out of the top bar, which sleeps meanwhile */
+  const onTopOfAll = (el: HTMLElement) => {
+    document.body.append(el);
+    // (the top bar taken away under it leaves nothing of it standing)
+    return () => el.remove();
+  };
 </script>
-
-<svelte:window {onpointerdown} />
 
 <span class="tools">
 <Takanaka {spotify} />
@@ -39,7 +40,7 @@
 >
 </span>
 {#if open}
-  <div class="pop" bind:this={pop}><Settings {spotify} onclose={close} /></div>
+  <div class="pop" {@attach onTopOfAll}><Settings {spotify} onclose={close} /></div>
 {/if}
 
 <style>
@@ -70,27 +71,17 @@
     transform: rotate(90deg);
     color: var(--nib-brass);
   }
-  /* the panel, hanging from the top bar at the right: large, so nothing in it is crammed */
+  /* (over the bar and full screen, under the setup and what nibify says) */
   .pop {
     position: fixed;
-    top: 60px;
-    right: 12px;
-    z-index: 1000;
-    width: min(1060px, calc(100vw - 24px));
-    /* (the same height on every side, so nothing jumps) */
-    height: min(1120px, calc(100vh - 72px));
-    border-radius: var(--sk-panel-r, 16px);
-    overflow: hidden;
-    box-shadow:
-      inset 0 0 0 1px var(--nib-line),
-      0 30px 60px -24px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
-    animation: hang 0.28s cubic-bezier(0.3, 1.3, 0.5, 1);
-    transform-origin: top right;
+    inset: 0;
+    z-index: 9200;
+    -webkit-app-region: no-drag;
+    animation: come 0.24s ease-out;
   }
-  @keyframes hang {
+  @keyframes come {
     from {
       opacity: 0;
-      transform: translateY(-8px) scale(0.97);
     }
   }
   @media (prefers-reduced-motion: reduce) {

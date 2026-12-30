@@ -135,6 +135,24 @@ describe('the one ⚙', () => {
     setLibrary(false);
   });
 
+  it("with Spotify's own Home, what only nibify's Home does isn't there", async () => {
+    open();
+    const { setHome } = await import('../src/lib/settings.svelte');
+    await fireEvent.click(gear());
+    expect(screen.getByRole('slider', { name: 'Playlists per row' })).toBeTruthy();
+    setHome('spotify');
+    flushSync();
+    expect(screen.queryByRole('slider', { name: 'Playlists per row' })).toBeNull();
+    for (const g of ['Names', 'An album opens']) expect(screen.queryByRole('radiogroup', { name: g })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Show it' })).toBeNull();
+    await more();
+    expect(screen.queryByRole('switch', { name: 'Playlists by owner' })).toBeNull();
+    expect(toggle('A playlist for each season')).toBeTruthy();
+    setHome('nibify');
+    flushSync();
+    expect(group('An album opens')).toBeTruthy();
+  });
+
   it('the library: only its own switch until it is on', async () => {
     open();
     await fireEvent.click(gear());
@@ -184,7 +202,7 @@ describe('the one ⚙', () => {
     }
   });
 
-  it('the turntable is shown as it is set, above the choices, but not over full screen, where it is already', async () => {
+  it('the turntable is shown as it is set, beside the choices, over full screen too, which Settings covers', async () => {
     const spotify = open();
     spotify.play([{ ...fakeTrack('One', 'spotify:album:a'), coverUrl: 'https://i.scdn.co/image/one' }], 'spotify:album:a');
     await fireEvent.click(gear());
@@ -204,7 +222,7 @@ describe('the one ⚙', () => {
     document.body.classList.add('nib-full');
     await fireEvent.click(gear());
     await tab('Turntable');
-    expect(screen.queryByRole('group', { name: 'Preview' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Preview' }).querySelector('.deck .vinyl')).toBeTruthy();
     document.body.classList.remove('nib-full');
   });
 

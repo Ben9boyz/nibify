@@ -14,7 +14,7 @@ import { timed } from './lag';
 const ENTITY = "[data-testid='playlist-page'], [data-testid='album-page'], [data-testid='artist-page'], .main-entityHeader-container";
 
 /** the parts of Spotify's window that are never in its main view, nor hold it */
-const BESIDE = '.Root__right-sidebar, .Root__now-playing-bar, .Root__nav-bar, .Root__top-bar, #nibify-sidebar, #nibify-full, #nibify-settings, .nib-pull, .nib-drop';
+const BESIDE = '.Root__right-sidebar, .Root__now-playing-bar, .Root__nav-bar, .Root__top-bar, #nibify-sidebar, #nibify-full, #nibify-settings, #nibify-settings-panel, .nib-pull, .nib-drop';
 
 const mark = (el: Element, name: string, on: boolean) => {
   if (el.classList.contains(name) !== on) el.classList.toggle(name, on);

@@ -292,6 +292,11 @@ body.nibify .Root__top-container > .nib-dance {
   position: absolute;
   pointer-events: none;
 }
+/* (behind Settings, and the page's behind Spotify's library opened over it: nothing of theirs is there to be on glass) */
+body.nib-cleared .nib-pane,
+body.nib-library-wide .nib-pane[data-of='page'] {
+  visibility: hidden;
+}
 .nib-pane {
   position: absolute;
   z-index: -1;
@@ -1404,6 +1409,25 @@ body.nibify.nib-left .Root__nav-bar {
 }
 body.nibify.nib-left :is(.main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
   background: transparent !important;
+}
+/* Spotify's library opened over the page (src/library.svelte.ts): it's see-through, so the page under it goes, or its
+   title and songs were read through the covers */
+body.nibify.nib-library-wide .Root__main-view {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+/* Spotify's own library's Create, as the buttons along the top are */
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-header button[aria-label='Create'] {
+  border: 0 !important;
+  background: var(--nib-glass) !important;
+  color: var(--nib-ink) !important;
+}
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-header button[aria-label='Create']:hover {
+  background: var(--nib-glass2) !important;
+}
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-header button[aria-label='Create'] :is(svg, span) {
+  background: none !important;
+  color: inherit !important;
 }
 /* (not the card clipped: Spotify's resize handle lies just outside it, Report 9; the list, rounded at the foot, so
    what scrolls under the corners stays inside) */
@@ -2813,12 +2837,12 @@ body.nibify.nib-bar [data-nib-their-time] {
 }
 
 /* (room beside the art for the record, while it's out: parts/BarRecord) */
-body.nibify.nib-bar.nib-bar-up .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
-body.nibify.nib-bar.nib-bar-up .Root__now-playing-bar [data-testid='cover-art-button'] {
+body.nibify.nib-bar.nib-bar-disc.nib-bar-up .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
+body.nibify.nib-bar.nib-bar-disc.nib-bar-up .Root__now-playing-bar [data-testid='cover-art-button'] {
   margin-right: 44px !important;
 }
-body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
-body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar .main-nowPlayingWidget-coverArt,
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar [data-testid='cover-art-button'] {
   position: relative;
   width: 56px !important;
   height: 56px !important;
@@ -2827,17 +2851,17 @@ body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-button'] {
   background: none !important;
   box-shadow: none !important;
 }
-body.nibify.nib-bar .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar :is(.main-nowPlayingWidget-coverArt, [data-testid='cover-art-button']) :is(img, .cover-art):not(.nib-bar-record-host *) {
   opacity: 0 !important;
 }
 /* (Spotify's boxes round the art are its 56 pixels high, and one of them cut the album's and the record's tops off as they
    stood up out of the bar: seen in the owner's picture. The song's name beside it keeps its own edge.) */
-body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-left,
-body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-left > div,
-body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-left [data-testid='now-playing-widget-v2'],
-body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container'],
-body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container'] > div,
-body.nibify.nib-bar .Root__now-playing-bar [data-testid='cover-art-container'] [data-testid='cover-drop-target'] {
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar .main-nowPlayingBar-left,
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar .main-nowPlayingBar-left > div,
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar .main-nowPlayingBar-left [data-testid='now-playing-widget-v2'],
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar [data-testid='cover-art-container'],
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar [data-testid='cover-art-container'] > div,
+body.nibify.nib-bar.nib-bar-disc .Root__now-playing-bar [data-testid='cover-art-container'] [data-testid='cover-drop-target'] {
   overflow: visible !important;
   contain: none !important;
   clip-path: none !important;
@@ -3281,6 +3305,24 @@ body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-pictur
 }
 /* (`data-nib-picture`, src/lib/room.svelte.ts, not "its style says so": asked of the style, each step of a scroll or a glide
    anywhere had every card under it styled again) */
+/* the ✓ "Remove from Your Library" and the plain buttons beside it: icons, with no line round them (the owner's ask) but the
+   ring that shows where the keyboard is */
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > button:not(.main-actionBar-exploreButton),
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > button:not(.main-actionBar-exploreButton)::before,
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > button:not(.main-actionBar-exploreButton)::after,
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > button:not(.main-actionBar-exploreButton) :is(span, svg),
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > :not(.main-actionBar-ActionBarPlayButtonContainer) > button:not(.main-actionBar-exploreButton),
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > :not(.main-actionBar-ActionBarPlayButtonContainer) > button:not(.main-actionBar-exploreButton)::before,
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > :not(.main-actionBar-ActionBarPlayButtonContainer) > button:not(.main-actionBar-exploreButton)::after,
+body.nibify .Root__main-view .main-actionBar-ActionBarRow > :not(.main-actionBar-ActionBarPlayButtonContainer) > button:not(.main-actionBar-exploreButton) :is(span, svg) {
+  border-color: transparent !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+}
+body.nibify .Root__main-view .main-actionBar-ActionBarRow button:not(.main-actionBar-exploreButton):focus-visible {
+  outline: 2px solid var(--nib-brass) !important;
+  outline-offset: 2px;
+}
 /* the title, set in Fraunces (the cover is Spotify's own) */
 body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHeader-title h1) {
   font-family: var(--nib-display, 'Fraunces'), serif !important;

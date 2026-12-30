@@ -7,7 +7,7 @@ import { flushSync } from 'svelte';
 import { startFullScreen } from '../src/lib/fullscreen';
 import { lockNow, locks, setMode, startLocks, startSheet } from '../src/lib/lock.svelte';
 import { setLockAsk } from '../src/lib/settings.svelte';
-import { settings, setPlayer } from '../src/lib/settings.svelte';
+import { settings, setBarRecord, setPlayer } from '../src/lib/settings.svelte';
 import { turntable } from '../src/lib/turntableSeen.svelte';
 import { startPlayerMode } from '../src/playerMode.svelte';
 import { keepInside } from '../src/spotify/keep';
@@ -54,11 +54,13 @@ describe('the Player setting', () => {
   beforeEach(() => {
     localStorage.clear();
     setPlayer('nibify');
+    setBarRecord(true);
     spotifyPage();
   });
   afterEach(() => {
     stop();
     setPlayer('nibify');
+    setBarRecord(false);
   });
 
   function begin() {
@@ -118,6 +120,20 @@ describe('the Player setting', () => {
     turntable.canvas = true;
     await waitFor(() => expect(up() && vinyl()).toBeTruthy());
     turntable.there = turntable.canvas = false;
+  });
+
+  it("is Spotify's plain cover until the record is asked for, and a press on it opens full screen all the same", async () => {
+    setBarRecord(false);
+    begin();
+    setPlayer('modified');
+    flushSync();
+    const { body } = document;
+    expect(body.classList.contains('nib-bar-disc')).toBe(false);
+    expect(body.classList.contains('nib-bar-up')).toBe(false);
+    expect(document.querySelector('.nib-bar-record .sleeve')).toBeNull();
+    setBarRecord(true);
+    await waitFor(() => expect(document.querySelector('.nib-bar-record .sleeve')).toBeTruthy());
+    expect(body.classList.contains('nib-bar-disc')).toBe(true);
   });
 
   const MODES = ['nibify', 'modified', 'original'] as const;
