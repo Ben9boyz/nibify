@@ -104,9 +104,12 @@ const DANCE_VEIL = 0.55;
 /** how much of the live picture is a stream of the cover's colours, and how much the cover itself (lib/live.ts) */
 const FLOW: Record<Blur, number> = { deep: 1, light: 0.45, clear: 0 };
 /** Liquid Glass: next to none on the room, where only the glass itself lies; its panes carry what the text needs (at least) */
-const GLASS_VEIL = { room: 0.04, pane: { dark: 0.12, light: 0.34 } };
+const GLASS_VEIL = { room: 0.04, pane: { dark: 0.06, light: 0.14 } };
 /** dark glass dims what's behind it this much (nibify.css --nib-pane-tone) */
-const GLASS_DIMS = 0.7;
+const GLASS_DIMS = 0.88;
+/** and the tone over the art behind it all, as nibify.css --nib-tone has it: how it looks where text lies on it */
+const glassTone = (art: string, room: string, dark: boolean): string =>
+  dark ? composite('#000000', 1 - GLASS_DIMS, composite(composite(room, 0.5, '#000000'), 0.46, art)) : composite(room, 0.42, art);
 /** …and next to none on a theme's scene, which is painted for text to lie on (lib/scenes.ts); a record's page is quieter */
 const SCENE_VEIL = { room: 0.1, page: 0.42 };
 /** the themes' scenes, painted (lib/scenes.ts); their plain slopes of colour (themes.ts) until then, and where the card can't */
@@ -565,7 +568,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const moving = roomSettings.coverMoves;
       const glass = roomSettings.look === 'glass';
       const dark = g?.scheme !== 'light';
-      const over = shows ? overCover(g ?? PLAIN, glass && dark ? shows.map((c) => composite('#000000', 1 - GLASS_DIMS, c)) : shows, theme ? SCENE_VEIL.room : glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
+      const over = shows ? overCover(g ?? PLAIN, glass ? shows.map((c) => glassTone(c, (g ?? PLAIN).ground, dark)) : shows, theme ? SCENE_VEIL.room : glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
       if (glass) set('--nib-pane-veil', percent(over?.veil ?? GLASS_VEIL.pane.light));
       else root.style.removeProperty('--nib-pane-veil');
       if (over) {

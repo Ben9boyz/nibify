@@ -635,9 +635,7 @@
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    /* (first Liquid Glass's tone, nibify.css: the words and the names lie on the art itself here) */
     background:
-      linear-gradient(var(--nib-full-tone, transparent), var(--nib-full-tone, transparent)),
       linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--nib-room) 26%, transparent) 46%),
       radial-gradient(120% 100% at 40% 45%, transparent 45%, color-mix(in srgb, var(--nib-shade) 40%, transparent));
     will-change: transform;
