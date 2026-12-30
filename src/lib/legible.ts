@@ -69,6 +69,15 @@ const washed = (el: Element, pseudo?: string) => {
   const s = getComputedStyle(el, pseudo);
   return isWash(s.backgroundColor ?? '', s.backgroundImage ?? '');
 };
+/** rows of Spotify's Home that aren't drawn yet, being out of sight (nibify.css): asked anything, all in them would be laid out
+ *  after all. The browser says as each wakes, and it's looked at then. */
+const asleep = new Set<Element>();
+/** for the Report */
+export const homeRows = (): string => `${document.querySelectorAll("[data-testid='home-page'] [data-testid='component-shelf']").length}, ${asleep.size} asleep`;
+const sleeps = (el: Element) => {
+  for (const row of asleep) if (row !== el && row.contains(el)) return true;
+  return false;
+};
 const saysText = (el: Element): boolean => {
   for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === Node.TEXT_NODE && n.nodeValue!.trim()) return true;
   return false;
@@ -98,7 +107,7 @@ function clearWashes(page: HTMLElement): void {
         if (r.left + r.width / 2 < box.left || r.left + r.width / 2 > box.right) continue;
         if (changed(el, false)) look.push(el);
       }
-      inside(el);
+      if (!asleep.has(el)) inside(el);
     }
   };
   inside(page);
@@ -121,7 +130,7 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
   // (nor the lines an icon is drawn of: it's asked as a whole)
   const popUp = !!page.querySelector(OURS);
   const fresh: Element[] = [];
-  for (const el of page.getElementsByTagName('*')) if (!(el instanceof SVGElement && el.tagName !== 'svg') && changed(el, true) && !(popUp && el.closest(OURS))) fresh.push(el);
+  for (const el of page.getElementsByTagName('*')) if (!(el instanceof SVGElement && el.tagName !== 'svg') && changed(el, true) && !sleeps(el) && !(popUp && el.closest(OURS))) fresh.push(el);
   if (!fresh.length) return;
   const box = page.getBoundingClientRect();
   const scroller = page.querySelector('.main-view-container__scroll-node') ?? [...page.querySelectorAll('*')].find((el) => el.scrollTop > 0) ?? null;
@@ -233,7 +242,16 @@ export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuie
     soon();
   };
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  let woken: ReturnType<typeof setTimeout> | undefined;
+  const onSleep = (e: Event) => {
+    if (!(e.target instanceof Element)) return;
+    if ((e as ContentVisibilityAutoStateChangeEvent).skipped) return void asleep.add(e.target);
+    // (well before it's scrolled into sight, so at once, though the page is moving: its white text would come up on a light room)
+    if (asleep.delete(e.target)) woken ??= setTimeout(() => ((woken = undefined), pass()), 0);
+  };
+  document.addEventListener('contentvisibilityautostatechange', onSleep, true);
   const watch = new MutationObserver((changes) => {
+    for (const row of asleep) if (!row.isConnected) asleep.delete(row);
     if (changes.some((c) => (c.target as Element).closest?.('.Root__main-view'))) soon();
   });
   watch.observe(document.body, { childList: true, subtree: true });
@@ -247,6 +265,9 @@ export function startLegible({ ownView, everyMs = 2000, quietMs = 80, scrollQuie
   return () => {
     watch.disconnect();
     turned.disconnect();
+    document.removeEventListener('contentvisibilityautostatechange', onSleep, true);
+    asleep.clear();
+    clearTimeout(woken);
     document.removeEventListener('scroll', onScroll, { capture: true });
     timer();
     if (later) clearTimeout(later);

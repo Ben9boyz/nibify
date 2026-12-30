@@ -1838,6 +1838,14 @@ body.nibify.nibify .Root__main-view.nib-theirs.nib-theirs :not(:where(:is(.encor
   --decorative-base: var(--nib-ink);
   --decorative-subdued: var(--nib-line);
 }
+/* Spotify's Home is twelve rows and more, three of them in sight. The rest are left undrawn, unstyled and not laid out until
+   they're scrolled near (each as high as Spotify's rows are, till it's been seen). The margin: a cover's shadow, and what
+   Spotify lets stand out past a row. lib/legible.ts leaves a sleeping one alone. */
+body.nibify [data-testid='home-page'] [data-testid='component-shelf'] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 348px;
+  overflow-clip-margin: 40px;
+}
 /* Spotify's own Home (Settings → Home → Spotify's): the day's colour across its top gone, the room there instead */
 body.nibify .Root__main-view.nib-theirs .main-home-homeHeader {
   opacity: 0 !important;

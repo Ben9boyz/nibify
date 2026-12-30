@@ -12,6 +12,7 @@ import { searchDropReport } from './searchDrop';
 import { seekTimeReport } from './seekTime';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { gradedWhere } from './gradeAside';
+import { homeRows } from './legible';
 import { scenesWhere } from './scenes';
 import { drawnWhere } from './pressAside';
 import { textTurned } from './textTurn';
@@ -256,6 +257,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `records drawn: ${drawnWhere()}`,
     `covers toned: ${gradedWhere()}`,
     `themes' scenes painted: ${scenesWhere()}`,
+    `rows of Spotify's Home: ${homeRows()}`,
     `saved on this computer: ${savedHere()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];

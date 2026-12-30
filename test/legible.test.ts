@@ -158,4 +158,21 @@ describe('keeping pages legible', () => {
     expect(document.querySelector('.q1')!.classList.contains('nib-ink')).toBe(true);
     delete document.documentElement.dataset.ground;
   });
+
+  it("leaves a sleeping row of Spotify's Home alone, and looks at it as it wakes, though the page is moving", async () => {
+    document.body.innerHTML = `<div class="Root__main-view">${PAGE}</div>`;
+    document.documentElement.dataset.ground = 'light';
+    const text = document.querySelector('.q1')!;
+    const row = text.parentElement!;
+    const say = (skipped: boolean) => row.dispatchEvent(Object.assign(new Event('contentvisibilityautostatechange', { bubbles: true }), { skipped }));
+    stop = startLegible({ ownView: () => false, everyMs: 5, quietMs: 5, scrollQuietMs: 60_000 });
+    say(true);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text.classList.contains('nib-ink')).toBe(false);
+    row.dispatchEvent(new Event('scroll'));
+    say(false);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text.classList.contains('nib-ink')).toBe(true);
+    delete document.documentElement.dataset.ground;
+  });
 });
