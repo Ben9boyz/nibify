@@ -2,9 +2,10 @@
 // lyrics button, and from Spotify's own full-screen buttons; Esc or ✕ closes it. It is
 // mounted only while open, so it reads Spotify only then. Closing, it sinks away (`nib-leaving`, its CSS) before it
 // goes; opened again meanwhile, it goes at once. Once it covers the window, Spotify's views behind it sleep (`nib-asleep`:
-// neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes.
+// neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes, just
+// after it has begun to sink.
 import { flushSync, mount, unmount } from 'svelte';
-import { typedIn } from './focus';
+import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
 import { settings } from './settings.svelte';
 import FullScreen from '../parts/FullScreen.svelte';
@@ -67,23 +68,35 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     if (!shown) return;
     const { host, app, back } = shown;
     shown = null;
+    const rouse = wake;
+    wake = null;
+    let up = false;
+    let later: (() => void) | undefined;
+    const bringBack = () => {
+      if (up) return;
+      up = true;
+      rouse?.();
+      document.body.classList.remove('nib-full', 'nib-watch');
+      // back where you were, while it sinks away (last: it has the page laid out, once for all of the above)
+      if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
+    };
     const gone = () => {
       if (leaving !== gone) return;
       leaving = null;
+      later?.();
+      bringBack();
       void unmount(app);
       host.remove();
     };
     leaving = gone;
-    wake?.();
-    wake = null;
-    document.body.classList.remove('nib-full', 'nib-watch');
     host.classList.add('nib-leaving');
     host.inert = true;
-    // back where you were, while it sinks away (last: it has the page laid out, once for all of the above)
-    if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
     // (its own sinking alone: the record in it turns for as long as music plays, and would keep it here, unseen, for good)
     const sinking = host.firstElementChild?.getAnimations?.() ?? [];
     if (!sinking.length) return gone();
+    // (it sinks first, on the graphics card, and the window behind it wakes once that has begun, still covered: all of the
+    // window styled, laid out and drawn anew before its first step, nothing moved for a quarter of a second after the press)
+    later = onceDrawn(bringBack);
     void Promise.all(sinking.map((a) => a.finished)).then(gone, gone);
   };
   /** A music video is on, in Spotify's own big view: out of its way, Spotify awake again; and back once it's over. */
@@ -96,14 +109,29 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     wake?.();
     wake = yes ? null : sleepBehind();
   };
+  /** Its ✕ is pointed at: the views behind wake then, under it and unseen, and it goes the quicker once it's pressed; the
+   *  pointer gone again, they sleep on. */
+  let early = false;
+  const leavingSoon = (soon: boolean) => {
+    if (!shown || shown.host.classList.contains('nib-aside')) return void (early = false);
+    if (soon && wake) {
+      wake();
+      wake = null;
+      early = true;
+    } else if (!soon && early) {
+      early = false;
+      wake ??= sleepBehind();
+    }
+  };
   const open = () => {
+    early = false;
     leaving?.();
     if (shown) return;
     const host = document.createElement('div');
     host.id = 'nibify-full';
     document.body.appendChild(host);
     document.body.classList.add('nib-full');
-    shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close, onaside: aside } }) };
+    shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close, onaside: aside, onleaving: leavingSoon } }) };
     // (now, so the focus is on its ✕ and Esc is caught before anything else can act on it)
     flushSync();
     // (once it has risen: until then they show through it)

@@ -47,7 +47,7 @@
   import HeldSleeve from './HeldSleeve.svelte';
   import RecordPicker from './RecordPicker.svelte';
 
-  let { spotify, tickMs = 250, onclose, onaside }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void } = $props();
+  let { spotify, tickMs = 250, onclose, onaside, onleaving }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void; /** its ✕ is pointed at, or no longer: it may close in a moment */ onleaving?: (soon: boolean) => void } = $props();
 
   // svelte-ignore state_referenced_locally (fixed while it's open)
   const player = createPlayer(spotify, tickMs);
@@ -592,7 +592,7 @@
             <span class="ends" class:four={hasFilm}>
             {#if hasFilm}<button class="cb sm" type="button" onclick={toFilm} aria-label="Music video" title="Watch the music video"><Icon name="film" size={18} /></button>{/if}
             <button class="cb sm" class:sel={looking} bind:this={lookButton} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
-            <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
+            <button class="cb sm" type="button" bind:this={x} onclick={onclose} onpointerenter={() => onleaving?.(true)} onpointerleave={() => onleaving?.(false)} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
             </span>
           </span>
           {#if track && next}
@@ -707,11 +707,11 @@
   }
   /* closing: the room sinks back into Spotify, the record drifting down (the words only fade: text doesn't fly) a little ahead of it */
   :global(.nib-leaving) > .full {
-    animation: sink 0.38s cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+    animation: sink 0.32s cubic-bezier(0.35, 0, 0.6, 1) forwards;
     pointer-events: none;
   }
   :global(.nib-leaving) > .full .deckcell {
-    animation: drift 0.38s cubic-bezier(0.4, 0, 0.7, 0.2) forwards;
+    animation: drift 0.32s cubic-bezier(0.35, 0, 0.6, 1) forwards;
   }
   @keyframes sink {
     to {

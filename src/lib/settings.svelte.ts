@@ -164,7 +164,7 @@ export interface Settings {
   ownScheme: boolean;
   /** the live background: it moves while music plays (lib/dance.ts). Off unless asked for: the still one is the owner's choice */
   coverMoves: boolean;
-  /** an album or playlist open in nibify's sleeve or drop-down is in its own cover's colours; off, in the playing one's, till the track changes */
+  /** an album or playlist that's open, in nibify or on Spotify's own page (an artist's too), is in its own cover's colours; off, in the playing one's, till the track changes */
   openedOwn: boolean;
   /** how much it moves, 0 (barely) to 100 (strong); 50 is nibify's own */
   liveStrength: number;

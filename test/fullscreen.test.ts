@@ -278,7 +278,10 @@ describe('the full-screen player', () => {
       const host = document.getElementById('nibify-full')!;
       expect(host.classList.contains('nib-leaving')).toBe(true);
       expect(host.inert).toBe(true);
-      expect(document.body.classList.contains('nib-full')).toBe(false);
+      // (it has begun to sink before the window behind it wakes)
+      expect(document.body.classList.contains('nib-full')).toBe(true);
+      await waitFor(() => expect(document.body.classList.contains('nib-full')).toBe(false));
+      expect(document.getElementById('nibify-full')).toBe(host);
       done();
       await waitFor(() => expect(document.getElementById('nibify-full')).toBeNull());
 
@@ -425,6 +428,12 @@ it("Spotify's views behind it sleep once it covers them, and wake as it closes",
   const stop = startFullScreen(createFakeSpotify());
   openFullScreen();
   await vi.waitFor(() => expect(view.classList.contains('nib-asleep')).toBe(true));
+  // (its ✕ pointed at: they wake ahead of the press, and sleep on if none comes)
+  const close = document.querySelector('[aria-label="Close full screen"]')!;
+  await fireEvent.pointerEnter(close);
+  expect(view.classList.contains('nib-asleep')).toBe(false);
+  await fireEvent.pointerLeave(close);
+  expect(view.classList.contains('nib-asleep')).toBe(true);
   await fireEvent.keyDown(document.getElementById('nibify-full')!.querySelector('.full')!, { key: 'Escape' });
   expect(view.classList.contains('nib-asleep')).toBe(false);
   expect(view.style.containIntrinsicSize ?? '').toBe('');

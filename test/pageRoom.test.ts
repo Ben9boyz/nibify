@@ -1,6 +1,7 @@
 // Spotify's own album, playlist and artist pages in their own picture's room.
 import { waitFor } from '@testing-library/svelte';
 import { startPageRooms } from '../src/lib/pageRoom';
+import { setOpenedOwn } from '../src/lib/settings.svelte';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 describe("a record's page in its own colours", () => {
@@ -24,6 +25,28 @@ describe("a record's page in its own colours", () => {
     expect(bar.dataset.nibPage).toBe('light');
     stop();
     warm.mockRestore();
+  });
+});
+
+describe('with "What plays" chosen for what you open', () => {
+  afterEach(() => setOpenedOwn(true));
+  it("leaves Spotify's page in the playing song's room, and takes its own off one that's open", async () => {
+    const room = await import('../src/lib/room.svelte');
+    const own = { scheme: 'light' as const, vars: { '--nib-room': '#f0e0e8' } };
+    const now = vi.spyOn(room, 'pageRoomNow').mockReturnValue(own);
+    document.body.innerHTML = '<div class="Root__main-view"><header class="main-topBar-container"></header><div class="main-view-container"></div></div>';
+    const page = document.querySelector<HTMLElement>('.main-view-container')!;
+    const stop = startPageRooms(createFakeSpotify({ start: '/album/beatopia' }), { everyMs: 5 });
+    expect(page.dataset.nibPage).toBe('light');
+    setOpenedOwn(false);
+    await waitFor(() => expect(document.querySelector('[data-nib-page]')).toBeNull());
+    expect(page.style.getPropertyValue('--nib-room')).toBe('');
+    // (an artist's photo fades as it's scrolled all the same)
+    expect(document.querySelector<HTMLElement>('.Root__main-view')!.dataset.nibOwn).toBe('album');
+    setOpenedOwn(true);
+    await waitFor(() => expect(page.dataset.nibPage).toBe('light'));
+    stop();
+    now.mockRestore();
   });
 });
 

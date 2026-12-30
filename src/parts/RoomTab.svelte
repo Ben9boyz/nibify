@@ -43,7 +43,7 @@
   <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => changeRoom(() => setRoomScheme(v))} hint={settings.scheme !== 'auto' ? '' : settings.look === 'album' || settings.look === 'glass' ? 'Light covers give a light room, dark ones a dark room.' : 'As light or dark as its own colours.'} />
   <!-- (a theme goes by no album) -->
   {#if settings.look !== 'spotify' && !themeOf(settings.look)}
-    <Chips label="An album or playlist opened in nibify" options={OPENED} value={settings.openedOwn ? 'own' : 'playing'} onpick={(v: 'own' | 'playing') => setOpenedOwn(v === 'own')} hint={settings.openedOwn ? 'It’s in the colours of its own cover.' : 'It stays in the playing song’s colours, and changes when the track does.'} />
+    <Chips label="An album or playlist you open" options={OPENED} value={settings.openedOwn ? 'own' : 'playing'} onpick={(v: 'own' | 'playing') => setOpenedOwn(v === 'own')} hint={settings.openedOwn ? 'It’s in the colours of its own cover.' : 'It stays in the playing song’s colours, on Spotify’s own pages too, and changes when the track does.'} />
   {/if}
 
   {#if isPainted(settings.look)}

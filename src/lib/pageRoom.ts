@@ -8,6 +8,7 @@ import { OWN_KEYS, pageRoomNow, paintOwn, warmPage } from './room.svelte';
 import { coverHttps } from './imageUrl';
 import { timed } from './lag';
 import { refreshMarks } from './marks';
+import { settings } from './settings.svelte';
 
 /** a page's picture across the top, as nibify.css fades it */
 const HEADER_PICTURES = ".under-main-view, [data-testid='background-image'], .main-entityHeader-background, .main-entityHeader-backgroundImage";
@@ -70,7 +71,8 @@ export function startPageRooms(spotify: SpotifyAdapter, { everyMs = 500 } = {}):
   let leftAt = 0;
   const paintPage = timed('page colours', () => {
     const [, kind, id] = spotify.location().match(/^\/(album|playlist|artist)\/([^/?#]+)/) ?? [];
-    const uri = kind ? `spotify:${kind}:${id}` : null;
+    // (or, chosen so in Settings, in the playing song's, as the window is)
+    const uri = kind && settings.openedOwn ? `spotify:${kind}:${id}` : null;
     const main = document.querySelector<HTMLElement>('.Root__main-view');
     // (which of them it is, on the main view at once, whether or not its picture can be read: an artist's photo fades
     // as you scroll on this alone, nibify.css, as a playlist's banner does)
@@ -122,7 +124,7 @@ export function startPageRooms(spotify: SpotifyAdapter, { everyMs = 500 } = {}):
   // colours, once a frame at most, as songs scrolling in redraw it many times a frame)
   let drawnFrame = 0;
   const drawn = new MutationObserver((changes) => {
-    if (drawnFrame || !OWN_ROOM.test(spotify.location())) return;
+    if (drawnFrame || !settings.openedOwn || !OWN_ROOM.test(spotify.location())) return;
     if (!changes.some((c) => (c.target as Element).closest?.('.Root__main-view'))) return;
     if (!document.querySelector('.Root__main-view [data-nib-page]')) return paintPage();
     drawnFrame = requestAnimationFrame(() => {
