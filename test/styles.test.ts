@@ -128,3 +128,10 @@ it("what Spotify could put back stays nibify's: the hidden cover, the icons' pla
   expect(css).toMatch(/\[data-nib-mouse\] button:focus-visible \{\s*outline: none !important;/);
   expect(css).toMatch(/\[data-nib-shuffle='on'\]/);
 });
+
+// Dune and Tide give each corner its own size: among other sizes in one rule that says nothing, and the corners came out square.
+it('a theme’s corners are always given whole', () => {
+  const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(svelte|css)$/.test(f));
+  const mixed = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/border-radius:\s*([^;{}]+);/g)].filter(([, v]) => /--sk-[a-z]+-r\b/.test(v!) && !/^var\([^()]*(\([^()]*(\([^()]*\))?[^()]*\))?[^()]*\)( !important)?$/.test(v!.trim())).map(([all]) => `${f}: ${all}`));
+  expect(mixed).toEqual([]);
+});

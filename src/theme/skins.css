@@ -451,6 +451,8 @@
 /* ── Blossom: milk glass, and a petal for everything: buttons, covers, panels ── */
 :root[data-nib-scene='blossom'] {
   --sk-row: color-mix(in srgb, var(--sk-milk) 70%, transparent);
+  /* (Settings' panel is milk already) */
+  --sk-nav: color-mix(in srgb, var(--nib-brass) 14%, transparent);
   --sk-row-r: 18px;
   --nib-display: 'Kaisei Decol';
   /* fixed colour: milk glass */

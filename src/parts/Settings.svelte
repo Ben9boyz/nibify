@@ -342,7 +342,7 @@
     right: 16px;
     height: var(--h);
     border-radius: var(--sk-row-r, 12px);
-    background: var(--nib-glass2);
+    background: var(--sk-nav, var(--sk-row, var(--nib-glass2)));
     transform: translateY(calc(var(--at) * 100%));
     transition: transform 0.3s cubic-bezier(0.3, 1.2, 0.5, 1);
   }

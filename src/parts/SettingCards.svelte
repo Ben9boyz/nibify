@@ -35,12 +35,17 @@
     border-width: 0 1px 1px;
     background: color-mix(in srgb, var(--nib-ink) 3%, transparent);
   }
+  /* (a theme may have each corner its own: the size is given whole, and those inside the group are flattened after) */
   .groove :global(section > :nth-child(2)) {
     border-top-width: 1px;
-    border-radius: var(--sk-row-r, 14px) var(--sk-row-r, 14px) 0 0;
+    border-radius: var(--sk-row-r, 14px);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
   .groove :global(section > :last-child) {
-    border-radius: 0 0 var(--sk-row-r, 14px) var(--sk-row-r, 14px);
+    border-radius: var(--sk-row-r, 14px);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
   }
   .groove :global(section > :nth-child(2):last-child) {
     border-radius: var(--sk-row-r, 14px);
@@ -48,11 +53,18 @@
   /* (a card with no heading over it) */
   .groove :global(.bare > :first-child) {
     border-top-width: 1px;
-    border-radius: var(--sk-row-r, 14px) var(--sk-row-r, 14px) 0 0;
+    border-radius: var(--sk-row-r, 14px);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
   }
   .groove :global(.bare > :nth-child(2)) {
     border-top-width: 0;
     border-radius: 0;
+  }
+  .groove :global(.bare > :nth-child(2):last-child) {
+    border-radius: var(--sk-row-r, 14px);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
   }
   .groove :global(.bare > :only-child) {
     border-radius: var(--sk-row-r, 14px);
