@@ -11,12 +11,10 @@ vi.mock('../src/lib/scenes', async (actual) => {
   return {
     ...(await actual<object>()),
     sceneReady: (...a: unknown[]) => done.get(key(...a)) ?? null,
-    // (painting takes its time)
+    // (asked for, it takes its time, painted or not: what's ready is there at once)
     sceneOf: async (...a: unknown[]) => {
-      if (!done.has(key(...a))) {
-        await new Promise((go) => setTimeout(go, 100));
-        done.set(key(...a), `data:scene-${done.size}`);
-      }
+      await new Promise((go) => setTimeout(go, 100));
+      if (!done.has(key(...a))) done.set(key(...a), `data:scene-${done.size}`);
       return done.get(key(...a))!;
     },
   };
