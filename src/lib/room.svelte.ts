@@ -174,6 +174,11 @@ function sceneSize(theme: Painted): [wide: number, high: number] {
   const wide = Math.min(theme === 'starlight' ? 3840 : 2560, Math.max(1280, Math.round(w * (devicePixelRatio || 1))));
   return [wide, Math.round(wide * Math.min(0.75, Math.max(0.4, h / w)))];
 }
+/** One an open record lies on, and the still one under a live background, which is seen for a moment at most: a quarter of the
+ *  work for each album. Soft light looks the same at any size; stars don't. */
+const softSize = (theme: Painted): [wide: number, high: number] => (theme === 'starlight' ? sceneSize(theme) : [1280, 720]);
+/** …and in an album's light behind the window */
+const litSize = (theme: Painted) => (liveNow() ? softSize(theme) : sceneSize(theme));
 /** The theme's scene in the light of the album that plays next, painted while there's time (ahead.ts): as it comes on, its
  *  scene comes with its colours. Set after them, the whole window was styled twice for every song. */
 export async function sceneAhead(look: Look): Promise<void> {
@@ -184,7 +189,7 @@ export async function sceneAhead(look: Look): Promise<void> {
 }
 /** Paints one. */
 function paintScene(theme: Painted, scheme: 'light' | 'dark', aura: Aura | null = null): Promise<string | null> {
-  return sceneOf(theme, scheme, ...sceneSize(theme), aura).then((url) => {
+  return sceneOf(theme, scheme, ...(aura ? litSize : sceneSize)(theme), aura).then((url) => {
     if (url && !aura && scenes[`${theme} ${scheme}`] !== url) scenes = { ...scenes, [`${theme} ${scheme}`]: url };
     return url;
   });
@@ -321,8 +326,7 @@ async function roomOf(look: Look | null): Promise<Own | null> {
     const over = overCover(g, THEMES[stage][g.scheme].shows!, SCENE_VEIL.page);
     // (in the light of its own cover, as the window's is in the playing one's: small, it lies under a veil; the stars alone are sharp)
     const aura = scenes[`${stage} ${g.scheme}`] ? lightOf(look, roomSettings) : null;
-    const size: [number, number] = stage === 'starlight' ? sceneSize(stage) : [1280, 720];
-    const own = aura && (await sceneOf(stage, g.scheme, ...size, aura));
+    const own = aura && (await sceneOf(stage, g.scheme, ...softSize(stage), aura));
     vars['--nib-page-cover'] = own ? `url("${own}")` : backdropOf(stage, g.scheme);
     vars['--nib-muted'] = over.muted;
     vars['--nib-page-veil'] = percent(dimmed(over.veil, roomSettings));
@@ -799,7 +803,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const of = version;
       if (!scene || !of || !scenes[of]) return void (lit = null);
       // (painted ahead: with the colours, in the fade they're in)
-      const there = to && sceneReady(scene, how, ...sceneSize(scene), to);
+      const there = to && sceneReady(scene, how, ...litSize(scene), to);
       if (there) return void (lit = { of, url: there });
       let gone = false;
       const over = (now: typeof lit) => {

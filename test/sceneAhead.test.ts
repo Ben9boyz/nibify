@@ -2,7 +2,7 @@
 import { flushSync } from 'svelte';
 import type { Look } from '../src/lib/coverColours';
 import { sceneAhead, startRoom } from '../src/lib/room.svelte';
-import { setLook } from '../src/lib/settings.svelte';
+import { setCoverMoves, setLook } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 const done = vi.hoisted(() => new Map<string, string>());
@@ -48,4 +48,27 @@ it('a new album comes with its scene, all at once, when that was painted ahead',
   stop();
   setLook('album');
   vi.useRealTimers();
+});
+
+it('under a live background an album’s still scene is a small one, and as large as the screen again when that stops; the stars always are', async () => {
+  const wide = () => [...done.keys()].map((k) => JSON.parse(k) as [string, string, number, number, { one?: string } | null]).filter(([of, , , , aura]) => of === theme && aura).map((k) => k[2]);
+  let theme = 'tide';
+  const was = screen.width;
+  Object.defineProperty(screen, 'width', { value: 2560, configurable: true });
+  for (const [look, small] of [['tide', 1280], ['starlight', 2560]] as const) {
+    theme = look;
+    setLook(look);
+    setCoverMoves(true);
+    const spotify = createFakeSpotify();
+    spotify.play([cover('Red')], null);
+    const stop = startRoom(spotify, { colours: async () => RED });
+    flushSync();
+    await vi.waitFor(() => (flushSync(), expect(wide()).toEqual([small])));
+    setCoverMoves(false);
+    flushSync();
+    await vi.waitFor(() => (flushSync(), expect(wide().at(-1)).toBe(2560)));
+    stop();
+  }
+  setLook('album');
+  Object.defineProperty(screen, 'width', { value: was, configurable: true });
 });
