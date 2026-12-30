@@ -1417,6 +1417,9 @@ body.nibify.nib-library.nib-library-dynamic .Root__nav-bar:hover ~ .Root__main-v
    heading tucks under the search row, came out shorter, the search row over the heading) */
 body.nibify.nib-library.nib-library-dynamic .Root__nav-bar > :not(.LayoutResizer__resize-bar) {
   overflow-x: clip;
+  /* (nor wider than it: what stands out past it would keep it out) */
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 body.nibify.nib-library.nib-library-dynamic .Root__nav-bar span {
   white-space: nowrap;

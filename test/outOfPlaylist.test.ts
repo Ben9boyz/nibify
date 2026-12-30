@@ -129,6 +129,15 @@ describe("in Spotify's own", () => {
     expect((await others.s.playlist(LIST)).editable).toBe(false);
     expect((await start({ name: 'M' }).s.playlist(LIST)).editable).toBe(true);
   });
+  it('yours says so, for its name and picture; one shared with you does not', async () => {
+    expect((await start({ name: 'M', isOwnedBySelf: true }).s.playlist(LIST)).own).toBe(true);
+    // (it only says songs may be put in it: the library knows the rest)
+    const says = { name: 'M', permissions: { canEditItems: true } };
+    const mine = start(says);
+    mine.RootlistAPI.getContents.mockResolvedValue({ items: [{ type: 'playlist', uri: LIST, isOwnedBySelf: true }] } as any);
+    expect(await mine.s.playlist(LIST)).toMatchObject({ own: true, editable: true });
+    expect(await start(says).s.playlist(LIST)).toMatchObject({ own: false, editable: true });
+  });
   it('the library is asked whose they are once for all the playlists opened within a minute', async () => {
     const { RootlistAPI, s } = start({ name: 'M', isOwnedBySelf: false });
     for (const uri of [LIST, 'spotify:playlist:other', LIST]) await s.playlist(uri);

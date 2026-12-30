@@ -444,10 +444,15 @@
   }
   /** the cover, pressed: as on Spotify's own page, large, or your own playlist's details to change */
   const own = $derived(isList && !!album?.own);
+  let editing = $state(false);
   async function onCover(e: Event): Promise<void> {
     const box = (e.currentTarget as Element).querySelector('.jacket') ?? (e.currentTarget as Element);
     if (!own) return void (cover && showCover(cover, name, box));
-    if (!(await editDetails(spotify, uri, box, name))) say('Spotify didn’t open its Edit details. Press the cover on the playlist’s own page.');
+    // (Spotify takes a moment to open it: so the press is seen to have landed)
+    if (editing) return;
+    editing = true;
+    const opened = await editDetails(spotify, uri, box, name).finally(() => (editing = false));
+    if (!opened) say('Spotify didn’t open its Edit details. Press the cover on the playlist’s own page.');
   }
   /** (it just opens: names don't fly) */
   function leaveFor(uri: string): void {
@@ -830,7 +835,7 @@
     }}
   >
     <Sleeve image={cover} title={name} record={settings.recordPeeks} spinning={playingHere && !player.now.paused} label={name ? `${album?.artists[0]?.name ?? ''} ★ ${name} ★` : ''} />
-    {#if own}<span class="edits" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.500.500a2.100 2.100 0 0 1 0 3L8.500 19z" /></svg>Edit details</span>{/if}
+    {#if own}<span class="edits" class:editing aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 0l.500.500a2.100 2.100 0 0 1 0 3L8.500 19z" /></svg>{editing ? 'Opening…' : 'Edit details'}</span>{/if}
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
   <header oncontextmenu={menu(uri)}>
@@ -2412,7 +2417,8 @@
     transition: opacity 0.15s;
     pointer-events: none;
   }
-  .slv:is(:hover, :focus-visible) > .edits {
+  .slv:is(:hover, :focus-visible) > .edits,
+  .edits.editing {
     opacity: 1;
   }
   .slv.goes:active {

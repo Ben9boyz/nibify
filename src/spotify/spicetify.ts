@@ -671,7 +671,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const may = about.then(async (m) => {
         const adds = (i: any) => !!(i?.isOwnedBySelf || i?.isCollaborative || i?.canAdd);
         if (m?.isOwnedBySelf) return { editable: true, own: true };
-        const it = adds(m) || m?.permissions?.canEditItems ? null : await inLibrary(uri);
+        // (songs may be put in someone else's shared one too: that alone doesn't say it's yours)
+        const it = await inLibrary(uri);
         return { editable: !!m?.permissions?.canEditItems || adds(m) || adds(it), own: !!it?.isOwnedBySelf };
       });
       const t = performance.now();
@@ -688,7 +689,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       const songsAt = performance.now();
       keepOrder(uri, items.map((t: any) => t?.uri));
       const [meta, { editable, own }] = await Promise.all([about, may]);
-      readHow = `${items.length} songs in ${Math.round(songsAt - t)} ms, whose it is ${Math.round(performance.now() - songsAt)} ms after`;
+      readHow = `${items.length} songs in ${Math.round(songsAt - t)} ms, whose it is ${Math.round(performance.now() - songsAt)} ms after: ${own ? 'yours' : editable ? 'shared with you' : 'not yours'}`;
       return {
         uri,
         name: meta?.name ?? '',
@@ -710,6 +711,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
             ...(t.uid ? { uid: t.uid } : {}),
           })),
         editable,
+        own,
       };
     },
     // Spotify's playlists come without how much their songs are played. Its own requests may tell (their names aren't
