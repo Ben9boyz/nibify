@@ -4,8 +4,9 @@
 // 30 times a second where Live background is on (lib/live.ts). No light in it is brighter (in a light one: darker) than the
 // room's text can lie on, but for specks: `shows` in themes.ts says how far each goes, test/scenes.test.ts what it's made of.
 import type { Aura } from './aura';
-import { packed } from './grade';
-import { cardOf, drawn, shaderOf } from './shade';
+import { asideThread } from './aside';
+import { paintOnce, type Once } from './brush';
+import CardWorker from './card.worker?worker&inline';
 import type { Painted } from './themes';
 
 /** what they're all painted with. p: 0,0 at the bottom left, 1 high, `wide` wide */
@@ -263,6 +264,11 @@ void main() {
 /** the moment the still one is of, and the live one sets off from */
 export const SCENE_T = 20;
 
+/** (long enough for the processor, where there's no card to speak of) */
+const thread = asideThread<Once, { url: string | null }>(() => new CardWorker(), 20_000);
+/** for the Report */
+export const scenesWhere = (): string => thread.where();
+
 const painted = new Map<string, Promise<string | null>>();
 /** the same, the ones that are done */
 const ready = new Map<string, string>();
@@ -297,30 +303,7 @@ export function sceneOf(theme: Painted, scheme: 'light' | 'dark', wide: number, 
   return made;
 }
 async function paint(theme: Painted, scheme: 'light' | 'dark', wide: number, high: number, aura: Aura | null): Promise<string | null> {
-  const canvas = document.createElement('canvas');
-  let gl = cardOf(canvas, true, true);
-  // (no card to speak of: smaller, which the processor has done in half a second)
-  const less = gl ? 1 : Math.min(1, 1200 / wide);
-  if (!aura) gl ??= cardOf(canvas, false, true);
-  if (!gl) return null;
-  Object.assign(canvas, { width: Math.round(wide * less), height: Math.round(high * less) });
-  try {
-    const shader = await shaderOf(gl, sceneCode(theme));
-    if (!shader) return null;
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.useProgram(shader.program);
-    gl.uniform2f(shader.place('size'), canvas.width, canvas.height);
-    gl.uniform1f(shader.place('t'), SCENE_T);
-    gl.uniform1f(shader.place('day'), scheme === 'light' ? 1 : 0);
-    if (aura) {
-      gl.uniform3f(shader.place('one'), ...aura.one);
-      gl.uniform3f(shader.place('two'), ...aura.two);
-      gl.uniform1f(shader.place('much'), aura.much);
-    }
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    await drawn(gl);
-    return await packed(canvas, 0.92);
-  } finally {
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-  }
+  const what = { code: sceneCode(theme), wide, high, t: SCENE_T, light: scheme === 'light', aura };
+  const done = await thread.ask(what);
+  return done ? done.url : paintOnce(what);
 }

@@ -1,12 +1,16 @@
-// The graphics card's side of a painted background (lib/live.ts, lib/scenes.ts): one shader over the whole of a canvas.
+// The graphics card's side of a painted background (lib/brush.ts): one shader over the whole of a canvas.
 const VERT = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }';
+
+export type Canvas = HTMLCanvasElement | OffscreenCanvas;
 
 /** A canvas's card, ready to be drawn over in one go; null: it can't. `quick`: only one that isn't the processor in disguise.
  *  `kept`: for one picture, taken from it once `drawn`. */
-export function cardOf(canvas: HTMLCanvasElement, quick: boolean, kept = false): WebGLRenderingContext | null {
+export function cardOf(canvas: Canvas, quick: boolean, kept = false): WebGLRenderingContext | null {
   if (typeof WebGLRenderingContext === 'undefined') return null;
   const how = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: quick, preserveDrawingBuffer: kept } as const;
-  const gl = ((kept && canvas.getContext('webgl2', how)) || canvas.getContext('webgl', how)) as WebGLRenderingContext | null;
+  // (both kinds of canvas have it, which their types can't say of either)
+  const of = canvas as HTMLCanvasElement;
+  const gl = ((kept && of.getContext('webgl2', how)) || of.getContext('webgl', how)) as WebGLRenderingContext | null;
   if (!gl) return null;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);

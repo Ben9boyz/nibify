@@ -11,8 +11,8 @@ export interface AsideThread<Ask, Answer> {
   /** for the Report: whether it does its work there */
   where(): string;
 }
-/** `begin` starts it. It answers `{ id, done }` to each `{ id, … }` it's sent. */
-export function asideThread<Ask extends object, Answer>(begin: () => Worker): AsideThread<Ask, Answer> {
+/** `begin` starts it. It answers `{ id, done }` to each `{ id, … }` it's sent, within `patience` ms. */
+export function asideThread<Ask extends object, Answer>(begin: () => Worker, patience = PATIENCE_MS): AsideThread<Ask, Answer> {
   let thread: Worker | null | undefined;
   let asked = 0;
   /** why not, where it can't be */
@@ -45,7 +45,7 @@ export function asideThread<Ask extends object, Answer>(begin: () => Worker): As
       if (!w) return Promise.resolve(null);
       const id = ++asked;
       return new Promise((resolve) => {
-        const late = setTimeout(() => giveUp('it never answered'), PATIENCE_MS);
+        const late = setTimeout(() => giveUp('it never answered'), patience);
         waiting.set(id, (done) => {
           clearTimeout(late);
           waiting.delete(id);

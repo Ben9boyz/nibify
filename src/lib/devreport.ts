@@ -12,6 +12,7 @@ import { searchDropReport } from './searchDrop';
 import { seekTimeReport } from './seekTime';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { gradedWhere } from './gradeAside';
+import { scenesWhere } from './scenes';
 import { drawnWhere } from './pressAside';
 import { textTurned } from './textTurn';
 import { colourReport } from './coverColours';
@@ -254,6 +255,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last mix: ${JSON.stringify((window as unknown as { nibLastMix?: unknown }).nibLastMix) ?? 'none'}`,
     `records drawn: ${drawnWhere()}`,
     `covers toned: ${gradedWhere()}`,
+    `themes' scenes painted: ${scenesWhere()}`,
     `saved on this computer: ${savedHere()}`,
     `Spotify's own right panel: ${right ? `${spotifys.length} part(s) of its own, ${spotifys.filter((c) => c.querySelector('*')).length} drawn` : 'not there'}`,
   ];

@@ -41,7 +41,7 @@ describe('a theme', () => {
     expect(SCENES.starlight).toMatch(/core \+ 0\.5 \* px/);
     const live = readFileSync('src/lib/live.ts', 'utf8');
     expect(live).toMatch(/theme === 'starlight' \? box\.w \* \(devicePixelRatio/);
-    expect(Number(live.match(/const LEAN = ([\d.]+)/)![1]) * 1394).toBeLessThan(5);
+    expect(Number(readFileSync('src/lib/brush.ts', 'utf8').match(/const LEAN = ([\d.]+)/)![1]) * 1394).toBeLessThan(5);
   });
 
   it('and no two have the same lettering', () => {

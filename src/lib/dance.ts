@@ -6,7 +6,7 @@
 // computer asks for less motion.
 import { timed } from './lag';
 import { glassDrawn, glassSpots } from './liquid';
-import { painter, type Moment, type Painter, type Scene } from './live';
+import { liveWhere, painter, type Moment, type Painter, type Scene } from './live';
 import { SCENE_T } from './scenes';
 import { settings } from './settings.svelte';
 
@@ -212,19 +212,19 @@ function paced(change: () => void): void {
 }
 
 /** for the Report */
-export const danceReport = (): string => `${settings.coverMoves ? 'on' : 'off'}, at ${Math.round(tempo)} beats a minute, strength ${strength}${still() && settings.coverMoves ? ', still: the computer asks for less motion' : ''}${floors.at(-1)?.paint?.ready() ? ', drawn by the graphics card' : cant ? ', the graphics card can’t draw it' : ''}`;
+export const danceReport = (): string => `${settings.coverMoves ? 'on' : 'off'}, at ${Math.round(tempo)} beats a minute, strength ${strength}${still() && settings.coverMoves ? ', still: the computer asks for less motion' : ''}${floors.at(-1)?.paint?.ready() ? `, drawn by the graphics card ${liveWhere()}` : cant ? ', the graphics card can’t draw it' : ''}`;
 
 /** Them as they stand now, still, in the colours `from` has set itself: for the last record's room, on its way off. */
 export function danceWas(into: HTMLElement, from: HTMLElement): void {
   if (!from.dataset.nibDance) return;
   const paint = floors.at(-1)?.paint;
   if (paint?.ready()) {
-    // (drawn again first: a card's picture can only be copied in the same breath)
+    // (drawn again first: on this thread, a card's picture can only be copied in the same breath)
     paint.draw(moment());
     // (from card to card, and no larger than a fading picture needs: kept where it can be read back, the window stood still
     // until the card had handed all of it over, at every new record)
-    const k = Math.min(1, WAS_WIDE / paint.canvas.width);
-    const [width, height] = [paint.canvas.width, paint.canvas.height].map((v) => Math.max(1, Math.round(v * k))) as [number, number];
+    const k = Math.min(1, WAS_WIDE / paint.size[0]);
+    const [width, height] = paint.size.map((v) => Math.max(1, Math.round(v * k))) as [number, number];
     const copy = Object.assign(document.createElement('canvas'), { width, height, className: 'nib-live-was' });
     copy.getContext('2d')?.drawImage(paint.canvas, 0, 0, width, height);
     into.appendChild(copy);

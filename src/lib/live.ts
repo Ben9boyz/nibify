@@ -6,9 +6,11 @@
 // on it just as well.
 
 import type { Aura } from './aura';
+import { brush, type Brush, type Moment } from './brush';
+import type { FromLive, ToLive } from './card.worker';
+import CardWorker from './card.worker?worker&inline';
 import { sceneCode } from './scenes';
 import { BEND, RIM, ROUND } from './rim';
-import { cardOf, shaderOf, type Shader } from './shade';
 import type { Painted } from './themes';
 
 const FRAG = `
@@ -128,20 +130,11 @@ export interface Scene {
   /** Liquid Glass, in a dark room or a light one: toned, and bent at the panes (`Moment.panes`), here */
   glass?: 'dark' | 'light' | false;
 }
-export interface Moment {
-  /** seconds, at the song's pace */
-  t: number;
-  /** under way: a new album's light comes up; at rest it's there at once */
-  going: boolean;
-  /** where the pointer is, from the window's middle: -1 to 1 either way */
-  lean?: readonly [number, number];
-  /** how much it moves, 0 to 100 (50 where it isn't said) */
-  strength?: number;
-  /** the panes of glass over it: left, top, wide and high of each, in the window's px (lib/liquid.ts) */
-  panes?: readonly number[];
-}
+export type { Moment };
 export interface Painter {
+  /** its last picture, to copy; and how many pixels that has */
   readonly canvas: HTMLCanvasElement;
+  readonly size: readonly [wide: number, high: number];
   /** what it shows from the next picture on; resolves when that's ready to be drawn */
   show(scene: Scene): Promise<void>;
   draw(now: Moment): void;
@@ -152,123 +145,162 @@ export interface Painter {
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
-/** how slowly a theme's light turns to the next album's, seconds */
-const LIGHT_S = 0.9;
-/** how far the pointer has the nearest stars lean, of the window's height: some 4 pixels */
-const LEAN = 0.003;
 /** how large it is drawn, at most: a stream has nothing finer to show, water has; stars are drawn pixel for pixel */
 const WIDE = ({ flow, theme, glass }: Scene) => (theme === 'starlight' ? 3840 : theme ? 1600 : glass ? 1280 : flow > 0.99 ? 640 : flow > 0.2 ? 1100 : 1920);
 
-/** Draws into `floor`. Null where the graphics card can't (the pieces of lib/dance.ts move instead). */
-export function painter(floor: HTMLElement, lost: () => void): Painter | null {
-  const canvas = document.createElement('canvas');
-  const gl = cardOf(canvas, true);
-  if (!gl) return null;
-  /** the cover's stream, and each theme's scene, made ready the first time it's wanted */
-  const shaders = new Map<string, Promise<Shader | null>>();
-  let by: Shader | null = null;
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+/** the thread they're all drawn on (lib/card.worker.ts); null: there's none to be had, and it's done on this one */
+let thread: Worker | null | undefined;
+const heard = new Map<number, { shown(show: number): void; lost(): void; alone(): Promise<void> }>();
+let count = 0;
+function threadOf(): Worker | null {
+  if (thread !== undefined) return thread;
+  try {
+    if (typeof Worker !== 'function' || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return (thread = null);
+    thread = new CardWorker();
+    thread.onmessage = ({ data }: MessageEvent<FromLive>) => {
+      if (data.lost) heard.get(data.live)?.lost();
+      else heard.get(data.live)?.shown(data.shown!);
+    };
+    // (Spotify won't have it, or it broke: everyone on it goes on here)
+    thread.onerror = () => {
+      thread?.terminate();
+      thread = null;
+      for (const one of [...heard.values()]) void one.alone();
+    };
+  } catch {
+    thread = null;
+  }
+  return thread;
+}
+/** for the Report */
+export const liveWhere = (): string => (thread ? 'on its own thread' : 'on the window’s own thread');
 
+/** One that draws on that thread, as `brush` does on this one. */
+function brushAside(on: Worker, canvas: HTMLCanvasElement, lost: () => void, alone: () => Promise<void>): Brush {
+  const live = ++count;
+  const send = (m: ToLive, move: Transferable[] = []) => on.postMessage(m, move);
+  const off = canvas.transferControlToOffscreen();
+  send({ live, canvas: off }, [off]);
+  let shows = 0;
+  const waiting = new Map<number, () => void>();
+  heard.set(live, {
+    lost,
+    alone: async () => {
+      heard.delete(live);
+      await alone();
+      // (whoever still waits for a picture from there has it now)
+      for (const done of waiting.values()) done();
+    },
+    shown: (show) => {
+      waiting.get(show)?.();
+      waiting.delete(show);
+    },
+  });
+  return {
+    size: (size) => send({ live, size }),
+    show: (what, picture) =>
+      new Promise((done) => {
+        waiting.set(++shows, done);
+        send({ live, show: shows, what, picture: picture as ImageBitmap | null }, picture ? [picture as ImageBitmap] : []);
+      }),
+    draw: (now) => send({ live, draw: now }),
+    stop() {
+      heard.delete(live);
+      send({ live, stop: true });
+    },
+  };
+}
+
+/** Draws into `floor`. Null where the graphics card can't, `lost` where that's only found out later (the pieces of lib/dance.ts
+ *  move instead). */
+export function painter(floor: HTMLElement, lost: () => void): Painter | null {
+  let canvas = document.createElement('canvas');
+  let by: Brush | null = null;
+  let aside = false;
+  /** on that thread where there is one */
+  const begin = (): boolean => {
+    const on = threadOf();
+    aside = !!on;
+    by = on ? brushAside(on, canvas, lost, alone) : brush(canvas, lost);
+    return !!by;
+  };
+  // (a canvas that was handed over can't be drawn on here: a new one in its place)
+  const alone = async () => {
+    const fresh = document.createElement('canvas');
+    canvas.replaceWith(fresh);
+    canvas = fresh;
+    pictured = '';
+    if (!begin()) return lost();
+    now = null;
+    if (to) await self.show(to);
+  };
+  if (!begin()) return null;
+
+  /** what's shown, and what is to be */
   let now: Scene | null = null;
+  let to: Scene | null = null;
   let asked = 0;
   let pictured = '';
   let box = { w: 0, h: 0 };
+  let size: readonly [number, number] = [0, 0];
   /** of the size it's drawn at, for a card that can't keep up */
   let share = 1;
-  const fit = () => {
-    if (!now || !box.w) return;
-    const real = now.theme === 'starlight' ? box.w * (devicePixelRatio || 1) : box.w;
-    const wide = Math.round(Math.min(real, WIDE(now) * share));
-    const high = Math.max(1, Math.round((wide * box.h) / box.w));
-    if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
+  const fit = (of: Scene | null) => {
+    if (!of || !box.w) return;
+    const real = of.theme === 'starlight' ? box.w * (devicePixelRatio || 1) : box.w;
+    const wide = Math.round(Math.min(real, WIDE(of) * share));
+    size = [wide, Math.max(1, Math.round((wide * box.h) / box.w))];
+    by?.size({ wide: size[0], high: size[1], box: [box.w, box.h] });
   };
   const sized = new ResizeObserver(([e]) => {
     box = { w: Math.round(e!.contentRect.width), h: Math.round(e!.contentRect.height) };
-    fit();
-    if (now) again?.();
+    fit(now ?? to);
   });
   sized.observe(floor);
-  let again: (() => void) | null = null;
-  let last: Moment = { t: 0, going: false };
-  /** the light it's in now, on its way to the scene's own: one, two, and how much */
-  let light = [1, 1, 1, 1, 1, 1, 0];
-  let lightAt = 0;
-  canvas.addEventListener('webglcontextlost', lost);
   floor.appendChild(canvas);
 
   const self: Painter = {
-    canvas,
+    get canvas() {
+      return canvas;
+    },
+    get size() {
+      return size;
+    },
     less() {
-      if (!now || canvas.width < 1000) return false;
-      share = (canvas.width * 0.75) / WIDE(now);
-      fit();
+      if (!now || size[0] < 1000) return false;
+      share = (size[0] * 0.75) / WIDE(now);
+      fit(now);
       return true;
     },
-    ready: () => !!now && canvas.width > 1,
+    ready: () => !!now && size[0] > 1,
     async show(scene) {
       const mine = ++asked;
-      const code = scene.theme ?? '';
-      if (!shaders.has(code)) shaders.set(code, shaderOf(gl, scene.theme ? sceneCode(scene.theme) : FRAG));
-      const shader = await shaders.get(code)!;
-      if (mine !== asked || gl.isContextLost()) return;
-      if (!shader) return lost();
+      to = scene;
+      let picture: ImageBitmap | HTMLImageElement | null = null;
       if (!scene.theme && pictured !== scene.picture) {
         const img = new Image();
         img.src = scene.picture;
         await img.decode().catch(() => {});
-        if (mine !== asked || gl.isContextLost() || !img.naturalWidth) return;
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+        if (mine !== asked || !img.naturalWidth) return;
+        // (the card counts from the foot up)
+        picture = aside ? await createImageBitmap(img, { imageOrientation: 'flipY' }).catch(() => null) : img;
+        if (mine !== asked || !picture) return;
         pictured = scene.picture;
       }
+      if (!now) fit(scene);
+      await by?.show({ code: scene.theme ? sceneCode(scene.theme) : FRAG, theme: scene.theme ? { light: !!scene.light, aura: scene.aura ?? null } : null, flow: scene.flow, glass: scene.glass || false, room: rgb(scene.room), veil: scene.veil }, picture);
+      if (mine !== asked) return;
       now = scene;
-      if (by !== shader) gl.useProgram(shader.program);
-      by = shader;
-      fit();
-      self.draw(last);
+      fit(now);
     },
-    draw(at) {
-      last = at;
-      if (!now || !by || gl.isContextLost()) return;
-      const place = by.place;
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(place('size'), canvas.width, canvas.height);
-      gl.uniform1f(place('t'), at.t);
-      gl.uniform1f(place('flow'), now.flow);
-      gl.uniform1f(place('glass'), now.glass ? (now.glass === 'dark' ? 1 : 2) : 0);
-      if (now.glass) {
-        gl.uniform2f(place('win'), box.w, box.h);
-        gl.uniform4fv(place('pane'), Array.from({ length: 16 }, (_, i) => at.panes?.[i] ?? 0));
-      }
-      // (carried less far, too, or farther)
-      gl.uniform1f(place('strong'), 0.5 + (at.strength ?? 50) / 100);
-      if (now.theme) {
-        gl.uniform1f(place('day'), now.light ? 1 : 0);
-        const time = performance.now();
-        const { one, two, much } = now.aura ?? { one: light.slice(0, 3), two: light.slice(3, 6), much: 0 };
-        // (from none, it's only the strength that comes up)
-        const k = at.going ? 1 - Math.exp(-Math.min(0.1, (time - lightAt) / 1000) / LIGHT_S) : 1;
-        const hue = light[6]! < 0.02 ? 1 : k;
-        light = [...one, ...two, much].map((to, i) => light[i]! + (to - light[i]!) * (i === 6 ? k : hue));
-        lightAt = time;
-        gl.uniform3fv(place('one'), light.slice(0, 3));
-        gl.uniform3fv(place('two'), light.slice(3, 6));
-        gl.uniform1f(place('much'), light[6]!);
-        gl.uniform2f(place('lean'), (at.lean?.[0] ?? 0) * LEAN, (at.lean?.[1] ?? 0) * LEAN);
-      }
-      gl.uniform3f(place('room'), ...rgb(now.room));
-      gl.uniform1f(place('veil'), now.veil);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    },
+    draw: (at) => by?.draw(at),
     stop() {
       asked++;
       sized.disconnect();
-      canvas.removeEventListener('webglcontextlost', lost);
       canvas.remove();
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      by?.stop();
+      by = null;
     },
   };
-  again = () => self.draw(last);
   return self;
 }
