@@ -269,7 +269,8 @@
     min-height: 0;
     padding: 0 32px 28px;
     overflow: auto;
-    --swatch: 148px;
+    --swatch: 92px;
+    --card: 140px;
     container: setting / inline-size;
     scrollbar-width: thin;
     scrollbar-color: var(--nib-glass2) transparent;

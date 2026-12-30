@@ -7,24 +7,24 @@
   import { behind, coverColours } from '../lib/coverColours';
   import { groundFor, type CoverTone, type Ground } from '../lib/ground';
   import { blendCss } from '../lib/blend';
-  import type { OwnTheme } from '../lib/design';
+  import { themeMade, type Design, type OwnTheme } from '../lib/design';
   import { newOwn, useOwn } from '../lib/own.svelte';
   import { changeRoom, groundOfLook, groundOfOwn } from '../lib/room.svelte';
   import { setLook, settings, type Look } from '../lib/settings.svelte';
   import Icon from './Icon.svelte';
   import { sceneOf } from '../lib/scenes';
-  import { isPainted, PAINTED_NAMES, sideOf, THEME_NAMES, THEMES } from '../lib/themes';
+  import { aboutLook, isPainted, PAINTED_NAMES, PLAIN_NAMES, sideOf, THEMES } from '../lib/themes';
 
   /** the playing record's cover, for Album's */
   let { cover = null, custom = true, onbuild }: { cover?: string | null; custom?: boolean; /** one of your own was begun, or pressed: what it's made of is to be shown */ onbuild?: () => void } = $props();
 
-  const CARDS = $derived<[Look, string, string][]>([
-    ['album', 'Nibify', 'Follows the album playing'],
-    ['glass', 'Liquid Glass', 'Clear glass over the art'],
-    ['spotify', 'Spotify', 'Spotify’s black and green'],
-    ...THEME_NAMES.map((t) => [t, THEMES[t].name, THEMES[t].said] as [Look, string, string]),
-  ]);
-  /** (yours first: they're the ones looked for) */
+  const as = (l: string): [Look, string, string] => [l as Look, ...(aboutLook(l) as [string, string])];
+  /** what goes by the album first, then the painted ones, then those that are a colour and no more */
+  const GROUPS: [string, [Look, string, string][]][] = [
+    ['With the album', ['album', 'glass', 'midnight'].map(as)],
+    ['Themes', PAINTED_NAMES.filter((t) => t !== 'midnight').map(as)],
+    ['Plain', ['spotify', ...PLAIN_NAMES].map(as)],
+  ];
   const mine = $derived(custom ? settings.own : []);
   /** Album's own colours, whatever the look now: the room its cover gives */
   let album = $state.raw<Ground | null>(null);
@@ -44,10 +44,12 @@
     const how = g?.scheme ?? 'dark';
     const at = o.design.behind;
     const back = at === 'blend' ? blendCss(o.design.blend) : isPainted(at) ? (scenes[`${at} ${how}`] ? `url("${scenes[`${at} ${how}`]}")` : THEMES[at][how].backdrop) : at === 'cover' && o.coverGlow && soft ? `url("${soft}")` : 'linear-gradient(var(--g),var(--g))';
-    return `${inks(g)}--b:${back}`;
+    return `${inks(g)}${round(o.design)}--b:${back}`;
   };
+  /** its corners, as they are in it, small */
+  const round = (d: Design | null) => (d ? [d.dials.panelRound, d.dials.coverRound].map((n, i) => (n === null ? '' : `--${'pc'[i]}r:${Math.min(12, n / 2.5)}px;`)).join('') : '');
   const inks = (g: Ground | null) => (g ? `--g:${g.ground};--s:${g.surface};--i:${g.ink};--a:${g.accent};` : '');
-  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : '--b:linear-gradient(var(--g),var(--g))');
+  const paint = (l: Look) => round(themeMade(l)) + inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : '--b:linear-gradient(var(--g),var(--g))');
   /** a theme's version as Settings has it */
   const side = (l: Look) => sideOf(l, settings.scheme)?.scheme ?? 'dark';
 
@@ -78,7 +80,7 @@
 
   let cards = $state<HTMLElement>();
   /** all of them in a row, for the arrows: a look's name, or `own-…` */
-  const all = $derived([...mine.map((o) => o.id), ...CARDS.map(([l]) => l)]);
+  const all = $derived([...GROUPS.flatMap(([, of]) => of.map(([l]) => l)), ...mine.map((o) => o.id)]);
   const now = $derived(settings.look === 'custom' ? settings.ownNow! : settings.look);
   const pick = (l: string) => l !== now && changeRoom(() => (mine.some((o) => o.id === l) ? useOwn(l) : setLook(l as Look)));
   // the arrows between them, as radios go
@@ -94,60 +96,80 @@
 </script>
 
 {#snippet card(l: string, name: string, said: string, style: string, clear = false, softly = false)}
-  <button type="button" role="radio" class="card" aria-checked={now === l} tabindex={stop === l ? 0 : -1} onclick={() => (pick(l), l.startsWith('own-') && onbuild?.())} {onkeydown}>
+  <button type="button" role="radio" class="card" title={said} aria-checked={now === l} tabindex={stop === l ? 0 : -1} onclick={() => (pick(l), l.startsWith('own-') && onbuild?.())} {onkeydown}>
     <span class="swatch" class:clear class:soft={softly} {style} aria-hidden="true">
-      <span class="list"><i></i><i></i><i></i><i></i></span>
+      <span class="list"><i></i><i></i><i></i></span>
       <span class="covers"><i></i><i></i><i></i></span>
       <span class="bar"><i></i></span>
     </span>
     <span class="name">{name}</span>
-    <small>{said}</small>
   </button>
 {/snippet}
 
-<div class="cards" role="radiogroup" aria-label="Look" bind:this={cards}>
-  {#each mine as o (o.id)}{@render card(o.id, o.name, 'Your theme', paintOwn(o), o.design.parts.panels === 'glass')}{/each}
+<div class="looks" role="radiogroup" aria-label="Look" bind:this={cards}>
+  {#each GROUPS as [group, of] (group)}
+    <div class="group">
+      <h5>{group}</h5>
+      <div class="cards">{#each of as [l, name, said] (l)}{@render card(l, name, said, paint(l), l === 'glass', l === 'album')}{/each}</div>
+    </div>
+  {/each}
   {#if custom}
-    <button type="button" class="card" onclick={() => (changeRoom(() => newOwn()), onbuild?.())}>
-      <span class="swatch wheel" aria-hidden="true"><Icon name="plus" size={30} /></span>
-      <span class="name">Build your own</span>
-      <small>Mix parts of any theme</small>
-    </button>
+    <div class="group">
+      <h5>Yours</h5>
+      <div class="cards">
+        {#each mine as o (o.id)}{@render card(o.id, o.name, 'Your theme', paintOwn(o), o.design.parts.panels === 'glass')}{/each}
+        <button type="button" class="card" title="Mix parts of any theme" onclick={() => (changeRoom(() => newOwn()), onbuild?.())}>
+          <span class="swatch new" aria-hidden="true"><Icon name="plus" size={22} /></span>
+          <span class="name">Build your own</span>
+        </button>
+      </div>
+    </div>
   {/if}
-  {#each CARDS as [l, name, said] (l)}{@render card(l, name, said, paint(l), l === 'glass', l === 'album')}{/each}
 </div>
 
 <style>
+  .looks {
+    display: grid;
+    gap: 20px;
+  }
+  h5 {
+    margin: 0 0 10px;
+    color: var(--set-said, var(--nib-muted));
+    font: 600 14px 'Manrope', sans-serif;
+  }
   .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(var(--card, 112px), 1fr));
+    gap: 14px 12px;
   }
   .card {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 10px 10px 12px;
-    border: 1px solid var(--nib-line);
-    border-radius: var(--sk-row-r, 14px);
-    background: var(--nib-glass);
-    color: var(--nib-ink);
-    text-align: left;
-    font: 16px 'Manrope', sans-serif;
+    display: grid;
+    gap: 7px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: var(--set-said, var(--nib-muted));
+    font: 600 14.5px/1.3 'Manrope', sans-serif;
+    text-align: center;
     cursor: pointer;
   }
-  .card:hover {
-    background: var(--nib-glass2);
-  }
+  .card:hover,
   .card[aria-checked='true'] {
-    border-color: var(--nib-brass);
-    background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
-    box-shadow: 0 0 0 1px var(--nib-brass);
+    color: var(--nib-ink);
+  }
+  .card:hover .swatch {
+    translate: 0 -2px;
+  }
+  .card[aria-checked='true'] .swatch {
+    outline-color: var(--nib-brass);
   }
   .card:focus-visible {
-    outline: 2px solid var(--nib-brass);
-    outline-offset: 3px;
+    outline: none;
+  }
+  .card:focus-visible .swatch {
+    outline-color: var(--nib-ink);
   }
   .name {
     max-width: 100%;
@@ -156,14 +178,7 @@
     text-overflow: ellipsis;
     unicode-bidi: plaintext;
     white-space: nowrap;
-    padding: 0 4px;
-    font-weight: 700;
-  }
-  small {
-    padding: 0 4px;
-    color: var(--set-said, var(--nib-muted));
-    font-size: 14px;
-    line-height: 1.4;
+    padding: 0 2px;
   }
   /* a small window: the library, three covers, the bar with a song under way */
   .swatch {
@@ -173,24 +188,28 @@
     --a: var(--nib-brass);
     position: relative;
     display: grid;
-    grid-template: minmax(0, 1fr) 14px / 24% minmax(0, 1fr);
-    gap: 6px;
+    grid-template: minmax(0, 1fr) 9px / 24% minmax(0, 1fr);
+    gap: 4px;
     width: 100%;
-    height: var(--swatch, 104px);
+    height: var(--swatch, 76px);
     /* (a third of what's drawn while the builder below is used: not while it's scrolled out of sight) */
     content-visibility: auto;
-    margin-bottom: 8px;
-    padding: 8px;
+    padding: 6px;
     box-sizing: border-box;
-    border-radius: 9px;
+    border-radius: 11px;
     overflow: hidden;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition:
+      translate 0.18s ease-out,
+      outline-color 0.15s;
     background:
       linear-gradient(color-mix(in srgb, var(--g) 45%, transparent), color-mix(in srgb, var(--g) 45%, transparent)),
       var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat,
       var(--g);
     box-shadow: inset 0 0 0 1px var(--nib-line);
   }
-  /* (Nibify's cover blurred, as the room has it; Liquid Glass's as it is, under panes with a lit rim) */
+  /* (Nibify's cover blurred, as the room has it; Liquid Glass's as it is, under clear panes) */
   .swatch.soft {
     background: var(--b, linear-gradient(120deg, var(--nib-amb), var(--g))) center / cover no-repeat, var(--g);
   }
@@ -204,38 +223,33 @@
       var(--g);
   }
   .swatch.clear > span {
-    padding: 8px 6px;
-    border-radius: 7px;
     background: color-mix(in srgb, var(--g) 34%, transparent);
-    backdrop-filter: blur(2px) saturate(1.5);
-    box-shadow:
-      inset 1px 1px 0 rgba(255, 255, 255, 0.55),
-      inset -1px -1px 0 rgba(255, 255, 255, 0.22),
-      0 4px 10px rgba(0, 0, 0, 0.3);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
   }
-  .swatch.clear > .bar {
-    padding: 0 8px;
+  .swatch.clear > .covers {
+    padding: 0 4px;
+    border-radius: var(--pr, 5px);
   }
-  .swatch.wheel {
+  .swatch.new {
     display: grid;
     grid-template: none;
     place-items: center;
     color: var(--nib-ink);
-    background: conic-gradient(from 30deg, var(--nib-brass), var(--nib-amb), var(--nib-glass2), var(--nib-brass));
+    background: var(--nib-glass);
   }
   .list,
   .bar {
     display: flex;
-    border-radius: 5px;
+    border-radius: var(--pr, 5px);
     background: color-mix(in srgb, var(--s) 74%, transparent);
   }
   .list {
     flex-direction: column;
-    gap: 6px;
-    padding: 8px 6px;
+    gap: 5px;
+    padding: 7px 5px;
   }
   .list i {
-    height: 4px;
+    height: 3px;
     border-radius: 2px;
     background: color-mix(in srgb, var(--i) 34%, transparent);
   }
@@ -248,12 +262,12 @@
   .covers {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 4px;
     align-content: center;
   }
   .covers i {
     aspect-ratio: 1;
-    border-radius: 4px;
+    border-radius: var(--cr, 3px);
     background: color-mix(in srgb, var(--i) 20%, transparent);
   }
   .covers i:nth-child(1) {
@@ -262,11 +276,11 @@
   .bar {
     grid-column: 1 / -1;
     align-items: center;
-    padding: 0 8px;
+    padding: 0 6px;
   }
   .bar i {
     flex: 1;
-    height: 3px;
+    height: 2px;
     border-radius: 2px;
     background: linear-gradient(90deg, var(--a) 42%, color-mix(in srgb, var(--i) 24%, transparent) 0);
   }

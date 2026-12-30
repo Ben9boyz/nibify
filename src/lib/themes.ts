@@ -52,42 +52,42 @@ const PAINTED: Record<Painted, ThemeLook> = {
   },
   forest: {
     name: 'Forest',
-    said: 'Records on a walnut shelf',
+    said: 'Walnut and moss',
     scheme: 'dark',
     dark: { ground: '#1d4633', accent: '#a9c48f', backdrop: lit('#3d7a55', '#5b5320', '#143524', '#06130c'), shows: ['#58673e', '#06130c'] },
     light: { ground: '#dcebdd', accent: '#4d6b3a', backdrop: lit('#cfe6da', '#a9c9b2', '#e4f0dc', '#8fb59a'), shows: ['#f2f6cf', '#7fa78c'] },
   },
   sunset: {
     name: 'Sunset',
-    said: 'Seventies stripes, evening colours',
+    said: 'Suede in evening colours, the song as stripes',
     scheme: 'dark',
     dark: { ground: '#5a2346', accent: '#f2a688', backdrop: lit('#5b2f86', '#c9553f', '#4a1c47', '#1c0a1e'), shows: ['#94391f', '#1c0a1e'] },
     light: { ground: '#fbdcd2', accent: '#c8452f', backdrop: lit('#cfcfee', '#ffd9b8', '#eed0e2', '#f2c0bb'), shows: ['#ffe4bd', '#cca1b5'] },
   },
   jazz: {
     name: 'Jazz Bar',
-    said: 'Dark lacquer, brass, low light',
+    said: 'Old lacquer in low light',
     scheme: 'dark',
     dark: { ground: '#2a1712', accent: '#c4b8a5', backdrop: lit('#5a3216', '#47141c', '#1a0c0a', '#120807'), shows: ['#4a3026', '#0d0607'] },
     light: { ground: '#f1e4cf', accent: '#8e2a34', backdrop: lit('#faeccf', '#eed2bd', '#f2e6d2', '#e6d2b8'), shows: ['#fff8e6', '#dcbfa5'] },
   },
   noir: {
     name: 'Noir',
-    said: 'A contact sheet, black and white',
+    said: 'Black and white, covers too',
     scheme: 'dark',
     dark: { ground: '#161616', accent: '#f5f5f5', backdrop: lit('#3a3a3a', '#262626', '#151515', '#030303'), shows: ['#606063', '#030303'] },
     light: { ground: '#e6e6e6', accent: '#111111', backdrop: lit('#f7f7f7', '#d2d2d4', '#e4e4e6', '#cfcfd2'), shows: ['#fbfbff', '#cdcdd2'] },
   },
   paper: {
     name: 'Paper',
-    said: 'Snapshots, card and watercolour',
+    said: 'Card and watercolour',
     scheme: 'light',
     dark: { ground: '#1c1e3a', accent: '#f0a878', backdrop: lit('#262848', '#15162c', '#1b1d38', '#0c0d1c'), shows: ['#3a3640', '#101020'] },
     light: { ground: '#eadcc0', accent: '#b9482b', backdrop: lit('#fffaf0', '#e2c79c', '#f3e8d2', '#e6d5b4'), shows: ['#fffaf0', '#d9a883'] },
   },
   blossom: {
     name: 'Blossom',
-    said: 'Milk glass and petal shapes',
+    said: 'Soft pinks, everything round',
     scheme: 'light',
     dark: { ground: '#3a1830', accent: '#f58ab4', backdrop: lit('#2a1026', '#2c1846', '#1d0d20', '#35142a'), shows: ['#54304a', '#160b1d'] },
     light: { ground: '#f5cbd8', accent: '#c1356e', backdrop: lit('#fff2f5', '#dcc3f0', '#fbe0e8', '#f1c3d3'), shows: ['#fff2f5', '#dcc3f0'] },
@@ -101,14 +101,14 @@ const PAINTED: Record<Painted, ThemeLook> = {
   },
   rain: {
     name: 'Night Rain',
-    said: 'Neon tubes on wet glass',
+    said: 'City lights through a wet window',
     scheme: 'dark',
     dark: { ground: '#14121f', accent: '#dfa6c9', backdrop: lit('#3a1a4a', '#143a52', '#14121f', '#08070f'), shows: ['#4b2c58', '#06050c'] },
     light: { ground: '#dfe2e8', accent: '#a81e68', backdrop: lit('#eef0f4', '#d3dbe6', '#e3e6ec', '#ccd2dc'), shows: ['#f6f7fa', '#c0c8d6'] },
   },
   dune: {
     name: 'Dune',
-    said: 'Sun-baked clay and arches',
+    said: 'Sun-baked clay',
     scheme: 'light',
     dark: { ground: '#3a2219', accent: '#eda468', backdrop: lit('#5e3423', '#2c1a2c', '#3a2219', '#1a0f10'), shows: ['#6b3f2a', '#140c10'] },
     light: { ground: '#eed3b4', accent: '#a4431f', backdrop: lit('#fbe9d0', '#e4b48f', '#f2dabb', '#e3bd97'), shows: ['#fdf0dc', '#d9a37c'] },
@@ -141,3 +141,11 @@ export function sideOf(look: string, scheme: RoomScheme): (Side & { scheme: 'lig
   const now = scheme === 'auto' ? t?.scheme : scheme;
   return t && now ? { ...t[now], scheme: now } : null;
 }
+
+const OTHERS: Record<string, readonly [string, string]> = {
+  album: ['Nibify', 'The room is in the colours of the album playing'],
+  glass: ['Liquid Glass', 'The album’s cover behind clear glass'],
+  spotify: ['Spotify', 'Spotify’s own black and green'],
+};
+/** a look's name, and what it is in a few words */
+export const aboutLook = (look: string): readonly [string, string] => OTHERS[look] ?? [THEMES[look as Theme]?.name ?? '', THEMES[look as Theme]?.said ?? ''];

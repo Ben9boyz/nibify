@@ -89,7 +89,7 @@ describe('the one ⚙', () => {
     await tab('Turntable');
     expect(headings()).toEqual(['Canvas video', 'The record', 'The sound', 'The turntable']);
     await tab('Colours');
-    expect(headings()).toEqual(['The room’s colours']);
+    expect(headings()).toEqual(['The room’s colours', 'With the album', 'Themes', 'Plain', 'Yours', 'Nibify']);
     await tab('Player');
     expect(headings()).toEqual(['The panel on the right', 'How you listen']);
     await tab('Help');
