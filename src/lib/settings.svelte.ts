@@ -4,6 +4,7 @@
 // covers to a row there and where their names go; the record pressing (#11), for every record that plays; and how
 // listening starts, Intentional or Free (#7).
 
+import { cleanDesign, cleanOwn, madeAs, newId, type Design, type OwnParts, type OwnTheme } from './design';
 import { BLURS, type Blur } from './grade';
 import { THEME_NAMES, themeOf, type Theme } from './themes';
 export type CoverStrength = 'full' | 'faint';
@@ -89,6 +90,11 @@ export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
 
 export interface Settings {
   look: Look;
+  /** Custom: what the theme of your own that's on is made of, with the parts below (lib/design.ts) */
+  design: Design;
+  /** the themes of your own, and which of them Custom is; what's changed is kept in it */
+  own: OwnTheme[];
+  ownNow: string | null;
   background: Background;
   /** the colour picked for the background ('custom') */
   backgroundColour: string;
@@ -214,8 +220,12 @@ export function loadSettings(): Settings {
     (['album', 'glass', 'spotify', ...THEME_NAMES, 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
   // (until light or dark could be chosen under every look, the look had set it)
   const chosen: RoomScheme = saved.ownScheme || look === 'custom' ? scheme : 'auto';
+  const own = Array.isArray(saved.own) ? saved.own.map(cleanOwn).filter((o) => !!o) : [];
   return {
     look,
+    design: cleanDesign(saved.design),
+    own,
+    ownNow: own.find((o) => o.id === saved.ownNow)?.id ?? null,
     background,
     backgroundColour: hexOr(saved.backgroundColour, '#2a3550'),
     accent,
@@ -277,7 +287,31 @@ export function loadSettings(): Settings {
 
 export const settings = $state<Settings>(loadSettings());
 
-function save(): void {
+/** what a theme of your own is made of, as Settings has it now */
+export const ownParts = (): OwnParts => {
+  const { design, background, backgroundColour, accent, accentColour, coverGlow, coverStrength, coverBlur } = $state.snapshot(settings);
+  return { design, background, backgroundColour, accent, accentColour, coverGlow, coverStrength, coverBlur };
+};
+/** Custom has a theme of your own it's kept in, from the first. */
+function keepOwn(): void {
+  const i = settings.own.findIndex((o) => o.id === settings.ownNow);
+  if (i >= 0) Object.assign(settings.own[i]!, ownParts());
+  else {
+    const id = newId();
+    settings.own.push({ id, name: nextName(), ...ownParts() });
+    settings.ownNow = id;
+  }
+}
+/** My theme, My theme 2, … */
+export function nextName(base = 'My theme'): string {
+  const names = new Set(settings.own.map((o) => o.name));
+  let n = 1;
+  while (names.has(n > 1 ? `${base} ${n}` : base)) n++;
+  return n > 1 ? `${base} ${n}` : base;
+}
+
+export function save(): void {
+  if (settings.look === 'custom') keepOwn();
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...settings }));
   } catch {
@@ -285,9 +319,17 @@ function save(): void {
   }
 }
 
+/** a theme of your own's parts, to be put on */
+export function partsOf(id: string): OwnParts {
+  const { id: _, name: __, ...parts } = $state.snapshot(settings.own.find((o) => o.id === id)!);
+  return parts;
+}
 /** A ready-made look sets every part of it; Custom keeps the parts as they are, to be set one by one. */
 export function setLook(look: Look): void {
+  const from = settings.look;
   settings.look = look;
+  // (Custom: the last theme of your own; the first is made of the look there was)
+  if (look === 'custom' && from !== 'custom') Object.assign(settings, settings.own.some((o) => o.id === settings.ownNow) ? partsOf(settings.ownNow!) : { ...madeAs(from), coverBlur: from === 'glass' ? settings.glassBlur : settings.coverBlur });
   // (light or dark is a choice of its own, kept from look to look; Automatic is what each look is by itself)
   if (look !== 'custom') Object.assign(settings, { ...setBy(look), scheme: settings.scheme });
   save();

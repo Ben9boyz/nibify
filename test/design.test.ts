@@ -1,0 +1,125 @@
+// Themes of your own: each ready-made one can be made again from its parts, and parts of several go together.
+import { cleanDesign, cleanOwn, DIAL_NAMES, DIALS, freshDesign, fromCode, madeAs, PARTS, thrown, toCode, type From } from '../src/lib/design';
+import { alike, dialNow, offers, partOf, rulesOf, saysOf, skinOf, split } from '../src/lib/skin';
+import skins from '../src/theme/skins.css?raw';
+import { isPainted, PAINTED_NAMES, PLAIN_NAMES, THEME_NAMES } from '../src/lib/themes';
+
+const SIDES = ['dark', 'light'] as const;
+/** the tokens a made sheet has on the window, on one side */
+const tokens = (css: string, side: 'dark' | 'light') =>
+  new Map(rulesOf(css).filter((r) => r.selector === `:root[data-nib-made]${side === 'light' ? "[data-ground='light']" : ":not([data-ground='light'])"}`).flatMap((r) => r.decls));
+/** a value with every token of the theme's in it written out */
+const full = (value: string, says: Map<string, string>, deep = 0): string => (deep > 9 ? value : value.replace(/var\((--(?:sk-|nib-display|nib-shadow)[\w-]*)\)/g, (all, t: string) => (says.has(t) ? full(says.get(t)!, says, deep + 1) : all)));
+const ready = (theme: string) => skinOf(madeAs(theme).design);
+
+describe('a ready-made theme, made again from its parts', () => {
+  for (const theme of ['spotify', ...THEME_NAMES] as From[])
+    it(theme, () => {
+      const css = ready(theme);
+      for (const side of SIDES) {
+        const [its, made] = [saysOf(theme, side), tokens(css, side)];
+        expect(its.size).toBeGreaterThan(20);
+        for (const [k, v] of its) expect([side, k, full(made.get(k) ?? '(none)', made)]).toEqual([side, k, full(v, its)]);
+      }
+      // (and every rule that lays them on, or is that theme's alone)
+      const there = rulesOf(css);
+      for (const rule of rulesOf(skins)) {
+        const whose = /\[data-nib-scene='(\w+)'\]/.exec(rule.selector.replace(/:not\([^)]*\)/g, ''))?.[1];
+        if (/^:root(\[[^\]]*\])+(, |$)/.test(rule.selector) || rule.selector.startsWith(":root[data-nib-look") || (whose && whose !== theme)) continue;
+        if (rule.selector.includes(':not([data-nib-plain]') && !isPainted(theme)) continue;
+        const tail = rule.selector.split(', :root').at(-1)!.replace(/^.*?\s(?=body|\.Root)/, '');
+        const same = there.filter((r) => r.selector.split(', :root').at(-1)!.replace(/^.*?\s(?=body|\.Root)/, '') === tail).flatMap((r) => r.decls.map(([k]) => k));
+        for (const [k] of rule.decls) expect([tail, same.includes(k)]).toEqual([tail, true]);
+      }
+    });
+
+  it('nibify’s own, and Liquid Glass, ask for nothing', () => {
+    for (const look of ['album', 'glass']) {
+      const css = ready(look);
+      expect(rulesOf(css).every((r) => r.selector.startsWith(':root[data-nib-made]:not(') || r.selector.startsWith(":root[data-nib-made][data-ground='light']"))).toBe(true);
+      for (const side of SIDES) expect([...tokens(css, side)].filter(([k, v]) => v !== 'initial' && k !== '--sk-lit' && !k.startsWith('--sk-knob') && !k.startsWith('--sk-shine'))).toEqual([]);
+    }
+    expect(madeAs('glass').design.parts.panels).toBe('glass');
+  });
+});
+
+describe('parts of several', () => {
+  it('a part brings its own of what it borrowed from the rest', () => {
+    const d = freshDesign();
+    // (Blossom's handle is cut from its play button's colour)
+    for (const from of PAINTED_NAMES)
+      for (const part of PARTS) {
+        const one = { ...d, parts: { ...d.parts, [part]: from } };
+        const css = skinOf(one);
+        for (const side of SIDES) {
+          const made = tokens(css, side);
+          const its = saysOf(from, side);
+          for (const [k] of partOf(part, from, side)) if (its.has(k)) expect([from, side, k, full(made.get(k)!, made)]).toEqual([from, side, k, full(its.get(k)!, its)]);
+          // …and nothing it's made of is missing
+          for (const [k, v] of made) for (const [, t] of v.matchAll(/var\((--sk-[\w-]+)\)/g)) expect([from, part, k, t, made.has(t!)]).toEqual([from, part, k, t, true]);
+        }
+      }
+  });
+
+  it('a stuff’s name is one theme’s alone', () => {
+    const of = new Map<string, Set<string>>();
+    const parts = new Set(PARTS.flatMap((p) => partOf(p, 'midnight', 'dark').map(([k]) => k)));
+    for (const t of ['spotify', ...PAINTED_NAMES] as From[]) for (const [k, v] of saysOf(t, 'dark')) if (!parts.has(k) && k !== '--sk-lit') of.set(k, (of.get(k) ?? new Set()).add(v));
+    expect([...of].filter(([, v]) => v.size > 1).map(([k]) => k)).toEqual([]);
+  });
+
+  it('what’s turned by hand is over what the parts say, where nibify’s own has no rule for it too', () => {
+    const d = freshDesign();
+    Object.assign(d.dials, { panelRound: 30, coverRound: 20, lineHigh: 8, panelSolid: 90, titleSize: 40 });
+    let css = skinOf(d);
+    expect(tokens(css, 'dark').get('--sk-panel-r')).toBe('30px');
+    const nav = rulesOf(css).filter((r) => r.selector.includes('.Root__nav-bar')).flatMap((r) => r.decls.map(([k]) => k));
+    expect(nav).toContain('border-radius');
+    expect(nav).toContain('background');
+    expect(nav).not.toContain('box-shadow');
+    d.parts.panels = 'spotify';
+    css = skinOf(d);
+    // (a plain colour under another is no background at all)
+    const panel = split(tokens(css, 'dark').get('--sk-panel')!, ',');
+    expect(panel.every((l) => /gradient\(|url\(|^var\(--nib-texture/.test(l))).toBe(true);
+  });
+
+  it('each part offers what differs, and what isn’t offered has its like', () => {
+    for (const p of PARTS) {
+      const of = offers(p);
+      expect(of).toContain('nibify');
+      expect(of.length).toBeGreaterThan(8);
+      for (const t of PLAIN_NAMES) expect(of).toContain(alike(p, t));
+    }
+  });
+});
+
+describe('what is saved or pasted', () => {
+  it('comes back the same; what isn’t a theme doesn’t', () => {
+    const own = cleanOwn({ id: 'x', name: 'Blå natt 🌙', ...madeAs('noir') })!;
+    own.design.dials.coverRound = 12;
+    const back = fromCode(`here you go: ${toCode(own)} `)!;
+    expect({ ...back, id: 'x' }).toEqual(own);
+    expect(back.id).not.toBe('x');
+    for (const no of ['', 'hello', 'nibify-theme:', 'nibify-theme:%%%', `nibify-theme:${btoa('nope')}`]) expect(fromCode(no)).toBeNull();
+  });
+
+  it('nothing gets into the style sheet by it', () => {
+    const d = cleanDesign({ font: "x'; } body { display: none", blend: ['red', '#ABCDEF'], parts: { panels: "a']{}", play: 'jazz' }, behind: 'constructor', colours: '__proto__', dials: { coverRound: 9999, lineHigh: '3px' }, dim: NaN });
+    expect(d).toMatchObject({ font: 'x  body  display none', colours: null, behind: 'cover', dim: 0 });
+    expect(d.blend[1]).toBe('#abcdef');
+    expect(d.parts).toMatchObject({ panels: 'nibify', play: 'jazz' });
+    expect(d.dials).toMatchObject({ coverRound: DIALS.coverRound[1], lineHigh: null });
+    expect(cleanDesign(null)).toEqual(freshDesign());
+  });
+
+  it('one thrown together is always a whole theme', () => {
+    let n = 0.137;
+    const roll = () => (n = (n * 9301 + 0.49297) % 1);
+    for (let i = 0; i < 200; i++) {
+      const { design } = thrown(roll);
+      expect(cleanDesign(design)).toEqual(design);
+    }
+    for (const dial of DIAL_NAMES) for (const side of SIDES) expect(dialNow(madeAs('jazz').design, dial, side)).toBeTypeOf('number');
+  });
+});

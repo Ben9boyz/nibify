@@ -231,8 +231,8 @@ describe('the one ⚙', () => {
 
   const pick = (group: string, name: string) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name: group === 'Look' ? new RegExp(`^${name}`) : name }));
 
-  describe('Look: Album, Spotify, or Custom', () => {
-    it('Album and Spotify set the whole look; the parts show only under Custom', async () => {
+  describe('Look: Album, Spotify, or one of your own', () => {
+    it('Album and Spotify set the whole look; the parts show only in a theme of your own', async () => {
       open();
       await fireEvent.click(gear());
       await tab('Colours');
@@ -240,18 +240,19 @@ describe('the one ⚙', () => {
       expect(saved()).toMatchObject({ look: 'spotify', background: 'spotify', accent: 'spotify', scheme: 'auto', coverGlow: false });
       // (light or dark: under every look, and kept from one to the next)
       await pick('Brightness', 'Always dark');
-      expect(screen.queryByRole('radiogroup', { name: 'Background' })).toBeNull();
+      expect(screen.queryByRole('radiogroup', { name: 'Room colour' })).toBeNull();
       await pick('Look', 'Nibify');
       expect(saved()).toMatchObject({ look: 'album', background: 'album', accent: 'album', scheme: 'dark', coverGlow: true, coverStrength: 'full' });
-      await pick('Look', 'Custom');
+      await fireEvent.click(screen.getByRole('button', { name: /^Build your own/ }));
       // (Custom starts from the look you had)
       expect(saved()).toMatchObject({ look: 'custom', background: 'album' });
-      await pick('Background', 'Spotify black');
+      await pick('Room colour', 'Spotify black');
       await pick('Brightness', 'Always light');
-      await pick('Album blur behind', 'Soft');
       await pick('Accent colour', 'Spotify green');
+      await fireEvent.click(screen.getByRole('tab', { name: 'Background' }));
+      await pick('Album cover behind', 'Soft');
       expect(saved()).toMatchObject({ background: 'spotify', scheme: 'light', coverGlow: true, coverStrength: 'faint', accent: 'spotify' });
-      await pick('Album blur behind', 'Off');
+      await pick('Album cover behind', 'Off');
       expect(saved().coverGlow).toBe(false);
     });
 
@@ -259,13 +260,51 @@ describe('the one ⚙', () => {
       open();
       await fireEvent.click(gear());
       await tab('Colours');
-      await pick('Look', 'Custom');
+      await fireEvent.click(screen.getByRole('button', { name: /^Build your own/ }));
       expect(screen.queryByLabelText('Pick the background colour')).toBeNull();
-      await pick('Background', 'Pick…');
+      await pick('Room colour', 'Pick…');
       await fireEvent.input(screen.getByLabelText('Pick the background colour'), { target: { value: '#123456' } });
       await pick('Accent colour', 'Pick…');
       await fireEvent.input(screen.getByLabelText('Pick the accent colour'), { target: { value: '#ff8800' } });
       expect(saved()).toMatchObject({ background: 'custom', backgroundColour: '#123456', accent: 'custom', accentColour: '#ff8800' });
+    });
+
+    it('a theme of your own: parts of others, undone, named, copied, deleted and put back; kept while another look is on', async () => {
+      const { settings } = await import('../src/lib/settings.svelte');
+      Object.assign(settings, { look: 'album', own: [], ownNow: null });
+      open();
+      await fireEvent.click(gear());
+      await tab('Colours');
+      await pick('Look', 'Noir');
+      await fireEvent.click(screen.getByRole('button', { name: /^Build your own/ }));
+      expect(saved()).toMatchObject({ look: 'custom', design: { colours: 'noir', behind: 'noir', parts: { covers: 'noir' } }, own: [{ name: 'My theme' }] });
+      await fireEvent.click(screen.getByRole('tab', { name: 'Covers' }));
+      await pick('Covers', 'Paper');
+      await fireEvent.input(screen.getByRole('slider', { name: 'Corners' }), { target: { value: '22' } });
+      expect(saved().own[0].design).toMatchObject({ parts: { covers: 'paper', panels: 'noir' }, dials: { coverRound: 22 } });
+      expect(document.querySelector('style.nibify-made')).toBeNull(); // (the room isn't started here)
+      await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(saved().design.dials.coverRound).toBeNull();
+      const name = screen.getByLabelText('The theme’s name');
+      await fireEvent.change(name, { target: { value: 'Late' } });
+      await pick('Look', 'Spotify');
+      expect(saved()).toMatchObject({ look: 'spotify', own: [{ name: 'Late', design: { parts: { covers: 'paper' } } }] });
+      await pick('Look', 'Late');
+      expect(saved()).toMatchObject({ look: 'custom', design: { parts: { covers: 'paper' } } });
+      const { toCode } = await import('../src/lib/design');
+      const code = toCode(saved().own[0]);
+      await fireEvent.click(screen.getByRole('button', { name: 'Paste' }));
+      await fireEvent.input(screen.getByLabelText('A copied theme'), { target: { value: 'no such' } });
+      expect(saved().own).toHaveLength(1);
+      await fireEvent.input(screen.getByLabelText('A copied theme'), { target: { value: code } });
+      expect(saved().own.map((o: { name: string }) => o.name)).toEqual(['Late', 'Late 2']);
+      await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(saved()).toMatchObject({ look: 'custom', own: [{ name: 'Late' }] });
+      await fireEvent.click(document.querySelector('.nib-undo button')!);
+      expect(saved().own).toHaveLength(2);
+      await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(saved()).toMatchObject({ look: 'album', own: [], background: 'album', coverGlow: true });
     });
 
     it('← → move between the looks', async () => {

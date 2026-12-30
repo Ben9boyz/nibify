@@ -167,7 +167,7 @@
     {#key side}
       <SettingCards>
         {#if side === 'room'}
-          <RoomTab cover={on} />
+          <RoomTab {spotify} cover={on} />
         {:else if side === 'player'}
           <PlayerTab />
         {:else if side === 'record'}

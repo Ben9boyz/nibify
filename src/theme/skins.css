@@ -966,3 +966,18 @@
 :root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor {
   background: var(--nib-brass) !important;
 }
+/* (full screen's volume: green under the hand too) */
+:root[data-nib-scene='spotify'] body.nibify .vol:hover {
+  --sk-vol-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
+}
+
+/* ── Liquid Glass is no theme of these (nibify.css has it), but for the volume's handle: a drop of the same glass ── */
+:root[data-nib-look='glass'] {
+  /* fixed colour: light on glass is white, in any room */
+  --sk-shine: #ffffff;
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: 50%;
+  --sk-knob: linear-gradient(165deg, color-mix(in srgb, var(--sk-shine) 92%, transparent), color-mix(in srgb, var(--sk-shine) 48%, transparent));
+  --sk-knob-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-shine) 70%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--nib-shadow) 30%, transparent), 0 3px 8px -2px rgba(0, 0, 0, 0.55);
+}

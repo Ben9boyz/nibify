@@ -9,6 +9,9 @@ interface Face {
 export const facesOf = (css: string): Face[] =>
   [...css.matchAll(/@font-face\s*\{[^}]*\}/g)].map(([face]) => ({ css: face, family: face.match(/font-family:\s*['"]?([^'";]+)/)?.[1]?.trim() ?? '' }));
 
+/** Has the fonts named in this on the page too: for the themes' lettering, shown side by side in Settings. */
+export let askLetters: (fonts: string) => void = () => {};
+
 /** Puts them on the page, and a theme's as skins.css asks for them (its `--nib-display` and `--sk-name`). */
 export function startLettering(css: string, root = document.documentElement): () => void {
   let left = facesOf(css);
@@ -25,15 +28,17 @@ export function startLettering(css: string, root = document.documentElement): ()
   };
   add((f) => OWN.includes(f));
   const look = () => {
-    if (!root.dataset.nibScene) return;
+    if (!root.dataset.nibScene && root.dataset.nibMade === undefined) return;
     const says = getComputedStyle(root);
     const asked = says.getPropertyValue('--nib-display') + says.getPropertyValue('--sk-name');
     add((f) => asked.includes(f));
   };
   look();
   const watch = new MutationObserver(look);
-  watch.observe(root, { attributes: true, attributeFilter: ['data-nib-scene'] });
+  watch.observe(root, { attributes: true, attributeFilter: ['data-nib-scene', 'data-nib-made'] });
+  askLetters = (fonts) => add((f) => fonts.includes(f));
   return () => {
+    askLetters = () => {};
     watch.disconnect();
     added.forEach((s) => s.remove());
   };

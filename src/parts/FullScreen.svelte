@@ -10,6 +10,7 @@
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes. The controls stay where they are; only the pointer goes, at rest.
 -->
 <script lang="ts">
+  import { canMove, ownBehind } from '../lib/room.svelte';
   import { themeOf } from '../lib/themes';
   import { afterLayout } from '../lib/afterLayout';
   import { fade } from 'svelte/transition';
@@ -477,7 +478,7 @@
   let glow = $state<string | null>(null);
   $effect(() => {
     const url = track?.coverUrl;
-    if (!url || settings.coverGlow || settings.look === 'spotify' || themeOf(settings.look)) return void (glow = null);
+    if (!url || settings.coverGlow || ownBehind(settings)) return void (glow = null);
     return lookFor(url, (look) => (glow = look?.blur ?? null));
   });
 </script>
@@ -506,7 +507,7 @@
   }} onpointerleave={() => ((pointer = null), nearBy(false))}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
   {#if aside}<FilmWay onoff={filmOff} />{/if}
-  {#if settings.coverGlow || themeOf(settings.look)}<div class="nib-dance" class:column {@attach dance}></div>{/if}
+  {#if canMove(settings) || themeOf(settings.look)}<div class="nib-dance" class:column {@attach dance}></div>{/if}
   {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
@@ -1233,10 +1234,6 @@
     transition:
       scale 160ms ease-out,
       opacity 120ms;
-  }
-  /* (green under the hand, as Spotify's) */
-  :global(:root[data-nib-scene='spotify']) .vol:hover input {
-    --sk-vol-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
   }
   .vol:hover input::-webkit-slider-thumb {
     scale: 1.15;

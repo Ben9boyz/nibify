@@ -1,7 +1,7 @@
 // What a theme's room is made of (lib/themes.ts): paper, wood, brushed metal, suede, linen, or a night sky. One small tile
 // each, drawn here once from noise that runs on into itself, light and dark flecks only, so it goes on any colour. Laid over
 // its panels as a picture that repeats (nibify.css --nib-texture), which costs no more than any other.
-import { isPainted, type Painted, type Theme } from './themes';
+import type { Painted } from './themes';
 
 export type Material = 'stars' | 'wood' | 'suede' | 'metal' | 'paper' | 'linen';
 export const MATERIAL: Record<Painted, Material> = { midnight: 'stars', starlight: 'stars', forest: 'wood', sunset: 'suede', jazz: 'suede', noir: 'metal', paper: 'paper', blossom: 'linen', tide: 'suede', rain: 'metal', dune: 'paper' };
@@ -141,9 +141,8 @@ const drawn = new Map<Material, Promise<string>>();
 const free = () => new Promise<void>((go) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => go(), { timeout: 1500 }) : setTimeout(go, 60)));
 /** The theme's tile as a CSS picture (`url(…)`); 'none' where nothing can be drawn. Drawn the first time it's asked for, once the
  *  window has nothing else to do: it's faint, and working out its pixels held up the change of theme and the start. */
-export function textureOf(theme: Theme): Promise<string> {
-  if (!isPainted(theme)) return Promise.resolve('none');
-  const material = MATERIAL[theme];
+export function textureOf(material: Material | null): Promise<string> {
+  if (!material) return Promise.resolve('none');
   let tile = drawn.get(material);
   if (!tile) drawn.set(material, (tile = draw(material)));
   return tile;

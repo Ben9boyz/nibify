@@ -25,8 +25,11 @@ import { lightness } from './palette';
 import { glassLooks, layGlass } from './liquid';
 import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
 import { sceneOf, sceneReady } from './scenes';
-import { textureOf } from './textures';
-import { isPainted, sideOf, themeOf, type Painted, type Side, type Theme } from './themes';
+import { blendOf } from './blend';
+import type { Design, OwnTheme } from './design';
+import { skinOf, textureIn } from './skin';
+import { MATERIAL, textureOf } from './textures';
+import { isPainted, sideOf, themeOf, THEMES, type Painted, type Side } from './themes';
 
 export { loadSettings, settings as roomSettings, setBackground, setAccent, setRoomScheme } from './settings.svelte';
 export type { Background, Accent, RoomScheme } from './settings.svelte';
@@ -35,6 +38,36 @@ export type { Background, Accent, RoomScheme } from './settings.svelte';
 const LIGHT_COVER = 0.6;
 /** the room with no cover when it's held light: nibify's cream, brass for its accent */
 const CREAM: CoverTone = { main: '#efe6d6', accent: '#d6a84e', light: 0.85 };
+
+/** what a look has where. Custom has each from where its design says (lib/design.ts), any other all from itself */
+type Of = { look?: RoomLook; design?: Design; coverGlow?: boolean };
+const madeOf = (s: Of): Design | null => (s.look === 'custom' && s.design) || null;
+/** whose colours the room is in; 'custom': the background and the accent as they're picked */
+const coloursIn = (s: Of): string => (s.look === 'custom' ? (s.design?.colours ?? 'custom') : (s.look ?? 'album'));
+/** the scene behind it */
+const stageIn = (s: Of): Painted | null => {
+  const of = s.look === 'custom' ? s.design?.behind : s.look;
+  return of && isPainted(of) ? of : null;
+};
+/** a picture that's no scene: the album's cover blurred, or your colours run into each other; and the two its text may lie over */
+function backIn(s: Of, look: Look | null, scheme: 'dark' | 'light'): { blur: string | null; shows: [string, string] | null } {
+  const made = madeOf(s);
+  if (made?.behind === 'blend') return blendOf(made.blend);
+  return s.coverGlow && (!made || made.behind === 'cover') && !stageIn(s) ? behind(look, scheme) : { blur: null, shows: null };
+}
+const glassIn = (s: Of): boolean => s.look === 'glass' || madeOf(s)?.parts.panels === 'glass';
+/** nothing of the album lies behind it: a scene, a plain colour, or colours of your own */
+export const ownBehind = (s: Of): boolean => (s.look === 'custom' ? s.design?.behind !== 'cover' : s.look === 'spotify' || !!themeOf(s.look ?? ''));
+/** something behind it can move */
+export const canMove = (s: Of): boolean => !!stageIn(s) || madeOf(s)?.behind === 'blend' || (!!s.coverGlow && !ownBehind(s));
+/** more of the room's own colour over it all, if it's asked for */
+const dimmed = (veil: number, s: Of): number => veil + (1 - veil) * ((madeOf(s)?.dim ?? 0) / 100);
+/** the album's light in a scene, as much of it as is asked for */
+const lightOf = (palette: Look['palette'] | null, s: Of): Aura | null => {
+  const aura = auraOf(palette);
+  const k = (madeOf(s)?.tint ?? 100) / 100;
+  return aura && k ? { ...aura, much: +(aura.much * k).toFixed(2) } : null;
+};
 
 /** below this chroma (0–1) a colour reads as grey */
 const GREYISH = 0.12;
@@ -45,10 +78,11 @@ const chroma = (h: string): number => {
 
 /** The room for a cover's tone (null: no cover, or following the clock) and the light/dark setting. Null: the
  *  clock's room, which is dark. Held light or dark, the cover keeps its colours and only its lightness is set. */
-export function roomFor(tone: CoverTone | null, scheme: RoomScheme, s: Pick<Choice, 'background' | 'look'> = { background: 'album' }): Ground | null {
-  if (s.look === 'spotify') return SPOTIFYS[scheme === 'light' ? 'light' : 'dark'];
-  const side = s.look ? sideOf(s.look, scheme) : null;
-  if (side) return roomOfSide(s.look!, side);
+export function roomFor(tone: CoverTone | null, scheme: RoomScheme, s: Pick<Choice, 'background' | 'look' | 'design'> = { background: 'album' }): Ground | null {
+  const whose = coloursIn(s);
+  const side = sideOf(whose, scheme);
+  const theirs = whose === 'spotify' ? SPOTIFYS[scheme === 'light' ? 'light' : 'dark'] : side && roomOfSide(whose, side);
+  if (theirs) return madeOf(s)?.accentToo && tone ? { ...theirs, ...accentOn(theirs, tone.accent) } : theirs;
   if (scheme === 'auto') return groundFor(tone);
   if (!tone) return scheme === 'light' ? groundFor(CREAM) : null;
   const light = scheme === 'light' ? Math.max(tone.light, LIGHT_COVER) : Math.min(tone.light, LIGHT_COVER - 0.01);
@@ -92,6 +126,11 @@ function plainRoom({ ground, accent, scheme }: Now): Ground {
 }
 /** a theme's room, in the version it's in */
 const roomOfSide = (look: string, side: Now) => (isPainted(look) ? groundFor(toneOfSide(side)) : plainRoom(side));
+/** another accent in it, made to be read there */
+function accentOn(g: Ground, accent: string): Pick<Ground, 'accent' | 'onAccent'> {
+  const on = groundFor({ main: g.ground, accent, light: g.scheme === 'light' ? Math.max(lightness(g.ground), LIGHT_COVER) : Math.min(lightness(g.ground), LIGHT_COVER - 0.01) })!;
+  return { accent: on.accent, onAccent: on.onAccent };
+}
 /** nibify's own dark room (nibify.css), for working out a picked accent on it */
 const NIBIFY: CoverTone = { main: '#292420', accent: '#d6a84e', light: 0.15 };
 
@@ -115,11 +154,12 @@ const SCENE_VEIL = { room: 0.1, page: 0.42 };
 /** the themes' scenes, painted (lib/scenes.ts); their plain slopes of colour (themes.ts) until then, and where the card can't */
 type Version = `${Painted} ${'light' | 'dark'}`;
 let scenes = $state.raw<Partial<Record<Version, string>>>({});
-const sceneKey = (look: string, side: Now | null): Version | null => (side && isPainted(look) ? `${look} ${side.scheme}` : null);
-const backdropOf = (look: string, side: Now): string | undefined => {
-  const url = scenes[sceneKey(look, side)!];
-  return url ? `url("${url}")` : side.backdrop;
+const backdropOf = (stage: Painted, scheme: 'light' | 'dark'): string => {
+  const url = scenes[`${stage} ${scheme}`];
+  return url ? `url("${url}")` : THEMES[stage][scheme].backdrop!;
 };
+/** a room's veil over colours of your own: they're there to be seen */
+const BLEND_VEIL = { room: 0.12, page: 0.45 };
 const toneOfSide = (t: Now): CoverTone => ({ main: t.ground, accent: t.accent, light: t.scheme === 'light' ? Math.max(lightness(t.ground), LIGHT_COVER) : Math.min(lightness(t.ground), LIGHT_COVER - 0.01) });
 /** the theme's scene in the playing album's light, where the card can (the window's; a record's page has the plain one) */
 let lit = $state.raw<{ of: Version; url: string } | null>(null);
@@ -132,10 +172,10 @@ function sceneSize(theme: Painted): [wide: number, high: number] {
 /** The theme's scene in the light of the album that plays next, painted while there's time (ahead.ts): as it comes on, its
  *  scene comes with its colours. Set after them, the whole window was styled twice for every song. */
 export async function sceneAhead(palette: Look['palette']): Promise<void> {
-  const { look, scheme } = roomSettings;
-  const side = sideOf(look, canvasDark ? 'dark' : scheme);
-  const aura = auraOf(palette);
-  if (aura && side && isPainted(look) && scenes[`${look} ${side.scheme}`]) await paintScene(look, side.scheme, aura);
+  const stage = stageIn(roomSettings);
+  const how = canvasDark ? 'dark' : (sideOf(coloursIn(roomSettings), roomSettings.scheme)?.scheme ?? schemeNow);
+  const aura = lightOf(palette, roomSettings);
+  if (aura && stage && scenes[`${stage} ${how}`]) await paintScene(stage, how, aura);
 }
 /** Paints one. */
 function paintScene(theme: Painted, scheme: 'light' | 'dark', aura: Aura | null = null): Promise<string | null> {
@@ -148,13 +188,19 @@ const veilNow = () => VEIL[roomSettings.coverStrength === 'faint' ? 'faint' : 'f
 const tempos = new Map<string, number | null>();
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
-type Choice = Pick<Settings, 'background' | 'backgroundColour' | 'accent' | 'accentColour' | 'scheme'> & { look?: RoomLook };
+type Choice = Pick<Settings, 'background' | 'backgroundColour' | 'accent' | 'accentColour' | 'scheme'> & { look?: RoomLook; design?: Design };
 
 /** The tone the room is made from, from the playing cover's (null: none) and Settings's background and accent.
  *  Null: nibify's own room (the clock's), which is also what an album background gives with nothing playing. */
 export function chosenTone(cover: CoverTone | null, s: Choice): CoverTone | null {
-  const side = s.look ? sideOf(s.look, s.scheme) : null;
-  if (side) return toneOfSide(side);
+  const whose = coloursIn(s);
+  const side = sideOf(whose, s.scheme);
+  const accentOf = (own: string) => (s.accent === 'spotify' ? SPOTIFY_GREEN : s.accent === 'custom' ? s.accentColour : (cover?.accent ?? own));
+  if (side) return madeOf(s)?.accentToo ? { ...toneOfSide(side), accent: accentOf(side.accent) } : toneOfSide(side);
+  if (s.look === 'custom' && whose === 'spotify') {
+    const own = s.scheme === 'light' ? SPOTIFY_LIGHT : SPOTIFY_DARK;
+    return madeOf(s)?.accentToo ? { ...own, accent: accentOf(own.accent) } : own;
+  }
   const base: CoverTone | null =
     s.background === 'album'
       ? cover
@@ -164,8 +210,7 @@ export function chosenTone(cover: CoverTone | null, s: Choice): CoverTone | null
           ? { main: s.backgroundColour, accent: s.backgroundColour, light: lightness(s.backgroundColour) }
           : null;
   if (!base) return null;
-  const accent = s.accent === 'spotify' ? SPOTIFY_GREEN : s.accent === 'custom' ? s.accentColour : (cover?.accent ?? base.accent);
-  return { ...base, accent };
+  return { ...base, accent: accentOf(base.accent) };
 }
 
 /** On nibify's own room, the accent picked (Spotify's green or yours), made readable there; null: its own brass. */
@@ -180,6 +225,12 @@ export function groundOfLook(look: RoomLook, scheme: RoomScheme = 'auto'): Groun
   const side = sideOf(look, scheme);
   return side ? roomOfSide(look, side) : look === 'spotify' ? SPOTIFYS[scheme === 'light' ? 'light' : 'dark'] : null;
 }
+
+/** The room a theme of your own gives, for the same. */
+export const groundOfOwn = (own: OwnTheme, cover: CoverTone | null, scheme: RoomScheme): Ground | null => {
+  const s = { ...own, scheme, look: 'custom' as const };
+  return roomFor(chosenTone(cover, s), scheme, s);
+};
 
 const EVERY_MS = 5 * 60_000;
 /** how long the last record's room stays when Spotify reports no cover (it does, for a moment, between songs) */
@@ -234,34 +285,37 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
   // fixed colour: white ink on the dark sleeve, as Spotify's pages are made for
   vars['--nib-sleeve-ink'] = g.scheme === 'light' ? g.ink : 'white';
   // its own cover, blurred, as the page's background (nibify.css), as the playing one is the room's
-  const back = behind(look, g.scheme);
-  if (back.blur && roomSettings.coverGlow) {
+  const back = backIn(roomSettings, look, g.scheme);
+  if (back.blur) {
     vars['--nib-page-cover'] = `url("${back.blur}")`;
     // (its quiet text read where the cover shows through)
     if (back.shows) {
-      const over = overCover(g, back.shows, veilNow().page);
+      const over = overCover(g, back.shows, madeOf(roomSettings)?.behind === 'blend' ? BLEND_VEIL.page : veilNow().page);
       vars['--nib-muted'] = over.muted;
-      vars['--nib-page-veil'] = percent(over.veil);
+      vars['--nib-page-veil'] = percent(dimmed(over.veil, roomSettings));
     }
   }
-  const side = sideOf(roomSettings.look, roomSettings.scheme);
-  if (side?.shows) {
-    const over = overCover(g, side.shows, SCENE_VEIL.page);
-    vars['--nib-page-cover'] = backdropOf(roomSettings.look, side)!;
+  const stage = stageIn(roomSettings);
+  if (stage) {
+    const over = overCover(g, THEMES[stage][g.scheme].shows!, SCENE_VEIL.page);
+    vars['--nib-page-cover'] = backdropOf(stage, g.scheme);
     vars['--nib-muted'] = over.muted;
-    vars['--nib-page-veil'] = percent(over.veil);
+    vars['--nib-page-veil'] = percent(dimmed(over.veil, roomSettings));
   }
   return { scheme: g.scheme, vars };
 }
 
+/** whether it's light or dark now */
+let schemeNow = $state<'light' | 'dark'>('dark');
+export const roomSide = (): 'light' | 'dark' => schemeNow;
 /** the tone the window's room is made from now, for a part of it held light or dark (heldRoom) */
 let toneNow: CoverTone | null = null;
 export const HELD_KEYS = TOKENS.map(([, k]) => k);
 /** The room's colours now, held light or dark whatever the room is: for a part that lies on something else than the
  *  room (the Canvas video, lib/overCanvas.ts: always dark, its text white). */
 export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
-  const own = sideOf(roomSettings.look, scheme);
-  const g = roomFor(own ? toneOfSide(own) : (toneNow ?? (scheme === 'dark' ? NIBIFY : null)), scheme, roomSettings)!;
+  const own = sideOf(coloursIn(roomSettings), scheme);
+  const g = roomFor(own ? { ...toneOfSide(own), ...(madeOf(roomSettings)?.accentToo && toneNow ? { accent: toneNow.accent } : {}) } : (toneNow ?? (scheme === 'dark' ? NIBIFY : null)), scheme, roomSettings)!;
   return Object.fromEntries(TOKENS.map(([name, k]) => [k, g[name]]));
 }
 
@@ -273,7 +327,9 @@ const pageRooms = new Map<string, { room: Own | null; image: string; read: Read;
 const UNREAD_MS = 10_000;
 const pageKey = (uri: string) => {
   const s = roomSettings;
-  return [uri, s.look, !!scenes[sceneKey(s.look, sideOf(s.look, s.scheme))!], s.scheme, s.coverGlow, blurNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
+  const stage = stageIn(s);
+  const made = madeOf(s);
+  return [uri, s.look, stage && !!scenes[`${stage} dark`] + `${!!scenes[`${stage} light`]}`, made && [made.colours, made.accentToo, made.behind, ...made.blend, made.dim], s.scheme, s.coverGlow, blurNow(), s.background, s.backgroundColour, s.accent, s.accentColour].join('|');
 };
 
 /** Starts reading a record's own room from its cover (once; again if Settings changes), and returns when it's
@@ -530,6 +586,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     root.dataset.ground = g.scheme;
   });
 
+  const skin = document.createElement('style');
+  skin.className = 'nibify-made';
   const stopEffects = $effect.root(() => {
     const choice = $derived(canvasDark ? { ...roomSettings, scheme: 'dark' as const } : roomSettings);
     const inkOf = (tone: CoverTone | null, how = choice) => (roomFor(chosenTone(tone, how), how.scheme, how) ?? PLAIN).ink;
@@ -560,7 +618,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
           // (another song of the same record: nothing to fade)
           const now = () => (look = l);
           // (nor where the room goes by no album)
-          const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album' || isPainted(roomSettings.look));
+          const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album' || stageIn(roomSettings));
           if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
           else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
@@ -569,34 +627,40 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       );
     });
     const tone = $derived(chosenTone(look?.tone ?? null, choice));
-    const aura = $derived(auraOf(look?.palette ?? null));
+    const aura = $derived(lightOf(look?.palette ?? null, roomSettings));
     /** the ready-made look the room is in, its dark version while a Canvas has it dark; and its scene, where it has one */
     const theme = $derived(sideOf(roomSettings.look, choice.scheme));
-    const scene = $derived(theme && isPainted(roomSettings.look) ? roomSettings.look : null);
-    const version = $derived(sceneKey(roomSettings.look, theme));
+    const scene = $derived(stageIn(roomSettings));
+    const how = $derived(roomFor(tone, choice.scheme, choice)?.scheme ?? 'dark');
+    const version = $derived<Version | null>(scene && `${scene} ${how}`);
+    const made = $derived(madeOf(roomSettings));
     $effect(() => {
       toneNow = tone;
       const g = roomFor(tone, choice.scheme, choice);
       paint(g);
       // the cover showing through the room: its quiet text still reads there (ground.ts overCover)
-      const back = behind(look, g?.scheme ?? 'dark');
-      const shows = theme?.shows ?? (roomSettings.coverGlow && back.blur ? back.shows : null);
+      schemeNow = how;
+      const back = backIn(roomSettings, look, how);
+      const shows = scene ? THEMES[scene][how].shows! : back.blur ? back.shows : null;
       const moving = roomSettings.coverMoves;
-      const glass = roomSettings.look === 'glass';
+      const glass = glassIn(roomSettings);
       const dark = g?.scheme !== 'light';
-      const over = shows ? overCover(g ?? PLAIN, glass ? shows.map((c) => glassTone(c, (g ?? PLAIN).ground, dark)) : shows, theme ? SCENE_VEIL.room : glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
+      const blend = made?.behind === 'blend';
+      const over = shows ? overCover(g ?? PLAIN, glass ? shows.map((c) => glassTone(c, (g ?? PLAIN).ground, dark)) : shows, glass ? GLASS_VEIL.pane[dark ? 'dark' : 'light'] : scene ? SCENE_VEIL.room : blend ? BLEND_VEIL.room : veilNow().room * (moving ? DANCE_VEIL : 1)) : null;
       if (glass) set('--nib-pane-veil', percent(over?.veil ?? GLASS_VEIL.pane.light));
       else root.style.removeProperty('--nib-pane-veil');
+      // (a scene the card paints has no glass's tone over it (nibify.css --nib-tone): as much of the room instead)
+      const veil = dimmed(!over ? 0 : glass ? (scene ? 0.44 : GLASS_VEIL.room) : over.veil, roomSettings);
       if (over) {
         set('--nib-muted', over.muted);
         // (the still one under them more than it was, so they stand out from it)
-        set('--nib-veil', percent(glass ? GLASS_VEIL.room : moving && !theme ? Math.max(over.veil, veilNow().room + 0.12) : over.veil));
-        if (moving && !glass) set('--nib-dance-veil', percent(over.veil));
+        set('--nib-veil', percent(dimmed(glass ? GLASS_VEIL.room : moving && !scene && !blend ? Math.max(over.veil, veilNow().room + 0.12) : over.veil, roomSettings)));
+        if (moving && !glass) set('--nib-dance-veil', percent(veil));
         else root.style.removeProperty('--nib-dance-veil');
       } else root.style.removeProperty('--nib-veil');
       // (the same, moving: as much of the room's colour over it as its text needs)
-      if (theme) return danceOf(scene && moving && over && scenes[version!] ? { theme: scene, light: !dark, aura, picture: '', room: (g ?? PLAIN).ground, veil: over.veil, flow: 0 } : null);
-      danceOf(moving && over && roomSettings.coverGlow && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil: glass ? GLASS_VEIL.room : over.veil, flow: FLOW[blurNow()], glass: glass && (dark ? 'dark' : 'light') } : null);
+      if (scene) return danceOf(moving && over && scenes[version!] ? { theme: scene, light: !dark, aura, picture: '', room: (g ?? PLAIN).ground, veil, flow: 0 } : null);
+      danceOf(moving && over && back.blur ? { picture: back.blur, room: (g ?? PLAIN).ground, veil, flow: blend ? 1 : FLOW[blurNow()], glass: glass && (dark ? 'dark' : 'light') } : null);
       // nibify's own room with an accent of your choosing: only the accent changes
       const own = !root.dataset.ground && accentOnNibify(roomSettings);
       if (own) {
@@ -613,7 +677,19 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     // Liquid Glass: the window's parts on panes of it
     $effect(() => {
-      if (roomSettings.look === 'glass') return untrack(() => layGlass());
+      if (glassIn(roomSettings)) return untrack(() => layGlass());
+    });
+    // a theme of your own: the style sheet put together for it (skin.ts), and the fonts it asks for (lettering.ts, by the name here)
+    $effect(() => {
+      if (!made) {
+        skin.remove();
+        delete root.dataset.nibMade;
+        return;
+      }
+      const css = skinOf($state.snapshot(made) as Design);
+      if (skin.textContent !== css) skin.textContent = css;
+      if (!skin.isConnected) document.head.append(skin);
+      root.dataset.nibMade = `${made.parts.letters} ${made.parts.covers} ${made.font}`;
     });
     // what a theme is made of: paper, wood, metal
     $effect(() => {
@@ -624,7 +700,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         else set('--nib-texture', texture);
       };
       lay('none');
-      if (themeOf(roomSettings.look)) void textureOf(roomSettings.look as Theme).then(lay);
+      const of = made ? textureIn(made) : scene && MATERIAL[scene];
+      if (of) void textureOf(of).then(lay);
       return () => void (gone = true);
     });
     // Spotify's own panels (its right panel, beside the bottom bar) are made for dark, with white text and dark
@@ -638,15 +715,15 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
     $effect(() => {
-      const c = theme && auraColour(aura, theme.scheme);
+      const c = theme || made ? auraColour(aura, how) : null;
       if (c) set('--nib-aura', c);
       else root.style.removeProperty('--nib-aura');
     });
     // a theme's scene in the album's light: painted once for each album, and faded over to (the live one turns by itself)
     $effect(() => {
       const to = aura;
-      const [of, how] = [version, theme?.scheme];
-      if (!scene || !of || !how || !scenes[of]) return void (lit = null);
+      const of = version;
+      if (!scene || !of || !scenes[of]) return void (lit = null);
       // (painted ahead: with the colours, in the fade they're in)
       const there = to && sceneReady(scene, how, ...sceneSize(scene), to);
       if (there) return void (lit = { of, url: there });
@@ -663,23 +740,23 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     // the cover itself, blurred and faint, behind the whole room (nibify.css --nib-paint), as in full screen
     $effect(() => {
-      const blur = roomSettings.coverGlow ? behind(look, roomFor(tone, choice.scheme, choice)?.scheme ?? 'dark').blur : null;
+      const blur = backIn(roomSettings, look, how).blur;
       // (skins.css goes by these)
       if (theme || roomSettings.look === 'spotify') root.dataset.nibScene = roomSettings.look;
       else delete root.dataset.nibScene;
       if (theme && !scene) root.dataset.nibPlain = '';
       else delete root.dataset.nibPlain;
-      if (scene && theme) {
-        const how = theme.scheme;
-        untrack(() => void paintScene(scene, how));
-        set('--nib-cover', lit?.of === version ? `url("${lit.url}")` : backdropOf(scene, theme)!);
+      if (scene) {
+        const now = how;
+        untrack(() => void paintScene(scene, now));
+        set('--nib-cover', lit?.of === version ? `url("${lit.url}")` : backdropOf(scene, how));
       } else {
         if (blur) set('--nib-cover', `url("${blur}")`);
         else root.style.removeProperty('--nib-cover');
       }
       // (faint: a glow over the room, as it first was; nibify.css veils it more)
-      root.dataset.nibCover = roomSettings.coverStrength;
-      root.dataset.nibLook = roomSettings.look;
+      root.dataset.nibCover = made?.behind === 'blend' ? 'full' : roomSettings.coverStrength;
+      root.dataset.nibLook = glassIn(roomSettings) ? 'glass' : roomSettings.look;
       // (the search page's pills stand on a still copy of the room: it stands still there)
       if ((scene || blur) && roomSettings.coverMoves) root.dataset.nibDance = searching ? 'search' : 'on';
       else delete root.dataset.nibDance;
@@ -737,6 +814,8 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     delete root.dataset.nibLook;
     delete root.dataset.nibScene;
     delete root.dataset.nibPlain;
+    delete root.dataset.nibMade;
+    skin.remove();
     danceOf(null);
   };
 }

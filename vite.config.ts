@@ -25,5 +25,6 @@ export default defineConfig({
     assetsInlineLimit: 1_000_000,
   },
   resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
-  test: { environment: 'jsdom', globals: true, include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'] },
+  // (vitest gives a style sheet as an empty one otherwise: skin.ts reads the themes' own)
+  test: { css: { include: [/skins\.css/] }, environment: 'jsdom', globals: true, include: ['test/**/*.test.ts'], setupFiles: ['test/setup.ts'] },
 });

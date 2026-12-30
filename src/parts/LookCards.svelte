@@ -1,40 +1,53 @@
 <!--
   The looks of the room, each with a small window drawn in its own colours (worked out as the room's are): Album (the
-  playing cover's), Spotify's, the ready-made ones (lib/themes.ts) and Custom. In Settings → Colours and the first-start setup.
+  playing cover's), Spotify's, the ready-made ones (lib/themes.ts), those of your own, and one more to make. In Settings → Colours and the first-start setup.
   The room fades over to the one picked.
 -->
 <script lang="ts">
   import { behind, coverColours } from '../lib/coverColours';
-  import { groundFor, type Ground } from '../lib/ground';
-  import { changeRoom, groundOfLook } from '../lib/room.svelte';
+  import { groundFor, type CoverTone, type Ground } from '../lib/ground';
+  import { blendCss } from '../lib/blend';
+  import type { OwnTheme } from '../lib/design';
+  import { newOwn, useOwn } from '../lib/own.svelte';
+  import { changeRoom, groundOfLook, groundOfOwn } from '../lib/room.svelte';
   import { setLook, settings, type Look } from '../lib/settings.svelte';
+  import Icon from './Icon.svelte';
   import { sceneOf } from '../lib/scenes';
   import { isPainted, PAINTED_NAMES, sideOf, THEME_NAMES, THEMES } from '../lib/themes';
 
   /** the playing record's cover, for Album's */
-  let { cover = null, custom = true }: { cover?: string | null; custom?: boolean } = $props();
+  let { cover = null, custom = true, onbuild }: { cover?: string | null; custom?: boolean; /** one of your own was begun, or pressed: what it's made of is to be shown */ onbuild?: () => void } = $props();
 
   const CARDS = $derived<[Look, string, string][]>([
     ['album', 'Nibify', 'Follows the album playing'],
     ['glass', 'Liquid Glass', 'Clear glass over the art'],
     ['spotify', 'Spotify', 'Spotify’s black and green'],
     ...THEME_NAMES.map((t) => [t, THEMES[t].name, THEMES[t].said] as [Look, string, string]),
-    ...(custom ? [['custom', 'Custom', 'Choose each part yourself'] as [Look, string, string]] : []),
   ]);
+  /** (yours first: they're the ones looked for) */
+  const mine = $derived(custom ? settings.own : []);
   /** Album's own colours, whatever the look now: the room its cover gives */
   let album = $state.raw<Ground | null>(null);
+  let tone = $state.raw<CoverTone | null>(null);
   /** …and its cover blurred, as that room has it */
   let soft = $state.raw<string | null>(null);
   $effect(() => {
     const url = cover;
     let on = true;
-    if (url) void coverColours(url).then((l) => on && ((album = groundFor(l?.tone ?? null)), (soft = behind(l, album?.scheme ?? 'dark').blur)), () => {});
+    if (url) void coverColours(url).then((l) => on && ((tone = l?.tone ?? null), (album = groundFor(l?.tone ?? null)), (soft = behind(l, album?.scheme ?? 'dark').blur)), () => {});
     return () => (on = false);
   });
   const ofAlbum = (l: Look) => l === 'album' || l === 'glass';
   /** the window's colours in a look */
+  const paintOwn = (o: OwnTheme) => {
+    const g = groundOfOwn(o, tone, settings.scheme) ?? groundOfLook('sand', 'dark');
+    const how = g?.scheme ?? 'dark';
+    const at = o.design.behind;
+    const back = at === 'blend' ? blendCss(o.design.blend) : isPainted(at) ? (scenes[`${at} ${how}`] ? `url("${scenes[`${at} ${how}`]}")` : THEMES[at][how].backdrop) : at === 'cover' && o.coverGlow && soft ? `url("${soft}")` : 'linear-gradient(var(--g),var(--g))';
+    return `${inks(g)}--b:${back}`;
+  };
   const inks = (g: Ground | null) => (g ? `--g:${g.ground};--s:${g.surface};--i:${g.ink};--a:${g.accent};` : '');
-  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : l !== 'custom' ? '--b:linear-gradient(var(--g),var(--g))' : '');
+  const paint = (l: Look) => inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : '--b:linear-gradient(var(--g),var(--g))');
   /** a theme's version as Settings has it */
   const side = (l: Look) => sideOf(l, settings.scheme)?.scheme ?? 'dark';
 
@@ -64,33 +77,44 @@
   });
 
   let cards = $state<HTMLElement>();
-  const pick = (l: Look) => l !== settings.look && changeRoom(() => setLook(l));
+  /** all of them in a row, for the arrows: a look's name, or `own-…` */
+  const all = $derived([...mine.map((o) => o.id), ...CARDS.map(([l]) => l)]);
+  const now = $derived(settings.look === 'custom' ? settings.ownNow! : settings.look);
+  const pick = (l: string) => l !== now && changeRoom(() => (mine.some((o) => o.id === l) ? useOwn(l) : setLook(l as Look)));
   // the arrows between them, as radios go
   function onkeydown(e: KeyboardEvent): void {
     const on = e.key === 'ArrowRight' || e.key === 'ArrowDown';
     if (!on && e.key !== 'ArrowLeft' && e.key !== 'ArrowUp') return;
     e.preventDefault();
-    const i = CARDS.findIndex(([l]) => l === settings.look);
-    pick(CARDS[(i + (on ? 1 : CARDS.length - 1) + CARDS.length) % CARDS.length]![0]);
+    const i = all.indexOf(now);
+    pick(all[(i + (on ? 1 : all.length - 1) + all.length) % all.length]!);
     void Promise.resolve().then(() => cards?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
   }
-  const stop = $derived(CARDS.some(([l]) => l === settings.look) ? settings.look : 'album');
+  const stop = $derived(all.includes(now) ? now : 'album');
 </script>
 
+{#snippet card(l: string, name: string, said: string, style: string, clear = false, softly = false)}
+  <button type="button" role="radio" class="card" aria-checked={now === l} tabindex={stop === l ? 0 : -1} onclick={() => (pick(l), l.startsWith('own-') && onbuild?.())} {onkeydown}>
+    <span class="swatch" class:clear class:soft={softly} {style} aria-hidden="true">
+      <span class="list"><i></i><i></i><i></i><i></i></span>
+      <span class="covers"><i></i><i></i><i></i></span>
+      <span class="bar"><i></i></span>
+    </span>
+    <span class="name">{name}</span>
+    <small>{said}</small>
+  </button>
+{/snippet}
+
 <div class="cards" role="radiogroup" aria-label="Look" bind:this={cards}>
-  {#each CARDS as [l, name, said] (l)}
-    <button type="button" role="radio" class="card" aria-checked={settings.look === l} tabindex={stop === l ? 0 : -1} onclick={() => pick(l)} {onkeydown}>
-      <span class="swatch" class:wheel={l === 'custom'} class:clear={l === 'glass'} class:soft={l === 'album'} style={paint(l)} aria-hidden="true">
-        {#if l !== 'custom'}
-          <span class="list"><i></i><i></i><i></i><i></i></span>
-          <span class="covers"><i></i><i></i><i></i></span>
-          <span class="bar"><i></i></span>
-        {/if}
-      </span>
-      <span class="name">{name}</span>
-      <small>{said}</small>
+  {#each mine as o (o.id)}{@render card(o.id, o.name, 'Your theme', paintOwn(o), o.design.parts.panels === 'glass')}{/each}
+  {#if custom}
+    <button type="button" class="card" onclick={() => (changeRoom(() => newOwn()), onbuild?.())}>
+      <span class="swatch wheel" aria-hidden="true"><Icon name="plus" size={30} /></span>
+      <span class="name">Build your own</span>
+      <small>Mix parts of any theme</small>
     </button>
-  {/each}
+  {/if}
+  {#each CARDS as [l, name, said] (l)}{@render card(l, name, said, paint(l), l === 'glass', l === 'album')}{/each}
 </div>
 
 <style>
@@ -126,6 +150,12 @@
     outline-offset: 3px;
   }
   .name {
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    unicode-bidi: plaintext;
+    white-space: nowrap;
     padding: 0 4px;
     font-weight: 700;
   }
@@ -185,6 +215,10 @@
     padding: 0 8px;
   }
   .swatch.wheel {
+    display: grid;
+    grid-template: none;
+    place-items: center;
+    color: var(--nib-ink);
     background: conic-gradient(from 30deg, var(--nib-brass), var(--nib-amb), var(--nib-glass2), var(--nib-brass));
   }
   .list,
