@@ -34,7 +34,7 @@
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
   import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
-  import { bigViewUp, filmOn, filmShown, filmSwitch, filmTimed, toBigView, turnFilmOff } from '../lib/film';
+  import { bigViewUp, filmOn, filmShown, filmSwitch, filmTimed, songSwitch, toBigView, turnFilmOff } from '../lib/film';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
   import FilmWay from './FilmWay.svelte';
@@ -362,12 +362,16 @@
       toBigView();
     }
   };
+  /** How long the screen is held with no video there: while Spotify still says one is on, till it comes; a while where the
+   *  song has one, or is the one it was; with none to be had, hardly, or you looked at Spotify's own view of a cover. */
+  const holdFor = () => (track?.isVideo || songSwitch() ? 5000 : track?.videoLink || track?.uri === filmOf || filmSwitch() ? 1200 : 600);
+  let filmOf = '';
   const findFilm = () => {
     const found = track ? filmOn(track.isVideo) : null;
     // (from one video to another Spotify has none for a moment: the screen is held for it, not given back to the record)
     if (found && !film) came('the video');
-    if (found) lastFilm = Date.now();
-    else if (watching && Date.now() - lastFilm < (track?.isVideo ? 5000 : 1200)) {
+    if (found) (lastFilm = Date.now()), (filmOf = track!.uri);
+    else if (watching && Date.now() - lastFilm < holdFor()) {
       film = null;
       return void (between = true);
     }

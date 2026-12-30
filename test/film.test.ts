@@ -96,6 +96,20 @@ describe('a music video in full screen', () => {
     await waitFor(() => expect(film()).toBeNull(), { timeout: 2500 });
   });
 
+  it('a next song with no video at all: back to the record sooner; one Spotify still has a video on for: held', async () => {
+    const v = video('.VideoPlayer__container');
+    openFullScreen();
+    await waitFor(() => expect(film()).toBeTruthy(), LIFT);
+    const button = document.querySelector('.nib-np-switch button')!;
+    button.textContent = 'Switch to audio';
+    v.remove();
+    spotify.next();
+    await new Promise((r) => setTimeout(r, 1700));
+    expect(film()).toBeTruthy();
+    button.remove();
+    await waitFor(() => expect(film()).toBeNull(), { timeout: 600 });
+  });
+
   it('no button for a song without one', () => {
     document.querySelector('.nib-np-switch')!.remove();
     openFullScreen();

@@ -775,3 +775,16 @@ it('a video switched to from its song keeps the song’s record and cover; the n
   expect(spotify.nowPlaying().track).toMatchObject({ uri: 'spotify:track:2', album: { uri: 'spotify:album:single' } });
   expect(spotify.nowPlaying().track!.songUri).toBeUndefined();
 });
+
+it('from one video to the next: on the record of its song, as the queue had it', () => {
+  stubSpicetify();
+  const S = (globalThis as unknown as { Spicetify: { Player: { data: { item: Record<string, unknown> } }; Queue?: unknown } }).Spicetify;
+  const item = S.Player.data.item;
+  const entry = (uri: string, title: string, image: string) => ({ contextTrack: { uri, uid: uri, metadata: { title, artist_name: 'Band', artist_uri: 'spotify:artist:b', album_uri: 'spotify:album:r', album_title: 'Record', image_xlarge_url: image } }, provider: 'context' });
+  S.Queue = { prevTracks: [], nextTracks: [entry('spotify:track:2', 'Second', 'spotify:image:ab67616d0000b273')] };
+  const spotify = createSpicetifyAdapter();
+  spotify.nowPlaying();
+  S.Queue = { prevTracks: [], nextTracks: [entry('spotify:track:3', 'Third', 'spotify:image:ab67616d0000b273')] };
+  S.Player.data.item = { ...item, uri: 'spotify:track:v2', name: 'Second (Official Video)', album: { name: 'Second', uri: 'spotify:album:single' }, metadata: { image_xlarge_url: 'spotify:image:ab6742d3000053b7' } };
+  for (let i = 0; i < 2; i++) expect(spotify.nowPlaying().track).toMatchObject({ uri: 'spotify:track:v2', songUri: 'spotify:track:2', name: 'Second', album: { uri: 'spotify:album:r' }, coverUrl: expect.stringContaining('ab67616d') });
+});

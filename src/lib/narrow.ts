@@ -176,7 +176,10 @@ export function startNarrow(): () => void {
       const why = yield* read(rules, had < count ? had : 0, names, ours, found);
       if (why) return widen(why);
     }
+    // (each on its own: together with the last of the reading they were 60 ms at once, in the owner's Report)
+    yield undefined;
     mark();
+    yield undefined;
     if (state === '(not yet)' || found.at.size + found.strong.size !== before) narrow();
   }
   /** our own wide rules, first */

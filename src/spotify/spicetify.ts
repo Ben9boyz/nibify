@@ -348,10 +348,24 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   };
   /** the last that played and was no video: what a video that comes next may be of (filmed.ts) */
   let song: Track | null = null;
+  /** the songs last seen beside it in the queue: once a video plays, the queue has the video there */
+  let beside: Track[] = [];
+  let besideOf = '';
+  const BESIDE = 6;
+  const seeBeside = (): void => {
+    const { prevTracks, nextTracks } = safe(() => Spicetify.Queue as any, null) ?? {};
+    const near = [prevTracks?.at?.(-1), nextTracks?.[0], nextTracks?.[1]].map((e: any) => e?.contextTrack ?? e).filter((t: any) => t?.uri);
+    const key = near.map((t: any) => t.uri).join();
+    if (key === besideOf) return;
+    besideOf = key;
+    const now = near.map((t: any) => toTrack({ uri: t.uri, metadata: t.metadata })).filter((t): t is Track => !!t && !t.isVideo && !!t.album.uri);
+    beside = [...now, ...beside.filter((t) => !now.some((n) => n.uri === t.uri))].slice(0, BESIDE);
+  };
   const trackNow = (): Track | null => {
     const track = withLength(toTrack(playing()), () => safe(() => Player.getDuration(), 0));
     if (!track) return null;
-    const as = filmed(track, song);
+    const as = filmed(track, song, ...beside);
+    seeBeside();
     if (!as.isVideo) song = as;
     return as;
   };

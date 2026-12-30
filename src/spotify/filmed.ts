@@ -9,11 +9,19 @@ export const isStill = (url: string | null | undefined): boolean => /\/ab6742d3/
 
 const idOf = (uri: string) => uri.split(':').pop() || uri;
 
-/** what's playing, with the record of the song it's the video of, when `song` (the last that was none) is that one */
-export function filmed(playing: Track, song: Track | null): Track {
-  if (!song || playing.uri === song.uri) return playing;
+/** What's playing, with the record of the song it's the video of, when that is among `songs`: the last that played and was no
+ *  video, and those next to it in the queue (from one video to the next, its song never played). */
+export function filmed(playing: Track, ...songs: (Track | null)[]): Track {
+  for (const song of songs) {
+    const as = filmOf(playing, song);
+    if (as) return as;
+  }
+  return playing;
+}
+function filmOf(playing: Track, song: Track | null): Track | null {
+  if (!song || song.isVideo || playing.uri === song.uri) return null;
   const linked = !!song.videoLink?.includes(idOf(playing.uri));
   const named = !!playing.isVideo && bare(playing.name) === bare(song.name) && playing.artists[0]?.name === song.artists[0]?.name;
-  if (!linked && !named) return playing;
+  if (!linked && !named) return null;
   return { ...playing, isVideo: true, songUri: song.uri, name: song.name, artists: song.artists, album: song.album, coverUrl: song.coverUrl };
 }
