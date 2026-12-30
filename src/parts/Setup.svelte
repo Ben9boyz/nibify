@@ -237,7 +237,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 34px/1.1 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 34px/1.1 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.015em;
     text-wrap: balance;
   }
@@ -318,7 +318,7 @@
   }
   li b {
     display: block;
-    font: 500 20px/1.3 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 20px/1.3 var(--nib-display, 'Fraunces'), serif;
   }
   li > span:last-child {
     color: var(--set-said);

@@ -1065,7 +1065,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 clamp(28px, 3.2vw, 46px) / 1.05 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) clamp(28px, 3.2vw, 46px) / 1.05 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
     text-wrap: balance;
     overflow-wrap: anywhere;

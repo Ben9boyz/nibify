@@ -159,7 +159,7 @@
     overflow-y: auto;
     scrollbar-width: none;
     mask-image: linear-gradient(transparent, currentColor 22%, currentColor 78%, transparent);
-    font: 500 calc(24 * var(--px, 1px)) / 1.35 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) calc(24 * var(--px, 1px)) / 1.35 var(--nib-display, 'Fraunces'), serif;
   }
   /* room above and below, so the first and the last line can be sung clear of the edges: by the height there is. (By the
      width, it couldn't shrink in a low window, and the words lay over the volume and what's next, and took their clicks.) */

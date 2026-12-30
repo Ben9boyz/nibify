@@ -90,7 +90,7 @@
   }
   .album {
     overflow: hidden;
-    font: 500 22px/1.25 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 22px/1.25 var(--nib-display, 'Fraunces'), serif;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

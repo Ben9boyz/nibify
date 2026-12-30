@@ -30,7 +30,7 @@
   }
   h3 {
     margin: 0 0 8px;
-    font: 500 17px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 17px var(--nib-display, 'Fraunces'), serif;
   }
   ul {
     margin: 0;

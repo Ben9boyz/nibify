@@ -242,7 +242,7 @@
   }
   h2 {
     margin: 0;
-    font: 500 22px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 22px var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-ink);
   }
   /* (Next from, clear of the queued songs over it) */

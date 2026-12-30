@@ -712,7 +712,7 @@
     gap: 4px;
   }
   .pk-none b {
-    font: 500 22px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 22px var(--nib-display, 'Fraunces'), serif;
   }
   .status {
     color: var(--nib-muted);

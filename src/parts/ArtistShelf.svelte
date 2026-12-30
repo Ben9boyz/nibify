@@ -169,7 +169,7 @@
   }
   h4 {
     margin: 0 0 12px;
-    font: 500 22px/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 22px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   p {
     margin: 6px 0 0;

@@ -2075,6 +2075,15 @@ body.nibify.nib-modified :is(.nib-np-sections, .nib-np-column) > * {
 body.nibify.nib-modified .nib-np-info {
   order: 0;
 }
+/* the song's name in the theme's lettering, as in the bottom bar and full screen */
+body.nibify.nib-modified .nib-np-info :is(h1, h2, [data-testid='context-item-link'], [data-testid='context-item-link'] *):not(#nibify-none) {
+  font-family: var(--nib-display, 'Fraunces'), serif !important;
+  font-weight: var(--sk-weight, 500) !important;
+  letter-spacing: var(--sk-track, 0) !important;
+}
+body.nibify.nib-modified .nib-np-head h2:not(#nibify-none) {
+  font: var(--sk-weight, 500) 17px/1.3 var(--nib-display, 'Fraunces'), serif !important;
+}
 /* (Spotify's Switch to video: right under the video, as Spotify has it, in the room's colours) */
 /* (.nib-np-film: nibify's own Turn off video, there while Spotify shows no way back) */
 body.nibify.nib-modified .nib-np-column > :is(.nib-np-switch, .nib-np-film) {
@@ -3177,7 +3186,7 @@ body.nibify .Root__main-view .main-view-container[data-nib-page][data-nib-pictur
 /* the title, set in Fraunces (the cover is Spotify's own) */
 body.nibify .Root__main-view :is([data-testid='entityTitle'] h1, .main-entityHeader-title h1) {
   font-family: var(--nib-display, 'Fraunces'), serif !important;
-  font-weight: 500 !important;
+  font-weight: var(--sk-weight, 500) !important;
   letter-spacing: -0.02em !important;
 }
 /* Spotify's green ▶ in the room's accent */
@@ -3305,7 +3314,7 @@ body.nibify .acc-tidy {
   box-shadow: inset 0 0 0 1px var(--nib-line);
 }
 body.nibify .acc-tidy-head h2 {
-  font: 500 24px/1.1 var(--nib-display, 'Fraunces'), serif;
+  font: var(--sk-weight, 500) 24px/1.1 var(--nib-display, 'Fraunces'), serif;
   letter-spacing: -0.02em;
 }
 body.nibify .acc-tidy-group {
@@ -3561,4 +3570,9 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   background: transparent !important;
   outline: 0;
   box-shadow: none;
+}
+
+/* the headings of nibify's pages, in the serif its other headings have (a theme sets its own, skins.css) */
+:root:not([data-nib-scene]) body.nibify .acc-page .acc-title {
+  font: 500 26px/1.2 var(--nib-display, 'Fraunces'), serif;
 }

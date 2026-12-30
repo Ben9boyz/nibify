@@ -311,7 +311,7 @@
   strong {
     display: block;
     overflow: hidden;
-    font: 500 21px/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 21px/1.2 var(--nib-display, 'Fraunces'), serif;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

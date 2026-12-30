@@ -168,7 +168,7 @@
     max-width: 34%;
   }
   .song b {
-    font: 500 calc(28 * var(--px))/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) calc(28 * var(--px))/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   .song :is(b, span) {
     overflow: hidden;

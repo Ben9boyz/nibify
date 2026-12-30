@@ -203,7 +203,7 @@
     border: 0;
     background: none;
     color: var(--nib-ink);
-    font: 500 24px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 24px var(--nib-display, 'Fraunces'), serif;
     cursor: pointer;
   }
   .name:hover {

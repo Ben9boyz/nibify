@@ -735,7 +735,7 @@
   }
   .lookpanel :global(h4) {
     margin: 4px 0 0;
-    font: 500 19px/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 19px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   /* three parts side by side on a wide screen; the words go under the song on a narrower one */
   .stage {
@@ -1002,7 +1002,7 @@
     color: color-mix(in srgb, var(--nib-brass) 58%, var(--nib-ink));
   }
   h1 {
-    font: 500 calc(var(--title) * var(--fit, 1))/1.06 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) calc(var(--title) * var(--fit, 1))/1.06 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
     margin: 0;
     overflow-wrap: anywhere;

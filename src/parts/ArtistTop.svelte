@@ -200,7 +200,7 @@
   }
   h4 {
     margin: 0 0 12px;
-    font: 500 22px/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 22px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   ol {
     margin: 0 -10px;
@@ -240,7 +240,7 @@
   .go :global(.small.nocover) {
     place-items: center;
     background: var(--nib-glass2);
-    font: 500 17px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 17px var(--nib-display, 'Fraunces'), serif;
   }
   .n {
     display: grid;
@@ -341,7 +341,7 @@
   header :global(.nocover) {
     place-items: center;
     color: var(--nib-muted);
-    font: 500 32px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) 32px var(--nib-display, 'Fraunces'), serif;
   }
   .who {
     position: relative;
@@ -350,7 +350,7 @@
   }
   h3 {
     margin: 0;
-    font: 500 clamp(34px, 5.2cqi, 76px) / 1.02 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) clamp(34px, 5.2cqi, 76px) / 1.02 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
     overflow-wrap: anywhere;
   }

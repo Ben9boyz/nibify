@@ -668,6 +668,11 @@
   --sk-tone-on: #dcdcdc;
   --sk-line-off: #c4c4c4;
 }
+:root[data-nib-scene='spotify'][data-ground='light'] .Root__nav-bar {
+  /* fixed colour: on its white cards, what's pressed is grey */
+  --sk-btn: #ececec;
+  --sk-slab: #ececec;
+}
 :root[data-nib-scene='spotify'] body.nibify.nibify.nibify .Root__main-view {
   border-radius: 8px;
   background: var(--nib-room) !important;
