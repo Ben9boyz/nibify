@@ -1,5 +1,5 @@
 // Liquid Glass: the panes under the window's parts (src/lib/liquid.ts).
-import { bends, inside, layGlass } from '../src/lib/liquid';
+import { bends, glassLooks, inside, layGlass } from '../src/lib/liquid';
 
 it('bends at the rim only, inward from whichever side is near', () => {
   expect(inside(0, 50, 200, 100, 18)).toEqual({ deep: 0, nx: 1, ny: 0 });
@@ -19,4 +19,22 @@ it('a pane under each part there is, and none left once the look is another', ()
   expect(document.querySelectorAll('.nib-lenses filter')).toHaveLength(3);
   off();
   expect(document.querySelectorAll('.nib-pane, .nib-lenses')).toHaveLength(0);
+});
+
+it('has the room’s picture of its own, and looks through only while the room fades over', () => {
+  document.body.className = 'nibify nib-bar';
+  document.body.innerHTML = '<div class="Root__top-container"><div class="Root__main-view"></div></div>';
+  const off = layGlass();
+  const pane = document.querySelector('.nib-pane')!;
+  expect(pane.querySelector('.nib-still > i')).not.toBeNull();
+  const through = () => pane.hasAttribute('data-through');
+  expect(through()).toBe(false);
+  // (one song after another: until the last of them is there)
+  const [first, second] = [glassLooks(), glassLooks()];
+  first();
+  first();
+  expect(through()).toBe(true);
+  second();
+  expect(through()).toBe(false);
+  off();
 });

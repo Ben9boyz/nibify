@@ -2,6 +2,10 @@
 // is a sheet of its own behind the part it's for, as large and in the same place, so nothing in Spotify's own parts is changed.
 // The art behind bends at a pane's edges as through a thick rim: an SVG filter moves each point there inward, by a map drawn for
 // the pane's size. nibify.css (.nib-pane) does the tint, the shine and the shade.
+//
+// Glass over what's really behind it (backdrop-filter) is worked out anew for the whole pane each time anything on it changes: a
+// cover under the hand lifting cost nine times what it does in any other look. So while the room stands still each pane has the
+// room's picture of its own (`.nib-still`), bent and drawn once, and looks through only while the room moves or fades (`glassLooks`).
 import type { Unsubscribe } from '../spotify/adapter';
 import { timed } from './lag';
 import { every } from './beat';
@@ -75,10 +79,29 @@ const el = (name: string, attrs: Record<string, string>): SVGElement => {
   return e;
 };
 
+/** rooms on their way over to another now */
+let fading = 0;
+const see = (sheet: HTMLElement) => sheet.toggleAttribute('data-through', fading > 0);
+/** The room behind starts to fade over to another; what it returns says it has. */
+export function glassLooks(): () => void {
+  let on = true;
+  const all = () => document.querySelectorAll<HTMLElement>('.nib-pane').forEach(see);
+  fading++;
+  all();
+  return () => {
+    if (!on) return;
+    on = false;
+    fading--;
+    all();
+  };
+}
+
 interface Pane {
   name: string;
   of: Element;
   sheet: HTMLElement;
+  /** the room's picture in it, as large as the window and where the window has it */
+  room: HTMLElement;
   image: SVGElement;
   /** the size its map was drawn for */
   size: string;
@@ -119,6 +142,10 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
       s.top = `${(r.top - from.top) / zoom}px`;
       s.width = `${r.width / zoom}px`;
       s.height = `${r.height / zoom}px`;
+      p.room.style.left = `${-r.left / zoom}px`;
+      p.room.style.top = `${-r.top / zoom}px`;
+      p.room.style.width = `${innerWidth / zoom}px`;
+      p.room.style.height = `${innerHeight / zoom}px`;
       if (p.size !== `${p.sheet.offsetWidth}×${p.sheet.offsetHeight}`) {
         // (a part being pulled wider or sliding out: its rim is drawn anew once it stands still)
         clearTimeout(later);
@@ -149,8 +176,12 @@ export function layGlass(root: ParentNode = document): Unsubscribe {
       sheet.setAttribute('aria-hidden', 'true');
       sheet.style.setProperty('--lens', `url(#${id})`);
       sheet.style.borderRadius = `${round}px`;
+      const still = sheet.appendChild(document.createElement('div'));
+      still.className = 'nib-still';
+      const room = still.appendChild(document.createElement('i'));
+      see(sheet);
       holds.appendChild(sheet);
-      panes.set(name, { name, of, sheet, image, size: '', round });
+      panes.set(name, { name, of, sheet, room, image, size: '', round });
       sizes?.observe(of);
     }
     place();

@@ -22,7 +22,7 @@ import { glowFor, hourNow, lightAt } from './light';
 import type { Blur } from './grade';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
-import { layGlass } from './liquid';
+import { glassLooks, layGlass } from './liquid';
 import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
 import { sceneOf } from './scenes';
 import { textureOf } from './textures';
@@ -417,7 +417,11 @@ function fadeFrom(): void {
   danceWas(was, root);
   // (under the ones before it, at the end of the host otherwise: Spotify's own parts keep their places)
   host.insertBefore(was, others[0] ?? null);
-  const gone = () => was.remove();
+  const looked = glassLooks();
+  const gone = () => {
+    was.remove();
+    looked();
+  };
   was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: FADE_EASE, fill: 'forwards' }).finished.then(gone, gone);
 }
 

@@ -296,13 +296,47 @@ body.nibify .Root__top-container > .nib-dance {
   position: absolute;
   z-index: -1;
   pointer-events: none;
+  box-shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.55);
+}
+/* (its own light and tint, over what's seen through it) */
+.nib-pane::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--nib-rim);
   background:
     linear-gradient(165deg, color-mix(in srgb, var(--nib-shine) 13%, transparent), transparent 30%, transparent 78%, color-mix(in srgb, var(--nib-shine) 6%, transparent)),
     color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 40%), transparent);
+}
+/* the room standing still: its picture, bent and drawn once (src/lib/liquid.ts) */
+.nib-still {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: inherit;
+  /* (the picture's blurred already: the glass's own 3px don't show on it) */
+  filter: var(--nib-pane-tone, saturate(1.4));
+}
+[data-bent] > .nib-still {
+  filter: var(--lens) var(--nib-pane-tone, saturate(1.4));
+}
+.nib-still > i {
+  position: absolute;
+  background: var(--nib-paint);
+}
+/* the room moving, or fading over to another's: what's really behind */
+:root[data-nib-dance] .nib-pane,
+.nib-pane[data-through] {
   backdrop-filter: blur(3px) var(--nib-pane-tone, saturate(1.4));
 }
-.nib-pane[data-bent] {
+:root[data-nib-dance] .nib-pane[data-bent],
+.nib-pane[data-bent][data-through] {
   backdrop-filter: blur(3px) var(--lens) var(--nib-pane-tone, saturate(1.4));
+}
+:root[data-nib-dance] .nib-still,
+.nib-pane[data-through] > .nib-still {
+  display: none;
 }
 :root[data-nib-look='glass'] {
   /* fixed colour: light on glass is white, in any room */
@@ -313,11 +347,6 @@ body.nibify .Root__top-container > .nib-dance {
   --nib-rim:
     inset 1.5px 1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 62%, transparent), inset -1.5px -1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 34%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--nib-shine) 12%, transparent), inset 0 0 22px color-mix(in srgb, var(--nib-shine) 9%, transparent);
-}
-.nib-pane {
-  box-shadow:
-    var(--nib-rim),
-    0 18px 50px -18px rgba(0, 0, 0, 0.55);
 }
 /* (dark glass dims what's behind it and leaves its colour, where a tint would grey it; src/lib/room.svelte.ts GLASS) */
 :root[data-nib-look='glass'][data-ground='dark'] {
