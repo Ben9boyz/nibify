@@ -103,7 +103,11 @@
   };
   /** all of its settings in sight, as they come and as they grow */
   function inSight(node: HTMLElement) {
-    const seen = new ResizeObserver(() => node.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    const seen = new ResizeObserver(() => {
+      // (gliding, it isn't where it's going to be)
+      const gliding = cards?.getAnimations?.() ?? [];
+      void Promise.allSettled(gliding.map((a) => a.finished)).then(() => node.isConnected && node.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    });
     seen.observe(node);
     return () => seen.disconnect();
   }

@@ -385,10 +385,10 @@ body.nib-library-wide .nib-pane[data-of='page'] {
 :root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round:hover, .nib-top-me:hover, .nib-top-round.nib-top-on) {
   background: color-mix(in srgb, var(--nib-ink) 22%, color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent)) !important;
 }
-/* Aurora's northern light along the bottom bar, right under where you look: a little fainter than on its panels (the owner's ask) */
+/* Aurora's northern light along the bottom bar, right under where you look: fainter than on its panels, and no line along its top (the owner's ask) */
 :root:root[data-nib-scene='midnight'] body.nibify.nib-bar :is(.main-nowPlayingBar-container, aside[data-testid='now-playing-bar']) {
+  --sk-panel-edge: none;
   --sk-panel:
-    linear-gradient(90deg, transparent 4%, var(--sk-north) 30%, var(--nib-brass) 62%, transparent 96%) top / 100% 1px no-repeat,
     radial-gradient(60% 70px at 42% 0, color-mix(in srgb, var(--sk-north) 20%, transparent), transparent) no-repeat,
     linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 62%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 52%, transparent)));
 }
