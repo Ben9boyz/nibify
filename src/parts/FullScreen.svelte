@@ -718,7 +718,7 @@
     max-height: calc(100% - 96px);
     overflow: auto;
     padding: 14px 16px;
-    border-radius: 14px;
+    border-radius: var(--sk-panel-r, 14px);
     border: 1px solid var(--nib-line);
     /* (solid, so its names read whatever is behind; and with no blur to work out) */
     background: var(--nib-panel);
@@ -1282,7 +1282,7 @@
     max-width: 100%;
     justify-self: start;
     border: 0;
-    border-radius: calc(12 * var(--px));
+    border-radius: var(--sk-row-r, calc(12 * var(--px)));
     background: none;
     text-align: left;
     transition:

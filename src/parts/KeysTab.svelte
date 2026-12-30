@@ -145,7 +145,7 @@
     flex: none;
     padding: 10px 18px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass2);
     color: var(--nib-ink);
     font: 600 0.9em 'Manrope', sans-serif;

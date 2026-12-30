@@ -69,7 +69,7 @@
     height: 44px;
     padding: 0 20px 0 16px;
     border: 1px solid color-mix(in srgb, var(--nib-ink) 16%, transparent);
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: color-mix(in srgb, var(--nib-panel) 90%, transparent);
     box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.7);
     color: var(--nib-ink);

@@ -106,7 +106,7 @@
     gap: 2px;
     padding: 10px 10px 12px;
     border: 1px solid var(--nib-line);
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: var(--nib-glass);
     color: var(--nib-ink);
     text-align: left;

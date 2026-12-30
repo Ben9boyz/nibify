@@ -596,7 +596,7 @@
     margin-top: 6px;
     padding: 5px 11px;
     border: 1px solid var(--nib-brass);
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
     color: var(--nib-ink);
     font: 600 12px 'Manrope', sans-serif;
@@ -609,7 +609,7 @@
     margin-top: 8px;
     padding: 10px 12px;
     border: 1px solid var(--nib-brass);
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     background: color-mix(in srgb, var(--nib-brass) 10%, transparent);
     font-size: 13px;
   }
@@ -629,7 +629,7 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     font: 600 12px 'Manrope', sans-serif;
     cursor: pointer;
   }
@@ -649,7 +649,7 @@
     display: inline-flex;
     padding: 2px;
     border: 1px solid var(--nib-line);
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
   }
   .modes button,
@@ -658,7 +658,7 @@
     background: none;
     color: var(--nib-muted);
     padding: 5px 11px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     font: 600 12px 'Manrope', sans-serif;
     cursor: pointer;
   }

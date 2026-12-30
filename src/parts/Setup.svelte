@@ -275,7 +275,7 @@
   .skip {
     min-height: 44px;
     padding: 0 22px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     font-weight: 700;
   }
   .btn {

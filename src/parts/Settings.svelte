@@ -351,7 +351,7 @@
     grid-area: slowly;
     margin: 12px 16px 20px;
     padding: 14px 16px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: var(--nib-glass);
     font-size: 14px;
     line-height: 1.45;
@@ -488,7 +488,7 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
     padding: 7px 12px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     font: 600 14.5px 'Manrope', sans-serif;
     cursor: pointer;
   }

@@ -224,7 +224,7 @@
     display: flex;
     gap: 3px;
     padding: 4px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: var(--nib-glass);
   }
   button {
@@ -246,7 +246,7 @@
     gap: 8px;
     min-height: 44px;
     padding: 0 10px;
-    border-radius: 11px;
+    border-radius: var(--sk-row-r, 11px);
     color: var(--nib-muted);
     white-space: nowrap;
     transition:
@@ -268,7 +268,7 @@
   }
   .mins button {
     min-height: 32px;
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
   }
   .mins button[aria-pressed='true'] {
     background: var(--nib-glass2);
@@ -285,7 +285,7 @@
     justify-content: space-between;
     gap: 20px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
     text-align: left;
     transition: opacity 0.18s;
   }
@@ -363,7 +363,7 @@
     gap: 9px;
     min-height: 36px;
     padding: 0 8px 0 0;
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
     color: var(--nib-muted);
     font-weight: 500;
     font-size: 13px;
@@ -399,7 +399,7 @@
     gap: 9px;
     min-height: 44px;
     padding: 0 18px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
   }
   .btn:hover {
     background: var(--nib-glass);

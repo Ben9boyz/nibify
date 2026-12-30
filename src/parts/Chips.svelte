@@ -69,7 +69,7 @@
     background: var(--nib-glass);
     color: var(--nib-ink);
     padding: 7px 13px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     font: 600 0.9em 'Manrope', sans-serif;
     cursor: pointer;
   }
@@ -88,7 +88,7 @@
   .joined {
     gap: 2px;
     padding: 3px;
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     background: var(--nib-glass);
   }
   .joined button {
@@ -96,7 +96,7 @@
     min-width: 0;
     padding: 9px 8px;
     border-color: transparent;
-    border-radius: 9px;
+    border-radius: var(--sk-row-r, 9px);
     background: none;
     color: var(--set-said, var(--nib-muted));
     text-align: center;
@@ -123,7 +123,7 @@
     gap: 7px;
     padding: 10px 2px 8px;
     border-color: transparent;
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     background: none;
     font-size: 0.84em;
     line-height: 1.25;

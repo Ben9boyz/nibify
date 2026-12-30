@@ -48,7 +48,7 @@
   }
   .next {
     padding: 9px 14px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass2);
     color: var(--nib-ink);
     transition: background 0.15s;

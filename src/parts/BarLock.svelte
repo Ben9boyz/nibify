@@ -170,7 +170,7 @@
     width: max-content;
     max-width: 270px;
     padding: 11px 15px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: var(--nib-raised);
     color: var(--nib-ink);
     box-shadow:

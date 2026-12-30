@@ -128,7 +128,7 @@
     height: calc(44 * var(--px));
     padding: 0 calc(18 * var(--px));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 16%, transparent);
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: color-mix(in srgb, var(--nib-panel) 72%, transparent);
     font-weight: 600;
     font-size: calc(15 * var(--px));

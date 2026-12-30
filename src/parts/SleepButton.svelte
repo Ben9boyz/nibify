@@ -44,7 +44,7 @@
     height: 32px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: none;
     color: var(--nib-muted);
     cursor: pointer;

@@ -554,7 +554,7 @@
     margin: 8px 0 0;
     padding: 8px 10px;
     border: 1px solid var(--nib-line);
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 8px);
     background: var(--nib-panel);
     color: var(--nib-ink);
     font: 600 12px 'Manrope', sans-serif;
@@ -605,7 +605,7 @@
     place-items: center;
     width: 16px;
     height: 16px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-panel);
     color: var(--nib-brass);
   }

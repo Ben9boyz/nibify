@@ -66,7 +66,7 @@
   .open {
     padding: 9px 16px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass2);
     color: var(--nib-ink);
     font: 600 0.89em 'Manrope', sans-serif;
@@ -91,7 +91,7 @@
     gap: 7px;
     padding: 9px 2px 7px;
     border: 0;
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     background: none;
     color: var(--nib-ink);
     font: 600 0.84em/1.25 'Manrope', sans-serif;
