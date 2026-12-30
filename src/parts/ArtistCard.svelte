@@ -59,7 +59,7 @@
 
 <style>
   .card {
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     overflow: hidden;
     background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
   }

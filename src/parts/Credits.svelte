@@ -25,7 +25,7 @@
 <style>
   .card {
     padding: 14px 16px 12px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
   }
   h3 {

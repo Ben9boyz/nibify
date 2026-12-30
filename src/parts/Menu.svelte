@@ -137,7 +137,7 @@
     width: 254px;
     background: var(--nib-panel);
     border: 1px solid color-mix(in srgb, var(--nib-ink) 14%, transparent);
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
     padding: 6px;
     box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.75);
     /* the draft's pop, without the drop: it opens where it is placed, inside the window */
@@ -159,7 +159,7 @@
     background: none;
     color: var(--nib-ink);
     padding: 9px 10px;
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 8px);
     font: 600 14px 'Manrope', sans-serif;
     text-align: left;
     cursor: pointer;
@@ -175,7 +175,7 @@
     margin-bottom: 4px;
     padding: 0 12px;
     border: 1px solid var(--nib-line);
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 8px);
     background: var(--nib-panel);
     color: var(--nib-ink);
     font: 500 13px 'Manrope', sans-serif;

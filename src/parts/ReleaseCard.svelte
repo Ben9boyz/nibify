@@ -79,13 +79,13 @@
     display: block;
     width: 100%;
     padding: 0;
-    border-radius: 8px;
+    border-radius: var(--sk-cover-r, 8px);
     text-align: left;
   }
   .pic {
     display: block;
     aspect-ratio: 1;
-    border-radius: 8px;
+    border-radius: var(--sk-cover-r, 8px);
     overflow: hidden;
     background: var(--nib-glass);
     box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
@@ -125,9 +125,9 @@
     width: 38px;
     height: 38px;
     margin-top: calc(100% - 46px);
-    border-radius: 50%;
-    background: var(--nib-brass);
-    color: var(--nib-on-brass);
+    border-radius: var(--sk-play-r, 50%);
+    background: var(--sk-play, var(--nib-brass));
+    color: var(--sk-play-ink, var(--nib-on-brass));
     opacity: 0;
     transform: translateY(6px);
     transition:

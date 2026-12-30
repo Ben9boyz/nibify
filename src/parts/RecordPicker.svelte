@@ -315,7 +315,7 @@
     width: max-content;
     max-width: 220px;
     padding: 7px 13px 8px;
-    border-radius: 11px;
+    border-radius: var(--sk-row-r, 11px);
     background: var(--nib-panel);
     box-shadow:
       inset 0 0 0 1px var(--nib-line),
@@ -354,7 +354,7 @@
     margin: 2px 4px 0 0;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     background: none;
     color: var(--nib-muted);
   }
@@ -390,7 +390,7 @@
     gap: 10px;
     height: 38px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
     color: var(--nib-muted);
   }
@@ -416,7 +416,7 @@
     height: 38px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     background: var(--nib-glass);
   }
   .kinds {
@@ -425,14 +425,14 @@
     align-self: flex-start;
     gap: 2px;
     padding: 3px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
   }
   .kinds button {
     padding: 4px 12px;
     white-space: nowrap;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: none;
     color: var(--nib-muted);
     font-size: 13px;
@@ -529,7 +529,7 @@
     height: 30px;
     padding: 0 14px 0 12px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
     font-size: 13px;
     font-weight: 600;
@@ -593,7 +593,7 @@
       --wide: clamp(300px, 34cqi, 400px);
       --sleeve: min(calc(var(--wide) - 32px), calc((100vh - 392px) / 1.32));
       padding: 16px;
-      border-radius: 22px;
+      border-radius: var(--sk-panel-r, 22px);
       background: var(--nib-panel);
       box-shadow:
         inset 0 0 0 1px var(--nib-line),

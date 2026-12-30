@@ -37,7 +37,7 @@
 <style>
   .card {
     padding: 14px 16px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
   }
   .h {
@@ -71,7 +71,7 @@
     padding: 6px;
     margin: 0 -6px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 8px);
     background: none;
     color: var(--nib-ink);
     text-align: left;

@@ -152,7 +152,7 @@
     box-sizing: border-box;
     width: min(960px, 100%);
     height: min(820px, 100%);
-    border-radius: 24px;
+    border-radius: var(--sk-panel-r, 24px);
     overflow: hidden;
     background: var(--nib-texture, none), var(--nib-panel);
     color: var(--nib-ink);

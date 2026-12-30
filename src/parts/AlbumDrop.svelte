@@ -989,7 +989,7 @@
     z-index: 2;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     border: 0;
     background: var(--nib-glass);
     color: var(--nib-ink);
@@ -1189,7 +1189,7 @@
     height: 42px;
     margin-left: auto;
     padding: 0 8px 0 14px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
     color: var(--nib-muted);
     cursor: text;
@@ -1428,7 +1428,7 @@
     align-items: center;
     gap: 4px;
     padding: 5px 6px 5px 18px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-raised);
     box-shadow:
       0 0 0 1px var(--nib-line),
@@ -1455,7 +1455,7 @@
     min-height: 32px;
     padding: 0 14px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: none;
     color: inherit;
     font: inherit;
@@ -1649,7 +1649,7 @@
     height: 28px;
     padding: 0;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     background: none;
     color: var(--nib-muted);
     opacity: 0;
@@ -1750,7 +1750,7 @@
     margin: -6px -8px;
     padding: 6px 8px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--sk-row-r, 6px);
     background: none;
     color: inherit;
     font: inherit;
@@ -1931,7 +1931,7 @@
     margin-left: 6px;
     padding: 6px 14px;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
     color: var(--nib-ink);
     font: 600 13px 'Manrope', sans-serif;

@@ -162,9 +162,9 @@
     place-items: center;
     width: 56px;
     height: 56px;
-    border-radius: 50%;
-    background: var(--nib-brass);
-    color: var(--nib-on-brass);
+    border-radius: var(--sk-play-r, 50%);
+    background: var(--sk-play, var(--nib-brass));
+    color: var(--sk-play-ink, var(--nib-on-brass));
     transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .big:hover {
@@ -211,7 +211,7 @@
     display: flex;
     align-items: center;
     padding-right: 8px;
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
     contain-intrinsic-size: auto 56px;
   }
   .song:is(:hover, :focus-within) {
@@ -226,7 +226,7 @@
     gap: 14px;
     height: 56px;
     padding: 0 6px 0 10px;
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
     text-align: left;
     cursor: default;
   }
@@ -253,7 +253,7 @@
   }
   .song:focus-within {
     background: color-mix(in srgb, var(--nib-brass) 24%, transparent);
-    border-radius: 10px;
+    border-radius: var(--sk-row-r, 10px);
   }
   .song:hover .n {
     font-size: 0;
@@ -285,7 +285,7 @@
     width: 30px;
     height: 30px;
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     color: var(--nib-muted);
     opacity: 0;
   }

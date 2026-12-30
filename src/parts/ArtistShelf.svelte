@@ -127,7 +127,7 @@
     min-height: min(620px, calc(var(--nib-drop-max, 100000px) - 40px));
     max-height: calc(var(--nib-drop-max, 100000px) - 40px);
     margin: 18px 2px 22px;
-    border-radius: 20px;
+    border-radius: var(--sk-panel-r, 20px);
     background: var(--nib-panel);
     color: var(--nib-ink);
     box-shadow:
@@ -149,7 +149,7 @@
   .again {
     margin-left: 6px;
     padding: 6px 14px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
     color: var(--nib-ink);
     font: 600 13px 'Manrope', sans-serif;
@@ -189,7 +189,7 @@
     display: flex;
     gap: 2px;
     padding: 3px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
   }
   button {
@@ -206,7 +206,7 @@
   .kinds button {
     min-height: 32px;
     padding: 0 13px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     color: var(--nib-muted);
     font-weight: 600;
     font-size: 13px;
@@ -249,7 +249,7 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     /* (over any picture) */
     background: color-mix(in srgb, var(--nib-panel) 84%, transparent);
     transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
@@ -314,7 +314,7 @@
   .wait span {
     display: block;
     aspect-ratio: 1;
-    border-radius: 8px;
+    border-radius: var(--sk-cover-r, 8px);
   }
   .wait i {
     display: block;

@@ -699,7 +699,7 @@ body.nibify .acc-page .acc-toolbar {
 }
 .nib-pocket {
   position: relative;
-  border-radius: 19px;
+  border-radius: var(--sk-pill-r, 19px);
   background: var(--nib-glass);
   transition: background 0.15s;
 }
@@ -809,7 +809,7 @@ body.nibify .acc-page .acc-toolbar {
   max-width: 180px;
   padding: 0 4px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sk-row-r, 8px);
   background: none;
   color: var(--nib-muted);
   font: inherit;
@@ -895,7 +895,7 @@ body.nibify .acc-page .acc-toolbar {
   height: 38px;
   padding: 0 12px;
   border: 0;
-  border-radius: 19px;
+  border-radius: var(--sk-pill-r, 19px);
   background: none;
   color: var(--nib-muted);
   font: inherit;
@@ -982,7 +982,7 @@ body.nibify .acc-page .acc-toolbar > .acc-toolbar-end {
   display: flex;
   gap: 12px;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--sk-row-r, 14px);
   color: var(--nib-ink);
   background: var(--nib-panel);
   box-shadow: 0 12px 32px var(--nib-shadow);
@@ -1029,7 +1029,7 @@ body.nibify .acc-page .nib-hold.is-held::after,
   justify-items: center;
   padding: 14px 32px;
   border: 1px solid var(--nib-line);
-  border-radius: 14px;
+  border-radius: var(--sk-row-r, 14px);
   color: var(--nib-ink);
   background: var(--nib-panel);
   box-shadow: 0 12px 32px var(--nib-shadow);
@@ -1066,7 +1066,7 @@ body.nibify .acc-page .nib-hold.is-held::after,
   place-items: center;
   pointer-events: none;
   border: 2px solid color-mix(in srgb, var(--nib-brass) 45%, transparent);
-  border-radius: 14px;
+  border-radius: var(--sk-row-r, 14px);
   color: var(--nib-ink);
   font: 700 16px/1.3 'Manrope', sans-serif;
   text-align: center;
@@ -1127,7 +1127,7 @@ img[data-nib-failed] {
   min-height: 44px;
   padding: 6px 18px;
   border: 1px solid var(--nib-line);
-  border-radius: 12px;
+  border-radius: var(--sk-row-r, 12px);
   color: var(--nib-ink);
   background: var(--nib-panel);
   box-shadow: 0 12px 32px var(--nib-shadow);
@@ -1200,7 +1200,7 @@ body.nibify .acc-page :is(button, input) {
 body.nibify .acc-page .acc-dd-menu {
   padding: 6px;
   border: 1px solid var(--nib-line);
-  border-radius: 12px;
+  border-radius: var(--sk-row-r, 12px);
   background: var(--nib-raised);
   box-shadow: 0 16px 34px -10px color-mix(in srgb, var(--nib-shadow) 55%, transparent);
   transform-origin: 100% 0;
@@ -1213,7 +1213,7 @@ body.nibify .acc-page .acc-dd-menu {
   }
 }
 body.nibify .acc-page .acc-dd-opt {
-  border-radius: 8px;
+  border-radius: var(--sk-row-r, 8px);
   color: var(--nib-ink);
 }
 body.nibify .acc-page .acc-dd-opt:is(:hover, :focus-visible) {
@@ -1253,7 +1253,7 @@ body.nibify .acc-page .acc-shero-delta {
 }
 body.nibify .acc-page :is(.acc-scard, .acc-shero) {
   border-color: var(--nib-line);
-  border-radius: 14px;
+  border-radius: var(--sk-row-r, 14px);
   background: var(--nib-glass);
 }
 body.nibify .acc-page :is(.acc-srow-img, .acc-tidy-img, .acc-refine-noimg) {
@@ -1790,7 +1790,7 @@ body.nibify .nib-menu {
   background: var(--nib-panel) !important;
   color: var(--nib-ink);
   color-scheme: dark;
-  border-radius: 8px;
+  border-radius: var(--sk-row-r, 8px);
   box-shadow:
     inset 0 0 0 1px var(--nib-line),
     0 16px 40px -12px color-mix(in srgb, var(--nib-shadow) 70%, transparent) !important;
@@ -2081,7 +2081,7 @@ body.nibify.nib-modified .nib-np-panel :not([data-nib-np='widget'], [data-nib-np
 }
 body.nibify.nib-modified .nib-np-panel :is(.nib-np-sections > *, .nib-np-queue section, .main-nowPlayingView-section, section):not(.nib-np-words-host *) {
   background-color: var(--nib-card) !important;
-  border-radius: 14px;
+  border-radius: var(--sk-row-r, 14px);
   outline: 1px solid var(--nib-line);
   outline-offset: -1px;
   color: var(--nib-ink);
@@ -2994,7 +2994,7 @@ body.nibify .acc-more {
 .nib-pull {
   position: fixed;
   z-index: 60;
-  border-radius: 20px;
+  border-radius: var(--sk-panel-r, 20px);
   transform-style: preserve-3d;
   transform: perspective(1800px) rotateY(180deg);
   will-change: transform;
@@ -3239,7 +3239,7 @@ body.nibify .Root__main-view .encore-bright-accent-set {
 }
 /* the song list: rounded rows, the playing one in the accent */
 body.nibify .Root__main-view [data-testid='tracklist-row'] {
-  border-radius: 8px;
+  border-radius: var(--sk-row-r, 8px);
 }
 
 /* what Spotify wouldn't do (src/lib/say.ts) */
@@ -3254,7 +3254,7 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
   translate: -50% 0;
   padding: 11px 20px;
   border: 1px solid var(--nib-line);
-  border-radius: 22px;
+  border-radius: var(--sk-pill-r, 22px);
   background: var(--nib-panel);
   color: var(--nib-ink);
   font: 600 14px/1.4 'Manrope', sans-serif;
@@ -3349,7 +3349,7 @@ body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-
 body.nibify .acc-tidy {
   padding: 22px 24px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--sk-panel-r, 18px);
   background: var(--nib-glass);
   box-shadow: inset 0 0 0 1px var(--nib-line);
 }
@@ -3369,7 +3369,7 @@ body.nibify .acc-tidy-group h3 {
 }
 body.nibify .acc-tidy-row {
   padding: 8px;
-  border-radius: 10px;
+  border-radius: var(--sk-row-r, 10px);
 }
 body.nibify .acc-tidy-img,
 body.nibify .acc-refine-pl img,
@@ -3388,7 +3388,7 @@ body.nibify .acc-refine-name {
   max-width: 420px;
   padding: 8px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--sk-row-r, 10px);
   background: var(--nib-glass2);
   color: var(--nib-ink);
 }
@@ -3402,7 +3402,7 @@ body.nibify .acc-refine-list {
 body.nibify .acc-refine-pl {
   gap: 8px;
   padding: 4px 12px 4px 4px;
-  border-radius: 8px;
+  border-radius: var(--sk-row-r, 8px);
 }
 body.nibify .acc-refine-pl :is(img, .acc-refine-noimg) {
   width: 28px;
@@ -3466,7 +3466,7 @@ body.nibify .nib-wait .acc-disco-avatar {
 body.nibify .nib-wait .acc-disco-head u {
   width: min(320px, 30vw);
   height: 40px;
-  border-radius: 10px;
+  border-radius: var(--sk-row-r, 10px);
 }
 body.nibify .nib-wait .acc-disco-head u:not(:first-of-type) {
   width: 120px;

@@ -169,7 +169,7 @@
     max-height: 100%;
     padding: 30px;
     overflow: auto;
-    border-radius: 24px;
+    border-radius: var(--sk-panel-r, 24px);
     background: var(--nib-texture, none), var(--nib-raised);
     color: var(--nib-ink);
     /* fixed colour: a shadow */

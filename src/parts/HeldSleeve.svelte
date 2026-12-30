@@ -406,9 +406,9 @@
     aspect-ratio: 1;
     padding: 0;
     border: 0;
-    border-radius: 50%;
-    background: var(--nib-brass);
-    color: var(--nib-on-brass);
+    border-radius: var(--sk-play-r, 50%);
+    background: var(--sk-play, var(--nib-brass));
+    color: var(--sk-play-ink, var(--nib-on-brass));
     transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .begin:hover {
@@ -503,7 +503,7 @@
     width: 100%;
     padding: 0.5em calc(1.6 * var(--u));
     border: 0;
-    border-radius: 7px;
+    border-radius: var(--sk-row-r, 7px);
     background: none;
     text-align: left;
     cursor: default;

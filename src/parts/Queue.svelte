@@ -212,7 +212,7 @@
     flex-direction: column;
     margin-top: 10px;
     padding: 0 14px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: color-mix(in srgb, var(--nib-shade) 15%, transparent);
   }
   /* in the sidebar's card: its box, its heading and its edges are the card's */

@@ -104,7 +104,7 @@
     width: min(760px, calc(100vw - 64px));
     max-height: calc(100vh - 96px);
     overflow: auto;
-    border-radius: 16px;
+    border-radius: var(--sk-panel-r, 16px);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 62%, transparent);
     -webkit-backdrop-filter: blur(40px) saturate(1.2);
@@ -125,7 +125,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     cursor: pointer;
@@ -153,7 +153,7 @@
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 50%;
+    border-radius: var(--sk-btn-r, 50%);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     cursor: pointer;
@@ -163,7 +163,7 @@
     right: 14px;
     bottom: 12px;
     padding: 3px 9px;
-    border-radius: 999px;
+    border-radius: var(--sk-pill-r, 999px);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     font: 600 12px 'Manrope', sans-serif;

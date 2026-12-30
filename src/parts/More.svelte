@@ -34,7 +34,7 @@
   .fold:focus-visible {
     outline: 2px solid var(--nib-brass);
     outline-offset: -3px;
-    border-radius: 12px;
+    border-radius: var(--sk-row-r, 12px);
   }
   .tip {
     display: grid;

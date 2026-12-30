@@ -327,7 +327,7 @@
     justify-items: center;
     gap: 6px;
     padding: 18px 16px 14px;
-    border-radius: 14px;
+    border-radius: var(--sk-row-r, 14px);
     background: var(--nib-card);
     text-align: center;
     min-width: 0;
@@ -349,7 +349,7 @@
   .pk-rec:focus-visible {
     outline: 2px solid var(--nib-brass);
     outline-offset: 4px;
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 8px);
   }
   /* the sleeve with the record peeking out */
   .pk-slv {
