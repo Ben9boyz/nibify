@@ -281,6 +281,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   h3.qh {
     display: block;
@@ -288,6 +289,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .qh i {
     font: var(--sk-slant, italic) 400 15px var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
@@ -375,6 +377,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .by {
     display: block;
@@ -383,6 +386,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .qx {
     flex: none;

@@ -1327,6 +1327,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .nt b {
     color: var(--nib-ink);
@@ -1461,6 +1462,7 @@
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     color: var(--nib-muted);
     font-size: calc(12.5 * var(--px));
     font-weight: 500;
@@ -1519,6 +1521,7 @@
   .tracks .name {
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   .tracks :is(.no, .len) {

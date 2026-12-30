@@ -458,6 +458,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .songs {
     flex: 1;
@@ -551,12 +552,14 @@
   .name {
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   .name small {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     font-size: 0.82em;
     font-weight: 400;
     color: color-mix(in srgb, var(--nib-ink) 74%, transparent);
@@ -587,6 +590,7 @@
     max-width: 60%;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
 

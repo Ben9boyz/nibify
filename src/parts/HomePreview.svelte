@@ -214,6 +214,7 @@
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
     opacity: 0;
     transition: opacity 0.2s;
@@ -227,6 +228,7 @@
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   [data-names='hover'] .name {
@@ -313,6 +315,7 @@
     overflow: hidden;
     font: var(--sk-weight, 500) 21px/1.2 var(--nib-display, 'Fraunces'), serif;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   [data-opens='pull'] strong {
@@ -375,6 +378,7 @@
   .song {
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   .blank .song {

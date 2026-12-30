@@ -92,6 +92,7 @@
     overflow: hidden;
     font: var(--sk-weight, 500) 22px/1.25 var(--nib-display, 'Fraunces'), serif;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   .said {

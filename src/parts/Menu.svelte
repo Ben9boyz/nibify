@@ -203,6 +203,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .on {
     color: var(--nib-brass);
@@ -226,6 +227,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .mh.none {
     font-weight: 500;

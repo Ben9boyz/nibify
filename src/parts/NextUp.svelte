@@ -95,6 +95,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .t b {
     font: 600 14px 'Manrope', sans-serif;

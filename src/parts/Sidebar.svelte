@@ -388,6 +388,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     max-width: 100%;
   }
   .pk-i .by {
@@ -399,6 +400,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     max-width: 100%;
   }
   .link:hover {

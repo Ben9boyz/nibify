@@ -338,6 +338,7 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
     font: var(--sk-weight, 500) 18px/1.3 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: var(--sk-track, 0);
@@ -523,6 +524,7 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     white-space: nowrap;
   }
   .name {

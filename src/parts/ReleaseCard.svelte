@@ -109,6 +109,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   small {
     color: var(--nib-muted);

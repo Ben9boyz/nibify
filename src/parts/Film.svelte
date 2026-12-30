@@ -174,6 +174,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .song span {
     color: color-mix(in srgb, var(--nib-ink) 80%, transparent);

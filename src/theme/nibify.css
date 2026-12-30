@@ -767,6 +767,7 @@ body.nibify .acc-page .acc-toolbar {
   overflow: hidden;
   font-weight: 650;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .nib-pocket-main > small {
@@ -823,6 +824,7 @@ body.nibify .acc-page .acc-toolbar {
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .nib-crumb > svg {
@@ -1288,6 +1290,7 @@ body.nibify .acc-page .acc-disco-head ~ .acc-grid .acc-sub {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 
@@ -1447,6 +1450,7 @@ body.nibify.nib-library .main-yourLibraryX-collapseButton :is(button, h2) {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
   color: var(--nib-ink) !important;
 }
@@ -1885,6 +1889,7 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   font-weight: 600;
   translate: 1px 3px;
   border-radius: 3px;

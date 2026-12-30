@@ -267,6 +267,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .on :is(.t, .n) {
     color: var(--nib-brass-text, var(--nib-brass));

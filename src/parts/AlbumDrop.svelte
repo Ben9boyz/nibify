@@ -1546,6 +1546,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   /* an album's song: how much it's played, by everyone (a line against the album's most played, and the figure) and by you.
      As much of it as there's room for: the name comes first */
@@ -1820,6 +1821,7 @@
   .nm {
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
   }
   .table .nm {
     font-weight: 600;
@@ -1828,6 +1830,7 @@
     margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     font-size: 13px;
   }
   .table .song[aria-current='true'] .a {
@@ -1839,6 +1842,7 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    unicode-bidi: plaintext;
     color: var(--nib-muted);
     font-size: 13px;
     font-weight: 400;
