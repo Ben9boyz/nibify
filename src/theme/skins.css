@@ -192,6 +192,13 @@
   --sk-groove: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-cover-r: 9px;
   --sk-frame: 0 10px 22px -10px var(--nib-shadow);
+  /* the volume's handle: a sliver of light */
+  --sk-vol-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 40%, var(--nib-room)), var(--nib-brass));
+  --sk-knob-w: 6;
+  --sk-knob-h: 20;
+  --sk-knob-r: 3px;
+  --sk-knob: linear-gradient(180deg, var(--nib-ink), var(--nib-brass));
+  --sk-knob-edge: 0 0 8px -2px var(--nib-brass);
 }
 
 :root[data-nib-scene='midnight'] body.nibify .acc-page .acc-title {
@@ -233,6 +240,12 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 4px;
   --sk-frame: 0 10px 20px -8px var(--nib-shadow);
+  /* the volume's handle: a turned peg, a brass pin in it */
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: 50%;
+  --sk-knob: radial-gradient(circle, var(--nib-brass) 0 2.5px, transparent 3px), linear-gradient(180deg, var(--sk-wood), var(--sk-wood-dark));
+  --sk-knob-edge: 0 0 0 1px color-mix(in srgb, var(--nib-brass) 60%, transparent), 0 3px 6px -2px rgba(0, 0, 0, 0.6);
 }
 :root[data-nib-scene='forest'][data-ground='light'] {
   /* fixed colour: pale oak, by day */
@@ -296,6 +309,12 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 13%, transparent);
   --sk-cover-r: 14px;
   --sk-frame: 0 12px 22px -12px var(--nib-shadow);
+  /* the volume's handle: the seventies' sun, going down in stripes */
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: 50%;
+  --sk-knob: linear-gradient(transparent 56%, var(--nib-room) 56% 63%, transparent 63% 74%, var(--nib-room) 74% 84%, transparent 84%), var(--sk-play);
+  --sk-knob-edge: 0 0 0 1px color-mix(in srgb, var(--nib-room) 60%, transparent);
 }
 :root[data-nib-scene='sunset'][data-ground='light'] {
   /* (pale lettering lies on both: no pale start, and the stripes under the letters) */
@@ -355,6 +374,13 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 16%, transparent);
   --sk-cover-r: 0px;
   --sk-frame: 0 14px 26px -12px var(--nib-shadow);
+  /* the volume's handle: a plain stroke */
+  --sk-vol-fill: linear-gradient(var(--nib-ink), var(--nib-ink));
+  --sk-knob-w: 4;
+  --sk-knob-h: 20;
+  --sk-knob-r: 0;
+  --sk-knob: var(--nib-ink);
+  --sk-knob-edge: none;
 }
 :root[data-nib-scene='noir'][data-ground='light'] {
   /* fixed colour: white wall */
@@ -427,6 +453,12 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 1px;
   --sk-frame: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent);
+  /* the volume's handle: a ring drawn round the card */
+  --sk-knob-w: 14;
+  --sk-knob-h: 14;
+  --sk-knob-r: 50%;
+  --sk-knob: var(--sk-card);
+  --sk-knob-edge: inset 0 0 0 3px var(--nib-brass), 0 2px 4px -1px var(--sk-under);
 }
 :root[data-nib-scene='paper'][data-ground='dark'] {
   /* fixed colour: night-blue card */
@@ -492,6 +524,12 @@
   --sk-groove: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-cover-r: 28px 28px 28px 5px;
   --sk-frame: 0 12px 22px -12px color-mix(in srgb, var(--nib-brass) 65%, transparent);
+  /* the volume's handle: a petal */
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: var(--sk-play-r);
+  --sk-knob: var(--sk-play);
+  --sk-knob-edge: 0 3px 6px -3px var(--nib-brass);
 }
 :root[data-nib-scene='blossom'][data-ground='dark'] {
   /* fixed colour: plum glass, by night */
@@ -535,6 +573,12 @@
   /* (the line a song runs along, cut to a wave: the groove and what fills it together, here and in full screen) */
   --sk-cut-h: 10px;
   --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10'%3E%3Cpath d='M-18 5C-11.4 1.1 -6.6 1.1 0 5C6.6 8.9 11.4 8.9 18 5C24.6 1.1 29.4 1.1 36 5C42.6 8.9 47.4 8.9 54 5' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 36px 10px repeat-x;
+  /* the volume's handle: a pebble, wet */
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: var(--sk-play-r);
+  --sk-knob: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--sk-foam) 90%, transparent) 0 12%, transparent 24%), var(--sk-play);
+  --sk-knob-edge: 0 2px 5px -2px var(--nib-shadow);
 }
 :root[data-nib-scene='tide'][data-ground='light'] {
   /* (pale lettering lies on both: no pale start) */
@@ -592,6 +636,12 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 15%, transparent);
   --sk-cover-r: 10px;
   --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent), 0 14px 22px -14px var(--nib-shadow);
+  /* the volume's handle: a ring of neon */
+  --sk-knob-w: 14;
+  --sk-knob-h: 14;
+  --sk-knob-r: 50%;
+  --sk-knob: var(--nib-room);
+  --sk-knob-edge: inset 0 0 0 2.5px var(--sk-gas), 0 0 8px -2px var(--sk-gas);
 }
 :root[data-nib-scene='rain'][data-ground='light'] {
   /* fixed colour: the signs in the morning: coloured glass, not lit */
@@ -647,6 +697,12 @@
   --sk-groove: color-mix(in srgb, var(--sk-clay-dark) 26%, transparent);
   --sk-cover-r: 40px 40px 5px 5px;
   --sk-frame: 0 12px 18px -12px color-mix(in srgb, var(--sk-clay-dark) 80%, var(--nib-shadow));
+  /* the volume's handle: an arch */
+  --sk-knob-w: 14;
+  --sk-knob-h: 18;
+  --sk-knob-r: 50% 50% 3px 3px / 39% 39% 3px 3px;
+  --sk-knob: var(--sk-play);
+  --sk-knob-edge: 0 3px 6px -3px var(--sk-clay-dark);
 }
 :root[data-nib-scene='dune'][data-ground='dark'] {
   /* fixed colour: the same wall after sunset */
@@ -687,6 +743,14 @@
   --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
   --sk-cover-r: 3px;
   --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
+  /* the volume's handle: a star */
+  --sk-vol-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-ink) 30%, var(--nib-room)), var(--nib-ink));
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: 0;
+  --sk-knob: var(--nib-ink);
+  --sk-knob-edge: none;
+  --sk-knob-cut: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
 }
 
 :root[data-nib-scene='starlight'][data-ground='light'] {
@@ -742,6 +806,12 @@
   --sk-groove: color-mix(in srgb, var(--sk-gold-dark) 30%, transparent);
   --sk-cover-r: 3px;
   --sk-frame: 0 10px 22px -8px var(--nib-shadow);
+  /* the volume's handle: an amplifier's brass knob, its mark at the top */
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: 50%;
+  --sk-knob: linear-gradient(var(--sk-lacquer), var(--sk-lacquer)) 50% 2px / 2px 5px no-repeat, var(--sk-play);
+  --sk-knob-edge: 0 0 0 1.5px var(--sk-lacquer), 0 0 0 2.5px var(--sk-gold-dark);
 }
 :root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title {
   color: var(--nib-brass);
@@ -853,6 +923,16 @@
   --sk-cover-r: 4px;
   --sk-frame: none;
   --nib-paint: linear-gradient(var(--sk-window), var(--sk-window));
+  /* the volume as Spotify has it: a thin line, and a round white handle only under the hand */
+  --sk-vol-h: 4;
+  --sk-vol-groove: var(--sk-groove);
+  --sk-vol-dent: none;
+  --sk-knob-w: 12;
+  --sk-knob-h: 12;
+  --sk-knob-r: 50%;
+  --sk-knob: var(--nib-ink);
+  --sk-knob-edge: 0 2px 4px rgba(0, 0, 0, 0.5);
+  --sk-knob-rest: 0;
 }
 :root[data-nib-scene='spotify'][data-ground='light'] {
   /* fixed colour: the same by day */
@@ -882,9 +962,6 @@
 }
 :root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) {
   background: none;
-}
-:root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-fillColor {
-  background: var(--sk-fill) !important;
 }
 :root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor {
   background: var(--nib-brass) !important;

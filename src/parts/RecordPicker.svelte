@@ -576,26 +576,31 @@
   }
   /* (the volume's own groove and knob, FullScreen.svelte: dark on dark it couldn't be seen) */
   .along input::-webkit-slider-runnable-track {
-    --lit: calc(5 * var(--u) + (100% - 10 * var(--u)) * var(--part));
-    height: calc(6 * var(--u));
+    --lit: calc(var(--sk-knob-w, 10) / 2 * var(--u) + (100% - var(--sk-knob-w, 10) * var(--u)) * var(--part));
+    height: calc(var(--sk-vol-h, 6) * var(--u));
     border-radius: 6px;
     background:
-      linear-gradient(90deg, var(--nib-brass) var(--lit), transparent var(--lit)),
-      color-mix(in srgb, var(--nib-ink) 13%, transparent);
-    box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent);
+      var(--sk-vol-fill, var(--sk-fill, linear-gradient(var(--nib-brass), var(--nib-brass)))) 0 0 / var(--lit) 100% no-repeat,
+      var(--sk-vol-groove, color-mix(in srgb, var(--nib-ink) 13%, transparent));
+    box-shadow: var(--sk-vol-dent, inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent));
   }
   .along input::-webkit-slider-thumb {
     appearance: none;
-    width: calc(10 * var(--u));
-    height: calc(20 * var(--u));
-    margin-top: calc(-7 * var(--u));
-    border-radius: 4px;
-    background:
+    width: calc(var(--sk-knob-w, 10) * var(--u));
+    height: calc(var(--sk-knob-h, 20) * var(--u));
+    margin-top: calc((var(--sk-vol-h, 6) - var(--sk-knob-h, 20)) / 2 * var(--u));
+    border-radius: var(--sk-knob-r, calc(4 * var(--u)));
+    background: var(
+      --sk-knob,
       linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% 2px no-repeat,
-      var(--sk-play, var(--nib-knob));
-    box-shadow:
-      0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)),
-      0 3px 8px -2px rgba(0, 0, 0, 0.7);
+      var(--sk-play, var(--nib-knob))
+    );
+    box-shadow: var(--sk-knob-edge, 0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)), 0 3px 8px -2px rgba(0, 0, 0, 0.7));
+    clip-path: var(--sk-knob-cut, none);
+    opacity: var(--sk-knob-rest, 1);
+  }
+  .along input:is(:hover, :focus-visible)::-webkit-slider-thumb {
+    opacity: 1;
   }
   .along input:focus-visible {
     outline: 2px solid var(--nib-brass);

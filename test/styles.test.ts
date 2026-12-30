@@ -152,3 +152,14 @@ it('nothing lies under a theme’s panel in the same background', () => {
   );
   expect(over).toEqual([]);
 });
+
+it('every painted theme has a volume handle of its own', () => {
+  const css = readFileSync('src/theme/skins.css', 'utf8');
+  const themes = 'midnight starlight forest sunset jazz noir paper blossom tide rain dune spotify'.split(' ');
+  const shapes = themes.map((t) => {
+    const block = css.slice(css.indexOf(`:root[data-nib-scene='${t}'] {`)).split('\n}')[0]!;
+    return ['--sk-knob:', '--sk-knob-w:', '--sk-knob-h:', '--sk-knob-r:'].map((k) => /^[^;]+;/.exec(block.slice(block.indexOf(k)))?.[0]).join();
+  });
+  expect(shapes.filter((s) => !s.includes('--sk-knob-w'))).toEqual([]);
+  expect(new Set(shapes).size).toBe(themes.length);
+});

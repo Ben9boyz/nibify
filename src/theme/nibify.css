@@ -350,6 +350,12 @@ body.nibify .Root__top-container > .nib-dance {
   --nib-rim:
     inset 1.5px 1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 62%, transparent), inset -1.5px -1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 34%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--nib-shine) 12%, transparent), inset 0 0 22px color-mix(in srgb, var(--nib-shine) 9%, transparent);
+  /* the volume's handle: a drop of the same glass */
+  --sk-knob-w: 16;
+  --sk-knob-h: 16;
+  --sk-knob-r: 50%;
+  --sk-knob: linear-gradient(165deg, color-mix(in srgb, var(--nib-shine) 92%, transparent), color-mix(in srgb, var(--nib-shine) 48%, transparent));
+  --sk-knob-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-shine) 70%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--nib-shadow) 30%, transparent), 0 3px 8px -2px rgba(0, 0, 0, 0.55);
 }
 /* (dark glass dims what's behind it and leaves its colour, where a tint would grey it; src/lib/room.svelte.ts GLASS) */
 :root[data-nib-look='glass'][data-ground='dark'] {
@@ -2496,7 +2502,7 @@ body.nibify.nib-bar .Root__now-playing-bar [data-nib-shuffle='on'] .player-contr
    (No glow and no record on it: the owner's word.) */
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg {
   top: 50% !important;
-  height: 6px !important;
+  height: calc(var(--sk-vol-h, 6) * 1px) !important;
   transform: translateY(-50%) !important;
   background: none !important;
 }
@@ -2510,10 +2516,12 @@ body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressBarBg > .x-pro
      very start; what stands at its own end is free above, below and to the right) */
   clip-path: polygon(-14px -16px, calc(100% + 16px) -16px, calc(100% + 16px) calc(100% + 16px), -14px calc(100% + 16px), -14px 100%, -5.8px 100%, -7.3px calc(100% - 0.8px), -8px calc(100% - 2.2px), -8px 2.2px, -7.3px 0.8px, -5.8px 0, -14px 0);
   border-radius: 3px;
-  background:
+  background: var(
+    --sk-vol-groove,
     linear-gradient(transparent 50%, color-mix(in srgb, var(--nib-ink) 9%, transparent) 50% 67%, transparent 67%),
-    color-mix(in srgb, var(--nib-ink) 13%, transparent) !important;
-  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent);
+    color-mix(in srgb, var(--nib-ink) 13%, transparent)
+  ) !important;
+  box-shadow: var(--sk-vol-dent, inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent));
   transition: background-color 180ms;
 }
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-sliderArea {
@@ -2527,36 +2535,39 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.x-progressBar-fillColor, .x-prog
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-fillColor {
   /* fixed colour: the light along its top */
   position: relative;
-  background:
-    linear-gradient(color-mix(in srgb, white 26%, transparent), transparent 45%),
-    var(--nib-brass) !important;
+  background: var(--sk-vol-fill, var(--sk-fill, linear-gradient(color-mix(in srgb, white 26%, transparent), transparent 45%), var(--nib-brass))) !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar .x-progressBar-progressFillColor {
   background: color-mix(in srgb, var(--nib-ink) 18%, transparent) !important;
 }
-/* what's held, always there: made as the play button is, upright as a mixer's, a line across it (full screen's has the same:
-   src/parts/FullScreen.svelte) */
+/* what's held, always there: made as the play button is, upright as a mixer's, a line across it; a theme has a handle of its
+   own (skins.css, --sk-knob…). Full screen's and its record picker's are the same: src/parts/FullScreen.svelte, RecordPicker.svelte */
 body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-fillColor::after {
   content: '';
   position: absolute;
-  right: -5px;
+  right: calc(var(--sk-knob-w, 10) * -0.5px);
   top: 50%;
-  width: 10px;
-  height: 20px;
-  margin-top: -10px;
-  border-radius: 4px;
+  width: calc(var(--sk-knob-w, 10) * 1px);
+  height: calc(var(--sk-knob-h, 20) * 1px);
+  margin-top: calc(var(--sk-knob-h, 20) * -0.5px);
+  border-radius: var(--sk-knob-r, 4px);
   /* (cut from what the theme's play button is) */
-  background:
-    linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 6px 2px no-repeat,
-    var(--sk-play, var(--nib-knob));
-  box-shadow:
-    0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)),
-    0 3px 8px -2px rgba(0, 0, 0, 0.7);
+  background: var(
+    --sk-knob,
+    linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% 2px no-repeat,
+    var(--sk-play, var(--nib-knob))
+  );
+  box-shadow: var(--sk-knob-edge, 0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)), 0 3px 8px -2px rgba(0, 0, 0, 0.7));
+  clip-path: var(--sk-knob-cut, none);
+  opacity: var(--sk-knob-rest, 1);
   pointer-events: none;
-  transition: scale 160ms ease-out;
+  transition:
+    scale 160ms ease-out,
+    opacity 120ms;
 }
 body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor::after {
   scale: 1.15;
+  opacity: 1;
 }
 /* the song's line: full screen's, thin and plain, and nothing standing on it */
 body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {

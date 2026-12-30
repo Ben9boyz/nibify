@@ -4,11 +4,11 @@
   left (its record peeking out, turning while it plays, if Settings → 2D says so), its cover, blurred, behind it, and its songs on the right:
   an album's in columns by disc (lib/byDisc.ts, ported), a playlist's in Spotify's own columns. The playing song shows
   how far it is. An artist's name opens their discography (lib/discography.ts); a song's and an album's their pages.
-  Shuffle plays it in any order; a song's ＋ puts it in the queue; a long playlist has a field to find a song in it, and a
+  Beside Play is Spotify's own Shuffle, on or off as in the player's bar: on, Play plays it in any order. A song's ＋ puts it in the queue; a long playlist has a field to find a song in it, and a
   button to the one playing. Long playlists are put in a few songs at a time, and only what's in sight is drawn.
 -->
 <script lang="ts">
-  import { wantsShuffle } from '../lib/lock.svelte';
+  import { pressShuffle } from '../lib/modes';
   import { patiently, type Patient } from '../lib/patient';
   import { searchable, wordsOf } from '../lib/finds';
   import { doubles } from '../lib/doubles';
@@ -736,10 +736,6 @@
     list.scrollTo?.({ top: to, behavior: still ? 'auto' : 'smooth' });
     row.querySelector<HTMLElement>('.song')?.focus({ preventScroll: true });
   }
-  const shufflePlay = () => {
-    wantsShuffle(uri);
-    void tryTo(`shuffle this ${what}`, spotify.playShuffled(uri), player.refresh);
-  };
   const play = (from?: AlbumSong) => {
     // (in a playlist twice: from the one that was pressed)
     const copy = from ? order.slice(0, Math.max(0, order.indexOf(from))).filter((s) => s.uri === from.uri).length : 0;
@@ -749,6 +745,11 @@
   const toggle = () => {
     spotify.togglePlay();
     player.refresh();
+  };
+  /** Continue goes on in its own order: Shuffle is turned off (lib/leftOff.ts does so too) */
+  const goOnHere = async () => {
+    if (player.now.shuffle) await spotify.setShuffle(false).catch(() => {});
+    toggle();
   };
   /** Play: always from its start, or in any order while Spotify's shuffle is on. Where you were has a button of its own */
   const begins = () => {
@@ -820,8 +821,8 @@
     {/if}
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
-      {#if !single}<button class="ghost" type="button" disabled={empty || album?.songs.length === 1} onclick={shufflePlay} title={album?.songs.length === 1 ? 'It has one song' : `Play the ${what} in any order`}><Icon name="shuffle" size={16} /> Shuffle</button>{/if}
-      {#if resumes}<button class="ghost" type="button" onclick={toggle} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
+      {#if !single}<button class="mix" class:on={player.now.shuffle} class:cant={player.now.cant?.shuffle} type="button" disabled={empty || album?.songs.length === 1} onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={player.now.shuffle} title={album?.songs.length === 1 ? 'It has one song' : player.now.shuffle ? 'Shuffle is on' : 'Shuffle is off'}><Icon name="shuffle" size={20} /></button>{/if}
+      {#if resumes}<button class="ghost" type="button" onclick={goOnHere} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
       {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
       {#if canFind}
@@ -1228,6 +1229,37 @@
   .ghost {
     background: var(--nib-glass);
     color: var(--nib-ink);
+  }
+  /* Shuffle, as the player has it: the bare icon, and on, the accent and a dot under it */
+  .drop .acts > .mix.mix {
+    position: relative;
+    justify-content: center;
+    width: 42px;
+    padding: 0;
+    background: none;
+    color: var(--nib-muted);
+  }
+  .drop .acts > .mix.mix:hover {
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+  }
+  .drop .acts > .mix.mix.on {
+    color: var(--nib-brass);
+  }
+  .mix.on::after {
+    content: '';
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  /* (Spotify doesn't allow it for what's playing: pressed, it says so) */
+  .mix.cant {
+    opacity: 0.45;
   }
   .ghost:hover {
     background: var(--nib-glass2);

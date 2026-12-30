@@ -1205,34 +1205,45 @@
   input:focus-visible::-webkit-slider-thumb {
     opacity: 1;
   }
-  /* the volume: the bottom bar's (nibify.css), a groove with a mixer's knob on it */
+  /* the volume: the bottom bar's (nibify.css), a groove with a mixer's knob on it, or the theme's own handle */
   .vol input {
     height: calc(24 * var(--px));
   }
   .vol input::-webkit-slider-runnable-track {
-    --lit: calc(5 * var(--px) + (100% - 10 * var(--px)) * var(--part));
-    height: calc(6 * var(--px));
+    --lit: calc(var(--sk-knob-w, 10) / 2 * var(--px) + (100% - var(--sk-knob-w, 10) * var(--px)) * var(--part));
+    height: calc(var(--sk-vol-h, 6) * var(--px));
     background:
-      linear-gradient(90deg, var(--nib-brass) var(--lit), transparent var(--lit)),
-      color-mix(in srgb, var(--nib-ink) 13%, transparent);
-    box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent);
+      var(--sk-vol-fill, var(--sk-fill, linear-gradient(var(--nib-brass), var(--nib-brass)))) 0 0 / var(--lit) 100% no-repeat,
+      var(--sk-vol-groove, color-mix(in srgb, var(--nib-ink) 13%, transparent));
+    box-shadow: var(--sk-vol-dent, inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent));
   }
   .vol input::-webkit-slider-thumb {
-    width: calc(10 * var(--px));
-    height: calc(20 * var(--px));
-    margin-top: calc(-7 * var(--px));
-    border-radius: calc(4 * var(--px));
-    background:
+    width: calc(var(--sk-knob-w, 10) * var(--px));
+    height: calc(var(--sk-knob-h, 20) * var(--px));
+    margin-top: calc((var(--sk-vol-h, 6) - var(--sk-knob-h, 20)) / 2 * var(--px));
+    border-radius: var(--sk-knob-r, calc(4 * var(--px)));
+    background: var(
+      --sk-knob,
       linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% calc(2 * var(--px)) no-repeat,
-      var(--sk-play, var(--nib-knob));
-    box-shadow:
-      0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)),
-      0 3px 8px -2px rgba(0, 0, 0, 0.7);
-    opacity: 1;
-    transition: scale 160ms ease-out;
+      var(--sk-play, var(--nib-knob))
+    );
+    box-shadow: var(--sk-knob-edge, 0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)), 0 3px 8px -2px rgba(0, 0, 0, 0.7));
+    clip-path: var(--sk-knob-cut, none);
+    opacity: var(--sk-knob-rest, 1);
+    transition:
+      scale 160ms ease-out,
+      opacity 120ms;
+  }
+  /* (green under the hand, as Spotify's) */
+  :global(:root[data-nib-scene='spotify']) .vol:hover input {
+    --sk-vol-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
   }
   .vol:hover input::-webkit-slider-thumb {
     scale: 1.15;
+    opacity: 1;
+  }
+  .vol input:focus-visible::-webkit-slider-thumb {
+    opacity: 1;
   }
   .bar,
   .times {

@@ -225,10 +225,27 @@ describe('the drop-down', () => {
     expect(spotify.nowPlaying().track).toBeNull();
   });
 
-  it('Shuffle turns shuffle on and plays it', async () => {
+  it("Shuffle is Spotify's own, on or off: pressed, nothing starts, and Play then plays it in any order", async () => {
     const { spotify } = await open();
-    await fireEvent.click(screen.getByRole('button', { name: 'Shuffle' }));
+    const mixed = vi.spyOn(spotify, 'playShuffled');
+    const shuffle = screen.getByRole('button', { name: 'Shuffle' });
+    await fireEvent.click(shuffle);
+    await waitFor(() => expect(shuffle.getAttribute('aria-pressed')).toBe('true'));
+    expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, track: null });
+    await fireEvent.click(screen.getByRole('button', { name: /Play playlist/ }));
     await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: true, contextUri: 'spotify:playlist:p' }));
+    expect(mixed).toHaveBeenCalledWith('spotify:playlist:p');
+  });
+
+  it("Shuffle follows the player's bar, and Continue turns it off", async () => {
+    const { spotify } = await open(3);
+    await spotify.setShuffle(true);
+    spotify.togglePlay();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Shuffle' }).getAttribute('aria-pressed')).toBe('true'));
+    await fireEvent.click(await screen.findByRole('button', { name: /Continue/ }));
+    await waitFor(() => expect(spotify.nowPlaying()).toMatchObject({ shuffle: false, paused: false }));
+    expect(spotify.nowPlaying().track?.name).toBe('Song 4');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Shuffle' }).getAttribute('aria-pressed')).toBe('false'));
   });
 
   it('Shuffle is off for a record with one song, there where it was', async () => {
