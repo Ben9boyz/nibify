@@ -819,7 +819,8 @@
   --sk-panel-r: 22px;
 }
 
-/* ── Spotify: as Spotify itself is: panels on black, flat; a white play button; the song's line white, and green under the
+/* ── Spotify: as Spotify itself is: panels on black, flat; a white play button in the player, green on
+   records; the song's line white, and green under the
    hand; no light, no lean, no glow ── */
 :root[data-nib-scene='spotify'] {
   --sk-row: color-mix(in srgb, var(--nib-ink) 10%, transparent);
@@ -865,6 +866,11 @@
   --sk-btn: #ececec;
   --sk-slab: #ececec;
 }
+/* (what plays a record is green, the player's own button white: Spotify's rule) */
+:root[data-nib-scene='spotify'] body.nibify :is(.Root__main-view, .Root__nav-bar, .nib-drop, .nib-pull) {
+  --sk-play: var(--nib-brass);
+  --sk-play-ink: var(--nib-on-brass);
+}
 :root[data-nib-scene='spotify'] body.nibify.nibify.nibify .Root__main-view {
   border-radius: 8px;
   background: var(--nib-room) !important;
@@ -876,6 +882,9 @@
 }
 :root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) {
   background: none;
+}
+:root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-fillColor {
+  background: var(--sk-fill) !important;
 }
 :root[data-nib-scene='spotify'] body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :focus-within, :active) .x-progressBar-fillColor {
   background: var(--nib-brass) !important;
