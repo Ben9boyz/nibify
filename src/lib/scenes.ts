@@ -5,7 +5,7 @@
 // room's text can lie on, but for specks: `shows` in themes.ts says how far each goes, test/scenes.test.ts what it's made of.
 import type { Aura } from './aura';
 import { packed } from './grade';
-import { cardOf, shaderOf } from './shade';
+import { cardOf, drawn, shaderOf } from './shade';
 import type { Painted } from './themes';
 
 /** what they're all painted with. p: 0,0 at the bottom left, 1 high, `wide` wide */
@@ -285,10 +285,10 @@ export function sceneOf(theme: Painted, scheme: 'light' | 'dark', wide: number, 
 }
 async function paint(theme: Painted, scheme: 'light' | 'dark', wide: number, high: number, aura: Aura | null): Promise<string | null> {
   const canvas = document.createElement('canvas');
-  let gl = cardOf(canvas, true);
+  let gl = cardOf(canvas, true, true);
   // (no card to speak of: smaller, which the processor has done in half a second)
   const less = gl ? 1 : Math.min(1, 1200 / wide);
-  if (!aura) gl ??= cardOf(canvas, false);
+  if (!aura) gl ??= cardOf(canvas, false, true);
   if (!gl) return null;
   Object.assign(canvas, { width: Math.round(wide * less), height: Math.round(high * less) });
   try {
@@ -305,6 +305,7 @@ async function paint(theme: Painted, scheme: 'light' | 'dark', wide: number, hig
       gl.uniform1f(shader.place('much'), aura.much);
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    await drawn(gl);
     return await packed(canvas, 0.92);
   } finally {
     gl.getExtension('WEBGL_lose_context')?.loseContext();

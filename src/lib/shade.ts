@@ -1,10 +1,12 @@
 // The graphics card's side of a painted background (lib/live.ts, lib/scenes.ts): one shader over the whole of a canvas.
 const VERT = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0.0, 1.0); }';
 
-/** A canvas's card, ready to be drawn over in one go; null: it can't. `quick`: only one that isn't the processor in disguise. */
-export function cardOf(canvas: HTMLCanvasElement, quick: boolean): WebGLRenderingContext | null {
+/** A canvas's card, ready to be drawn over in one go; null: it can't. `quick`: only one that isn't the processor in disguise.
+ *  `kept`: for one picture, taken from it once `drawn`. */
+export function cardOf(canvas: HTMLCanvasElement, quick: boolean, kept = false): WebGLRenderingContext | null {
   if (typeof WebGLRenderingContext === 'undefined') return null;
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: quick });
+  const how = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: quick, preserveDrawingBuffer: kept } as const;
+  const gl = ((kept && canvas.getContext('webgl2', how)) || canvas.getContext('webgl', how)) as WebGLRenderingContext | null;
   if (!gl) return null;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -40,4 +42,17 @@ export async function shaderOf(gl: WebGLRenderingContext, code: string): Promise
       return known.get(name)!;
     },
   };
+}
+
+/** Once the card is done with what it was given: a picture asked for before that holds the whole window up until it is. */
+export async function drawn(gl: WebGLRenderingContext): Promise<void> {
+  const two = gl as Partial<WebGL2RenderingContext> & WebGLRenderingContext;
+  const mark = two.fenceSync?.(0x9117 /* SYNC_GPU_COMMANDS_COMPLETE */, 0);
+  gl.flush();
+  if (!mark) return;
+  for (let looks = 0; looks < 500 && !gl.isContextLost(); looks++) {
+    await new Promise((r) => setTimeout(r, 8));
+    if (two.getSyncParameter!(mark, 0x9114 /* SYNC_STATUS */) === 0x9119 /* SIGNALED */) break;
+  }
+  two.deleteSync!(mark);
 }
