@@ -6,6 +6,7 @@
 // after it has begun to sink.
 import { flushSync, mount, unmount } from 'svelte';
 import { danceBack } from './dance';
+import { bigViewUp, filmOn, leaveBigView } from './film';
 import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
 import { settings } from './settings.svelte';
@@ -15,21 +16,21 @@ import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 let opener: (() => void) | null = null;
 
 /** Spotify's views that sleep behind it: those the window's own grid gives their size */
-const BEHIND = '.Root__main-view, .Root__right-sidebar, .Root__nav-bar, .Root__now-playing-bar, .Root__globalNav, .Root__top-bar';
+const BEHIND = '.Root__main-view, .Root__cinema-view, .Root__right-sidebar, .Root__nav-bar, .Root__now-playing-bar, .Root__globalNav, .Root__top-bar';
 
 /** Settings fills the window (parts/Settings.svelte): Spotify's views fade out behind it and sleep, all of them, and only the
  *  room is left; what it returns brings them back. */
 export function clearBehind(): () => void {
   const views = [...document.querySelectorAll<HTMLElement>(`${BEHIND}, body > .nib-pull, body > .nib-pull-dim`)];
   const fades = views.map((v) => v.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: CLEAR_MS, fill: 'forwards', easing: 'ease-out' }));
-  let wake: (() => void) | null = null;
+  const behind = sleeper();
   // (and the glass they lie on, which isn't in them: nibify.css)
   document.body.classList.add('nib-cleared');
-  const t = setTimeout(() => (wake = sleepBehind(true)), CLEAR_MS);
+  const t = setTimeout(() => behind.sleep(true), CLEAR_MS);
   return () => {
     clearTimeout(t);
     document.body.classList.remove('nib-cleared');
-    wake?.();
+    behind.wake();
     for (const f of fades) f?.cancel();
     for (const v of views) v.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: CLEAR_MS, easing: 'ease-out' });
   };
@@ -38,23 +39,36 @@ const CLEAR_MS = 200;
 
 const OURS = '.Root__right-sidebar .nib-np-deck';
 
-/** Puts them to sleep, each held at the size it has; what it returns wakes them. */
-function sleepBehind(all = false): () => void {
-  // (Spotify's panel stays up where its Canvas is shown again here: asleep, it may hold it still. What's nibify's in it sleeps)
-  const canvas = !all && settings.fullCanvas !== 'off';
-  const views = [...document.querySelectorAll<HTMLElement>(canvas ? `${BEHIND.replace('.Root__right-sidebar, ', '')}, ${OURS}` : BEHIND)].map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
-  for (const { view, size } of views) {
-    view.style.containIntrinsicSize = size;
-    // (the one a music video is lifted out of stays up: asleep, the video isn't drawn either, lib/film.ts)
-    view.dataset.nibBehind = '';
-    if (!view.querySelector('.nib-film')) view.classList.add('nib-asleep');
-  }
-  return () => {
-    for (const { view } of views) {
-      view.classList.remove('nib-asleep');
-      delete view.dataset.nibBehind;
-      view.style.containIntrinsicSize = '';
-    }
+/** under a music video in Spotify's own big view its main view is hidden, by Spotify */
+const HIDDEN = '.Root__main-view';
+/** all but the panel and Spotify's big view, where a music video is */
+const NOT_PANEL = BEHIND.replace('.Root__cinema-view, .Root__right-sidebar, ', '');
+
+/** Puts them to sleep, each held at the size it has, and wakes them: all, or all but some. */
+function sleeper(): { sleep(all?: boolean): void; wake(but?: string): void } {
+  const asleep = new Set<HTMLElement>();
+  return {
+    sleep(all = false) {
+      // (Spotify's panel stays up where its Canvas is shown again here: asleep, it may hold it still. What's nibify's in it sleeps)
+      const canvas = !all && settings.fullCanvas !== 'off';
+      const views = [...document.querySelectorAll<HTMLElement>(canvas ? `${NOT_PANEL}, .Root__cinema-view, ${OURS}` : BEHIND)].filter((view) => !asleep.has(view)).map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
+      for (const { view, size } of views) {
+        asleep.add(view);
+        view.style.containIntrinsicSize = size;
+        // (the one a music video is lifted out of stays up: asleep, the video isn't drawn either, lib/film.ts)
+        view.dataset.nibBehind = '';
+        if (!view.querySelector('.nib-film')) view.classList.add('nib-asleep');
+      }
+    },
+    wake(but) {
+      for (const view of asleep) {
+        if (but && view.matches(but)) continue;
+        asleep.delete(view);
+        view.classList.remove('nib-asleep');
+        delete view.dataset.nibBehind;
+        view.style.containIntrinsicSize = '';
+      }
+    },
   };
 }
 
@@ -63,20 +77,23 @@ export const openFullScreen = (): void => opener?.();
 
 export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}): Unsubscribe {
   let shown: { host: HTMLElement; app: ReturnType<typeof mount>; back: Element | null } | null = null;
-  let wake: (() => void) | null = null;
+  let behind = sleeper();
+  /** they've been put to sleep, once it had risen */
+  let slept = false;
   let leaving: (() => void) | null = null;
   const close = () => {
     if (!shown) return;
     const { host, app, back } = shown;
     shown = null;
-    const rouse = wake;
-    wake = null;
+    const was = behind;
+    behind = sleeper();
+    slept = false;
     let up = false;
     let later: (() => void) | undefined;
     const bringBack = () => {
       if (up) return;
       up = true;
-      rouse?.();
+      was.wake();
       document.body.classList.remove('nib-full', 'nib-watch');
       // back where you were, while it sinks away (last: it has the page laid out, once for all of the above)
       if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
@@ -90,6 +107,8 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       host.remove();
     };
     leaving = gone;
+    // (Spotify's big view left from a video: put away while this still covers it, or your page would be hidden behind nothing)
+    if (bigViewUp() && !filmOn(spotify.nowPlaying().track?.isVideo)) void leaveBigView(undefined, spotify);
     danceBack();
     host.classList.add('nib-leaving');
     host.inert = true;
@@ -108,21 +127,26 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     document.body.classList.toggle('nib-full', !yes);
     document.body.classList.toggle('nib-watch', yes);
     host.classList.toggle('nib-aside', yes);
-    wake?.();
-    wake = yes ? null : sleepBehind();
+    // (Spotify's main view sleeps on: Spotify itself has it hidden for as long, and it would be laid out for nothing)
+    if (yes) behind.wake(HIDDEN);
+    else behind.sleep();
+    slept = !yes;
   };
   /** Its ✕ is pointed at: the views behind wake then, under it and unseen, and it goes the quicker once it's pressed; the
-   *  pointer gone again, they sleep on. */
+   *  pointer gone again, they sleep on. `video`: one was asked for, which begins in Spotify's panel: that alone wakes. (All of
+   *  them did, and the window with every cover in it was laid out again and again while Spotify was at it: some 0.75 to 1.1 s
+   *  the window stood still, in the owner's Report.) */
   let early = false;
-  const leavingSoon = (soon: boolean) => {
+  const leavingSoon = (soon: boolean | 'video') => {
+    // (Spotify's big view was put away in Spotify: the page is back)
+    if (soon === true && shown?.host.classList.contains('nib-aside')) behind.wake();
     if (!shown || shown.host.classList.contains('nib-aside')) return void (early = false);
-    if (soon && wake) {
-      wake();
-      wake = null;
+    if (soon && slept) {
+      behind.wake(soon === 'video' ? NOT_PANEL : undefined);
       early = true;
     } else if (!soon && early) {
       early = false;
-      wake ??= sleepBehind();
+      behind.sleep();
     }
   };
   const open = () => {
@@ -140,7 +164,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     const mine = shown;
     const rising = host.firstElementChild?.getAnimations?.() ?? [];
     void Promise.all(rising.map((a) => a.finished)).then(
-      () => void (shown === mine && !wake && !host.classList.contains('nib-aside') && (wake = sleepBehind())),
+      () => void (shown === mine && !host.classList.contains('nib-aside') && (behind.sleep(), (slept = true))),
       () => {},
     );
   };

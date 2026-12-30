@@ -2,6 +2,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { bigViewUp, filmOn, filmReport, leaveBigView, songSwitch, startLeavingBigView, turnFilmOff } from '../src/lib/film';
 import { openFullScreen, startFullScreen } from '../src/lib/fullscreen';
+import { settings } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 function video(into: string, over: Record<string, unknown> = {}): HTMLVideoElement {
@@ -174,7 +175,8 @@ describe('a music video in full screen', () => {
     expect(v.classList.contains('nib-film')).toBe(false);
     expect(film()).toBeNull();
     expect(document.body.classList.contains('nib-full')).toBe(false);
-    expect(document.querySelector('.nib-asleep')).toBeNull();
+    // (Spotify has the page hidden: nothing of it is laid out meanwhile)
+    expect([...document.querySelectorAll('.nib-asleep')]).toEqual([main]);
     // (its keys are Spotify's)
     const was = spotify.nowPlaying().paused;
     await fireEvent.keyDown(window, { key: ' ' });
@@ -183,6 +185,16 @@ describe('a music video in full screen', () => {
     expect(full().classList.contains('aside')).toBe(false);
     expect(document.body.classList.contains('nib-full')).toBe(true);
     expect(pressed).toHaveBeenCalledTimes(1);
+  });
+  it('asked for, only what shows it wakes: not the page with all its covers, which Spotify is about to hide', async () => {
+    const [main, panel] = ['.Root__main-view', '.Root__right-sidebar'].map((s) => document.querySelector(s)!);
+    settings.fullCanvas = 'off';
+    openFullScreen();
+    const button = await screen.findByRole('button', { name: 'Music video' });
+    await waitFor(() => expect(panel!.classList.contains('nib-asleep')).toBe(true));
+    await fireEvent.click(button);
+    await waitFor(() => expect(panel!.classList.contains('nib-asleep')).toBe(false));
+    expect(main!.classList.contains('nib-asleep')).toBe(true);
   });
   it('… and gives way for good when you put that view away yourself, the video still on', async () => {
     const main = document.querySelector<HTMLElement>('.Root__main-view')!;
@@ -193,6 +205,50 @@ describe('a music video in full screen', () => {
     main.style.display = '';
     await waitFor(() => expect(document.querySelector('#nibify-full')).toBeNull(), LIFT);
     expect(document.body.classList.contains('nib-watch')).toBe(false);
+  });
+  describe('its big view after the video', () => {
+    let main: HTMLElement;
+    const view = (html: string) => {
+      main = document.querySelector<HTMLElement>('.Root__main-view')!;
+      main.style.display = 'none';
+      document.body.insertAdjacentHTML('beforeend', `<div class="Root__cinema-view">${html}</div>`);
+      return document.querySelector<HTMLElement>('.Root__cinema-view')!;
+    };
+    const whole = '<button aria-label="Enter Full screen"></button>';
+    it('is never left by Spotify’s whole screen; its way out comes as the mouse moves over it', async () => {
+      const v = view(whole);
+      v.querySelector('button')!.addEventListener('click', pressed);
+      v.addEventListener('mousemove', () => v.querySelector('#out') ?? v.insertAdjacentHTML('beforeend', '<button id="out" aria-label="Minimize Now Playing view"></button>'));
+      v.addEventListener('click', (e) => (e.target as Element).id === 'out' && (main.style.display = ''));
+      expect(await leaveBigView(100, spotify)).toBe(true);
+      expect(pressed).not.toHaveBeenCalled();
+    });
+    it('with no way out at all, a page is opened, which closes it; the one you were on', async () => {
+      view(whole).querySelector('button')!.addEventListener('click', pressed);
+      document.querySelector('.Root__right-sidebar')!.innerHTML = '';
+      spotify.navigate('/album/x');
+      const off = spotify.onNavigate((to) => to === '/' && (main.style.display = ''));
+      expect(await leaveBigView(60, spotify)).toBe(true);
+      expect(spotify.location()).toBe('/album/x');
+      expect(pressed).not.toHaveBeenCalled();
+      off();
+    });
+    it('stays under the turntable while the song’s video can be had again, and goes as full screen closes', async () => {
+      const off = startLeavingBigView(spotify, { everyMs: 10, restMs: 30 });
+      const v = view('<button aria-label="Minimize Now Playing view"></button>');
+      v.querySelector('button')!.addEventListener('click', () => (pressed(), (main.style.display = '')));
+      const film = video('.Root__cinema-view');
+      openFullScreen();
+      await waitFor(() => expect(document.querySelector('.full.aside')).toBeTruthy());
+      document.querySelector('.nib-np-switch button')!.addEventListener('click', () => film.remove());
+      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the record', hidden: true }));
+      await new Promise((r) => setTimeout(r, 150));
+      expect(bigViewUp()).toBe(true);
+      pressed.mockClear();
+      await fireEvent.keyDown(window, { key: 'Escape' });
+      expect(bigViewUp()).toBe(false);
+      off();
+    });
   });
   it('… in any language: the last of the row its video switch is in; and what it tried is said when it stays', async () => {
     big('Liten visning');

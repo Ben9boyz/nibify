@@ -49,7 +49,7 @@
   import HeldSleeve from './HeldSleeve.svelte';
   import RecordPicker from './RecordPicker.svelte';
 
-  let { spotify, tickMs = 250, onclose, onaside, onleaving }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void; /** its ✕ is pointed at, or no longer: it may close in a moment */ onleaving?: (soon: boolean) => void } = $props();
+  let { spotify, tickMs = 250, onclose, onaside, onleaving }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void; /** its ✕ is pointed at, or no longer: it may close in a moment; `video`: one was asked for */ onleaving?: (soon: boolean | 'video') => void } = $props();
 
   // svelte-ignore state_referenced_locally (fixed while it's open)
   const player = createPlayer(spotify, tickMs);
@@ -327,12 +327,12 @@
   let since = 0;
   let expanded = false;
   const EXPAND_MS = 500;
-  /** the button was pressed: looked for often, and Spotify's views woken meanwhile, unseen, or its own would come the later */
+  /** the button was pressed: looked for often, and Spotify's panel woken meanwhile, unseen, or its own would come the later */
   let asked = $state(0);
   const ASKED_MS = 8000;
   $effect(() => {
     if (!asked) return;
-    onleaving?.(true);
+    onleaving?.('video');
     const off = every(lookFilm, 60);
     const late = setTimeout(notComing, ASKED_MS);
     return () => (off(), clearTimeout(late));
@@ -357,6 +357,7 @@
       since = Date.now();
     } else if (where === 'spotify') {
       // (you put its view away yourself, the video going on: you're in Spotify now)
+      onleaving?.(true);
       if (film && waited > PUT_AWAY_MS) onclose();
     } else if (waited > LIFT_MS) (where = 'lifted'), asked && notComing();
     else if (!expanded && waited > EXPAND_MS) {
@@ -687,6 +688,11 @@
     transition:
       opacity 0.4s ease,
       visibility 0s 0.4s;
+  }
+  /* (and once it's faded it sleeps: out of sight, it was laid out with the window all the same, and its times went on) */
+  .full.aside > .stage {
+    content-visibility: hidden;
+    transition: content-visibility 0.4s allow-discrete;
   }
   .full::before {
     content: '';

@@ -9,6 +9,8 @@ import { isCanvas } from './restVideo';
 import { say } from './say';
 
 const PANEL = '.Root__right-sidebar';
+/** Spotify's own big view, over its main view */
+const BIG = '.Root__cinema-view';
 
 /** the music video that's on, if one is: a Canvas is short or silent, and Spotify's previews of songs are silent */
 export function filmOn(isVideo = false): HTMLVideoElement | null {
@@ -30,7 +32,7 @@ const BACK = /(switch|back|return) to (the )?(audio|song|music)\b|turn off (the 
 const spotifys = () => [...document.querySelectorAll<HTMLElement>('button')].filter((b) => !b.closest('#nibify-full, .film, .nib-np-film'));
 /** Spotify's own Switch to video: there for songs that have one, in its panel (playerMode.svelte.ts marks its row) */
 export const filmSwitch = (): HTMLElement | null =>
-  [...document.querySelectorAll<HTMLElement>(`${PANEL} .nib-np-switch button, ${PANEL} button[aria-label*="video" i]`)].find((b) => !b.closest('.nib-np-film') && !BACK.test(called(b))) ?? null;
+  [...document.querySelectorAll<HTMLElement>(`${PANEL} .nib-np-switch button, :is(${PANEL}, ${BIG}) button[aria-label*="video" i]`)].find((b) => !b.closest('.nib-np-film') && !BACK.test(called(b))) ?? null;
 /** … and its way back to the song alone, wherever in the window it has that */
 export const songSwitch = (): HTMLElement | null => spotifys().find((b) => BACK.test(called(b))) ?? null;
 
@@ -82,7 +84,7 @@ let expanding = false;
 export const isExpanding = (): boolean => expanding;
 export function toBigView(): boolean {
   const all = [...document.querySelectorAll<HTMLElement>(`${PANEL} button, .main-nowPlayingView-headerButtonWrapper > button`)];
-  const b = all.find((b) => /expand|utvid/i.test(b.getAttribute('aria-label') ?? '')) ?? all.filter((b) => b.matches('.main-nowPlayingView-headerButtonWrapper > button')).at(-1);
+  const b = all.find((b) => /expand|utvid/i.test(b.getAttribute('aria-label') ?? '') && !WHOLE.test(called(b))) ?? all.filter((b) => b.matches('.main-nowPlayingView-headerButtonWrapper > button')).at(-1);
   if (!b) return false;
   // (nibify's own full screen has that button else: spicetify.ts onFullScreenButton)
   expanding = true;
@@ -104,45 +106,81 @@ const placeOf = (v: HTMLElement): string => {
   const holder = v.closest<HTMLElement>('[class*="Root__"]');
   return ` at ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)} in ${[...(holder?.classList ?? [])].find((c) => c.startsWith('Root__')) ?? 'nothing known'}`;
 };
+/** into Spotify's own whole screen: the way out of nothing (pressed as the last button left, it left the window there, the
+ *  page hidden: the owner's Report) */
+const WHOLE = /full ?-?screen|fullskjerm/i;
+const LEAVES = /exit|leave|avslutt|lukk/i;
 const SMALLER = /minimi[sz]e|collapse|exit|shrink|minimer|forminsk|avslutt/i;
 /** what may put it away, the likeliest first: the button that says so, else the last of the row the video's switch is in */
 function waysOut(): HTMLElement[] {
-  const all = spotifys().filter((b) => !b.closest('.Root__now-playing-bar, .Root__globalNav, #global-nav-bar, .Root__nav-bar') && !(b as HTMLButtonElement).disabled);
+  const all = spotifys().filter((b) => !b.closest('.Root__now-playing-bar, .Root__globalNav, #global-nav-bar, .Root__nav-bar') && !(b as HTMLButtonElement).disabled && (!(WHOLE.test(called(b)) || b.dataset.testid === 'fullscreen-mode-button') || LEAVES.test(called(b))));
   const named = all.filter((b) => SMALLER.test(b.getAttribute('aria-label') ?? ''));
   // (the smallest view first, before leaving a whole screen it isn't in)
-  named.sort((a, b) => Number(/full ?screen|fullskjerm/i.test(called(a))) - Number(/full ?screen|fullskjerm/i.test(called(b))));
+  named.sort((a, b) => Number(WHOLE.test(called(a))) - Number(WHOLE.test(called(b))));
   let row = (songSwitch() ?? filmSwitch() ?? all.find((b) => /switch to video/i.test(called(b))))?.parentElement ?? null;
   while (row && row.querySelectorAll('button').length < 4) row = row.parentElement;
   const last = row ? [...row.querySelectorAll<HTMLElement>('button')].at(-1) : undefined;
   return [...new Set([...named, ...(last ? [last] : [])])];
 }
+/** its buttons are only there while the mouse moves over it */
+function stir(): void {
+  const view = document.querySelector(BIG);
+  if (!view) return;
+  const r = view.getBoundingClientRect();
+  const at = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+  for (const el of [view, view.querySelector('video, img, button')?.parentElement])
+    for (const type of ['mouseover', 'mousemove']) el?.dispatchEvent(new MouseEvent(type, at));
+}
 let out = '';
-export async function leaveBigView(waitMs = 900): Promise<boolean> {
+let going: Promise<boolean> | null = null;
+/** Puts it away: by its own button; with none, by going to the page you're on, which closes it as any page opened does. */
+export const leaveBigView = (waitMs = 900, spotify?: SpotifyAdapter): Promise<boolean> => (going ??= leave(waitMs, spotify).finally(() => (going = null)));
+async function leave(waitMs: number, spotify?: SpotifyAdapter): Promise<boolean> {
   if (!bigViewUp()) return true;
+  const by = (how: string): true => ((out = `; Spotify's big view put away by ${how}`), true);
+  const away = () => !bigViewUp();
+  if (!waysOut().length) {
+    stir();
+    await until(() => away() || waysOut().length > 0, waitMs / 2);
+    if (away()) return by('itself');
+  }
   const ways = waysOut();
   for (const b of ways.slice(0, 3)) {
-    const by = called(b).slice(0, 40);
+    const name = called(b).slice(0, 40);
     b.click();
-    if (await until(() => !bigViewUp(), waitMs)) return (out = `; Spotify's big view put away by "${by}"`), true;
+    if (await until(away, waitMs)) return by(`"${name}"`);
+  }
+  if (spotify) {
+    const here = spotify.location();
+    spotify.replace(here);
+    if (await until(away, waitMs)) return by('its page');
+    spotify.navigate(here === '/' ? '/search' : '/');
+    const did = await until(away, waitMs);
+    spotify.replace(here);
+    if (did) return by('another page');
   }
   out = `; Spotify's big view NOT put away (tried: ${ways.map((b) => called(b).slice(0, 30) || '(no name)').join(', ') || 'nothing'}; its buttons: ${spotifys()
-    .filter((b) => b.closest('.Root__right-sidebar, .main-nowPlayingView-container'))
+    .filter((b) => b.closest(`${PANEL}, ${BIG}, .main-nowPlayingView-container`))
     .map((b) => called(b).slice(0, 30))
     .slice(0, 14)
     .join(', ')})`;
   return false;
 }
-/** Puts it away once a video that was on is over: turned off, or a song without one after it. */
-export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, restMs = 1200 } = {}): Unsubscribe {
+/** Puts it away once a video that was on is over: turned off, or a song without one after it. Under nibify's full screen it
+ *  stays where the song's video can be had again: there and back is Spotify's switch alone then, with no view to open and close
+ *  each time (it's put away as full screen closes, lib/fullscreen.ts). */
+export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, restMs = 1200, tries = 2 } = {}): Unsubscribe {
   let seen = 0;
+  let left = 0;
   return every(
     timed('after a music video', () => {
       const { track } = spotify.nowPlaying();
-      if (filmOn(track?.isVideo)) return void (seen = Date.now());
+      if (filmOn(track?.isVideo)) return void ((seen = Date.now()), (left = tries));
       // (from one video to the next there's none for a moment)
-      if (!seen || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
-      seen = 0;
-      void leaveBigView();
+      if (!seen || going || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
+      if (bigViewUp() && document.body.classList.contains('nib-full') && filmSwitch()) return;
+      if (!bigViewUp() || --left < 0) return void (seen = 0);
+      void leaveBigView(undefined, spotify).then((did) => did && (seen = 0));
     }),
     everyMs,
   );
