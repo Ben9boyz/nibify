@@ -4,7 +4,7 @@
 import { isPainted, type Painted, type Theme } from './themes';
 
 export type Material = 'stars' | 'wood' | 'suede' | 'metal' | 'paper' | 'linen';
-export const MATERIAL: Record<Painted, Material> = { midnight: 'stars', starlight: 'stars', forest: 'wood', sunset: 'suede', jazz: 'suede', noir: 'metal', paper: 'paper', blossom: 'linen' };
+export const MATERIAL: Record<Painted, Material> = { midnight: 'stars', starlight: 'stars', forest: 'wood', sunset: 'suede', jazz: 'suede', noir: 'metal', paper: 'paper', blossom: 'linen', tide: 'suede', rain: 'metal', dune: 'paper' };
 /** how wide its tile is, in pixels: enough that it isn't seen to repeat */
 export const TILE: Record<Material, number> = { stars: 512, wood: 512, suede: 256, metal: 512, paper: 384, linen: 240 };
 /** no fleck is stronger than this (0 to 1), but for the stars: text lies on it */

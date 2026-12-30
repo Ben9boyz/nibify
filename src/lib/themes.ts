@@ -4,7 +4,7 @@
 import type { RoomScheme } from './settings.svelte';
 
 /** those that are a picture of something (lib/scenes.ts), and those with nothing behind them but their colour */
-export type Painted = 'midnight' | 'starlight' | 'forest' | 'sunset' | 'jazz' | 'noir' | 'paper' | 'blossom';
+export type Painted = 'midnight' | 'starlight' | 'forest' | 'sunset' | 'jazz' | 'noir' | 'paper' | 'blossom' | 'tide' | 'rain' | 'dune';
 export type Plain = 'graphite' | 'ink' | 'mist' | 'sage' | 'sand' | 'rose';
 export type Theme = Painted | Plain;
 
@@ -87,6 +87,27 @@ const PAINTED: Record<Painted, ThemeLook> = {
     scheme: 'light',
     dark: { ground: '#3a1830', accent: '#f58ab4', backdrop: lit('#2a1026', '#2c1846', '#1d0d20', '#35142a'), shows: ['#54304a', '#160b1d'] },
     light: { ground: '#f5cbd8', accent: '#c1356e', backdrop: lit('#fff2f5', '#dcc3f0', '#fbe0e8', '#f1c3d3'), shows: ['#fff2f5', '#dcc3f0'] },
+  },
+  tide: {
+    name: 'Tide',
+    said: 'Sea glass, and the song as a wave',
+    scheme: 'dark',
+    dark: { ground: '#0b3340', accent: '#7fe0d6', backdrop: lit('#14606b', '#0c3f5c', '#0b3340', '#04141c'), shows: ['#1f6f78', '#031016'] },
+    light: { ground: '#d5ebea', accent: '#0f6a74', backdrop: lit('#effaf6', '#b9dfe2', '#dcf0ee', '#bfdfe2'), shows: ['#f4fcfa', '#a9d2d6'] },
+  },
+  rain: {
+    name: 'Night Rain',
+    said: 'Neon tubes on wet glass',
+    scheme: 'dark',
+    dark: { ground: '#14121f', accent: '#ff7ac0', backdrop: lit('#3a1a4a', '#143a52', '#14121f', '#08070f'), shows: ['#4b2c58', '#06050c'] },
+    light: { ground: '#dfe2e8', accent: '#a81e68', backdrop: lit('#eef0f4', '#d3dbe6', '#e3e6ec', '#ccd2dc'), shows: ['#f6f7fa', '#c0c8d6'] },
+  },
+  dune: {
+    name: 'Dune',
+    said: 'Sun-baked clay and arches',
+    scheme: 'light',
+    dark: { ground: '#3a2219', accent: '#eda468', backdrop: lit('#5e3423', '#2c1a2c', '#3a2219', '#1a0f10'), shows: ['#6b3f2a', '#140c10'] },
+    light: { ground: '#eed3b4', accent: '#a4431f', backdrop: lit('#fbe9d0', '#e4b48f', '#f2dabb', '#e3bd97'), shows: ['#fdf0dc', '#d9a37c'] },
   },
 };
 const plain = (name: string, said: string, scheme: 'light' | 'dark', dark: [string, string], light: [string, string]): ThemeLook => ({

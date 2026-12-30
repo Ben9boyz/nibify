@@ -1106,6 +1106,12 @@
       var(--sk-fill, linear-gradient(var(--nib-cream), var(--nib-cream))) 0 0 / var(--done) 100% no-repeat,
       var(--sk-groove, color-mix(in srgb, var(--nib-ink) 14%, transparent));
   }
+  /* (a theme may cut the song's line to a shape of its own: Tide's wave) */
+  .bar input::-webkit-slider-runnable-track {
+    height: var(--sk-cut-h, calc(4 * var(--px)));
+    -webkit-mask: var(--sk-cut, none);
+    mask: var(--sk-cut, none);
+  }
   .bar input::-webkit-slider-thumb,
   .vol input::-webkit-slider-thumb {
     appearance: none;

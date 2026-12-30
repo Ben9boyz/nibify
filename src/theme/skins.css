@@ -321,7 +321,6 @@
   --sk-hole: #d9d9d9;
   --sk-tilt: 0;
   --sk-pill-r: 0px;
-  --sk-row-r: 0px;
   --sk-line-r: 0px;
   --sk-name: italic 500 14px/1.3 'Bodoni Moda';
   --sk-btn-r: 0px;
@@ -478,6 +477,160 @@
 :root[data-nib-scene='blossom'][data-ground='dark'] {
   /* fixed colour: plum glass, by night */
   --sk-milk: #5b3352;
+}
+
+/* ── Tide: sea glass: every button a pebble the water has worn, no two alike, and the song a wave that fills ── */
+:root[data-nib-scene='tide'] {
+  --sk-row: color-mix(in srgb, var(--sk-foam) 12%, transparent);
+  --sk-row-r: 22px 16px 20px 18px;
+  --nib-display: 'Philosopher';
+  --sk-title: 32px;
+  /* fixed colour: the light in the glass, and the glass */
+  --sk-foam: #d8fff8;
+  --sk-glass: #2f8f98;
+  --sk-tilt: 0;
+  --sk-line-r: 22px;
+  --sk-btn-r: 47% 53% 56% 44% / 55% 45% 55% 45%;
+  --sk-btn: linear-gradient(165deg, color-mix(in srgb, var(--sk-glass) 62%, transparent), color-mix(in srgb, var(--sk-glass) 26%, transparent));
+  --sk-btn-on: linear-gradient(165deg, var(--sk-foam), var(--nib-brass) 75%);
+  --sk-btn-ink: var(--nib-on-brass);
+  --sk-btn-edge: inset 0 1px 1px color-mix(in srgb, var(--sk-foam) 42%, transparent), inset 0 -6px 10px -6px color-mix(in srgb, var(--sk-foam) 24%, transparent);
+  --sk-slab: linear-gradient(175deg, color-mix(in srgb, var(--sk-glass) 40%, transparent), color-mix(in srgb, var(--sk-glass) 16%, transparent));
+  --sk-slab-line: transparent;
+  --sk-slab-edge: inset 0 1px 1px color-mix(in srgb, var(--sk-foam) 34%, transparent), inset 0 -8px 12px -8px color-mix(in srgb, var(--sk-foam) 20%, transparent);
+  --sk-slab-r: 24px 20px 24px 18px;
+  --sk-pill-r: 24px 18px 22px 20px;
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-glass) 30%, transparent), color-mix(in srgb, var(--nib-shadow) 26%, transparent) 46%, color-mix(in srgb, var(--nib-shadow) 34%, transparent));
+  --sk-panel-r: 30px 24px 28px 22px;
+  --sk-panel-edge: inset 0 1px 1px color-mix(in srgb, var(--sk-foam) 36%, transparent);
+  --sk-play-r: 47% 53% 56% 44% / 55% 45% 55% 45%;
+  --sk-play: linear-gradient(165deg, var(--sk-foam), var(--nib-brass) 70%);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-edge: inset 0 -5px 8px -5px color-mix(in srgb, var(--sk-glass) 80%, transparent);
+  --sk-h: 10px;
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 60%, var(--sk-glass)), var(--sk-foam));
+  --sk-groove: color-mix(in srgb, var(--sk-foam) 24%, transparent);
+  --sk-cover-r: 22px 16px 20px 18px;
+  --sk-frame: 0 14px 24px -14px var(--nib-shadow);
+  /* (the line a song runs along, cut to a wave: the groove and what fills it together, here and in full screen) */
+  --sk-cut-h: 10px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10'%3E%3Cpath d='M-18 5C-11.4 1.1 -6.6 1.1 0 5C6.6 8.9 11.4 8.9 18 5C24.6 1.1 29.4 1.1 36 5C42.6 8.9 47.4 8.9 54 5' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 36px 10px repeat-x;
+}
+:root[data-nib-scene='tide'][data-ground='light'] {
+  /* fixed colour: the same glass in shallow water */
+  --sk-foam: #ffffff;
+  --sk-glass: #8cc8cc;
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 60%, var(--sk-glass)), var(--nib-brass));
+  --sk-groove: color-mix(in srgb, var(--nib-brass) 26%, transparent);
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-foam) 72%, transparent), color-mix(in srgb, var(--sk-foam) 40%, transparent));
+}
+/* (the groove and what fills it, cut to a wave together; the volume keeps its straight one) */
+:root[data-nib-scene='tide'] body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {
+  border-radius: 0 !important;
+  -webkit-mask: var(--sk-cut);
+  mask: var(--sk-cut);
+}
+
+/* ── Night Rain: signs: everything drawn with a glass tube, unlit till it's on, in two colours of gas ── */
+:root[data-nib-scene='rain'] {
+  --sk-row: linear-gradient(90deg, color-mix(in srgb, var(--sk-gas) 22%, transparent), transparent);
+  --sk-row-r: 12px;
+  --nib-display: 'Tilt Neon';
+  --sk-title: 32px;
+  --sk-track: 0.01em;
+  /* fixed colour: the two gases, and a tube's white heart */
+  --sk-gas: #ff5fb4;
+  --sk-gas-two: #4fd6ff;
+  --sk-core: #fff1fa;
+  --sk-tilt: 0;
+  --sk-line-r: 16px;
+  --sk-tube: inset 0 0 0 1.5px color-mix(in srgb, var(--sk-gas-two) 46%, transparent);
+  --sk-btn-r: 14px;
+  --sk-btn: color-mix(in srgb, var(--nib-shadow) 34%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--sk-gas) 26%, transparent);
+  --sk-btn-ink: var(--sk-core);
+  --sk-btn-edge: var(--sk-tube);
+  --sk-slab: color-mix(in srgb, var(--nib-shadow) 34%, transparent);
+  --sk-slab-line: transparent;
+  --sk-slab-edge: var(--sk-tube);
+  --sk-slab-r: 16px;
+  --sk-pill-r: 14px;
+  /* (dark wet glass, the signs' light at its foot) */
+  --sk-panel: linear-gradient(0deg, color-mix(in srgb, var(--sk-gas) 9%, transparent), transparent 42%), color-mix(in srgb, var(--nib-shadow) 40%, transparent);
+  --sk-panel-r: 20px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gas-two) 20%, transparent);
+  --sk-play-r: 34%;
+  --sk-play: color-mix(in srgb, var(--sk-gas) 24%, var(--nib-room));
+  --sk-play-ink: var(--sk-core);
+  --sk-play-edge: inset 0 0 0 2px var(--sk-gas), 0 0 14px -3px var(--sk-gas);
+  --sk-h: 5px;
+  --sk-fill: linear-gradient(180deg, var(--sk-gas) 20%, var(--sk-core) 42% 58%, var(--sk-gas) 80%);
+  --sk-groove: color-mix(in srgb, var(--nib-ink) 15%, transparent);
+  --sk-cover-r: 10px;
+  --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent), 0 14px 22px -14px var(--nib-shadow);
+}
+:root[data-nib-scene='rain'][data-ground='light'] {
+  /* fixed colour: the signs in the morning: coloured glass, not lit */
+  --sk-gas: #c22a7c;
+  --sk-gas-two: #2f7f9e;
+  --sk-core: #7a1049;
+  --sk-btn: color-mix(in srgb, var(--nib-raised) 70%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-raised) 70%, transparent);
+  --sk-panel: color-mix(in srgb, var(--nib-raised) 62%, transparent);
+  --sk-play-edge: inset 0 0 0 2px var(--sk-gas);
+  --sk-fill: linear-gradient(var(--sk-gas), var(--sk-gas));
+}
+/* the sign over the page, and a cover under the hand: lit */
+:root[data-nib-scene='rain'][data-ground='dark'] body.nibify .acc-page .acc-title {
+  color: var(--sk-core);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--sk-gas) 80%, transparent);
+}
+:root[data-nib-scene='rain'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):not(.nib-playing, [data-nib-asked]):hover :is(.acc-cover, .acc-tile-img) {
+  box-shadow: 0 0 0 2px var(--sk-gas-two), 0 0 16px -4px var(--sk-gas-two);
+}
+
+/* ── Dune: a clay house: doors with round tops, buttons pressed into the wall, a floor laid in bands ── */
+:root[data-nib-scene='dune'] {
+  --sk-row: color-mix(in srgb, var(--sk-clay-dark) 16%, transparent);
+  --sk-row-r: 18px 18px 6px 6px;
+  --nib-display: 'Reem Kufi';
+  /* fixed colour: clay in the sun, and in its own shade */
+  --sk-clay: #fbead2;
+  --sk-clay-dark: #b8653c;
+  --sk-tilt: 0;
+  --sk-line-r: 44px 44px 12px 12px;
+  --sk-btn-r: 50% 50% 30% 30%;
+  --sk-btn: color-mix(in srgb, var(--sk-clay) 78%, transparent);
+  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 82%, var(--sk-clay)), var(--nib-brass));
+  --sk-btn-ink: var(--nib-on-brass);
+  --sk-btn-edge: inset 0 2px 3px -1px color-mix(in srgb, var(--sk-clay-dark) 62%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-clay) 70%, transparent);
+  --sk-slab-line: transparent;
+  --sk-slab-edge: inset 0 2px 4px -1px color-mix(in srgb, var(--sk-clay-dark) 56%, transparent);
+  --sk-slab-r: 21px 21px 8px 8px;
+  --sk-pill-r: 21px 21px 8px 8px;
+  /* (three courses at its foot, as a painted wall has) */
+  --sk-panel: linear-gradient(0deg, color-mix(in srgb, var(--sk-clay-dark) 62%, transparent) 0 3px, transparent 3px 6px, color-mix(in srgb, var(--sk-clay-dark) 38%, transparent) 6px 8px, transparent 8px 11px, color-mix(in srgb, var(--sk-clay-dark) 22%, transparent) 11px 12px, transparent 12px), color-mix(in srgb, var(--sk-clay) 58%, transparent);
+  --sk-panel-r: 38px 38px 10px 10px;
+  --sk-panel-edge: 0 16px 30px -22px color-mix(in srgb, var(--sk-clay-dark) 90%, transparent);
+  --sk-play-r: 50% 50% 30% 30%;
+  --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 80%, var(--sk-clay)), var(--nib-brass) 70%);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-edge: 0 6px 12px -7px var(--sk-clay-dark);
+  --sk-h: 6px;
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, var(--sk-clay-dark)), var(--nib-brass));
+  --sk-groove: color-mix(in srgb, var(--sk-clay-dark) 26%, transparent);
+  --sk-cover-r: 40px 40px 5px 5px;
+  --sk-frame: 0 12px 18px -12px color-mix(in srgb, var(--sk-clay-dark) 80%, var(--nib-shadow));
+}
+:root[data-nib-scene='dune'][data-ground='dark'] {
+  /* fixed colour: the same wall after sunset */
+  --sk-clay: #6a3d2a;
+  --sk-clay-dark: #1c0f0d;
+  --sk-row: color-mix(in srgb, var(--sk-clay) 60%, transparent);
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, var(--sk-clay)), var(--nib-brass));
+  --sk-groove: color-mix(in srgb, var(--sk-clay-dark) 60%, transparent);
+  --sk-panel: linear-gradient(0deg, color-mix(in srgb, var(--nib-brass) 42%, transparent) 0 2px, transparent 2px 5px, color-mix(in srgb, var(--nib-brass) 24%, transparent) 5px 6px, transparent 6px), color-mix(in srgb, var(--sk-clay) 46%, transparent);
 }
 
 /* ── Starlight: hardly there: thin lines, wide lettering, a point of light where the song is ── */

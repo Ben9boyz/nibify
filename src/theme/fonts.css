@@ -92,3 +92,33 @@
   font-weight: 400 700;
   src: url('../../node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2') format('woff2-variations');
 }
+@font-face {
+  font-family: 'Philosopher';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource/philosopher/files/philosopher-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Tilt Neon';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../node_modules/@fontsource-variable/tilt-neon/files/tilt-neon-latin-yrot-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Reem Kufi';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  src: url('../../node_modules/@fontsource-variable/reem-kufi/files/reem-kufi-latin-wght-normal.woff2') format('woff2-variations');
+}
+/* (its own space is so narrow that words run together: another's) */
+@font-face {
+  font-family: 'Reem Kufi';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  unicode-range: U+20;
+  src: url('../../node_modules/@fontsource/marcellus/files/marcellus-latin-400-normal.woff2') format('woff2');
+}

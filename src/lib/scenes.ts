@@ -119,6 +119,53 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   }
   return c;
 }`,
+  // light coming down through water, broad and slow
+  tide: `
+vec3 scene(vec2 p, float wide, float t, float px) {
+  vec3 c = mix(dn(vec3(0.014, 0.075, 0.105), vec3(0.72, 0.855, 0.87)), dn(vec3(0.035, 0.22, 0.255), vec3(0.91, 0.965, 0.955)), smoothstep(-0.1, 1.05, p.y + 0.22 * (cloud(p * 0.8 + vec2(t * 0.012, 0.0)) - 0.5)));
+  // (two swells through each other: bright where their crests meet)
+  vec2 q = p * vec2(1.1, 2.3) + 0.55 * vec2(noise(p * 1.5 + t * 0.03), noise(p * 1.5 + 9.0 - t * 0.026));
+  float a = 1.0 - abs(2.0 * noise(q * 1.7 + vec2(t * 0.045, 0.0)) - 1.0);
+  float b = 1.0 - abs(2.0 * noise(q * 2.3 - vec2(t * 0.036, 4.0)) - 1.0);
+  float crest = pow(a * b, 3.0) * smoothstep(0.0, 0.9, p.y);
+  c += aura(dn(vec3(0.05, 0.22, 0.22), vec3(0.085, 0.045, 0.045)), one, 0.6 - 0.3 * day) * crest;
+  float deep = smoothstep(0.35, 0.8, cloud(p * vec2(0.8, 1.3) + vec2(-t * 0.014, 3.0)));
+  c = mix(c, aura(dn(vec3(0.035, 0.14, 0.24), vec3(0.72, 0.86, 0.9)), two, 0.65 - 0.3 * day), 0.5 * deep);
+  return c;
+}`,
+  // a street's lights in the wet, drawn out long and out of focus
+  rain: `
+vec3 scene(vec2 p, float wide, float t, float px) {
+  vec3 c = mix(dn(vec3(0.05, 0.045, 0.085), vec3(0.79, 0.815, 0.86)), dn(vec3(0.028, 0.026, 0.05), vec3(0.93, 0.94, 0.96)), smoothstep(0.0, 1.0, p.y));
+  for (int i = 0; i < 6; i++) {
+    float k = float(i);
+    // (the wet has each waver sideways a little, more the further down)
+    float wet = 0.07 * (noise(vec2(p.y * 5.0 + t * 0.12, k * 3.0)) - 0.5) + 0.02 * (noise(vec2(p.y * 15.0 + t * 0.2, k * 5.0)) - 0.5);
+    float x = p.x - wide * (0.06 + 0.18 * k + 0.03 * sin(t * 0.021 + k * 1.9)) + wet;
+    float broad = 0.13 + 0.11 * hash(vec2(k, 2.0));
+    float top = 0.62 + 0.3 * hash(vec2(k, 5.0));
+    float lit = exp(-x * x / (broad * broad)) * smoothstep(top + 0.2, top - 0.6, p.y) * (0.55 + 0.45 * noise(vec2(p.y * 5.0 + t * 0.09, k * 8.0)));
+    vec3 hue = mod(k, 2.0) < 0.5 ? aura(dn(vec3(0.33, 0.09, 0.27), vec3(0.95, 0.78, 0.88)), one, 0.75 - 0.35 * day) : aura(dn(vec3(0.05, 0.22, 0.32), vec3(0.74, 0.86, 0.94)), two, 0.75 - 0.35 * day);
+    c = mix(c + hue * lit * 0.72, mix(c, hue, 0.55 * lit), day);
+  }
+  return c;
+}`,
+  // one slope behind another, each in the shade of the next, the wind moving their edges
+  dune: `
+vec3 scene(vec2 p, float wide, float t, float px) {
+  vec3 c = mix(aura(dn(vec3(0.33, 0.165, 0.12), vec3(0.985, 0.88, 0.755)), one, 0.35 - 0.1 * day), dn(vec3(0.13, 0.085, 0.13), vec3(0.985, 0.94, 0.87)), smoothstep(0.5, 1.05, p.y));
+  for (int i = 0; i < 4; i++) {
+    float k = float(i);
+    float x = p.x * (0.75 + 0.16 * k) + k * 3.7 + t * (0.004 + 0.002 * k);
+    float edge = 0.84 - 0.2 * k + 0.2 * (ridge(x * 0.8, k * 4.0) - 0.5) + 0.1 * sin(x * 1.3 + k);
+    float under = edge - p.y;
+    vec3 lit = aura(dn(vec3(0.34, 0.185, 0.115), vec3(0.965, 0.815, 0.655)), one, 0.4 - 0.24 * day);
+    vec3 shade = aura(dn(vec3(0.115, 0.062, 0.062), vec3(0.895, 0.7, 0.535)), two, 0.35 - 0.22 * day);
+    vec3 slope = mix(lit, shade, smoothstep(0.0, 0.42, under + 0.1 * (cloud(p * vec2(1.2, 2.6) + k * 5.0) - 0.5)));
+    c = mix(c, slope, smoothstep(-0.004, 0.014 + 0.012 * k, under) * (0.72 - 0.04 * k));
+  }
+  return c;
+}`,
   // the stars and nothing else: the Milky Way across them, a chart's thin lines; by day the chart itself, ink on pale paper
   starlight: `
 vec2 star(vec2 i) { return i + 0.5 + 0.72 * (vec2(hash(i + 3.1), hash(i + 7.7)) - 0.5); }
