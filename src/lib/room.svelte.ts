@@ -271,9 +271,11 @@ const TOKENS: [Exclude<keyof Ground, 'scheme'>, string][] = [
   ['amb', '--nib-amb-k'],
   ['glow', '--nib-glow-k'],
 ];
+/** how much the cover is to be blurred: where it isn't what's behind, there's no waiting for a clear one */
+const blurHere = () => (roomSettings.coverGlow && !ownBehind(roomSettings) ? blurNow() : 'deep');
 /** A cover's colours, and it blurred as much as Settings says */
 export const coverNow = (url: string): Promise<Look | null> => {
-  const blur = untrack(blurNow);
+  const blur = untrack(blurHere);
   return blur === 'deep' ? coverColours(url) : coverBehind(url, blur);
 };
 
@@ -290,7 +292,13 @@ const SCENE_MS = 250;
 export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverNow, late?: (room: Own) => void): Promise<Own | null> {
   // (a plain theme goes by no cover: nothing to wait for)
   if (themeOf(roomSettings.look) && !stageIn(roomSettings)) return roomOf(null);
-  const whole = read(image).catch(() => null).then(roomOf);
+  const whole = read(image).catch(() => null).then((look) => {
+    if (late) void look?.rest?.then(async (all) => {
+      const room = all && (await roomOf(all));
+      if (room) late(room);
+    });
+    return roomOf(look);
+  });
   if (!isPainted(roomSettings.look)) return whole;
   const soon = await Promise.race([whole, new Promise<undefined>((done) => setTimeout(done, SCENE_MS))]);
   if (soon !== undefined) return soon;
@@ -671,7 +679,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     // the cover's colours; the room keeps the last record's until the new one's are read, then fades across
     $effect(() => {
       const url = cover;
-      void blurNow();
+      void blurHere();
       if (!url) {
         // (no song, or one with no cover: once it's clear this isn't just the gap between songs)
         const later = setTimeout(() => {
@@ -680,13 +688,15 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         return () => clearTimeout(later);
       }
       let waits: (() => void) | undefined;
+      let gone = false;
       const off = lookFor(
         url,
         (l) => {
           // (the DJ talking between two songs, whose picture can't be read: the room stays, it went dark and back each time)
           if (!l && isTalk(spotify.nowPlaying().track)) return;
           // (another song of the same record: nothing to fade)
-          const now = () => (look = l);
+          let best = l;
+          const now = () => (look = best);
           if (l) playingIs(url);
           // (nor where the room goes by no album)
           const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album' || stageIn(roomSettings));
@@ -698,10 +708,12 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
             else across(now, text);
           } else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
+          // (the clearer cover, where that was slow: over the blurred one, in the same colours)
+          void l?.rest?.then((all) => all && !gone && ((best = all), across(now, false)));
         },
         read,
       );
-      return () => (off(), waits?.());
+      return () => ((gone = true), off(), waits?.());
     });
     const tone = $derived(chosenTone(look?.tone ?? null, choice));
     const aura = $derived(lightOf(look, roomSettings));

@@ -26,6 +26,8 @@ export interface Look {
   shows?: [string, string] | null;
   /** those two are for a dark room; what a light one has instead */
   bright?: Graded | null;
+  /** it's only the deeply blurred cover yet: the clearer one asked for was slow. What it is once that's there (null: it won't be) */
+  rest?: Promise<Look | null>;
 }
 /** What a room of this brightness has of the cover behind it. */
 export const behind = (look: Look | null, scheme: 'dark' | 'light'): { blur: string | null; shows: [string, string] | null } =>
@@ -86,8 +88,9 @@ export function coverColours(given: string): Promise<Look | null> {
 
 const from = (both: Record<'dark' | 'light', Graded>): Pick<Look, 'blur' | 'shows' | 'bright'> => ({ blur: both.dark.picture, shows: both.dark.shows, bright: both.light });
 
-/** how long a clearer picture is waited for before the room goes by the blurred one after all */
-const CLEARER_MS = 2500;
+/** how long a clearer picture is waited for once the colours are known: past that they come with the blurred one, and it after
+ *  them (it held everything up for as long as 2.5 s, as the owner's Report had it) */
+const CLEARER_MS = 200;
 const clearer = new Map<string, Promise<Pick<Look, 'blur' | 'shows' | 'bright'> | null>>();
 /** A cover's colours, and it blurred only so much: the larger picture is fetched for that. */
 export async function coverBehind(url: string, blur: Blur): Promise<Look | null> {
@@ -100,6 +103,7 @@ export async function coverBehind(url: string, blur: Blur): Promise<Look | null>
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.decoding = 'async';
+      img.fetchPriority = 'high';
       img.onload = async () => {
         await img.decode?.().catch(() => {});
         const both = await graded(img, blur);
@@ -117,7 +121,8 @@ export async function coverBehind(url: string, blur: Blur): Promise<Look | null>
   // (the two at once: the larger was asked for only when the colours had been read, and the room waited for both)
   const look = await reading;
   if (!look?.blur) return look;
-  const got = await Promise.race([made, new Promise<null>((done) => setTimeout(done, CLEARER_MS, null))]);
+  const got = await Promise.race([made, new Promise<undefined>((done) => setTimeout(done, CLEARER_MS))]);
+  if (got === undefined) return { ...look, rest: made.then((late) => late && { ...look, ...late }) };
   return got ? { ...look, ...got } : look;
 }
 
