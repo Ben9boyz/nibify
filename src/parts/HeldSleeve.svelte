@@ -406,6 +406,7 @@
     border-radius: var(--sk-play-r, 50%);
     background: var(--sk-play, var(--nib-brass));
     color: var(--sk-play-ink, var(--nib-on-brass));
+    box-shadow: var(--sk-play-edge, none);
     transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .begin:hover {

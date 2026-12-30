@@ -135,6 +135,7 @@
   border-radius: var(--sk-play-r, 50%);
   background: var(--sk-play) !important;
   color: var(--sk-play-ink) !important;
+  box-shadow: var(--sk-play-edge) !important;
 }
 /* an open record: the same panel, buttons and corners */
 :root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop {

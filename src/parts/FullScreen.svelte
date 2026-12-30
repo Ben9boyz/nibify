@@ -98,7 +98,8 @@
   // (the record picker takes the right side: with neither words nor queue there, turntable and controls make way for it,
   // till the record chosen there is laid down)
   $effect(() => {
-    const on = picking || ((holding || carried) && untrack(() => makeWay));
+    // (a narrow window has it on a panel over them, RecordPicker.svelte: moving would win nothing)
+    const on = (picking && untrack(() => makeWay || !full?.clientWidth || full.clientWidth > 1180)) || ((holding || carried) && untrack(() => makeWay));
     untrack(() => {
       if (makeWay === on) return;
       if (side && !empty) makeWay = on;

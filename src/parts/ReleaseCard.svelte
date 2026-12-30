@@ -125,6 +125,7 @@
     border-radius: var(--sk-play-r, 50%);
     background: var(--sk-play, var(--nib-brass));
     color: var(--sk-play-ink, var(--nib-on-brass));
+    box-shadow: var(--sk-play-edge, none);
     opacity: 0;
     transform: translateY(6px);
     transition:
