@@ -871,7 +871,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" use:begin class:long={album.songs.length > LONG} class:discs={inView.length > 1}>
+        <div class="songs" use:begin class:long={album.songs.length > LONG} class:discs={inView.length > 1} style:--songs={Math.max(1, album.songs.length)}>
           {#each inView as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
@@ -2078,7 +2078,11 @@
   @media (min-height: 1100px) {
     @container nib-sleeve (min-width: 1200px) {
       .drop.sleeve {
+        grid-template-columns: 38% minmax(0, 1fr);
         padding: 60px 56px 40px 64px;
+      }
+      .drop.sleeve:not(.single) .slv {
+        width: min(100%, 50vh);
       }
       .drop.sleeve h3 {
         font-size: calc(60px * var(--fit, 1));
@@ -2096,8 +2100,12 @@
         padding: 0 24px;
         font-size: 16px;
       }
+      .drop.sleeve .find {
+        height: 46px;
+      }
       .drop.sleeve .songs:not(.table, .long) .song {
-        min-height: 64px;
+        /* (an album of a dozen has the height to itself: down to about where the buttons end beside it) */
+        min-height: clamp(64px, calc((100vh - 290px) / var(--songs, 99)), 78px);
         grid-template-columns: 34px minmax(0, 1fr);
         font-size: 19px;
       }
