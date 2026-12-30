@@ -1892,6 +1892,10 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib
   background: var(--nib-brass);
   box-shadow: 0 0 0 1px var(--nib-brass), -4px 0 0 1px var(--nib-brass), 4px 0 0 1px var(--nib-brass);
 }
+/* (the label stands a little lower than the name did: the line under it makes room) */
+:root:not(.nib-names-over) body.nibify :is(.acc-page, .nib-library-view-host) .acc-card.nib-playing .acc-name + .acc-sub {
+  translate: 0 5px;
+}
 /* An album or playlist you're partway through (src/lib/round.ts): a line round its cover, lit from the top's middle as
    far as you've got, with a gap between each song and the next, as full screen's bar of the record has. The playing one's is
    thicker and in the accent's full strength, in place of its plain ring */
