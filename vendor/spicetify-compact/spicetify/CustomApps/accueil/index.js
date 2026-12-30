@@ -1306,13 +1306,32 @@ function ItemMenu({ type, uri, extra }) {
   return own ? h(own, { uri }) : null;
 }
 
-// nibify: Spotify's own row for `uri` in Your Library, right-clicked where `e` was: Spotify's own menu, as Spotify opens it
+// nibify: Spotify's own row for `uri` in Your Library, right-clicked where `e` was: Spotify's own menu, as Spotify opens
+// it. No menu soon after, and the cover is right-clicked again for the next kind; that way isn't tried again.
+// (`window.CSS`: `CSS` alone is this file's own styles)
+const NATIVE_MS = 450;
+let nativeOff = false;
+const menusOpen = () => [...document.querySelectorAll('[role="menu"]')];
 function nativeRightClick(uri, e) {
-  const row = [...document.querySelectorAll(`[aria-labelledby*="listrow-title-${CSS.escape(uri)}"]`)].find((r) => !r.closest(".Root__main-view"));
+  if (nativeOff) return false;
+  const row = [...document.querySelectorAll(`[aria-labelledby*="listrow-title-${window.CSS.escape(uri)}"]`)].find((r) => !r.closest(".Root__main-view"));
   if (!row) return false;
   e.preventDefault();
   e.stopPropagation();
-  row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 2 }));
+  const { target, clientX, clientY } = e, before = menusOpen();
+  const at = () => new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY, button: 2 });
+  window.nibMenuUsed = "Spotify's library row";
+  row.dispatchEvent(at());
+  // (closed again meanwhile, by a press or a key: that was a menu that worked)
+  let done = false;
+  const stop = () => { done = true; };
+  for (const t of ["pointerdown", "keydown"]) window.addEventListener(t, stop, { capture: true, once: true });
+  setTimeout(() => {
+    for (const t of ["pointerdown", "keydown"]) window.removeEventListener(t, stop, true);
+    if (done || menusOpen().some((m) => !before.includes(m)) || !target.isConnected) return;
+    nativeOff = true;
+    target.dispatchEvent(at());
+  }, NATIVE_MS);
   return true;
 }
 
