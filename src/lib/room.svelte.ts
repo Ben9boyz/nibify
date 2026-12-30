@@ -166,7 +166,7 @@ const backdropOf = (stage: Painted, scheme: 'light' | 'dark'): string => {
 /** a room's veil over colours of your own: they're there to be seen */
 const BLEND_VEIL = { room: 0.12, page: 0.45 };
 const toneOfSide = (t: Now): CoverTone => ({ calm: true, main: t.ground, accent: t.accent, light: t.scheme === 'light' ? Math.max(lightness(t.ground), LIGHT_COVER) : Math.min(lightness(t.ground), LIGHT_COVER - 0.01) });
-/** the theme's scene in the playing album's light, where the card can (the window's; a record's page has the plain one) */
+/** the theme's scene in the playing album's light, where the card can (the window's) */
 let lit = $state.raw<{ of: Version; url: string } | null>(null);
 /** as large as the screen */
 function sceneSize(theme: Painted): [wide: number, high: number] {
@@ -275,13 +275,26 @@ export const coverNow = (url: string): Promise<Look | null> => {
 /** the same room held dark: a theme has its own dark version */
 const darkOf = (cover: CoverTone | null, tone: CoverTone) => roomFor(chosenTone(cover, { ...roomSettings, scheme: 'dark' }) ?? tone, 'dark', roomSettings);
 
+/** a cover, and the scene in its light, that take longer than this aren't waited for: the theme's own is there, and they come
+ *  over it */
+const SCENE_MS = 250;
 /** A record's own room, for one page of it rather than the window (the album or playlist turned over into its
  *  page, #6): every room token, the dark room Spotify's own parts want, and the sleeve's ground and ink, from its
  *  cover, held light or dark as Settings says. Set on an element, they colour only what's in it. Null: no cover
- *  colours to be read. */
-export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverNow): Promise<{ scheme: 'light' | 'dark'; vars: Record<string, string> } | null> {
-  // (a theme goes by no cover: nothing to wait for)
-  const look = themeOf(roomSettings.look) ? null : await read(image).catch(() => null);
+ *  colours to be read. `late`: told the rest, where a theme's didn't wait for it. */
+export async function ownRoom(image: string, read: (url: string) => Promise<Look | null> = coverNow, late?: (room: Own) => void): Promise<Own | null> {
+  // (a plain theme goes by no cover: nothing to wait for)
+  if (themeOf(roomSettings.look) && !stageIn(roomSettings)) return roomOf(null);
+  const whole = read(image).catch(() => null).then(roomOf);
+  if (!isPainted(roomSettings.look)) return whole;
+  const soon = await Promise.race([whole, new Promise<undefined>((done) => setTimeout(done, SCENE_MS))]);
+  if (soon !== undefined) return soon;
+  void whole.then((room) => room && late?.(room));
+  return roomOf(null);
+}
+/** … from what was read of its cover */
+async function roomOf(look: Look | null): Promise<Own | null> {
+  const stage = stageIn(roomSettings);
   const tone = chosenTone(look?.tone ?? null, roomSettings);
   const g = tone && roomFor(tone, roomSettings.scheme, roomSettings);
   const dark = tone && darkOf(look?.tone ?? null, tone);
@@ -304,10 +317,13 @@ export async function ownRoom(image: string, read: (url: string) => Promise<Look
       vars['--nib-page-veil'] = percent(dimmed(over.veil, roomSettings));
     }
   }
-  const stage = stageIn(roomSettings);
   if (stage) {
     const over = overCover(g, THEMES[stage][g.scheme].shows!, SCENE_VEIL.page);
-    vars['--nib-page-cover'] = backdropOf(stage, g.scheme);
+    // (in the light of its own cover, as the window's is in the playing one's: small, it lies under a veil; the stars alone are sharp)
+    const aura = scenes[`${stage} ${g.scheme}`] ? lightOf(look, roomSettings) : null;
+    const size: [number, number] = stage === 'starlight' ? sceneSize(stage) : [1280, 720];
+    const own = aura && (await sceneOf(stage, g.scheme, ...size, aura));
+    vars['--nib-page-cover'] = own ? `url("${own}")` : backdropOf(stage, g.scheme);
     vars['--nib-muted'] = over.muted;
     vars['--nib-page-veil'] = percent(dimmed(over.veil, roomSettings));
   }
@@ -328,7 +344,10 @@ export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
   return Object.fromEntries(TOKENS.map(([name, k]) => [k, g[name]]));
 }
 
-type Own = NonNullable<Awaited<ReturnType<typeof ownRoom>>>;
+interface Own {
+  scheme: 'light' | 'dark';
+  vars: Record<string, string>;
+}
 /** records' own rooms, read ahead (as a record is taken out) so its page has them the moment it shows */
 type Read = 'reading' | 'unreadable' | 'no blur' | 'blur';
 const pageRooms = new Map<string, { room: Own | null; image: string; read: Read; at: number; ready: Promise<Own | null> }>();
@@ -357,7 +376,13 @@ export function warmPage(uri: string, image: string): Promise<Own | null> {
       entry.read = !look ? 'unreadable' : look.blur ? 'blur' : 'no blur';
       return look;
     });
-  entry.ready = ownRoom(image, tracked).then((room) => (entry.room = room));
+  entry.ready = ownRoom(image, tracked, (room) => {
+    // (come after it was opened: faded over to)
+    entry.room = room;
+    entry.ready = Promise.resolve(room);
+    if (pageRooms.get(key) !== entry) return;
+    for (const [el, of] of dressed) if (el.isConnected && pageKey(dressOf(of.uri, of.coverUrl)?.uri ?? '') === key) fadeTo(el, room);
+  }).then((room) => (entry.room ??= room));
   pageRooms.set(key, entry);
   // (a few dozen is plenty; the oldest goes first)
   if (pageRooms.size > 40) pageRooms.delete(pageRooms.keys().next().value!);

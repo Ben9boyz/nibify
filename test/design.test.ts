@@ -53,7 +53,7 @@ describe('a ready-made theme, made again from its parts', () => {
   it('nibify’s own, and Liquid Glass, ask for nothing', () => {
     for (const look of ['album', 'glass']) {
       const css = ready(look);
-      expect(rulesOf(css).every((r) => r.selector.startsWith(':root[data-nib-made]:not(') || r.selector.startsWith(":root[data-nib-made][data-ground='light']"))).toBe(true);
+      expect(rulesOf(css).every((r) => r.selector.startsWith(':root[data-nib-made]:not(') || r.selector.startsWith(":root[data-nib-made][data-ground='light']") || r.selector.startsWith(':where(:root[data-nib-made] [data-nib-page='))).toBe(true);
       for (const side of SIDES) expect([...tokens(css, side)].filter(([k, v]) => v !== 'initial' && k !== '--sk-lit' && !k.startsWith('--sk-knob') && !k.startsWith('--sk-shine') && k !== '--sk-vol-fill')).toEqual([]);
     }
     expect(madeAs('glass').design.parts.panels).toBe('glass');

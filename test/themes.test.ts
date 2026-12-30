@@ -107,6 +107,27 @@ it('a record that is open changes with the look', async () => {
   stop();
 });
 
+describe('a page in a painted theme', () => {
+  it('has the light of its own cover: Aurora its accent too; a slow cover comes after, over the theme’s own', async () => {
+    const { ownRoom, roomSettings } = await import('../src/lib/room.svelte');
+    const { setLook } = await import('../src/lib/settings.svelte');
+    const was = roomSettings.look;
+    const look = { tone: { main: '#402060', accent: '#c060e0', light: 0.3 }, palette: null };
+    setLook('midnight');
+    const plain = (await ownRoom('pic:a', async () => null))!;
+    const own = (await ownRoom('pic:a', async () => look))!;
+    expect(own.vars['--nib-brass']).not.toBe(plain.vars['--nib-brass']);
+    let come = (_: typeof look) => {};
+    const late = vi.fn();
+    const first = (await ownRoom('pic:b', () => new Promise((done) => (come = done)), late))!;
+    expect(first.vars).toEqual(plain.vars);
+    expect(late).not.toHaveBeenCalled();
+    come(look);
+    await vi.waitFor(() => expect(late.mock.lastCall?.[0].vars).toEqual(own.vars));
+    setLook(was);
+  });
+});
+
 describe('the setup', () => {
   it('comes by itself the first time only', () => {
     vi.useFakeTimers();

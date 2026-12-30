@@ -385,6 +385,16 @@ body.nib-library-wide .nib-pane[data-of='page'] {
 :root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round:hover, .nib-top-me:hover, .nib-top-round.nib-top-on) {
   background: color-mix(in srgb, var(--nib-ink) 22%, color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent)) !important;
 }
+/* Aurora's buttons on an open record are in that record's colours (said on the window, they had the playing one's) */
+:root:root[data-nib-scene='midnight'] [data-nib-page] {
+  --sk-btn: color-mix(in srgb, var(--nib-brass) 13%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 42%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-brass) 11%, transparent);
+  --sk-slab-line: color-mix(in srgb, var(--nib-brass) 16%, transparent);
+  --sk-play: linear-gradient(160deg, var(--nib-ink), color-mix(in srgb, var(--nib-brass) 75%, var(--nib-ink)));
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-edge: 0 0 24px -6px var(--nib-brass);
+}
 /* Aurora's northern light along the bottom bar, right under where you look: fainter than on its panels, and no line along its top (the owner's ask) */
 :root:root[data-nib-scene='midnight'] body.nibify.nib-bar :is(.main-nowPlayingBar-container, aside[data-testid='now-playing-bar']) {
   --sk-panel-edge: none;

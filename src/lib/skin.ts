@@ -240,6 +240,11 @@ export function skinOf(d: Design): string {
     if (d.behind === 'spotify') for (const { selector, decls } of RULES) if (selector === homeOf('spotify') || (side === 'light' && selector === homeOf('spotify') + LIGHT)) for (const [k, v] of decls) if (k === '--sk-window' || k === '--nib-paint') says.set(k, v);
     // (each side by itself, or what only the dark says would be there by day too; and over glass, whose handle is said for it)
     css += written(MINE + (side === 'light' ? LIGHT : `:not(${LIGHT})`), [...says].filter(([k, v]) => v !== 'initial' || PART_OF.get(k) === 'knob'));
+    // (said on the window, a colour is the window's: an open record, in its own colours, says those with any over again. What
+    // plays one is in the accent where the player's own button is Spotify's: skins.css)
+    const greens: Record<string, string> = { '--sk-play': 'var(--nib-brass)', '--sk-play-ink': 'var(--nib-on-brass)' };
+    const again = [...says].filter(([k, v]) => v.includes('var(--') && PART_OF.has(k) && PART_OF.get(k) !== 'panels');
+    css += written(`:where(${MINE} [data-nib-page='${side}'])`, again.map(([k, v]) => [k, from('play') === 'spotify' ? (greens[k] ?? v) : v]));
   }
   const lay = (p: Part): RegExp | null => {
     if (from(p) !== 'nibify' && from(p) !== 'glass') return /./;

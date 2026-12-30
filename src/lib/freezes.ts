@@ -11,6 +11,8 @@ interface Script {
   sourceFunctionName?: string;
   sourceCharPosition?: number;
   invokerType?: string;
+  /** `Animation.onfinish`, `DIV#id.onclick`: of the last only the event is told */
+  invoker?: string;
   forcedStyleAndLayoutDuration?: number;
 }
 export interface LongFrame {
@@ -42,7 +44,7 @@ export function describe({ duration, startTime, styleAndLayoutStart, scripts = [
   const long = scripts.filter((s) => s.duration >= SCRIPT_MS).sort((a, b) => b.duration - a.duration);
   const names = long.slice(0, 3).map((s) => {
     const forced = Math.round(s.forcedStyleAndLayoutDuration ?? 0);
-    return `${file(s.sourceURL)}${s.sourceFunctionName ? ` ${s.sourceFunctionName.slice(0, 40)}` : ''}${(s.sourceCharPosition ?? -1) >= 0 ? `@${s.sourceCharPosition}` : ''} (${s.invokerType ?? '?'}) ${Math.round(s.duration)} ms${forced >= SCRIPT_MS ? `, ${forced} of it layout` : ''}`;
+    return `${file(s.sourceURL)}${s.sourceFunctionName ? ` ${s.sourceFunctionName.slice(0, 40)}` : ''}${(s.sourceCharPosition ?? -1) >= 0 ? `@${s.sourceCharPosition}` : ''} (${s.invokerType ?? '?'}${s.invokerType === 'event-listener' ? (/\.on[a-z]+$/.exec(s.invoker ?? '')?.[0].replace('.', ' ') ?? '') : ''}) ${Math.round(s.duration)} ms${forced >= SCRIPT_MS ? `, ${forced} of it layout` : ''}`;
   });
   return `${Math.round(duration)} ms: styling and drawing ${Math.round(style)}, ${names.join(' + ') || 'no script to name'}`;
 }
