@@ -34,7 +34,8 @@
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
   import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
-  import { bigViewUp, filmOn, filmShown, filmSwitch, filmTimed, songSwitch, toBigView, turnFilmOff } from '../lib/film';
+  import { bigViewUp, fills, filmOn, filmShown, filmSwitch, filmTimed, pressFilm, songSwitch, toBigView, turnFilmOff } from '../lib/film';
+  import { wholeOn } from '../lib/whole';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
   import FilmWay from './FilmWay.svelte';
@@ -347,7 +348,7 @@
     since ||= Date.now();
     if (where === 'lifted') return;
     const waited = Date.now() - since;
-    if (bigViewUp()) {
+    if (bigViewUp() || (wholeOn() && (film ? fills(film) : where === 'spotify'))) {
       if (where === 'ask') {
         filmShown('in Spotify’s own view');
         came('its view');
@@ -360,7 +361,7 @@
       onleaving?.(true);
       if (film && waited > PUT_AWAY_MS) onclose();
     } else if (waited > LIFT_MS) (where = 'lifted'), asked && notComing();
-    else if (!expanded && waited > EXPAND_MS) {
+    else if (!expanded && waited > EXPAND_MS && !wholeOn()) {
       expanded = true;
       toBigView();
     }
@@ -380,7 +381,8 @@
     }
     between = false;
     film = found;
-    hasFilm = !!film || !!filmSwitch();
+    // (its buttons are only there while the mouse is on Spotify's whole screen: by what's said of the song, then)
+    hasFilm = !!film || !!filmSwitch() || (wholeOn() && !!track?.videoLink);
   };
   onDestroy(every(lookFilm, 250));
   onMount(lookFilm);
@@ -399,11 +401,14 @@
   });
   function toFilm(): void {
     backFrom = null;
-    const to = film || asked ? null : filmSwitch();
-    if (!to) return;
+    if (film || asked) return;
     asked = performance.now();
     filmTimed('');
-    to.click();
+    void pressFilm().then((did) => {
+      if (did) return;
+      notComing();
+      say('Spotify’s switch to the video isn’t there.');
+    });
   }
   function filmOff(): void {
     // (the record is there at once, whatever Spotify takes to do it)
@@ -436,7 +441,7 @@
     // (closed, and sinking away: the keys are Spotify's again)
     if (x?.closest('.nib-leaving')) return;
     // (Spotify's view is up, and has its own keys; Esc is out of a whole screen or a menu of its first)
-    if (aside && (e.key !== 'Escape' || document.fullscreenElement || document.querySelector('[data-tippy-root], #context-menu'))) return;
+    if (aside && (e.key !== 'Escape' || (document.fullscreenElement && !wholeOn()) || document.querySelector('[data-tippy-root], #context-menu'))) return;
     wake();
     nearBy(true);
     if (e.key === 'Tab') tabbing = tabbed = true;

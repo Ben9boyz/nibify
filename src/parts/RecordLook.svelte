@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-  import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setCanvasLow, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
+  import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setCanvasLow, setFullWhole, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
   import Plinth from './Plinth.svelte';
@@ -38,6 +38,10 @@
   let { cover = null, previewed = false, brief = false }: { cover?: string | null; /** the turntable is shown above, with the record's own pressing (TurntablePreview) */ previewed?: boolean; /** just the main choices (Setup.svelte) */ brief?: boolean } = $props();
 
   const WITH_RANDOM = [...PRESSINGS, ['random', 'Shuffle']] as const;
+  const FILLS = [
+    ['screen', 'The whole screen'],
+    ['window', 'The window'],
+  ] as const;
   const CONTROLS = [
     ['usual', 'Usual place'],
     ['low', 'Bottom of the video'],
@@ -128,6 +132,12 @@
     {/if}
   </section>
 {/snippet}
+{#snippet theScreen()}
+  <section>
+    <h4>Full screen</h4>
+    <Chips label="Fills" options={FILLS} value={settings.fullWhole ? 'screen' as const : 'window' as const} onpick={(v) => setFullWhole(v === 'screen')} hint={settings.fullWhole ? 'In Spotify’s own full screen: music videos come and go without a change of view. From the next time you open it.' : 'Inside Spotify’s window. From the next time you open it.'} />
+  </section>
+{/snippet}
 {#snippet theTurntable()}
   <section>
     <h4>The turntable</h4>
@@ -151,7 +161,7 @@
 {/snippet}
 
 <!-- (the setup starts with the turntable itself, and leaves the finer choices to Settings) -->
-{#if brief}{@render theTurntable()}{:else}{@render theCanvas()}{/if}
+{#if brief}{@render theTurntable()}{:else}{@render theScreen()}{@render theCanvas()}{/if}
 {@render theRecord()}
 {@render theSound()}
 {#if !brief}

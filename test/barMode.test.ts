@@ -272,14 +272,16 @@ describe("the bottom bar's turntable and lock", () => {
   it.each(['modified', 'original'] as const)("%s Spotify: a press on the bar's cover opens the full-screen turntable; with Shift, what Spotify does", async (player) => {
     begin(player);
     const cover = document.querySelector('[data-testid="cover-art-button"]')!;
-    const spotifys = vi.fn();
+    const heard = vi.fn();
+    // (nibify's own press of Spotify's full-screen button isn't one on the cover)
+    const spotifys = (e: Event) => void (cover.contains(e.target as Node) && heard());
     document.body.addEventListener('click', spotifys);
     await fireEvent.click(cover.querySelector('img')!, { shiftKey: true });
-    expect(spotifys).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledTimes(1);
     expect(document.querySelector('#nibify-full')).toBeNull();
     await fireEvent.click(cover.querySelector('img')!);
     document.body.removeEventListener('click', spotifys);
-    expect(spotifys).toHaveBeenCalledTimes(1);
+    expect(heard).toHaveBeenCalledTimes(1);
     expect(document.querySelector('#nibify-full')).toBeTruthy();
   });
 

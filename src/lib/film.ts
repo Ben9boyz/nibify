@@ -32,7 +32,20 @@ const BACK = /(switch|back|return) to (the )?(audio|song|music)\b|turn off (the 
 const spotifys = () => [...document.querySelectorAll<HTMLElement>('button')].filter((b) => !b.closest('#nibify-full, .film, .nib-np-film'));
 /** Spotify's own Switch to video: there for songs that have one, in its panel (playerMode.svelte.ts marks its row) */
 export const filmSwitch = (): HTMLElement | null =>
-  [...document.querySelectorAll<HTMLElement>(`${PANEL} .nib-np-switch button, :is(${PANEL}, ${BIG}) button[aria-label*="video" i]`)].find((b) => !b.closest('.nib-np-film') && !BACK.test(called(b))) ?? null;
+  [...document.querySelectorAll<HTMLElement>(`${PANEL} .nib-np-switch button, :is(${PANEL}, ${BIG}) button[aria-label*="video" i]`)].find((b) => !b.closest('.nib-np-film') && !BACK.test(called(b))) ??
+  // (in its whole screen, wherever that has it)
+  (document.fullscreenElement ? spotifys().find((b) => /switch to (the )?(music )?video/i.test(called(b))) : null) ??
+  null;
+/** Presses it, brought out first where it's only there under the mouse. False: there's none. */
+export async function pressFilm(): Promise<boolean> {
+  let to = filmSwitch();
+  if (!to) {
+    stir();
+    await until(() => !!(to = filmSwitch()), 800);
+  }
+  to?.click();
+  return !!to;
+}
 /** … and its way back to the song alone, wherever in the window it has that */
 export const songSwitch = (): HTMLElement | null => spotifys().find((b) => BACK.test(called(b))) ?? null;
 
@@ -49,7 +62,11 @@ export async function turnFilmOff(spotify: SpotifyAdapter, waitMs = 2500): Promi
   const is = () => spotify.nowPlaying().track;
   const off = () => is()?.uri !== track.uri || !filmOn(is()?.isVideo);
   // (its row in the panel, whatever it's called there in this language)
-  const own = songSwitch() ?? filmSwitch();
+  let own = songSwitch() ?? filmSwitch();
+  if (!own && (bigViewUp() || document.fullscreenElement)) {
+    stir();
+    await until(() => !!(own = songSwitch() ?? filmSwitch()), 500);
+  }
   if (own) {
     own.click();
     if (await until(off, waitMs)) return turned(`Spotify's switch "${called(own).slice(0, 30)}"`);
@@ -65,7 +82,7 @@ export async function turnFilmOff(spotify: SpotifyAdapter, waitMs = 2500): Promi
     if (positionMs > 3000 && positionMs < (is()?.durationMs ?? 0) - 5000) spotify.seek(positionMs);
     return turned('its song played instead');
   }
-  turned(`NOT done (${own ? `"${called(own).slice(0, 30)}" pressed` : 'no switch'}; Spotify's buttons: ${spotifys().map(called).filter((t) => /video|audio|switch/i.test(t)).slice(0, 6).join(', ') || 'none about it'})`);
+  turned(`NOT done (${own ? `"${called(own as HTMLElement).slice(0, 30)}" pressed` : 'no switch'}; Spotify's buttons: ${spotifys().map(called).filter((t) => /video|audio|switch/i.test(t)).slice(0, 6).join(', ') || 'none about it'})`);
   say('Spotify kept the video on. The next song plays without it.');
   return false;
 }
@@ -86,15 +103,23 @@ export function toBigView(): boolean {
   const all = [...document.querySelectorAll<HTMLElement>(`${PANEL} button, .main-nowPlayingView-headerButtonWrapper > button`)];
   const b = all.find((b) => /expand|utvid/i.test(b.getAttribute('aria-label') ?? '') && !WHOLE.test(called(b))) ?? all.filter((b) => b.matches('.main-nowPlayingView-headerButtonWrapper > button')).at(-1);
   if (!b) return false;
-  // (nibify's own full screen has that button else: spicetify.ts onFullScreenButton)
+  asSpotifys(() => b.click());
+  return true;
+}
+/** Presses a button of Spotify's that is nibify's own full screen's else (spicetify.ts onFullScreenButton) */
+export function asSpotifys(press: () => void): void {
   expanding = true;
   try {
-    b.click();
+    press();
   } finally {
     expanding = false;
   }
-  return true;
 }
+/** the video has most of the window: in whatever view of Spotify's, it's the big one */
+export const fills = (v: HTMLElement): boolean => {
+  const r = v.getBoundingClientRect();
+  return r.width >= innerWidth * 0.6 && r.height >= innerHeight * 0.5;
+};
 /** for the Report: where the last video was shown */
 export const filmShown = (where: string): void => void (last = where);
 /** …and how long after the press the video was there, and the view it's in; '' as it's pressed */
@@ -123,8 +148,8 @@ function waysOut(): HTMLElement[] {
   return [...new Set([...named, ...(last ? [last] : [])])];
 }
 /** its buttons are only there while the mouse moves over it */
-function stir(): void {
-  const view = document.querySelector(BIG);
+export function stir(): void {
+  const view = document.querySelector(BIG) ?? document.fullscreenElement;
   if (!view) return;
   const r = view.getBoundingClientRect();
   const at = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
@@ -177,7 +202,7 @@ export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, re
       const { track } = spotify.nowPlaying();
       if (filmOn(track?.isVideo)) return void ((seen = Date.now()), (left = tries));
       // (from one video to the next there's none for a moment)
-      if (!seen || going || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
+      if (!seen || going || document.fullscreenElement || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
       if (bigViewUp() && document.body.classList.contains('nib-full') && filmSwitch()) return;
       if (!bigViewUp() || --left < 0) return void (seen = 0);
       void leaveBigView(undefined, spotify).then((did) => did && (seen = 0));
