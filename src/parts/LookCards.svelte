@@ -4,6 +4,7 @@
   The room fades over to the one picked.
 -->
 <script lang="ts">
+  import { tick, type Snippet } from 'svelte';
   import { behind, coverColours } from '../lib/coverColours';
   import { groundFor, type CoverTone, type Ground } from '../lib/ground';
   import { blendCss } from '../lib/blend';
@@ -16,7 +17,7 @@
   import { aboutLook, isPainted, PAINTED_NAMES, PLAIN_NAMES, sideOf, THEMES } from '../lib/themes';
 
   /** the playing record's cover, for Album's */
-  let { cover = null, custom = true, onbuild }: { cover?: string | null; custom?: boolean; /** one of your own was begun, or pressed: what it's made of is to be shown */ onbuild?: () => void } = $props();
+  let { cover = null, custom = true, onbuild, options }: { cover?: string | null; custom?: boolean; /** one of your own was begun: to the builder */ onbuild?: () => void; /** the settings of the one that's on, in the row under its card */ options?: Snippet } = $props();
 
   const as = (l: string): [Look, string, string] => [l as Look, ...(aboutLook(l) as [string, string])];
   /** what goes by the album first, then the painted ones, then those that are a colour and no more */
@@ -82,7 +83,30 @@
   /** all of them in a row, for the arrows: a look's name, or `own-…` */
   const all = $derived([...GROUPS.flatMap(([, of]) => of.map(([l]) => l)), ...mine.map((o) => o.id)]);
   const now = $derived(settings.look === 'custom' ? settings.ownNow! : settings.look);
-  const pick = (l: string) => l !== now && changeRoom(() => (mine.some((o) => o.id === l) ? useOwn(l) : setLook(l as Look)));
+  function pick(l: string): void {
+    if (l === now) return;
+    const at = () => cards?.querySelector(`[data-look="${l}"]`)?.getBoundingClientRect().top ?? 0;
+    const before = at();
+    changeRoom(() => (mine.some((o) => o.id === l) ? useOwn(l) : setLook(l as Look)));
+    // (the settings under the one before are gone from over it: the card stays where it was pressed)
+    if (options) void tick().then(() => {
+      const box = scrolls(cards);
+      if (box) box.scrollTop += at() - before;
+      // (as far up as it goes already: they glide there)
+      const off = before - at();
+      if (Math.abs(off) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) cards?.animate([{ translate: `0 ${off}px` }, { translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    });
+  }
+  const scrolls = (el: Element | null | undefined): Element | null => {
+    for (let up = el?.parentElement; up; up = up.parentElement) if (/auto|scroll/.test(getComputedStyle(up).overflowY)) return up;
+    return null;
+  };
+  /** all of its settings in sight, as they come and as they grow */
+  function inSight(node: HTMLElement) {
+    const seen = new ResizeObserver(() => node.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+    seen.observe(node);
+    return () => seen.disconnect();
+  }
   // the arrows between them, as radios go
   function onkeydown(e: KeyboardEvent): void {
     const on = e.key === 'ArrowRight' || e.key === 'ArrowDown';
@@ -96,7 +120,7 @@
 </script>
 
 {#snippet card(l: string, name: string, said: string, style: string, clear = false, softly = false)}
-  <button type="button" role="radio" class="card" title={said} aria-checked={now === l} tabindex={stop === l ? 0 : -1} onclick={() => (pick(l), l.startsWith('own-') && onbuild?.())} {onkeydown}>
+  <button type="button" role="radio" class="card" title={said} data-look={l} aria-checked={now === l} tabindex={stop === l ? 0 : -1} onclick={() => pick(l)} {onkeydown}>
     <span class="swatch" class:clear class:soft={softly} {style} aria-hidden="true">
       <span class="list"><i></i><i></i><i></i></span>
       <span class="covers"><i></i><i></i><i></i></span>
@@ -104,6 +128,7 @@
     </span>
     <span class="name">{name}</span>
   </button>
+  {#if options && now === l}<div class="options" role="group" aria-label="{name}: settings" {@attach inSight}>{@render options()}</div>{/if}
 {/snippet}
 
 <div class="looks" role="radiogroup" aria-label="Look" bind:this={cards}>
@@ -141,6 +166,29 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--card, 112px), 1fr));
     gap: 14px 12px;
+    /* (the settings under a card take a row to themselves, and the cards after it fill the one it's in) */
+    grid-auto-flow: dense;
+  }
+  .options {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 16px;
+    padding: 16px 18px 18px;
+    border-radius: var(--sk-row-r, 14px);
+    background: var(--nib-glass);
+    scroll-margin: 16px;
+    animation: come 0.22s ease-out;
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+      translate: 0 -6px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .options {
+      animation: none;
+    }
   }
   .card {
     display: grid;

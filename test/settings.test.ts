@@ -89,7 +89,7 @@ describe('the one ⚙', () => {
     await tab('Turntable');
     expect(headings()).toEqual(['Canvas video', 'The record', 'The sound', 'The turntable']);
     await tab('Colours');
-    expect(headings()).toEqual(['The room’s colours', 'With the album', 'Themes', 'Plain', 'Yours', 'Nibify']);
+    expect(headings()).toEqual(['The room’s colours', 'With the album', 'Themes', 'Plain', 'Yours']);
     await tab('Player');
     expect(headings()).toEqual(['The panel on the right', 'How you listen']);
     await tab('Help');
@@ -305,10 +305,13 @@ describe('the one ⚙', () => {
       expect(saved().design.dials.coverRound).toBeNull();
       const name = screen.getByLabelText('The theme’s name');
       await fireEvent.change(name, { target: { value: 'Late' } });
+      await fireEvent.click(screen.getByRole('button', { name: 'All themes' }));
       await pick('Look', 'Spotify');
       expect(saved()).toMatchObject({ look: 'spotify', own: [{ name: 'Late', design: { parts: { covers: 'paper' } } }] });
       await pick('Look', 'Late');
       expect(saved()).toMatchObject({ look: 'custom', design: { parts: { covers: 'paper' } } });
+      await fireEvent.click(screen.getByRole('button', { name: 'Edit this theme' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'More' }));
       const { toCode } = await import('../src/lib/design');
       const code = toCode(saved().own[0]);
       await fireEvent.click(screen.getByRole('button', { name: 'Paste' }));
@@ -323,6 +326,31 @@ describe('the one ⚙', () => {
       await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
       await fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
       expect(saved()).toMatchObject({ look: 'album', own: [], background: 'album', coverGlow: true });
+    });
+
+    it('each theme’s own settings are in the row under its card, and lead to the builder', async () => {
+      const { settings } = await import('../src/lib/settings.svelte');
+      Object.assign(settings, { look: 'album', own: [], ownNow: null });
+      open();
+      await fireEvent.click(gear());
+      await tab('Colours');
+      const has = (name: string) => {
+        const box = screen.getByRole('group', { name: `${name}: settings` });
+        expect(box.previousElementSibling!.textContent).toContain(name);
+        return [...within(box).queryAllByRole('radiogroup'), ...within(box).queryAllByRole('switch')].map((el) => el.getAttribute('aria-label') ?? el.textContent!.trim().split('What')[0]);
+      };
+      expect(has('Nibify')).toEqual(['Brightness', 'An album or playlist you open', 'Blur', expect.stringContaining('')]);
+      await pick('Look', 'Tide');
+      expect(has('Tide')).toHaveLength(2);
+      await pick('Look', 'Ink');
+      expect(has('Ink')).toEqual(['Brightness']);
+      expect(screen.getAllByRole('group', { name: /: settings$/ })).toHaveLength(1);
+      await fireEvent.click(screen.getByRole('button', { name: 'Make it your own' }));
+      expect(saved()).toMatchObject({ look: 'custom', design: { colours: 'ink' } });
+      expect(screen.queryByRole('radiogroup', { name: 'Look' })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'All themes' }));
+      await fireEvent.click(document.activeElement!);
+      expect(has('My theme')).toEqual(['Brightness']);
     });
 
     it('← → move between the looks', async () => {

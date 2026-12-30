@@ -11,7 +11,7 @@
   import { groundFor, type CoverTone, type Ground } from '../lib/ground';
   import { askLetters } from '../lib/lettering';
   import { canUndo, change, codeNow, dropOwn, newOwn, pasteOwn, plainDials, renameOwn, setDesign, setDial, setPaint, setPart, startFrom, surprise, undo } from '../lib/own.svelte';
-  import { changeRoom, groundOfLook, groundOfOwn } from '../lib/room.svelte';
+  import { changeRoom, groundOfLook, groundOfOwn, setRoomScheme, type RoomScheme } from '../lib/room.svelte';
   import { say } from '../lib/say';
   import { setAccent, setBackground, setCoverBlur, setCoverGlow, settings, type Accent, type Background, type Look } from '../lib/settings.svelte';
   import { alike, dialNow, offers, saysOf } from '../lib/skin';
@@ -25,7 +25,7 @@
   import PartPicture from './PartPicture.svelte';
   import Switch from './Switch.svelte';
 
-  let { spotify, cover = null, side }: { spotify: SpotifyAdapter; cover?: string | null; side: 'dark' | 'light' } = $props();
+  let { spotify, cover = null, side, onback }: { spotify: SpotifyAdapter; cover?: string | null; side: 'dark' | 'light'; /** to the themes */ onback: () => void } = $props();
 
   const design = $derived(settings.design);
   const own = $derived(settings.own.find((o) => o.id === settings.ownNow));
@@ -41,6 +41,29 @@
   ] as const;
   type Place = (typeof PLACES)[number][0];
   let place = $state<Place>('colours');
+  const SCHEMES = [
+    ['auto', 'Automatic'],
+    ['light', 'Always light'],
+    ['dark', 'Always dark'],
+  ] as const;
+  const KINDS = [
+    ['buttons', 'Small ones'],
+    ['slab', 'Search and rows'],
+    ['play', 'Play'],
+  ] as const;
+  let kind = $state<'buttons' | 'slab' | 'play'>('buttons');
+  const BARS = [
+    ['line', 'Progress line'],
+    ['knob', 'Volume'],
+  ] as const;
+  let bar = $state<'line' | 'knob'>('line');
+  /** what's seldom needed: copied, deleted, begun anew */
+  let more = $state(false);
+  /** it takes the themes' place: seen from its top, the keyboard in it */
+  const begun = (node: HTMLElement) => {
+    node.scrollIntoView?.({ block: 'start' });
+    node.querySelector<HTMLElement>('.round')?.focus({ preventScroll: true });
+  };
   // (the themes' lettering side by side: their fonts are there only once they're asked for)
   $effect(() => {
     if (place === 'letters') askLetters(offers('letters').map((f) => saysOf(f, 'dark').get('--nib-display') ?? '').join());
@@ -159,35 +182,36 @@
   <input class="well" type="color" aria-label={label} {value} oninput={(e) => onset(e.currentTarget.value)} />
 {/snippet}
 
-<section>
-  <h4>Your theme</h4>
+<section class="bare" {@attach begun}>
   <div class="mine">
-    <input class="name" aria-label="The theme’s name" maxlength="40" value={own?.name ?? ''} onchange={(e) => renameOwn(e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
-    <div class="acts">
-      <button type="button" disabled={!canUndo()} onclick={() => room(undo)}><Icon name="back" size={16} />Undo</button>
-      <button type="button" onclick={() => room(surprise)}><Icon name="shuffle" size={16} />Surprise me</button>
-      <button type="button" onclick={() => newOwn(undefined, undefined)}><Icon name="plus" size={16} />Duplicate</button>
-      <button type="button" onclick={copy}><Icon name="link" size={16} />Copy</button>
-      <button type="button" aria-expanded={code !== null} onclick={() => ((code = code === null ? '' : null), (gone = false))}><Icon name="open" size={16} />Paste</button>
-      <button type="button" onclick={drop}><Icon name="trash" size={16} />Delete</button>
+    <div class="head">
+      <button type="button" class="round" aria-label="All themes" title="All themes" onclick={onback}><Icon name="back" size={18} /></button>
+      <input class="name" aria-label="The theme’s name" maxlength="40" value={own?.name ?? ''} onchange={(e) => renameOwn(e.currentTarget.value)} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <button type="button" class="quiet" disabled={!canUndo()} onclick={() => room(undo)}>Undo</button>
+      <button type="button" class="quiet" aria-expanded={more} onclick={() => (more = !more)}>More</button>
     </div>
+    {#if more}
+      <div class="acts">
+        <button type="button" onclick={() => room(surprise)}><Icon name="shuffle" size={16} />Surprise me</button>
+        <button type="button" onclick={plainDials}><Icon name="repeat" size={16} />Reset fine-tuning</button>
+        <button type="button" onclick={() => newOwn(undefined, undefined)}><Icon name="plus" size={16} />Duplicate</button>
+        <button type="button" onclick={copy}><Icon name="link" size={16} />Copy</button>
+        <button type="button" aria-expanded={code !== null} onclick={() => ((code = code === null ? '' : null), (gone = false))}><Icon name="open" size={16} />Paste</button>
+        <button type="button" onclick={drop}><Icon name="trash" size={16} />Delete</button>
+      </div>
+      <span class="lbl">Start over from</span>
+      <div class="starts">
+        {#each [['album', 'Nibify'], ['glass', 'Liquid Glass'], ...COLOURS.slice(1)] as [l, name] (l)}
+          <button type="button" onclick={() => room(() => startFrom(l as Look))}><i class="dots" style={l === 'album' || l === 'glass' ? dots(album) : colourDots(l!)}></i>{name}</button>
+        {/each}
+      </div>
+    {/if}
     {#if code !== null}
       <input class="name code" aria-label="A copied theme" placeholder="Paste a copied theme here" value={code} oninput={(e) => paste(e.currentTarget.value)} />
       {#if gone}<small role="status">That isn’t a nibify theme. Copy it whole, from “nibify-theme:” on.</small>{/if}
     {/if}
   </div>
-  <details>
-    <summary>Start over from a ready-made look</summary>
-    <div class="starts">
-      {#each [['album', 'Nibify'], ['glass', 'Liquid Glass'], ...COLOURS.slice(1)] as [l, name] (l)}
-        <button type="button" onclick={() => room(() => startFrom(l as Look))}><i class="dots" style={l === 'album' || l === 'glass' ? dots(album) : colourDots(l!)}></i>{name}</button>
-      {/each}
-    </div>
-  </details>
-</section>
-
-<section>
-  <h4>Build it</h4>
+  <!-- (each with what it is in this theme now) -->
   <div class="places" role="tablist" aria-label="Parts of the theme">
     {#each PLACES as [p, name], i (p)}
       <button
@@ -203,11 +227,17 @@
           place = PLACES[(i + by) % PLACES.length]![0];
           const tabs = e.currentTarget.parentElement!.children;
           (tabs[(i + by) % PLACES.length] as HTMLElement).focus();
-        }}>{name}</button>
+        }}>
+        <span class="now" aria-hidden="true">
+          {#if p === 'colours'}<i class="dots" style={colourDots(design.colours ?? OWN)}></i>
+          {:else if p === 'behind'}<i class="scene" style:background={behindPicture(design.behind)}></i>
+          {:else}{@const part = p === 'player' ? 'line' : p}<PartPicture {part} from={design.parts[part]} {side} {cover} />{/if}
+        </span>{name}</button>
     {/each}
   </div>
 
   {#if place === 'colours'}
+    <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => room(() => setRoomScheme(v))} />
     <Chips label="Colours" options={COLOURS} value={design.colours ?? OWN} onpick={(c: string) => room(() => setDesign({ colours: c === OWN ? null : (c as Colours) }))}>
       {#snippet before(c)}<i class="dots big" style={colourDots(c)}></i>{/snippet}
     </Chips>
@@ -269,31 +299,36 @@
       <Chips label="Made of" options={STUFF} value={design.texture ?? 'theirs'} onpick={(t: string) => setDesign({ texture: t === 'theirs' ? null : (t as Design['texture']) })} />
     {/if}
   {:else if place === 'buttons'}
+    <Chips label="Which buttons" options={KINDS} value={kind} onpick={(k: typeof kind) => (kind = k)} />
+    {#if kind === 'buttons'}
     {@render pieces('buttons')}
     <div class="dials">{@render dial('buttonRound', 'Corners')}</div>
     {@render paint('buttons', 'Button')}
+    {:else if kind === 'slab'}
     {@render pieces('slab')}
     <div class="dials">{@render dial('slabRound', 'Corners')}</div>
     {@render paint('slab', 'Row')}
+    {:else}
     {@render pieces('play')}
     <div class="dials">{@render dial('playRound', 'Corners')}{@render dial('playGlow', 'Glow')}</div>
     {@render paint('play', 'Play button')}
+    {/if}
   {:else if place === 'covers'}
     {@render pieces('covers')}
     <div class="dials">{@render dial('coverRound', 'Corners')}{@render dial('coverShadow', 'Shadow')}{@render dial('coverTilt', 'Tilt')}{@render dial('coverHalo', 'Glow when playing')}</div>
     <Chips label="Pictures" options={GREYS} value={design.grey === null ? 'theirs' : design.grey ? 'yes' : 'no'} onpick={(g: (typeof GREYS)[number][0]) => setDesign({ grey: g === 'theirs' ? null : g === 'yes' })} hint="Black and white: in colour under the hand, and while they play." />
   {:else}
+    <Chips label="Which line" options={BARS} value={bar} onpick={(b: typeof bar) => (bar = b)} />
+    {#if bar === 'line'}
     {@render pieces('line')}
     <div class="dials">{@render dial('lineHigh', 'Thickness')}</div>
     {@render paint('line', 'Line')}
+    {:else}
     {@render pieces('knob')}
     <div class="dials">{@render dial('knobSize', 'Handle size')}{@render dial('volumeHigh', 'Volume thickness')}</div>
     {@render paint('knob', 'Volume')}
+    {/if}
   {/if}
-  <div class="row foot">
-    <small>Everything you change is kept in this theme.</small>
-    <button type="button" class="quiet" onclick={plainDials}>Reset all fine-tuning</button>
-  </div>
 </section>
 
 <style>
@@ -316,6 +351,30 @@
   .name::placeholder {
     color: var(--nib-muted);
     font-weight: 500;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .head .name {
+    flex: 1;
+  }
+  .round {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -8px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--nib-ink);
+    cursor: pointer;
+  }
+  .round:hover {
+    background: var(--nib-glass2);
   }
   .code {
     font-weight: 500;
@@ -343,25 +402,17 @@
   }
   .acts button:hover:not(:disabled),
   .starts button:hover,
-  .quiet:hover {
+  .quiet:hover:not(:disabled) {
     background: var(--nib-glass2);
   }
-  .acts button:disabled {
+  .quiet:disabled {
     opacity: 0.45;
     cursor: default;
   }
   button:focus-visible,
-  input:focus-visible,
-  summary:focus-visible {
+  input:focus-visible {
     outline: 2px solid var(--nib-brass);
     outline-offset: 2px;
-  }
-  summary {
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .starts {
-    padding-top: 14px;
   }
   .starts button {
     padding-left: 8px;
@@ -388,19 +439,47 @@
     box-shadow: 0 0 0 1px var(--nib-line);
   }
   .places {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, auto);
+    justify-content: stretch;
+  }
+  .bare {
+    scroll-margin-top: 60px;
+  }
+  .bare > .places.places {
+    padding: 8px;
   }
   .places button {
-    flex: 1 1 auto;
-    padding: 9px 12px;
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 8px 4px;
     border: 0;
     border-radius: var(--sk-row-r, 10px);
     background: none;
     color: var(--set-said, var(--nib-muted));
-    font: 600 15px 'Manrope', sans-serif;
+    font: 600 13px 'Manrope', sans-serif;
     cursor: pointer;
+  }
+  .now {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 34px;
+    overflow: clip;
+  }
+  .now > :global(.pic) {
+    margin: -12px 0;
+    width: 76px;
+    height: 58px;
+    scale: 0.6;
+  }
+  .now .scene {
+    width: 44px;
+    height: 28px;
+    border-radius: 6px;
   }
   .places button:hover {
     background: var(--nib-glass);

@@ -114,14 +114,14 @@
   /* pictures, the name under each */
   .pics {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6em, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(auto-fill, minmax(5.4em, 1fr));
+    gap: 4px;
   }
   .pics button {
     display: grid;
     justify-items: center;
-    gap: 7px;
-    padding: 10px 2px 8px;
+    gap: 4px;
+    padding: 6px 2px 6px;
     border-color: transparent;
     border-radius: var(--sk-row-r, 12px);
     background: none;

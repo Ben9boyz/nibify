@@ -1,24 +1,32 @@
 <!--
-  Settings → Colours: the room's colours. One choice first (LookCards.svelte): Album (everything from the playing album),
-  Spotify (its black and green), a ready-made theme (lib/themes.ts), or Custom, which alone shows the parts one by one:
-  a theme of your own, put together (Builder.svelte). Light or dark is there under every look. Kept on this computer (lib/settings.svelte.ts).
+  Settings → Colours: the themes (LookCards.svelte), the one that's on with its settings in the row under its card: light or
+  dark, what moves, how blurred. A theme of your own is changed in the builder (Builder.svelte), which takes the themes' place
+  until you go back to them. Kept on this computer (lib/settings.svelte.ts).
 -->
 <script lang="ts">
-  import { tick } from 'svelte';
-  import { aboutLook, isPainted, themeOf } from '../lib/themes';
+  import { aboutLook, isPainted } from '../lib/themes';
   import { changeRoom, roomSide, setRoomScheme, type RoomScheme } from '../lib/room.svelte';
   import type { Blur } from '../lib/grade';
   import { blurNow, setCoverBlur, setOpenedOwn, settings } from '../lib/settings.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Builder from './Builder.svelte';
+  import { newOwn } from '../lib/own.svelte';
   import Chips from './Chips.svelte';
+  import Icon from './Icon.svelte';
   import LookCards from './LookCards.svelte';
   import LiveSwitch from './LiveSwitch.svelte';
 
   /** the playing record's cover */
   let { spotify, cover = null }: { spotify: SpotifyAdapter; cover?: string | null } = $props();
 
-  let builder = $state<HTMLElement>();
+  /** a theme of your own is being changed: the builder is there in place of the themes */
+  let building = $state(false);
+  const custom = $derived(settings.look === 'custom');
+  /** there's something behind that can move */
+  const moves = $derived.by(() => {
+    const at = custom ? settings.design.behind : 'cover';
+    return isPainted(settings.look) || isPainted(at) || at === 'blend' || (at === 'cover' && settings.coverGlow);
+  });
   const SCHEMES = [
     ['auto', 'Automatic'],
     ['light', 'Always light'],
@@ -34,42 +42,55 @@
     ['playing', 'The playing song’s'],
   ] as const;
   const about = $derived(aboutLook(settings.look));
-  const BLUR_SAID: Record<Blur, string> = { deep: 'Only the cover’s colours, softly.', light: 'Its shapes show through.', clear: 'You see the cover itself.' };
 
 </script>
 
-<section>
-  <h4>The room’s colours</h4>
-  <!-- (over the themes, and as tall whichever is picked: nothing moves as you try one after the other) -->
+{#snippet options()}
+  <p>{custom ? 'Your own theme' : about[1]}.</p>
   <Chips label="Brightness" options={SCHEMES} value={settings.scheme} onpick={(v: RoomScheme) => changeRoom(() => setRoomScheme(v))} />
-  <LookCards {cover} onbuild={() => void tick().then(() => builder?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))} />
-</section>
-{#if settings.look !== 'custom'}
-<section>
-  <h4>{about[0]}</h4>
-  <p>{about[1]}.</p>
   <!-- (a theme goes by no album) -->
-  {#if settings.look !== 'spotify' && !themeOf(settings.look)}
-    <Chips label="An album or playlist you open" options={OPENED} value={settings.openedOwn ? 'own' : 'playing'} onpick={(v: 'own' | 'playing') => setOpenedOwn(v === 'own')} hint={settings.openedOwn ? 'It’s in the colours of its own cover.' : 'It stays in the playing song’s colours, on Spotify’s own pages too, and changes when the track does.'} />
+  {#if settings.look === 'album' || settings.look === 'glass'}
+    <Chips label="An album or playlist you open" options={OPENED} value={settings.openedOwn ? 'own' : 'playing'} onpick={(v: 'own' | 'playing') => setOpenedOwn(v === 'own')} />
   {/if}
+  {#if !custom && settings.coverGlow}
+    <Chips label="Blur" options={CLEARER} value={blurNow()} onpick={(v: Blur) => changeRoom(() => setCoverBlur(v))} />
+  {/if}
+  {#if moves}<LiveSwitch hint="What’s behind moves while music plays, the more the faster the song." />{/if}
+  <button type="button" class="build" onclick={() => (custom || changeRoom(() => newOwn()), (building = true))}><Icon name="tune" size={16} />{custom ? 'Edit this theme' : 'Make it your own'}</button>
+{/snippet}
 
-  {#if isPainted(settings.look)}
-    <LiveSwitch hint="The picture behind moves while music plays, the more the faster the song. Off: it stands still." />
-  {/if}
-  {#if settings.coverGlow}
-    <Chips label="Blur" options={CLEARER} value={blurNow()} onpick={(v: Blur) => changeRoom(() => setCoverBlur(v))} hint={BLUR_SAID[blurNow()]} />
-    <LiveSwitch hint="The album art behind flows round like ink in water, the more the faster the song. Off: it stands still." />
-  {/if}
-</section>
-{:else}<div class="builder" bind:this={builder}><Builder {spotify} {cover} side={roomSide()} /></div>{/if}
+{#if building && custom}
+  <Builder {spotify} {cover} side={roomSide()} onback={() => (building = false)} />
+{:else}
+  <section>
+    <h4>The room’s colours</h4>
+    <LookCards {cover} {options} onbuild={() => (building = true)} />
+  </section>
+{/if}
 
 <style>
   p {
     margin: 0;
     color: var(--set-said, var(--nib-muted));
   }
-  /* (as far from the section over it as they are from each other) */
-  .builder {
-    padding-top: 28px;
+  .build {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: var(--sk-pill-r, 999px);
+    background: var(--nib-glass);
+    color: var(--nib-ink);
+    font: 600 14.5px 'Manrope', sans-serif;
+    cursor: pointer;
+  }
+  .build:hover {
+    background: var(--nib-glass2);
+  }
+  .build:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
   }
 </style>
