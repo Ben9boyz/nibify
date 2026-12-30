@@ -95,10 +95,6 @@
     height: 100%;
     transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  .pic :global(.nocover) {
-    place-items: center;
-    font: var(--sk-weight, 500) 44px var(--nib-display, 'Fraunces'), serif;
-  }
   .card:hover .pic :global(.cover) {
     transform: scale(1.035);
   }

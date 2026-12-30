@@ -327,14 +327,11 @@
     object-fit: cover;
     display: block;
   }
-  /* (no picture: its first letter, as large as one) */
+  /* (no picture: the plain sleeve, parts/Cover) */
   .front :global(.nocover) {
     display: grid;
-    place-items: center;
     width: 100%;
     height: 100%;
-    font: var(--sk-weight, 500) calc(34 * var(--u)) / 1 var(--nib-display, 'Fraunces'), serif;
-    color: color-mix(in srgb, var(--nib-ink) 60%, transparent);
   }
   .front > img {
     position: absolute;

@@ -237,11 +237,6 @@
     border-radius: 4px;
     object-fit: cover;
   }
-  .go :global(.small.nocover) {
-    place-items: center;
-    background: var(--nib-glass2);
-    font: var(--sk-weight, 500) 17px var(--nib-display, 'Fraunces'), serif;
-  }
   .n {
     display: grid;
     place-items: center;
@@ -338,11 +333,12 @@
     border-radius: 50%;
     background: var(--nib-glass2);
   }
-  /* (Spotify has no picture of them: their first letter) */
+  /* (Spotify has no picture of them: their first letter; round, so no frame) */
   header :global(.nocover) {
-    place-items: center;
     color: var(--nib-muted);
-    font: var(--sk-weight, 500) 32px var(--nib-display, 'Fraunces'), serif;
+  }
+  header :global(.nocover)::before {
+    content: none;
   }
   .who {
     position: relative;

@@ -57,18 +57,30 @@
   let noSmall = $state<string | null>(null)
   const sizes = $derived(cors || noSmall === src ? null : coverSizes(src))
   const anonymous = $derived(cors && refusedFor !== src)
+  // One that doesn't come at all (no internet, or a file on the computer itself): the letter, as for one with no picture,
+  // not the browser's torn picture. It's asked for again once there's a connection.
+  let gone = $state<string | null>(null)
+  $effect(() => {
+    if (!gone || gone !== src) return
+    const again = () => {
+      refusedFor = noSmall = gone = null
+    }
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  })
 </script>
 
-{#if src}
+{#if src && gone !== src}
   <img class="cover {cls}" loading={cors ? 'eager' : 'lazy'} decoding={unpacked ? 'sync' : 'async'} sizes={sizes ? 'auto, 300px' : undefined} srcset={sizes ?? undefined} {src} alt="" draggable="false" crossorigin={anonymous ? 'anonymous' : undefined}
     onerror={() => {
       if (sizes) noSmall = src ?? null
       else if (anonymous) refusedFor = src ?? null
+      else gone = src ?? null
     }}
   />
   {#if leaving}<img class="cover leaving {cls}" src={leaving} alt="" aria-hidden="true" draggable="false" crossorigin={anonymous ? 'anonymous' : undefined} decoding="sync" onanimationend={() => (leaving = null)} />{/if}
 {:else}
-  <span class="cover nocover {cls}" aria-hidden="true">{title.charAt(0)}</span>
+  <span class="cover nocover {cls}" aria-hidden="true"><b>{[...title.trim()][0]?.toUpperCase() ?? ''}</b></span>
 {/if}
 
 <style>
@@ -92,7 +104,31 @@
       animation-duration: 1ms;
     }
   }
+  /* a plain sleeve, as a record without a picture came in: warm card, a thin printed frame, and the letter in the middle.
+     (`:where`: a place that has its own card for it says so) */
+  :where(.nocover) {
+    background: radial-gradient(120% 90% at 30% 12%, #6a5442, #46362a 48%, #2c211a);
+    color: #ecdcc0;
+    font-family: var(--nib-display, 'Fraunces'), serif;
+    position: relative;
+  }
   .nocover {
     display: grid;
+    place-items: center;
+    container-type: size;
+    overflow: hidden;
+  }
+  .nocover b {
+    font-weight: 500;
+    font-size: 46cqmin;
+    line-height: 1;
+    opacity: 0.92;
+  }
+  .nocover::before {
+    content: '';
+    position: absolute;
+    inset: 7%;
+    border: max(1px, 0.5cqmin) solid currentColor;
+    opacity: 0.26;
   }
 </style>
