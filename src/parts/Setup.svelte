@@ -11,6 +11,7 @@
   import type { IconName } from '../lib/icons';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Chips from './Chips.svelte';
+  import HomeChoice from './HomeChoice.svelte';
   import HomePreview from './HomePreview.svelte';
   import Icon from './Icon.svelte';
   import LookCards from './LookCards.svelte';
@@ -98,6 +99,7 @@
               <LookCards {cover} custom={false} />
             {:else if at === 1}
               <HomePreview {spotify} />
+              <HomeChoice {spotify} />
               <section>
                 <h4>Albums and playlists</h4>
                 <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]} />

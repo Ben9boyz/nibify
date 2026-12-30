@@ -17,6 +17,7 @@
   import { pageOf } from '../lib/uri';
   import { tick } from 'svelte';
   import type { LibraryNode, SpotifyAdapter } from '../spotify/adapter';
+  import { openInNibify } from '../lib/links';
   import Icon from './Icon.svelte';
 
   let { spotify, view }: { spotify: SpotifyAdapter; view: LibraryView & { collapsed?: boolean } } = $props();
@@ -137,7 +138,7 @@
       return;
     }
     const page = pageOf(n.uri);
-    if (page) spotify.navigate(page);
+    if (page && !openInNibify(spotify, n.uri, root.querySelector(`[data-uri="${CSS.escape(n.uri)}"] img`))) spotify.navigate(page);
   };
   /** the playlist a drag is over, and what the last drop came to */
   let over = $state<string | null>(null);

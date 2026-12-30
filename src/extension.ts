@@ -1,7 +1,7 @@
 // The Nibify extension, loaded by Spicetify on every page.
 import { every } from './lib/beat';
 import fonts from './theme/fonts.css?inline';
-import { ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
+import { homeChanged, ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
 import { startAhead } from './lib/ahead';
 import { startFreezes } from './lib/freezes';
@@ -11,6 +11,7 @@ import { dressCards } from './twod/cards';
 import { startArrows } from './twod/arrows';
 import { startDrags } from './twod/drag';
 import { startArtistTops } from './twod/artistTop';
+import { startLinks } from './lib/links';
 import { startDrops } from './twod/drop';
 import { startArrivals } from './lib/arrive';
 import { startPageRooms } from './lib/pageRoom';
@@ -70,6 +71,7 @@ whenReady(() => {
   const spotify = createSpicetifyAdapter();
   // Home opens the 2D view
   ownHome(spotify);
+  homeChanged(spotify);
 
   // The sidebar, in Spotify's right panel, the same in 2D and 3D. The theme hides the bottom bar and the library.
   // nibify's type (Fraunces, Manrope), bundled in as data URLs.
@@ -121,6 +123,8 @@ whenReady(() => {
   // a click on an album card opens its songs under its row (#9)
   part('2D drop-down', () => startDrops(spotify));
   part('dragged covers', () => startDrags(spotify));
+  // links to albums, playlists and artists, wherever they are, into nibify (Settings → Home)
+  part('links', () => startLinks(spotify));
   // the top of an artist's discography, on the 2D view's page for it
   part('artist’s top', () => startArtistTops(spotify));
   part('arrow keys', () => startArrows());

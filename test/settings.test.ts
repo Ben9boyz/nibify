@@ -85,7 +85,7 @@ describe('the one ⚙', () => {
     await fireEvent.click(gear());
     expect(headings()).toEqual(['The case', 'The room', 'Light', 'Movement', 'Drawing']);
     await tab('Home');
-    expect(headings()).toEqual(['Covers', 'Opening an album', 'Columns', 'Library on the left']);
+    expect(headings()).toEqual(['Home page', 'Covers', 'Opening an album', 'Columns', 'Library on the left']);
     await tab('Turntable');
     expect(headings()).toEqual(['Canvas video', 'The record', 'The sound', 'The turntable']);
     await tab('Colours');

@@ -10,6 +10,8 @@ import type { Unsubscribe } from './spotify/adapter';
 const NAV = '#global-nav-bar, .Root__globalNav';
 /** the views' buttons, and nibify's own beside them */
 const VIEWS = '.custom-navlink, #nibify-podcasts';
+/** Spotify's own Home, as compact finds it to hide it (Themes/Compact/user.css) */
+const HOME = '.main-globalNav-searchContainer > button:first-child, button[aria-label="Home"]:not(.custom-navlink)';
 let seen = '(not yet)';
 /** Which buttons it took for the row's, for the Report. */
 export const topBarReport = (): string => seen;
@@ -24,7 +26,9 @@ export function rowIn(nav: Element): HTMLElement[] {
     const r = b.getBoundingClientRect();
     return !!search && r.width > 0 && r.left >= search.right;
   });
-  return [...nav.querySelectorAll<HTMLElement>(VIEWS), ...right];
+  // (Spotify's Home shows only when it's the Home chosen: nibify.css)
+  const home = document.body.classList.contains('nib-spotify-home') ? nav.querySelector<HTMLElement>(HOME) : null;
+  return [...new Set([...(home ? [home] : []), ...nav.querySelectorAll<HTMLElement>(VIEWS), ...right])];
 }
 
 export function startTopBar({ everyMs = 1000, windows = /win/i.test(navigator.platform) } = {}): Unsubscribe {
@@ -38,6 +42,9 @@ export function startTopBar({ everyMs = 1000, windows = /win/i.test(navigator.pl
     const nav = document.querySelector(NAV);
     if (!nav) return;
     const row = rowIn(nav);
+    // (the 2D view's own: beside Spotify's Home, when that's the one, it's not a second house: nibify.css)
+    const twoD = row.find((b) => b.matches('.custom-navlink') && !/cd.?shelf/i.test(`${b.getAttribute('aria-label')} ${b.getAttribute('href')}`));
+    if (twoD) mark(twoD, 'nib-top-2d');
     for (const b of row) {
       mark(b, 'nib-top-round');
       b.classList.toggle('nib-top-on', b.getAttribute('aria-current') === 'page' || /(^|[\s_-])active/i.test(b.className));
@@ -67,6 +74,6 @@ export function startTopBar({ everyMs = 1000, windows = /win/i.test(navigator.pl
     timer();
     document.body.classList.remove('nib-win');
     document.body.style.removeProperty('--nib-zoom');
-    for (const el of marked) el.classList.remove('nib-top-round', 'nib-top-on', 'nib-top-me', 'nib-top-row');
+    for (const el of marked) el.classList.remove('nib-top-round', 'nib-top-on', 'nib-top-me', 'nib-top-row', 'nib-top-2d');
   };
 }

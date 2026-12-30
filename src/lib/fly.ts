@@ -1,6 +1,7 @@
 // The cover pressed in nibify's own player goes to its place on the page it opens. A name just opens its page: text
 // doesn't fly (the owner's ask), nor does a cover in the 2D view, whose page fills it straight away.
 import { warmPage } from './room.svelte';
+import { openInNibify } from './links';
 import { pageOf } from './uri';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
@@ -91,7 +92,7 @@ function waitFor<T>(find: () => T | null, ms: number): Promise<T | null> {
  *  with less motion asked for, it just opens. */
 export async function flyTo(spotify: SpotifyAdapter, uri: string, from?: Element | null): Promise<void> {
   const page = pageOf(uri);
-  if (!page) return;
+  if (!page || openInNibify(spotify, uri, from)) return;
   // its own room (colours and blurred cover) read now, while it turns over, so its page shows in them at once
   const pic = from && (from.matches('img') ? (from as HTMLImageElement) : from.querySelector('img'));
   // (the whole picture's address, not the small copy showing: the page asks for its room by it)

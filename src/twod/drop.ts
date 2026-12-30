@@ -15,6 +15,7 @@ import { pointedAt, pointedAway } from '../lib/pointed';
 import { readRecord } from '../lib/records';
 import { dressIn, warmPage } from '../lib/room.svelte';
 import { onceDrawn, stepInto, typedIn } from '../lib/focus';
+import { OPEN, type OpenRecord } from '../lib/links';
 import { slider } from './slide';
 import { inSight } from './arrows';
 import { heardKey, onTop } from '../lib/onTop';
@@ -98,6 +99,11 @@ function scrollTo(el: HTMLElement, top: number): void {
   el.scrollTop = top;
 }
 
+interface Shown {
+  name: string;
+  coverUrl: string | null;
+}
+
 interface Open {
   uri: string;
   card: HTMLElement;
@@ -126,12 +132,33 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   let open: Open | null = null;
   /** an album turned over into nibify's own sleeve instead (Settings → Album opens → Nibify's sleeve) */
   let pulled: Pulled | null = null;
+  /** the record out was opened by a link (lib/links.ts): what's known of it */
+  let linked: Shown | null = null;
   const putBack = (leaving = false) => {
     const p = pulled;
     if (!p) return;
     pulled = null;
     void p.close(leaving).then(() => !leaving && p.card.isConnected && p.card.focus({ preventScroll: true }));
   };
+  /** A record by its link, wherever that was, in the sleeve over the page you're at. */
+  function pullLinked(uri: string, from: HTMLElement | null, shown: Shown, start = 0): void {
+    const at = from ?? document.body;
+    if (pulled) {
+      if (pulled.uri === uri) return;
+      if (pulled.swap(at, shown, 1, { uri })) return void (linked = shown);
+      putBack(true);
+    }
+    // (a drop-down stays down: it's there again when this goes)
+    linked = shown;
+    pulled = pullOut({ spotify, card: at, uri, shown, start, flip, linked: true, onclose: putBack });
+  }
+  const onLink = (e: Event) => {
+    const { uri, from } = (e as CustomEvent<OpenRecord>).detail;
+    e.preventDefault();
+    const img = from instanceof HTMLImageElement ? from : null;
+    pullLinked(uri, img, { name: '', coverUrl: img?.currentSrc || img?.src || null });
+  };
+  window.addEventListener(OPEN, onLink);
   // Gone from the 2D view to another page with a record open: back there, it's opened again, the page scrolled as it was.
   // (An artist's discography lies over the view, which stays as it is behind it: there it never closed.)
   let at = spotify.location();
@@ -140,6 +167,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     uri: string;
     was: number;
     songs: number;
+    /** opened by a link, not from a cover in the view: there's none to look for */
+    linked?: Shown;
   }
   let left: Left | null = null;
   /** how far the open record's own songs are scrolled */
@@ -152,6 +181,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     // (Spotify swapped the whole view out at once: the one that was open went with it)
     if (open && !open.card.isConnected) close(false, false);
     if (open || pulled || spotify.location() !== back.at || Date.now() > until) return;
+    if (back.linked) return pullLinked(back.uri, null, back.linked, back.songs);
     const card = [...document.querySelectorAll<HTMLElement>(`${ALBUM_CARD}[data-uri="${CSS.escape(back.uri)}"]`)].find((c) => c.closest('.Root__main-view') && !behind(c));
     if (!card) return void (finding = setTimeout(() => reopen(back, until), 60));
     toggle(card, back.was, back.songs);
@@ -176,7 +206,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
       return;
     }
     if (pulled) {
-      left = { at: was, uri: pulled.uri, was: 0, songs: songsAt(document.querySelector('.nib-pull')) };
+      left = { at: was, uri: pulled.uri, was: 0, songs: songsAt(document.querySelector('.nib-pull')), ...(linked ? { linked } : {}) };
       putBack(true);
     } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was, songs: songsAt(open.host) };
   };
@@ -217,7 +247,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   /** the cover before or after the open one, as they lie in the view (the same record twice over is one) */
   const beside = (way: -1 | 1): HTMLElement | undefined => {
     const out = pulled ?? open;
-    if (!out) return undefined;
+    if (!out || (pulled && linked)) return undefined;
     const page = out.card.closest('.acc-page') ?? document;
     const all = [...page.querySelectorAll<HTMLElement>(ALBUM_CARD)].filter(inSight);
     // (React may have drawn its card anew)
@@ -349,6 +379,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     }
     if (opens === 'sleeve') {
       close(false);
+      linked = null;
       pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, flip, onclose: putBack });
       return;
     }
@@ -507,6 +538,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     clearTimeout(sizing);
     offNav();
     window.removeEventListener('nibify:spring', onSpring);
+    window.removeEventListener(OPEN, onLink);
     for (const act of ACTS) window.removeEventListener(act, busy, true);
     document.removeEventListener('contextmenu', onReach, true);
     document.removeEventListener('pointerdown', onReach, true);

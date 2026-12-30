@@ -160,6 +160,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   let wentBack: boolean | undefined;
   let latest: string | undefined;
   let hearing: unknown;
+  let pagesAsk: { original: (...a: any[]) => unknown; wrapped: (...a: any[]) => unknown } | null = null;
   const lyricsSeen = new Map<string, Lyrics | null>();
   // The songs of the records read last, each in Spotify's own order with all it counts (local files and episodes too):
   // a song pressed plays at once, its place known, not after the whole playlist is read again
@@ -1271,7 +1272,30 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     },
 
     location: () => History.location?.pathname ?? '/',
-    navigate: (path) => History.push(path),
+    // (nibify's own way to a page goes round its own guard)
+    navigate: (path) => (pagesAsk && History.push === pagesAsk.wrapped ? pagesAsk.original.call(History, path) : History.push(path)),
+    guardPages(allow) {
+      const put = () => {
+        if (typeof History.push !== 'function' || History.push === pagesAsk?.wrapped) return;
+        const original = History.push;
+        const wrapped = function (this: unknown, to: any, ...rest: any[]) {
+          const path = typeof to === 'string' ? to : to?.pathname;
+          if (typeof path === 'string' && !safe(() => allow(path), true)) return;
+          return original.call(this ?? History, to, ...rest);
+        };
+        try {
+          History.push = wrapped;
+          pagesAsk = { original, wrapped };
+        } catch {
+          // (a frozen history: links are still heard as they're pressed)
+        }
+      };
+      put();
+      return () => {
+        if (pagesAsk && History.push === pagesAsk.wrapped) History.push = pagesAsk.original;
+        pagesAsk = null;
+      };
+    },
     back: () => History.goBack(),
     // (Spotify's history is the browser's kind, which goes back several at once; else one at a time)
     backBy: (steps) => {

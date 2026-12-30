@@ -1,0 +1,93 @@
+// Where a link to an album, a playlist or an artist leads, anywhere in Spotify: its search, its pages, its menus, the bar, the
+// library. With nibify's Home (Settings → Home), into nibify: a record in nibify's own sleeve over the page you're at, an artist
+// on nibify's page for them. With Spotify's Home, with "Links open in nibify" off, or for what nibify has no page for, Spotify's.
+//
+// Two ways in, as Spotify has two: a link pressed is heard on its way in, and a page Spotify opens by itself (a card, a menu's
+// "Go to album") is asked about first (the adapter's guardPages). Only right after you pressed something: a page Spotify opens on
+// its own accord is let be. nibify's own buttons for Spotify's page aren't asked about.
+import { discographyOf } from './discography';
+import { settings } from './settings.svelte';
+import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
+
+/** `/album/ID`, `https://open.spotify.com/artist/ID?si=…`, `spotify:playlist:ID` → its uri; null for anything else, a page
+ *  further in (`/artist/ID/discography/all`) included. */
+export function recordIn(path: string): string | null {
+  const [, kind, id] = /^(?:https:\/\/open\.spotify\.com)?(?:\/|spotify:)(album|playlist|artist)[/:]([A-Za-z0-9]+)\/?(?:[?#].*)?$/.exec(path) ?? [];
+  return kind ? `spotify:${kind}:${id}` : null;
+}
+
+/** What drop.ts is asked: a record in the sleeve, from there. It says yes by preventDefault. */
+export const OPEN = 'nibify:open-record';
+export interface OpenRecord {
+  uri: string;
+  from: HTMLElement | null;
+}
+
+/** Opens it in nibify, when links lead there. False: Spotify's page is the place for it. */
+export function openInNibify(spotify: SpotifyAdapter, uri: string, from: Element | null = null): boolean {
+  if (settings.home !== 'nibify' || !settings.nibLinks) return false;
+  const artist = discographyOf(uri);
+  if (artist) {
+    if (spotify.location() !== artist) spotify.navigate(artist);
+    return true;
+  }
+  // (Spotify's own page was chosen for albums: for these too)
+  if (settings.albumOpens === 'pull' || !/^spotify:(album|playlist):/.test(uri)) return false;
+  return !window.dispatchEvent(new CustomEvent<OpenRecord>(OPEN, { cancelable: true, detail: { uri, from: from instanceof HTMLElement ? from : null } }));
+}
+
+const MENU = '[role="menu"], [data-tippy-root], #context-menu';
+/** nibify's own places, which know where theirs lead */
+const OWN = '.nib-drop, .nib-pull, .acc-page, #nibify-full, #nibify-settings-panel';
+/** how long after a press the page it opens may take to be asked for */
+const PRESS_MS = 1500;
+
+/** What stands for the record where it was pressed: the picture beside the name, if there's one. */
+function pictureBy(el: Element | null): HTMLElement | null {
+  const place = el?.closest('a, button, [role="button"], [role="row"], [role="gridcell"], [role="listitem"], li, [data-testid*="card"], [class*="card" i]');
+  for (let at: Element | null | undefined = place, up = 0; at && up < 3; at = at.parentElement, up++) {
+    const pics = at.querySelectorAll('img');
+    if (pics.length === 1) return pics[0]!;
+    if (pics.length > 1) return null;
+  }
+  return null;
+}
+
+export function startLinks(spotify: SpotifyAdapter): Unsubscribe {
+  let pressed: { el: Element | null; at: number } = { el: null, at: -Infinity };
+  const onPress = (e: Event) => {
+    if (!e.isTrusted && !(e instanceof MouseEvent && e.type === 'click')) return;
+    if (e instanceof KeyboardEvent && e.key !== 'Enter' && e.key !== ' ') return;
+    pressed = { el: e.target instanceof Element ? e.target : null, at: performance.now() };
+  };
+  const onClick = (e: MouseEvent) => {
+    onPress(e);
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+    const t = e.target instanceof Element ? e.target : null;
+    const a = t?.closest<HTMLAnchorElement>('a[href]');
+    // (a menu closes itself once its item is pressed, so that's left to it, and asked about as the page is opened)
+    if (!a || a.closest(OWN) || a.closest(MENU)) return;
+    const uri = recordIn(a.getAttribute('href') ?? '');
+    if (!uri || !openInNibify(spotify, uri, pictureBy(a))) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const off = spotify.guardPages((path) => {
+    const uri = recordIn(path);
+    if (!uri || performance.now() - pressed.at > PRESS_MS) return true;
+    const { el } = pressed;
+    const menu = !!el?.closest(MENU);
+    // (a menu opens a playlist when it has just made one: that's to be filled on Spotify's page)
+    if (menu && uri.startsWith('spotify:playlist:')) return true;
+    return !openInNibify(spotify, uri, menu ? null : pictureBy(el));
+  });
+  window.addEventListener('pointerdown', onPress, true);
+  window.addEventListener('keydown', onPress, true);
+  document.addEventListener('click', onClick, true);
+  return () => {
+    off();
+    window.removeEventListener('pointerdown', onPress, true);
+    window.removeEventListener('keydown', onPress, true);
+    document.removeEventListener('click', onClick, true);
+  };
+}

@@ -19,6 +19,7 @@ const hexOr = (v: unknown, fallback: string): string => (typeof v === 'string' &
 /** the player (#13): nibify's sidebar; Spotify's own Now Playing panel made nibify's ('modified'); or Spotify's own,
  *  as it is ('original'). Both Spotify ones use Spotify's bottom bar, with nibify's record in it. */
 export type PlayerPlace = 'nibify' | 'modified' | 'original';
+export type HomePage = 'nibify' | 'spotify';
 /** how an album opens in the 2D view: a drop-down under its row, or pulled out, turned over, filling the view */
 /** the drop-down under the row; turned over into Spotify's own page ('pull'); or turned over into nibify's own sleeve */
 export type AlbumOpens = 'drop' | 'pull' | 'sleeve';
@@ -95,6 +96,10 @@ export interface Settings {
   /** the colour picked for the accent ('custom') */
   accentColour: string;
   scheme: RoomScheme;
+  /** what Home is: nibify's covers, or Spotify's own page */
+  home: HomePage;
+  /** with nibify's Home: links to albums, playlists and artists open in nibify wherever they are, not only on its covers */
+  nibLinks: boolean;
   player: PlayerPlace;
   albumOpens: AlbumOpens;
   /** playlists to a row in the 2D view (0: as many as fit) */
@@ -216,6 +221,8 @@ export function loadSettings(): Settings {
     accent,
     accentColour: hexOr(saved.accentColour, '#d6a84e'),
     scheme: chosen,
+    home: saved.home === 'spotify' ? 'spotify' : 'nibify',
+    nibLinks: saved.nibLinks !== false,
     // (the one there is now, whichever was kept)
     player: 'modified',
     albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
@@ -311,6 +318,14 @@ export function setRecordPeeks(recordPeeks: boolean): void {
 }
 export function flipColumn(of: 'albumWithout' | 'listWithout', column: SongColumn): void {
   settings[of] = settings[of].includes(column) ? settings[of].filter((c) => c !== column) : [...settings[of], column];
+  save();
+}
+export function setHome(home: HomePage): void {
+  settings.home = home;
+  save();
+}
+export function setNibLinks(nibLinks: boolean): void {
+  settings.nibLinks = nibLinks;
   save();
 }
 export function setAlbumOpens(albumOpens: AlbumOpens): void {

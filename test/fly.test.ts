@@ -1,10 +1,15 @@
 // The cover pressed in nibify's own player goes to its place on the page it opens; a name just opens its page.
+import { setHome } from '../src/lib/settings.svelte';
 import { flight, flyTo } from '../src/lib/fly';
 import { createFakeSpotify } from '../src/spotify/fake';
 
 const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} }) as DOMRect;
 
 const flying = () => document.querySelector<HTMLElement>('.nib-flight');
+
+// (to Spotify's own pages: with nibify's Home they'd open in nibify, links.test.ts)
+beforeEach(() => setHome('spotify'));
+afterEach(() => setHome('nibify'));
 
 describe('the flight', () => {
   it('lifts first, then lands exactly on the spot', () => {

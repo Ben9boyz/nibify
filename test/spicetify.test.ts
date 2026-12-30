@@ -97,6 +97,23 @@ describe('the Spicetify adapter', () => {
     expect(seen).toEqual(['/', '/home']);
   });
 
+  it('asks about the pages Spotify opens, not about nibify’s own', () => {
+    stubSpicetify();
+    const H = (globalThis as Record<string, any>).Spicetify.Platform.History;
+    const opened: unknown[] = [];
+    const push = (to: unknown) => void opened.push(to);
+    H.push = push;
+    const s = createSpicetifyAdapter();
+    const off = s.guardPages((path) => path !== '/album/x');
+    H.push('/album/x');
+    H.push({ pathname: '/album/x', search: '?a' });
+    H.push('/album/y');
+    s.navigate('/album/x');
+    expect(opened).toEqual(['/album/y', '/album/x']);
+    off();
+    expect(H.push).toBe(push);
+  });
+
   it('says whether you went back there, and of a page that sends you on only where it sent you', () => {
     stubSpicetify();
     const heard = new Set<(l: unknown, a: string) => void>();

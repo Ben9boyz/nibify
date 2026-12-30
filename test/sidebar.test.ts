@@ -48,7 +48,7 @@ describe('the Nibify sidebar', () => {
   it("goes to the artist's page", async () => {
     const spotify = setup();
     await fireEvent.click(within(screen.getByRole('complementary', { name: 'Player' })).getByRole('button', { name: 'The Fakes' }));
-    expect(spotify.location()).toBe('/artist/fakes');
+    expect(spotify.location()).toBe('/accueil/discographie/fakes');
   });
 
   it('shows the elapsed and total time, and keeps the elapsed time moving', async () => {
@@ -322,7 +322,7 @@ describe('the Nibify sidebar', () => {
       expect(about.textContent).toContain('1,234,567 monthly listeners');
       expect(about.textContent).toContain('Four friends from Bergen who never met.');
       await fireEvent.click(within(about).getByRole('button', { name: 'The Fakes' }));
-      expect(spotify.location()).toBe('/artist/fakes');
+      expect(spotify.location()).toBe('/accueil/discographie/fakes');
     });
 
     it("opens the artist's About as Spotify's does: their photos, rank, followers, listeners and the whole story; closed with ✕ or Esc", async () => {

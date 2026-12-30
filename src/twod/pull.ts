@@ -10,6 +10,7 @@ import { mount, unmount } from 'svelte';
 import RecordStack from '../parts/RecordStack.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { dressIn } from '../lib/room.svelte';
+import { readRecord } from '../lib/records';
 import { keepInside, stepInto } from '../lib/focus';
 
 interface Shown {
@@ -49,7 +50,7 @@ export interface Pulled {
   readonly uri: string;
   readonly card: HTMLElement;
   /** Another card's record in its place, coming in from that side; false while it's still on its way out or home. */
-  swap(card: HTMLElement, shown: Shown, way: -1 | 1): boolean;
+  swap(card: HTMLElement, shown: Shown, way: -1 | 1, linked?: { uri: string }): boolean;
   /** One step back inside it, from an artist's discography; false when it's at the record itself. */
   back(): boolean;
   /** What the arrow keys flip through in it now, if anything. */
@@ -78,6 +79,9 @@ function slot(card: HTMLElement): Box {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
+/** from a name: up into place */
+const RISE = [{ opacity: 0, transform: 'translateY(26px) scale(0.985)' }, { opacity: 1, transform: 'none' }];
+
 const PRESSES = ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu', 'dragstart', 'keydown'];
 const stopped = (e: Event) => {
   e.preventDefault();
@@ -101,9 +105,12 @@ export function frames(from: Box, to: Box): Keyframe[] {
   ];
 }
 
-export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: Shown; start?: number; flip?: Flip; onclose: (leaving?: boolean) => void }): Pulled {
+export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: Shown; start?: number; flip?: Flip; linked?: boolean; onclose: (leaving?: boolean) => void }): Pulled {
   const { spotify, start, flip, onclose } = opts;
   let { card, uri } = opts;
+  // (`linked`: from a link somewhere in Spotify, not a cover in the 2D view. The picture beside it turns over; from a name
+  // alone there's nothing to: it comes up in its place)
+  let bare = !!opts.linked && !card.matches('img');
   const coverOf = (c: HTMLElement) => c.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
   let cover = coverOf(card);
 
@@ -125,6 +132,10 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     back.className = 'nib-pull-back';
     box.append(back);
     if (shown.coverUrl) dressIn(back, uri, shown.coverUrl);
+    else {
+      const of = uri;
+      readRecord(spotify, of).then((r) => r.coverUrl && back.isConnected && dressIn(back, of, r.coverUrl), () => {});
+    }
     const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, flip, onclose } });
     return { back, app, off: () => (void unmount(app), back.remove()) };
   };
@@ -150,7 +161,11 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   // flat once it's out: no 3D on the text while it's read
   const settle = () => box.classList.add('out');
   if (reduced()) settle();
-  else {
+  else if (bare) {
+    settle();
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+    box.animate(RISE, { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+  } else {
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MS * 0.6 });
     void box.animate(frames(from, to), { duration: MS }).finished.then(settle, settle);
   }
@@ -204,15 +219,16 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
     back: () => record.app.back(),
     flipping: () => record.app.flipping(),
     artist: (uri) => record.app.artist(uri),
-    swap(next, shown, way) {
+    swap(next, shown, way, linked) {
       if (closing || !box.classList.contains('out')) return false;
       // (it goes home to the new one's slot, so that's the empty one now, and in sight)
       if (cover) cover.style.visibility = '';
       card = next;
-      uri = next.dataset.uri!;
+      uri = linked?.uri ?? next.dataset.uri!;
+      bare = !!linked && !next.matches('img');
       cover = coverOf(card);
       if (cover) cover.style.visibility = 'hidden';
-      card.scrollIntoView?.({ block: 'nearest' });
+      if (!linked) card.scrollIntoView?.({ block: 'nearest' });
       const was = record;
       record = putIn(shown);
       record.back.classList.add('flipped');
@@ -243,7 +259,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
         if (cover) cover.style.visibility = '';
       };
       if (reduced() || !card.isConnected) return (closing = Promise.resolve(done()));
-      if (leaving) {
+      if (leaving || bare) {
         // the page it opened is coming up under it: it lets go
         const gone = [{ opacity: 1 }, { opacity: 0 }];
         dim.animate(gone, { duration: 180, fill: 'forwards' });

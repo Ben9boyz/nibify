@@ -32,6 +32,7 @@
   import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setCoverLine, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
+  import HomeChoice from './HomeChoice.svelte';
   import KeysTab from './KeysTab.svelte';
   import More from './More.svelte';
   import LibraryTab from './LibraryTab.svelte';
@@ -175,6 +176,7 @@
         {:else if side === 'keys'}
           <KeysTab {onclose} />
         {:else if side === '2d'}
+          <HomeChoice {spotify} />
           <section>
             <h4>Covers</h4>
             <div class="rows" class:linked={settings.rowsLinked}>

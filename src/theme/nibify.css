@@ -428,6 +428,24 @@ body.nibify.nibify .nib-top-round svg {
   width: 20px !important;
   height: 20px !important;
 }
+/* Settings → Home → Spotify's: its own Home button is back (compact hides it), and nibify's view beside it is four covers, not
+   a second house */
+body.nibify.nibify.nib-spotify-home #global-nav-bar :is(.main-globalNav-searchContainer > button:first-child, button[aria-label='Home']):not(.custom-navlink, #nibify-none) {
+  display: grid !important;
+}
+body.nibify.nibify.nib-spotify-home .nib-top-2d :is(svg, span, div) {
+  display: none !important;
+}
+body.nibify.nibify.nib-spotify-home .nib-top-2d::before {
+  content: '';
+  position: static;
+  width: 20px;
+  height: 20px;
+  opacity: 1;
+  border-radius: 0;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Crect x='4' y='4' width='6.500' height='6.500' rx='1.500'/%3E%3Crect x='13.500' y='4' width='6.500' height='6.500' rx='1.500'/%3E%3Crect x='4' y='13.500' width='6.500' height='6.500' rx='1.500'/%3E%3Crect x='13.500' y='13.500' width='6.500' height='6.500' rx='1.500'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 body.nibify.nibify :is(.nib-top-round, .nib-top-me):focus-visible {
   outline: 2px solid var(--nib-brass);
   outline-offset: 2px;
