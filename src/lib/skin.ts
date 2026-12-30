@@ -39,7 +39,7 @@ export function split(text: string, at: string): string[] {
 const TOKENS: Record<Part, readonly string[]> = {
   letters: ['--nib-display', '--sk-slant', '--sk-title', '--sk-track', '--sk-weight', '--sk-aside', '--sk-bar-name'],
   panels: ['--sk-panel', '--sk-panel-r', '--sk-panel-edge', '--nib-shadow'],
-  buttons: ['--sk-btn', '--sk-btn-on', '--sk-btn-ink', '--sk-btn-edge', '--sk-btn-r', '--sk-pill-r', '--sk-row', '--sk-row-r', '--sk-nav'],
+  buttons: ['--sk-btn', '--sk-btn-on', '--sk-pick', '--sk-pick-ink', '--sk-btn-ink', '--sk-btn-edge', '--sk-btn-r', '--sk-pill-r', '--sk-row', '--sk-row-r', '--sk-nav'],
   slab: ['--sk-slab', '--sk-slab-line', '--sk-slab-edge', '--sk-slab-r'],
   play: ['--sk-play', '--sk-play-ink', '--sk-play-edge', '--sk-play-r'],
   covers: ['--sk-cover-r', '--sk-frame', '--sk-mat', '--sk-name', '--sk-name-track', '--sk-foot', '--sk-side', '--sk-tilt', '--sk-halo', '--sk-line-r', '--sk-back', '--sk-back-on'],

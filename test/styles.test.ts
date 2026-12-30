@@ -163,3 +163,22 @@ it('every painted theme has a volume handle of its own', () => {
   expect(shapes.filter((s) => !s.includes('--sk-knob-w'))).toEqual([]);
   expect(new Set(shapes).size).toBe(themes.length);
 });
+
+// Home is compact's own page, drawn by React in Spotify and by a stand-in in the tests: a style or a search on a class only
+// the stand-in has does nothing in Spotify. Every theme's heading style once sat on such a one.
+describe("Home's classes", () => {
+  it('are ones the real page has', () => {
+    const SRC = join(__dirname, '../src');
+    const page = ['CustomApps/accueil/index.js', 'Extensions/accueil-core.js']
+      .map((f) => readFileSync(join(__dirname, '../vendor/spicetify-compact/spicetify', f), 'utf8'))
+      .join('\n');
+    const has = new Set(page.match(/\bacc-[a-z0-9]+(?:-[a-z0-9]+)*/g));
+    const lost = (readdirSync(SRC, { recursive: true }) as string[])
+      .filter((f) => /\.(css|ts|svelte)$/.test(f))
+      .flatMap((f) => [...readFileSync(join(SRC, f), 'utf8').matchAll(/\.(acc-[a-z0-9]+(?:-[a-z0-9]+)*)/g)].map((m) => ({ f, c: m[1]! })))
+      .filter(({ c }) => !has.has(c))
+      .map(({ f, c }) => `${f}: ${c}`);
+    expect(has.size).toBeGreaterThan(50);
+    expect(lost).toEqual([]);
+  });
+});

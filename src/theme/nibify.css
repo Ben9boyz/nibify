@@ -943,6 +943,8 @@ body.nibify .acc-page .acc-toolbar {
 }
 .nib-group-fold > svg {
   transition: transform 0.2s;
+  /* (a theme may draw the heading's own letters with a picture: no colour to take) */
+  color: var(--nib-muted);
 }
 .nib-group.is-shut .nib-group-fold > svg {
   transform: rotate(-90deg);
@@ -1927,7 +1929,18 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
   position: relative;
   margin-inline: -4px;
   background: none !important;
-  transform: rotate(calc(var(--nib-tilt, 0deg) * var(--sk-tilt, 1)));
+  --nib-lean: calc(var(--nib-tilt, 0deg) * var(--sk-tilt, 1));
+  transform: rotate(var(--nib-lay, 0deg));
+  transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+/* (the cover lies at its angle, with its line round it; its name stays straight, in line with the ones beside it. In a
+   theme what the cover is stuck to or hangs in lies at the same angle, so there it's the whole card) */
+:root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
+  --nib-lay: var(--nib-lean);
+}
+:root:not([data-nib-scene]) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img),
+:root:not([data-nib-scene]) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)::before {
+  transform: rotate(var(--nib-lean, 0deg));
   transition: transform 260ms cubic-bezier(0.3, 0.9, 0.3, 1);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):hover,
@@ -1935,6 +1948,7 @@ body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):foc
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile).nib-playing,
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)[aria-expanded='true'] {
   z-index: 2;
+  --nib-lean: 0deg;
   transform: rotate(0deg) translateY(-6px);
 }
 body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):focus-visible {
@@ -2096,7 +2110,9 @@ body.nibify .acc-page :is(.acc-cover, .acc-tile-img) {
   contain: size layout;
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
+  body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile),
+  :root:not([data-nib-scene]) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img),
+  :root:not([data-nib-scene]) body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile)::before {
     transition: none;
   }
 }
@@ -3710,4 +3726,12 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
 /* the headings of nibify's pages, in the serif its other headings have (a theme sets its own, skins.css) */
 :root:not([data-nib-scene]) body.nibify .acc-page .acc-title {
   font: 500 26px/1.2 var(--nib-display, 'Fraunces'), serif;
+}
+/* (a folder's, over its covers, and the boxes': smaller, and without what a theme puts after a heading: how many there
+   are stands there) */
+:root body.nibify.nibify.nibify .acc-page :is(.acc-col-head, .acc-tidy-head) .acc-title {
+  font-size: calc(var(--sk-title, 27px) * 0.76);
+}
+:root body.nibify.nibify.nibify .acc-page :is(.acc-col-head, .acc-tidy-head) .acc-title::after {
+  content: none;
 }

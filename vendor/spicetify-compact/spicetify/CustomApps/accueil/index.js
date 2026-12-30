@@ -1465,7 +1465,7 @@ function Section({ title, items, limit: about }) {
   const shown = open || !limit ? items : items.slice(0, limit);
   return h("section", { className: "acc-section" },
     h("div", { className: "acc-section-head" },
-      h("h2", null, title),
+      h("h2", { className: "acc-title" }, title),
       limit && items.length > limit && h("button", { className: "acc-link", onClick: () => setOpen(!open) }, open ? tr("Réduire") : tr("Tout afficher ({n})", { n: items.length }))),
     h(Grid, { items: shown, box }));
 }
@@ -1957,6 +1957,8 @@ function StyleShelf({ items, what, styles, names, progress, value, onChange }) {
   if (progress) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Analyse des styles de ta bibliothèque… {done}/{total} playlists (une seule fois)", progress));
   if (!names.length) return h("div", { className: "acc-hint nib-shelf-hint" }, tr("Astuce : range tes playlists dans des dossiers (Électro, Rap, Jazz…) pour filtrer et lancer par style."));
   const options = [...names, MIXED].map((st) => [st, items.filter((c) => (styles[c.uri] ?? MIXED) === st)]).filter(([, list]) => list.length);
+  // (all of it in one: nothing to choose)
+  if (options.length < 2 && value === "all") return null;
   return h(Shelf, { label: tr("Dossiers") }, options.map(([st, list]) => h(Pocket, { key: st, label: nibPlainName(tr(st)), title: tr("Un album va avec le dossier où ses artistes sont le plus"), what, items: list, on: value === st, sign: h(FolderSign), pin: folders[st]?.uri,
     onPick: () => onChange(value === st ? "all" : st), onPlay: folders[st] && (() => playFolder(folders[st])) })));
 }
@@ -1976,7 +1978,7 @@ function Groups({ groups, action, children }) {
     const shut = folded.has(g.id);
     return h("section", { key: g.id, className: "nib-group" + (shut ? " is-shut" : "") },
       h("div", { className: "acc-col-head" },
-        h("h2", null, h("button", { type: "button", className: "nib-group-fold", "aria-expanded": !shut, onClick: () => fold(g.id) }, h(ChevronIcon), g.path && h("span", { className: "nib-group-path" }, g.path), g.label)),
+        h("h2", { className: "acc-title" }, h("button", { type: "button", className: "nib-group-fold", "aria-expanded": !shut, onClick: () => fold(g.id) }, h(ChevronIcon), g.path && h("span", { className: "nib-group-path" }, g.path), g.label)),
         h("span", { className: "acc-count" }, g.items.length),
         g.inside && h("button", { type: "button", className: "nib-group-in", onClick: g.inside.open }, nibInside(g.inside.n), h(ChevronIcon)),
         g.folder && h("button", { type: "button", className: "nib-group-play", title: tr("Lancer {name} en aléatoire", { name: g.label }), "aria-label": tr("Lancer {name} en aléatoire", { name: g.label }), onClick: () => playFolder(g.folder).catch((e) => notify(tr("Lecture impossible : ") + errMsg(e), true)) }, h(PlayIcon)),
@@ -2068,7 +2070,7 @@ function Tiles({ items, all }) {
 }
 function Column({ id, label, items, action }) {
   return h("div", { className: "acc-col" },
-    h("div", { className: "acc-col-head" }, h("h2", null, label), h("span", { className: "acc-count" }, items.length), action),
+    h("div", { className: "acc-col-head" }, h("h2", { className: "acc-title" }, label), h("span", { className: "acc-count" }, items.length), action),
     items.length
       ? h(Tiles, { items, all: id === "others" || id === "all" })
       : h("div", { className: "acc-sub" }, tr("Aucune playlist")));
@@ -2478,7 +2480,7 @@ function TidyPanel({ onClose }) {
 
   return h("div", { className: "acc-tidy" },
     h("div", { className: "acc-tidy-head" },
-      h("h2", null, tr("Suggestions de rangement")),
+      h("h2", { className: "acc-title" }, tr("Suggestions de rangement")),
       h("div", { className: "acc-sorts" },
         !progress && h("button", { className: "acc-sort", onClick: run }, tr("Actualiser")),
         h("button", { className: "acc-sort", onClick: onClose }, tr("Fermer")))),
@@ -2593,8 +2595,10 @@ function MyAlbums() {
   const looked = useNibLater(search);
   const folderOf = (c) => styles[c.uri] ?? MIXED;
   const byFolder = axis === "styles" && names.length > 0 && !progress && sort !== "half";
-  const groups = byFolder && [...names, MIXED].filter((st) => ![...names, MIXED].includes(style) || st === style)
+  const apart = byFolder && [...names, MIXED].filter((st) => ![...names, MIXED].includes(style) || st === style)
     .map((st) => ({ id: "albums:" + st, label: nibPlainName(tr(st)), items: sorted.filter((c) => folderOf(c) === st).filter(bySearch(looked)) })).filter((g) => g.items.length);
+  // nibify: all of them in one folder: no heading over the lot
+  const groups = apart && (apart.length > 1 || style !== "all") ? apart : null;
   const shown = groups ? groups.flatMap((g) => g.items) : sorted.filter(axis === "moods" ? byMood(style, mood.moods) : () => true).filter(bySearch(looked));
   return h(Status, { state }, () =>
     h("section", { className: "acc-section" },
@@ -3604,7 +3608,7 @@ function StatsView({ period: asked }) {
   if (!s) return h(NibWaiting, { kind: "plain" });
   if (!records.length) return h("section", { className: "acc-section" },
     h("div", { className: "acc-scard acc-stats-intro" },
-      h("h2", null, tr("Tes stats démarrent maintenant")),
+      h("h2", { className: "acc-title" }, tr("Tes stats démarrent maintenant")),
       h("p", { className: "acc-sub" }, tr("Chaque titre écouté est noté à partir d'aujourd'hui, sur cet ordinateur. Reviens après quelques morceaux, ou importe ton historique Spotify pour remonter plus loin."))),
     h(SpotifyTops),
     h(StatsHint, { records }));
@@ -4190,7 +4194,7 @@ function AccueilApp() {
   if (statsOpen) {
     over = h(React.Fragment, { key: "stats" },
       h("button", { className: "acc-link acc-back", onClick: () => Spicetify.Platform.History.push("/accueil") }, tr("← Accueil")),
-      h("header", { className: "acc-header" }, h("h1", { className: "acc-page-title" }, tr("Stats"))),
+      h("header", { className: "acc-header" }, h("h1", { className: "acc-page-title acc-title" }, tr("Stats"))),
       h("nav", { className: "acc-subnav" },
         STATS_PERIODS.map((t) => h("button", { key: t.id, className: "acc-chip" + (t.id === period ? " is-on" : ""), onClick: () => setPeriod(t.id) }, t.label)),
         h("span", { className: "acc-subnav-end" },

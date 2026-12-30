@@ -556,7 +556,7 @@ describe("Spotify's library, made iTunes-style", () => {
     stopCards();
     // (one set of rules for both: the 2D view's tilt, lift, playing ring and names on hover reach the library's grid)
     const both = (r: { sel: string }) => r.sel.includes('.acc-page') && r.sel.includes('.nib-library-view-host');
-    expect(rules.some((r) => both(r) && /rotate\((calc\()?var\(--nib-tilt/.test(r.body))).toBe(true);
+    expect(rules.some((r) => both(r) && /--nib-lean: calc\(var\(--nib-tilt/.test(r.body))).toBe(true);
     expect(rules.some((r) => both(r) && r.sel.includes('.nib-playing') && /box-shadow/.test(r.body))).toBe(true);
     expect(rules.some((r) => both(r) && r.sel.includes(".nib-names-over") && r.sel.includes('.acc-tile-name'))).toBe(true);
     // (but not the 2D view's covers to a row: the library is narrow)
