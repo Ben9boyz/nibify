@@ -32,6 +32,30 @@ describe('Recommended', () => {
     expect(names()).toHaveLength(10);
   });
 
+  it('one press on a song’s cover plays it, and a double press on the rest of its row', async () => {
+    const spotify = fake();
+    const plays = vi.spyOn(spotify, 'playAlbum');
+    render(AlbumDrop, { spotify, uri: LIST, onclose: () => {} });
+    await waitFor(() => expect(names()).toHaveLength(10), { timeout: 2000 });
+    const row = within(box()).getByRole('button', { name: 'Play More 3' });
+    await fireEvent.click(row, { detail: 1 });
+    expect(plays).not.toHaveBeenCalled();
+    await fireEvent.click(row.parentElement!.querySelector('.pic')!, { detail: 1 });
+    expect(plays).toHaveBeenLastCalledWith('spotify:album:m3', more[2]!.uri);
+    await fireEvent.click(row, { detail: 2 });
+    expect(plays).toHaveBeenCalledTimes(2);
+  });
+
+  it('a song’s album opens in nibify over the playlist, not on Spotify’s page', async () => {
+    const spotify = fake();
+    const onrecord = vi.fn();
+    render(AlbumDrop, { spotify, uri: LIST, onclose: () => {}, onrecord });
+    await waitFor(() => expect(names()).toHaveLength(10), { timeout: 2000 });
+    await fireEvent.click(box().querySelector('.alb a')!);
+    expect(onrecord.mock.lastCall![0]).toBe('spotify:album:m1');
+    expect(spotify.location()).toBe('/accueil');
+  });
+
   it('says so when Spotify does not answer, with a way to ask again; none under an album', async () => {
     const { unmount } = render(AlbumDrop, { spotify: fake('fails'), uri: LIST, onclose: () => {} });
     await waitFor(() => expect(within(box()).getByRole('button', { name: 'Try again' })).toBeTruthy(), { timeout: 2000 });

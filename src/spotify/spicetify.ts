@@ -752,6 +752,20 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           coverUrl: coverHttps(t.album?.images?.[0]?.url),
         }));
     },
+    async albumOfSong(uri) {
+      const now = playing();
+      if (now?.uri === uri && now.album.uri) return now.album.uri;
+      const G = Spicetify.GraphQL;
+      const id = uri.split(':')[2];
+      for (const ask of [
+        async () => (await G.Request(G.Definitions.getTrack, { uri }))?.data?.trackUnion?.albumOfTrack?.uri,
+        async () => (await Spicetify.CosmosAsync.get(`https://api.spotify.com/v1/tracks/${id}`))?.album?.uri,
+      ]) {
+        const found = await ask().catch(() => null);
+        if (typeof found === 'string' && found.startsWith('spotify:album:')) return found;
+      }
+      return null;
+    },
     // Songs that go with a playlist. The service behind Spotify's own "Recommended" isn't written down anywhere, and may
     // refuse: then the radio of one of the playlist's songs, which is made of songs that go with it too.
     async recommended(uri, songs, skip, most) {

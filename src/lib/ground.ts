@@ -16,6 +16,8 @@ export interface CoverTone {
   /** its liveliest colour (the main one when it has none), #rrggbb */
   accent: string
   light: number
+  /** picked by hand, as soft as it's meant to be: a cover's own is made livelier */
+  calm?: boolean
 }
 
 /** the room's colours: the app.css tokens of the same meaning */
@@ -189,8 +191,8 @@ export function groundFor(tone: CoverTone | null): Ground | null {
   const muted = readable(h, Math.min(c, 0.06), lightRoom ? 0.4 : 0.66, lightRoom ? -1 : 1, backs, 5)
   // the accent: the cover's liveliest colour; a grey cover (black and white, say) has none, so its accent is grey too,
   // near-white in a dark room and near-black in a light one (nibify: nibify-old gave it brass)
-  const lively = acc.c >= 0.15
-  const [ah, ac] = lively ? [acc.h, Math.max(0.45, Math.min(acc.c, 0.7))] : [h, 0]
+  const lively = acc.c >= (tone.calm ? 0.04 : 0.15)
+  const [ah, ac] = lively ? [acc.h, tone.calm ? acc.c : Math.max(0.45, Math.min(acc.c, 0.7))] : [h, 0]
   // (in a light room a lively accent starts from its own lightness and needs 3:1, as bars, outlines and buttons do: it
   // stays the record's colour (Beatopia's pink) rather than darkening to raspberry; the owner's choice)
   const from = lively ? (lightRoom ? clamp((acc.l - 0.42) / 0.33) * 0.33 + 0.42 : 0.6) : lightRoom ? 0.18 : 0.86

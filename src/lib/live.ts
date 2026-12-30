@@ -74,6 +74,12 @@ vec3 carried(vec2 p, float reach, float round1, float size) {
   return mix(one, two, smoothstep(0.15, 0.85, abs(2.0 * a - 1.0)));
 }
 
+vec2 glide(vec2 p) {
+  float by = clamp(0.5 + 0.5 * strong, 0.5, 1.5);
+  vec2 on = vec2(sin(t * 0.09), 0.7 * cos(t * 0.07)) * 0.03 * by;
+  return p * (0.94 - 0.03 * by * cos(t * 0.05)) + on;
+}
+
 // a pane's thick rim, as lib/liquid.ts has it: how far inward the picture is looked at (px), and how much of this point is glass
 vec3 rim(vec2 at) {
   vec3 bent = vec3(0.0);
@@ -97,7 +103,8 @@ void main() {
   vec3 lens = glass > 0.5 ? rim(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size * win) : vec3(0.0);
   p += vec2(lens.x, -lens.y) / max(win.x, win.y);
   // (the cover itself keeps its place and is only stirred; the stream is carried far)
-  vec3 c = carried(p, mix(0.4, 7.0, flow) * strong, mix(9.0, 14.0, flow), flow);
+  // (hardly blurred it's a picture you know: melted it looked broken, so it only glides, as if you moved past it)
+  vec3 c = flow < 0.1 ? look(glide(p)) : carried(p, mix(0.4, 7.0, flow) * strong, mix(9.0, 14.0, flow), flow);
   // (two of it over each other are duller than either)
   c = clamp(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.3 * flow), 0.0, 1.0);
 
@@ -138,6 +145,8 @@ export interface Painter {
   /** what it shows from the next picture on; resolves when that's ready to be drawn */
   show(scene: Scene): Promise<void>;
   draw(now: Moment): void;
+  /** drawn in another floor from now on, the same picture going on */
+  into(floor: HTMLElement): void;
   /** too much for this card: fewer pixels from now on. False when it's as small as it gets */
   less(): boolean;
   ready(): boolean;
@@ -265,6 +274,11 @@ export function painter(floor: HTMLElement, lost: () => void): Painter | null {
     },
     get size() {
       return size;
+    },
+    into(to) {
+      sized.disconnect();
+      to.appendChild(canvas);
+      sized.observe(to);
     },
     less() {
       if (!now || size[0] < 1000) return false;

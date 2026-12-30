@@ -260,7 +260,6 @@
   --sk-plank: #8a5f3b;
   --sk-tilt: 0;
   --sk-pill-r: 14px;
-  --sk-name: 600 13px/1.3 'Bitter';
   --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-wood) 92%, transparent), color-mix(in srgb, var(--sk-wood-dark) 92%, transparent));
   --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 84%, var(--nib-ink)), var(--nib-brass));
   --sk-btn-ink: var(--nib-on-brass);
@@ -308,6 +307,11 @@
 }
 :root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) {
   margin-bottom: 18px;
+}
+/* (the cards lie 8px over each other: their pieces of the shelf only meet, or its shadow was twice as dark there) */
+:root[data-nib-scene='forest'] body.nibify .acc-page .acc-card::after {
+  --sk-back-on: '';
+  inset: 7.5px 3.75px auto;
 }
 /* (taken off the shelf by itself: the shelf stays) */
 :root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile):is(:hover, :focus-visible, .nib-playing, [aria-expanded='true']) {
@@ -1042,6 +1046,7 @@
   --sk-knob-w: 16;
   --sk-knob-h: 16;
   --sk-knob-r: 50%;
-  --sk-knob: linear-gradient(165deg, color-mix(in srgb, var(--sk-shine) 92%, transparent), color-mix(in srgb, var(--sk-shine) 48%, transparent));
-  --sk-knob-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-shine) 70%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--nib-shadow) 30%, transparent), 0 3px 8px -2px rgba(0, 0, 0, 0.55);
+  --sk-knob: linear-gradient(color-mix(in srgb, var(--sk-shine) 94%, transparent), color-mix(in srgb, var(--sk-shine) 86%, transparent));
+  --sk-knob-edge: 0 1px 4px -1px rgba(0, 0, 0, 0.45);
+  --sk-vol-fill: linear-gradient(var(--nib-ink), var(--nib-ink));
 }

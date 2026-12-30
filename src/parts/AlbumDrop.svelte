@@ -435,13 +435,14 @@
     unpick();
     const artist = discographyOf(uri);
     if (artist && onartist) return onartist(uri, (e.currentTarget as Element).textContent ?? '');
-    openRecord(uri);
+    openRecord(uri, (e.currentTarget as Element).textContent?.trim());
   }
   /** another record, a playlist's song's album: over this one, where links lead into nibify */
-  function openRecord(to: string): void {
+  function openRecord(to: string, called = ''): void {
+    // (a recommended song's isn't among these: its name is on the link)
     const from = album?.songs.find((s) => s.album.uri === to);
-    if (to === uri || !from || !onrecord || !linksHere(to)) return leaveFor(to);
-    onrecord(to, { name: from.album.name, coverUrl: from.coverUrl }, []);
+    if (to === uri || !onrecord || !linksHere(to)) return leaveFor(to);
+    onrecord(to, { name: from?.album.name ?? called, coverUrl: from?.coverUrl ?? null }, []);
   }
   /** the cover, pressed: as on Spotify's own page, large, or your own playlist's details to change */
   const own = $derived(isList && !!album?.own);

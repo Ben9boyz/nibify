@@ -295,11 +295,11 @@ describe('the one ⚙', () => {
       await tab('Colours');
       await pick('Look', 'Noir');
       await fireEvent.click(screen.getByRole('button', { name: /^Build your own/ }));
-      expect(saved()).toMatchObject({ look: 'custom', design: { colours: 'noir', behind: 'noir', parts: { covers: 'noir' } }, own: [{ name: 'My theme' }] });
+      expect(saved()).toMatchObject({ look: 'custom', design: { colours: 'noir', behind: 'noir', parts: { letters: 'noir' } }, own: [{ name: 'My theme' }] });
       await fireEvent.click(screen.getByRole('tab', { name: 'Covers' }));
       await pick('Covers', 'Paper');
       await fireEvent.input(screen.getByRole('slider', { name: 'Corners' }), { target: { value: '22' } });
-      expect(saved().own[0].design).toMatchObject({ parts: { covers: 'paper', panels: 'noir' }, dials: { coverRound: 22 } });
+      expect(saved().own[0].design).toMatchObject({ parts: { covers: 'paper', letters: 'noir' }, dials: { coverRound: 22 } });
       expect(document.querySelector('style.nibify-made')).toBeNull(); // (the room isn't started here)
       await fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
       expect(saved().design.dials.coverRound).toBeNull();

@@ -678,7 +678,7 @@
     pointer-events: none;
     background:
       linear-gradient(90deg, transparent 22%, color-mix(in srgb, var(--nib-room) 26%, transparent) 46%),
-      radial-gradient(120% 100% at 40% 45%, transparent 45%, color-mix(in srgb, var(--nib-shade) 40%, transparent));
+      radial-gradient(120% 100% at 40% 45%, transparent 45%, color-mix(in srgb, var(--nib-shade) 26%, transparent));
     will-change: transform;
   }
   :global(:root:not([data-ground='light'])) .full {

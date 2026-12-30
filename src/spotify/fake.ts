@@ -322,6 +322,7 @@ export function createFakeSpotify(
       });
       return { uri, name: p.name, artists: [], coverUrl: null, songs, editable: !p.theirs, own: !p.theirs };
     },
+    albumOfSong: async (uri) => known.get(uri)?.album.uri ?? null,
     async radio() {
       if (!opts.radio) throw new Error('no radio');
       return opts.radio;

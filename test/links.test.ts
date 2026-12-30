@@ -1,5 +1,5 @@
 // Settings → Home: nibify's Home or Spotify's, and links to records and artists leading into nibify with nibify's.
-import { fireEvent } from '@testing-library/svelte';
+import { fireEvent, waitFor } from '@testing-library/svelte';
 import { homeChanged, ownHome } from '../src/home';
 import { openInNibify, recordIn, startLinks } from '../src/lib/links';
 import { setAlbumOpens, setHome, setNibLinks } from '../src/lib/settings.svelte';
@@ -51,6 +51,31 @@ describe('links', () => {
     expect(spotify.location()).toBe('/search');
     await press('#artist');
     expect(spotify.location()).toBe('/accueil/discographie/fakes');
+  });
+
+  it('opens a song’s album where its name leads to a page of its own; that page when no one knows the album', async () => {
+    spotify = createFakeSpotify({ start: '/search', albums: [ALBUM], catalog: [fakeTrack('Sideb', 'spotify:album:x')] });
+    stops.forEach((s) => s());
+    stops = [startDrops(spotify), startLinks(spotify), ownHome(spotify)];
+    const id = fakeTrack('Sideb').uri.split(':')[2];
+    document.querySelector('.Root__main-view')!.insertAdjacentHTML('beforeend', `<a id="song" href="/track/${id}">Side B</a><a id="lost" href="/track/nowhere">?</a>
+`);
+    await press('#lost');
+    await waitFor(() => expect(spotify.location()).toBe('/track/nowhere'));
+    expect(out()).toBeNull();
+    await press('#song');
+    await waitFor(() => expect(out()).not.toBeNull());
+    setNibLinks(false);
+    await press('#song');
+    await waitFor(() => expect(spotify.location()).toBe(`/track/${id}`));
+  });
+
+  it('a song’s row tells its album by itself: Spotify isn’t asked', async () => {
+    const asked = vi.spyOn(spotify, 'albumOfSong');
+    document.querySelector('.Root__main-view')!.insertAdjacentHTML('beforeend', '<div role="row"><a id="inrow" href="/track/other">Side A</a><a href="/album/x">Turned Over</a></div>');
+    await press('#inrow');
+    expect(out()).not.toBeNull();
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it('catches the pages Spotify opens by itself after a press, a menu’s too, not one it just made or opens unasked', async () => {

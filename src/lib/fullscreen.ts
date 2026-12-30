@@ -5,6 +5,7 @@
 // neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes, just
 // after it has begun to sink.
 import { flushSync, mount, unmount } from 'svelte';
+import { danceBack } from './dance';
 import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
 import { settings } from './settings.svelte';
@@ -89,6 +90,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       host.remove();
     };
     leaving = gone;
+    danceBack();
     host.classList.add('nib-leaving');
     host.inert = true;
     // (its own sinking alone: the record in it turns for as long as music plays, and would keep it here, unseen, for good)

@@ -286,7 +286,7 @@ body.nibify .Root__top-container > .nib-dance {
   display: none;
 }
 /* Liquid Glass (Settings → Colours; src/lib/liquid.ts lays the panes): the album art behind next to unveiled, and the
-   window's parts on clear, thick glass: the art bends at its rim, a light from the upper left runs along the edge, and
+   window's parts on clear, thick glass: the art bends a hair at its rim, with one soft edge to it, and
    the glass itself carries as much of the room's colour as its text needs */
 .nib-lenses {
   position: absolute;
@@ -310,9 +310,7 @@ body.nib-library-wide .nib-pane[data-of='page'] {
   inset: 0;
   border-radius: inherit;
   box-shadow: var(--nib-rim);
-  background:
-    linear-gradient(165deg, color-mix(in srgb, var(--nib-shine) 13%, transparent), transparent 30%, transparent 78%, color-mix(in srgb, var(--nib-shine) 6%, transparent)),
-    color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 40%), transparent);
+  background: color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 40%), transparent);
 }
 /* the room standing still: its picture, bent and drawn once (src/lib/liquid.ts) */
 .nib-still {
@@ -352,9 +350,8 @@ body.nib-library-wide .nib-pane[data-of='page'] {
   /* over the art behind everything, the window's and full screen's alike: it's calm behind words and covers, and the same
      picture wherever you are (src/lib/room.svelte.ts GLASS_TONE has these two too) */
   --nib-tone: color-mix(in srgb, var(--nib-room) 42%, transparent);
-  --nib-rim:
-    inset 1.5px 1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 62%, transparent), inset -1.5px -1.5px 1px -0.5px color-mix(in srgb, var(--nib-shine) 34%, transparent),
-    inset 0 0 0 1px color-mix(in srgb, var(--nib-shine) 12%, transparent), inset 0 0 22px color-mix(in srgb, var(--nib-shine) 9%, transparent);
+  /* (one soft edge, a little lighter along the top: with a bright one round everything it was all you saw) */
+  --nib-rim: inset 0 1px 0 color-mix(in srgb, var(--nib-shine) 12%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--nib-shine) 9%, transparent);
 }
 /* (dark glass dims what's behind it and leaves its colour, where a tint would grey it; src/lib/room.svelte.ts GLASS) */
 :root[data-nib-look='glass'][data-ground='dark'] {
@@ -362,9 +359,9 @@ body.nib-library-wide .nib-pane[data-of='page'] {
   --nib-tone: color-mix(in srgb, color-mix(in srgb, var(--nib-room) 50%, var(--nib-shadow)) 46%, transparent);
 }
 /* the small glass: the top bar's buttons and search, and full screen's rows of buttons */
-/* a menu: thick glass, not see-through (its words lie over covers): the same rim, and the light going out down it */
+/* a menu: thick glass, not see-through (its words lie over covers): the same rim */
 :root[data-nib-look='glass'] body.nibify :is(.nib-menu, .nib-own-menu) {
-  --nib-menu-sheen: linear-gradient(168deg, color-mix(in srgb, var(--nib-shine) 14%, transparent), transparent 34%);
+  --nib-menu-sheen: none;
   border-radius: 14px;
   box-shadow:
     var(--nib-rim),
@@ -380,13 +377,20 @@ body.nib-library-wide .nib-pane[data-of='page'] {
   backdrop-filter: blur(5px) var(--nib-pane-tone, saturate(1.4));
   box-shadow:
     var(--nib-rim),
-    0 8px 22px -8px rgba(0, 0, 0, 0.5) !important;
+    0 6px 18px -10px rgba(0, 0, 0, 0.35) !important;
 }
 :root[data-nib-look='glass'] body.nibify .Root__globalNav form {
   border-radius: 999px;
 }
 :root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round:hover, .nib-top-me:hover, .nib-top-round.nib-top-on) {
   background: color-mix(in srgb, var(--nib-ink) 22%, color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent)) !important;
+}
+/* Aurora's northern light along the bottom bar, right under where you look: a little fainter than on its panels (the owner's ask) */
+:root:root[data-nib-scene='midnight'] body.nibify.nib-bar :is(.main-nowPlayingBar-container, aside[data-testid='now-playing-bar']) {
+  --sk-panel:
+    linear-gradient(90deg, transparent 4%, var(--sk-north) 30%, var(--nib-brass) 62%, transparent 96%) top / 100% 1px no-repeat,
+    radial-gradient(60% 70px at 42% 0, color-mix(in srgb, var(--sk-north) 20%, transparent), transparent) no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 62%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 52%, transparent)));
 }
 /* the last record's room, fading off the new one's (src/lib/room.svelte.ts `fadeFrom`); in full screen too */
 /* (the headings have the new colour behind them: a stripe in what's still fading) */

@@ -28,6 +28,7 @@ import { startSetup, openSetup } from '../../src/lib/setup.svelte';
 import { startSettingsButton } from '../../src/settingsButton';
 import { startTopBar } from '../../src/topBar';
 import * as settings from '../../src/lib/settings.svelte';
+import * as own from '../../src/lib/own.svelte';
 import { startPlayerMode } from '../../src/playerMode.svelte';
 import { startSleep, sleepIn } from '../../src/lib/sleep.svelte';
 import Sidebar from '../../src/parts/Sidebar.svelte';
@@ -228,4 +229,4 @@ startSettingsButton(spotify);
 startTopBar({ windows: q.has('win'), spotify });
 // time passes
 setInterval(() => !spotify.nowPlaying().paused && spotify.playTo(spotify.nowPlaying().positionMs + 200), 200);
-Object.assign(window, { nib: { spotify, settings, sleepIn, openFullScreen, albums, play: (a = 0, s = 0) => spotify.play(albums[a]!.songs, albums[a]!.uri, s) } });
+Object.assign(window, { nib: { spotify, own, settings, sleepIn, openFullScreen, albums, play: (a = 0, s = 0) => spotify.play(albums[a]!.songs, albums[a]!.uri, s) } });

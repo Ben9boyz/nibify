@@ -297,6 +297,8 @@ export interface SpotifyAdapter {
   album(uri: string): Promise<Album>;
   /** A playlist's songs, in the same shape (one disc, numbered in order; each song keeps its own album and cover). */
   playlist(uri: string): Promise<Album>;
+  /** Which album a song is on; null when Spotify won't say. */
+  albumOfSong(uri: string): Promise<string | null>;
   /** Songs that go with a playlist, as Spotify recommends them under one of your own: none that's in it or in `skip`.
    *  Rejects when Spotify won't say. */
   recommended(uri: string, songs: readonly Track[], skip: readonly string[], most: number): Promise<Track[]>;

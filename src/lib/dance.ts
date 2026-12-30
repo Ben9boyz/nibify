@@ -8,11 +8,13 @@ import { timed } from './lag';
 import { glassDrawn, glassSpots } from './liquid';
 import { liveWhere, painter, type Moment, type Painter, type Scene } from './live';
 import { SCENE_T } from './scenes';
-import { settings } from './settings.svelte';
+import { liveNow } from './settings.svelte';
 
 const STEPS_A_SECOND = 30;
 /** how wide the last record's live picture is kept while it fades */
 const WAS_WIDE = 960;
+/** …and the one it leaves behind on its way to full screen or back */
+const COPY_WIDE = 1600;
 /** the tempo all these times are for, and a song's whose own isn't known */
 const BPM = 110;
 /** how long each takes to come back to where it began, seconds: never both at once, so it isn't seen to repeat */
@@ -53,7 +55,7 @@ let strength = 50;
 const FASTEST = 4;
 const rate = () => Math.min(FASTEST, (tempo / BPM) ** 1.5 * 4 ** (strength / 50 - 1));
 const clock = () => gone + (music ? (performance.now() - since) * rate() : 0);
-const still = () => !settings.coverMoves || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const still = () => !liveNow() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function each(): void {
   const moving = music && !still();
@@ -120,15 +122,42 @@ function run(): void {
   frame = requestAnimationFrame(tick);
 }
 
+/** a floor's own still copy of the live picture, taken away */
+const leave = (floor: Floor) => floor.el.querySelector('.nib-live-was')?.remove();
+/** The live picture goes on in another floor just where it is, and the one it was in keeps a still copy: made anew for each,
+ *  it began over, and the room was seen to change as full screen came and went. */
+function handOver(from: Floor, to: Floor): void {
+  const { paint } = from;
+  if (!paint?.ready() || !('live' in from.el.dataset)) return;
+  leave(from);
+  from.el.appendChild(copyOf(paint, COPY_WIDE));
+  leave(to);
+  paint.into(to.el);
+  to.el.dataset.live = '';
+  to.paint = paint;
+  from.paint = null;
+}
+/** Full screen starts to go: the window has the moving picture again, under it. */
+export function danceBack(): void {
+  if (floors.length < 2) return;
+  const top = floors.pop()!;
+  handOver(top, floors.at(-1)!);
+  floors.forEach(live);
+  each();
+}
+
 /** Has a floor drawn by the card, once the card has the picture; and not any more when there's none to draw. */
 function live(floor: Floor): void {
   if (!scene || cant) {
     floor.paint?.stop();
     floor.paint = null;
     delete floor.el.dataset.live;
+    leave(floor);
     if (floor === floors[0]) glassDrawn(false);
     return;
   }
+  // (one is drawn, for whichever is seen: under full screen the window has its last picture)
+  if (floor !== floors.at(-1)) return;
   const paint = (floor.paint ??= painter(floor.el, () => {
     // (the card gave up: the pieces take over)
     cant = true;
@@ -170,12 +199,15 @@ function fill(floor: HTMLElement): Animation[] {
 /** The two pieces, in `floor` (nibify.css .nib-dance); what it returns stops them. */
 export function dance(floor: HTMLElement): () => void {
   const mine: Floor = { el: floor, moves: fill(floor), paint: null };
+  const under = floors.at(-1);
   floors.push(mine);
+  if (under) handOver(under, mine);
   live(mine);
   each();
   return () => {
     const i = floors.indexOf(mine);
-    if (i >= 0) floors.splice(i, 1);
+    if (i > 0 && i === floors.length - 1) danceBack();
+    else if (i >= 0) floors.splice(i, 1);
     if (!floors.length) glassDrawn(false);
     for (const m of mine.moves) m.cancel();
     mine.paint?.stop();
@@ -212,7 +244,15 @@ function paced(change: () => void): void {
 }
 
 /** for the Report */
-export const danceReport = (): string => `${settings.coverMoves ? 'on' : 'off'}, at ${Math.round(tempo)} beats a minute, strength ${strength}${still() && settings.coverMoves ? ', still: the computer asks for less motion' : ''}${floors.at(-1)?.paint?.ready() ? `, drawn by the graphics card ${liveWhere()}` : cant ? ', the graphics card can’t draw it' : ''}`;
+export const danceReport = (): string => `${liveNow() ? 'on' : 'off'}, at ${Math.round(tempo)} beats a minute, strength ${strength}${still() && liveNow() ? ', still: the computer asks for less motion' : ''}${floors.at(-1)?.paint?.ready() ? `, drawn by the graphics card ${liveWhere()}` : cant ? ', the graphics card can’t draw it' : ''}`;
+
+function copyOf(paint: Painter, wide: number): HTMLCanvasElement {
+  const k = Math.min(1, wide / paint.size[0]);
+  const [width, height] = paint.size.map((v) => Math.max(1, Math.round(v * k))) as [number, number];
+  const copy = Object.assign(document.createElement('canvas'), { width, height, className: 'nib-live-was' });
+  copy.getContext('2d')?.drawImage(paint.canvas, 0, 0, width, height);
+  return copy;
+}
 
 /** Them as they stand now, still, in the colours `from` has set itself: for the last record's room, on its way off. */
 export function danceWas(into: HTMLElement, from: HTMLElement): void {
@@ -223,11 +263,7 @@ export function danceWas(into: HTMLElement, from: HTMLElement): void {
     paint.draw(moment());
     // (from card to card, and no larger than a fading picture needs: kept where it can be read back, the window stood still
     // until the card had handed all of it over, at every new record)
-    const k = Math.min(1, WAS_WIDE / paint.size[0]);
-    const [width, height] = paint.size.map((v) => Math.max(1, Math.round(v * k))) as [number, number];
-    const copy = Object.assign(document.createElement('canvas'), { width, height, className: 'nib-live-was' });
-    copy.getContext('2d')?.drawImage(paint.canvas, 0, 0, width, height);
-    into.appendChild(copy);
+    into.appendChild(copyOf(paint, WAS_WIDE));
     return;
   }
   const floor = into.appendChild(document.createElement('div'));

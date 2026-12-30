@@ -16,6 +16,30 @@ export function recordIn(path: string): string | null {
   return kind ? `spotify:${kind}:${id}` : null;
 }
 
+/** `/track/ID`: a song's name leads to a page of its own in Spotify. With links leading into nibify, its album is opened. */
+const songIn = (path: string): string | null => {
+  const id = /^(?:https:\/\/open\.spotify\.com)?(?:\/|spotify:)track[/:]([A-Za-z0-9]+)\/?(?:[?#].*)?$/.exec(path)?.[1];
+  return id ? `spotify:track:${id}` : null;
+};
+/** the album a pressed song is on, as its row tells: its link to it, when there's just one */
+function albumBy(el: Element | null): string | null {
+  const row = el?.closest('[role="row"], [data-testid="tracklist-row"], [data-testid="now-playing-widget"], li');
+  const on = new Set([...(row?.querySelectorAll('a[href*="/album/"]') ?? [])].map((a) => recordIn(a.getAttribute('href') ?? '')));
+  return on.size === 1 ? [...on][0]! : null;
+}
+/** Opens the album of a song in nibify, asking Spotify which that is if need be; its own page for the song when that's no use.
+ *  False: links don't lead here. */
+function openSong(spotify: SpotifyAdapter, song: string, path: string, el: Element | null, from: Element | null): boolean {
+  if (!linksHere('spotify:album:any')) return false;
+  const there = albumBy(el);
+  if (there && openInNibify(spotify, there, from)) return true;
+  void spotify
+    .albumOfSong(song)
+    .catch(() => null)
+    .then((album) => (album && openInNibify(spotify, album, from?.isConnected ? from : null)) || spotify.navigate(path));
+  return true;
+}
+
 /** What drop.ts is asked: a record in the sleeve, from there. It says yes by preventDefault. */
 export const OPEN = 'nibify:open-record';
 export interface OpenRecord {
@@ -70,16 +94,20 @@ export function startLinks(spotify: SpotifyAdapter): Unsubscribe {
     const a = t?.closest<HTMLAnchorElement>('a[href]');
     // (a menu closes itself once its item is pressed, so that's left to it, and asked about as the page is opened)
     if (!a || a.closest(OWN) || a.closest(MENU)) return;
-    const uri = recordIn(a.getAttribute('href') ?? '');
-    if (!uri || !openInNibify(spotify, uri, pictureBy(a))) return;
+    const path = a.getAttribute('href') ?? '';
+    const uri = recordIn(path);
+    const song = uri ? null : songIn(path);
+    if (song ? !openSong(spotify, song, path, a, pictureBy(a)) : !uri || !openInNibify(spotify, uri, pictureBy(a))) return;
     e.preventDefault();
     e.stopPropagation();
   };
   const off = spotify.guardPages((path) => {
     const uri = recordIn(path);
-    if (!uri || performance.now() - pressed.at > PRESS_MS) return true;
+    const song = uri ? null : songIn(path);
+    if ((!uri && !song) || performance.now() - pressed.at > PRESS_MS) return true;
     const { el } = pressed;
     const menu = !!el?.closest(MENU);
+    if (song || !uri) return !openSong(spotify, song!, path, menu ? null : el, menu ? null : pictureBy(el));
     // (a menu opens a playlist when it has just made one: that's to be filled on Spotify's page)
     if (menu && uri.startsWith('spotify:playlist:')) return true;
     return !openInNibify(spotify, uri, menu ? null : pictureBy(el));

@@ -23,10 +23,10 @@ import type { Blur } from './grade';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { lightness } from './palette';
 import { glassLooks, layGlass } from './liquid';
-import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
+import { blurNow, liveNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
 import { sceneOf, sceneReady } from './scenes';
 import { blendOf } from './blend';
-import type { Design, OwnTheme } from './design';
+import { themeMade, type Design, type OwnTheme } from './design';
 import { onceDrawn } from './focus';
 import { filed, skinOf, textureIn } from './skin';
 import { MATERIAL, textureOf } from './textures';
@@ -43,6 +43,8 @@ const CREAM: CoverTone = { main: '#efe6d6', accent: '#d6a84e', light: 0.85 };
 /** what a look has where. Custom has each from where its design says (lib/design.ts), any other all from itself */
 type Of = { look?: RoomLook; design?: Design; coverGlow?: boolean };
 const madeOf = (s: Of): Design | null => (s.look === 'custom' && s.design) || null;
+/** …and what the window's parts are made of, in a painted theme too (lib/design.ts) */
+const partsMade = (s: Of): Design | null => madeOf(s) ?? themeMade(s.look ?? '');
 /** whose colours the room is in; 'custom': the background and the accent as they're picked */
 const coloursIn = (s: Of): string => (s.look === 'custom' ? (s.design?.colours ?? 'custom') : (s.look ?? 'album'));
 /** …and whether that theme takes its accent from the album */
@@ -163,7 +165,7 @@ const backdropOf = (stage: Painted, scheme: 'light' | 'dark'): string => {
 };
 /** a room's veil over colours of your own: they're there to be seen */
 const BLEND_VEIL = { room: 0.12, page: 0.45 };
-const toneOfSide = (t: Now): CoverTone => ({ main: t.ground, accent: t.accent, light: t.scheme === 'light' ? Math.max(lightness(t.ground), LIGHT_COVER) : Math.min(lightness(t.ground), LIGHT_COVER - 0.01) });
+const toneOfSide = (t: Now): CoverTone => ({ calm: true, main: t.ground, accent: t.accent, light: t.scheme === 'light' ? Math.max(lightness(t.ground), LIGHT_COVER) : Math.min(lightness(t.ground), LIGHT_COVER - 0.01) });
 /** the theme's scene in the playing album's light, where the card can (the window's; a record's page has the plain one) */
 let lit = $state.raw<{ of: Version; url: string } | null>(null);
 /** as large as the screen */
@@ -201,8 +203,8 @@ export function chosenTone(cover: CoverTone | null, s: Choice): CoverTone | null
   const accentOf = (own: string) => (s.accent === 'spotify' ? SPOTIFY_GREEN : s.accent === 'custom' ? s.accentColour : (cover?.accent ?? own));
   if (side) {
     const own = toneOfSide(side);
-    if (madeOf(s)?.accentToo) return { ...own, accent: accentOf(side.accent) };
-    return follows(whose) && cover && chroma(cover.accent) >= GREYISH ? { ...own, accent: cover.accent } : own;
+    if (madeOf(s)?.accentToo) return { ...own, accent: accentOf(side.accent), calm: false };
+    return follows(whose) && cover && chroma(cover.accent) >= GREYISH ? { ...own, accent: cover.accent, calm: false } : own;
   }
   if (s.look === 'custom' && whose === 'spotify') {
     const own = s.scheme === 'light' ? SPOTIFY_LIGHT : SPOTIFY_DARK;
@@ -322,7 +324,7 @@ export const HELD_KEYS = TOKENS.map(([, k]) => k);
  *  room (the Canvas video, lib/overCanvas.ts: always dark, its text white). */
 export function heldRoom(scheme: 'light' | 'dark'): Record<string, string> {
   const own = sideOf(coloursIn(roomSettings), scheme);
-  const g = roomFor(own ? { ...toneOfSide(own), ...((madeOf(roomSettings)?.accentToo || follows(coloursIn(roomSettings))) && toneNow ? { accent: toneNow.accent } : {}) } : (toneNow ?? (scheme === 'dark' ? NIBIFY : null)), scheme, roomSettings)!;
+  const g = roomFor(own ? { ...toneOfSide(own), ...((madeOf(roomSettings)?.accentToo || follows(coloursIn(roomSettings))) && toneNow ? { accent: toneNow.accent, calm: false } : {}) } : (toneNow ?? (scheme === 'dark' ? NIBIFY : null)), scheme, roomSettings)!;
   return Object.fromEntries(TOKENS.map(([name, k]) => [k, g[name]]));
 }
 
@@ -680,6 +682,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     const how = $derived(roomFor(tone, choice.scheme, choice)?.scheme ?? 'dark');
     const version = $derived<Version | null>(scene && `${scene} ${how}`);
     const made = $derived(madeOf(roomSettings));
+    const dress = $derived(partsMade(roomSettings));
     $effect(() => {
       toneNow = tone;
       const g = roomFor(tone, choice.scheme, choice);
@@ -688,7 +691,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       schemeNow = how;
       const back = backIn(roomSettings, look, how);
       const shows = scene ? THEMES[scene][how].shows! : back.blur ? back.shows : null;
-      const moving = roomSettings.coverMoves;
+      const moving = liveNow();
       const glass = glassIn(roomSettings);
       const dark = g?.scheme !== 'light';
       const blend = made?.behind === 'blend';
@@ -725,17 +728,17 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     $effect(() => {
       if (glassIn(roomSettings)) return untrack(() => layGlass());
     });
-    // a theme of your own: the style sheet put together for it (skin.ts), and the fonts it asks for (lettering.ts, by the name here)
+    // a painted theme, or one of your own: the style sheet put together for it (skin.ts), and the fonts it asks for (lettering.ts, by the name here)
     $effect(() => {
-      if (!made) {
+      if (!dress) {
         skin.remove();
         delete root.dataset.nibMade;
         return;
       }
-      const css = filed(skinOf($state.snapshot(made) as Design));
+      const css = filed(skinOf($state.snapshot(dress) as Design));
       if (skin.textContent !== css) skin.textContent = css;
       if (!skin.isConnected) document.head.append(skin);
-      root.dataset.nibMade = `${made.parts.letters} ${made.parts.covers} ${made.font}`;
+      root.dataset.nibMade = `${dress.parts.letters} ${dress.parts.covers} ${dress.font}`;
     });
     // what a theme is made of: paper, wood, metal
     $effect(() => {
@@ -746,7 +749,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         else set('--nib-texture', texture);
       };
       lay('none');
-      const of = made ? textureIn(made) : scene && MATERIAL[scene];
+      const of = dress ? textureIn(dress) : scene && MATERIAL[scene];
       if (of) void textureOf(of).then(lay);
       return () => void (gone = true);
     });
@@ -777,7 +780,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const over = (now: typeof lit) => {
         const was = untrack(() => lit);
         if (was?.url === now?.url) return;
-        if (untrack(() => roomSettings.coverMoves)) lit = now;
+        if (untrack(() => liveNow())) lit = now;
         else across(() => (lit = now), false);
       };
       if (!to) over(null);
@@ -788,7 +791,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     $effect(() => {
       const blur = backIn(roomSettings, look, how).blur;
       // (skins.css goes by these)
-      if (theme || roomSettings.look === 'spotify') root.dataset.nibScene = roomSettings.look;
+      if ((theme && !dress) || roomSettings.look === 'spotify') root.dataset.nibScene = roomSettings.look;
       else delete root.dataset.nibScene;
       if (theme && !scene) root.dataset.nibPlain = '';
       else delete root.dataset.nibPlain;
@@ -804,18 +807,18 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       root.dataset.nibCover = made?.behind === 'blend' ? 'full' : roomSettings.coverStrength;
       root.dataset.nibLook = glassIn(roomSettings) ? 'glass' : roomSettings.look;
       // (the search page's pills stand on a still copy of the room: it stands still there)
-      if ((scene || blur) && roomSettings.coverMoves) root.dataset.nibDance = searching ? 'search' : 'on';
+      if ((scene || blur) && liveNow()) root.dataset.nibDance = searching ? 'search' : 'on';
       else delete root.dataset.nibDance;
     });
     $effect(() => {
-      void roomSettings.coverMoves;
+      void liveNow();
       danceTo(!spotify.nowPlaying().paused);
     });
     $effect(() => danceBy(roomSettings.liveStrength));
     // as fast as the song is: asked for once it has stayed a moment, kept for as long as Spotify runs
     $effect(() => {
       const uri = song;
-      if (!roomSettings.coverMoves || !uri) return;
+      if (!liveNow() || !uri) return;
       const known = tempos.get(uri);
       if (known !== undefined) return danceAt(known);
       let gone = false;

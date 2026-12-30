@@ -108,8 +108,8 @@
     pool = pool.filter((x) => x !== t);
     if (!left.length) void read();
   }
-  // (it plays from its own album: it isn't in this playlist yet)
-  const play = (t: Track) => void tryTo('play that song', spotify.playAlbum(t.album.uri, t.uri));
+  // (it plays from its own album: it isn't in this playlist yet; by itself where Spotify didn't say which that is)
+  const play = (t: Track) => void tryTo('play that song', t.album.uri ? spotify.playAlbum(t.album.uri, t.uri) : spotify.playAlbum(t.uri));
   const enqueue = (t: Track) => void tryTo('add it to the queue', queueUp(spotify, [t.uri], `${short(t.name)} added to the queue`), () => (queued = t.uri));
 </script>
 
@@ -123,7 +123,8 @@
           <!-- svelte-ignore a11y_no_noninteractive_element_interactions (dragged, and Spotify's menu, as any song) -->
           <li class:on={t.uri === playingSong} draggable="true" ondragstart={(e) => spotify.dragLibraryItem(e, t.uri, t.name)} oncontextmenu={(e) => spotifyMenu(t.uri, e)}>
             <button class="go" type="button" onclick={twice(() => play(t))} aria-label="Play {t.name}" title="Play {t.name}"></button>
-            <span class="pic"><Cover src={t.coverUrl} title={t.name} /><i><Icon name="play" size={18} /></i></span>
+            <!-- (its play sign plays at the first press, as Spotify's does; the row's own at the second) -->
+            <button class="pic" type="button" tabindex="-1" aria-hidden="true" onclick={() => play(t)}><Cover src={t.coverUrl} title={t.name} /><i><Icon name="play" size={18} /></i></button>
             <span class="t"><b>{t.name}</b><small>{#each t.artists as a, i (i)}{#if i}{', '}{/if}<a href={hrefOf(a.uri) ?? undefined} onclick={(e) => onlink(e, a.uri)} draggable="false">{a.name}</a>{/each}</small></span>
             <span class="alb"><a href={hrefOf(t.album.uri) ?? undefined} onclick={(e) => onlink(e, t.album.uri)} draggable="false">{t.album.name}</a></span>
             <button class="q" type="button" onclick={() => enqueue(t)} aria-label="Add {t.name} to the queue" title={queued === t.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === t.uri ? 'check' : 'queue'} size={15} /></button>
@@ -216,8 +217,8 @@
     height: 42px;
     border-radius: 4px;
     overflow: hidden;
+    padding: 0;
     background: var(--nib-glass);
-    pointer-events: none;
   }
   .pic :global(.cover) {
     width: 100%;

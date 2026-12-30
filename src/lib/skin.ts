@@ -192,6 +192,8 @@ function ruleOf({ selector, decls }: Rule): Part | null {
 const placeOf = ({ selector }: Rule): Part =>
   /acc-title|nib-np-info|nib-np-head|context-item-link/.test(selector) ? 'letters' : /acc-(card|tile|cover)/.test(selector) ? 'covers' : /playback/.test(selector) ? 'line' : /player-controls/.test(selector) ? 'slab' : 'panels';
 const MINE = ':root[data-nib-made]';
+// fixed colour: white, as clear as the light rooms' own glass
+const CLEAR: Decls = [['--sk-tone', 'color-mix(in srgb, #ffffff 50%, transparent)'], ['--sk-tone-on', 'color-mix(in srgb, #ffffff 82%, transparent)'], ['--sk-line-off', 'color-mix(in srgb, var(--nib-ink) 20%, transparent)']];
 const written = (selector: string, decls: Decls): string => (decls.length ? `${selector} { ${decls.map(([k, v]) => `${k}: ${v}`).join('; ')} }\n` : '');
 /** nibify's own parts have no rule of these; a dial turned on one does, for what it turns */
 const TURNS: Partial<Record<Dial, [Part, RegExp]>> = {
@@ -233,6 +235,8 @@ export function skinOf(d: Design): string {
     }
     const size = d.dials.knobSize;
     if (size !== null) for (const [k, plain] of [['--sk-knob-w', 10], ['--sk-knob-h', 20]] as const) says.set(k, `${+((Number(says.get(k)) || plain) * (size / 100)).toFixed(1)}`);
+    // (Spotify's own white is for its white window: over a scene by day it's a clear white, not a hard one)
+    if (side === 'light' && isPainted(d.behind)) for (const [k, v] of CLEAR) if (says.has(k)) says.set(k, v);
     if (d.behind === 'spotify') for (const { selector, decls } of RULES) if (selector === homeOf('spotify') || (side === 'light' && selector === homeOf('spotify') + LIGHT)) for (const [k, v] of decls) if (k === '--sk-window' || k === '--nib-paint') says.set(k, v);
     // (each side by itself, or what only the dark says would be there by day too; and over glass, whose handle is said for it)
     css += written(MINE + (side === 'light' ? LIGHT : `:not(${LIGHT})`), [...says].filter(([k, v]) => v !== 'initial' || PART_OF.get(k) === 'knob'));
@@ -249,6 +253,7 @@ export function skinOf(d: Design): string {
   };
   for (const rule of RULES) {
     if (isRoot(rule.selector.split(', ')[0]!)) continue;
+    if (isPainted(d.behind) && rule.selector.startsWith(homeOf('spotify') + LIGHT)) continue;
     const theme = /\[data-nib-scene='(\w+)'\]/.exec(rule.selector)?.[1];
     const whose = rule.selector.startsWith(ALL + ':not([data-nib-plain]') ? 'scene' : theme;
     const selector = rule.selector.replace(/:not\(\[data-nib-plain\][^)]*\)/g, '').replace(/\[data-nib-scene(='\w+')?\]/g, '[data-nib-made]');
