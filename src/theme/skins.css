@@ -89,6 +89,11 @@
 :root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton):hover {
   background: var(--sk-btn-on) !important;
 }
+/* (a wide one, with its word: round as the top bar's wide ones are. A round button's 50% made an egg of it) */
+:root[data-nib-scene] body.nibify.nib-left.nib-left:not(.nib-library) .main-yourLibraryX-header:not(.main-yourLibraryX-headerIsCollapsed) button[aria-label='Create'] {
+  border-radius: var(--sk-slab-r, 999px) !important;
+}
+:root[data-nib-scene] body.nibify.nib-left.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer input.x-filterBox-filterInput,
 :root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput {
   border: 0 !important;
   border-radius: var(--sk-slab-r, 999px) !important;

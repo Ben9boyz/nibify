@@ -1429,6 +1429,28 @@ body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-header button[aria-lab
   background: none !important;
   color: inherit !important;
 }
+/* …and its search, a grey box, as the search along the top is */
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer input.x-filterBox-filterInput {
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--nib-glass) !important;
+  color: var(--nib-ink) !important;
+  transition: background 0.2s;
+}
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer input.x-filterBox-filterInput:hover {
+  background: var(--nib-glass2) !important;
+}
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer input.x-filterBox-filterInput:focus {
+  outline: 2px solid var(--nib-brass) !important;
+  outline-offset: -2px !important;
+}
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer input.x-filterBox-filterInput::placeholder {
+  color: var(--nib-muted) !important;
+}
+body.nibify.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer :is(.x-filterBox-overlay, .x-filterBox-expandButton) svg {
+  color: var(--nib-muted) !important;
+  fill: currentColor !important;
+}
 /* (not the card clipped: Spotify's resize handle lies just outside it, Report 9; the list, rounded at the foot, so
    what scrolls under the corners stays inside) */
 body.nibify.nib-left .main-yourLibraryX-libraryContainer {
