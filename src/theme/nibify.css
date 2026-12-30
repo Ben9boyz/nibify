@@ -1357,53 +1357,73 @@ body.nibify.nib-left #Desktop_LeftSidebar_Id {
 body.nibify.nib-left .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
-/* Dynamic (Settings → Library, the owner's ask, after Spicetify's "Dynamic Left Sidebar" snippet): the library is
-   folded to nothing at the window's left edge and slides out, pushing the page over, while the pointer is over it.
-   An invisible strip a little wider than the edge brings it out, so the pointer needn't hit the last pixel. Every
-   part of it is clipped while folded, nibify's head included (the snippet left it spilling over the page). */
+/* Dynamic (Settings → Library, the owner's ask, after Spicetify's "Dynamic Left Sidebar" snippet): the library stands past
+   the window's left edge and slides in, pushing the page over, while the pointer is at that edge. An invisible strip a
+   little wider than the edge brings it in, so the pointer needn't hit the last pixel.
+   (Both are only moved, by the graphics card: the library takes no room, and the page goes over by as much, under the right
+   panel's edge. As the library grew out of nothing, the page was laid out anew for every step, its covers changing size.) */
+@property --nib-over {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
 html.nib-library-dynamic {
   margin-left: -8px;
 }
-body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar {
   position: relative;
-  width: 0 !important;
+  box-sizing: border-box;
+  width: 288px !important;
   min-width: 0 !important;
-  z-index: 12;
-  outline-color: transparent;
-  box-shadow: none;
-  transition:
-    width 0.35s ease,
-    padding-left 0.35s ease,
-    outline-color 0.35s ease;
-}
-body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover {
-  width: 280px !important;
+  margin-right: -288px;
   padding-left: 8px;
-  outline-color: var(--nib-line);
-  box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
+  z-index: 12;
+  translate: -288px 0;
+  transition: translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id)::before {
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar #Desktop_LeftSidebar_Id {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar:hover {
+  translate: none;
+}
+/* (it reaches out as far while the library comes in: its own edge is still behind the pointer then) */
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar::before {
   content: '';
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 30px;
-  z-index: 1;
+  width: 318px;
+  z-index: -1;
 }
-body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id):hover::before {
-  display: none;
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar:hover::before {
+  width: 296px;
+  transition: width 0s 0.35s;
+}
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar ~ .Root__main-view {
+  --nib-over: 0px;
+  clip-path: inset(-100vmax var(--nib-over) -100vmax -100vmax);
+  transition:
+    translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    --nib-over 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar:hover ~ .Root__main-view {
+  --nib-over: 288px;
+  translate: 288px 0;
 }
 /* (clipped sideways only: overflow hidden would make each part its own block, and nibify's head, whose Playlists
    heading tucks under the search row, came out shorter, the search row over the heading) */
-body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) > :not(.LayoutResizer__resize-bar) {
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar > :not(.LayoutResizer__resize-bar) {
   overflow-x: clip;
 }
-body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) span {
+body.nibify.nib-library.nib-library-dynamic .Root__nav-bar span {
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify.nib-library.nib-library-dynamic :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) {
+  body.nibify.nib-library.nib-library-dynamic .Root__nav-bar,
+  body.nibify.nib-library.nib-library-dynamic .Root__nav-bar ~ .Root__main-view {
     transition: none;
   }
 }
