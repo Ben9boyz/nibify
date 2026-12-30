@@ -29,7 +29,7 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setCoverLine, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setSleeveFlies, setCoverLine, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import HomeChoice from './HomeChoice.svelte';
@@ -191,6 +191,9 @@
           <section>
             <h4>Opening an album</h4>
             <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]} />
+            {#if settings.albumOpens === 'sleeve'}
+              <Switch label="Sleeve flies out" hint="Off, it opens and closes in place." on={settings.sleeveFlies} onflip={() => setSleeveFlies(!settings.sleeveFlies)} />
+            {/if}
             {#if settings.albumOpens !== 'pull'}
               <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
             {/if}

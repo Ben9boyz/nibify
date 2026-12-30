@@ -7,7 +7,7 @@
   import { tick } from 'svelte';
   import { keepInside } from '../lib/focus';
   import { closeSetup, setup } from '../lib/setup.svelte';
-  import { ALBUM_OPENS, ALBUM_OPENS_SAID, setAlbumOpens, setLabels, setLibrary, setRecordPeeks, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { ALBUM_OPENS, ALBUM_OPENS_SAID, setAlbumOpens, setLabels, setLibrary, setRecordPeeks, setSleeveFlies, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
   import type { IconName } from '../lib/icons';
   import type { SpotifyAdapter } from '../spotify/adapter';
   import Chips from './Chips.svelte';
@@ -104,6 +104,9 @@
                 <h4>Albums and playlists</h4>
                 <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]} />
                 <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
+                {#if settings.albumOpens === 'sleeve'}
+                  <Switch label="Sleeve flies out" hint="Off, it opens and closes in place." on={settings.sleeveFlies} onflip={() => setSleeveFlies(!settings.sleeveFlies)} />
+                {/if}
                 {#if settings.albumOpens !== 'pull'}
                   <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
                 {/if}

@@ -1,7 +1,7 @@
 // Tune the room → Album opens → Nibify's sleeve: the cover lifts out of its slot, turns over and fills the 2D section,
 // its back the songs; closing puts it back where it came from.
 import { fireEvent, screen } from '@testing-library/svelte';
-import { setAlbumOpens, settings } from '../src/lib/settings.svelte';
+import { loadSettings, setAlbumOpens, setSleeveFlies, settings } from '../src/lib/settings.svelte';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -72,6 +72,32 @@ describe('an album pulled out', () => {
       expect(pulled()!.style.width).toBe('516px');
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('Sleeve flies out, off: it comes and goes where it lies, its cover left in its slot; on by default', async () => {
+    expect(loadSettings().sleeveFlies).toBe(true);
+    setSleeveFlies(false);
+    expect(loadSettings().sleeveFlies).toBe(false);
+    const moves: Keyframe[] = [];
+    const real = Element.prototype.animate;
+    vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element, ...a) {
+      if (this.matches('.nib-pull, .nib-pull-dim')) moves.push(...(a[0] as Keyframe[]));
+      return real.apply(this, a);
+    });
+    try {
+      await fireEvent.click(card());
+      expect(card().querySelector<HTMLElement>('.acc-cover')!.style.visibility).toBe('');
+      expect(pulled()!.classList.contains('out')).toBe(true);
+      await screen.findByText('Run-out Groove');
+      await fireEvent.keyDown(document.body, { key: 'Escape' });
+      await settle();
+      expect(pulled()).toBeNull();
+      expect(document.activeElement).toBe(card());
+      expect(moves.length).toBeGreaterThan(4);
+      expect(moves.flatMap((k) => Object.keys(k)).filter((k) => k !== 'opacity')).toEqual([]);
+    } finally {
+      setSleeveFlies(true);
     }
   });
 

@@ -3,6 +3,7 @@
 // rules with it, for light and dark; a part that stays nibify's takes none, and is as nibify.css has it. So whatever a theme
 // becomes there, a theme built from it does too.
 import skins from '../theme/skins.css?raw';
+import { commas, spread } from '../../scripts/spreadRule.mjs';
 import { composite, contrast } from './ground';
 import { DIALS, type Design, type Dial, type From, type Part, PARTS, type PaintedPart } from './design';
 import { MATERIAL } from './textures';
@@ -277,6 +278,15 @@ export function skinOf(d: Design): string {
   if (isPainted(d.behind) || d.behind === 'plain' || d.behind === 'spotify') css += `${MINE} { --nib-amb-k: 0% !important; --nib-glow-k: 0% !important }\n${MINE} .nib-dance > i { display: none }\n`;
   return css;
 }
+
+const SPREAD = new Map<string, string>();
+/** skinOf's sheet as the window gets it: its rules spread out, as the built theme's are, or the browser tries each of them on
+ *  every part of the window. The selectors are few and the same at each turn of a slider: kept. */
+export const filed = (css: string): string =>
+  css.replace(/^(.+?) \{ /gm, (_, selector: string) => {
+    if (!SPREAD.has(selector)) SPREAD.set(selector, commas(selector).flatMap(spread).join(', '));
+    return `${SPREAD.get(selector)} { `;
+  });
 
 /** One part of a theme by itself, for a picture of it in Settings: its tokens as a style, over whatever the window has now. */
 export const styleOf = (part: Part, from: From, side: Side): string =>

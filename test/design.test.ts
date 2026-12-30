@@ -1,6 +1,7 @@
 // Themes of your own: each ready-made one can be made again from its parts, and parts of several go together.
 import { cleanDesign, cleanOwn, DIAL_NAMES, DIALS, freshDesign, fromCode, madeAs, PAINTED_PARTS, PARTS, thrown, toCode, type From } from '../src/lib/design';
-import { alike, dialNow, offers, partOf, rulesOf, saysOf, skinOf, split } from '../src/lib/skin';
+import { spread, weight } from '../scripts/spreadRule.mjs';
+import { alike, dialNow, filed, offers, partOf, rulesOf, saysOf, skinOf, split } from '../src/lib/skin';
 import { contrast } from '../src/lib/ground';
 import skins from '../src/theme/skins.css?raw';
 import { isPainted, PAINTED_NAMES, PLAIN_NAMES, THEME_NAMES } from '../src/lib/themes';
@@ -144,4 +145,18 @@ describe('what is saved or pasted', () => {
     }
     for (const dial of DIAL_NAMES) for (const side of SIDES) expect(dialNow(madeAs('jazz').design, dial, side)).toBeTypeOf('number');
   });
+});
+
+it("the window's sheet of an own theme is the same rules, spread so the browser can file them", () => {
+  for (const base of ['nibify', 'noir', 'starlight', 'glass'] as const) {
+    const css = skinOf(madeAs(base).design);
+    const [was, now] = [rulesOf(css), rulesOf(filed(css))];
+    expect(now.map((r) => r.decls)).toEqual(was.map((r) => r.decls));
+    for (const [i, r] of now.entries()) {
+      const [a, b] = [r, was[i]!].map(({ selector }) => split(selector, ',').map((s) => weight(s).join()));
+      expect(new Set(a)).toEqual(new Set(b));
+    }
+    expect(split(now.map((r) => r.selector).join(','), ',').filter((s) => spread(s).length > 1)).toEqual([]);
+  }
+  expect(filed(skinOf(madeAs('noir').design))).toContain(':is(.acc-tile)::after');
 });

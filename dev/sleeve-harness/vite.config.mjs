@@ -3,10 +3,14 @@
 // then e.g. `node dev/sleeve-harness/drop.cjs` (Playwright; writes PNGs to the current folder).
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { fileURLToPath } from 'node:url';
+import { spreadSheet } from '../../scripts/spread.mjs';
+
+// (the theme as build.mjs leaves it, or its cost measured here is one Spotify never has)
+const spreadOut = { name: 'spread', enforce: 'pre', transform: (css, id) => (/(nibify|skins|user)\.css\?inline/.test(id) ? spreadSheet(css) : undefined) };
 
 export default {
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [svelte({ compilerOptions: { css: 'injected' } })],
+  plugins: [spreadOut, svelte({ compilerOptions: { css: 'injected' } })],
   server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
   resolve: { conditions: ['browser'] },
 };

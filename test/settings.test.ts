@@ -412,7 +412,7 @@ describe('the one ⚙', () => {
       expect(screen.getByText('6')).toBeTruthy();
       await pick('Names', 'On hover');
       await pick('An album opens', 'Nibify’s sleeve');
-      expect(screen.getByText(/turns over to its songs/)).toBeTruthy();
+      expect(screen.getByText(/cover and songs fill the view/)).toBeTruthy();
       expect(saved()).toMatchObject({ perRow: 6, labels: 'hover', albumOpens: 'sleeve' });
       await fireEvent.click(screen.getByRole('button', { name: 'Playlists: Auto, as many as fit' }));
       expect(saved().perRow).toBe(0);

@@ -27,7 +27,7 @@ import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings
 import { sceneOf, sceneReady } from './scenes';
 import { blendOf } from './blend';
 import type { Design, OwnTheme } from './design';
-import { skinOf, textureIn } from './skin';
+import { filed, skinOf, textureIn } from './skin';
 import { MATERIAL, textureOf } from './textures';
 import { isPainted, sideOf, themeOf, THEMES, type Painted, type Side } from './themes';
 
@@ -686,7 +686,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
         delete root.dataset.nibMade;
         return;
       }
-      const css = skinOf($state.snapshot(made) as Design);
+      const css = filed(skinOf($state.snapshot(made) as Design));
       if (skin.textContent !== css) skin.textContent = css;
       if (!skin.isConnected) document.head.append(skin);
       root.dataset.nibMade = `${made.parts.letters} ${made.parts.covers} ${made.font}`;

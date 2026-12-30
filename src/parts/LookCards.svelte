@@ -177,6 +177,8 @@
     gap: 6px;
     width: 100%;
     height: var(--swatch, 104px);
+    /* (a third of what's drawn while the builder below is used: not while it's scrolled out of sight) */
+    content-visibility: auto;
     margin-bottom: 8px;
     padding: 8px;
     box-sizing: border-box;

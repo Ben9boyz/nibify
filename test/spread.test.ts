@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 // @ts-expect-error (a script of the build's, plain JavaScript)
-import { spread, spreadSheet, weight } from '../scripts/spread.mjs';
+import { spreadSheet } from '../scripts/spread.mjs';
+import { spread, weight } from '../scripts/spreadRule.mjs';
 
 it.each([
   ['.p :is(.a, .b)', ['.p :is(.a)', '.p :is(.b)']],

@@ -43,7 +43,7 @@
   // opened anew for each way it can, and each cover
   let again = $state(0);
   $effect(() => {
-    void [how, at, again];
+    void [how, at, again, settings.sleeveFlies];
     open = false;
     const t = setTimeout(() => (open = true), CLOSED_MS);
     return () => clearTimeout(t);
@@ -71,12 +71,12 @@
 {/snippet}
 {#snippet buttons()}<span class="buttons"><i class="play"><Icon name="play" size={11} />Play</i><i>Shuffle</i></span>{/snippet}
 
-<div class="home" role="group" aria-label="Preview" data-opens={how} data-names={settings.labels} class:lib={settings.library}>
+<div class="home" role="group" aria-label="Preview" data-opens={how} data-names={settings.labels} class:lib={settings.library} class:still={!settings.sleeveFlies}>
   {#if settings.library}<div class="library" aria-hidden="true">{#each covers as c, i (i)}<span><Cover src={c.image} title={c.name} class="thumb" /><i></i></span>{/each}</div>{/if}
   <div class="view">
     <div class="row" class:under={open && how !== 'drop'}>
       {#each covers as c, i (i)}
-        <button type="button" class="tile" class:lit={i === at} class:out={open && i === at && how === 'sleeve'} tabindex={open && how !== 'drop' ? -1 : 0} aria-label="Open {c.name} in the preview" onclick={() => (at === i ? again++ : (at = i))}>
+        <button type="button" class="tile" class:lit={i === at} class:out={open && i === at && how === 'sleeve' && settings.sleeveFlies} tabindex={open && how !== 'drop' ? -1 : 0} aria-label="Open {c.name} in the preview" onclick={() => (at === i ? again++ : (at = i))}>
           <span class="pic"><Cover src={c.image} title={c.name} class="art" /><b>{c.name}</b></span>
           <span class="name">{c.name}</span>
         </button>
@@ -274,6 +274,14 @@
   [data-opens='sleeve'] .open {
     animation: over 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
     transform-origin: var(--notch) 30%;
+  }
+  .still[data-opens='sleeve'] .open {
+    animation: appear 0.16s ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
   }
   [data-opens='pull'] .open {
     flex-direction: column;

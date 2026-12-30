@@ -28,7 +28,7 @@ export const ALBUM_OPENS: readonly (readonly [AlbumOpens, string])[] = [['drop',
 export const ALBUM_OPENS_SAID: Record<AlbumOpens, string> = {
   drop: 'Its songs open under its row.',
   pull: 'Spotify’s own page fills the view.',
-  sleeve: 'The cover turns over to its songs and fills the view.',
+  sleeve: 'Its cover and songs fill the view.',
 };
 /** where a 2D cover's name and artist go: under it, or over it on hover */
 export type Labels = 'under' | 'hover';
@@ -164,6 +164,8 @@ export interface Settings {
   listWithout: SongColumn[];
   /** the record looks a little way out of the cover in the drop-down and nibify's own sleeve */
   recordPeeks: boolean;
+  /** nibify's sleeve flies out of its slot and back (twod/pull); off, it's just there, and gone */
+  sleeveFlies: boolean;
   /** Spotify's library on the left, iTunes-style (#15) */
   library: boolean;
   /** the library's folders, as Spotify has them; off, one flat list by name (#20) */
@@ -272,6 +274,7 @@ export function loadSettings(): Settings {
     albumWithout: columnsOff(saved.albumWithout),
     listWithout: columnsOff(saved.listWithout),
     recordPeeks: saved.recordPeeks === true,
+    sleeveFlies: saved.sleeveFlies !== false,
     library: saved.library === true,
     folders: saved.folders !== false,
     libraryDynamic: saved.libraryDynamic === true,
@@ -417,6 +420,10 @@ export function setRandomFrom(presses: readonly Press[]): void {
 }
 export function setLabelStyle(labelStyle: LabelStyle): void {
   settings.labelStyle = labelStyle;
+  save();
+}
+export function setSleeveFlies(sleeveFlies: boolean): void {
+  settings.sleeveFlies = sleeveFlies;
   save();
 }
 export function setCoverLine(coverLine: boolean): void {

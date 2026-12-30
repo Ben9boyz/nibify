@@ -11,6 +11,7 @@ import RecordStack from '../parts/RecordStack.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { dressIn } from '../lib/room.svelte';
 import { readRecord } from '../lib/records';
+import { settings } from '../lib/settings.svelte';
 import { keepInside, stepInto } from '../lib/focus';
 
 interface Shown {
@@ -79,6 +80,9 @@ function slot(card: HTMLElement): Box {
   return { left: r.left, top: r.top, width: r.width, height: r.height };
 }
 
+/** Settings → Sleeve flies out, off: it comes and goes where it lies */
+const FADE = [{ opacity: 0 }, { opacity: 1 }];
+const FADE_MS = 160;
 /** from a name: up into place */
 const RISE = [{ opacity: 0, transform: 'translateY(26px) scale(0.985)' }, { opacity: 1, transform: 'none' }];
 
@@ -110,8 +114,11 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   let { card, uri } = opts;
   // (`linked`: from a link somewhere in Spotify, not a cover in the 2D view. The picture beside it turns over; from a name
   // alone there's nothing to: it comes up in its place)
+  // (as it's set when it opens: it goes the way it came)
+  const still = !settings.sleeveFlies;
   let bare = !!opts.linked && !card.matches('img');
-  const coverOf = (c: HTMLElement) => c.querySelector<HTMLElement>('.acc-cover, .acc-tile-img');
+  // (its slot is empty only if it flew out of it)
+  const coverOf = (c: HTMLElement) => (still ? null : c.querySelector<HTMLElement>('.acc-cover, .acc-tile-img'));
   let cover = coverOf(card);
 
   const box = document.createElement('div');
@@ -161,7 +168,10 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   // flat once it's out: no 3D on the text while it's read
   const settle = () => box.classList.add('out');
   if (reduced()) settle();
-  else if (bare) {
+  else if (still) {
+    settle();
+    for (const it of [dim, box]) it.animate(FADE, { duration: FADE_MS, easing: 'ease-out' });
+  } else if (bare) {
     settle();
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
     box.animate(RISE, { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
@@ -259,7 +269,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
         if (cover) cover.style.visibility = '';
       };
       if (reduced() || !card.isConnected) return (closing = Promise.resolve(done()));
-      if (leaving || bare) {
+      if (leaving || bare || still) {
         // the page it opened is coming up under it: it lets go
         const gone = [{ opacity: 1 }, { opacity: 0 }];
         dim.animate(gone, { duration: 180, fill: 'forwards' });
