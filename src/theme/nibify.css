@@ -1514,6 +1514,8 @@ body.nibify.nib-library .main-yourLibraryX-rootListHeader:not(#nibify-none) {
   /* clear, as the card is (Report 9: solid, a band across it); the list blurs under it as it scrolls */
   background: transparent !important;
   backdrop-filter: blur(14px);
+  /* (short of the card's edges: a theme's frame runs on past it) */
+  clip-path: inset(0 7px);
   padding-right: 44px !important;
 }
 /* Spotify's Create, its search box and its sort and view picker, in the room's colours, as nibify's own parts are */
@@ -1535,6 +1537,10 @@ body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filt
   color: var(--nib-ink) !important;
   border: 1px solid var(--nib-line) !important;
   border-radius: 999px !important;
+}
+body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput:focus {
+  outline: 2px solid var(--nib-brass) !important;
+  outline-offset: -2px !important;
 }
 body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput::placeholder {
   color: var(--nib-muted) !important;

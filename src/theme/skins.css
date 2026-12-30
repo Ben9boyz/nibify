@@ -9,6 +9,8 @@
   /* what a lit edge is: the text's own, in the dark */
   --sk-lit: var(--nib-ink);
   --sk-knob-rim: transparent;
+  /* a row of the library under the hand, or playing */
+  --sk-row: color-mix(in srgb, var(--nib-brass) 15%, transparent);
   --nib-amb-k: 0% !important;
   --nib-glow-k: 0% !important;
 }
@@ -74,6 +76,24 @@
   outline: 0;
   background: var(--sk-panel) !important;
   box-shadow: var(--sk-panel-edge) !important;
+}
+/* the library's search, Create and picker, from what the top bar's are */
+:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create'],
+:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton) {
+  border: 0 !important;
+  border-radius: var(--sk-btn-r, 50%) !important;
+  background: var(--sk-btn) !important;
+  box-shadow: var(--sk-btn-edge, none) !important;
+}
+:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-header button[aria-label='Create']:hover,
+:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton):hover {
+  background: var(--sk-btn-on) !important;
+}
+:root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput {
+  border: 0 !important;
+  border-radius: var(--sk-slab-r, 999px) !important;
+  background: var(--sk-slab) !important;
+  box-shadow: var(--sk-slab-edge) !important;
 }
 /* the playing album's own light round it among the others (--nib-aura, room.svelte.ts). Never in the player bar: that one
    is the theme's own, whatever is playing */
@@ -181,6 +201,7 @@
 
 /* ── Forest: the records stand on walnut shelves; oiled wood wherever there's a panel, and one thing in amber ── */
 :root[data-nib-scene='forest'] {
+  --sk-row: var(--sk-btn);
   --nib-display: 'Bitter';
   /* fixed colour: walnut, in the light and out of it */
   --sk-wood: #5b3d26;
@@ -292,6 +313,8 @@
 /* ── Noir: a contact sheet: each row a strip of film, black and white, cut square; only what's under the hand, or playing,
    has its colour. The song is a strip of it too ── */
 :root[data-nib-scene='noir'] {
+  --sk-row: color-mix(in srgb, var(--nib-ink) 13%, transparent);
+  --sk-row-r: 0px;
   --nib-display: 'Bodoni Moda';
   /* fixed colour: film, and the light through its holes */
   --sk-film: #0a0a0a;
@@ -364,6 +387,7 @@
 
 /* ── Paper: the covers are snapshots, their names written under them; everything else is clean white card ── */
 :root[data-nib-scene='paper'] {
+  --sk-row-r: 3px;
   --nib-display: 'Caprasimo';
   /* fixed colour: white card */
   --sk-card: #fffaf0;
@@ -422,6 +446,8 @@
 
 /* ── Blossom: milk glass, and a petal for everything: buttons, covers, panels ── */
 :root[data-nib-scene='blossom'] {
+  --sk-row: color-mix(in srgb, var(--sk-milk) 70%, transparent);
+  --sk-row-r: 18px;
   --nib-display: 'Kaisei Decol';
   /* fixed colour: milk glass */
   --sk-milk: #ffffff;
@@ -456,6 +482,7 @@
 
 /* ── Starlight: hardly there: thin lines, wide lettering, a point of light where the song is ── */
 :root[data-nib-scene='starlight'] {
+  --sk-row-r: 6px;
   --nib-display: 'Italiana';
   --sk-bar-name: 20px;
   /* (only darker or paler than the sky, which has the album's colours: never a colour of its own over them) */
@@ -497,6 +524,7 @@
 
 /* ── Jazz Bar: black lacquer inlaid with brass, two fine lines round everything as on a deco cabinet; a club's lettering ── */
 :root[data-nib-scene='jazz'] {
+  --sk-row-r: 4px;
   --nib-display: 'Limelight';
   --sk-title: 30px;
   --sk-track: 0.01em;
@@ -603,6 +631,8 @@
 /* ── Spotify: as Spotify itself is: panels on black, flat; a white play button; the song's line white, and green under the
    hand; no light, no lean, no glow ── */
 :root[data-nib-scene='spotify'] {
+  --sk-row: color-mix(in srgb, var(--nib-ink) 10%, transparent);
+  --sk-row-r: 6px;
   /* fixed colour: Spotify's own window and groove */
   --sk-window: #000000;
   --sk-tone: #1f1f1f;

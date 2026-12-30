@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync } from 'svelte';
 import { startLibrary } from '../src/library.svelte';
-import { createFakeSpotify } from '../src/spotify/fake';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import LibraryHead from '../src/parts/LibraryHead.svelte';
 import { dressCards, tiltFor } from '../src/twod/cards';
@@ -376,6 +376,40 @@ describe("Spotify's library, made iTunes-style", () => {
     flushSync();
     return spotify;
   };
+
+  it('the playlist playing is marked in the list, and the folder it is in; its button pauses it, and goes on', async () => {
+    const spotify = beginGrid('Recents, Default list view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    const item = (uri: string) => grid()!.querySelector(`[data-uri="${uri}"]`)!;
+    const [rain, moods] = [GRID_TREE[0]!, GRID_TREE[1]!];
+    expect(grid()!.querySelectorAll('.playing, .holds, .now')).toHaveLength(0);
+    const playing = vi.spyOn(spotify, 'nowPlaying');
+    const now = (contextUri: string, paused: boolean) => {
+      playing.mockReturnValue({ ...createFakeSpotify().nowPlaying(), track: fakeTrack('Song'), contextUri, paused });
+      spotify.togglePlay();
+      flushSync();
+    };
+    now(rain.uri, false);
+    expect(item(rain.uri).querySelector('.open')!.getAttribute('aria-current')).toBe('true');
+    expect(item(rain.uri).querySelector('.now')).not.toBeNull();
+    expect(item(moods.uri).classList.contains('holds')).toBe(false);
+    const toggled = vi.spyOn(spotify, 'togglePlay').mockImplementation(() => {});
+    await fireEvent.click(within(item(rain.uri) as HTMLElement).getByRole('button', { name: 'Pause Rain' }));
+    expect(toggled).toHaveBeenCalledTimes(1);
+    toggled.mockRestore();
+    now(rain.uri, true);
+    expect(within(item(rain.uri) as HTMLElement).getByRole('button', { name: 'Play Rain' })).toBeTruthy();
+    now((moods as { items: LibraryNode[] }).items[0]!.uri, false);
+    expect(item(moods.uri).classList.contains('holds')).toBe(true);
+    expect(item(rain.uri).classList.contains('playing')).toBe(false);
+  });
+
+  it('a search with nothing to show says so', async () => {
+    beginGrid('Recents, Default list view');
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    await fireEvent.input(document.querySelector('input.x-filterBox-filterInput')!, { target: { value: 'zzz' } });
+    await vi.waitFor(() => expect(screen.getByText('No playlist called “zzz”')).toBeTruthy());
+  });
 
   it("in every view Spotify's picker offers, nibify's list takes Spotify's list's place under its search, laid out as chosen (Report 7)", async () => {
     beginGrid('Recents, Default grid view');

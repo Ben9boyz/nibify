@@ -12,12 +12,18 @@
 
   const albums = () => openTwoDOn(spotify, 'albums');
   const artists = () => spotify.navigate('/collection/artists');
+  /** the page that's open: its row says so */
+  let at = $state('');
+  $effect(() => {
+    at = spotify.location();
+    return spotify.onNavigate((path) => (at = path));
+  });
 </script>
 
 <nav class="nib-library-head" aria-label="Library">
-  <button type="button" class="row" title="Liked Songs" onclick={() => spotify.navigate('/collection/tracks')}><span class="ic liked" aria-hidden="true"><Icon name="hearted" size={16} /></span><span class="label">Liked Songs</span></button>
+  <button type="button" class="row" title="Liked Songs" aria-current={at.startsWith('/collection/tracks') ? 'page' : undefined} onclick={() => spotify.navigate('/collection/tracks')}><span class="ic liked" aria-hidden="true"><Icon name="hearted" size={16} /></span><span class="label">Liked Songs</span></button>
   <button type="button" class="row" title="Albums" onclick={albums}><span class="ic" aria-hidden="true"><Icon name="cdic" size={16} /></span><span class="label">Albums</span></button>
-  <button type="button" class="row" title="Artists" onclick={artists}><span class="ic" aria-hidden="true"><Icon name="person" size={16} /></span><span class="label">Artists</span></button>
+  <button type="button" class="row" title="Artists" aria-current={at.startsWith('/collection/artists') ? 'page' : undefined} onclick={artists}><span class="ic" aria-hidden="true"><Icon name="person" size={16} /></span><span class="label">Artists</span></button>
 </nav>
 <h2 class="nib-playlists-head">Playlists</h2>
 
@@ -34,28 +40,41 @@
   .row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    padding: 6px 8px;
+    padding: 5px 8px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 10px);
     background: none;
     color: inherit;
     font: 600 14px 'Manrope', sans-serif;
     text-align: left;
     cursor: pointer;
   }
-  .row:hover {
-    background: var(--nib-glass);
+  .row:hover,
+  .row[aria-current] {
+    background: var(--sk-row, var(--nib-glass));
+  }
+  .row[aria-current] {
+    box-shadow: var(--sk-btn-edge, none);
+  }
+  .row:focus-visible {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: -2px;
+  }
+  .row:is(:hover, [aria-current]) .ic {
+    background: var(--sk-btn-on, var(--nib-glass2));
+    color: var(--sk-btn-ink, var(--nib-ink));
   }
   .ic {
     display: grid;
     place-items: center;
     flex: none;
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    background: var(--nib-glass2);
+    width: 32px;
+    height: 32px;
+    border-radius: var(--sk-btn-r, 9px);
+    background: var(--sk-btn, var(--nib-glass2));
+    box-shadow: var(--sk-btn-edge, none);
     color: var(--nib-muted);
   }
   .ic.liked {
@@ -71,18 +90,10 @@
     gap: 10px;
     margin: 0;
     padding: 6px 16px 8px;
-    color: var(--nib-muted);
-    font: 800 11px/1 'Manrope', sans-serif;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-  .nib-playlists-head::before {
-    content: '';
-    flex: none;
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--nib-brass);
+    color: var(--nib-ink);
+    /* (the lettering of the theme, as its other headings) */
+    font: var(--sk-weight, 500) 18px/1.2 var(--nib-display, 'Fraunces'), serif;
+    letter-spacing: var(--sk-track, 0);
   }
   .nib-playlists-head::after {
     content: '';

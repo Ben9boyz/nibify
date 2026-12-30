@@ -7,6 +7,8 @@
   dragged onto a folder moves into it. Right-click opens Spotify's own menu, and a row dragged out is Spotify's own drag.
 -->
 <script lang="ts">
+  import { every } from '../lib/beat';
+  import { timed } from '../lib/lag';
   import { playRecord } from '../lib/playRecord';
   import { canTake, dropped } from '../lib/drop';
   import { coversIn, folderSummary, libraryLevel, type LibraryView } from '../lib/libraryTree';
@@ -49,8 +51,7 @@
     return () => void (gone = true);
   });
   $effect(() => {
-    const timer = setInterval(() => document.hidden || reloads++, 30_000);
-    return () => clearInterval(timer);
+    return every(timed('library: reading it again', () => void (document.hidden || reloads++)), 30_000);
   });
   // what's typed in Spotify's search box (React may draw it afresh: heard on the document)
   $effect(() => {
@@ -213,8 +214,25 @@
     }
   };
 
+  /** what's playing, and whether it's going: its row says so, and its ▶ is a ⏸; so do the folders it's in */
+  let from = $state<string | null>(null);
+  let going = $state(false);
+  $effect(() => {
+    const look = () => {
+      const now = spotify.nowPlaying();
+      from = now.contextUri;
+      going = !!now.track && !now.paused;
+    };
+    look();
+    const stops = [spotify.onSongChange(look), spotify.onPlayPause(look)];
+    return () => stops.forEach((s) => s());
+  });
+  const playing = (n: LibraryNode) => !!from && n.kind === 'playlist' && n.uri === from;
+  const holds = (n: LibraryNode) => !!from && n.kind === 'folder' && within(n, from);
+
   const play = (e: MouseEvent, uri: string) => {
     e.stopPropagation();
+    if (uri === from && going) return spotify.togglePlay();
     void playRecord(spotify, uri);
   };
 </script>
@@ -263,6 +281,8 @@
       {#each drawn as n (n.uri)}
         <li
           class="item"
+          class:playing={playing(n)}
+          class:holds={holds(n)}
           class:acc-tile={tiled}
           data-uri={n.uri}
           class:drop={over === n.uri}
@@ -271,7 +291,7 @@
           ondragend={() => ((lifted = null), (over = null))}
           oncontextmenu={(e) => menu(e, n)}
           ondragover={(e) => dragOver(e, n)} ondragleave={(e) => dragLeave(e, n)} ondrop={(e) => drop(e, n)}>
-          <button type="button" class="open" aria-label={n.name} title={n.name} onclick={() => open(n)}>
+          <button type="button" class="open" aria-label={n.name} aria-current={playing(n) ? 'true' : undefined} title={n.name} onclick={() => open(n)}>
             {#if covers}
               {#if tiled}<span class="acc-tile-img">{@render coverOf(n)}</span>{:else}{@render coverOf(n)}{/if}
             {/if}
@@ -282,20 +302,22 @@
                   <span class="sub" class:gone={tiled}>{folderSummary(n)}</span>
                 {:else if !(view.compact && !grid)}
                   <!-- (a compact list leaves it out: the name gets the row, the owner's ask) -->
-                  <span class="sub" class:gone={tiled}>Playlist · {n.owner}</span>
+                  <span class="sub" class:gone={tiled}>{#if n.pinned && !grid}<span class="pin in" title="Pinned"><Icon name="pin" size={10} /></span>{/if}Playlist · {n.owner}</span>
                 {/if}
               </span>
             {/if}
+            {#if (playing(n) || holds(n)) && !grid && !view.collapsed}<span class="now" aria-hidden="true"><i></i><i></i><i></i></span>{/if}
             {#if n.kind === 'folder' && !grid && !view.collapsed}<span class="chev" aria-hidden="true"><Icon name="forward" size={12} /></span>{/if}
           </button>
           {#if n.kind === 'playlist' && covers && !view.compact && !view.collapsed}
-            <button type="button" class="play" class:acc-tile-play={tiled} aria-label={`Play ${n.name}`} title="Play" onclick={(e) => play(e, n.uri)}><Icon name="play" size={grid ? 14 : 12} /></button>
+            <button type="button" class="play" class:acc-tile-play={tiled} aria-label={!tiled && going && playing(n) ? `Pause ${n.name}` : `Play ${n.name}`} title={!tiled && going && playing(n) ? 'Pause' : 'Play'} onclick={(e) => play(e, n.uri)}><Icon name={!tiled && going && playing(n) ? 'pause' : 'play'} size={grid ? 14 : 12} /></button>
           {/if}
-          {#if n.pinned}<span class="pin" title="Pinned"><Icon name="pin" size={10} /></span>{/if}
+          {#if n.pinned && (grid || view.compact || n.kind === 'folder')}<span class="pin" title="Pinned"><Icon name="pin" size={10} /></span>{/if}
         </li>
       {/each}
     </ul>
   {/key}
+  {#if query.trim() && tree.length && !shown.length}<p class="none">No playlist called “{query.trim()}”</p>{/if}
   {#if said}<p class="said" role="status">{said}</p>{/if}
 </div>
 
@@ -303,7 +325,7 @@
   .lib {
     padding: 4px 8px 12px;
     color: var(--nib-ink);
-    --cover: 40px;
+    --cover: 44px;
   }
   .folder-head {
     display: flex;
@@ -317,7 +339,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 700 14px 'Manrope', sans-serif;
+    font: var(--sk-weight, 500) 18px/1.3 var(--nib-display, 'Fraunces'), serif;
+    letter-spacing: var(--sk-track, 0);
   }
   .back {
     flex: none;
@@ -326,16 +349,33 @@
     width: 28px;
     height: 28px;
     padding: 0;
-    border: 1px solid var(--nib-line);
-    border-radius: 999px;
-    background: var(--nib-glass);
+    border: 0;
+    border-radius: var(--sk-btn-r, 50%);
+    background: var(--sk-btn, var(--nib-glass2));
+    box-shadow: var(--sk-btn-edge, none);
     color: var(--nib-ink);
     cursor: pointer;
+  }
+  .back:hover {
+    background: var(--sk-btn-on, var(--nib-raised));
+    color: var(--sk-btn-ink, var(--nib-ink));
   }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
+    animation: come 0.16s ease-out;
+  }
+  /* (another folder's list: it only fades in, nothing moves) */
+  @keyframes come {
+    from {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ul {
+      animation: none;
+    }
   }
   .grid ul {
     display: grid;
@@ -352,11 +392,11 @@
   .open {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
     padding: 6px 8px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--sk-row-r, 10px);
     background: none;
     color: inherit;
     text-align: left;
@@ -376,7 +416,40 @@
   }
   .open:hover,
   .open:focus-visible {
-    background: var(--nib-glass);
+    background: var(--sk-row, var(--nib-glass));
+  }
+  /* the one playing: its name in the room's colour, on a quiet row of its own */
+  .list .playing .open {
+    background: var(--sk-row, var(--nib-glass));
+    box-shadow: var(--sk-btn-edge, none);
+  }
+  .list .playing .name {
+    color: color-mix(in srgb, var(--nib-brass) 72%, var(--nib-ink));
+  }
+  /* three still bars, as Spotify marks it; a folder it's in has them too */
+  .now {
+    flex: none;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 12px;
+    margin-left: auto;
+    color: var(--nib-brass);
+  }
+  .now i {
+    width: 3px;
+    height: 60%;
+    border-radius: 1px;
+    background: currentColor;
+  }
+  .now i:nth-child(2) {
+    height: 100%;
+  }
+  .now i:nth-child(3) {
+    height: 40%;
+  }
+  .now + .chev {
+    margin-left: 0;
   }
   .open:focus-visible {
     outline: 2px solid var(--nib-brass);
@@ -392,14 +465,16 @@
     flex: none;
     width: var(--cover);
     height: var(--cover);
-    border-radius: 4px;
+    border-radius: var(--sk-cover-r, 6px);
     object-fit: cover;
+    box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--nib-shadow) 60%, transparent);
   }
   .grid .cover {
     width: 100%;
     height: 100%;
     margin: 0;
     border-radius: 0;
+    box-shadow: none;
   }
   .gone {
     display: none;
@@ -493,9 +568,9 @@
     place-items: center;
     padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: var(--nib-brass);
-    color: var(--nib-bg);
+    border-radius: var(--sk-play-r, 50%);
+    background: var(--sk-play, var(--nib-brass));
+    color: var(--sk-play-ink, var(--nib-on-brass));
     opacity: 0;
     transition: opacity 120ms ease;
     cursor: pointer;
@@ -514,8 +589,11 @@
   .list .play {
     left: 16px;
     top: 14px;
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
+  }
+  .list .item:hover .cover {
+    filter: brightness(0.6);
   }
   .item:hover .play,
   .play:focus-visible {
@@ -539,6 +617,33 @@
     right: 10px;
     top: 50%;
     translate: 0 -50%;
+  }
+  /* (beside what it is, under the name: over the name it hid its end) */
+  .pin.in {
+    position: static;
+    display: inline-grid;
+    width: 12px;
+    height: 12px;
+    margin-right: 4px;
+    vertical-align: -2px;
+    translate: none;
+    background: none;
+  }
+  .none {
+    margin: 0;
+    padding: 24px 12px;
+    color: var(--nib-muted);
+    font: 500 13px/1.5 'Manrope', sans-serif;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  /* (only covers: the one playing has a line round it) */
+  .collapsed :is(.playing, .holds) :is(.cover, .folder) {
+    outline: 2px solid var(--nib-brass);
+    outline-offset: 2px;
+  }
+  .collapsed .none {
+    display: none;
   }
 
   /* Spotify's library collapsed (pressing Albums does it, or Spotify's own button): covers only, one under another */
@@ -570,9 +675,6 @@
     padding: 0 0 4px;
   }
   .collapsed .back {
-    border: 0;
-    border-radius: 6px;
-    background: var(--nib-glass2);
-    color: var(--nib-muted);
+    border-radius: var(--sk-btn-r, 8px);
   }
 </style>

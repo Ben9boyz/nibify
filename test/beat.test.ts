@@ -107,6 +107,6 @@ it("with the window hidden, only what has to goes on; back in sight, the rest lo
 it('nothing in nibify that looks in often keeps a clock of its own', () => {
   const files = readdirSync(join(__dirname, '../src'), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|svelte)$/.test(f));
   const own = files.filter((f) => /setInterval\(/.test(readFileSync(join(__dirname, '../src', f), 'utf8').replace(/^\s*\/\/.*$/gm, '')));
-  // (the Lag report's, only while it's recording; the library's look at Spotify's list, every half a minute)
-  expect(own.map((f) => f.replace(/\\/g, '/')).sort()).toEqual(['lib/lag.ts', 'parts/LibraryView.svelte']);
+  // (the Lag report's, only while it's recording)
+  expect(own.map((f) => f.replace(/\\/g, '/')).sort()).toEqual(['lib/lag.ts']);
 });
