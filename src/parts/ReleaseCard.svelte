@@ -132,6 +132,11 @@
       opacity 0.18s,
       transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
+  /* (as on Home's covers, theme/nibify.css) */
+  .play:not(:focus-visible) {
+    outline: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+    outline-offset: -1px;
+  }
   .card:hover .play,
   .play:focus-visible {
     opacity: 1;

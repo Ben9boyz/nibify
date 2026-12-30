@@ -1190,6 +1190,11 @@ body.nibify .acc-page .acc-schip:hover .acc-schip-play,
 body.nibify .acc-page .acc-schip-play:focus-visible {
   color: var(--nib-on-brass);
 }
+/* (a hairline of its sign's colour: a dark button was lost on a dark cover, a pale one on a pale) */
+body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-play, .acc-tile-play):not(:focus-visible) {
+  outline: 1px solid color-mix(in srgb, currentColor 34%, transparent);
+  outline-offset: -1px;
+}
 body.nibify .acc-page .acc-schip.is-on .acc-schip-play {
   color: var(--nib-on-cream);
 }
