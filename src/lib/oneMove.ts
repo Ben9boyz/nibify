@@ -9,7 +9,6 @@ const HELD = 'nib-card-held';
 const GLIDE = 'nib-card-glide';
 const MOVE: KeyframeAnimationOptions = { duration: 520, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)', id: GLIDE };
 
-const ours = (el: Element) => (el.getAnimations?.() ?? []).filter((a) => a.id === HELD || a.id === GLIDE);
 const calm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export interface OneMove {
@@ -30,6 +29,18 @@ export function oneMove(): OneMove {
   /** … let go, and off to their places from there as soon as they're measured */
   let leaving: Map<HTMLElement, number> | null = null;
   let later: (() => void) | null = null;
+  /** What each card is moved by. (Kept here: asked of the card, `getAnimations` has the browser style the page anew, once a
+   *  card, each time the one before it had just been given one.) */
+  const moved = new Map<Element, Animation[]>();
+  const give = (el: Element, frames: PropertyIndexedKeyframes, how: KeyframeAnimationOptions) => {
+    const one = el.animate(frames, how);
+    moved.set(el, [...(moved.get(el) ?? []), one]);
+    if (how.id === GLIDE) one.onfinish = () => {
+      const left = (moved.get(el) ?? []).filter((a) => a !== one);
+      if (left.length) moved.set(el, left);
+      else moved.delete(el);
+    };
+  };
 
   /** (what's laid out as a card of its own: the wrapper round Spotify's sections isn't, nibify.css) */
   const cards = () =>
@@ -38,7 +49,12 @@ export function oneMove(): OneMove {
     const top = column && column.offsetParent === (column.firstElementChild as HTMLElement | null)?.offsetParent ? column.offsetTop : 0;
     return new Map(cards().map((el) => [el, el.offsetTop - top]));
   };
-  const clear = (el: Element) => ours(el).forEach((a) => a.cancel());
+  const clear = (el: Element) => {
+    moved.get(el)?.forEach((a) => a.cancel());
+    moved.delete(el);
+  };
+  /** (one Spotify has taken away since, too) */
+  const clearAll = () => [...moved.keys()].forEach(clear);
 
   const looked = () => {
     const now = places();
@@ -53,8 +69,8 @@ export function oneMove(): OneMove {
         for (const [el, at] of now) {
           clear(el);
           const was = from.get(el);
-          if (was === undefined) el.animate({ opacity: [0, 0] }, { duration: 1, fill: 'forwards', id: HELD });
-          else if (Math.abs(was - at) > 0.5) el.animate({ transform: [`translateY(${was - at}px)`, `translateY(${was - at}px)`] }, { duration: 1, fill: 'forwards', id: HELD });
+          if (was === undefined) give(el, { opacity: [0, 0] }, { duration: 1, fill: 'forwards', id: HELD });
+          else if (Math.abs(was - at) > 0.5) give(el, { transform: [`translateY(${was - at}px)`, `translateY(${was - at}px)`] }, { duration: 1, fill: 'forwards', id: HELD });
         }
       } else if (stood.size && !calm()) move(stood, now);
     }
@@ -63,10 +79,10 @@ export function oneMove(): OneMove {
   const move = (before: Map<HTMLElement, number>, now: Map<HTMLElement, number>) => {
     for (const [el, at] of now) {
       const was = before.get(el);
-      if (was === undefined) el.animate({ opacity: [0, 1] }, MOVE);
+      if (was === undefined) give(el, { opacity: [0, 1] }, MOVE);
       else if (Math.abs(was - at) > 0.5) {
         clear(el);
-        el.animate({ transform: [`translateY(${was - at}px)`, 'none'] }, MOVE);
+        give(el, { transform: [`translateY(${was - at}px)`, 'none'] }, MOVE);
       }
     }
   };
@@ -86,7 +102,7 @@ export function oneMove(): OneMove {
       if (next === column) return;
       sizes?.disconnect();
       later?.();
-      cards().forEach(clear);
+      clearAll();
       column = next;
       stood = new Map();
       from = leaving = null;
@@ -102,7 +118,7 @@ export function oneMove(): OneMove {
     stop() {
       sizes?.disconnect();
       later?.();
-      cards().forEach(clear);
+      clearAll();
       column = null;
     },
   };

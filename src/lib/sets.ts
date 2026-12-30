@@ -4,6 +4,7 @@
 // first `:not(…-set …)`.) Read once, when Spotify has a moment.
 
 import { startNarrow } from './narrow';
+import { inPieces } from './pieces';
 
 const FAMILIES = [
   { known: '.encore-over-media-set', name: /\.encore-[a-z-]+-set(?![\w-])/g, but: '.encore-base-set' },
@@ -20,9 +21,18 @@ export function* rulesIn(list: Iterable<CSSRule>): Generator<CSSStyleRule> {
 
 /** Puts the names the theme doesn't know into its rules; returns them. */
 export function completeSets(sheets: Iterable<CSSStyleSheet> = document.styleSheets): string[] {
+  const steps = completing(sheets);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** … a hundred rules at a time (all of Spotify's at once stood still for 60 ms, in the owner's Report) */
+export function* completing(sheets: Iterable<CSSStyleSheet> = document.styleSheets): Generator<undefined, string[]> {
+  let n = 0;
   const found = FAMILIES.map(() => new Set<string>());
   const ours = FAMILIES.map(() => [] as CSSStyleRule[]);
-  for (const sheet of sheets) {
+  for (const sheet of [...sheets]) {
     let rules: CSSRuleList;
     try {
       rules = sheet.cssRules;
@@ -30,6 +40,7 @@ export function completeSets(sheets: Iterable<CSSStyleSheet> = document.styleShe
       continue; // (another site's stylesheet: not to be read)
     }
     for (const rule of rulesIn(rules)) {
+      if (++n % 100 === 0) yield undefined;
       const said = rule.selectorText;
       FAMILIES.forEach(({ known, name, but }, i) => {
         // (a cheap look first: there are thousands of rules)
@@ -53,10 +64,5 @@ export function completeSets(sheets: Iterable<CSSStyleSheet> = document.styleShe
 
 export function startSets(): void {
   // (then the rules they're in can be narrowed: src/lib/narrow.ts)
-  const go = () => {
-    completeSets();
-    startNarrow();
-  };
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 4000 });
-  else setTimeout(go, 1000);
+  inPieces(completing(), () => void startNarrow());
 }
