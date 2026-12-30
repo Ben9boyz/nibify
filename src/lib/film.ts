@@ -94,13 +94,23 @@ const turned = (how: string): true => ((ended = `; turned off: ${how}`), true);
 /** is it up: Spotify's main view is hidden for as long */
 export const bigViewUp = (): boolean => {
   const main = document.querySelector('.Root__main-view');
-  return !!main && getComputedStyle(main).display === 'none';
+  if (!main) return false;
+  const hidden = () => getComputedStyle(main).display === 'none';
+  if (!document.body.classList.contains(BACK_AT_ONCE)) return hidden();
+  // (the page is shown all the same, by nibify: is the view still there; and without that, now and then, as that has the
+  // whole page styled twice)
+  if (!document.querySelector(`${BIG} > *`)) return false;
+  if (performance.now() - looked < LOOK_MS) return true;
+  document.body.classList.remove(BACK_AT_ONCE);
+  const is = hidden();
+  document.body.classList.add(BACK_AT_ONCE);
+  looked = performance.now();
+  return is;
 };
-/** … or still on its way out: the page is back, and the view lies over it for a moment yet */
-export const bigViewSeen = (): boolean => {
-  const view = document.querySelector<HTMLElement>(BIG);
-  return bigViewUp() || (!!view && fills(view) && getComputedStyle(view).visibility !== 'hidden' && getComputedStyle(view).opacity !== '0');
-};
+/** on `body`: your page is shown, and Spotify's big view isn't, whatever Spotify makes of them (nibify.css) */
+export const BACK_AT_ONCE = 'nib-back';
+const LOOK_MS = 500;
+let looked = -LOOK_MS;
 /** Has Spotify show its video in its big view, by the panel's own Expand. False: there's no such button. */
 let expanding = false;
 export const isExpanding = (): boolean => expanding;

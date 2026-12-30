@@ -1069,8 +1069,11 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         const shuffled = () => safe(() => Player.getShuffle(), true) || smart();
         if (asSpotify) {
           // (put as Spotify has it a moment after the record began: off by then, that's how it is)
+          const song = playing()?.uri;
           for (let i = 0; i < 12 && ours(); i++) await wait(100);
           if (!ours() || contextOf() !== uri) return;
+          // (skipped, or another pressed in Spotify, meanwhile: that one stays)
+          if (started && playing()?.uri !== song) return void (shuffledHow += '; shuffle: another song by then, left as it was');
           if (!shuffled()) {
             shuffledHow += '; shuffle: Spotify has it off for this one, from its start';
             return void (await this.playAlbum(uri, order[0]));

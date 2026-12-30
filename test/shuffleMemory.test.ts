@@ -60,6 +60,16 @@ it('an album Spotify has shuffled is shuffled, never seen here or not; the next 
   expect(mixed).toHaveBeenCalledWith(SUN, { asSpotify: true });
 });
 
+it('a playlist never seen is guessed to be as most of yours are', () => {
+  expect(wayOf(MIX)).toBe('on');
+  stop();
+  localStorage.setItem('nibify:shuffle-of', '0pa 0pb 1pc 1ax 1ay');
+  stop = startShuffleMemory(spotify);
+  expect(wayOf(MIX)).toBe('off');
+  expect(wayOf('spotify:playlist:c')).toBe('on');
+  expect(wayOf(MOON)).toBe('off');
+});
+
 it('pressed for one that isn’t playing: set once it plays, and what plays keeps its own', async () => {
   theirs = { [SUN]: false };
   await playRecord(spotify, SUN);

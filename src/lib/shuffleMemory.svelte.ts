@@ -54,8 +54,15 @@ function keep(uri: string, way: Way): void {
 }
 
 export const wayNow = (now: Pick<NowPlaying, 'shuffle' | 'smart'>): Way => (now.smart ? 'smart' : now.shuffle ? 'on' : 'off');
-/** how it will be played, as far as is known. Never seen: a playlist shuffled, as Spotify's own Play does, an album in order */
-export const wayOf = (uri: string): Way => (void changed, asked.get(uri) ?? all().get(uri) ?? (isList(uri) ? 'on' : 'off'));
+/** a playlist never seen: as most of yours are; too few seen to tell, shuffled, as Spotify's own Play does. (Guessed wrong,
+ *  one song begins and another takes its place 1.2 s later: the owner's Report) */
+const ENOUGH = 3;
+const asMost = (): Way => {
+  const seen = [...all()].filter(([uri]) => isList(uri));
+  return seen.length >= ENOUGH && seen.filter(([, way]) => way === 'off').length * 2 > seen.length ? 'off' : 'on';
+};
+/** how it will be played, as far as is known. Never seen: a playlist as above, an album in order */
+export const wayOf = (uri: string): Way => (void changed, asked.get(uri) ?? all().get(uri) ?? (isList(uri) ? asMost() : 'off'));
 
 /** Shuffle pressed on a record that isn't playing: the next way each time, as Spotify's own button goes round */
 export function nextWay(uri: string): void {

@@ -2356,6 +2356,20 @@ body.nibify.nib-modified .nib-np-words-host {
 body.nibify .nib-asleep {
   content-visibility: hidden;
 }
+/* Spotify's big view, up behind nibify's full screen: never seen but with a video in it (src/lib/fullscreen.ts) */
+body.nibify:is(.nib-full, .nib-back) .Root__cinema-view {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* … and closed, your page is there at once, while Spotify has yet to put that view away */
+body.nibify.nib-back .Root__cinema-view {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: -1 !important;
+}
+body.nibify.nib-back .Root__main-view {
+  display: var(--nib-main, block) !important;
+}
 /* a music video lifted over nibify's full screen (src/lib/film.ts): all of the window, black round it, whatever size and place
    Spotify has given it */
 .nib-film:popover-open {

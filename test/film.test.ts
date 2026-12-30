@@ -246,7 +246,9 @@ describe('a music video in full screen', () => {
       expect(bigViewUp()).toBe(true);
       pressed.mockClear();
       await fireEvent.keyDown(window, { key: 'Escape' });
-      expect(bigViewUp()).toBe(false);
+      // (your page at once, and Spotify's view gone behind it)
+      expect(main.style.display).toBe('');
+      await waitFor(() => expect(bigViewUp()).toBe(false));
       off();
     });
   });

@@ -51,7 +51,7 @@ it('opens in Spotify’s whole screen, with what comes over it, and leaves that 
   await waitFor(() => expect(wholeOn()).toBe(false));
   expect(document.querySelector('.nib-say')!.parentElement).toBe(document.body);
   expect(document.querySelector('.nib-asleep')).toBeNull();
-  expect(screenReport()).toMatch(/^on after \d+ ms, given to div.*off again; closing: left after \d+ ms, clear after \d+ ms$/);
+  expect(screenReport()).toMatch(/^on after \d+ ms, given to div.*off again$/);
 });
 
 it('Spotify’s big view, left behind by its whole screen, is put away before the turntable uncovers the window', async () => {
@@ -140,56 +140,37 @@ it('a video comes and goes in it, with no view opened or closed; its switch is b
   await waitFor(() => expect(filmReport()).toContain("turned off: Spotify's switch"));
 }, 8000);
 
-it('in the window too: Spotify’s big view, there since a video, is put away before the turntable uncovers it', async () => {
+it('in the window too: your page is back at once, and Spotify’s big view put away behind it', async () => {
   settings.wholeScreen = false;
   openFullScreen();
   await waitFor(() => expect(ours()!.classList.contains('nib-risen')).toBe(true));
   const main = document.querySelector<HTMLElement>('.Root__main-view')!;
   main.style.display = 'none';
+  theirs().className = 'Root__cinema-view';
   theirs().innerHTML = '<button aria-label="Minimize Now Playing view"></button>';
-  // (Spotify takes its time)
-  theirs().querySelector('button')!.addEventListener('click', () => setTimeout(() => (main.style.display = ''), 400));
+  // (Spotify takes its time, and has the view there a moment longer than your page is back)
+  const still: boolean[] = [];
+  theirs().querySelector('button')!.addEventListener('click', () => setTimeout(() => ((main.style.display = ''), setTimeout(() => (still.push(document.body.classList.contains('nib-back')), theirs().remove()), 250)), 400));
   await fireEvent.keyDown(window, { key: 'Escape' });
-  await new Promise((r) => setTimeout(r, 200));
-  expect(ours()!.classList.contains('nib-closing')).toBe(true);
-  expect(ours()!.classList.contains('nib-leaving')).toBe(false);
-  await waitFor(() => expect(ours()).toBeNull(), { timeout: 3000 });
+  await new Promise((r) => setTimeout(r, 100));
+  expect(ours()).toBeNull();
+  expect(document.body.classList.contains('nib-back')).toBe(true);
+  await waitFor(() => expect(document.body.classList.contains('nib-back')).toBe(false), { timeout: 3000 });
+  expect(still).toEqual([true]);
   expect(main.style.display).toBe('');
   expect(pressed).not.toHaveBeenCalled();
 });
 
-it('the big view is opened behind the turntable for a song with a music video, without the whole screen, and gone again as it closes', async () => {
-  settings.wholeScreen = false;
-  const main = document.querySelector<HTMLElement>('.Root__main-view')!;
-  document.body.insertAdjacentHTML('beforeend', '<div class="Root__right-sidebar"><button aria-label="Expand Now Playing view"></button></div>');
-  const expand = vi.fn();
-  document.querySelector('.Root__right-sidebar button')!.addEventListener('click', () => {
-    expand(document.querySelector('#nibify-full')!.className);
-    main.style.display = 'none';
-    theirs().innerHTML = '<button aria-label="Minimize Now Playing view"></button>';
-    theirs().querySelector('button')!.addEventListener('click', () => (main.style.display = ''));
-  });
-  openFullScreen();
-  await waitFor(() => expect(expand).toHaveBeenCalledTimes(1));
-  // (covered, and risen: nothing of it is seen)
-  expect(expand.mock.calls[0]![0]).toMatch(/nib-risen.*nib-cover/);
-  await waitFor(() => expect(ours()!.classList.contains('nib-cover')).toBe(false));
-  expect(document.querySelector('.full.aside')).toBeNull();
-  expect(await screen.findByRole('button', { name: 'Music video' })).toBeTruthy();
-  await fireEvent.keyDown(window, { key: 'Escape' });
-  await waitFor(() => expect(ours()).toBeNull());
-  expect(main.style.display).toBe('');
-  expect(pressed).not.toHaveBeenCalled();
-});
-
-it('… and not for a song without one', async () => {
+it('without the whole screen, Spotify’s big view isn’t opened for the turntable, a music video or not', async () => {
   settings.wholeScreen = false;
   document.body.insertAdjacentHTML('beforeend', '<div class="Root__right-sidebar"><button aria-label="Expand Now Playing view"></button></div>');
   const expand = vi.fn();
   document.querySelector('.Root__right-sidebar button')!.addEventListener('click', expand);
-  spotify.play([fakeTrack('Plain', 'spotify:album:moon', 200_000)], 'spotify:album:moon');
   openFullScreen();
   await waitFor(() => expect(ours()!.classList.contains('nib-risen')).toBe(true));
-  await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 1700));
   expect(expand).not.toHaveBeenCalled();
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await waitFor(() => expect(ours()).toBeNull());
+  expect(document.body.classList.contains('nib-back')).toBe(false);
 });
