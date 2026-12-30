@@ -16,6 +16,7 @@ import { startFullScreen, openFullScreen } from '../../src/lib/fullscreen';
 import { startLocks, startSheet } from '../../src/lib/lock.svelte';
 import { startLegible } from '../../src/lib/legible';
 import { startMarks } from '../../src/lib/marks';
+import { startMenus } from '../../src/lib/menus';
 import { startPictures } from '../../src/lib/pictures';
 import { startPageRooms } from '../../src/lib/pageRoom';
 import { startLinks } from '../../src/lib/links';
@@ -121,6 +122,7 @@ if (wide) {
 }
 startRoom(spotify);
 startMarks();
+startMenus();
 startPictures();
 startDrawnSlowly();
 startLibrary(spotify);

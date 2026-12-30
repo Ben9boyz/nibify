@@ -357,6 +357,17 @@ body.nibify .Root__top-container > .nib-dance {
   --nib-tone: color-mix(in srgb, color-mix(in srgb, var(--nib-room) 50%, var(--nib-shadow)) 46%, transparent);
 }
 /* the small glass: the top bar's buttons and search, and full screen's rows of buttons */
+/* a menu: thick glass, not see-through (its words lie over covers): the same rim, and the light going out down it */
+:root[data-nib-look='glass'] body.nibify .nib-menu {
+  --nib-menu-sheen: linear-gradient(168deg, color-mix(in srgb, var(--nib-shine) 14%, transparent), transparent 34%);
+  border-radius: 14px;
+  box-shadow:
+    var(--nib-rim),
+    0 20px 44px -14px color-mix(in srgb, var(--nib-shadow) 70%, transparent) !important;
+}
+:root[data-nib-look='glass'] body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']) {
+  border-radius: 10px;
+}
 :root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round, .nib-top-me),
 :root[data-nib-look='glass'] body.nibify .Root__globalNav form,
 :root[data-nib-look='glass'] body.nibify .nib-lens:not([aria-pressed='true'], [aria-expanded='true']) {
@@ -1791,7 +1802,7 @@ body.nibify .Root__main-view :is(dialog, [role='dialog'], [aria-modal='true']) {
 /* Spotify's drop-downs (right-click menus, the sort menu with "Custom order"…; src/lib/menus.ts): on the room's
    surface, or the open page's own room's, its ink and glass for Spotify's colours inside */
 body.nibify .nib-menu {
-  background: var(--nib-panel) !important;
+  background: var(--nib-menu-sheen, none), var(--nib-panel) !important;
   color: var(--nib-ink);
   color-scheme: dark;
   border-radius: var(--sk-row-r, 8px);
@@ -1824,6 +1835,16 @@ body.nibify .nib-menu :not(:where(:is(.encore-bright-accent-set, .encore-muted-a
 }
 body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']):is(:hover, :focus-visible) {
   background-color: var(--nib-glass2) !important;
+}
+/* (a row's corners are the menu's own, on a round one too; and the lines between are the room's: Spotify's are white, and
+   weren't there in a light room) */
+body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']) {
+  border-radius: var(--sk-row-r, 5px);
+}
+body.nibify .nib-menu :is(li, hr, [role='separator'], [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox']),
+body.nibify .nib-menu :is(li, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'])::before,
+body.nibify .nib-menu :is(li, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'])::after {
+  border-color: var(--nib-line) !important;
 }
 
 /* The 2D view's album cards (#8, src/twod/cards.ts): records on a table. Each lies at its own small angle
