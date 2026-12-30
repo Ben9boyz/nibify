@@ -314,6 +314,28 @@
     height: 11px;
     border-radius: 6px;
   }
+  /* (a very wide sheet: the songs grow with the covers beside them) */
+  @container nib-artist (min-width: 1700px) {
+    .who p,
+    .t {
+      font-size: 16px;
+    }
+    .plays,
+    .len {
+      font-size: 14.5px;
+    }
+    h4 {
+      font-size: 26px;
+    }
+    .go {
+      grid-template-columns: 24px 48px minmax(0, 1fr) auto 52px;
+    }
+    .go :global(.small),
+    .wait.row span {
+      width: 48px;
+      height: 48px;
+    }
+  }
   @container nib-artist (max-width: 720px) {
     .top {
       grid-template-columns: minmax(0, 1fr);
