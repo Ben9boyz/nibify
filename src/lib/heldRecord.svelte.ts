@@ -17,6 +17,7 @@ const GAP_MS = 700;
 async function drawable(url: string): Promise<void> {
   const img = new Image();
   img.crossOrigin = 'anonymous';
+  img.fetchPriority = 'high';
   img.src = url;
   await img.decode();
 }

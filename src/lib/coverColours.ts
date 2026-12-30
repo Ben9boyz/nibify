@@ -126,6 +126,8 @@ function read(url: string, early: (look: Look) => void): Promise<Look | null> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
+    // (a picture that isn't in the page is fetched after everything else: the room waited behind a page of small covers)
+    img.fetchPriority = 'high';
     img.onload = async () => {
       try {
         // (unpacked on the browser's own threads: drawn before that, it was unpacked on this one)

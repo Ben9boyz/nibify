@@ -18,7 +18,9 @@ const COVERS = 2;
 const SONGS = 12;
 
 /** a song in a list */
-const ROWS = ":is(.nib-drop, .nib-pull) .song, [data-testid='tracklist-row']";
+const ROWS = ":is(.nib-drop, .nib-pull) :is(.song, li), [data-testid='tracklist-row']";
+/** … and what else has a cover and plays when it's pressed: a card, a pinned one, a song in full screen's queue */
+const PLAYS = `${ROWS}, .acc-card, .acc-tile, #nibify-full li, [role='listitem'], [data-testid*='card'], [role='row']`;
 
 /** the picture itself in the browser's keeping, as the sleeve asks for it (Cover.svelte, `cors`) */
 function fetchPicture(url: string): void {
@@ -84,13 +86,24 @@ export function startAhead(spotify: SpotifyAdapter, { read = coverNow, waitMs = 
       read(url).catch(() => null);
     });
   };
+  // (pressed, it's most likely the next thing playing: read before Spotify has even begun it)
+  const onDown = (e: PointerEvent) => {
+    const imgs = e.button || !(e.target instanceof Element) ? undefined : e.target.closest(PLAYS)?.querySelectorAll('img');
+    const url = imgs?.length === 1 ? biggerCover(imgs[0]!.src) : null;
+    if (!url || url === spotify.nowPlaying().track?.coverUrl) return;
+    barCoverAhead(url, true);
+    picture(url);
+    read(url).catch(() => null);
+  };
   document.addEventListener('pointerover', onOver, { passive: true });
+  document.addEventListener('pointerdown', onDown, { passive: true, capture: true });
   const offs = [spotify.onSongChange(soon), spotify.onQueueChange(soon)];
   soon();
   return () => {
     clearTimeout(timer);
     row.away();
     document.removeEventListener('pointerover', onOver);
+    document.removeEventListener('pointerdown', onDown, true);
     for (const off of offs) off();
   };
 }

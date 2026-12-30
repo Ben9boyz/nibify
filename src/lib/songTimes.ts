@@ -13,7 +13,8 @@ const look = (): Seen => {
   return {
     text: document.querySelector('.main-nowPlayingWidget-trackInfo')?.textContent ?? '',
     record: img?.complete && img.naturalWidth ? img.src : '',
-    background: document.documentElement.style.getPropertyValue('--nib-cover'),
+    // (the live one turns with the room's colours; the still picture under it comes when it's painted)
+    background: document.documentElement.style.getPropertyValue(document.documentElement.dataset.nibDance === 'on' ? '--nib-amb' : '--nib-cover'),
   };
 };
 

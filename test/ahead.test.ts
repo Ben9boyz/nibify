@@ -50,6 +50,17 @@ describe('the next cover', () => {
     document.body.innerHTML = '';
   });
 
+  it('of anything pressed that plays is read at once: a recommended song, a card; not what has several pictures', async () => {
+    begin(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    read.mockClear();
+    const of = (id: string) => `https://i.scdn.co/image/ab67616d00004851${id}`;
+    document.body.innerHTML = `<div class="nib-pull"><ul><li id="a"><img src="${of('aa')}"><button></button></li></ul></div><div class="acc-card" id="b"><img src="${of('bb')}"><button></button></div><div class="acc-card" id="c"><img src="${of('cc')}"><img src="${of('dd')}"><button></button></div>`;
+    for (const id of ['a', 'b', 'c']) document.querySelector(`#${id} button`)!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(read.mock.calls).toEqual([['https://i.scdn.co/image/ab67616d0000b273aa'], ['https://i.scdn.co/image/ab67616d0000b273bb']]);
+    document.body.innerHTML = '';
+  });
+
   it('is left alone while you skip through songs; a record that goes on is passed by', async () => {
     const spotify = begin(0);
     await vi.advanceTimersByTimeAsync(1000);
