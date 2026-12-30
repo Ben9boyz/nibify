@@ -137,20 +137,27 @@ export function tileOf(material: Material): Uint8ClampedArray {
   return px;
 }
 
-const drawn = new Map<Theme, string>();
-/** The theme's tile as a CSS picture (`url(…)`); 'none' where nothing can be drawn. Drawn the first time it's asked for. */
-export function textureOf(theme: Theme): string {
-  const known = drawn.get(theme);
-  if (known) return known;
-  if (!isPainted(theme)) return 'none';
-  const n = TILE[MATERIAL[theme]];
+const drawn = new Map<Material, Promise<string>>();
+const free = () => new Promise<void>((go) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => go(), { timeout: 1500 }) : setTimeout(go, 60)));
+/** The theme's tile as a CSS picture (`url(…)`); 'none' where nothing can be drawn. Drawn the first time it's asked for, once the
+ *  window has nothing else to do: it's faint, and working out its pixels held up the change of theme and the start. */
+export function textureOf(theme: Theme): Promise<string> {
+  if (!isPainted(theme)) return Promise.resolve('none');
+  const material = MATERIAL[theme];
+  let tile = drawn.get(material);
+  if (!tile) drawn.set(material, (tile = draw(material)));
+  return tile;
+}
+async function draw(material: Material): Promise<string> {
+  await free();
+  const n = TILE[material];
   const c = Object.assign(document.createElement('canvas'), { width: n, height: n });
   const g = c.getContext('2d', { willReadFrequently: true });
   if (!g) return 'none';
   const picture = g.createImageData(n, n);
-  picture.data.set(tileOf(MATERIAL[theme]));
+  picture.data.set(tileOf(material));
+  await free();
   g.putImageData(picture, 0, 0);
-  const url = `url("${c.toDataURL()}")`;
-  drawn.set(theme, url);
-  return url;
+  const blob = await new Promise<Blob | null>((done) => c.toBlob(done));
+  return blob ? `url("${URL.createObjectURL(blob)}")` : 'none';
 }

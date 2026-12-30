@@ -605,9 +605,15 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     // what a theme is made of: paper, wood, metal
     $effect(() => {
-      const texture = themeOf(roomSettings.look) ? textureOf(roomSettings.look as Theme) : 'none';
-      if (texture === 'none') root.style.removeProperty('--nib-texture');
-      else set('--nib-texture', texture);
+      let gone = false;
+      const lay = (texture: string) => {
+        if (gone) return;
+        if (texture === 'none') root.style.removeProperty('--nib-texture');
+        else set('--nib-texture', texture);
+      };
+      lay('none');
+      if (themeOf(roomSettings.look)) void textureOf(roomSettings.look as Theme).then(lay);
+      return () => void (gone = true);
     });
     // Spotify's own panels (its right panel, beside the bottom bar) are made for dark, with white text and dark
     // pictures: they get the record's room held dark, whatever Settings says (the clock's dark room otherwise)
