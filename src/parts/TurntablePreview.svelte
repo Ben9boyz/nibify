@@ -75,10 +75,22 @@
     grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
     align-items: center;
     gap: 34px;
-    margin: 0 -4px;
-    padding: 10px 26px 24px 26px;
-    /* (the choices go away under it, softly) */
-    background: var(--nib-texture, none), linear-gradient(var(--nib-panel) calc(100% - 18px), transparent);
+    padding: 14px 24px;
+    /* (a card of what the theme's panels are made of, and not see-through: the choices go away under it) */
+    border: 1px solid transparent;
+    border-radius: var(--sk-row-r, 14px);
+    background: var(--nib-panel);
+  }
+  /* (on its own: a theme's panel may be a plain colour, which can't lie over another in one background) */
+  .preview::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -1px;
+    border-radius: inherit;
+    background: var(--sk-panel, var(--nib-texture, none));
+    box-shadow: inset 0 0 0 1px var(--nib-line);
+    pointer-events: none;
   }
   .deckbox {
     padding: 6px 0;
@@ -103,7 +115,7 @@
     .preview {
       grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
       gap: 20px;
-      padding: 6px 12px 20px;
+      padding: 8px 14px;
     }
     .album {
       font-size: 18px;

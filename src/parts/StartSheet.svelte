@@ -162,6 +162,8 @@
     animation: dim 0.24s ease;
   }
   .sheet {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -170,13 +172,23 @@
     padding: 30px;
     overflow: auto;
     border-radius: var(--sk-panel-r, 24px);
-    background: var(--nib-texture, none), var(--nib-raised);
+    background: var(--nib-raised);
     color: var(--nib-ink);
     /* fixed colour: a shadow */
     box-shadow:
       inset 0 0 0 1px var(--nib-line),
       0 40px 80px -20px rgba(0, 0, 0, 0.7);
     animation: pop 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* (what the theme's own panels are made of, over it: as in Settings) */
+  .sheet::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--sk-panel, var(--nib-texture, none));
+    pointer-events: none;
   }
   @keyframes dim {
     from {

@@ -431,7 +431,7 @@
     padding: 0;
     border: 0;
     border-radius: 50%;
-    background: var(--nib-raised);
+    background: color-mix(in srgb, var(--nib-ink) 7%, transparent);
     box-shadow: inset 0 0 0 1px var(--nib-line);
     color: var(--nib-muted);
     cursor: pointer;

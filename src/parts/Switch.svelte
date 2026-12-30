@@ -29,6 +29,7 @@
     font-weight: 600;
   }
   small {
+    text-wrap: pretty;
     color: var(--set-said, var(--nib-muted));
     font-size: 0.89em;
     line-height: 1.45;

@@ -135,3 +135,20 @@ it('a theme’s corners are always given whole', () => {
   const mixed = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/border-radius:\s*([^;{}]+);/g)].filter(([, v]) => /--sk-[a-z]+-r\b/.test(v!) && !/^var\([^()]*(\([^()]*(\([^()]*\))?[^()]*\))?[^()]*\)( !important)?$/.test(v!.trim())).map(([all]) => `${f}: ${all}`));
   expect(mixed).toEqual([]);
 });
+
+// Starlight's and Spotify's panels are plain colours, and a colour can only be a background's last layer: anything after it,
+// and the whole background is thrown away (the turntable's preview in the settings was see-through).
+it('nothing lies under a theme’s panel in the same background', () => {
+  const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(svelte|css)$/.test(f));
+  const over = files.flatMap((f) =>
+    [...readFileSync(`src/${f}`, 'utf8').matchAll(/background(?:-image)?:\s*([^;{}]+);/g)]
+      .filter(([, v]) => {
+        const at = v!.indexOf('var(--sk-panel');
+        if (at < 0) return false;
+        let open = 0;
+        return [...v!.slice(at)].some((c) => ((open += c === '(' ? 1 : c === ')' ? -1 : 0), c === ',' && open === 0));
+      })
+      .map(([all]) => `${f}: ${all}`),
+  );
+  expect(over).toEqual([]);
+});

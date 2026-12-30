@@ -119,7 +119,7 @@ export function flecks(material: Material): Float32Array {
   return out;
 }
 /** how much of itself each lays on: a light room shows dark flecks more */
-const STRONG: Record<Material, number> = { stars: 0.1, wood: 0.06, suede: 0.04, metal: 0.045, paper: 0.05, linen: 0.035 };
+const STRONG: Record<Material, number> = { stars: 0.1, wood: 0.036, suede: 0.04, metal: 0.045, paper: 0.05, linen: 0.035 };
 /** The tile as it's painted: white or black, more or less see-through. */
 export function tileOf(material: Material): Uint8ClampedArray {
   const f = flecks(material);

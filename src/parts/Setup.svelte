@@ -147,6 +147,8 @@
     animation: dim 0.3s ease;
   }
   .setup {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -154,7 +156,7 @@
     height: min(820px, 100%);
     border-radius: var(--sk-panel-r, 24px);
     overflow: hidden;
-    background: var(--nib-texture, none), var(--nib-panel);
+    background: var(--nib-panel);
     color: var(--nib-ink);
     font: 16px/1.4 'Manrope', sans-serif;
     --set-said: color-mix(in srgb, var(--nib-ink) 80%, transparent);
@@ -162,6 +164,16 @@
       inset 0 0 0 1px var(--nib-line),
       0 40px 90px -20px rgba(0, 0, 0, 0.7);
     animation: pop 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  /* (what the theme's own panels are made of, over it: as in Settings) */
+  .setup::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--sk-panel, var(--nib-texture, none));
+    pointer-events: none;
   }
   @keyframes dim {
     from {
