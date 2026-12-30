@@ -106,6 +106,8 @@
     }
   }
 
+  /** one entry is lit, not the one the arrows are at and the one under the mouse; what's being typed keeps the focus */
+  const pointed = (e: PointerEvent) => long || (e.currentTarget as HTMLElement).focus({ preventScroll: true });
   function onpointerdown(e: PointerEvent): void {
     const t = e.target as Node;
     const a = anchor;
@@ -116,12 +118,12 @@
 <svelte:window {onpointerdown} onresize={onclose} />
 
 <!-- the draft's .menu, .mh and hr -->
-<div class="menu" role="menu" aria-label={title} bind:this={box} style:left="{left}px" style:top="{top}px" tabindex="-1" {onkeydown}>
+<div class="menu nib-own-menu" role="menu" aria-label={title} bind:this={box} style:left="{left}px" style:top="{top}px" tabindex="-1" {onkeydown}>
   <p class="mh">{title}</p>
   {#if long}<input type="text" bind:value={typed} placeholder={find} aria-label={find} autocomplete="off" spellcheck="false" />{/if}
   {#each shown as e, i (i)}
     {#if shown === entries ? e.separated : i > 0 && i === found.length}<hr />{/if}
-    <button role={e.checked === undefined ? 'menuitem' : e.stays ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" class:first={i === 0 && !!name} onclick={() => choose(e)}>
+    <button role={e.checked === undefined ? 'menuitem' : e.stays ? 'menuitemcheckbox' : 'menuitemradio'} aria-checked={e.checked} tabindex="-1" class:first={i === 0 && !!name} onclick={() => choose(e)} onpointerenter={pointed}>
       {#if e.icon}<Icon name={e.icon} size={16} />{/if}<span>{e.label}</span>{#if e.checked}<i class="on" aria-hidden="true"><Icon name="check" size={14} /></i>{/if}
     </button>
   {:else}
@@ -135,11 +137,14 @@
     position: fixed;
     z-index: 78;
     width: 254px;
-    background: var(--nib-panel);
-    border: 1px solid color-mix(in srgb, var(--nib-ink) 14%, transparent);
+    /* (as Spotify's own drop-downs are dressed, theme/nibify.css .nib-menu) */
+    background: var(--nib-menu-sheen, none), var(--nib-panel);
+    border: 0;
     border-radius: var(--sk-row-r, 12px);
     padding: 6px;
-    box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.75);
+    box-shadow:
+      inset 0 0 0 1px var(--nib-line),
+      0 16px 40px -12px color-mix(in srgb, var(--nib-shadow) 70%, transparent);
     /* the draft's pop, without the drop: it opens where it is placed, inside the window */
     animation: open 0.14s ease-out;
     transform-origin: top center;
@@ -192,7 +197,7 @@
   input:focus ~ .first,
   button:hover,
   button:focus-visible {
-    background: var(--nib-glass);
+    background: var(--nib-glass2);
     outline: none;
   }
   button :global(svg) {

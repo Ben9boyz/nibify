@@ -358,14 +358,14 @@ body.nibify .Root__top-container > .nib-dance {
 }
 /* the small glass: the top bar's buttons and search, and full screen's rows of buttons */
 /* a menu: thick glass, not see-through (its words lie over covers): the same rim, and the light going out down it */
-:root[data-nib-look='glass'] body.nibify .nib-menu {
+:root[data-nib-look='glass'] body.nibify :is(.nib-menu, .nib-own-menu) {
   --nib-menu-sheen: linear-gradient(168deg, color-mix(in srgb, var(--nib-shine) 14%, transparent), transparent 34%);
   border-radius: 14px;
   box-shadow:
     var(--nib-rim),
     0 20px 44px -14px color-mix(in srgb, var(--nib-shadow) 70%, transparent) !important;
 }
-:root[data-nib-look='glass'] body.nibify .nib-menu :is(button, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']) {
+:root[data-nib-look='glass'] body.nibify :is(.nib-menu, .nib-own-menu) :is(button, input, a, [role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']) {
   border-radius: 10px;
 }
 :root[data-nib-look='glass'] body.nibify.nibify :is(.nib-top-round, .nib-top-me),
