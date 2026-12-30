@@ -13,7 +13,7 @@ const at = (sel: string, left: number, width: number) => {
 const has = (sel: string, name: string) => document.querySelector(sel)!.classList.contains(name);
 
 it('makes one row of every button up there, whoever made it, and leaves the arrows, the search and what says something', () => {
-  document.body.innerHTML = `<div id="global-nav-bar"><div><button id="back"><svg></svg></button><button id="home" class="custom-navlink custom-navlinks-active"><svg></svg></button><button id="nibify-podcasts"><svg></svg></button></div>
+  document.body.innerHTML = `<div id="global-nav-bar"><div><button id="back"><svg></svg></button><button id="home" class="custom-navlink custom-navlinks-active"><svg></svg></button></div>
     <form><button id="clear"><svg></svg></button></form>
     <div id="right"><button id="bell"><svg></svg></button><button id="studio"><svg></svg>Studio</button><button id="friends"><svg></svg></button><span id="nibify-settings"><button id="gear"><svg></svg></button></span><button data-testid="user-widget-link"><img /></button></div></div>`;
   at('form', 500, 400);
@@ -22,7 +22,7 @@ it('makes one row of every button up there, whoever made it, and leaves the arro
   at('#studio', 1240, 90);
   at('#friends', 1340, 32);
   stop = startTopBar({ windows: true });
-  expect(['#back', '#home', '#nibify-podcasts', '#clear', '#bell', '#studio', '#friends', '#gear'].filter((s) => has(s, 'nib-top-round'))).toEqual(['#home', '#nibify-podcasts', '#bell', '#friends']);
+  expect(['#back', '#home', '#clear', '#bell', '#studio', '#friends', '#gear'].filter((s) => has(s, 'nib-top-round'))).toEqual(['#home', '#bell', '#friends']);
   expect(has('#home', 'nib-top-on')).toBe(true);
   expect(has('#bell', 'nib-top-on')).toBe(false);
   expect(has('[data-testid="user-widget-link"]', 'nib-top-me')).toBe(true);

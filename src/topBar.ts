@@ -12,8 +12,8 @@ import { profile } from './settingsButton';
 import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 
 const NAV = '#global-nav-bar, .Root__globalNav';
-/** the views' buttons, and nibify's own beside them */
-const VIEWS = '.custom-navlink, #nibify-podcasts';
+/** the views' buttons */
+const VIEWS = '.custom-navlink';
 /** Spotify's own Home, found as compact does to hide it (Themes/Compact/user.css) */
 const HOME = '.main-globalNav-searchContainer > button:first-child, button[aria-label="Home"]:not(.custom-navlink)';
 let seen = '(not yet)';

@@ -3003,33 +3003,6 @@ body.nibify .nib-library-view-host .acc-tile-name {
 :not(.nib-top-row) > #nibify-settings {
   margin-right: 8px;
 }
-/* Podcasts, beside the 3D shelf's CD (src/podcasts.ts): as large and as quiet as that one, lit where you are */
-#nibify-podcasts {
-  display: inline-grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: var(--nib-muted);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-#nibify-podcasts:hover,
-#nibify-podcasts[aria-current] {
-  color: var(--nib-ink);
-}
-#nibify-podcasts[aria-current] {
-  background: var(--nib-glass2);
-}
-#nibify-podcasts .icon {
-  display: grid;
-  width: 24px;
-  height: 24px;
-}
 #nibify-settings.floating {
   position: fixed;
   top: 12px;

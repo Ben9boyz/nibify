@@ -85,6 +85,7 @@ const EN = {
   "Playlists, albums et radios d'où viennent tes écoutes (notées ici seulement).": "Playlists, albums and radios your plays come from (recorded here only).",
   "Plus longue séance": "Longest session",
   "Podcasts": "Podcasts",
+  "Accueil": "Home",
   "Radio": "Radio",
   "Recherche": "Search",
   "Retirer l'import": "Remove import",
@@ -4105,14 +4106,25 @@ function useNibHold({ away, open, back }) {
   return { nav, held, hold, place, stay: () => { sprung.current = false; } };
 }
 
-// nibify: podcasts and audiobooks have an address of their own, /accueil/podcasts, opened by their button in Spotify's top
-// bar (src/podcasts.ts); the big Music and Podcasts tabs are gone. Under a page lying over the view it stays which it was.
+// nibify: podcasts and audiobooks have an address of their own, /accueil/podcasts, opened by a tab beside Discover (NibTabs);
+// the big Music and Podcasts tabs are gone. Under a page lying over the view it stays which it was.
 const NIB_PODCASTS = "/accueil/podcasts";
 function useNibMain(path) {
   const was = useRef("music");
   if (path === "/accueil") was.current = "music";
   else if (path.startsWith(NIB_PODCASTS)) was.current = "podcasts";
   return was.current;
+}
+
+// nibify: the view's tabs, podcasts the last of them. « Plus tard » n'apparaît que si la liste contient quelque chose (ou si on est dessus).
+function NibTabs({ main, on, later, spring, onMusic, onPodcasts }) {
+  const tab = (id, is, label, more) => h("button", { key: id, "aria-current": is ? "page" : undefined, className: "acc-subtab" + (is ? " is-on" : "") + (id === "playlists" && !is ? " nib-hold" + (spring.held ? " is-held" : "") : ""), ...more }, label);
+  const music = (t) => main === "music" && t.id === on;
+  return h("nav", { className: "nib-tabs", "aria-label": tr("Accueil") },
+    MUSIC_TABS.filter((t) => t.id !== "later" || later > 0 || music(t)).map((t) =>
+      tab(t.id, music(t), t.id === "later" && later > 0 ? [t.label, h("span", { key: "n", className: "acc-chip-n" }, later)] : t.label,
+        { ...(t.id === "playlists" ? spring.hold : {}), onClick: () => onMusic(t.id, music(t)) })),
+    tab("podcasts", main === "podcasts", tr("Podcasts"), { onClick: () => main === "podcasts" || onPodcasts() }));
 }
 
 function AccueilApp() {
@@ -4198,16 +4210,21 @@ function AccueilApp() {
     spring.place,
     // nibify: the tabs, the pins and Stats on one line (the pins stood above, beside the big Music and Podcasts)
     h("div", { className: "acc-subnav is-tabs", ref: spring.nav },
-      h("nav", { className: "nib-tabs", "aria-label": tr(main === "music" ? "Musique" : "Podcasts & livres audio") },
-        // « Plus tard » n'apparaît que si la liste contient quelque chose (ou si on est dessus).
-        tabs.filter((t) => t.id !== "later" || later.length > 0 || t.id === tab.id).map((t) => h("button", { key: t.id, className: "acc-subtab" + (t.id === tab.id ? " is-on" : "") + (main === "music" && t.id === "playlists" && t.id !== tab.id ? " nib-hold" + (spring.held ? " is-held" : "") : ""),
-            ...(main === "music" && t.id === "playlists" ? spring.hold : {}), onClick: () => { spring.stay(); if (t.id !== tab.id) nibShort(t.id); setSub({ ...sub, [main]: t.id }); } },
-          t.label, t.id === "later" && later.length > 0 && h("span", { className: "acc-chip-n" }, later.length)))),
+      h(NibTabs, { main, on: sub.music, later: later.length, spring,
+        onMusic: (id, is) => {
+          spring.stay();
+          if (!is) nibShort(id);
+          setSub({ ...sub, music: id });
+          if (main !== "music") Spicetify.Platform.History.push("/accueil");
+        },
+        onPodcasts: () => { spring.stay(); Spicetify.Platform.History.push(NIB_PODCASTS); } }),
       h(PinnedHeroes, { main }),
       h("span", { className: "acc-subnav-end" },
         h("button", { className: "acc-icon-btn", title: tr("Stats"), "aria-label": tr("Stats"), onClick: () => Spicetify.Platform.History.push("/accueil/stats") }, h(ChartIcon)),
         h("button", { className: "acc-icon-btn" + (settingsOpen ? " is-on" : ""), title: tr("Paramètres"), "aria-label": tr("Paramètres"), onClick: () => setSettingsOpen(!settingsOpen) }, h(SettingsIcon)))),
     settingsOpen && !over && h(SettingsPanel, { onClose: () => setSettingsOpen(false) }),
+    main === "podcasts" && h("nav", { className: "acc-subnav", "aria-label": tr("Podcasts & livres audio") },
+      tabs.map((t) => h("button", { key: t.id, "aria-current": t.id === tab.id ? "page" : undefined, className: "acc-chip" + (t.id === tab.id ? " is-on" : ""), onClick: () => setSub({ ...sub, podcasts: t.id }) }, t.label))),
     body));
 }
 

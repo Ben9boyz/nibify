@@ -26,7 +26,6 @@ import { startLibrary } from '../../src/library.svelte';
 import { startDrawnSlowly } from '../../src/lib/drawnSlowly';
 import { startSetup, openSetup } from '../../src/lib/setup.svelte';
 import { startSettingsButton } from '../../src/settingsButton';
-import { startPodcasts } from '../../src/podcasts';
 import { startTopBar } from '../../src/topBar';
 import * as settings from '../../src/lib/settings.svelte';
 import { startPlayerMode } from '../../src/playerMode.svelte';
@@ -224,7 +223,6 @@ startSheet();
 // (Windows' own shade over the window's corner)
 if (q.has('win')) document.body.insertAdjacentHTML('beforeend', '<div style="position:fixed;top:0;right:0;width:135px;height:64px;z-index:2147483640;pointer-events:none;background:#00000087"></div>');
 startSettingsButton(spotify);
-startPodcasts(spotify);
 startTopBar({ windows: q.has('win'), spotify });
 // time passes
 setInterval(() => !spotify.nowPlaying().paused && spotify.playTo(spotify.nowPlaying().positionMs + 200), 200);

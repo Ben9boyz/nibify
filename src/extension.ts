@@ -47,7 +47,6 @@ import { startLibrary } from './library.svelte';
 import { startSetup } from './lib/setup.svelte';
 import { startSettingsButton } from './settingsButton';
 import { startLeavingBigView } from './lib/film';
-import { startPodcasts } from './podcasts';
 import { startTopBar } from './topBar';
 import { createSpicetifyAdapter, spicetifyReady } from './spotify/spicetify';
 
@@ -181,7 +180,6 @@ whenReady(() => {
   part('settings button', () => startSettingsButton(spotify));
   // what can be changed, step by step, the first time it starts
   part('setup', () => startSetup(spotify));
-  part('podcasts button', () => startPodcasts(spotify));
   part('top bar', () => startTopBar({ spotify }));
   part('back from a music video', () => startLeavingBigView(spotify));
   if (failed.length) toast(`nibify: couldn't start ${failed.join(', ')}. The rest works. Tell Claude.`);
