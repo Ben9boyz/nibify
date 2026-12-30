@@ -7,6 +7,7 @@
   // If the image host refuses that, it loads again the plain way: the cover always shows.
   import { untrack } from 'svelte'
   import { coverSizes, midCover, pictureOf } from '../lib/imageUrl'
+  import { firstLetter } from '../lib/plainSleeve'
   let { src: wanted, title, class: cls = '', cors = false, fades = false }: { src: string | null | undefined; title: string; class?: string; cors?: boolean; fades?: boolean } = $props()
   // One that gives way to another (`cors`: the large ones, on a sleeve and a record) stays until that one is ready to be
   // drawn: with nothing in between, the sleeve flashed dark, and on a slow computer or line stood empty for as long as the
@@ -57,30 +58,20 @@
   let noSmall = $state<string | null>(null)
   const sizes = $derived(cors || noSmall === src ? null : coverSizes(src))
   const anonymous = $derived(cors && refusedFor !== src)
-  // One that doesn't come at all (no internet, or a file on the computer itself): the letter, as for one with no picture,
-  // not the browser's torn picture. It's asked for again once there's a connection.
-  let gone = $state<string | null>(null)
-  $effect(() => {
-    if (!gone || gone !== src) return
-    const again = () => {
-      refusedFor = noSmall = gone = null
-    }
-    window.addEventListener('online', again)
-    return () => window.removeEventListener('online', again)
-  })
+  /** what a cover that doesn't come shows meanwhile (lib/pictures, which also asks for it again), and one with no picture */
+  const letter = $derived(firstLetter(title))
 </script>
 
-{#if src && gone !== src}
-  <img class="cover {cls}" loading={cors ? 'eager' : 'lazy'} decoding={unpacked ? 'sync' : 'async'} sizes={sizes ? 'auto, 300px' : undefined} srcset={sizes ?? undefined} {src} alt="" draggable="false" crossorigin={anonymous ? 'anonymous' : undefined}
+{#if src}
+  <img class="cover {cls}" loading={cors ? 'eager' : 'lazy'} decoding={unpacked ? 'sync' : 'async'} sizes={sizes ? 'auto, 300px' : undefined} srcset={sizes ?? undefined} {src} alt="" data-letter={letter} draggable="false" crossorigin={anonymous ? 'anonymous' : undefined}
     onerror={() => {
       if (sizes) noSmall = src ?? null
       else if (anonymous) refusedFor = src ?? null
-      else gone = src ?? null
     }}
   />
   {#if leaving}<img class="cover leaving {cls}" src={leaving} alt="" aria-hidden="true" draggable="false" crossorigin={anonymous ? 'anonymous' : undefined} decoding="sync" onanimationend={() => (leaving = null)} />{/if}
 {:else}
-  <span class="cover nocover {cls}" aria-hidden="true"><b>{[...title.trim()][0]?.toUpperCase() ?? ''}</b></span>
+  <span class="cover nocover {cls}" aria-hidden="true"><b>{letter}</b></span>
 {/if}
 
 <style>

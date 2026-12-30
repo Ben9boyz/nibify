@@ -4,9 +4,17 @@
 import type { Unsubscribe } from '../spotify/adapter';
 import { coverColours, type Look } from './coverColours';
 import { AGAIN_MS, patiently } from './patient';
+import { firstLetter, plainSleeve } from './plainSleeve';
 
 /** Nibify's own pictures and the 2D view's; Spotify sees to its own */
 const OURS = '.acc-page img, #nibify-full img, img.cover';
+
+/** the letter on the plain sleeve that stands in for it (one of a folder's four is too small for its own) */
+const letterOf = (img: HTMLImageElement): string => {
+  if (img.dataset.letter !== undefined) return img.dataset.letter;
+  const card = img.closest('.mosaic') ? null : img.closest('.acc-card, .acc-tile, .item');
+  return firstLetter(card?.querySelector('.acc-name, .acc-tile-name, .name')?.textContent ?? '');
+};
 
 const broken = (img: HTMLImageElement) => img.isConnected && img.complete && !img.naturalWidth && !!img.getAttribute('src');
 
@@ -36,7 +44,8 @@ export function startPictures(): Unsubscribe {
     const img = e.target;
     if (!(img instanceof HTMLImageElement) || !img.matches(OURS)) return;
     if (!failed.has(img)) failed.set(img, 0);
-    // (its place stays plain: nibify.css)
+    // (a plain sleeve in its place: nibify.css)
+    img.style.setProperty('--nib-plain', `url("${plainSleeve(letterOf(img))}")`);
     img.dataset.nibFailed = '';
     // (many at once, gone from the page since: not held on to)
     if (failed.size > 300) for (const k of failed.keys()) if (!k.isConnected) failed.delete(k);
@@ -46,6 +55,7 @@ export function startPictures(): Unsubscribe {
     const img = e.target;
     if (img instanceof HTMLImageElement && img.dataset.nibFailed !== undefined) {
       delete img.dataset.nibFailed;
+      img.style.removeProperty('--nib-plain');
       failed.delete(img);
     }
   };
