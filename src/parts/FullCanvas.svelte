@@ -42,7 +42,7 @@
   .beside.shows {
     transition:
       opacity 1.2s ease,
-      left 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+      translate 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
   }
   canvas {
     display: block;
@@ -56,11 +56,13 @@
   .room,
   .beside {
     top: 50%;
-    left: 50%;
+    left: 0;
+    /* (its middle, across the window. Moved over by the graphics card: by `left`, its soft edges were drawn again for every step) */
+    --at: 50cqw;
     /* (every Canvas is 9 by 16) */
     aspect-ratio: 9 / 16;
     width: min(56.25vh, 43%);
-    transform: translate(-50%, -50%);
+    translate: calc(var(--at) - 50%) -50%;
     --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.6%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.5%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 8.7%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 11.4%, var(--nib-ink) 13.5%, var(--nib-ink) 86.5%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.6%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 91.3%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.5%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.4%, transparent 100%);
     --down: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.9%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 9.2%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 12.0%, var(--nib-ink) 14%, var(--nib-ink) 86%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.0%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 90.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.1%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.2%, transparent 100%);
     -webkit-mask-image: var(--across), var(--down);
@@ -74,11 +76,11 @@
   .beside {
     transition:
       opacity 0.7s ease,
-      left 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
+      translate 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
   }
   .room.aside,
   .beside.aside {
-    left: 73%;
+    --at: 73cqw;
   }
   /* (under the name and the buttons while they're up: a white Canvas took the white name with it) */
   .room::before,
@@ -98,7 +100,7 @@
        there, and it was the sleeve that hid the video: there it stands where the other choice has it) */
     .beside,
     .beside.aside {
-      left: 20.4%;
+      --at: 20.4cqw;
     }
     .beside::before {
       content: none;
