@@ -48,6 +48,13 @@ describe('a theme', () => {
     const fonts = Object.keys(SCENES).map((n) => block(n).match(/--nib-display: ([^;]*)/)?.[1]);
     expect(new Set(fonts).size).toBe(fonts.length);
   });
+
+  it.each(Object.keys(SCENES))('%s: only lettering with an italic of its own is slanted', (name) => {
+    const css = readFileSync(join(__dirname, '../src/theme/fonts.css'), 'utf8');
+    const own = block(name).match(/--nib-display: '([^']+)'/)![1];
+    const italic = css.split('@font-face').some((f) => f.includes(`'${own}'`) && f.includes('font-style: italic'));
+    if (!italic) expect(block(name)).toContain('--sk-slant: normal');
+  });
 });
 
 it("the album's light stands off a dark room, and is pale in a light one", () => {

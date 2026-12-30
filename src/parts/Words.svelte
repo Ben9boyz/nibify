@@ -256,7 +256,7 @@
     font-size: calc(15 * var(--px, 1px));
   }
   .quiet b {
-    font: italic 500 calc(24 * var(--px, 1px))/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 500 calc(24 * var(--px, 1px))/1.2 var(--nib-display, 'Fraunces'), serif;
     color: var(--nib-ink);
   }
   /* (no words, in the panel: one quiet line, not a big empty card) */

@@ -228,6 +228,6 @@
     text-overflow: ellipsis;
   }
   .mh.none {
-    font-style: italic;
+    font-weight: 500;
   }
 </style>

@@ -394,7 +394,7 @@
     padding: 0;
     border: 0;
     background: none;
-    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 15px var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     color: var(--nib-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -702,7 +702,7 @@
   .said {
     min-height: 18px;
     margin: 0;
-    font: italic 400 13px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 13px var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     color: var(--nib-brass);
   }
 

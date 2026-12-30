@@ -453,7 +453,7 @@
   }
   .by {
     margin: calc(0.9 * var(--u)) 0 0;
-    font: italic 400 max(14px, calc(2.8 * var(--u))) / 1.3 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 max(14px, calc(2.8 * var(--u))) / 1.3 var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     color: color-mix(in srgb, var(--nib-ink) 80%, transparent);
     white-space: nowrap;
     overflow: hidden;

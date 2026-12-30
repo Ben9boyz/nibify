@@ -1020,12 +1020,12 @@
   }
   h1 small {
     margin-left: 0.25em;
-    font: italic 400 max(0.36em, calc(19 * var(--px)))/1 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 max(0.36em, calc(19 * var(--px)))/1 var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     letter-spacing: 0;
     color: var(--nib-muted);
   }
   .by {
-    font: italic 400 calc(20 * var(--px))/1.3 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 calc(20 * var(--px))/1.3 var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     color: var(--nib-muted);
     margin: calc(-4 * var(--px)) 0 calc(4 * var(--px));
     /* (a long name or many of them: two lines, and never out over the songs beside it) */
@@ -1389,7 +1389,7 @@
   .none {
     margin: 0;
     color: var(--nib-muted);
-    font: italic 400 calc(20 * var(--px)) / 1.3 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 calc(20 * var(--px)) / 1.3 var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
   }
   .words {
     flex: 1;
@@ -1435,7 +1435,7 @@
     display: block;
     padding: calc(12 * var(--px)) calc(14 * var(--px)) calc(4 * var(--px)) calc(13 * var(--px));
     color: var(--nib-muted);
-    font: italic 400 calc(16 * var(--px)) / 1.3 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 calc(16 * var(--px)) / 1.3 var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
   }
   .tracks small {
     display: block;

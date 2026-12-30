@@ -290,7 +290,7 @@
     text-overflow: ellipsis;
   }
   .qh i {
-    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 15px var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     color: var(--nib-muted);
   }
   .qh > span {

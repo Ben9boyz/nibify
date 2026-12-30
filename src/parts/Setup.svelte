@@ -245,7 +245,7 @@
     display: block;
     margin-bottom: 6px;
     color: var(--nib-brass);
-    font: italic 500 20px/1.2 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 500 20px/1.2 var(--nib-display, 'Fraunces'), serif;
   }
   .head p {
     margin: 8px 0 0;

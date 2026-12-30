@@ -1343,7 +1343,7 @@
     break-after: avoid;
     margin: 2px 0 4px;
     padding: 0 12px;
-    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 15px var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
     color: var(--nib-brass);
   }
   .song {
@@ -1925,7 +1925,7 @@
   }
   .calm {
     color: var(--nib-muted);
-    font: italic 400 15px var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-slant, italic) 400 15px var(--sk-aside, var(--nib-display, 'Fraunces')), serif;
   }
   .again {
     margin-left: 6px;

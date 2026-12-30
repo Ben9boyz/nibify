@@ -168,6 +168,7 @@
 /* ── Midnight: dark glass, the northern lights along its upper edge; the song a comet ── */
 :root[data-nib-scene='midnight'] {
   --nib-display: 'Marcellus';
+  --sk-slant: normal;
   --sk-track: 0.02em;
   --sk-btn: color-mix(in srgb, var(--nib-brass) 13%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--nib-brass) 42%, transparent);
@@ -205,6 +206,7 @@
   --sk-foot: 25px;
   --sk-row: var(--sk-btn);
   --nib-display: 'Bitter';
+  --sk-slant: normal;
   /* fixed colour: walnut, in the light and out of it */
   --sk-wood: #5b3d26;
   --sk-wood-dark: #2e1d11;
@@ -266,6 +268,8 @@
 /* ── Sunset: a seventies hi-fi: everything round, and four stripes running through it ── */
 :root[data-nib-scene='sunset'] {
   --nib-display: 'Righteous';
+  --sk-slant: normal;
+  --sk-aside: 'Manrope';
   /* fixed colour: the sky's own, from high up down to the sun */
   --sk-high: #7b3fa8;
   --sk-mid: #e0457b;
@@ -393,6 +397,8 @@
   --sk-foot: 5px;
   --sk-row-r: 3px;
   --nib-display: 'Caprasimo';
+  --sk-slant: normal;
+  --sk-aside: 'Manrope';
   /* fixed colour: white card */
   --sk-card: #fffaf0;
   --sk-mat: 7px;
@@ -455,6 +461,7 @@
   --sk-nav: color-mix(in srgb, var(--nib-brass) 14%, transparent);
   --sk-row-r: 18px;
   --nib-display: 'Kaisei Decol';
+  --sk-slant: normal;
   /* fixed colour: milk glass */
   --sk-milk: #ffffff;
   --sk-tilt: 0;
@@ -491,6 +498,7 @@
   --sk-row: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-row-r: 22px 16px 20px 18px;
   --nib-display: 'Philosopher';
+  --sk-slant: normal;
   --sk-title: 32px;
   /* fixed colour: the light in the glass, and the glass */
   --sk-foam: #d8fff8;
@@ -543,6 +551,7 @@
   --sk-row: linear-gradient(90deg, color-mix(in srgb, var(--sk-gas) 22%, transparent), transparent);
   --sk-row-r: 12px;
   --nib-display: 'Tilt Neon';
+  --sk-slant: normal;
   --sk-title: 32px;
   --sk-track: 0.01em;
   /* fixed colour: the two gases, and a tube's white heart */
@@ -601,6 +610,7 @@
   --sk-row: color-mix(in srgb, var(--sk-clay-dark) 16%, transparent);
   --sk-row-r: 18px 18px 6px 6px;
   --nib-display: 'Reem Kufi';
+  --sk-slant: normal;
   /* fixed colour: clay in the sun, and in its own shade */
   --sk-clay: #fbead2;
   --sk-clay-dark: #b8653c;
@@ -644,6 +654,8 @@
 :root[data-nib-scene='starlight'] {
   --sk-row-r: 6px;
   --nib-display: 'Italiana';
+  --sk-slant: normal;
+  --sk-aside: 'Manrope';
   --sk-bar-name: 20px;
   /* (only darker or paler than the sky, which has the album's colours: never a colour of its own over them) */
   --sk-night: var(--nib-shadow);
@@ -694,6 +706,8 @@
 :root[data-nib-scene='jazz'] {
   --sk-row-r: 4px;
   --nib-display: 'Limelight';
+  --sk-slant: normal;
+  --sk-aside: 'Manrope';
   --sk-title: 30px;
   --sk-track: 0.01em;
   /* fixed colour: brass, bright and in its own shade; lacquer */
@@ -745,6 +759,7 @@
 /* ── the plain ones: nothing painted, nothing lit, nothing askew. One colour, one accent, good type ── */
 :root[data-nib-plain] {
   --nib-display: 'Manrope';
+  --sk-slant: normal;
   --sk-weight: 700;
   --sk-title: 26px;
   --sk-track: -0.02em;
@@ -807,6 +822,7 @@
   --sk-tone-on: #2a2a2a;
   --sk-line-off: #4d4d4d;
   --nib-display: var(--encore-title-font-stack, 'Manrope');
+  --sk-slant: normal;
   --sk-weight: 700;
   --sk-title: 24px;
   --sk-tilt: 0;
