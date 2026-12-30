@@ -30,8 +30,14 @@ function save(): void {
 /** for the Report: the last few changes away from a Canvas, how long the next took to come, or that none did */
 const waits: string[] = [];
 
-/** true, false, or undefined: not known */
-export const hasCanvas = (track: Track | null): boolean | undefined => (track ? (track.hasCanvas ?? seen.get(track.uri)) : false);
+/** true, false, or undefined: not known. While its music video is on it shows none, whatever Spotify says of the song; and one it
+ *  says is there, that didn't come the last time, may not come now (the owner's Report: the last Canvas's picture stood five
+ *  seconds for each). */
+export const hasCanvas = (track: Track | null): boolean | undefined => {
+  if (!track || track.isVideo) return false;
+  const came = seen.get(track.uri);
+  return track.hasCanvas && came === false ? undefined : (track.hasCanvas ?? came);
+};
 
 export function noteCanvas(uri: string, has: boolean): void {
   if (!uri) return;

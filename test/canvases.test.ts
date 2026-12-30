@@ -19,8 +19,11 @@ it('remembers which songs have a Canvas, from one start to the next', async () =
   expect(two.hasCanvas(song('a'))).toBe(true);
   expect(two.hasCanvas(song('b'))).toBe(false);
   expect(two.hasCanvas(song('c'))).toBeUndefined();
-  // (what Spotify says itself goes first)
-  expect(two.hasCanvas(song('b', true))).toBe(true);
+  // (what Spotify says itself goes first; but for one that didn't come the last time, it may not now)
+  expect(two.hasCanvas(song('c', true))).toBe(true);
+  expect(two.hasCanvas(song('b', true))).toBeUndefined();
+  // (its music video is on: none shows)
+  expect(two.hasCanvas({ ...song('a', true), isVideo: true })).toBe(false);
   vi.useRealTimers();
 });
 
