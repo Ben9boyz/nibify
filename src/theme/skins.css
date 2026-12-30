@@ -297,6 +297,8 @@
   --sk-frame: 0 12px 22px -12px var(--nib-shadow);
 }
 :root[data-nib-scene='sunset'][data-ground='light'] {
+  /* (pale lettering lies on it: no pale start) */
+  --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--sk-low) 22%, var(--nib-brass)), var(--nib-brass) 60%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-brass)));
   /* fixed colour: the same sky as the sun comes up */
   --sk-high: #9a68bd;
   --sk-mid: #d94a72;
@@ -479,7 +481,7 @@
   --sk-panel-r: 32px 32px 32px 9px;
   --sk-panel-edge: 0 20px 40px -26px color-mix(in srgb, var(--nib-brass) 60%, transparent);
   --sk-play-r: 50% 50% 50% 14%;
-  --sk-play: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 72%, var(--sk-milk)), var(--nib-brass) 70%);
+  --sk-play: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 88%, var(--sk-milk)), var(--nib-brass) 70%);
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 6px 14px -7px var(--nib-brass);
   --sk-h: 5px;
@@ -532,6 +534,8 @@
   --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='10'%3E%3Cpath d='M-18 5C-11.4 1.1 -6.6 1.1 0 5C6.6 8.9 11.4 8.9 18 5C24.6 1.1 29.4 1.1 36 5C42.6 8.9 47.4 8.9 54 5' fill='none' stroke='%23fff' stroke-width='2.6'/%3E%3C/svg%3E") 0 50% / 36px 10px repeat-x;
 }
 :root[data-nib-scene='tide'][data-ground='light'] {
+  /* (pale lettering lies on it: no pale start) */
+  --sk-play: linear-gradient(165deg, color-mix(in srgb, var(--sk-foam) 14%, var(--nib-brass)), var(--nib-brass) 70%);
   /* fixed colour: the same glass in shallow water */
   --sk-foam: #ffffff;
   --sk-glass: #8cc8cc;
