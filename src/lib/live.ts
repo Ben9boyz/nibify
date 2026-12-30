@@ -100,8 +100,12 @@ vec3 rim(vec2 at) {
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * size) / max(size.x, size.y);
-  vec3 lens = glass > 0.5 ? rim(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size * win) : vec3(0.0);
-  p += vec2(lens.x, -lens.y) / max(win.x, win.y);
+  vec3 lens = vec3(0.0);
+  // (only where there's glass is \`win\` said: divided by, unsaid, every point was the same dot of the picture)
+  if (glass > 0.5) {
+    lens = rim(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size * win);
+    p += vec2(lens.x, -lens.y) / max(win.x, win.y);
+  }
   // (the cover itself keeps its place and is only stirred; the stream is carried far)
   // (hardly blurred it's a picture you know: melted it looked broken, so it only glides, as if you moved past it)
   vec3 c = flow < 0.1 ? look(glide(p)) : carried(p, mix(0.4, 7.0, flow) * strong, mix(9.0, 14.0, flow), flow);

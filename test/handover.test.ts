@@ -57,3 +57,11 @@ it('Aurora moves by itself, the others when asked to; each look remembers its ow
   expect(liveNow()).toBe(false);
   expect(settings.liveBy).toEqual({ midnight: false, glass: true });
 });
+
+it('the old switch for every look at once counts for nothing, and Glass has to be asked again', () => {
+  const load = (saved: object) => (localStorage.setItem('nibify:settings', JSON.stringify(saved)), loadSettings());
+  // (what each was before: one switch for all, and Glass live by it)
+  const s = load({ look: 'glass', coverMoves: true, liveBy: { glass: true, tide: true } });
+  expect(s.liveBy).toEqual({ tide: true });
+  expect(load({ ...s, liveBy: { glass: true } }).liveBy).toEqual({ glass: true });
+});

@@ -162,10 +162,11 @@ export interface Settings {
   glassBlur: Blur;
   /** light or dark is the owner's own choice, not what a look had set (saved since they were parted) */
   ownScheme: boolean;
-  /** the live background: it moves while music plays (lib/dance.ts). Off unless asked for: the still one is the owner's choice */
-  coverMoves: boolean;
-  /** …and each look's own, once it's been switched there (one of your own: by its id). Aurora moves unless it's switched off */
+  /** the live background, which moves while music plays (lib/dance.ts): each look's own, once it's been switched there (one of
+   *  your own: by its id). Off unless asked for, but in Aurora, which moves unless it's switched off */
   liveBy: Record<string, boolean>;
+  /** Liquid Glass stands still until it's asked to move: on from before that counts for nothing (the owner's ask) */
+  glassAsked: true;
   /** an album or playlist that's open, in nibify or on Spotify's own page (an artist's too), is in its own cover's colours; off, in the playing one's, till the track changes */
   openedOwn: boolean;
   /** how much it moves, 0 (barely) to 100 (strong); 50 is nibify's own */
@@ -294,8 +295,8 @@ export function loadSettings(): Settings {
     coverStrength,
     coverBlur: BLURS.find((b) => b === saved.coverBlur) ?? 'deep',
     glassBlur: BLURS.find((b) => b === saved.glassBlur) ?? 'clear',
-    coverMoves: saved.coverMoves === true,
-    liveBy: Object.fromEntries(Object.entries((saved.liveBy as object | undefined) ?? {}).filter(([, on]) => typeof on === 'boolean')),
+    liveBy: Object.fromEntries(Object.entries((saved.liveBy as object | undefined) ?? {}).filter(([k, on]) => typeof on === 'boolean' && (k !== 'glass' || saved.glassAsked === true))),
+    glassAsked: true,
     openedOwn: saved.openedOwn !== false,
     liveStrength: typeof saved.liveStrength === 'number' ? Math.min(100, Math.max(0, saved.liveStrength)) : 50,
     lockFullScreen: saved.lockFullScreen !== false,
@@ -526,7 +527,7 @@ export function setOpenedOwn(openedOwn: boolean): void {
 }
 const liveKey = (): string => (settings.look === 'custom' && settings.ownNow) || settings.look;
 /** Does the background move in the look there is now? */
-export const liveNow = (): boolean => settings.liveBy[liveKey()] ?? ((settings.look === 'custom' ? settings.design?.behind : settings.look) === 'midnight' || settings.coverMoves);
+export const liveNow = (): boolean => settings.liveBy[liveKey()] ?? (settings.look === 'custom' ? settings.design?.behind : settings.look) === 'midnight';
 export function setCoverMoves(on: boolean): void {
   settings.liveBy = { ...settings.liveBy, [liveKey()]: on };
   save();

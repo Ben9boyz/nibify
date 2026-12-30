@@ -29,7 +29,7 @@ import { topBarReport } from '../topBar';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
 import { keysReport } from './onTop';
-import { settings } from './settings.svelte';
+import { blurNow, settings } from './settings.svelte';
 import { mirrorReport } from './canvasMirror';
 import { modesReport } from './modes';
 import { filmReport } from './film';
@@ -248,6 +248,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `Spotify's DJ picture: ${spotify.stored('nibify:dj-icon') ?? 'not seen yet'}`,
     `Canvas in full screen: ${settings.fullCanvas}; ${mirrorReport()}`,
     `shuffle and repeat: ${modesReport(spotify.nowPlaying())}`,
+    // (what the look is set to: "these as the default" couldn't be told from a report)
+    `the look: ${settings.look}, ${settings.scheme}, blur ${blurNow()}, cover behind ${settings.coverGlow ? settings.coverStrength : 'no'}, an open record in ${settings.openedOwn ? 'its own' : 'the playing one’s'} colours; turntable: press ${settings.press}, label ${settings.labelStyle}, glow ${settings.recordGlow}, arm ${settings.arm} ${settings.armShape}, deck ${settings.deck}, sleeve ${settings.sleeveOver ? 'over' : 'beside'}`,
     `Live background: ${danceReport()}`,
     `lines round covers: ${roundsReport()}`,
     `Music video in full screen: ${filmReport()}`,

@@ -413,8 +413,8 @@ describe("Spotify's black stays black", () => {
 
 describe('the live background', () => {
   it('is off until asked for, moves only while music plays, and stands aside for the search page', async () => {
-    const { setCoverMoves, settings } = await import('../src/lib/settings.svelte');
-    expect(settings.coverMoves).toBe(false);
+    const { liveNow, setCoverMoves } = await import('../src/lib/settings.svelte');
+    expect(liveNow()).toBe(false);
     setCoverGlow(true);
     const top = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'Root__top-container' }));
     const moves: { playState: string }[] = [];
