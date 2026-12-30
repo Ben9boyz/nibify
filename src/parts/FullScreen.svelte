@@ -820,6 +820,7 @@
     }
     .alone:not(.column, .middle) .np:not(.idle) {
       display: grid;
+      isolation: isolate;
       grid-template: minmax(0, 1.6fr) calc(68 * var(--px)) minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
       gap: calc(20 * var(--px)) calc(8 * var(--px));
     }
@@ -841,18 +842,21 @@
       &::before {
         content: '';
         grid-area: 2 / 1 / 3 / -1;
-        border-radius: 999px;
-        background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent));
-        border: 1px solid color-mix(in srgb, var(--nib-ink) 8%, transparent);
-        box-shadow: 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7);
+        z-index: -1;
+        border-radius: var(--sk-slab-r, 999px);
+        background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
+        border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
+        box-shadow: var(--sk-slab-edge, 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7));
       }
       .desk {
         grid-area: 2 / 2;
         align-self: center;
         padding: 0;
         border: 0;
-        background: none;
-        box-shadow: none;
+        /* (nor Liquid Glass's own: one glass, not one in another) */
+        background: none !important;
+        box-shadow: none !important;
+        backdrop-filter: none;
       }
       .pill {
         gap: calc(2 * var(--px));
@@ -896,6 +900,13 @@
         grid-row: 3;
         align-self: start;
       }
+    }
+    :global(:root[data-nib-look='glass']) .alone:not(.column, .middle) .np:not(.idle)::before {
+      background: color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent);
+      backdrop-filter: blur(5px) var(--nib-pane-tone, saturate(1.4));
+      box-shadow:
+        var(--nib-rim),
+        0 8px 22px -8px rgba(0, 0, 0, 0.5);
     }
   }
   /* (a Canvas on the left: turntable, name and buttons one under the other beside it) */
