@@ -54,6 +54,9 @@ let strength = 50;
 // (never faster than FASTEST: past that it would flicker, not flow)
 const FASTEST = 4;
 const rate = () => Math.min(FASTEST, (tempo / BPM) ** 1.5 * 4 ** (strength / 50 - 1));
+/** the cover's own stream goes no faster than this: at four times as fast half the window was another colour a second later */
+const STREAM = 1.8;
+const pace = () => (scene?.theme ? rate() : Math.min(STREAM, rate()));
 const clock = () => gone + (music ? (performance.now() - since) * rate() : 0);
 const still = () => !liveNow() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -105,7 +108,7 @@ const step = timed('live background', (now: number): boolean => {
   then = now;
   way += (to - way) * (1 - Math.exp(-gap / EASE_S));
   if (!to && way < 0.01) way = 0;
-  time += gap * rate() * way;
+  time += gap * pace() * way;
   const k = 1 - Math.exp(-gap / LEAN_S);
   lean = [lean[0] + (pointer[0] - lean[0]) * k, lean[1] + (pointer[1] - lean[1]) * k];
   // (the search page has the still one behind it)

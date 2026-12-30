@@ -106,9 +106,9 @@ void main() {
     lens = rim(vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) / size * win);
     p += vec2(lens.x, -lens.y) / max(win.x, win.y);
   }
-  // (the cover itself keeps its place and is only stirred; the stream is carried far)
+  // (the cover itself keeps its place and is only stirred; the stream is carried far, but not till it's drawn out to threads)
   // (hardly blurred it's a picture you know: melted it looked broken, so it only glides, as if you moved past it)
-  vec3 c = flow < 0.1 ? look(glide(p)) : carried(p, mix(0.4, 7.0, flow) * strong, mix(9.0, 14.0, flow), flow);
+  vec3 c = flow < 0.1 ? look(glide(p)) : carried(p, mix(0.4, 7.0, flow) * min(strong, 1.12), mix(9.0, 14.0, flow), flow);
   // (two of it over each other are duller than either)
   c = clamp(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 0.3 * flow), 0.0, 1.0);
 
