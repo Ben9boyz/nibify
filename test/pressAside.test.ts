@@ -73,7 +73,7 @@ it("no canvas that's read back is put on the graphics card", async () => {
   const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.(ts|svelte)$/.test(f));
   const asked = files.flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/getContext\('2d'[^)]*\)/g)].map((m) => `${f}: ${m[0]}`));
   expect(asked.length).toBeGreaterThan(3);
-  // (a Canvas's pictures are only shown; from the video to memory and back would be the slow way)
-  for (const f of ['lastPicture', 'canvasMirror']) expect(readFileSync(`src/lib/${f}.ts`, 'utf8')).not.toMatch(/getImageData|toBlob|toDataURL/);
-  expect(asked.filter((a) => !a.includes('willReadFrequently: true') && !/(lastPicture|canvasMirror)\.ts/.test(a))).toEqual([]);
+  // (a Canvas's pictures, and the live background's on its way off, are only shown; from the video to memory and back would be the slow way)
+  for (const f of ['lastPicture', 'canvasMirror', 'dance']) expect(readFileSync(`src/lib/${f}.ts`, 'utf8')).not.toMatch(/getImageData|toBlob|toDataURL/);
+  expect(asked.filter((a) => !a.includes('willReadFrequently: true') && !/(lastPicture|canvasMirror|dance)\.ts/.test(a))).toEqual([]);
 });

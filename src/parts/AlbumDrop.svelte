@@ -95,8 +95,8 @@
   const LONG = 40;
   /** the songs have come in one after another by then */
   const SETTLED_MS = 700;
-  /** the rows that come in one after another */
-  const RISING = 14;
+  /** the rows whose covers are fetched at once, the rest as they come near */
+  const FIRST = 14;
 
   // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
   const player = createPlayer(spotify, 700);
@@ -836,7 +836,7 @@
     {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
-        <div class="songs table" use:begin class:dated class:popular role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragenter={over} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
+        <div class="songs table" class:rise={!came} use:begin class:dated class:popular role="table" aria-label="{name}, its songs" onscroll={(e) => look(e.currentTarget)} data-moves={moves ? '' : undefined} ondragstart={() => (hold = { from, to: Math.min(listed.length, from + span) })} ondragend={(e) => ((hold = null), (held = null), (slot = null), look(e.currentTarget))} ondragenter={over} ondragover={over} ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && (slot = null)} ondrop={drop}>
           <!-- svelte-ignore a11y_interactive_supports_focus (its own buttons take the keyboard; Settings has the same choice) -->
           <div class="th" role="row" oncontextmenu={chooseColumns}>
             <span class="n" role="columnheader">{#if sort}<button class="col" type="button" onclick={() => sortBy(null)} aria-label="The playlist's own order" title="The playlist's own order">#</button>{:else}#{/if}</span>
@@ -852,11 +852,11 @@
             {#if slot !== null}<li class="here" role="presentation" style:top="{slot * ROW}px"></li>{/if}
             {#each listed.slice(from, from + span) as song, k (from + k)}
               {@const i = from + k}
-              <li class:held={held?.has(song)} class:came={came && !settled} class:rise={!came && !settled && !found && i < RISING} style:--i={i < RISING ? i : undefined}>
+              <li class:held={held?.has(song)} class:came={came && !settled}>
                 <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                   {@render number(song)}{@render progress(song)}
                   <span class="tt">
-                    {#if song.coverUrl}{@const tiny = tinyCover(song.coverUrl)}{#if tiny}<img class="cover" src={tiny} data-fine={FINE ? '' : undefined} sizes="42px" loading="lazy" decoding="async" alt="" draggable="false" onerror={(e) => whole(e, song)} />{:else}<Cover src={song.coverUrl} title={song.name} />{/if}{:else}<span class="ph" aria-hidden="true"></span>{/if}
+                    {#if song.coverUrl}{@const tiny = tinyCover(song.coverUrl)}{#if tiny}<img class="cover" src={tiny} data-fine={FINE ? '' : undefined} sizes="42px" loading={i < FIRST ? 'eager' : 'lazy'} decoding="async" alt="" draggable="false" onerror={(e) => whole(e, song)} />{:else}<Cover src={song.coverUrl} title={song.name} />{/if}{:else}<span class="ph" aria-hidden="true"></span>{/if}
                     <span class="t"><span class="nm">{@render link(song.uri, song.name)}{@render explicit(song)}</span><small class="a" title={song.artists.length > 2 ? song.artists.map((a) => a.name).join(', ') : undefined}>{@render artistLinks(song.artists)}</small></span>
                   </span>
                   {#if has('album')}<span class="alb">{#if song.album.uri}{@render link(song.album.uri, song.album.name)}{:else}{song.album.name}{/if}</span>{/if}
@@ -872,13 +872,13 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" use:begin class:long={album.songs.length > LONG} class:discs={inView.length > 1} style:--songs={Math.max(1, album.songs.length)}>
+        <div class="songs" class:rise={!came} use:begin class:long={album.songs.length > LONG} class:discs={inView.length > 1} style:--songs={Math.max(1, album.songs.length)}>
           {#each inView as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
               {#each disc.tracks as song, i (song.uri)}
                 {@const guests = featured(song)}
-                <li class:came class:rise={!came && i < RISING} style:--i={i < RISING ? i : undefined}>
+                <li class:came>
                   <div role="button" tabindex="0" class="song" class:new={added.has(song.uri)} draggable="true" ondragstart={dragSong(song)} aria-pressed={picked.size ? picked.has(song) : undefined} aria-current={song.uri === playingSong} onclick={(e) => press(e, song)} onmousedown={(e) => e.shiftKey && e.preventDefault()} onkeydown={(e) => rowKey(e, song)} oncontextmenu={songMenu(song)} title="Play from {song.name}">
                     {@render number(song)}{@render progress(song)}
                     <span class="t" class:crew={guests.length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if guests.length}<small class="a">{@render artistLinks(guests)}</small>{/if}</span>
@@ -1353,10 +1353,9 @@
       background: color-mix(in srgb, var(--nib-brass) 26%, transparent);
     }
   }
-  /* (faded in where they stand: text doesn't fly) */
+  /* (the songs fade in where they stand, all as one: one after another, there was a gap down the list until they all had) */
   .rise {
-    animation: rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
-    animation-delay: calc(60ms + var(--i) * 22ms);
+    animation: rise 200ms ease-out both;
   }
   /* (flipped to, twod/drop.ts: the whole of it comes in already, its songs with it) */
   :global(.flipped) .rise {

@@ -88,8 +88,8 @@ const CLEARER_MS = 2500;
 const clearer = new Map<string, Promise<Pick<Look, 'blur' | 'shows' | 'bright'> | null>>();
 /** A cover's colours, and it blurred only so much: the larger picture is fetched for that. */
 export async function coverBehind(url: string, blur: Blur): Promise<Look | null> {
-  const look = await coverColours(url);
-  if (blur === 'deep' || !look?.blur) return look;
+  const reading = coverColours(url);
+  if (blur === 'deep') return reading;
   const key = `${blur} ${pictureOf(coverHttps(url) ?? url)}`;
   let made = clearer.get(key);
   if (!made) {
@@ -111,6 +111,9 @@ export async function coverBehind(url: string, blur: Blur): Promise<Look | null>
     // (each is some hundred kilobytes: the last few)
     if (clearer.size > 16) clearer.delete(clearer.keys().next().value!);
   }
+  // (the two at once: the larger was asked for only when the colours had been read, and the room waited for both)
+  const look = await reading;
+  if (!look?.blur) return look;
   const got = await Promise.race([made, new Promise<null>((done) => setTimeout(done, CLEARER_MS, null))]);
   return got ? { ...look, ...got } : look;
 }

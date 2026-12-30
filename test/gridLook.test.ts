@@ -63,15 +63,17 @@ describe('the 2D covers', () => {
     expect(loadSettings().perRow).toBe(3);
   });
 
-  it('has the line round covers until it is switched off, at once and for good', () => {
+  it('has no line round covers until it is switched on, at once and for good; one saved when it was on by itself is off too', () => {
     const lined = vi.fn();
     stop = startGridLook(lined);
     flushSync();
-    expect([loadSettings().coverLine, lined.mock.calls.length]).toEqual([true, 0]);
-    setCoverLine(false);
-    flushSync();
-    expect([loadSettings().coverLine, lined.mock.calls.length]).toEqual([false, 1]);
+    expect([loadSettings().coverLine, lined.mock.calls.length]).toEqual([false, 0]);
+    localStorage.setItem('nibify:settings', JSON.stringify({ coverLine: true }));
+    expect(loadSettings().coverLine).toBe(false);
     setCoverLine(true);
+    flushSync();
+    expect([loadSettings().coverLine, lined.mock.calls.length]).toEqual([true, 1]);
+    setCoverLine(false);
   });
 
   it('hands everything back when stopped', () => {

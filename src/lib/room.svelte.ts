@@ -498,9 +498,9 @@ function fadeFrom(): void {
  *  every such change (the owner's Report). */
 function across(change: () => void, text: boolean): void {
   if (document.hidden) return change();
-  fadeFrom();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) return change();
-  turnText(() => flushSync(change), FADE_MS, FADE_EASE);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !text) return fadeFrom(), change();
+  // (the text is looked at first, while nothing is changed yet: after, the browser would lay the window out for it)
+  turnText(() => (fadeFrom(), flushSync(change)), FADE_MS, FADE_EASE);
 }
 
 /** The room changed in Settings: faded over to, as from song to song. */

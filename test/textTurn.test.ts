@@ -38,4 +38,12 @@ describe('text turning with the room', () => {
     await new Promise((r) => requestAnimationFrame(r));
     expect(began.map((b) => [b.el.id, b.from, b.ms])).toEqual([['a', 'rgb(255, 255, 255)', 480]]);
   });
+
+  it('asks nothing of what lies in a part that is out of sight', () => {
+    document.body.innerHTML = `<section id="far">${'<p class="deep">song</p>'.repeat(20)}</section><p id="a">song</p>`;
+    turnText(() => {}, 480, 'linear');
+    const asked = vi.mocked(Element.prototype.getBoundingClientRect).mock.contexts as Element[];
+    expect(asked.some((el) => el.id === 'a')).toBe(true);
+    expect(asked.some((el) => el.className === 'deep')).toBe(false);
+  });
 });

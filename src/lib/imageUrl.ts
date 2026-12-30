@@ -51,5 +51,8 @@ export function biggerCover(url: string | null | undefined): string | null {
 export function pictureOf(url: string): string {
   const cover = /^https:\/\/i\.scdn\.co\/image\/(ab67616d0000|ab6761610000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);
   if (cover) return cover[1]! + cover[2]!;
+  // (a playlist's own picture, or one Spotify made for it: from whichever of its hosts)
+  const list = /^https:\/\/[^/]+\/image\/(ab67706[cf]0000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);
+  if (list) return list[1]! + list[2]!;
   return /^https:\/\/mosaic\.scdn\.co\/(?:60|300|640)\/([0-9a-f]+)$/i.exec(url)?.[1] ?? url;
 }

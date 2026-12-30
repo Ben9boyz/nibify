@@ -54,6 +54,20 @@
       clearTimeout(long)
     }
   })
+  /** The same cover as the page has it already (the one in the grid that was pressed, in its own size): it stands here until this
+   *  one has come. Loaded for its colours to be read, this one is fetched anew, and the sleeve lay empty for as long. */
+  let stand = $state.raw(untrack(() => (cors && fades && wanted ? onPage(wanted) : null)))
+  function onPage(url: string): { src: string; crossOrigin: string | null } | null {
+    const mine = pictureOf(url)
+    let best: HTMLImageElement | null = null
+    for (const img of document.images) if (img.complete && img.naturalWidth > (best?.naturalWidth ?? 100) && pictureOf(img.currentSrc) === mine) best = img
+    return best && { src: best.currentSrc, crossOrigin: best.crossOrigin }
+  }
+  const come = (e: Event) => {
+    if (!stand) return
+    const gone = () => (stand = null)
+    void (e.currentTarget as HTMLImageElement).decode?.().then(gone, gone)
+  }
   let refusedFor = $state<string | null>(null)
   let noSmall = $state<string | null>(null)
   const sizes = $derived(cors || noSmall === src ? null : coverSizes(src))
@@ -64,11 +78,13 @@
 
 {#if src}
   <img class="cover {cls}" loading={cors ? 'eager' : 'lazy'} decoding={unpacked ? 'sync' : 'async'} sizes={sizes ? 'auto, 300px' : undefined} srcset={sizes ?? undefined} {src} alt="" data-letter={letter} draggable="false" crossorigin={anonymous ? 'anonymous' : undefined}
+    onload={come}
     onerror={() => {
       if (sizes) noSmall = src ?? null
       else if (anonymous) refusedFor = src ?? null
     }}
   />
+  {#if stand}<img class="cover stand {cls}" src={stand.src} alt="" aria-hidden="true" draggable="false" crossorigin={stand.crossOrigin === null ? undefined : 'anonymous'} decoding="sync" />{/if}
   {#if leaving}<img class="cover leaving {cls}" src={leaving} alt="" aria-hidden="true" draggable="false" crossorigin={anonymous ? 'anonymous' : undefined} decoding="sync" onanimationend={() => (leaving = null)} />{/if}
 {:else}
   <span class="cover nocover {cls}" aria-hidden="true"><b>{letter}</b></span>
@@ -78,6 +94,11 @@
   .cover {
     display: block;
     object-fit: cover;
+  }
+  .stand {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
   }
   .leaving {
     position: absolute;

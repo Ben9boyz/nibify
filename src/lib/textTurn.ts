@@ -27,9 +27,14 @@ function inSight(): Element[] {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode(n) {
       if (n.nodeType === Node.TEXT_NODE) return n.nodeValue!.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      const tag = (n as Element).tagName.toLowerCase();
+      const el = n as Element;
+      const tag = el.tagName.toLowerCase();
       if (tag === 'svg') return NodeFilter.FILTER_ACCEPT;
-      return tag === 'script' || tag === 'style' ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      if (tag === 'script' || tag === 'style') return NodeFilter.FILTER_REJECT;
+      // (a whole shelf further down, a view that's put away: nothing in it is looked at, nor asked where it is)
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height ? r.bottom <= 0 || r.top >= h || r.right <= 0 || r.left >= w : el.checkVisibility?.() === false && getComputedStyle(el).display !== 'contents') return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_SKIP;
     },
   });
   while (found.size < MOST && walk.nextNode()) {

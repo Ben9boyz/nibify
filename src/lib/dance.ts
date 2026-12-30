@@ -11,6 +11,8 @@ import { SCENE_T } from './scenes';
 import { settings } from './settings.svelte';
 
 const STEPS_A_SECOND = 30;
+/** how wide the last record's live picture is kept while it fades */
+const WAS_WIDE = 960;
 /** the tempo all these times are for, and a song's whose own isn't known */
 const BPM = 110;
 /** how long each takes to come back to where it began, seconds: never both at once, so it isn't seen to repeat */
@@ -219,9 +221,12 @@ export function danceWas(into: HTMLElement, from: HTMLElement): void {
   if (paint?.ready()) {
     // (drawn again first: a card's picture can only be copied in the same breath)
     paint.draw(moment());
-    const { width, height } = paint.canvas;
+    // (from card to card, and no larger than a fading picture needs: kept where it can be read back, the window stood still
+    // until the card had handed all of it over, at every new record)
+    const k = Math.min(1, WAS_WIDE / paint.canvas.width);
+    const [width, height] = [paint.canvas.width, paint.canvas.height].map((v) => Math.max(1, Math.round(v * k))) as [number, number];
     const copy = Object.assign(document.createElement('canvas'), { width, height, className: 'nib-live-was' });
-    copy.getContext('2d', { willReadFrequently: true })?.drawImage(paint.canvas, 0, 0);
+    copy.getContext('2d')?.drawImage(paint.canvas, 0, 0, width, height);
     into.appendChild(copy);
     return;
   }

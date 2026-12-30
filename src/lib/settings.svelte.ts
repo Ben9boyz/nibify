@@ -132,6 +132,8 @@ export interface Settings {
   canvasLow: boolean;
   /** the line round an album's or playlist's cover, for how far you are (twod/cards). Off, it's still remembered (Continue) */
   coverLine: boolean;
+  /** (it was on by itself at first: only one switched on since then counts) */
+  coverLineAsked: true;
   /** a record's own sound over the music (lib/vinylSound) */
   vinylSound: VinylSound;
   /** on the turntable, a single is a 45 in its own small sleeve; off, every record is an LP (as #1 has it) */
@@ -253,7 +255,8 @@ export function loadSettings(): Settings {
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     fullCanvas: saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover' || saved.fullCanvas === 'off' ? saved.fullCanvas : 'room',
     canvasLow: saved.canvasLow === true,
-    coverLine: saved.coverLine !== false,
+    coverLine: saved.coverLine === true && saved.coverLineAsked === true,
+    coverLineAsked: true,
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
     recordGlow: saved.recordGlow === 'soft' || saved.recordGlow === 'strong' ? saved.recordGlow : 'off',
     singles45: saved.singles45 === true,

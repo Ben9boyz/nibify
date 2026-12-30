@@ -1,6 +1,6 @@
 // The smaller copies of a cover: nibify's own, and the 2D view's (compact's), which must stay alike.
 import accueil from '../vendor/spicetify-compact/spicetify/CustomApps/accueil/index.js?raw';
-import { render } from '@testing-library/svelte';
+import { cleanup, render } from '@testing-library/svelte';
 import { fireEvent } from '@testing-library/dom';
 import { tick } from 'svelte';
 import { coverSizes, pictureOf } from '../src/lib/imageUrl';
@@ -42,7 +42,32 @@ describe('smaller covers', () => {
     expect(img.getAttribute('src')).toBe(album);
   });
 
+  it('a sleeve has the cover the page has already, until its own has come', async () => {
+    const small = album.replace('b273', '1e02');
+    document.body.innerHTML = `<img id="grid" src="${small}"><img id="other" src="${small.replace('0123', '3210')}">`;
+    for (const img of document.images) {
+      Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 300 }, currentSrc: { value: img.src } });
+    }
+    Image.prototype.decode = () => Promise.resolve();
+    try {
+      const { container } = render(Cover, { src: album, title: 'Blue', cors: true, fades: true });
+      const [own, stand] = [...container.querySelectorAll('img')];
+      expect([own!.src, stand!.src, stand!.hasAttribute('crossorigin')]).toEqual([album, small, false]);
+      await fireEvent.load(own!);
+      await new Promise((r) => setTimeout(r));
+      expect(container.querySelectorAll('img').length).toBe(1);
+      // (none there: nothing stands in)
+      document.getElementById('grid')!.remove();
+      expect(render(Cover, { src: album, title: 'Blue', cors: true, fades: true }).container.querySelectorAll('.stand').length).toBe(0);
+    } finally {
+      cleanup();
+      document.body.innerHTML = '';
+      delete (Image.prototype as { decode?: unknown }).decode;
+    }
+  });
+
   it('one cover is one picture, whatever its size', () => {
+    expect(pictureOf(`https://i.scdn.co/image/ab67706c0000da84${id}`)).toBe(pictureOf(`https://image-cdn-ak.spotifycdn.com/image/ab67706c0000d72c${id}`));
     expect(pictureOf(album.replace('b273', '1e02'))).toBe(pictureOf(album));
     expect(pictureOf(`https://mosaic.scdn.co/300/${id}`)).toBe(pictureOf(`https://mosaic.scdn.co/640/${id}`));
     expect(pictureOf(album.replace('0123', '3210'))).not.toBe(pictureOf(album));
