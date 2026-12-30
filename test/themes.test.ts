@@ -5,8 +5,8 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { composite, contrast, overCover } from '../src/lib/ground';
 import { chosenTone, roomFor, roomSettings, dressIn, groundOfLook, startRoom } from '../src/lib/room.svelte';
-import { loadSettings, setLook, settings } from '../src/lib/settings.svelte';
-import { openSetup, setup, startSetup } from '../src/lib/setup.svelte';
+import { loadSettings, setHome, setLook, settings } from '../src/lib/settings.svelte';
+import { closeSetup, openSetup, setup, startSetup } from '../src/lib/setup.svelte';
 import { flecks, MATERIAL, MOST, TILE, tileOf } from '../src/lib/textures';
 import { THEME_NAMES, THEMES } from '../src/lib/themes';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -171,6 +171,25 @@ describe('the setup', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Start listening' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(settings.look).toBe('midnight');
+    stop();
+  });
+
+  it('with Spotify’s Home it asks and tells nothing about nibify’s', async () => {
+    const stop = startSetup(createFakeSpotify());
+    setHome('spotify');
+    openSetup();
+    flushSync();
+    await fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(screen.queryByRole('radiogroup', { name: 'An album opens' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Names' })).toBeNull();
+    await new Promise((done) => setTimeout(done, 1200));
+    expect(document.querySelector('.home .open')).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+    expect(screen.queryByText('Pin what you love')).toBeNull();
+    setHome('nibify');
+    flushSync();
+    expect(screen.getByText('Pin what you love')).toBeTruthy();
+    closeSetup();
     stop();
   });
 });

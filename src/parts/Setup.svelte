@@ -26,7 +26,7 @@
 
   const STEPS = [
     ['Colours', 'Pick your colours', 'The whole window changes as you pick.'],
-    ['Home', 'Your records on Home', 'How your playlists and albums look, and how they open.'],
+    ['Home', 'Your records on Home', 'Nibify’s own, with your playlists and albums as covers, or Spotify’s.'],
     ['Turntable', 'Build your turntable', 'It’s in the panel on the right, and in full screen.'],
     ['Player', 'How you like to listen', 'What the panel on the right shows, and how albums play.'],
     ['Ready', 'That’s it', 'A few things worth knowing.'],
@@ -36,12 +36,13 @@
     ['hover', 'On hover'],
   ] as const;
   const mac = /mac/i.test(navigator.platform);
-  const TIPS: [IconName, string, string][] = [
+  /** (true: only on nibify's Home) */
+  const TIPS: [IconName, string, string, boolean?][] = [
     ['tune', 'Change your mind', 'All of this, and more, is in Settings: the button beside your profile picture.'],
-    ['pin', 'Pin what you love', 'Drag a cover up to the top of Home.'],
-    ['plus', 'Add to a playlist', 'Drag a song onto the playlist’s cover.'],
+    ['pin', 'Pin what you love', 'Drag a cover up to the top of Home.', true],
+    ['plus', 'Add to a playlist', 'Drag a song onto the playlist’s cover.', true],
     ['expand', 'See the turntable big', 'Press the cover of what’s playing.'],
-    ['search', 'Find it fast', `${mac ? '⌘' : 'Ctrl'} F searches your playlists and albums on Home.`],
+    ['search', 'Find it fast', `${mac ? '⌘' : 'Ctrl'} F searches your playlists and albums on Home.`, true],
   ];
 
   let at = $state(0);
@@ -116,7 +117,7 @@
               <PlayerTab />
             {:else}
               <ul>
-                {#each TIPS as [icon, what, how] (what)}
+                {#each TIPS.filter((t) => !t[3] || settings.home === 'nibify') as [icon, what, how] (what)}
                   <li><span class="ico"><Icon name={icon} size={20} /></span><span><b>{what}</b>{how}</span></li>
                 {/each}
               </ul>

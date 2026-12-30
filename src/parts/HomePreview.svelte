@@ -58,7 +58,8 @@
   const covers = untrack(() => yours(big ? MOST : COVERS));
   /** this many of them, round again when there are fewer */
   const some = (n: number, from = 0): Shown[] => Array.from({ length: n }, (_, i) => covers[(i + from) % covers.length]!);
-  const theirs = $derived(big && homePath() === '/');
+  /** Spotify's own Home: its page, whose albums open as Spotify's own pages do, so nothing opens in here */
+  const theirs = $derived(homePath() === '/');
   const across = $derived(theirs || !big ? (big ? FIT.albums : COVERS) : settings.perRowAlbums || FIT.albums);
   const lists = $derived(settings.perRow || FIT.playlists);
 
@@ -68,7 +69,8 @@
   const lib = $derived(settings.library || settings.home === 'spotify');
 
   let at = $state(1);
-  let open = $state(false);
+  let pulled = $state(false);
+  const open = $derived(pulled && !theirs);
   // opened anew for each way it can, and each cover
   let again = $state(0);
   /** what opened is a playlist */
@@ -82,7 +84,7 @@
   $effect(() => {
     void [at, again, settings.sleeveFlies, settings.listOpens];
     const album = settings.albumOpens;
-    open = false;
+    pulled = false;
     const first = !was;
     // (what changed only for playlists is shown on one)
     const lists = asked || (!first && was === album && settings.listOpens !== before) || (album !== 'sleeve' && settings.listOpens === 'sleeve' && flew !== settings.sleeveFlies && !first);
@@ -90,7 +92,7 @@
     // (the page first, as it's all there to be seen)
     if (big && first) return;
     list = lists;
-    const t = setTimeout(() => (open = true), CLOSED_MS);
+    const t = setTimeout(() => (pulled = true), CLOSED_MS);
     return () => clearTimeout(t);
   });
   // (in Settings: what a choice is about is what's shown)
@@ -103,11 +105,11 @@
       if (big) untrack(then);
     });
   };
-  const show = (playlist: boolean) => ((list = playlist), (open = true));
+  const show = (playlist: boolean) => ((list = playlist), (pulled = true));
   told(() => settings.albumWithout, () => show(false));
   told(() => settings.recordPeeks, () => show(settings.albumOpens === 'pull'));
   told(() => settings.listWithout, () => show(true));
-  told(() => [settings.perRow, settings.perRowAlbums, settings.labels, settings.coverLine, settings.home, plays], () => (open = false));
+  told(() => [settings.perRow, settings.perRowAlbums, settings.labels, settings.coverLine, settings.home, plays], () => (pulled = false));
   /** an open one's columns, in their order */
   const columns = $derived(LIST_COLUMNS.filter(([c]) => (list || (c !== 'album' && c !== 'added')) && !(list ? settings.listWithout : settings.albumWithout).includes(c)));
   /** it's under the playlists' row */
@@ -155,8 +157,8 @@
 {#snippet tile(c: Shown, i: number, album: boolean)}
   <button type="button" class="tile" class:lit={open && list !== album && i === at} class:out={open && list !== album && i === at && how === 'sleeve' && settings.sleeveFlies} tabindex={open && how !== 'drop' ? -1 : 0} aria-label="Open {c.name} in the preview" onclick={() => press(i, !album)}>
     <span class="pic"><Cover src={c.image} title={c.name} class="art" /><b class:seen={i === 1}>{c.name}</b>
-      {#if plays && !theirs}<em>{[24, 9, 61, 17, 33, 5, 12][i % 7]}</em>{/if}
-      {#if settings.coverLine}<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="1.6" y="1.6" width="96.8" height="96.8" rx="5" pathLength="100" stroke-dasharray="{[64, 100, 22, 0, 81, 0, 45][i % 7]} 200" /></svg>{/if}
+      {#if big && plays && !theirs}<em>{[24, 9, 61, 17, 33, 5, 12][i % 7]}</em>{/if}
+      {#if settings.coverLine && !theirs}<svg viewBox="0 0 100 100" aria-hidden="true"><rect x="1.6" y="1.6" width="96.8" height="96.8" rx="5" pathLength="100" stroke-dasharray="{[64, 100, 22, 0, 81, 0, 45][i % 7]} 200" /></svg>{/if}
     </span>
     <span class="name">{c.name}</span>
   </button>
@@ -183,22 +185,23 @@
     {/if}
 {/snippet}
 
-<div class="home" class:big role={big ? undefined : 'group'} aria-label={big ? undefined : 'Preview'} data-opens={how} data-names={settings.labels} class:lib class:still={!settings.sleeveFlies}>
+<div class="home" class:big role={big ? undefined : 'group'} aria-label={big ? undefined : 'Preview'} data-opens={how} data-names={theirs ? 'under' : settings.labels} class:lib class:still={!settings.sleeveFlies}>
   {#if lib && !big}<div class="library" aria-hidden="true">{#each covers as c, i (i)}<span><Cover src={c.image} title={c.name} class="thumb" /><i></i></span>{/each}</div>{/if}
-  <div class="view" style:translate="0 {-lift}px">
-    {#if theirs}
+  <div class="view" inert={theirs} style:translate="0 {-lift}px">
+    {#if big && theirs}
       <div class="quick" class:under={open && how !== 'drop'}>{#each some(8, 3) as c, i (i)}<span><Cover src={c.image} title={c.name} class="thumb" />{c.name}</span>{/each}</div>
     {/if}
     {#if big}<h5 class:under={open && how !== 'drop'}>{theirs ? 'Made for you' : 'My albums'}</h5>{/if}
     <div class="row" class:under={open && how !== 'drop'} style:--n={across}>
       {#if big}{#each some(across) as c, i (i)}{@render tile(c, i, true)}{/each}{:else}
       {#each covers as c, i (i)}
-        <button type="button" class="tile" class:lit={i === at} class:out={open && i === at && how === 'sleeve' && settings.sleeveFlies} tabindex={open && how !== 'drop' ? -1 : 0} aria-label="Open {c.name} in the preview" onclick={() => press(i, false)}>
+        <button type="button" class="tile" class:lit={i === at && !theirs} class:out={open && i === at && how === 'sleeve' && settings.sleeveFlies} tabindex={open && how !== 'drop' ? -1 : 0} aria-label="Open {c.name} in the preview" onclick={() => press(i, false)}>
           <span class="pic"><Cover src={c.image} title={c.name} class="art" /><b>{c.name}</b></span>
           <span class="name">{c.name}</span>
         </button>
       {/each}{/if}
     </div>
+    {#if theirs && !big}<div class="row next" style:--n={across}>{#each some(across, 3) as c, i (i)}{@render tile(c, i, false)}{/each}</div>{/if}
     {#if !under}{@render opened()}{/if}
     {#if big}
       <h5 bind:this={second} class:under={open && how !== 'drop'}>{theirs ? 'Recently played' : 'My playlists'}</h5>
@@ -269,6 +272,9 @@
     grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr));
     gap: 12px;
     transition: opacity 0.25s;
+  }
+  .row.next {
+    margin-top: 18px;
   }
   /* (what opened fills the view) */
   .under {
