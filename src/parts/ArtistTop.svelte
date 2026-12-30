@@ -130,7 +130,7 @@
   }
   /* (with no banner there's nothing to see up there) */
   header.bare.bare {
-    height: clamp(166px, 11cqi, 196px);
+    height: clamp(178px, 12.5cqi, 214px);
   }
   /* into the sheet itself, and on behind the first songs: whatever the picture, the name and they are on hardly
      anything but the sheet's own ground */
@@ -196,8 +196,13 @@
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
-  .popular:only-child {
+  .top > :only-child {
     grid-column: 1 / -1;
+  }
+  /* (no songs beside them: as large as the discography's under them) */
+  .best:only-child .few:not(.one) {
+    grid-template-columns: repeat(auto-fill, minmax(var(--least, 146px), 1fr));
+    column-gap: var(--between, 18px);
   }
   h4 {
     margin: 0 0 12px;

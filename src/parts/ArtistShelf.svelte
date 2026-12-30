@@ -164,7 +164,10 @@
     background: var(--nib-glass2);
   }
   /* (all of it scrolls, the banner away with it) */
+  /* the covers' columns, the top albums' (ArtistTop) and the discography's: one under the other */
   .all {
+    --least: 146px;
+    --between: 18px;
     contain: strict;
     container: nib-artist / inline-size;
     min-height: 0;
@@ -255,30 +258,33 @@
     height: 36px;
     border-radius: var(--sk-btn-r, 50%);
     /* (over any picture) */
-    background: color-mix(in srgb, var(--nib-panel) 84%, transparent);
+    background: color-mix(in srgb, var(--nib-panel) 72%, var(--nib-glass2));
     transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
   }
   .x:hover {
-    background: var(--nib-panel);
+    background: color-mix(in srgb, var(--nib-panel) 60%, var(--nib-glass2));
     transform: rotate(90deg);
   }
   .covers {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--least), 1fr));
     align-content: start;
-    gap: 22px 18px;
+    gap: 22px var(--between);
     margin: 0 -14px;
     padding: 6px 14px 0;
     list-style: none;
   }
   @container nib-drop (min-width: 1500px) {
+    .all {
+      --least: 176px;
+      --between: 22px;
+    }
     .covers {
-      grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
-      gap: 26px 22px;
+      row-gap: 26px;
     }
   }
-  .sleeve .covers {
-    grid-template-columns: repeat(auto-fill, minmax(164px, 1fr));
+  .sleeve .all {
+    --least: 164px;
   }
   /* (one out of sight costs nothing to draw) */
   .covers li {
