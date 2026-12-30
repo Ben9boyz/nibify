@@ -66,7 +66,19 @@
 :root[data-nib-scene] body.nibify .acc-page .acc-axis-opt {
   border-radius: var(--sk-slab-r, 999px);
 }
-:root[data-nib-scene] body.nibify .acc-page .acc-axis-opt.is-on {
+:root[data-nib-scene] body.nibify .acc-page :is(.acc-chip, .acc-schip) {
+  border-radius: var(--sk-pill-r, 999px);
+}
+/* (Stats' cards: as the theme's bars are, the name of each in its lettering) */
+:root[data-nib-scene] body.nibify .acc-page :is(.acc-scard, .acc-shero, .acc-tidy) {
+  border-radius: var(--sk-panel-r, 14px);
+}
+:root[data-nib-scene] body.nibify .acc-page :is(.acc-scard, .acc-shero, .acc-tidy) {
+  border-color: transparent;
+  background: var(--sk-slab);
+  box-shadow: var(--sk-slab-edge);
+}
+:root[data-nib-scene] body.nibify .acc-page :is(.acc-axis-opt, .acc-chip, .acc-schip).is-on {
   background: var(--sk-pick, var(--nib-cream));
   color: var(--sk-pick-ink, var(--nib-on-cream));
 }
@@ -800,6 +812,11 @@
   --sk-night: var(--nib-room);
 }
 
+/* (its lettering's figures hang below the line and its nought is an o: Stats' numbers in the plain type, thin) */
+:root[data-nib-scene='starlight'] body.nibify .acc-page :is(.acc-shero-value, .acc-snum-value, .acc-shero-num) {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 300;
+}
 :root[data-nib-scene='starlight'] body.nibify .acc-page .acc-title::after {
   content: '';
   display: inline-block;
@@ -987,6 +1004,7 @@
   --sk-tone-on: #dcdcdc;
   --sk-line-off: #c4c4c4;
 }
+:root[data-nib-scene='spotify'][data-ground='light'] .acc-page,
 :root[data-nib-scene='spotify'][data-ground='light'] .Root__nav-bar {
   /* fixed colour: on its white cards, what's pressed is grey */
   --sk-btn: #ececec;

@@ -1275,6 +1275,20 @@ body.nibify .acc-page :is(.acc-scard, .acc-shero) {
 body.nibify .acc-page :is(.acc-srow-img, .acc-tidy-img, .acc-refine-noimg) {
   background: var(--nib-glass2);
 }
+body.nibify .acc-page .acc-stop-head {
+  font-family: var(--nib-display, 'Fraunces'), serif;
+  font-style: var(--sk-slant, normal);
+  font-weight: var(--sk-weight, 500);
+  letter-spacing: var(--sk-track, 0);
+}
+/* (what didn't come, in a card of others: no page's worth of air over it) */
+body.nibify .acc-page .acc-scard .acc-empty {
+  margin-top: 20px;
+  padding-bottom: 24px;
+}
+body.nibify .acc-page .acc-link {
+  font-family: 'Manrope', sans-serif;
+}
 /* (the label under the bar, outside its height: inside it, the tallest bars were pressed together to make room for it,
    and every busy day looked as busy as the busiest) */
 body.nibify .acc-page .acc-bar {
