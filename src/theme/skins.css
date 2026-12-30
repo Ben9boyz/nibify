@@ -71,7 +71,7 @@
 :root[data-nib-scene] body.nibify.nib-bar .main-nowPlayingBar-container,
 :root[data-nib-scene] body.nibify.nib-bar aside[data-testid='now-playing-bar'],
 :root[data-nib-scene] body.nibify.nib-bar .Root__right-sidebar,
-:root[data-nib-scene] body.nibify.nib-library .Root__nav-bar {
+:root[data-nib-scene] body.nibify.nib-left .Root__nav-bar {
   border-radius: var(--sk-panel-r, 16px);
   outline: 0;
   background: var(--sk-panel) !important;

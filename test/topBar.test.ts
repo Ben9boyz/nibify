@@ -1,4 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
+import { homeChanged, ownHome } from '../src/home';
+import { setHome } from '../src/lib/settings.svelte';
+import { createFakeSpotify } from '../src/spotify/fake';
 import { startTopBar, topBarReport } from '../src/topBar';
 
 let stop: (() => void) | undefined;
@@ -35,4 +38,27 @@ it("leaves the window's corner alone where it isn't Windows'", () => {
   document.body.innerHTML = '';
   stop = startTopBar({ windows: false });
   expect(document.body.classList.contains('nib-win')).toBe(false);
+});
+
+it("has one Home, Spotify's beside its search, which opens the Home that's chosen", () => {
+  document.body.innerHTML = `<div id="global-nav-bar"><div><button id="twoD" class="custom-navlink" aria-label="Accueil"><svg></svg></button><button id="shelf" class="custom-navlink" aria-label="CD Shelf"><svg></svg></button></div>
+    <div class="main-globalNav-searchContainer"><button id="home" aria-label="Home"><svg></svg></button><form></form></div></div>`;
+  const spotify = createFakeSpotify({ start: '/search' });
+  const home = document.querySelector<HTMLElement>('#home')!;
+  home.onclick = () => spotify.navigate('/');
+  const offHome = ownHome(spotify);
+  const offBar = startTopBar({ windows: false, spotify });
+  stop = () => (offBar(), offHome(), setHome('nibify'));
+  expect([has('#twoD', 'nib-top-gone'), has('#shelf', 'nib-top-gone'), has('#home', 'nib-top-round'), has('#home', 'nib-top-on')]).toEqual([true, false, true, false]);
+  home.click();
+  // (straight there: Spotify's own Home isn't built on the way)
+  expect(spotify.pages()).toEqual(['/search', '/accueil']);
+  expect(has('#home', 'nib-top-on')).toBe(true);
+  setHome('spotify');
+  homeChanged(spotify);
+  expect(has('#home', 'nib-top-on')).toBe(true);
+  spotify.navigate('/search');
+  expect(has('#home', 'nib-top-on')).toBe(false);
+  home.click();
+  expect(spotify.location()).toBe('/');
 });

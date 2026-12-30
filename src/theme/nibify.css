@@ -481,23 +481,14 @@ body.nibify.nibify .nib-top-round svg {
   width: 20px !important;
   height: 20px !important;
 }
-/* Settings → Home → Spotify's: its own Home button is back (compact hides it), and nibify's view beside it is four covers, not
-   a second house */
-body.nibify.nibify.nib-spotify-home #global-nav-bar :is(.main-globalNav-searchContainer > button:first-child, button[aria-label='Home']):not(.custom-navlink, #nibify-none) {
+/* One Home, Spotify's own beside its search (compact hides it), as high as the search is; Spicetify's second house at the far
+   left goes while it's there (src/topBar.ts) */
+body.nibify.nibify #global-nav-bar :is(.main-globalNav-searchContainer > button:first-child, button[aria-label='Home']):not(.custom-navlink, #nibify-none) {
   display: grid !important;
+  align-self: center !important;
 }
-body.nibify.nibify.nib-spotify-home .nib-top-2d :is(svg, span, div) {
+body.nibify.nibify .nib-top-round.nib-top-gone {
   display: none !important;
-}
-body.nibify.nibify.nib-spotify-home .nib-top-2d::before {
-  content: '';
-  position: static;
-  width: 20px;
-  height: 20px;
-  opacity: 1;
-  border-radius: 0;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Crect x='4' y='4' width='6.500' height='6.500' rx='1.500'/%3E%3Crect x='13.500' y='4' width='6.500' height='6.500' rx='1.500'/%3E%3Crect x='4' y='13.500' width='6.500' height='6.500' rx='1.500'/%3E%3Crect x='13.500' y='13.500' width='6.500' height='6.500' rx='1.500'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 body.nibify.nibify :is(.nib-top-round, .nib-top-me):focus-visible {
   outline: 2px solid var(--nib-brass);
@@ -1318,21 +1309,22 @@ body.nibify:not(.nib-bar) footer[data-testid="now-playing-bar"] {
 }
 
 /* Spotify's left library: gone, unless Settings → Library on the left (#15, src/library.svelte.ts). Browsing happens in the
-   2D and 3D views. */
-body.nibify:not(.nib-library) #Desktop_LeftSidebar_Id,
-body.nibify:not(.nib-library) .Root__nav-bar {
+   2D and 3D views. Or while Spotify's Home is the one chosen: then its own library is there, just as Spotify has it.
+   (.nib-left: either; .nib-library: nibify's) */
+body.nibify:not(.nib-left) #Desktop_LeftSidebar_Id,
+body.nibify:not(.nib-left) .Root__nav-bar {
   display: none !important;
 }
-body.nibify:not(.nib-library) .Root__top-container {
+body.nibify:not(.nib-left) .Root__top-container {
   grid-template-columns: 0px minmax(0, 1fr) auto !important;
 }
 /* shown, in 2D and 3D alike: over spotify-reimagined's own hiding (body.cds-hide-sidebar, its setting left alone) by
    being more particular; its column as wide as Spotify makes the library */
-body.nibify.nib-library .Root__nav-bar,
-body.nibify.nib-library #Desktop_LeftSidebar_Id {
+body.nibify.nib-left .Root__nav-bar,
+body.nibify.nib-left #Desktop_LeftSidebar_Id {
   display: flex !important;
 }
-body.nibify.nib-library .Root__top-container {
+body.nibify.nib-left .Root__top-container {
   grid-template-columns: auto minmax(0, 1fr) auto !important;
 }
 /* Dynamic (Settings → Library, the owner's ask, after Spicetify's "Dynamic Left Sidebar" snippet): the library is
@@ -1401,7 +1393,7 @@ body.nibify.nib-library .main-yourLibraryX-header span:has(> button[aria-label^=
 /* One row (Report 6: two looked bad): Spotify's header (inside a folder: Go back and the folder's name; Create) lies
    over the search, sort and view row, which stays at the top as the list scrolls. The header leaves room for the
    search button on its left, the row leaves room for Create on its right. */
-body.nibify.nib-library .Root__nav-bar {
+body.nibify.nib-left .Root__nav-bar {
   /* the owner's ask: the Nibify sidebar's card, in the right panel's floating shape (rounded, a hairline, a soft
      shadow); the room shows through. Spotify keeps it 8px in from the window's edge (Report 9). */
   background: var(--nib-card) !important;
@@ -1410,12 +1402,12 @@ body.nibify.nib-library .Root__nav-bar {
   outline-offset: -1px;
   box-shadow: 0 24px 60px -30px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
 }
-body.nibify.nib-library :is(.main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
+body.nibify.nib-left :is(.main-yourLibraryX-entryPoints, .main-yourLibraryX-libraryContainer) {
   background: transparent !important;
 }
 /* (not the card clipped: Spotify's resize handle lies just outside it, Report 9; the list, rounded at the foot, so
    what scrolls under the corners stays inside) */
-body.nibify.nib-library .main-yourLibraryX-libraryContainer {
+body.nibify.nib-left .main-yourLibraryX-libraryContainer {
   border-radius: 0 0 16px 16px;
   overflow: hidden;
 }
@@ -1653,8 +1645,8 @@ body.nibify.nib-library.nib-library-own .main-yourLibraryX-rootListHeader .x-fil
    lies under it again. test/names.test.ts keeps such rules out. */
 /* Spotify's own colours in the library, the room's (Report 8: its text stayed Spotify's in a light room, its cards
    hovered black, their pictures sat in grey boxes with shadows). Covers keep their own. */
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id),
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id),
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)), :where(:is(.encore-bright-accent-set, .encore-muted-accent-set, .encore-inverted-light-set, .encore-inverted-dark-set, .encore-over-media-set, .encore-positive-set, .encore-negative-set, .encore-warning-set, .encore-announcement-set):not(.encore-base-set)) *) {
   --background-base: transparent;
   --background-highlight: var(--nib-glass);
   --background-press: var(--nib-glass2);
@@ -1670,19 +1662,19 @@ body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :not(:where
   --decorative-base: var(--nib-ink);
   --decorative-subdued: var(--nib-line);
 }
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .encore-internal-color-text-base:not(#nibify-none) {
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .encore-internal-color-text-base:not(#nibify-none) {
   color: var(--nib-ink) !important;
 }
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .encore-internal-color-text-subdued:not(#nibify-none) {
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .encore-internal-color-text-subdued:not(#nibify-none) {
   color: var(--nib-muted) !important;
 }
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .e-101111-legacy-box--tinted:not(#nibify-none) {
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .e-101111-legacy-box--tinted:not(#nibify-none) {
   background-color: transparent !important;
 }
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :is(.e-101111-legacy-box--tinted, [role='row'], li > div):hover:not(#nibify-none) {
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) :is(.e-101111-legacy-box--tinted, [role='row'], li > div):hover:not(#nibify-none) {
   background-color: var(--nib-glass) !important;
 }
-body.nibify.nib-library :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .main-cardImage-imageWrapper:not(#nibify-none) {
+body.nibify.nib-left :is(.Root__nav-bar, #Desktop_LeftSidebar_Id) .main-cardImage-imageWrapper:not(#nibify-none) {
   background-color: transparent !important;
   box-shadow: none !important;
 }
@@ -1774,6 +1766,32 @@ body.nibify.nibify .Root__main-view.nib-theirs.nib-theirs :not(:where(:is(.encor
   --essential-subdued: var(--nib-muted);
   --decorative-base: var(--nib-ink);
   --decorative-subdued: var(--nib-line);
+}
+/* Spotify's own Home (Settings → Home → Spotify's): the day's colour across its top gone, the room there instead */
+body.nibify .Root__main-view.nib-theirs .main-home-homeHeader {
+  opacity: 0 !important;
+}
+/* the pill that's chosen, on its Home, its search and in its library: white in Spotify, unseen in a light room */
+body.nibify :is(.Root__main-view.nib-theirs, .Root__nav-bar) .encore-inverted-light-set {
+  --background-base: var(--nib-cream);
+  --background-highlight: var(--nib-cream);
+  --background-press: var(--nib-cream);
+  --text-base: var(--nib-on-cream);
+  --essential-base: var(--nib-on-cream);
+}
+body.nibify.nibify :is(.main-home-filterChipsContainer, .main-yourLibraryX-filterArea, .nib-filters) :is([aria-checked='true'], [aria-pressed='true'], [aria-selected='true']) > span {
+  background-color: var(--nib-cream) !important;
+  color: var(--nib-on-cream) !important;
+}
+/* the arrows at a row's ends */
+body.nibify.nibify .Root__main-view.nib-theirs .search-searchCategory-carouselButton {
+  background: var(--nib-raised) !important;
+  color: var(--nib-ink) !important;
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--nib-shadow) 80%, transparent);
+}
+body.nibify.nibify .Root__main-view.nib-theirs .search-searchCategory-carouselButton svg {
+  color: var(--nib-ink) !important;
+  fill: currentColor !important;
 }
 /* Spotify's text and icons the room's colour variables don't reach (src/lib/legible.ts marks them on a light page,
    found by their colour): its white in the page's ink, its pale grey in the page's muted ink */
@@ -3643,7 +3661,7 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
 }
 
 /* Liquid Glass, over the parts' own grounds above (the parts themselves clear: the pane is their ground) */
-:root[data-nib-look='glass'] body.nibify.nib-library .Root__nav-bar,
+:root[data-nib-look='glass'] body.nibify.nib-left .Root__nav-bar,
 :root[data-nib-look='glass'] body.nibify.nib-modified .Root__right-sidebar,
 :root[data-nib-look='glass'] body.nibify.nib-bar .main-nowPlayingBar-container,
 :root[data-nib-look='glass'] body.nibify.nib-bar aside[data-testid='now-playing-bar'] {

@@ -110,7 +110,7 @@
                 {#if settings.albumOpens !== 'pull'}
                   <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
                 {/if}
-                <Switch label="Library on the left" on={settings.library} onflip={setLibrary} />
+                {#if settings.home === 'nibify'}<Switch label="Library on the left" on={settings.library} onflip={setLibrary} />{/if}
               </section>
             {:else if at === 2}
               <TurntablePreview {spotify} />

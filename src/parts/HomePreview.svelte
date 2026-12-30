@@ -37,6 +37,9 @@
   }
   const covers = untrack(yours);
 
+  /** a library on the left: nibify's when it's on, Spotify's with Spotify's Home */
+  const lib = $derived(settings.library || settings.home === 'spotify');
+
   let at = $state(1);
   let open = $state(false);
   const how = $derived(settings.albumOpens);
@@ -71,8 +74,8 @@
 {/snippet}
 {#snippet buttons()}<span class="buttons"><i class="play"><Icon name="play" size={11} />Play</i><i>Shuffle</i></span>{/snippet}
 
-<div class="home" role="group" aria-label="Preview" data-opens={how} data-names={settings.labels} class:lib={settings.library} class:still={!settings.sleeveFlies}>
-  {#if settings.library}<div class="library" aria-hidden="true">{#each covers as c, i (i)}<span><Cover src={c.image} title={c.name} class="thumb" /><i></i></span>{/each}</div>{/if}
+<div class="home" role="group" aria-label="Preview" data-opens={how} data-names={settings.labels} class:lib class:still={!settings.sleeveFlies}>
+  {#if lib}<div class="library" aria-hidden="true">{#each covers as c, i (i)}<span><Cover src={c.image} title={c.name} class="thumb" /><i></i></span>{/each}</div>{/if}
   <div class="view">
     <div class="row" class:under={open && how !== 'drop'}>
       {#each covers as c, i (i)}

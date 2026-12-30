@@ -4,7 +4,8 @@
 // there as React redraws the library; Spotify's filter chips hidden (nibify.css) and its list held to playlists; its
 // header (read as Playlists, with its Create), search and sort and view picker kept, in the room's colours. With
 // nibify's own list in place of Spotify's (parts/LibraryView.svelte), in whichever view Spotify's picker is set to, its
-// folders opening in it, or flat with Folders off (#20). Off, it's as before.
+// folders opening in it, or flat with Folders off (#20). Off, it's as before. With Spotify's Home (Settings → Home) none of this: Spotify's own library, only in the room's colours
+// (body.nib-left, which nibify's has too).
 import { every } from './lib/beat';
 import { mount, unmount } from 'svelte';
 import { settings } from './lib/settings.svelte';
@@ -36,7 +37,12 @@ function holdToPlaylists(everyMs: number): Unsubscribe {
   };
   check();
   const timer = every(timed('library: placing', check), everyMs);
-  return timer;
+  return () => {
+    timer();
+    // (Spotify's own list is seen again: whole, not held to what nibify chose for it)
+    const chip = document.querySelector<HTMLElement>(PLAYLISTS_CHIP);
+    if (chip && pressed.has(chip) && chosen(chip)) chip.click();
+  };
 }
 
 function startHead(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
@@ -107,26 +113,30 @@ function watchView(view: Shown, everyMs: number): Unsubscribe {
 export function startLibrary(spotify: SpotifyAdapter, { everyMs = 500 } = {}): Unsubscribe {
   const view = $state<Shown>({ ...libraryView(null), collapsed: false });
   const stop = $effect.root(() => {
+    // (Spotify's Home chosen: Spotify's own library with it, as Spotify has it, whatever nibify's is set to)
+    const theirs = $derived(settings.home === 'spotify');
+    const ours = $derived(settings.library && !theirs);
     $effect(() => {
-      document.body.classList.toggle('nib-library', settings.library);
-      if (settings.library) return startHead(spotify, everyMs);
+      document.body.classList.toggle('nib-left', ours || theirs);
+      document.body.classList.toggle('nib-library', ours);
+      if (ours) return startHead(spotify, everyMs);
     });
     $effect(() => {
-      const on = settings.library && settings.libraryDynamic;
+      const on = ours && settings.libraryDynamic;
       document.body.classList.toggle('nib-library-dynamic', on);
       // (and on the page itself, for nibify.css: once html:has(body…), asked again on every change in the window)
       document.documentElement.classList.toggle('nib-library-dynamic', on);
     });
     $effect(() => {
-      if (settings.library) return watchView(view, everyMs);
+      if (ours) return watchView(view, everyMs);
     });
     $effect(() => {
-      if (settings.library) return startView(spotify, view, everyMs);
+      if (ours) return startView(spotify, view, everyMs);
     });
   });
   return () => {
     stop();
-    document.body.classList.remove('nib-library', 'nib-library-dynamic');
+    document.body.classList.remove('nib-left', 'nib-library', 'nib-library-dynamic');
     document.documentElement.classList.remove('nib-library-dynamic');
   };
 }

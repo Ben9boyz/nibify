@@ -18,7 +18,7 @@ describe('the floating cards', () => {
 
   for (const [what, sel] of [
     ['the bottom bar', /body\.nibify\.nib-bar \.main-nowPlayingBar-container/],
-    ['the library', /body\.nibify\.nib-library \.Root__nav-bar/],
+    ['the library', /body\.nibify\.nib-left \.Root__nav-bar/],
   ] as const) {
     it(`${what} is a floating card: the shade, rounded, a hairline, a soft shadow`, () => {
       const r = card(sel);
@@ -54,15 +54,15 @@ describe('the floating cards', () => {
   });
 
   it("nothing clips the cards: the library's resize handle lies just outside it", () => {
-    for (const sel of [/\.main-nowPlayingBar-container/, /body\.nibify\.nib-library \.Root__nav-bar/]) {
+    for (const sel of [/\.main-nowPlayingBar-container/, /body\.nibify\.nib-left \.Root__nav-bar/]) {
       expect(card(sel)!.body).not.toMatch(/overflow:\s*(hidden|clip)/);
     }
   });
 
   it('nothing inside the library paints it solid again', () => {
-    const solid = rules.filter((r) => /body\.nibify\.nib-library/.test(r.sel) && /background:\s*var\(--nib-panel\)/.test(r.body));
+    const solid = rules.filter((r) => /body\.nibify\.nib-left/.test(r.sel) && /background:\s*var\(--nib-panel\)/.test(r.body));
     expect(solid.map((r) => r.sel)).toEqual([]);
-    const ground = rules.find((r) => /body\.nibify\.nib-library :is\(\.Root__nav-bar, #Desktop_LeftSidebar_Id\)/.test(r.sel) && /--background-base:/.test(r.body));
+    const ground = rules.find((r) => /body\.nibify\.nib-left :is\(\.Root__nav-bar, #Desktop_LeftSidebar_Id\)/.test(r.sel) && /--background-base:/.test(r.body));
     expect(ground?.body).toMatch(/--background-base:\s*transparent/);
   });
 

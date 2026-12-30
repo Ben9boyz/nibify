@@ -1,5 +1,5 @@
 // #15: Spotify's library on the left again, behind a switch, iTunes-style. Off, it looks exactly like today.
-import { loadSettings, setFolders, setLibrary } from '../src/lib/settings.svelte';
+import { loadSettings, setFolders, setHome, setLibrary } from '../src/lib/settings.svelte';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { flushSync } from 'svelte';
@@ -45,15 +45,38 @@ describe('the library switch', () => {
     expect(document.body.classList.contains('nib-library')).toBe(false);
   });
 
+  it("with Spotify's Home it's Spotify's own library, whatever nibify's is set to", () => {
+    document.body.innerHTML = '<div id="Desktop_LeftSidebar_Id"><div class="main-yourLibraryX-filterArea"><button aria-label="Playlists" aria-checked="false"></button></div><div class="main-yourLibraryX-rootListHeader"></div></div>';
+    const chip = document.querySelector<HTMLElement>('[aria-label="Playlists"]')!;
+    chip.onclick = () => chip.setAttribute('aria-checked', String(chip.getAttribute('aria-checked') !== 'true'));
+    const has = (c: string) => document.body.classList.contains(c);
+    setLibrary(true);
+    stop = startLibrary(createFakeSpotify());
+    flushSync();
+    expect([has('nib-left'), has('nib-library'), chip.getAttribute('aria-checked')]).toEqual([true, true, 'true']);
+    setHome('spotify');
+    flushSync();
+    expect([has('nib-left'), has('nib-library'), has('nib-library-own')]).toEqual([true, false, false]);
+    expect(document.querySelector('.nib-library-head-host, .nib-library-view-host')).toBeNull();
+    // (its list whole again, not held to playlists)
+    expect(chip.getAttribute('aria-checked')).toBe('false');
+    setLibrary(false);
+    flushSync();
+    expect(has('nib-left')).toBe(true);
+    setHome('nibify');
+    flushSync();
+    expect(has('nib-left')).toBe(false);
+  });
+
   it('off, the theme hides the library as today; on, it shows over the 3D view’s hiding too', () => {
     const hide = rules.find((r) => r.sel.includes('#Desktop_LeftSidebar_Id') && /display:\s*none/.test(r.body));
-    expect(hide?.sel).toMatch(/body\.nibify:not\(\.nib-library\) #Desktop_LeftSidebar_Id/);
-    expect(hide?.sel).toMatch(/body\.nibify:not\(\.nib-library\) \.Root__nav-bar/);
-    const show = rules.find((r) => /body\.nibify\.nib-library[^,{]*\.Root__nav-bar/.test(r.sel) && /display:/.test(r.body));
+    expect(hide?.sel).toMatch(/body\.nibify:not\(\.nib-left\) #Desktop_LeftSidebar_Id/);
+    expect(hide?.sel).toMatch(/body\.nibify:not\(\.nib-left\) \.Root__nav-bar/);
+    const show = rules.find((r) => /body\.nibify\.nib-left[^,{]*\.Root__nav-bar/.test(r.sel) && /display:/.test(r.body));
     expect(show?.body).toMatch(/display:\s*(flex|block|grid)\s*!important/);
     // (spotify-reimagined's own hiding, body.cds-hide-sidebar .Root__nav-bar, is outdone by being more particular)
     expect(show?.sel).not.toMatch(/cds-/);
-    const columns = rules.find((r) => /body\.nibify\.nib-library[^,{]*\.Root__top-container/.test(r.sel) && /grid-template-columns/.test(r.body));
+    const columns = rules.find((r) => /body\.nibify\.nib-left[^,{]*\.Root__top-container/.test(r.sel) && /grid-template-columns/.test(r.body));
     expect(columns?.body).not.toMatch(/0px/);
   });
 });
@@ -313,7 +336,7 @@ describe("Spotify's library, made iTunes-style", () => {
     flushSync();
     expect(shown('button.view .e-101111-text')).toBe(false);
     expect(shown('button.view .e-101111-button__icon-wrapper')).toBe(true);
-    const ground = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('.Root__nav-bar') && !r.sel.includes('data-nib-look') && /background/.test(r.body));
+    const ground = rules.find((r) => r.sel.includes('body.nibify.nib-left') && r.sel.includes('.Root__nav-bar') && !r.sel.includes('data-nib-look') && /background/.test(r.body));
     expect(ground?.body).toMatch(/var\(--nib-card\)/);
   });
 
@@ -352,10 +375,10 @@ describe("Spotify's library, made iTunes-style", () => {
     const wrap = getComputedStyle(document.querySelector('.main-cardImage-imageWrapper')!);
     expect(wrap.backgroundColor).not.toBe('rgb(51, 51, 51)');
     expect(wrap.boxShadow).toBe('none');
-    const hover = rules.find((r) => r.sel.includes('body.nibify.nib-library') && r.sel.includes('legacy-box--tinted') && r.sel.includes(':hover'));
+    const hover = rules.find((r) => r.sel.includes('body.nibify.nib-left') && r.sel.includes('legacy-box--tinted') && r.sel.includes(':hover'));
     expect(hover?.body).toMatch(/background[^;]*var\(--nib-glass/);
     // (Spotify's own colour variables, which its hovers and text are made of, in the room's too)
-    const vars = rules.find((r) => r.sel.includes('body.nibify.nib-library') && /--background-tinted-highlight/.test(r.body));
+    const vars = rules.find((r) => r.sel.includes('body.nibify.nib-left') && /--background-tinted-highlight/.test(r.body));
     expect(vars?.body).toMatch(/--text-base:\s*var\(--nib-ink\)/);
   });
 

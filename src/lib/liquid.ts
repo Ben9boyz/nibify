@@ -13,7 +13,7 @@ import { BEND, RIM, ROUND } from './rim';
 
 /** what lies on glass */
 export const PANES: readonly [name: string, selector: string][] = [
-  ['library', 'body.nib-library .Root__nav-bar'],
+  ['library', 'body.nib-left .Root__nav-bar'],
   ['page', '.Root__main-view'],
   ['side', '.Root__right-sidebar'],
   ['bar', "body.nib-bar .main-nowPlayingBar-container, body.nib-bar aside[data-testid='now-playing-bar']"],
