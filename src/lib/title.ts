@@ -21,8 +21,9 @@ export function titleOf(full: string): Title {
   return name ? { name, hung: hung?.[1]?.trim() ?? '', guests: (guests?.[1] ?? guests?.[2] ?? '').trim() } : { name: full, hung: '', guests: '' };
 }
 
-/** how large it's set, of the full size: a longer one smaller, so it takes two lines or three */
-export const sizeOf = (name: string): number => Math.min(1, Math.max(0.52, Math.sqrt(27 / Math.max(1, name.length))));
+/** how large it's set, of the full size: a longer one smaller, so it takes two lines or three (`fits`: the letters it has room for
+    at full size) */
+export const sizeOf = (name: string, fits = 27): number => Math.min(1, Math.max(0.52, Math.sqrt(fits / Math.max(1, name.length))));
 
 /** who it's by, in one line: three names, and how many more; a guest only its name tells of after them */
 export function byLine(artists: readonly string[], guests: string): string {

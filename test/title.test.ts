@@ -15,6 +15,8 @@ describe('a large title', () => {
     expect(sizeOf('Blur')).toBe(1);
     expect(sizeOf('x'.repeat(60))).toBeCloseTo(0.671, 2);
     expect(sizeOf('x'.repeat(400))).toBe(0.52);
+    // (a drop-down's wider)
+    expect(sizeOf('x'.repeat(40), 48)).toBe(1);
   });
   it('names three and how many more, and a guest only the name tells of', () => {
     expect(byLine(['A', 'B'], 'B')).toBe('A, B');

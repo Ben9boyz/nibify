@@ -1004,7 +1004,6 @@
   h1 {
     font: var(--sk-weight, 500) calc(var(--title) * var(--fit, 1))/1.06 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
-    margin: 0;
     overflow-wrap: anywhere;
     text-wrap: balance;
     /* (a long name is set smaller, lib/title.ts, and takes three lines at most) */
@@ -1013,7 +1012,9 @@
     -webkit-line-clamp: 3;
     line-clamp: 3;
     overflow: hidden;
-    padding-bottom: 0.1em;
+    /* (room for a capital Å's ring above the first line, and a g's tail under the last: the box trims both) */
+    padding: 0.14em 0 0.13em;
+    margin: -0.14em 0 -0.03em;
     /* (a layer of its own: in a light room Chromium filled whole tiles round it with its ink) */
     will-change: transform;
   }

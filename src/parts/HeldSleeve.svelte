@@ -16,6 +16,7 @@
   import { hugeCover, pictureOf } from '../lib/imageUrl';
   import { playCounts, playsOf, type PlayCounts } from '../lib/plays';
   import { settings } from '../lib/settings.svelte';
+  import { sizeOf } from '../lib/title';
   import type { Album, NowPlaying, ShelfRecord, Track } from '../spotify/adapter';
   import Cover from './Cover.svelte';
   import Icon from './Icon.svelte';
@@ -218,7 +219,7 @@
       <header>
         <span class="small"><Cover src={rec.imageUrl} title={rec.name} /></span>
         <div class="who">
-          <h2 title={rec.name}>{rec.name}</h2>
+          <h2 title={rec.name} style:--fit={sizeOf(rec.name, 32)}>{rec.name}</h2>
           <p class="by" title={by}>{by}</p>
         </div>
         {#if onto && !its && !(album && !count)}<button class="begin" type="button" onclick={() => begin()} aria-label="Play {rec.name}" title={now.shuffle ? 'Play it, in any order: Shuffle is on' : 'Play it'}><Icon name="play" size={20} /></button>{/if}
@@ -439,15 +440,16 @@
     min-width: 0;
   }
   h2 {
-    margin: 0;
-    font: var(--sk-weight, 500) calc(6.6 * var(--u)) / 1.08 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) calc(6.6 * var(--u) * var(--fit, 1)) / 1.08 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.015em;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    padding-bottom: 0.08em;
+    /* (room for a capital Å's ring above the first line, and a g's tail under the last: the box trims both) */
+    padding: 0.13em 0 0.12em;
+    margin: -0.13em 0 -0.04em;
   }
   .by {
     margin: calc(0.9 * var(--u)) 0 0;

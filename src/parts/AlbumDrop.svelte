@@ -43,6 +43,7 @@
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
+  import { sizeOf } from '../lib/title';
   import { flipColumn, LIST_COLUMNS, settings, type SongColumn } from '../lib/settings.svelte';
 
   let {
@@ -808,7 +809,7 @@
   </div>
   <!-- svelte-ignore a11y_no_static_element_interactions (the right-click is a shortcut to Spotify's menu) -->
   <header oncontextmenu={menu(uri)}>
-    <h3>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
+    <h3 style:--fit={sizeOf(name, 48)}>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
       {#if album.artists.length}<p class="by" class:came>{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
       <p class="meta" class:came>{#if album.date}<span title="Out {outOn(album.date)}{album.label ? `, on ${album.label}` : ''}">{album.date.slice(0, 4)}</span>&nbsp;·{' '}{/if}{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'} by you</span>{/if}{#if streams}<span class="more">&nbsp;· {compact(streams)} on Spotify</span>{/if}{#if album.label}<span class="more">&nbsp;· {album.label}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
@@ -1064,8 +1065,7 @@
     padding-right: 48px;
   }
   h3 {
-    margin: 0;
-    font: var(--sk-weight, 500) clamp(28px, 3.2vw, 46px) / 1.05 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) calc(clamp(28px, 3.2vw, 46px) * var(--fit, 1)) / 1.05 var(--nib-display, 'Fraunces'), serif;
     letter-spacing: -0.02em;
     text-wrap: balance;
     overflow-wrap: anywhere;
@@ -1075,7 +1075,9 @@
     -webkit-line-clamp: 3;
     line-clamp: 3;
     overflow: hidden;
-    padding-bottom: 0.12em;
+    /* (room for a capital Å's ring above the first line, and a g's tail under the last: the box trims both) */
+    padding: 0.14em 0 0.13em;
+    margin: -0.14em 0 -0.01em;
   }
   .by {
     margin: 6px 0 0;
@@ -2030,8 +2032,9 @@
     padding-right: 116px;
   }
   .drop.sleeve header {
-    margin: 32px 0 0;
-    padding: 0;
+    /* (the name's own room above it, inside what scrolls) */
+    margin: 22px 0 0;
+    padding: 10px 0 0;
     overflow-y: auto;
   }
   .drop.sleeve .body {
@@ -2055,6 +2058,13 @@
     min-height: 48px;
     font-size: 15px;
   }
+  /* (its name stands in a narrow column under the cover: a long one is told whole where there's the height) */
+  @media (min-height: 1000px) {
+    .drop.sleeve h3 {
+      -webkit-line-clamp: 5;
+      line-clamp: 5;
+    }
+  }
   /* (a tall window: everything in it a size up, so an album's songs fill it) */
   @media (min-height: 1100px) {
     @container nib-sleeve (min-width: 1200px) {
@@ -2062,7 +2072,7 @@
         padding: 60px 56px 40px 64px;
       }
       .drop.sleeve h3 {
-        font-size: 60px;
+        font-size: calc(60px * var(--fit, 1));
       }
       .drop.sleeve .by {
         margin-top: 10px;
@@ -2103,7 +2113,7 @@
       margin: 0;
     }
     .drop.sleeve.single h3 {
-      font-size: clamp(34px, 6cqi, 88px);
+      font-size: calc(clamp(34px, 6cqi, 88px) * var(--fit, 1));
     }
     .drop.sleeve.single .by {
       margin-top: 14px;
@@ -2129,7 +2139,7 @@
       width: min(88%, 34vh);
     }
     .drop.sleeve header {
-      margin-top: 18px;
+      margin-top: 8px;
     }
     .drop.sleeve .acts {
       gap: 8px;
