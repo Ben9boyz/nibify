@@ -192,6 +192,46 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     await waitFor(() => expect(box()).toBeNull());
   });
 
+  it("Spotify's own Back and Forward go through it: sheet by sheet, then away, and all of it again", async () => {
+    document.body.insertAdjacentHTML('beforeend', '<div id="global-nav-bar"><div class="main-globalNav-historyButtonsWrapper"><button disabled></button><button disabled></button></div></div>');
+    const [back, forward] = document.querySelectorAll<HTMLButtonElement>('#global-nav-bar button') as unknown as [HTMLButtonElement, HTMLButtonElement];
+    await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
+    await fireEvent.click(await screen.findByTitle('Pier'));
+    await screen.findByText('Pier one');
+    // (Spotify has no page either way, so both were off: Back is lit, there's nothing to go forward to yet)
+    expect([back.disabled, forward.disabled]).toEqual([false, true]);
+    await fireEvent.click(back);
+    await waitFor(() => expect(sheets()).toBe(2));
+    expect(forward.disabled).toBe(false);
+    await fireEvent.click(back);
+    await waitFor(() => expect(sheets()).toBe(1));
+    await fireEvent.click(back);
+    await waitFor(() => expect(box()).toBeNull());
+    expect([back.disabled, forward.disabled]).toEqual([true, false]);
+    for (const n of [1, 2, 3]) {
+      await fireEvent.click(forward);
+      await waitFor(() => expect(sheets()).toBe(n));
+    }
+    await waitFor(() => expect(document.querySelector('.sheet:last-child h3')?.textContent).toBe('Pier'));
+    expect(forward.disabled).toBe(true);
+    // (its keys and the mouse's come by its history, which asks: once for a press)
+    await fireEvent.keyDown(document.body, { key: 'F13' });
+    spotify.spotifySteps(-1);
+    spotify.spotifySteps(-1);
+    await waitFor(() => expect(sheets()).toBe(2));
+    expect(spotify.pages()).toEqual(['/accueil']);
+  });
+
+  it('comes back from a page with what lay over it, and a page opened since is nothing to go forward from', async () => {
+    await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
+    await screen.findByTitle('Pier');
+    spotify.navigate('/show/s');
+    if (opens === 'sleeve') await waitFor(() => expect(box()).toBeNull());
+    spotify.back();
+    await waitFor(() => expect(sheets()).toBe(2));
+    expect(await screen.findByTitle('Pier')).toBeTruthy();
+  });
+
   it("the same artist, pressed on a record from their discography, goes back to it rather than piling up", async () => {
     await fireEvent.click(screen.getByRole('link', { name: 'Sea Band' }));
     await fireEvent.click(await screen.findByTitle('Pier'));

@@ -85,6 +85,31 @@ describe('links', () => {
     expect(openInNibify(spotify, 'spotify:artist:fakes')).toBe(true);
   });
 
+  it('one opened over another: Back shows the other again, then goes; Forward the same way', async () => {
+    // (a menu that's open has Back to itself)
+    document.querySelector('[role="menu"]')!.remove();
+    const title = () => document.querySelector('.nib-pull')?.getAttribute('aria-label') ?? null;
+    const step = (way: -1 | 1) => (window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F13' })), spotify.spotifySteps(way));
+    const shows = (uri: string) => window.dispatchEvent(new CustomEvent('nibify:open-record', { cancelable: true, detail: { uri, from: null } }));
+    shows('spotify:album:x');
+    await vi.waitFor(() => expect(document.querySelector('.nib-pull.out')).not.toBeNull());
+    const read = vi.spyOn(spotify, 'album');
+    shows('spotify:album:y');
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith('spotify:album:y'));
+    const side = () => document.querySelector('.nib-pull-back:not(.leaving) h3')?.textContent;
+    step(-1);
+    await vi.waitFor(() => expect(side()).toBe('Turned Over'));
+    step(-1);
+    await vi.waitFor(() => expect(title()).toBeNull());
+    step(1);
+    await vi.waitFor(() => expect(title()).not.toBeNull());
+    await vi.waitFor(() => expect(side()).toBe('Turned Over'));
+    step(1);
+    await vi.waitFor(() => expect(side()).not.toBe('Turned Over'));
+    step(-1);
+    await vi.waitFor(() => expect(side()).toBe('Turned Over'));
+  });
+
   it('is there again on the way back from a page opened out of it', async () => {
     await press('#album');
     spotify.navigate('/show/s');

@@ -7,7 +7,7 @@
 // The covers under it slide out of its way and back (slide.ts). Its songs and its cover's colours are read ahead while
 // the card is pointed at, so they're there when it opens.
 import { mount, unmount } from 'svelte';
-import RecordStack from '../parts/RecordStack.svelte';
+import RecordStack, { type Trail } from '../parts/RecordStack.svelte';
 import { opensNow } from '../lib/settings.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
@@ -20,6 +20,7 @@ import { OPEN, type OpenRecord } from '../lib/links';
 import { slider } from './slide';
 import { inSight } from './arrows';
 import { heardKey, onTop } from '../lib/onTop';
+import { startSteps } from './steps';
 import { pullOut, type Flip, type Pulled } from './pull';
 import type { SpotifyAdapter } from '../spotify/adapter';
 
@@ -110,7 +111,7 @@ interface Open {
   card: HTMLElement;
   grid: HTMLElement;
   host: HTMLElement;
-  app: ReturnType<typeof mount> & { back(): boolean; artist(uri: string): void; flipping(): Flip | undefined };
+  app: ReturnType<typeof mount> & { back(): boolean; artist(uri: string): void; flipping(): Flip | undefined; forward(): boolean; canForward(): boolean; laid(): Trail };
   sized: ResizeObserver | null;
   moved: MutationObserver;
   scroller: HTMLElement;
@@ -138,25 +139,36 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   const putBack = (leaving = false) => {
     const p = pulled;
     if (!p) return;
+    if (!leaving) putAway();
     pulled = null;
+    steps.show();
     void p.close(leaving).then(() => !leaving && p.card.isConnected && p.card.focus({ preventScroll: true }));
   };
   /** A record by its link, wherever that was, in the sleeve over the page you're at. */
-  function pullLinked(uri: string, from: HTMLElement | null, shown: Shown, start = 0): void {
+  function pullLinked(uri: string, from: HTMLElement | null, shown: Shown, start = 0, trail?: Trail): void {
     const at = from ?? document.body;
     if (pulled) {
       if (pulled.uri === uri) return;
-      if (pulled.swap(at, shown, 1, { uri })) return void (linked = shown);
+      if (pulled.swap(at, shown, 1, { uri }, trail, start)) {
+        linked = shown;
+        return steps.show();
+      }
       putBack(true);
     }
     // (a drop-down stays down: it's there again when this goes)
     linked = shown;
-    pulled = pullOut({ spotify, card: at, uri, shown, start, flip, linked: true, onclose: putBack });
+    pulled = pullOut({ spotify, card: at, uri, shown, start, flip, linked: true, trail, onsteps: () => steps.show(), onclose: putBack });
+    steps.show();
   }
   const onLink = (e: Event) => {
     const { uri, from } = (e as CustomEvent<OpenRecord>).detail;
     e.preventDefault();
     const img = from instanceof HTMLImageElement ? from : null;
+    if (pulled?.uri === uri) return;
+    // (one opened over another: Back shows the other again)
+    const under = pulled && now();
+    before = under ? [...before, under] : [];
+    after = [];
     pullLinked(uri, img, { name: '', coverUrl: img?.currentSrc || img?.src || null });
   };
   window.addEventListener(OPEN, onLink);
@@ -170,22 +182,76 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     songs: number;
     /** opened by a link, not from a cover in the view: there's none to look for */
     linked?: Shown;
+    trail?: Trail;
   }
   let left: Left | null = null;
   /** how far the open record's own songs are scrolled */
   const songsAt = (host: ParentNode | null) => host?.querySelector('.songs')?.scrollTop ?? 0;
+  // ── Spotify's Back and Forward (steps.ts): the records under this one, and those put away, on this page ──
+  let before: Left[] = [];
+  let after: Left[] = [];
+  /** the record that's out, as it is, to be opened so again */
+  const now = (): Left | null =>
+    pulled
+      ? { at, uri: pulled.uri, was: 0, songs: songsAt(document.querySelector('.nib-pull-back:not(.leaving)')), trail: pulled.laid(), ...(linked ? { linked } : {}) }
+      : open && { at, uri: open.uri, was: open.was, songs: songsAt(open.host), trail: open.app.laid() };
+  const putAway = () => {
+    const it = now();
+    if (it) after = [...after, it];
+    before = [];
+  };
+  const forget = () => {
+    before = [];
+    after = [];
+  };
+  const inView = () => pulled ?? (open && open.card.isConnected && !behind(open.grid) ? open.app : null);
+  const steps = startSteps(spotify, {
+    can: (way) => (way < 0 ? !!inView() : !!inView()?.canForward() || (after.at(-1)?.at === at && (!inView() || !!pulled))),
+    step(way) {
+      const out = inView();
+      if (onTop()) return false;
+      if (way > 0) {
+        if (out?.forward()) return true;
+        const next = after.at(-1);
+        if (!next || next.at !== at || (out && !pulled)) return false;
+        const under = pulled && now();
+        after = after.slice(0, -1);
+        if (under) before = [...before, under];
+        reopen(next, undefined, true);
+        return true;
+      }
+      if (!out) return false;
+      if (out.back()) return true;
+      const under = before.at(-1);
+      if (pulled && under) {
+        after = [...after, now()!];
+        before = before.slice(0, -1);
+        reopen(under, undefined, true);
+      } else if (pulled) putBack();
+      else close();
+      return true;
+    },
+  });
   let finding: ReturnType<typeof setTimeout> | undefined;
   const REOPEN_MS = 4000;
   const behind = (el: Element) => !!el.closest<HTMLElement>('.nib-home-kept')?.style.display;
-  const reopen = (back: Left, until = Date.now() + REOPEN_MS) => {
+  /** `over`: in the place of the one that's out */
+  const reopen = (back: Left, until = Date.now() + REOPEN_MS, over = false) => {
     clearTimeout(finding);
     // (Spotify swapped the whole view out at once: the one that was open went with it)
     if (open && !open.card.isConnected) close(false, false);
-    if (open || pulled || spotify.location() !== back.at || Date.now() > until) return;
-    if (back.linked) return pullLinked(back.uri, null, back.linked, back.songs);
+    if ((!over && (open || pulled)) || spotify.location() !== back.at || Date.now() > until) return;
+    if (back.linked) return pullLinked(back.uri, null, back.linked, back.songs, back.trail);
     const card = [...document.querySelectorAll<HTMLElement>(`${ALBUM_CARD}[data-uri="${CSS.escape(back.uri)}"]`)].find((c) => c.closest('.Root__main-view') && !behind(c));
-    if (!card) return void (finding = setTimeout(() => reopen(back, until), 60));
-    toggle(card, back.was, back.songs);
+    if (!card) return void (finding = setTimeout(() => reopen(back, until, over), 60));
+    if (over && pulled) {
+      if (pulled.swap(card, shownOf(card), 1, undefined, back.trail, back.songs)) {
+        linked = null;
+        return steps.show();
+      }
+      putBack(true);
+    }
+    toggle(card, back.was, back.songs, back.trail);
   };
   const moved2d = (path: string, wentBack?: boolean) => {
     const was = at;
@@ -198,6 +264,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
       return;
     }
     clearTimeout(finding);
+    const was2d = now();
+    forget();
     if (left?.at === path) {
       const back = left;
       left = null;
@@ -207,9 +275,10 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
       return;
     }
     if (pulled) {
-      left = { at: was, uri: pulled.uri, was: 0, songs: songsAt(document.querySelector('.nib-pull')), ...(linked ? { linked } : {}) };
+      left = was2d && { ...was2d, at: was };
       putBack(true);
-    } else if (open && was.startsWith('/accueil')) left = { at: was, uri: open.uri, was: open.was, songs: songsAt(open.host) };
+    } else if (open && was.startsWith('/accueil')) left = was2d && { ...was2d, at: was };
+    steps.show();
   };
   const offNav = spotify.onNavigate(moved2d);
   // (its cover may not be there any more, or only once another tab is picked: as soon as you do something yourself, it
@@ -277,6 +346,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     go(way, button = false) {
       const card = beside(way);
       if (!card) return;
+      forget();
       if (pulled) {
         if (!pulled.swap(card, shownOf(card), way)) return;
       } else {
@@ -351,6 +421,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
 
   function close(focus = true, scrollBack = true): void {
     if (!open) return;
+    if (focus) putAway();
     const { app, host, card, grid, sized, moved, scroller, was } = open;
     // (only when it's this drop-down closing for good: another opening slides them once, itself)
     const settle = focus ? slide(grid) : null;
@@ -363,9 +434,10 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     settle?.();
     if (focus && card.isConnected) card.focus({ preventScroll: true });
     if (scrollBack) scrollTo(scroller, was);
+    steps.show();
   }
 
-  function toggle(card: HTMLElement, scrolled?: number, start = 0): void {
+  function toggle(card: HTMLElement, scrolled?: number, start = 0, trail?: Trail): void {
     const uri = card.dataset.uri!;
     if (pulled) return; // (one out at a time: it goes back first)
     const opens = opensNow(uri);
@@ -381,8 +453,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (opens === 'sleeve') {
       close(false);
       linked = null;
-      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, flip, onclose: putBack });
-      return;
+      pulled = pullOut({ spotify, card, uri, shown: shownOf(card), start, flip, trail, onsteps: () => steps.show(), onclose: putBack });
+      return steps.show();
     }
     const same = open?.uri === uri;
     const before = !same && card.parentElement ? slide(card.parentElement) : null;
@@ -421,6 +493,8 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
         shown,
         start,
         flip,
+        trail,
+        onsteps: () => steps.show(),
         onclose: (leaving) => close(!leaving, !leaving),
         onfill: () => (settle = opening ? null : slide(grid)),
         onready: () => {
@@ -436,6 +510,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     moved.observe(grid, { childList: true });
     open = { uri, card, grid, host, app, sized, moved, scroller, was: was ?? base, base };
     card.setAttribute('aria-expanded', 'true');
+    steps.show();
     place(columns);
     requestAnimationFrame(() => {
       opening = false;
@@ -459,6 +534,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     if (!card) return;
     e.preventDefault();
     e.stopPropagation();
+    if (!pulled) forget();
     toggle(card);
   };
   // Esc is heard on its way in, before Spotify has the key, which can keep it. A window or a menu over the record has it
@@ -487,6 +563,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     e.stopPropagation();
     // (held down, it would open and close over and over)
     if (e.repeat) return;
+    if (!pulled) forget();
     toggle(card);
     // (it lies after all the covers: from the keyboard you'd have them all to go through first)
     if (open?.card === card) stepInto(open.host);
@@ -539,6 +616,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     clearTimeout(finding);
     clearTimeout(sizing);
     offNav();
+    steps.stop();
     window.removeEventListener('nibify:spring', onSpring);
     window.removeEventListener(OPEN, onLink);
     for (const act of ACTS) window.removeEventListener(act, busy, true);

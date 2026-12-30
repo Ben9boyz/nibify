@@ -23,6 +23,7 @@ import { songTimes } from './songTimes';
 import { outReport } from './outOfPlaylist';
 import { undoReport } from './undo';
 import { editReport } from './bigCover';
+import { stepsReport } from '../twod/steps';
 import { topBarReport } from '../topBar';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
 import { refused } from './say';
@@ -221,6 +222,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last undo: ${undoReport()}`,
     `Edit details: ${editReport()}`,
     `the top bar's buttons: ${topBarReport()}`,
+    `Spotify's Back and Forward over an open record: ${stepsReport()}`,
     `last songs out of a playlist, or moved in it: ${outReport()}`,
     // (which of Spotify's menus it was, how long it took, and whether a song could be taken out by it)
     `right-clicks, oldest first (menu there/drawn): ${menuReport()}`,

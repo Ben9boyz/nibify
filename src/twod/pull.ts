@@ -7,7 +7,7 @@
 // its songs aren't laid out again on every frame, and it stays smooth while Spotify is busy. The cover on its front is a
 // square in the middle of it; at the half turn, edge on, the one gives way to the other unseen.
 import { mount, unmount } from 'svelte';
-import RecordStack from '../parts/RecordStack.svelte';
+import RecordStack, { type Trail } from '../parts/RecordStack.svelte';
 import type { SpotifyAdapter } from '../spotify/adapter';
 import { dressIn } from '../lib/room.svelte';
 import { readRecord } from '../lib/records';
@@ -51,9 +51,14 @@ export interface Pulled {
   readonly uri: string;
   readonly card: HTMLElement;
   /** Another card's record in its place, coming in from that side; false while it's still on its way out or home. */
-  swap(card: HTMLElement, shown: Shown, way: -1 | 1, linked?: { uri: string }): boolean;
+  swap(card: HTMLElement, shown: Shown, way: -1 | 1, linked?: { uri: string }, trail?: Trail, start?: number): boolean;
   /** One step back inside it, from an artist's discography; false when it's at the record itself. */
   back(): boolean;
+  /** The step last gone back from, there again; false when there's none. */
+  forward(): boolean;
+  canForward(): boolean;
+  /** What's laid over the record now. */
+  laid(): Trail;
   /** What the arrow keys flip through in it now, if anything. */
   flipping(): Flip | undefined;
   /** Opens an artist's discography in it. */
@@ -109,7 +114,7 @@ export function frames(from: Box, to: Box): Keyframe[] {
   ];
 }
 
-export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: Shown; start?: number; flip?: Flip; linked?: boolean; onclose: (leaving?: boolean) => void }): Pulled {
+export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri: string; shown: Shown; start?: number; flip?: Flip; linked?: boolean; trail?: Trail; onsteps?: () => void; onclose: (leaving?: boolean) => void }): Pulled {
   const { spotify, start, flip, onclose } = opts;
   let { card, uri } = opts;
   // (`linked`: from a link somewhere in Spotify, not a cover in the 2D view. The picture beside it turns over; from a name
@@ -132,7 +137,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
   dim.addEventListener('click', () => onclose());
   document.body.append(dim, box);
   /** a record on its back, in its own cover's colours, not the playing record's (dark ink on a light one) */
-  const putIn = (shown: Shown, start = 0) => {
+  const putIn = (shown: Shown, start = 0, trail?: Trail) => {
     box.setAttribute('aria-label', shown.name || 'Album');
     front.style.backgroundImage = shown.coverUrl ? `url("${shown.coverUrl}")` : '';
     const back = document.createElement('div');
@@ -143,10 +148,10 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       const of = uri;
       readRecord(spotify, of).then((r) => r.coverUrl && back.isConnected && dressIn(back, of, r.coverUrl), () => {});
     }
-    const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, flip, onclose } });
+    const app = mount(RecordStack, { target: back, props: { spotify, uri, shown, variant: 'sleeve', start, flip, trail, onsteps: opts.onsteps, onclose } });
     return { back, app, off: () => (void unmount(app), back.remove()) };
   };
-  let record = putIn(opts.shown, start);
+  let record = putIn(opts.shown, start, opts.trail);
   /** those flipped away from, still on their way off */
   const going = new Set<{ off(): void }>();
 
@@ -227,9 +232,12 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       return card;
     },
     back: () => record.app.back(),
+    forward: () => record.app.forward(),
+    canForward: () => record.app.canForward(),
+    laid: () => record.app.laid(),
     flipping: () => record.app.flipping(),
     artist: (uri) => record.app.artist(uri),
-    swap(next, shown, way, linked) {
+    swap(next, shown, way, linked, trail, start) {
       if (closing || !box.classList.contains('out')) return false;
       // (it goes home to the new one's slot, so that's the empty one now, and in sight)
       if (cover) cover.style.visibility = '';
@@ -240,7 +248,7 @@ export function pullOut(opts: { spotify: SpotifyAdapter; card: HTMLElement; uri:
       if (cover) cover.style.visibility = 'hidden';
       if (!linked) card.scrollIntoView?.({ block: 'nearest' });
       const was = record;
-      record = putIn(shown);
+      record = putIn(shown, start, trail);
       record.back.classList.add('flipped');
       if (reduced()) return was.off(), true;
       was.back.classList.add('leaving');

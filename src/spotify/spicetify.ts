@@ -168,6 +168,18 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   let wentBack: boolean | undefined;
   let latest: string | undefined;
   let hearing: unknown;
+  let stepsAsk: Record<string, unknown> | null = null;
+  /** on its way back by nibify's own doing, or already asked about */
+  let going = false;
+  const own = <T>(go: () => T): T => {
+    const was = going;
+    going = true;
+    try {
+      return go();
+    } finally {
+      going = was;
+    }
+  };
   let pagesAsk: { original: (...a: any[]) => unknown; wrapped: (...a: any[]) => unknown } | null = null;
   const lyricsSeen = new Map<string, Lyrics | null>();
   // The songs of the records read last, each in Spotify's own order with all it counts (local files and episodes too):
@@ -1324,12 +1336,42 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         pagesAsk = null;
       };
     },
-    back: () => History.goBack(),
+    guardSteps(allow) {
+      if (stepsAsk) return () => {};
+      const kept: Record<string, any> = {};
+      const wrap = (name: 'go' | 'goBack' | 'goForward' | 'back' | 'forward', way: (n: unknown) => number) => {
+        const original = History[name];
+        if (typeof original !== 'function') return;
+        const wrapped = function (this: unknown, ...a: unknown[]) {
+          const steps = way(a[0]);
+          if (steps && !going && !safe(() => allow(steps < 0 ? -1 : 1), true)) return;
+          return own(() => original.apply(this ?? History, a));
+        };
+        try {
+          History[name] = wrapped;
+          kept[name] = { original, wrapped };
+        } catch {
+          // (a frozen history: its buttons are heard as they're pressed)
+        }
+      };
+      wrap('go', (n) => Number(n) || 0);
+      for (const name of ['goBack', 'back'] as const) wrap(name, () => -1);
+      for (const name of ['goForward', 'forward'] as const) wrap(name, () => 1);
+      stepsAsk = kept;
+      return () => {
+        for (const [name, { original, wrapped }] of Object.entries(kept)) if (History[name] === wrapped) History[name] = original;
+        stepsAsk = null;
+      };
+    },
+    // (nibify's own way back goes round its own guard)
+    back: () => own(() => History.goBack()),
     // (Spotify's history is the browser's kind, which goes back several at once; else one at a time)
     backBy: (steps) => {
       if (steps < 1) return;
-      if (typeof History.go === 'function') History.go(-steps);
-      else for (let i = 0; i < steps; i++) History.goBack();
+      own(() => {
+        if (typeof History.go === 'function') History.go(-steps);
+        else for (let i = 0; i < steps; i++) History.goBack();
+      });
     },
     replace: (path) => History.replace(path),
     onNavigate(cb) {

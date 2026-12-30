@@ -114,6 +114,31 @@ describe('the Spicetify adapter', () => {
     expect(H.push).toBe(push);
   });
 
+  it('asks before Spotify goes back or forward by itself, once a step, and never about its own', () => {
+    stubSpicetify();
+    const went: number[] = [];
+    const H = (globalThis as Record<string, any>).Spicetify.Platform.History;
+    H.go = (n: number) => void went.push(n);
+    H.goBack = () => H.go(-1);
+    H.goForward = () => H.go(1);
+    const { goBack } = H;
+    const s = createSpicetifyAdapter();
+    const allow = vi.fn((way: number) => way > 0);
+    const off = s.guardSteps(allow);
+    H.goBack();
+    H.go(-2);
+    expect(went).toEqual([]);
+    H.goForward();
+    expect(went).toEqual([1]);
+    expect(allow.mock.calls).toEqual([[-1], [-1], [1]]);
+    s.back();
+    s.backBy(3);
+    expect(went).toEqual([1, -1, -3]);
+    expect(allow).toHaveBeenCalledTimes(3);
+    off();
+    expect(H.goBack).toBe(goBack);
+  });
+
   it('says whether you went back there, and of a page that sends you on only where it sent you', () => {
     stubSpicetify();
     const heard = new Set<(l: unknown, a: string) => void>();

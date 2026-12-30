@@ -14,6 +14,8 @@ export interface FakeSpotify extends SpotifyAdapter {
   /** Every history entry, oldest first. */
   /** Spotify opens a page by itself, as a card or a menu of its does */
   spotifyOpens(path: string): void;
+  /** Spotify goes a page back or forward by itself, by its keys or the mouse's */
+  spotifySteps(way: -1 | 1): void;
   pages(): string[];
   /** How many times the Now Playing panel was asked for. */
   panelRequests(): number;
@@ -144,6 +146,7 @@ export function createFakeSpotify(
     emit(listeners.playpause);
   };
   let wentBack = false;
+  let stepsAllowed: (way: -1 | 1) => boolean = () => true;
   let pagesAllowed: (path: string) => boolean = () => true;
   // (as Spotify's: a listener may send you on, and the others hear of that page, not of this one)
   const arrived = (path: string) => listeners.nav.forEach((cb) => history[history.length - 1] === path && cb(path, wentBack));
@@ -438,6 +441,13 @@ export function createFakeSpotify(
     guardPages(allow) {
       pagesAllowed = allow;
       return () => (pagesAllowed = () => true);
+    },
+    guardSteps(allow) {
+      stepsAllowed = allow;
+      return () => (stepsAllowed = () => true);
+    },
+    spotifySteps(way) {
+      if (stepsAllowed(way) && way < 0) this.back();
     },
     spotifyOpens: (path) => pagesAllowed(path) && visit(path, false),
     back() {

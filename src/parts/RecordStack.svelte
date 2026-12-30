@@ -4,6 +4,21 @@
   from there or from under another record's songs (parts/MoreBy.svelte). The browsing behind stays as it was, and each sheet keeps its place: going back shows the one under it
   just as it was left, its songs scrolled where they were.
 -->
+<script module lang="ts">
+  /** a sheet as it's kept, to be laid there again */
+  export interface Kept {
+    kind: 'record' | 'artist';
+    uri: string;
+    shown: { name: string; coverUrl: string | null };
+    among?: readonly { uri: string; name: string; coverUrl: string | null }[];
+  }
+  /** the sheets over the first record, and those gone back from, the last one first to come again */
+  export interface Trail {
+    over: Kept[];
+    ahead: Kept[];
+  }
+</script>
+
 <script lang="ts">
   import { onDestroy, tick } from 'svelte';
   import { dressIn, warmPage } from '../lib/room.svelte';
@@ -28,6 +43,8 @@
     variant = 'drop',
     start = 0,
     flip,
+    trail,
+    onsteps,
   }: {
     spotify: SpotifyAdapter;
     uri: string;
@@ -42,6 +59,10 @@
     start?: number;
     /** to the cover before (-1) or after (1) this one, in what's open now (twod/drop.ts) */
     flip?: Flip;
+    /** the sheets that lay over it when it was put away */
+    trail?: Trail;
+    /** there's a sheet more or fewer to go back or forward to */
+    onsteps?: () => void;
   } = $props();
 
   interface Sheet {
@@ -60,7 +81,11 @@
   const GONE_MS = 220;
   let ids = 0;
   // svelte-ignore state_referenced_locally (fixed for its life)
-  let sheets = $state.raw<Sheet[]>([{ id: 0, kind: 'record', uri, shown, from: null }]);
+  let sheets = $state.raw<Sheet[]>([{ id: 0, kind: 'record', uri, shown, from: null }, ...(trail?.over ?? []).map((s) => ({ ...s, id: ++ids, from: null }))]);
+  /** gone back from: Spotify's Forward lays them there again (twod/steps.ts) */
+  // svelte-ignore state_referenced_locally
+  let ahead: Kept[] = trail?.ahead ?? [];
+  const kept = ({ kind, uri, shown, among }: Sheet): Kept => ({ kind, uri, shown, among });
   /** the top one, on its way off */
   let leaving = $state(false);
   let off: ReturnType<typeof setTimeout> | undefined;
@@ -90,12 +115,15 @@
     sheets = sheets.slice(0, -1);
   };
 
-  async function open(kind: Sheet['kind'], uri: string, shown: Shown, among?: Sheet['among']): Promise<void> {
+  async function open(kind: Sheet['kind'], uri: string, shown: Shown, among?: Sheet['among'], again = false): Promise<void> {
     settle();
     const from = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement : null;
     // (the artist whose discography this record came from: that's under it already)
-    if (sheets.at(-2)?.uri === uri) return void back();
-    await change([...sheets, { id: ++ids, kind, uri, shown, from, among }]);
+    if (!again && sheets.at(-2)?.uri === uri) return void back();
+    if (!again) ahead = [];
+    const laid = change([...sheets, { id: ++ids, kind, uri, shown, from, among }]);
+    onsteps?.();
+    await laid;
     box.querySelector<HTMLElement>('.sheet:last-child .back')?.focus({ preventScroll: true });
   }
 
@@ -104,7 +132,9 @@
     settle();
     const gone = sheets.at(-1)!;
     if (sheets.length < 2) return false;
+    ahead = [...ahead, kept(gone)];
     leaving = true;
+    onsteps?.();
     off = setTimeout(
       () =>
         void change(sheets.slice(0, -1)).then(() => {
@@ -117,6 +147,18 @@
     );
     return true;
   }
+
+  /** The sheet gone back from last, there again; false when there's none. */
+  export function forward(): boolean {
+    const next = ahead.at(-1);
+    if (!next) return false;
+    ahead = ahead.slice(0, -1);
+    void open(next.kind, next.uri, next.shown, next.among, true);
+    return true;
+  }
+  export const canForward = (): boolean => ahead.length > 0;
+  /** what's laid over the first record now, to be there again when it's opened again */
+  export const laid = (): Trail => ({ over: sheets.slice(1, top + 1).filter((s, i, all) => all[i + 1]?.instead !== s.id).map(kept), ahead });
 
   /** An artist's discography over what's there (Spotify's right-click asked for it, twod/drop.ts). */
   export function artist(uri: string): void {

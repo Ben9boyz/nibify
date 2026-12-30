@@ -318,6 +318,9 @@ export interface SpotifyAdapter {
   /** Asks `allow` about each page Spotify is about to open by itself (a card, a menu's "Go to album"); refused, it doesn't.
    *  Pages nibify opens (`navigate`) aren't asked about. */
   guardPages(allow: (path: string) => boolean): Unsubscribe;
+  /** Asks `allow` before Spotify goes a page back (-1) or forward (1) by itself; refused, it stays. `back` and `backBy` aren't
+   *  asked about. */
+  guardSteps(allow: (way: -1 | 1) => boolean): Unsubscribe;
   /** Spotify's own Back. */
   back(): void;
   /** Back `steps` pages at once, in one move (the pages between aren't shown). */
