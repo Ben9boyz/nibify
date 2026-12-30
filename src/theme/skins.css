@@ -201,6 +201,8 @@
 
 /* ── Forest: the records stand on walnut shelves; oiled wood wherever there's a panel, and one thing in amber ── */
 :root[data-nib-scene='forest'] {
+  /* (the shelf under it, and how far it lifts off) */
+  --sk-foot: 25px;
   --sk-row: var(--sk-btn);
   --nib-display: 'Bitter';
   /* fixed colour: walnut, in the light and out of it */
@@ -313,6 +315,7 @@
 /* ── Noir: a contact sheet: each row a strip of film, black and white, cut square; only what's under the hand, or playing,
    has its colour. The song is a strip of it too ── */
 :root[data-nib-scene='noir'] {
+  --sk-foot: 19px;
   --sk-row: color-mix(in srgb, var(--nib-ink) 13%, transparent);
   --sk-row-r: 0px;
   --nib-display: 'Bodoni Moda';
@@ -386,6 +389,8 @@
 
 /* ── Paper: the covers are snapshots, their names written under them; everything else is clean white card ── */
 :root[data-nib-scene='paper'] {
+  --sk-side: 7px;
+  --sk-foot: 5px;
   --sk-row-r: 3px;
   --nib-display: 'Caprasimo';
   /* fixed colour: white card */

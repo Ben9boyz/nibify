@@ -2855,7 +2855,8 @@ body.nibify .nib-library-view-host .acc-tile-name {
   content: '';
   position: absolute;
   inset: 45% 0 0;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--nib-shade) 75%, transparent));
+  /* fixed colour: dark in a light room too, under white names */
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.72));
   opacity: 0;
   transition: opacity 200ms;
   pointer-events: none;
@@ -2876,20 +2877,25 @@ body.nibify .nib-library-view-host .acc-tile-name {
     transform 200ms;
   pointer-events: none;
 }
+/* (▶ over the shade, not under it) */
+:root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-play, .acc-tile-play) {
+  z-index: 1;
+}
+/* (--sk-foot: how far a theme's cover ends above its card's foot, on a shelf or a strip of film; --sk-side: what's round it) */
 :root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-name {
-  bottom: 38px;
+  bottom: calc(38px + var(--sk-foot, 0px));
 }
 /* (a tile has no padding and only its name, which may take two lines) */
 :root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile {
   position: relative;
 }
 :root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-tile .acc-tile-name {
-  left: 8px;
-  right: 46px;
-  bottom: 8px;
+  left: calc(8px + var(--sk-side, 0px));
+  right: calc(40px + var(--sk-side, 0px));
+  bottom: calc(8px + var(--sk-foot, 0px));
 }
 :root.nib-names-over body.nibify :is(.acc-page, .nib-library-view-host) .acc-card .acc-sub {
-  bottom: 20px;
+  bottom: calc(20px + var(--sk-foot, 0px));
   -webkit-line-clamp: 1;
   line-clamp: 1;
 }
