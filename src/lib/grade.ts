@@ -42,8 +42,8 @@ export function toned(data: Uint8ClampedArray, scheme: 'dark' | 'light'): Uint8C
 }
 
 /** (packed as a picture away from the main thread, which `toDataURL` would hold meanwhile) */
-export async function packed(canvas: HTMLCanvasElement, quality = 0.88): Promise<string | null> {
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', quality));
+export async function packed(canvas: HTMLCanvasElement | OffscreenCanvas, quality = 0.88): Promise<string | null> {
+  const blob = 'toBlob' in canvas ? await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/webp', quality)) : await canvas.convertToBlob({ type: 'image/webp', quality });
   if (!blob) return null;
   return new Promise<string | null>((done) => {
     const file = new FileReader();
@@ -53,14 +53,18 @@ export async function packed(canvas: HTMLCanvasElement, quality = 0.88): Promise
   });
 }
 
-/** A loaded cover, blurred and toned for both rooms. Null where it can't be made. */
-export async function graded(img: CanvasImageSource, how: Blur): Promise<Both | null> {
+/** a square to draw on, whichever thread this is */
+// (kept off the graphics card: read back from there, the window stands still until the card gets to it)
+function square(size: number): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null {
+  const canvas = typeof document === 'undefined' ? new OffscreenCanvas(size, size) : Object.assign(document.createElement('canvas'), { width: size, height: size });
+  return canvas.getContext('2d', { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+}
+
+/** A loaded cover, blurred and toned for both rooms, on this very thread (lib/gradeAside.ts asks another). Null where it can't be made. */
+export async function gradedHere(img: CanvasImageSource, how: Blur): Promise<Both | null> {
   try {
     const { size, blur, colour } = HOW[how];
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
-    // (kept off the graphics card: read back from there, the window stands still until the card gets to it)
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const ctx = square(size);
     if (!ctx) return null;
     ctx.imageSmoothingQuality = 'high';
     ctx.filter = `blur(${blur}px) saturate(${colour})`;
@@ -69,22 +73,18 @@ export async function graded(img: CanvasImageSource, how: Blur): Promise<Both | 
     ctx.drawImage(img, -over, -over, size + 2 * over, size + 2 * over);
     const px = ctx.getImageData(0, 0, size, size).data;
     // (what text may lie on: read off a small copy)
-    const small = document.createElement('canvas');
-    small.width = small.height = 48;
-    const sctx = small.getContext('2d', { willReadFrequently: true });
+    const sctx = square(48);
     if (!sctx) return null;
     sctx.imageSmoothingQuality = 'high';
-    sctx.drawImage(canvas, 0, 0, 48, 48);
+    sctx.drawImage(ctx.canvas, 0, 0, 48, 48);
     const few = sctx.getImageData(0, 0, 48, 48).data;
     const one = async (scheme: 'dark' | 'light'): Promise<Graded | null> => {
-      const to = document.createElement('canvas');
-      to.width = to.height = size;
-      const tctx = to.getContext('2d', { willReadFrequently: true });
+      const tctx = square(size);
       if (!tctx) return null;
       const data = tctx.createImageData(size, size);
       data.data.set(toned(px, scheme));
       tctx.putImageData(data, 0, 0);
-      const picture = await packed(to);
+      const picture = await packed(tctx.canvas);
       return picture ? { picture, shows: extremes(toned(few, scheme)) } : null;
     };
     const [dark, light] = await Promise.all([one('dark'), one('light')]);

@@ -6,7 +6,8 @@
 // The same read also gives the cover blurred, as a picture (`blur`, a data: URL): the room's background, behind
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
-import { graded, type Blur, type Graded } from './grade';
+import type { Blur, Graded } from './grade';
+import { graded } from './gradeAside';
 import { extremes, softened, toneFromPixels, type CoverTone } from './ground';
 import { biggerCover, coverHttps, midCover, pictureOf } from './imageUrl';
 import { paletteFromPixels, type Palette } from './palette';

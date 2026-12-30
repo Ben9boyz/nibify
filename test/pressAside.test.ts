@@ -39,8 +39,8 @@ describe('a pressing drawn aside', () => {
     const [w] = made;
     expect(made).toHaveLength(1);
     const [first, second] = w!.asked;
-    w!.onmessage!({ data: { id: second!.id, drawn: 'B' } });
-    w!.onmessage!({ data: { id: first!.id, drawn: 'A' } });
+    w!.onmessage!({ data: { id: second!.id, done: 'B' } });
+    w!.onmessage!({ data: { id: first!.id, done: 'A' } });
     expect(await a).toBe('A');
     expect(await b).toBe('B');
   });

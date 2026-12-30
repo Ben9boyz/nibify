@@ -21,6 +21,6 @@ at.onmessage = async ({ data: { id, press, colours, seed, size } }) => {
     if (press === 'splatter') splash(g, size, colours, seed);
     return g.canvas.convertToBlob(packed);
   })().catch(() => null);
-  if (blob) at.postMessage({ id, drawn: blob }, []);
-  else at.postMessage({ id, drawn: pixels }, [pixels.buffer]);
+  if (blob) at.postMessage({ id, done: blob }, []);
+  else at.postMessage({ id, done: pixels }, [pixels.buffer]);
 };
