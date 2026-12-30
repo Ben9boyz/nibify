@@ -550,7 +550,7 @@ function notePaint(): void {
 function fadeFrom(): void {
   const root = document.documentElement;
   if (document.hidden) return;
-  const host = document.querySelector('#nibify-full:not(.nib-leaving) > .full') ?? document.querySelector('.Root__top-container');
+  const host = document.querySelector('#nibify-full:not(.nib-leaving, .nib-closing) > .full') ?? document.querySelector('.Root__top-container');
   const painted = paintNow ?? getComputedStyle(root).getPropertyValue('--nib-paint').trim();
   if (!host || !painted) return;
   const others = [...host.querySelectorAll<HTMLElement>(':scope > .nib-room-was')];

@@ -34,18 +34,30 @@ function move(el: HTMLElement, into: Element): void {
 /** one that Spotify's own React put in the page itself, and takes out from where it put it */
 const isReacts = (el: Element) => Object.keys(el).some((k) => k.startsWith('__react'));
 
-/** Turns it on, and has `host` in it. What it returns turns it off again, and is done once it is. `lost`: you turned it off
- *  yourself; `there`: it's on. */
-export function startWhole(host: HTMLElement, { lost, there }: { lost: () => void; there: () => void }): () => Promise<void> {
+/** Turns it on, and has `host` in it. What it returns turns it off again, and is done once Spotify's view of it is gone too
+ *  (null: there's no button for it). `lost`: you turned it off yourself; `there`: it's on; `not`: it didn't come. */
+export function startWhole(host: HTMLElement, { lost, there, not }: { lost: () => void; there: () => void; not: () => void }): (() => Promise<void>) | null {
   const button = document.querySelector<HTMLButtonElement>(BUTTON);
   if (!document.fullscreenElement && (!button || button.disabled)) {
     last = 'Spotify’s button for it isn’t there';
-    return async () => {};
+    return null;
   }
   const began = performance.now();
   let filled = true;
   let pressed = false;
   let gaveUp = false;
+  let ended = false;
+  let theirs: Element | null = null;
+  /** the view Spotify gave it lies over the window for a moment yet, once it isn't the whole screen any more */
+  const lingers = (): boolean => {
+    if (!theirs?.isConnected || theirs.contains(document.querySelector('.Root__main-view'))) return false;
+    const r = theirs.getBoundingClientRect();
+    return r.width >= innerWidth * 0.8 && r.height >= innerHeight * 0.8;
+  };
+  const gone = async (): Promise<void> => {
+    for (let i = 0; i < 16 && lingers(); i++) await new Promise((r) => setTimeout(r, 50));
+    if (lingers()) last += ', its view still up';
+  };
   let left = false;
   let over: MutationObserver | undefined;
   const moved = new Set<HTMLElement>([host]);
@@ -54,7 +66,7 @@ export function startWhole(host: HTMLElement, { lost, there }: { lost: () => voi
     if (on || !pressed || !came()) return;
     on = true;
     clearTimeout(late);
-    const whole = document.fullscreenElement;
+    const whole = (theirs = document.fullscreenElement);
     last = `on after ${Math.round(performance.now() - began)} ms, ${whole ? `given to ${nameOf(whole)}` : 'the window itself'}`;
     if (left) return;
     // (Esc is nibify's first, as in the window: it closes what's open over the turntable. Held down, it leaves the whole screen)
@@ -63,7 +75,7 @@ export function startWhole(host: HTMLElement, { lost, there }: { lost: () => voi
       move(host, whole);
       over = new MutationObserver((all) => {
         // (Spotify drew its view anew, and it went with that)
-        if (!host.isConnected && !left) (document.fullscreenElement ?? document.body).append(host);
+        if (!host.isConnected && host.id) (document.fullscreenElement ?? document.body).append(host);
         for (const { target, addedNodes } of all)
           for (const el of target === document.body ? addedNodes : [])
             if (!left && el instanceof HTMLElement && el !== host && el.parentElement === document.body && !isReacts(el) && !/^(SCRIPT|STYLE|LINK)$/.test(el.tagName)) {
@@ -80,12 +92,15 @@ export function startWhole(host: HTMLElement, { lost, there }: { lost: () => voi
     // (the one before it, still being left)
     if (!pressed) return;
     if (!on) return settle();
-    if (came() || left) return;
+    if (came()) return;
+    // (over the window at once, before that is drawn)
+    if (left) return void (host.id && move(host, document.body));
     last += ', left by you';
     done();
     lost();
   };
   const done = () => {
+    ended = true;
     on = false;
     clearTimeout(late);
     document.removeEventListener('fullscreenchange', changed);
@@ -102,6 +117,7 @@ export function startWhole(host: HTMLElement, { lost, there }: { lost: () => voi
     last = 'pressed, and it didn’t come';
     gaveUp = true;
     done();
+    not();
   }, COMES_MS);
   const press = () => {
     if (gaveUp || left) return;
@@ -114,6 +130,7 @@ export function startWhole(host: HTMLElement, { lost, there }: { lost: () => voi
   if (ending) void ending.then(press);
   else press();
   const leave = async (): Promise<void> => {
+    if (ended) return gone();
     if (!pressed) return done();
     // (closed again before it had come: off as soon as it has)
     for (const end = began + COMES_MS; !on && !gaveUp && performance.now() < end; ) {
@@ -131,6 +148,7 @@ export function startWhole(host: HTMLElement, { lost, there }: { lost: () => voi
     for (let i = 0; i < 20 && came(); i++) await new Promise((r) => setTimeout(r, 50));
     last += came() ? ', NOT off again' : ', off again';
     done();
+    await gone();
   };
   return () => {
     if (left) return Promise.resolve();

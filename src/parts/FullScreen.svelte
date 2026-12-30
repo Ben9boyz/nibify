@@ -439,7 +439,7 @@
   };
   const onKey = (e: KeyboardEvent) => {
     // (closed, and sinking away: the keys are Spotify's again)
-    if (x?.closest('.nib-leaving')) return;
+    if (x?.closest('.nib-leaving, .nib-closing')) return;
     // (Spotify's view is up, and has its own keys; Esc is out of a whole screen or a menu of its first)
     if (aside && (e.key !== 'Escape' || (document.fullscreenElement && !wholeOn()) || document.querySelector('[data-tippy-root], #context-menu'))) return;
     wake();
@@ -742,6 +742,22 @@
     from {
       opacity: 0;
     }
+  }
+  /* (moved into Spotify's whole screen and out of it: it doesn't rise again for that) */
+  :global(.nib-risen) > .full {
+    animation: none;
+  }
+  /* (as that comes and goes: over any view of Spotify's in the window) */
+  :global(.nib-cover) > .full {
+    z-index: 2147483647;
+  }
+  /* closing from there: the room's bare colour, until your page is back behind it */
+  :global(.nib-closing) > .full {
+    pointer-events: none;
+  }
+  :global(.nib-closing) > .full > .stage {
+    opacity: 0;
+    transition: opacity 0.2s ease;
   }
   /* closing: the room sinks back into Spotify, the record drifting down (the words only fade: text doesn't fly) a little ahead of it */
   :global(.nib-leaving) > .full {

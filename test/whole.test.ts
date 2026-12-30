@@ -38,7 +38,7 @@ afterEach(async () => {
 
 it('opens in Spotify’s whole screen, with what comes over it, and leaves that as it closes', async () => {
   openFullScreen();
-  expect(pressed).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(pressed).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(ours()!.parentElement).toBe(theirs()));
   expect(wholeOn()).toBe(true);
   // (the browser lets nothing outside it be pressed)
@@ -52,6 +52,19 @@ it('opens in Spotify’s whole screen, with what comes over it, and leaves that 
   expect(document.querySelector('.nib-say')!.parentElement).toBe(document.body);
   expect(document.querySelector('.nib-asleep')).toBeNull();
   expect(screenReport()).toMatch(/^on after \d+ ms, given to div.*off again$/);
+});
+
+it('Spotify’s big view, left behind by its whole screen, is put away before the turntable uncovers the window', async () => {
+  openFullScreen();
+  await waitFor(() => expect(wholeOn()).toBe(true));
+  theirs().getBoundingClientRect = () => ({ width: innerWidth, height: innerHeight }) as DOMRect;
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  await waitFor(() => expect(given).toBeNull());
+  await new Promise((r) => setTimeout(r, 150));
+  expect(ours()!.parentElement).toBe(document.body);
+  expect(ours()!.className).toMatch(/nib-closing.*nib-cover|nib-cover.*nib-closing/);
+  theirs().getBoundingClientRect = () => ({ width: 0, height: 0 }) as DOMRect;
+  await waitFor(() => expect(ours()).toBeNull());
 });
 
 it('left by you in Spotify: the turntable goes with it', async () => {
