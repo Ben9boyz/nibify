@@ -2298,7 +2298,7 @@ body.nibify.nib-modified [data-testid='lyrics-npv-section'] {
   height: auto !important;
   max-height: none !important;
 }
-body.nibify.nib-modified [data-testid='lyrics-npv-section'] > :not(.main-nowPlayingView-sectionHeader, .nib-np-head, .nib-np-words-host) {
+body.nibify.nib-modified :where(.Root__right-sidebar) [data-testid='lyrics-npv-section'] > :not(.main-nowPlayingView-sectionHeader, .nib-np-head, .nib-np-words-host) {
   display: none !important;
 }
 body.nibify.nib-modified .nib-np-words-host {
@@ -3476,7 +3476,7 @@ body.nibify.nib-bar :is(.Root__now-playing-bar, footer[data-testid='now-playing-
 
 /* an artist's discography comes up softly, whichever way it was opened (not in the still copy of the 2D view) */
 @media (prefers-reduced-motion: no-preference) {
-  body.nibify .main-view-container.main-view-container :is(.acc-disco-head, .acc-disco-head ~ *) {
+  body.nibify .main-view-container.main-view-container :where(.acc-page) > :is(.acc-disco-head, .acc-disco-head ~ *) {
     animation: nib-disco-in 320ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   /* (and the 2D view as you go back to it, still there behind) */

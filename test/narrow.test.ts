@@ -23,7 +23,9 @@ describe("where the room's colours are said on Spotify's pages", () => {
     const ours = sheet(OURS);
     stop = startNarrow();
     vi.advanceTimersByTime(3000);
-    expect(said(ours)).toContain('body.nibify .page :where(.page, .encore-base-set, .loud, .room, .encore-bright-accent-set, [data-nib-own], :is(');
+    // (each place a selector of its own, and what's right inside one a last one for them all)
+    for (const at of ['.page', '.encore-base-set', '.loud', '.room', '.encore-bright-accent-set', '[data-nib-own]']) expect(said(ours)).toContain(`body.nibify .page :where(${at}):not(:where(`);
+    expect(said(ours)).toContain('body.nibify .page :where(:is(');
     expect(said(ours)).toContain('> *):not(:where(');
     expect(said(ours)).not.toContain('.plain');
     expect(narrowReport()).toBe('4 places, 3 strong');

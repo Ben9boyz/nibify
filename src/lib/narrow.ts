@@ -126,8 +126,14 @@ export function startNarrow(): () => void {
     // (a coloured set: left out by some of the rules, not by others)
     const sets = [...ours.values()].flatMap((was) => was.match(/\.encore-[\w-]+-set(?![\w-])/g) ?? []);
     const own = `[${OWN}]`;
-    const where = `:where(${[...fewer([...found.at, ...sets, own]), `:is(${[...fewer(found.strong), own].join(', ')}) > *`].join(', ')})`;
-    for (const [rule, was] of ours) rule.selectorText = cut(was, /,/).map((part) => part.replace(WIDE, (_, before: string) => `${before}${where}`)).join(', ');
+    // (each place its own selector: the browser files it by its class, and doesn't try it on the thousands of other parts of
+    // a page. What lies right inside one is one selector for them all: each is tried on every part whatever it says.)
+    const places = [...fewer([...found.at, ...sets, own]).map((at) => `:where(${at})`), `:where(:is(${[...fewer(found.strong), own].join(', ')}) > *)`];
+    const said = (part: string): string[] => {
+      const before = WIDE.exec(part)?.[1];
+      return before === undefined ? [part] : places.map((at) => part.replace(WIDE, () => before + at));
+    };
+    for (const [rule, was] of ours) rule.selectorText = cut(was, /,/).flatMap(said).join(', ');
     const [first] = ours.keys();
     if (first && !first.selectorText.includes(OWN)) return widen('not taken');
     state = `${found.at.size} places, ${found.strong.size} strong`;

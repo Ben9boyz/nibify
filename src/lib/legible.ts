@@ -63,52 +63,91 @@ const note = (el: Element, light: boolean) => void seen.set(el, { light, cls: el
 const pictured = new WeakMap<Element, Set<Element>>();
 const OURS = 'dialog, [role="dialog"], [aria-modal="true"]';
 
+/** the songs, their buttons and links: none of them is the page's own ground */
+const NO_WASH = '[role="grid"], [role="row"], button, a';
+const washed = (el: Element, pseudo?: string) => {
+  const s = getComputedStyle(el, pseudo);
+  return isWash(s.backgroundColor ?? '', s.backgroundImage ?? '');
+};
+const saysText = (el: Element): boolean => {
+  for (let n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === Node.TEXT_NODE && n.nodeValue!.trim()) return true;
+  return false;
+};
+const hasWash = (el: Element) => washed(el) || washed(el, '::before') || washed(el, '::after');
+const changed = (el: Element, light: boolean) => {
+  const was = seen.get(el);
+  return !was || was.light !== light || was.cls !== el.getAttribute('class') || was.style !== el.getAttribute('style');
+};
+
+/** A dark page: Spotify's text reads on it as it is, so only its washes are looked for, from the page inwards, and not
+ *  inside what's too narrow or too far down to be one: some sixty parts of its Home, not all three thousand. */
+function clearWashes(page: HTMLElement): void {
+  for (const el of page.querySelectorAll('.nib-ink, .nib-muted, .nib-chip')) el.classList.remove('nib-ink', 'nib-muted', 'nib-chip');
+  const box = page.getBoundingClientRect();
+  const scroller = page.querySelector('.main-view-container__scroll-node') ?? [...page.querySelectorAll('*')].find((el) => el.scrollTop > 0) ?? null;
+  const contentTop = box.top - (scroller?.scrollTop ?? 0);
+  const look: Element[] = [];
+  const inside = (of: Element) => {
+    for (const el of of.children) {
+      if (el.matches(`${NO_WASH}, ${OURS}`)) continue;
+      const r = el.getBoundingClientRect();
+      // (one with no width may only hold others, as `display: contents` does; in a drop-down not laid out yet, all are looked at)
+      if (r.width > 0 || !box.width) {
+        if (r.width < box.width * WIDE || r.top - contentTop >= HEADER_DEPTH) continue;
+        // (over the box, not beside it: a drop-down's sub-menu opens to its side, and keeps its own background)
+        if (r.left + r.width / 2 < box.left || r.left + r.width / 2 > box.right) continue;
+        if (changed(el, false)) look.push(el);
+      }
+      inside(el);
+    }
+  };
+  inside(page);
+  // (as Spotify has it, without the mark; read everything, then mark)
+  for (const el of look) if (el.classList.contains('nib-wash')) el.classList.remove('nib-wash');
+  const washes = look.filter(hasWash);
+  for (const el of washes) el.classList.add('nib-wash');
+  for (const el of look) note(el, false);
+}
+
 /**
  * One pass over Spotify's page (the `.main-view-container` in the sleeve): marks what it finds (see above), and takes
  * the marks off again where the page has changed (a row reused for another song, the page turned dark). Cheap when
  * nothing has changed: each part is looked at once.
  */
 export function makeLegible(page: HTMLElement, { light }: { light: boolean }): void {
+  if (!light) return clearWashes(page);
   // (asked of every part of the page each time, so only what's cheap to ask: its class and style as they were left)
-  const changed = (el: Element) => {
-    const was = seen.get(el);
-    return !was || was.light !== light || was.cls !== el.getAttribute('class') || was.style !== el.getAttribute('style');
-  };
   // (a pop-up Spotify opens over the page, an artist's About, has a background of its own: frosted in nibify.css)
-  const every = [...page.querySelectorAll<HTMLElement>('*')];
-  const fresh = every.filter((el) => changed(el) && !el.closest(OURS));
+  // (nor the lines an icon is drawn of: it's asked as a whole)
+  const popUp = !!page.querySelector(OURS);
+  const fresh: Element[] = [];
+  for (const el of page.getElementsByTagName('*')) if (!(el instanceof SVGElement && el.tagName !== 'svg') && changed(el, true) && !(popUp && el.closest(OURS))) fresh.push(el);
   if (!fresh.length) return;
   const box = page.getBoundingClientRect();
-  const scroller = page.querySelector('.main-view-container__scroll-node') ?? every.find((el) => el.scrollTop > 0) ?? null;
+  const scroller = page.querySelector('.main-view-container__scroll-node') ?? [...page.querySelectorAll('*')].find((el) => el.scrollTop > 0) ?? null;
   const contentTop = box.top - (scroller?.scrollTop ?? 0);
   // pictures on the page (an artist's photo, a cover): text over them keeps Spotify's colours
   const pictures: DOMRect[] = [];
-  if (light) {
-    // (which parts are pictures is asked once of each, their place each time: with every new song the whole page, its
-    // thousands of parts, was measured to find them again)
-    let known = pictured.get(page);
-    if (!known) pictured.set(page, (known = new Set()));
-    for (const el of fresh) {
-      if (el.tagName === 'IMG' || /url\(/.test(getComputedStyle(el).backgroundImage)) known.add(el);
-      else known.delete(el);
+  // (which parts are pictures is asked once of each, their place each time: with every new song the whole page, its
+  // thousands of parts, was measured to find them again)
+  let known = pictured.get(page);
+  if (!known) pictured.set(page, (known = new Set()));
+  for (const el of fresh) {
+    if (el.tagName === 'IMG' || /url\(/.test(getComputedStyle(el).backgroundImage)) known.add(el);
+    else known.delete(el);
+  }
+  for (const el of known) {
+    if (!page.contains(el)) {
+      known.delete(el);
+      continue;
     }
-    for (const el of known) {
-      if (!page.contains(el)) {
-        known.delete(el);
-        continue;
-      }
-      const r = el.getBoundingClientRect();
-      if (r.width >= 240 && r.height >= 160) pictures.push(r);
-    }
+    const r = el.getBoundingClientRect();
+    if (r.width >= 240 && r.height >= 160) pictures.push(r);
   }
   const overPicture = (r: DOMRect) => {
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     return pictures.some((p) => x >= p.left && x <= p.right && y >= p.top && y <= p.bottom);
-  };
-  const washed = (el: Element, pseudo?: string) => {
-    const s = getComputedStyle(el, pseudo);
-    return isWash(s.backgroundColor ?? '', s.backgroundImage ?? '');
   };
 
   // Spotify's own colours, as they are without the marks, then looked at (the cheap questions first: most parts are
@@ -121,18 +160,17 @@ export function makeLegible(page: HTMLElement, { light }: { light: boolean }): v
   const marks: [Element, string][] = [];
   for (const el of fresh) {
     const r = el.getBoundingClientRect();
-    // (over the box, not beside it: a drop-down's sub-menu opens to its side, and keeps its own background)
     const over = r.left + r.width / 2 >= box.left && r.left + r.width / 2 <= box.right;
-    const wide = over && r.width >= box.width * WIDE && r.top - contentTop < HEADER_DEPTH && !el.closest('[role="grid"], [role="row"], button, a');
-    const text = light && (el.tagName === 'svg' || [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()));
-    const chip = light && r.width > 0 && r.width < box.width * WIDE && r.height < 80 && !el.closest('[role="row"]');
+    const wide = over && r.width >= box.width * WIDE && r.top - contentTop < HEADER_DEPTH && !el.closest(NO_WASH);
+    const text = el.tagName === 'svg' || saysText(el);
+    const chip = r.width > 0 && r.width < box.width * WIDE && r.height < 80;
     if (!wide && !text && !chip) continue;
     const style = getComputedStyle(el);
 
     // the wash: wide, near the top of the page, not one of the songs (their rows and the column names keep theirs)
-    if (wide && (isWash(style.backgroundColor, style.backgroundImage) || washed(el, '::before') || washed(el, '::after'))) marks.push([el, 'nib-wash']);
+    if (wide && hasWash(el)) marks.push([el, 'nib-wash']);
     // Spotify's small dark grey surfaces (its pills, chips and tags), made for its black ground: glass on a light one
-    if (chip && isDarkGrey(style.backgroundColor)) marks.push([el, 'nib-chip']);
+    if (chip && isDarkGrey(style.backgroundColor) && !el.closest('[role="row"]')) marks.push([el, 'nib-chip']);
     // the text: only what holds text or an icon of its own
     if (!text || overPicture(r)) continue;
     const ink = inkFor(style.color);

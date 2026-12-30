@@ -1,6 +1,6 @@
 // Themes of your own: each ready-made one can be made again from its parts, and parts of several go together.
 import { cleanDesign, cleanOwn, DIAL_NAMES, DIALS, freshDesign, fromCode, madeAs, PAINTED_PARTS, PARTS, thrown, toCode, type From } from '../src/lib/design';
-import { spread, weight } from '../scripts/spreadRule.mjs';
+import { weight } from '../scripts/spreadRule.mjs';
 import { alike, dialNow, filed, offers, partOf, rulesOf, saysOf, skinOf, split } from '../src/lib/skin';
 import { contrast } from '../src/lib/ground';
 import skins from '../src/theme/skins.css?raw';
@@ -156,7 +156,7 @@ it("the window's sheet of an own theme is the same rules, spread so the browser 
       const [a, b] = [r, was[i]!].map(({ selector }) => split(selector, ',').map((s) => weight(s).join()));
       expect(new Set(a)).toEqual(new Set(b));
     }
-    expect(split(now.map((r) => r.selector).join(','), ',').filter((s) => spread(s).length > 1)).toEqual([]);
+    expect(split(now.map((r) => r.selector).join(','), ',').filter((s) => /[\s>+~]:(is|where)\([^()]*,[^()]*\)$/.test(s))).toEqual([]);
   }
   expect(filed(skinOf(madeAs('noir').design))).toContain(':is(.acc-tile)::after');
 });

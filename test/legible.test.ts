@@ -39,6 +39,7 @@ const PAGE = `<div class="main-view-container">
 </div>`;
 
 describe('making a page legible', () => {
+  afterEach(() => void vi.restoreAllMocks());
   beforeEach(() => {
     document.body.innerHTML = `<div class="Root__main-view">${PAGE}</div>`;
     delete document.documentElement.dataset.ground;
@@ -60,16 +61,31 @@ describe('making a page legible', () => {
   });
 
   it("clears Spotify's header wash, but not the songs' rows", () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 40));
     makeLegible(page(), { light: false });
     expect(has('.hX1', 'nib-wash')).toBe(true);
     expect(document.querySelector('[role="row"]')!.classList.contains('nib-wash')).toBe(false);
   });
 
   it("leaves a pop-up's own background (an artist's About), and everything in it, as Spotify's", () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 40));
     page().insertAdjacentHTML('beforeend', '<dialog open class="ab1" style="background-color: rgb(18, 18, 18)"><ul class="ab2" style="background-color: rgb(40, 40, 40)"></ul></dialog><div role="dialog" class="ab3" style="background-color: rgb(18, 18, 18)"></div>');
     makeLegible(page(), { light: false });
     expect(has('.hX1', 'nib-wash')).toBe(true);
     expect(document.querySelector('.ab1.nib-wash, .ab2.nib-wash, .ab3.nib-wash')).toBeNull();
+  });
+
+  it('on a dark page, looks no further into what is too narrow to be a wash, and again once it is wide', () => {
+    let wide = false;
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return new DOMRect(0, 0, this === page() || wide ? 1000 : 300, 40);
+    });
+    const styled = vi.spyOn(globalThis, 'getComputedStyle');
+    makeLegible(page(), { light: false });
+    expect(styled).not.toHaveBeenCalled();
+    wide = true;
+    makeLegible(page(), { light: false });
+    expect(has('.hX1', 'nib-wash')).toBe(true);
   });
 
   it('looks again when the page turns from light to dark, and when a part changes', () => {
