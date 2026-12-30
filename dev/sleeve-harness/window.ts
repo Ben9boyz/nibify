@@ -7,6 +7,7 @@ import theme from '../../src/theme/nibify.css?inline';
 import skins from '../../src/theme/skins.css?inline';
 import { mount } from 'svelte';
 import { startRoom } from '../../src/lib/room.svelte';
+import { startAhead } from '../../src/lib/ahead';
 import { startDrags } from '../../src/twod/drag';
 import { startDrops } from '../../src/twod/drop';
 import { dressCards } from '../../src/twod/cards';
@@ -121,6 +122,7 @@ if (wide) {
   document.querySelector('.acc-grid')!.outerHTML = `<div class="acc-tiles">${Array.from({ length: 88 }, (_, i) => card(i)).join('')}</div>`;
 }
 startRoom(spotify);
+startAhead(spotify);
 startMarks();
 startMenus();
 startPictures();

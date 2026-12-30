@@ -2,7 +2,7 @@
 // pressing (coverColours.ts, pressing.ts) are there when the song changes, so the room fades at once and the record is
 // itself from its first turn, with nothing left to work out in the moment everything moves. The two next ones: skipping
 // on finds the second there too. Done when the window has nothing else to do, not while it's hidden.
-import { coverNow } from './room.svelte';
+import { coverNow, sceneAhead } from './room.svelte';
 import { coverHttps, midCover } from './imageUrl';
 import { isDrawn, pressingAhead } from './pressing';
 import { settings } from './settings.svelte';
@@ -33,6 +33,7 @@ export function startAhead(spotify: SpotifyAdapter, { read = coverNow, waitMs = 
     const playing = spotify.nowPlaying().track?.coverUrl;
     const next = new Set([...queued.slice(0, SONGS), ...nextFrom.slice(0, SONGS)].slice(0, SONGS).map((e) => e.track.coverUrl));
     const turn = ++turns;
+    let first = true;
     for (const url of [...next].filter((u) => u && u !== playing).slice(0, COVERS) as string[]) {
       // (the song changed meanwhile, or the queue: that one looks again)
       if (turn !== turns) return;
@@ -45,6 +46,9 @@ export function startAhead(spotify: SpotifyAdapter, { read = coverNow, waitMs = 
         if (mid && mid !== https) fetchPicture(mid);
       }
       const look = await read(url).catch(() => null);
+      // (the very next one's alone: each is a large picture)
+      if (first && look?.palette && turn === turns) await sceneAhead(look.palette);
+      first = false;
       const press = settings.press === 'random' ? shuffledPress(url) : settings.press;
       const now = spotify.nowPlaying().track?.coverUrl;
       if (look?.palette && now && isDrawn(press)) await pressingAhead(press, look.palette, url, now);

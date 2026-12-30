@@ -24,7 +24,7 @@ import type { SpotifyAdapter } from '../spotify/adapter';
 import { lightness } from './palette';
 import { glassLooks, layGlass } from './liquid';
 import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
-import { sceneOf } from './scenes';
+import { sceneOf, sceneReady } from './scenes';
 import { textureOf } from './textures';
 import { isPainted, sideOf, themeOf, type Painted, type Side, type Theme } from './themes';
 
@@ -123,11 +123,23 @@ const backdropOf = (look: string, side: Now): string | undefined => {
 const toneOfSide = (t: Now): CoverTone => ({ main: t.ground, accent: t.accent, light: t.scheme === 'light' ? Math.max(lightness(t.ground), LIGHT_COVER) : Math.min(lightness(t.ground), LIGHT_COVER - 0.01) });
 /** the theme's scene in the playing album's light, where the card can (the window's; a record's page has the plain one) */
 let lit = $state.raw<{ of: Version; url: string } | null>(null);
-/** Paints one, as large as the screen. */
-function paintScene(theme: Painted, scheme: 'light' | 'dark', aura: Aura | null = null): Promise<string | null> {
+/** as large as the screen */
+function sceneSize(theme: Painted): [wide: number, high: number] {
   const [w, h] = [screen.width || 1920, screen.height || 1080];
   const wide = Math.min(theme === 'starlight' ? 3840 : 2560, Math.max(1280, Math.round(w * (devicePixelRatio || 1))));
-  return sceneOf(theme, scheme, wide, Math.round(wide * Math.min(0.75, Math.max(0.4, h / w))), aura).then((url) => {
+  return [wide, Math.round(wide * Math.min(0.75, Math.max(0.4, h / w)))];
+}
+/** The theme's scene in the light of the album that plays next, painted while there's time (ahead.ts): as it comes on, its
+ *  scene comes with its colours. Set after them, the whole window was styled twice for every song. */
+export async function sceneAhead(palette: Look['palette']): Promise<void> {
+  const { look, scheme } = roomSettings;
+  const side = sideOf(look, canvasDark ? 'dark' : scheme);
+  const aura = auraOf(palette);
+  if (aura && side && isPainted(look) && scenes[`${look} ${side.scheme}`]) await paintScene(look, side.scheme, aura);
+}
+/** Paints one. */
+function paintScene(theme: Painted, scheme: 'light' | 'dark', aura: Aura | null = null): Promise<string | null> {
+  return sceneOf(theme, scheme, ...sceneSize(theme), aura).then((url) => {
     if (url && !aura && scenes[`${theme} ${scheme}`] !== url) scenes = { ...scenes, [`${theme} ${scheme}`]: url };
     return url;
   });
@@ -548,7 +560,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
           // (another song of the same record: nothing to fade)
           const now = () => (look = l);
           // (nor where the room goes by no album)
-          const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album');
+          const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album' || isPainted(roomSettings.look));
           if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
           else now();
           seen = { cover: true, read: !!l, tone: !!l?.tone, blur: l?.blur ? l.blur.length : null };
@@ -635,6 +647,9 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       const to = aura;
       const [of, how] = [version, theme?.scheme];
       if (!scene || !of || !how || !scenes[of]) return void (lit = null);
+      // (painted ahead: with the colours, in the fade they're in)
+      const there = to && sceneReady(scene, how, ...sceneSize(scene), to);
+      if (there) return void (lit = { of, url: there });
       let gone = false;
       const over = (now: typeof lit) => {
         const was = untrack(() => lit);

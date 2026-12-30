@@ -264,6 +264,11 @@ void main() {
 export const SCENE_T = 20;
 
 const painted = new Map<string, Promise<string | null>>();
+/** the same, the ones that are done */
+const ready = new Map<string, string>();
+const keyOf = (theme: Painted, scheme: 'light' | 'dark', wide: number, high: number, aura: Aura | null) => `${theme} ${scheme} ${wide}x${high}${aura ? ` ${JSON.stringify(aura)}` : ''}`;
+/** One that has been painted already (`sceneOf`), there at once; null when it hasn't. */
+export const sceneReady = (theme: Painted, scheme: 'light' | 'dark', wide: number, high: number, aura: Aura | null): string | null => ready.get(keyOf(theme, scheme, wide, high, aura)) ?? null;
 /** one after the other: each has a card of its own for as long as it's painted */
 let line: Promise<unknown> = Promise.resolve();
 /** how many in an album's light are kept (the last ones) */
@@ -271,15 +276,23 @@ const LIT = 6;
 /** A theme's scene, its light version or its dark, as a picture `wide` wide (a data: URL), in an album's light where one's given; kept. Null where it can't
  *  be painted (in an album's light: nor by the processor, which would have to for each). */
 export function sceneOf(theme: Painted, scheme: 'light' | 'dark', wide: number, high: number, aura: Aura | null = null): Promise<string | null> {
-  const key = `${theme} ${scheme} ${wide}x${high}${aura ? ` ${JSON.stringify(aura)}` : ''}`;
+  const key = keyOf(theme, scheme, wide, high, aura);
   let made = painted.get(key);
   if (!made) {
     made = line.then(() => paint(theme, scheme, wide, high, aura)).catch(() => null);
     line = made;
     painted.set(key, made);
     const lit = [...painted.keys()].filter((k) => k.includes('{'));
-    if (lit.length > LIT) painted.delete(lit[0]!);
-    void made.then((url) => url || painted.delete(key));
+    if (lit.length > LIT) {
+      painted.delete(lit[0]!);
+      ready.delete(lit[0]!);
+    }
+    const mine = made;
+    void made.then((url) => {
+      if (painted.get(key) !== mine) return;
+      if (url) ready.set(key, url);
+      else painted.delete(key);
+    });
   }
   return made;
 }
