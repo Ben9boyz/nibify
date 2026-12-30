@@ -6,7 +6,13 @@ import { asSpotifys, stir } from './film';
 
 const BUTTON = '.Root__now-playing-bar button[data-testid="fullscreen-mode-button"]';
 const OUT = /(exit|leave|close|avslutt|lukk).*(full ?-?screen|fullskjerm)/i;
-const COMES_MS = 2000;
+/** (1.5 s in the owner's Report, Spotify standing still for most of it) */
+const COMES_MS = 6000;
+/** closed before it came, it's waited for so long, and left later if it comes after all */
+const LEFT_MS = 1500;
+/** for the Report: how the last closing went (lib/fullscreen.ts) */
+let closed = '';
+export const wholeClosed = (how: string): void => void (closed = how);
 
 let on = false;
 /** it's being turned off: opened again meanwhile, it's asked for once that's over */
@@ -15,7 +21,8 @@ let ending: Promise<void> | null = null;
 export const wholeOn = (): boolean => on;
 /** for the Report */
 let last = '(not yet)';
-export const screenReport = (): string => last;
+export const closingReport = (): string => closed;
+export const screenReport = (): string => last + closed;
 
 /** is the window as large as the screen: Spotify may ask that of the computer itself, with no part of the page given it */
 const fillsScreen = () => innerWidth >= screen.width && innerHeight >= screen.height;
@@ -47,6 +54,7 @@ export function startWhole(host: HTMLElement, { lost, there, not }: { lost: () =
   let pressed = false;
   let gaveUp = false;
   let ended = false;
+  let tooLate = false;
   let theirs: Element | null = null;
   /** the view Spotify gave it lies over the window for a moment yet, once it isn't the whole screen any more */
   const lingers = (): boolean => {
@@ -68,6 +76,8 @@ export function startWhole(host: HTMLElement, { lost, there, not }: { lost: () =
     clearTimeout(late);
     const whole = (theirs = document.fullscreenElement);
     last = `on after ${Math.round(performance.now() - began)} ms, ${whole ? `given to ${nameOf(whole)}` : 'the window itself'}`;
+    // (it was closed long ago)
+    if (tooLate) return void document.exitFullscreen?.().catch(() => {}).finally(done);
     if (left) return;
     // (Esc is nibify's first, as in the window: it closes what's open over the turntable. Held down, it leaves the whole screen)
     void (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape']).catch(() => {});
@@ -117,7 +127,7 @@ export function startWhole(host: HTMLElement, { lost, there, not }: { lost: () =
     last = 'pressed, and it didn’t come';
     gaveUp = true;
     done();
-    not();
+    if (!left) not();
   }, COMES_MS);
   const press = () => {
     if (gaveUp || left) return;
@@ -133,11 +143,11 @@ export function startWhole(host: HTMLElement, { lost, there, not }: { lost: () =
     if (ended) return gone();
     if (!pressed) return done();
     // (closed again before it had come: off as soon as it has)
-    for (const end = began + COMES_MS; !on && !gaveUp && performance.now() < end; ) {
+    for (const end = performance.now() + LEFT_MS; !on && !gaveUp && performance.now() < end; ) {
       settle();
       if (!on) await new Promise((r) => setTimeout(r, 50));
     }
-    if (!on) return done();
+    if (!on) return void (gaveUp ? done() : (tooLate = true));
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     else {
       stir();

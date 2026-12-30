@@ -50,7 +50,7 @@
   import HeldSleeve from './HeldSleeve.svelte';
   import RecordPicker from './RecordPicker.svelte';
 
-  let { spotify, tickMs = 250, onclose, onaside, onleaving }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void; /** its ✕ is pointed at, or no longer: it may close in a moment; `video`: one was asked for */ onleaving?: (soon: boolean | 'video') => void } = $props();
+  let { spotify, tickMs = 250, onclose, onaside, onleaving, onfilm }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void; /** its ✕ is pointed at, or no longer: it may close in a moment; `video`: one was asked for */ onleaving?: (soon: boolean | 'video') => void; /** the song has a music video, or hasn't */ onfilm?: (has: boolean) => void } = $props();
 
   // svelte-ignore state_referenced_locally (fixed while it's open)
   const player = createPlayer(spotify, tickMs);
@@ -381,9 +381,12 @@
     }
     between = false;
     film = found;
-    // (its buttons are only there while the mouse is on Spotify's whole screen: by what's said of the song, then)
-    hasFilm = !!film || !!filmSwitch() || (wholeOn() && !!track?.videoLink);
+    // (its buttons are only there while the mouse is on Spotify's big view: by what's said of the song, then)
+    hasFilm = !!film || !!filmSwitch() || ((wholeOn() || bigViewUp()) && !!track?.videoLink);
   };
+  // (a video on is in Spotify's hands)
+  const could = $derived(track && !film && (hasFilm || !!track.videoLink) ? track.uri : null);
+  $effect(() => onfilm?.(!!could));
   onDestroy(every(lookFilm, 250));
   onMount(lookFilm);
   const watching = $derived((!!film || between) && !!track && backFrom !== track.uri);

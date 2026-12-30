@@ -96,6 +96,11 @@ export const bigViewUp = (): boolean => {
   const main = document.querySelector('.Root__main-view');
   return !!main && getComputedStyle(main).display === 'none';
 };
+/** … or still on its way out: the page is back, and the view lies over it for a moment yet */
+export const bigViewSeen = (): boolean => {
+  const view = document.querySelector<HTMLElement>(BIG);
+  return bigViewUp() || (!!view && fills(view) && getComputedStyle(view).visibility !== 'hidden' && getComputedStyle(view).opacity !== '0');
+};
 /** Has Spotify show its video in its big view, by the panel's own Expand. False: there's no such button. */
 let expanding = false;
 export const isExpanding = (): boolean => expanding;
@@ -116,7 +121,7 @@ export function asSpotifys(press: () => void): void {
   }
 }
 /** the video has most of the window: in whatever view of Spotify's, it's the big one */
-export const fills = (v: HTMLElement): boolean => {
+export const fills = (v: Element): boolean => {
   const r = v.getBoundingClientRect();
   return r.width >= innerWidth * 0.6 && r.height >= innerHeight * 0.5;
 };
@@ -192,7 +197,7 @@ async function leave(waitMs: number, spotify?: SpotifyAdapter): Promise<boolean>
   return false;
 }
 /** Puts it away once a video that was on is over: turned off, or a song without one after it. Under nibify's full screen it
- *  stays where the song's video can be had again: there and back is Spotify's switch alone then, with no view to open and close
+ *  stays: there and back is Spotify's switch alone then, with no view to open and close
  *  each time (it's put away as full screen closes, lib/fullscreen.ts). */
 export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, restMs = 1200, tries = 2 } = {}): Unsubscribe {
   let seen = 0;
@@ -203,7 +208,7 @@ export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, re
       if (filmOn(track?.isVideo)) return void ((seen = Date.now()), (left = tries));
       // (from one video to the next there's none for a moment)
       if (!seen || going || document.fullscreenElement || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
-      if (bigViewUp() && document.body.classList.contains('nib-full') && filmSwitch()) return;
+      if (bigViewUp() && document.body.classList.contains('nib-full')) return;
       if (!bigViewUp() || --left < 0) return void (seen = 0);
       void leaveBigView(undefined, spotify).then((did) => did && (seen = 0));
     }),

@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-  import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setCanvasLow, setFullWhole, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
+  import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setCanvasLow, setWholeScreen, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
   import Plinth from './Plinth.svelte';
@@ -39,8 +39,8 @@
 
   const WITH_RANDOM = [...PRESSINGS, ['random', 'Shuffle']] as const;
   const FILLS = [
-    ['screen', 'The whole screen'],
     ['window', 'The window'],
+    ['screen', 'The whole screen'],
   ] as const;
   const CONTROLS = [
     ['usual', 'Usual place'],
@@ -135,7 +135,7 @@
 {#snippet theScreen()}
   <section>
     <h4>Full screen</h4>
-    <Chips label="Fills" options={FILLS} value={settings.fullWhole ? 'screen' as const : 'window' as const} onpick={(v) => setFullWhole(v === 'screen')} hint={settings.fullWhole ? 'In Spotify’s own full screen: music videos come and go without a change of view. From the next time you open it.' : 'Inside Spotify’s window. From the next time you open it.'} />
+    <Chips label="Fills" options={FILLS} value={settings.wholeScreen ? 'screen' as const : 'window' as const} onpick={(v) => setWholeScreen(v === 'screen')} hint={settings.wholeScreen ? 'In Spotify’s own full screen, which says “press F11 to exit” as it comes. From the next time you open it.' : 'Inside Spotify’s window.'} />
   </section>
 {/snippet}
 {#snippet theTurntable()}

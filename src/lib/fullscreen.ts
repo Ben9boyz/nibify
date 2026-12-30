@@ -6,10 +6,10 @@
 // after it has begun to sink.
 import { flushSync, mount, unmount } from 'svelte';
 import { danceBack } from './dance';
-import { bigViewUp, filmOn, leaveBigView } from './film';
+import { bigViewSeen, bigViewUp, filmOn, leaveBigView, toBigView } from './film';
 import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
-import { startWhole, wholeOn } from './whole';
+import { startWhole, wholeClosed, wholeOn } from './whole';
 import { settings } from './settings.svelte';
 import FullScreen from '../parts/FullScreen.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -38,8 +38,13 @@ export function clearBehind(): () => void {
 }
 const CLEAR_MS = 200;
 
-/** Spotify's big view is put away behind the closing turntable for so long at most */
-const COVERED_MS = 1500;
+/** Spotify's big view is put away behind the closing turntable for so long at most (it stood still for 0.5 to 0.9 s at a time
+ *  meanwhile, in the owner's Report, and was seen after the 1.5 s this was) */
+const COVERED_MS = 6000;
+/** … and by then its page has to have been there, with nothing of the view, for so long */
+const STILL_MS = 150;
+/** a new song's record has flown in by then */
+const SETTLED_MS = 1500;
 
 const OURS = '.Root__right-sidebar .nib-np-deck';
 
@@ -93,6 +98,8 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     if (!shown) return;
     const { host, app, back } = shown;
     shown = null;
+    clearTimeout(soon);
+    wanted = false;
     const was = behind;
     behind = sleeper();
     slept = false;
@@ -134,20 +141,41 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       void Promise.all(sinking.map((a) => a.finished)).then(gone, gone);
     };
     // (a video's on in Spotify: there's nothing of this to be seen)
-    if (!whole || host.classList.contains('nib-aside')) {
+    if (host.classList.contains('nib-aside')) {
       if (whole) void whole().then(putAway);
       else void putAway();
       return sink();
     }
+    const view = coming;
+    if (!whole && !view && (!bigViewSeen() || filmOn(spotify.nowPlaying().track?.isVideo))) return sink();
     // Out of Spotify's whole screen first, and of whatever view it leaves you in, all behind the room's bare colour: your page
     // is the first thing seen again (the owner saw Spotify's big view before it)
     host.classList.add('nib-closing', 'nib-cover');
     void (async () => {
-      await whole();
+      const began = performance.now();
+      const since = () => Math.round(performance.now() - began);
+      const step = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      // (just asked for: not to come up after this has gone)
+      await view;
+      await whole?.();
+      const off = since();
+      // (your page sleeps on until Spotify shows it: it's laid out once then, and not for a view that is going)
+      was.wake(HIDDEN);
+      let up = 0;
+      const theirs = () => bigViewSeen() && !filmOn(spotify.nowPlaying().track?.isVideo);
+      for (let still = 0; still < STILL_MS && since() < off + COVERED_MS && leaving === gone; still += 50) {
+        if (theirs()) {
+          up++;
+          still = -50;
+          // (not waited for past the most: it goes on by itself)
+          await Promise.race([putAway(), step(off + COVERED_MS - since())]);
+        }
+        await step(50);
+      }
+      wholeClosed(`; closing: left after ${off} ms, ${up ? 'the big view was up, ' : ''}clear after ${since()} ms${theirs() ? ', the big view STILL up' : ''}`);
       if (leaving !== gone) return;
       bringBack();
-      await Promise.race([putAway(), new Promise((r) => setTimeout(r, COVERED_MS))]);
-      if (leaving === gone) later = onceDrawn(sink);
+      later = onceDrawn(sink);
     })();
   };
   /** A music video is on, in Spotify's own big view: out of its way, Spotify awake again; and back once it's over. */
@@ -181,6 +209,33 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       behind.sleep();
     }
   };
+  // Spotify's big view, ready behind the turntable where the song has a music video (the owner's ask): the video is then shown
+  // and left in it, with nothing opened or closed at the press. Without its whole screen, which says "press F11 to exit"
+  let wanted = false;
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  let coming: Promise<unknown> | null = null;
+  const ready = () => {
+    clearTimeout(soon);
+    const mine = shown;
+    // (a Canvas shown in here is Spotify's panel's own, and stays there)
+    if (!mine || !slept || !wanted || coming || settings.wholeScreen || settings.fullCanvas !== 'off' || bigViewUp()) return;
+    mine.host.classList.add('nib-cover');
+    if (!toBigView()) return mine.host.classList.remove('nib-cover');
+    coming = (async () => {
+      for (let i = 0; i < 40 && !bigViewUp(); i++) await new Promise((r) => setTimeout(r, 50));
+      coming = null;
+      if (shown !== mine) return;
+      if (slept) behind.sleep();
+      onceDrawn(() => shown === mine && mine.host.classList.remove('nib-cover'));
+      if (!mine.host.classList.contains('nib-aside') && !mine.host.contains(document.activeElement)) mine.host.querySelector<HTMLElement>('.full')?.focus({ preventScroll: true });
+    })();
+  };
+  const onfilm = (has: boolean) => {
+    wanted = has;
+    clearTimeout(soon);
+    // (once the new record lies on the deck: Spotify stands still for it)
+    if (has && slept) soon = setTimeout(ready, SETTLED_MS);
+  };
   const open = () => {
     early = false;
     leaving?.();
@@ -189,7 +244,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     host.id = 'nibify-full';
     document.body.appendChild(host);
     document.body.classList.add('nib-full');
-    shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close, onaside: aside, onleaving: leavingSoon } }) };
+    shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close, onaside: aside, onleaving: leavingSoon, onfilm } }) };
     // (now, so the focus is on its ✕ and Esc is caught before anything else can act on it)
     flushSync();
     // (once it has risen: until then they show through it)
@@ -202,7 +257,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       if (host.classList.contains('nib-aside')) return;
       behind.sleep();
       slept = true;
-      if (!settings.fullWhole) return;
+      if (!settings.wholeScreen) return ready();
       const uncover = () => void (shown === mine && host.classList.remove('nib-cover'));
       host.classList.add('nib-cover');
       leaveWhole = startWhole(host, {

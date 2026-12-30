@@ -139,8 +139,9 @@ export interface Settings {
   fullCanvasAsked: true;
   /** the buttons over a Canvas in the middle come up at the foot of the video, not where they are without one */
   canvasLow: boolean;
-  /** the full-screen turntable in Spotify's own whole screen (lib/whole.ts) */
-  fullWhole: boolean;
+  /** the full-screen turntable in Spotify's own whole screen (lib/whole.ts): off, as that says "press F11 to exit" over it. (It
+   *  was on for a day as `fullWhole`, so that isn't read any more) */
+  wholeScreen: boolean;
   /** the line round an album's or playlist's cover, for how far you are (twod/cards). Off, it's still remembered (Continue) */
   coverLine: boolean;
   /** (it was on by itself at first: only one switched on since then counts) */
@@ -282,7 +283,7 @@ export function loadSettings(): Settings {
     fullCanvas: saved.fullCanvasAsked === true && (saved.fullCanvas === 'room' || saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover') ? saved.fullCanvas : 'off',
     fullCanvasAsked: true,
     canvasLow: saved.canvasLow === true,
-    fullWhole: saved.fullWhole !== false,
+    wholeScreen: saved.wholeScreen === true,
     coverLine: saved.coverLine === true && saved.coverLineAsked === true,
     coverLineAsked: true,
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
@@ -482,8 +483,8 @@ export function setCanvasLow(canvasLow: boolean): void {
   settings.canvasLow = canvasLow;
   save();
 }
-export function setFullWhole(fullWhole: boolean): void {
-  settings.fullWhole = fullWhole;
+export function setWholeScreen(wholeScreen: boolean): void {
+  settings.wholeScreen = wholeScreen;
   save();
 }
 export function setFullCanvas(fullCanvas: FullCanvas): void {
