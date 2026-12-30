@@ -77,6 +77,24 @@ export const bigViewUp = (): boolean => {
   const main = document.querySelector('.Root__main-view');
   return !!main && getComputedStyle(main).display === 'none';
 };
+/** Has Spotify show its video in its big view, by the panel's own Expand. False: there's no such button. */
+let expanding = false;
+export const isExpanding = (): boolean => expanding;
+export function toBigView(): boolean {
+  const all = [...document.querySelectorAll<HTMLElement>(`${PANEL} button, .main-nowPlayingView-headerButtonWrapper > button`)];
+  const b = all.find((b) => /expand|utvid/i.test(b.getAttribute('aria-label') ?? '')) ?? all.filter((b) => b.matches('.main-nowPlayingView-headerButtonWrapper > button')).at(-1);
+  if (!b) return false;
+  // (nibify's own full screen has that button else: spicetify.ts onFullScreenButton)
+  expanding = true;
+  try {
+    b.click();
+  } finally {
+    expanding = false;
+  }
+  return true;
+}
+/** for the Report: where the last video was shown */
+export const filmShown = (where: string): void => void (last = where);
 const SMALLER = /minimi[sz]e|collapse|exit|shrink|minimer|forminsk|avslutt/i;
 /** what may put it away, the likeliest first: the button that says so, else the last of the row the video's switch is in */
 function waysOut(): HTMLElement[] {

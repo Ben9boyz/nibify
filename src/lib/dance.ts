@@ -92,7 +92,8 @@ function keepUp(gap: number, paint: Painter): void {
 }
 const step = timed('live background', (now: number): boolean => {
   const top = floors.at(-1)?.paint;
-  const to = scene && top && music && !still() ? 1 : 0;
+  // (nor behind a music video)
+  const to = scene && top && music && !still() && !document.body.classList.contains('nib-watch') ? 1 : 0;
   if (top && way > 0.9 && !document.hidden) keepUp(now - then, top);
   const gap = Math.min(0.1, (now - then) / 1000);
   then = now;

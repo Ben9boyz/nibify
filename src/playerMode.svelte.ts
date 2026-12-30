@@ -27,6 +27,7 @@ import type { SpotifyAdapter, Unsubscribe } from './spotify/adapter';
 import { keepBeforeOrFirst, keepInside } from './spotify/keep';
 import { keepInRightPanel } from './spotify/panel';
 import { timed } from './lib/lag';
+import { filmOn } from './lib/film';
 import { startRestVideo } from './lib/restVideo';
 
 const BAR = '.Root__now-playing-bar, footer[data-testid="now-playing-bar"]';
@@ -221,7 +222,9 @@ function startModified(spotify: SpotifyAdapter, everyMs: number): Unsubscribe {
     untrack(() => {
       const widget = markNowPlaying();
       watch(widget);
-      const el = settings.canvasVideo && canvasPlaying() ? widget!.querySelector('video')! : null;
+      // (a music video always shows, whatever is set for Canvases: it's what's playing)
+      const film = filmOn(spotify.nowPlaying().track?.isVideo);
+      const el = film && widget?.contains(film) ? film : settings.canvasVideo && canvasPlaying() ? widget!.querySelector('video')! : null;
       const src = el ? el.currentSrc || el.src : '';
       const had = !!shown;
       cards.watch(column());

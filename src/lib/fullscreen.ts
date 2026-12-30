@@ -55,7 +55,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     leaving = gone;
     wake?.();
     wake = null;
-    document.body.classList.remove('nib-full');
+    document.body.classList.remove('nib-full', 'nib-watch');
     host.classList.add('nib-leaving');
     host.inert = true;
     // back where you were, while it sinks away (last: it has the page laid out, once for all of the above)
@@ -65,6 +65,16 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     if (!sinking.length) return gone();
     void Promise.all(sinking.map((a) => a.finished)).then(gone, gone);
   };
+  /** A music video is on, in Spotify's own big view: out of its way, Spotify awake again; and back once it's over. */
+  const aside = (yes: boolean) => {
+    if (!shown) return;
+    const { host } = shown;
+    document.body.classList.toggle('nib-full', !yes);
+    document.body.classList.toggle('nib-watch', yes);
+    host.classList.toggle('nib-aside', yes);
+    wake?.();
+    wake = yes ? null : sleepBehind();
+  };
   const open = () => {
     leaving?.();
     if (shown) return;
@@ -72,14 +82,14 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     host.id = 'nibify-full';
     document.body.appendChild(host);
     document.body.classList.add('nib-full');
-    shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close } }) };
+    shown = { host, back: document.activeElement, app: mount(FullScreen, { target: host, props: { spotify, tickMs, onclose: close, onaside: aside } }) };
     // (now, so the focus is on its ✕ and Esc is caught before anything else can act on it)
     flushSync();
     // (once it has risen: until then they show through it)
     const mine = shown;
     const rising = host.firstElementChild?.getAnimations?.() ?? [];
     void Promise.all(rising.map((a) => a.finished)).then(
-      () => void (shown === mine && !wake && (wake = sleepBehind())),
+      () => void (shown === mine && !wake && !host.classList.contains('nib-aside') && (wake = sleepBehind())),
       () => {},
     );
   };

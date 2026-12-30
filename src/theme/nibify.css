@@ -2224,6 +2224,10 @@ body.nibify.nib-modified .main-nowPlayingView-nowPlayingWidget:not([data-nib-np]
 body.nibify.nib-modified :is([data-nib-shows~='video'], .nib-np-last) .main-nowPlayingView-canvasVisualEnhancement {
   mask-image: linear-gradient(var(--nib-ink) calc(100% - 345px), color-mix(in srgb, var(--nib-ink) 45%, transparent) calc(100% - 275px), transparent calc(100% - 218px));
 }
+/* (a music video in Spotify's big view, full screen aside for it: whole, to its edges) */
+body.nibify.nib-watch.nib-modified [data-nib-shows~='video'] .main-nowPlayingView-canvasVisualEnhancement {
+  mask-image: none;
+}
 /* (one on its way: the turntable meanwhile, never an empty place. What's under it stays where it is till it's known
    whether one comes; one that's there at once comes before the turntable is seen) */
 body.nibify.nib-modified [data-nib-shows~='wait'] > .nib-np-deck-host {

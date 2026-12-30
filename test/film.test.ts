@@ -10,6 +10,8 @@ function video(into: string, over: Record<string, unknown> = {}): HTMLVideoEleme
   document.querySelector(into)!.append(v);
   return v;
 }
+// (Spotify's big view is waited for first)
+const LIFT = { timeout: 3500 };
 // (jsdom knows no popovers: to it they're all hidden)
 const film = () => document.querySelector('.film');
 const song = [fakeTrack('Morning', 'spotify:album:sun', 100_000), fakeTrack('Noon', 'spotify:album:sun', 100_000)];
@@ -43,7 +45,7 @@ describe('a music video in full screen', () => {
   it('takes the window as full screen opens; Esc turns it off and is back to the record', async () => {
     const v = video('.VideoPlayer__container');
     openFullScreen();
-    await waitFor(() => expect(film()).toBeTruthy());
+    await waitFor(() => expect(film()).toBeTruthy(), LIFT);
     expect(v.classList.contains('nib-film')).toBe(true);
     // (the view it's in isn't put to sleep: it wouldn't be drawn)
     expect(document.querySelector('.Root__main-view')!.classList.contains('nib-asleep')).toBe(false);
@@ -60,7 +62,7 @@ describe('a music video in full screen', () => {
     await fireEvent.click(await screen.findByRole('button', { name: 'Music video' }));
     expect(pressed).toHaveBeenCalledTimes(1);
     video('.VideoPlayer__container');
-    await waitFor(() => expect(film()).toBeTruthy());
+    await waitFor(() => expect(film()).toBeTruthy(), LIFT);
     await fireEvent.click(screen.getByRole('button', { name: 'Back to the record', hidden: true }));
     expect(pressed).toHaveBeenCalledTimes(2);
     expect(film()).toBeNull();
@@ -69,7 +71,7 @@ describe('a music video in full screen', () => {
   it('between two videos the screen is held for the next one', async () => {
     const v = video('.VideoPlayer__container');
     openFullScreen();
-    await waitFor(() => expect(film()).toBeTruthy());
+    await waitFor(() => expect(film()).toBeTruthy(), LIFT);
     v.remove();
     await waitFor(() => expect(film()!.classList.contains('gap')).toBe(true));
     const next = video('.VideoPlayer__container');
@@ -131,6 +133,39 @@ describe('a music video in full screen', () => {
     await new Promise((r) => setTimeout(r, 90));
     expect(bigViewUp()).toBe(true);
     off();
+  });
+  it('is watched in Spotify’s big view: full screen steps aside for it, and is back when it’s off', async () => {
+    const full = () => document.querySelector('.full')!;
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    document.querySelector('.Root__right-sidebar')!.insertAdjacentHTML('beforeend', '<button aria-label="Expand Now Playing view"></button>');
+    // (Spotify's own answer to it, which nibify's full screen has else)
+    document.querySelector('[aria-label^="Expand"]')!.addEventListener('click', () => (main.style.display = 'none'));
+    const v = video('.Root__right-sidebar');
+    openFullScreen();
+    const way = await screen.findByRole('button', { name: 'Back to the record', hidden: true }, LIFT);
+    expect(full().classList.contains('aside')).toBe(true);
+    expect(v.classList.contains('nib-film')).toBe(false);
+    expect(film()).toBeNull();
+    expect(document.body.classList.contains('nib-full')).toBe(false);
+    expect(document.querySelector('.nib-asleep')).toBeNull();
+    // (its keys are Spotify's)
+    const was = spotify.nowPlaying().paused;
+    await fireEvent.keyDown(window, { key: ' ' });
+    expect(spotify.nowPlaying().paused).toBe(was);
+    await fireEvent.click(way);
+    expect(full().classList.contains('aside')).toBe(false);
+    expect(document.body.classList.contains('nib-full')).toBe(true);
+    expect(pressed).toHaveBeenCalledTimes(1);
+  });
+  it('… and gives way for good when you put that view away yourself, the video still on', async () => {
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    video('.Root__right-sidebar');
+    main.style.display = 'none';
+    openFullScreen();
+    await waitFor(() => expect(document.querySelector('.full.aside')).toBeTruthy());
+    main.style.display = '';
+    await waitFor(() => expect(document.querySelector('#nibify-full')).toBeNull(), LIFT);
+    expect(document.body.classList.contains('nib-watch')).toBe(false);
   });
   it('… in any language: the last of the row its video switch is in; and what it tried is said when it stays', async () => {
     big('Liten visning');

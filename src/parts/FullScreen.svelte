@@ -32,9 +32,10 @@
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
   import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
-  import { filmOn, filmSwitch, turnFilmOff } from '../lib/film';
+  import { bigViewUp, filmOn, filmShown, filmSwitch, toBigView, turnFilmOff } from '../lib/film';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
+  import FilmWay from './FilmWay.svelte';
   import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
   import Icon, { type IconName } from './Icon.svelte';
   import Deck from './Deck.svelte';
@@ -44,7 +45,7 @@
   import HeldSleeve from './HeldSleeve.svelte';
   import RecordPicker from './RecordPicker.svelte';
 
-  let { spotify, tickMs = 250, onclose }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void } = $props();
+  let { spotify, tickMs = 250, onclose, onaside }: { spotify: SpotifyAdapter; tickMs?: number; onclose: () => void; /** out of the way of Spotify's own view, a video in it; and back */ onaside?: (yes: boolean) => void } = $props();
 
   // svelte-ignore state_referenced_locally (fixed while it's open)
   const player = createPlayer(spotify, tickMs);
@@ -285,7 +286,9 @@
     void tryTo(`play ${rec.name}`, mixed ? spotify.playShuffled(rec.uri) : spotify.playAlbum(rec.uri, uri ?? itsSongs?.songs[0]?.uri), () => (player.refresh(), queue.refresh()));
   }
   const title = $derived(titleOf(track?.name ?? 'The platter is empty.'));
-  // ── the song's music video, when one is on: it takes the whole window; Esc turns it off ──
+  // ── the song's music video, when one is on: in Spotify's own big view, the smoothest there is, this one aside for as long
+  // (FilmWay.svelte is the way back); Esc turns it off. Where Spotify doesn't open that view, its video is lifted over this
+  // (Film.svelte) ──
   let film = $state.raw<HTMLVideoElement | null>(null);
   /** the song has one, by Spotify's own switch */
   let hasFilm = $state(false);
@@ -293,7 +296,33 @@
   let backFrom = $state<string | null>(null);
   let between = $state(false);
   let lastFilm = 0;
+  /** where it's shown: `ask` till Spotify's view is up */
+  let where = $state<'ask' | 'spotify' | 'lifted'>('ask');
+  let since = 0;
+  let expanded = false;
+  const EXPAND_MS = 500;
+  const LIFT_MS = 2200;
+  const PUT_AWAY_MS = 1500;
   const lookFilm = () => {
+    findFilm();
+    if (!watching) return void ((where = 'ask'), (since = 0), (expanded = false));
+    since ||= Date.now();
+    if (where === 'lifted') return;
+    const waited = Date.now() - since;
+    if (bigViewUp()) {
+      if (where === 'ask') filmShown('in Spotify’s own view');
+      where = 'spotify';
+      since = Date.now();
+    } else if (where === 'spotify') {
+      // (you put its view away yourself, the video going on: you're in Spotify now)
+      if (film && waited > PUT_AWAY_MS) onclose();
+    } else if (waited > LIFT_MS) where = 'lifted';
+    else if (!expanded && waited > EXPAND_MS) {
+      expanded = true;
+      toBigView();
+    }
+  };
+  const findFilm = () => {
     const found = track ? filmOn(track.isVideo) : null;
     // (from one video to another Spotify has none for a moment: the screen is held for it, not given back to the record)
     if (found) lastFilm = Date.now();
@@ -308,6 +337,18 @@
   onDestroy(every(lookFilm, 250));
   onMount(lookFilm);
   const watching = $derived((!!film || between) && !!track && backFrom !== track.uri);
+  const aside = $derived(watching && where === 'spotify');
+  let was = false;
+  $effect(() => {
+    const gone = aside;
+    if (gone === was) return;
+    was = gone;
+    untrack(() => {
+      if (gone) (document.activeElement as HTMLElement | null)?.blur?.();
+      onaside?.(gone);
+      if (!gone) (wake(), x?.focus({ preventScroll: true }));
+    });
+  });
   function toFilm(): void {
     backFrom = null;
     if (!film) filmSwitch()?.click();
@@ -342,6 +383,8 @@
   const onKey = (e: KeyboardEvent) => {
     // (closed, and sinking away: the keys are Spotify's again)
     if (x?.closest('.nib-leaving')) return;
+    // (Spotify's view is up, and has its own keys; Esc is out of a whole screen or a menu of its first)
+    if (aside && (e.key !== 'Escape' || document.fullscreenElement || document.querySelector('[data-tippy-root], #context-menu'))) return;
     wake();
     nearBy(true);
     if (e.key === 'Tab') tabbing = tabbed = true;
@@ -418,16 +461,17 @@
 
 <!-- (a press on the empty room puts away what's open over it; Esc does the same from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="full" class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
+<div class="full" class:aside class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
     tabbed = false;
     wake();
     if (column) nearBy(overMiddle(e.clientX));
   }} onpointerleave={() => ((pointer = null), nearBy(false))}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
+  {#if aside}<FilmWay onoff={filmOff} />{/if}
   {#if settings.coverGlow || themeOf(settings.look)}<div class="nib-dance" class:column {@attach dance}></div>{/if}
   {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
-  {#if watching && track}
+  {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
   {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} aside={!side} bind:shows={canvasOn} />{/if}
@@ -562,6 +606,20 @@
     animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   /* (each on a layer of its own: with the controls on it, the whole of it was painted again as they came and went) */
+  /* (a music video, in Spotify's own view: this gives way to it, and is there again after) */
+  .full {
+    transition:
+      opacity 0.4s ease,
+      visibility 0s;
+  }
+  .full.aside {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.4s ease,
+      visibility 0s 0.4s;
+  }
   .full::before {
     content: '';
     position: absolute;
