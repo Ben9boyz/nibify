@@ -1234,9 +1234,18 @@
     height: calc(36 * var(--px));
     color: var(--nib-muted);
   }
-  .cb.sm:hover,
-  .cb.sel {
+  /* (brighter under the mouse; the accent is only for what's on) */
+  .cb.sm:hover {
+    color: var(--nib-ink);
+  }
+  .cb.sel,
+  .cb.sel:hover {
     color: var(--nib-brass);
+  }
+  /* (pale glass in a light room: a deeper accent) */
+  :global(:root[data-ground='light']) .cb.sel,
+  :global(:root[data-ground='light']) .cb.sel:hover {
+    color: color-mix(in srgb, var(--nib-brass) 68%, var(--nib-ink));
   }
   /* (Spotify doesn't allow it for what's playing, lib/modes.ts) */
   .cb.cant {
