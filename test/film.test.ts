@@ -249,6 +249,8 @@ describe('a music video in full screen', () => {
       // (your page at once, and Spotify's view gone behind it)
       expect(main.style.display).toBe('');
       await waitFor(() => expect(bigViewUp()).toBe(false));
+      // (all of it over, or the next one finds it at it still)
+      await waitFor(() => expect(document.body.classList.contains('nib-back')).toBe(false), LIFT);
       off();
     });
   });

@@ -96,17 +96,35 @@ export const bigViewUp = (): boolean => {
   const main = document.querySelector('.Root__main-view');
   if (!main) return false;
   const hidden = () => getComputedStyle(main).display === 'none';
-  if (!document.body.classList.contains(BACK_AT_ONCE)) return hidden();
-  // (the page is shown all the same, by nibify: is the view still there; and without that, now and then, as that has the
-  // whole page styled twice)
-  if (!document.querySelector(`${BIG} > *`)) return false;
+  if (!document.body.classList.contains(BACK_AT_ONCE)) {
+    const is = hidden();
+    if (is) nameBigView(main);
+    looked = -LOOK_MS;
+    return is;
+  }
+  // (the page is shown all the same, by nibify: looked at without that, now and then, as that has the whole page styled twice)
+  // (gone is gone: only 'still up' is remembered)
   if (performance.now() - looked < LOOK_MS) return true;
   document.body.classList.remove(BACK_AT_ONCE);
   const is = hidden();
   document.body.classList.add(BACK_AT_ONCE);
-  looked = performance.now();
+  looked = is ? performance.now() : -LOOK_MS;
   return is;
 };
+/** Its name isn't there in every Spotify (1.3.13 on the owner's Mac hasn't it, it seems): then it's the largest thing beside
+ *  the hidden main view that isn't one of Spotify's others, and it's given the name, for the styles and all here to know it. */
+function nameBigView(main: Element): void {
+  if (document.querySelector(BIG)) return;
+  const size = (el: Element) => ((r) => r.width * r.height)(el.getBoundingClientRect());
+  const beside = [...(main.parentElement?.children ?? [])].filter((el) => el !== main && !/(^| )(Root__|nib)|^nib/.test(`${el.className} ${el.id}`));
+  const [view] = beside.sort((a, b) => size(b) - size(a));
+  const found = view && size(view) > (innerWidth * innerHeight) / 4;
+  if (found) view.classList.add(BIG.slice(1));
+  known = found ? 'by its place' : `NOT, beside the page: ${[...(main.parentElement?.children ?? [])].map((el) => `${el.tagName.toLowerCase()}.${[...el.classList][0] ?? ''} ${Math.round(el.getBoundingClientRect().width)}×${Math.round(el.getBoundingClientRect().height)}`).slice(0, 12).join(', ')}`;
+}
+let known = 'by its name';
+/** for the Report */
+export const bigViewKnown = (): string => known;
 /** on `body`: your page is shown, and Spotify's big view isn't, whatever Spotify makes of them (nibify.css) */
 export const BACK_AT_ONCE = 'nib-back';
 const LOOK_MS = 500;

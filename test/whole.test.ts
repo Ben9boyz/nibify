@@ -174,3 +174,24 @@ it('without the whole screen, Spotify’s big view isn’t opened for the turnta
   await waitFor(() => expect(ours()).toBeNull());
   expect(document.body.classList.contains('nib-back')).toBe(false);
 });
+
+it('a Spotify whose big view has no name: known by its place beside the page, and waited for just the same', async () => {
+  settings.wholeScreen = false;
+  openFullScreen();
+  await waitFor(() => expect(ours()!.classList.contains('nib-risen')).toBe(true));
+  const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+  main.style.display = 'none';
+  const view = document.createElement('div');
+  view.className = 'xYz';
+  view.getBoundingClientRect = () => new DOMRect(0, 0, innerWidth, innerHeight);
+  view.innerHTML = '<button aria-label="Minimize Now Playing view"></button>';
+  main.after(view);
+  view.querySelector('button')!.addEventListener('click', () => setTimeout(() => ((main.style.display = ''), view.remove()), 400));
+  await fireEvent.keyDown(window, { key: 'Escape' });
+  expect(view.classList.contains('Root__cinema-view')).toBe(true);
+  await new Promise((r) => setTimeout(r, 200));
+  expect(document.body.classList.contains('nib-back')).toBe(true);
+  expect(main.style.display).toBe('none');
+  await waitFor(() => expect(document.body.classList.contains('nib-back')).toBe(false), { timeout: 3000 });
+  expect(main.style.display).toBe('');
+});

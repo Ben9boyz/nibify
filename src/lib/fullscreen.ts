@@ -6,7 +6,7 @@
 // after it has begun to sink.
 import { flushSync, mount, unmount } from 'svelte';
 import { danceBack } from './dance';
-import { BACK_AT_ONCE, bigViewUp, filmOn, leaveBigView } from './film';
+import { BACK_AT_ONCE, bigViewKnown, bigViewUp, filmOn, leaveBigView } from './film';
 import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
 import { startWhole, wholeClosed, wholeOn } from './whole';
@@ -93,6 +93,8 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
   /** the last time Spotify's big view was put away behind your page */
   let putting = 0;
   let leaving: (() => void) | null = null;
+  /** the page shown by nibify is no longer needed so: the turntable is up again, or a video is, which is in that view */
+  const letGo = () => (putting++, document.body.classList.remove(BACK_AT_ONCE));
   const close = () => {
     if (!shown) return;
     const { host, app, back } = shown;
@@ -154,7 +156,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
         // (Spotify has your page back before the view itself is gone: it would be seen for a moment)
         for (let i = 0; did && i < LINGERS_MS / 50 && document.querySelector('.Root__cinema-view > *'); i++) await new Promise((r) => setTimeout(r, 50));
         if (mine === putting) document.body.classList.remove(BACK_AT_ONCE);
-        wholeClosed(`; closing: your page at once, the big view ${did ? 'put away' : 'NOT put away'} after ${Math.round(performance.now() - began)} ms`);
+        wholeClosed(`; closing: your page at once, the big view ${did ? 'put away' : 'NOT put away'} after ${Math.round(performance.now() - began)} ms; that view known ${bigViewKnown()}`);
       });
     };
     if (!whole) return pageBack(), sink();
@@ -201,6 +203,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     early = false;
     leaving?.();
     if (shown) return;
+    letGo();
     const host = document.createElement('div');
     host.id = 'nibify-full';
     document.body.appendChild(host);
@@ -260,6 +263,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     offButton();
     close();
     leaving?.();
+    letGo();
     if (opener === open) opener = null;
   };
 }
