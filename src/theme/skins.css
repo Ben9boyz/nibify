@@ -486,7 +486,7 @@
 
 /* ── Tide: sea glass: every button a pebble the water has worn, no two alike, and the song a wave that fills ── */
 :root[data-nib-scene='tide'] {
-  --sk-row: color-mix(in srgb, var(--sk-foam) 12%, transparent);
+  --sk-row: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-row-r: 22px 16px 20px 18px;
   --nib-display: 'Philosopher';
   --sk-title: 32px;

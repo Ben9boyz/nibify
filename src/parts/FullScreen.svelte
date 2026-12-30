@@ -1482,10 +1482,12 @@
     outline: 2px solid var(--nib-brass);
     outline-offset: -2px;
   }
-  /* the one playing, on a piece of the controls' glass; those before it have had their turn */
-  .tracks [aria-current] {
+  /* the one playing, on the theme's own row as in its library, or the room's own colour as in the sleeve; those before it have
+     had their turn */
+  .tracks [aria-current],
+  .tracks [aria-current]:hover {
     font-weight: 700;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 13%, transparent), color-mix(in srgb, var(--nib-ink) 7%, transparent));
+    background: var(--sk-row, color-mix(in srgb, var(--nib-brass) 14%, transparent));
   }
   .tracks .past button {
     color: var(--nib-muted);

@@ -1240,20 +1240,44 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+  }
+  /* more below: the last of it fades, until you're down there (where all of it fits there's nothing to scroll, so nothing fades) */
+  @property --more {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  .songs:not(.table) {
+    -webkit-mask: linear-gradient(currentColor calc(100% - var(--more)), transparent);
+    mask: linear-gradient(currentColor calc(100% - var(--more)), transparent);
+    animation: more linear both;
+    animation-timeline: scroll(self);
+    animation-range: calc(100% - 60px) 100%;
+  }
+  @keyframes more {
+    from {
+      --more: 56px;
+    }
+    to {
+      --more: 0px;
+    }
+  }
+  /* (the columns are the record's own, not the box's that scrolls: that one is only so tall, and what didn't fit in it went on in
+     more columns past its side, where nobody could get to it) */
+  .songs:not(.table) .disc {
     columns: 2 300px;
     column-gap: 32px;
   }
   /* (a wide window: two still, a little larger, with more told of each song between its name and its length) */
   @container (min-width: 1240px) {
     .songs:not(.table) {
-      column-gap: 64px;
       font-size: 15px;
+    }
+    .songs:not(.table, .long) .disc {
+      column-gap: 64px;
     }
   }
   /* a long list reads row by row (left to right, then down), so scrolling keeps its order */
-  .songs.long {
-    columns: auto;
-  }
   .songs.long .disc {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(max(300px, 34%), 1fr));
@@ -1272,6 +1296,7 @@
     }
     .songs.discs .disc {
       display: block;
+      columns: auto;
     }
   }
   @container (min-width: 1240px) {
@@ -1646,7 +1671,6 @@
      Narrow, Album and Date added step aside. */
   .songs.table {
     position: relative;
-    columns: auto;
     container-type: inline-size;
   }
   /* your plays: right-aligned figures, as Spotify's album pages count them */
@@ -2024,7 +2048,7 @@
     width: min(88%, 48vh);
   }
   /* an album's songs in one column here: there's the height for them */
-  .drop.sleeve .songs:not(.table, .long) {
+  .drop.sleeve .songs:not(.table, .long) .disc {
     columns: auto;
   }
   .drop.sleeve .songs:not(.table) .song {
