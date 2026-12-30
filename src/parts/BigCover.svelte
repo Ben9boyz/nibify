@@ -5,7 +5,7 @@
 <script lang="ts">
   import { coverSizes, hugeCover } from '../lib/imageUrl';
 
-  let { url, name, from, onclose }: { url: string; name: string; from: DOMRect; onclose: () => void } = $props();
+  let { url, name, from, onclose }: { url: string; name: string; from: DOMRect; onclose: (by?: string) => void } = $props();
 
   let pop = $state<HTMLElement>();
   let leaving = $state(false);
@@ -22,11 +22,14 @@
     const there = { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` };
     return pop.animate(back ? [{ transform: 'none' }, there] : [there, { transform: 'none' }], { duration: back ? 220 : 340, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)', fill: 'both' }).finished.catch(() => {});
   }
-  function close(): void {
-    if (leaving) return;
+  /** a second press on the cover (songs are played with two) doesn't shut it as it comes, nor does a wheel still rolling */
+  const EARLY_MS = 450;
+  const came = performance.now();
+  function close(by: string): void {
+    if (leaving || (by !== 'a key' && performance.now() - came < EARLY_MS)) return;
     leaving = true;
     // (in a window out of sight nothing glides to its end)
-    void Promise.race([glide(true), new Promise((r) => setTimeout(r, 300))]).then(onclose);
+    void Promise.race([glide(true), new Promise((r) => setTimeout(r, 300))]).then(() => onclose(by));
   }
   $effect(() => {
     const before = document.activeElement;
@@ -37,22 +40,24 @@
       if (!['Escape', 'Enter', ' ', 'Tab'].includes(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.key !== 'Tab') close();
+      if (e.key !== 'Tab') close('a key');
     };
+    const wheel = () => close('the wheel');
+    const resized = () => onclose('the window’s new size');
     addEventListener('keydown', key, true);
-    addEventListener('wheel', close, { passive: true });
-    addEventListener('resize', onclose);
+    addEventListener('wheel', wheel, { passive: true });
+    addEventListener('resize', resized);
     return () => {
       removeEventListener('keydown', key, true);
-      removeEventListener('wheel', close);
-      removeEventListener('resize', onclose);
+      removeEventListener('wheel', wheel);
+      removeEventListener('resize', resized);
       if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
     };
   });
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Esc, Enter and Space close it too) -->
-<div class="veil" class:leaving onclick={close}>
+<div class="veil" class:leaving onclick={() => close('a press')}>
   <div class="pop" role="dialog" aria-modal="true" aria-label="The cover of {name}, large. Press Escape to close" tabindex="-1" bind:this={pop}>
     <img src={small} alt="" draggable="false" />
     {#if huge}<img class="huge" class:fine src={huge} alt="" draggable="false" onload={() => (fine = true)} onerror={(e) => (e.currentTarget as Element).remove()} />{/if}

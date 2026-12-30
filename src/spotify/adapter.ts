@@ -6,6 +6,8 @@ export type Repeat = 'off' | 'context' | 'track';
 export interface Artist {
   name: string;
   uri: string;
+  /** their picture, small, where Spotify gives it along (an open album's artists, a playlist's owner) */
+  imageUrl?: string | null;
 }
 
 export interface Track {
@@ -295,6 +297,11 @@ export interface SpotifyAdapter {
   album(uri: string): Promise<Album>;
   /** A playlist's songs, in the same shape (one disc, numbered in order; each song keeps its own album and cover). */
   playlist(uri: string): Promise<Album>;
+  /** Songs that go with a playlist, as Spotify recommends them under one of your own: none that's in it or in `skip`.
+   *  Rejects when Spotify won't say. */
+  recommended(uri: string, songs: readonly Track[], skip: readonly string[], most: number): Promise<Track[]>;
+  /** Songs that go with this one: Spotify's radio of it, the nearest first. Rejects when Spotify won't say. */
+  radio(songUri: string): Promise<Track[]>;
   /** how many times each song of a playlist is played by everyone, by the song's uri: as many as Spotify tells of.
    *  `gone`: the playlist was closed, no more is asked */
   playlistStreams(uri: string, songs: readonly { uri: string; album: { uri: string } }[], gone?: AbortSignal): Promise<Map<string, number>>;
@@ -344,8 +351,8 @@ export interface SpotifyAdapter {
   panelReport(): Record<string, unknown>;
   /** What nibify asks of Spotify that this Spotify hasn't got, and what goes without it; and how the queue reads. */
   needsReport(): { missing: string[]; queue: string };
-  /** How the last song pressed in a record started, and how long Spotify took to give the last playlist, and where its songs' play counts came from (no names). */
-  playedReport(): { pressed: string; read: string; streams: string };
+  /** How the last song pressed in a record started, and how long Spotify took to give the last playlist, and where its songs' play counts came from; and how songs to go with it were found (no names). */
+  playedReport(): { pressed: string; read: string; streams: string; recommended: string };
   /** Spotify's version, or '?'. */
   version(): string;
   /** Puts `text` on the clipboard; resolves once it's there, rejects if it can't. */

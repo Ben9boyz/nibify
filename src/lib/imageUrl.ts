@@ -55,7 +55,9 @@ export function inSizeOf(url: string | null | undefined, shown: string | null | 
 }
 
 /** What a picture is, whichever of Spotify's sizes of it is asked for; any other address is its own. */
-export function pictureOf(url: string): string {
+export function pictureOf(address: string): string {
+  // (the 2D view's covers of your own playlists have Spotify's own form of it)
+  const url = coverHttps(address) ?? address;
   const cover = /^https:\/\/i\.scdn\.co\/image\/(ab67616d0000|ab6761610000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);
   if (cover) return cover[1]! + cover[2]!;
   // (a playlist's own picture, or one Spotify made for it: from whichever of its hosts)

@@ -1,6 +1,6 @@
 <!--
-  Another record without leaving full screen (parts/FullScreen.svelte): three that go with what's on (lib/vibe) look in over
-  the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
+  Another record without leaving full screen (parts/FullScreen.svelte): three that go with what's on (lib/vibe), and over
+  them one you haven't got (lib/suggest, a fine line of the accent on it), look in over the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
   pressed, it's taken up, to look at and to play. The small crate under them brings all your albums and playlists out, the turntable still in
   view: a crate of large sleeves one behind another, latest first, to flip through with the wheel, the arrows or the line
   under it, with a search. The one in front pressed is taken up, and put back there;
@@ -11,6 +11,7 @@
   import { fade, fly } from 'svelte/transition';
   import { searchable, wordsOf } from '../lib/finds';
   import { queueUp } from '../lib/queueUp';
+  import { suggestFor } from '../lib/suggest';
   import { say, tryTo } from '../lib/say';
   import { byVibe, known, vibeOf, type Known, type OnNow } from '../lib/vibe';
   import type { ShelfRecord, SpotifyAdapter } from '../spotify/adapter';
@@ -46,6 +47,7 @@
   let found3 = $state.raw<ShelfRecord[]>([]);
   let over = $state(false);
   let told: Known | null = null;
+  const SUGGEST_MS = 3000;
   const song = $derived(now?.uri);
   $effect(() => {
     if (!song || !shelf) return;
@@ -64,8 +66,31 @@
       clearTimeout(soon);
     };
   });
+  // …and one that isn't yours, once the song has been on a while: it's asked of Spotify, so not of songs skipped past
+  let suggested = $state.raw<ShelfRecord | null>(null);
+  let newest = $state.raw<ShelfRecord | null>(null);
   $effect(() => {
-    if (!over) peeking = found3;
+    if (!song || !shelf) return;
+    let gone = false;
+    const soon = setTimeout(
+      () =>
+        untrack(() => {
+          const track = spotify.nowPlaying().track;
+          if (!track || track.uri !== song) return;
+          void suggestFor(spotify, track, new Set([...shelf!.albums, ...shelf!.playlists].map((r) => r.uri))).then(
+            (r) => !gone && (newest = r),
+            () => {},
+          );
+        }),
+      SUGGEST_MS,
+    );
+    return () => {
+      gone = true;
+      clearTimeout(soon);
+    };
+  });
+  $effect(() => {
+    if (!over) [peeking, suggested] = [found3, newest];
   });
 
   /** of all of them, those nearest to the song; made as it's looked at, and anew once more is known of it */
@@ -171,13 +196,17 @@
   const calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 </script>
 
+{#snippet peek(r: ShelfRecord, unowned = false)}
+  <button class="peek" type="button" onclick={take(r)} aria-label="{unowned ? 'Suggested: look' : 'Look'} at {r.name}" in:fade={{ duration: calm ? 0 : 500 }}>
+    <span class="slip"><i></i><Cover src={r.imageUrl} title={r.name} class="pic" /></span>
+    <span class="says" aria-hidden="true"><b>{r.name}</b>{r.by}{#if unowned}<em>Suggested from this song</em>{/if}</span>
+  </button>
+{/snippet}
+
 <div class="edge" class:away={still || open || away} inert={away} role="group" aria-label="Goes with this" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}>
-  {#each peeking as r (r.uri)}
-    <button class="peek" type="button" onclick={take(r)} aria-label="Look at {r.name}" in:fade={{ duration: calm ? 0 : 500 }}>
-      <span class="slip"><i></i><Cover src={r.imageUrl} title={r.name} class="pic" /></span>
-      <span class="says" aria-hidden="true"><b>{r.name}</b>{r.by}</span>
-    </button>
-  {/each}
+  <!-- (its place is kept: the three don't move as it comes) -->
+  <div class="new">{#if suggested}{#key suggested.uri}{@render peek(suggested, true)}{/key}{/if}</div>
+  {#each peeking as r (r.uri)}{@render peek(r)}{/each}
   <button class="all" type="button" bind:this={edge} onclick={show} aria-label="Choose another record" aria-expanded={open} title="All your records"><Icon name="crate" size={15} /></button>
 </div>
 
@@ -259,6 +288,31 @@
   }
   .edge .peek:focus-visible {
     outline: none;
+  }
+  /* the one that isn't yours: a little apart, a fine line of the accent down its edge */
+  .new {
+    width: 34px;
+    height: 56px;
+    margin-bottom: 8px;
+  }
+  .new .slip::after {
+    content: '';
+    position: absolute;
+    top: 17px;
+    bottom: 17px;
+    left: 3px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--nib-brass);
+    /* (seen on a cover of the accent's own colour too) */
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+    opacity: 0.85;
+  }
+  .says em {
+    display: block;
+    color: var(--nib-brass);
+    font-size: 11px;
+    font-style: normal;
   }
   .slip {
     position: absolute;

@@ -164,6 +164,8 @@ export interface Settings {
   ownScheme: boolean;
   /** the live background: it moves while music plays (lib/dance.ts). Off unless asked for: the still one is the owner's choice */
   coverMoves: boolean;
+  /** an album or playlist open in nibify's sleeve or drop-down is in its own cover's colours; off, in the playing one's, till the track changes */
+  openedOwn: boolean;
   /** how much it moves, 0 (barely) to 100 (strong); 50 is nibify's own */
   liveStrength: number;
   /** locking an album opens the full-screen player (#7) */
@@ -291,6 +293,7 @@ export function loadSettings(): Settings {
     coverBlur: BLURS.find((b) => b === saved.coverBlur) ?? 'deep',
     glassBlur: BLURS.find((b) => b === saved.glassBlur) ?? 'clear',
     coverMoves: saved.coverMoves === true,
+    openedOwn: saved.openedOwn !== false,
     liveStrength: typeof saved.liveStrength === 'number' ? Math.min(100, Math.max(0, saved.liveStrength)) : 50,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
@@ -512,6 +515,10 @@ export function setCoverGlow(coverGlow: boolean, coverStrength: CoverStrength = 
 export const blurNow = (): Blur => (settings.look === 'glass' ? settings.glassBlur : settings.coverBlur);
 export function setCoverBlur(blur: Blur): void {
   settings[settings.look === 'glass' ? 'glassBlur' : 'coverBlur'] = blur;
+  save();
+}
+export function setOpenedOwn(openedOwn: boolean): void {
+  settings.openedOwn = openedOwn;
   save();
 }
 export function setCoverMoves(coverMoves: boolean): void {

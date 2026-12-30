@@ -305,6 +305,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
   let readHow = '(none yet)';
   /** how the last playlist's play counts were found, for the report */
   let streamsHow = '(not asked)';
+  /** …and the songs recommended for it */
+  let recommendedHow = '(not asked)';
   /** the counts found so far: a playlist opened again has them at once */
   const streamsOf = new Map<string, number>();
   /** the songs Spotify was asked about and had no count for: not asked again until Spotify starts again */
@@ -617,7 +619,12 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         return {
           uri,
           name: a.name ?? '',
-          artists: artists(a),
+          artists: (a.artists?.items ?? []).map((r: any) => {
+            // (their picture, as Spotify's own page has it beside the name: the smallest that's sharp at that size)
+            const sizes = [...(r.visuals?.avatarImage?.sources ?? [])].sort((x: any, y: any) => (x.width ?? 0) - (y.width ?? 0));
+            const imageUrl = coverHttps((sizes.find((s: any) => s.width >= 64) ?? sizes.at(-1))?.url);
+            return { name: r.profile?.name ?? '', uri: r.uri, ...(imageUrl ? { imageUrl } : {}) };
+          }),
           coverUrl,
           ...outOf(a.date?.isoString, a.date?.precision ?? 'DAY', a.label),
           songs: items.map((it: any, i: number) => {
@@ -705,7 +712,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
       return {
         uri,
         name: meta?.name ?? '',
-        artists: meta?.owner?.displayName ? [{ name: meta.owner.displayName, uri: meta.owner.uri ?? '' }] : [],
+        artists: meta?.owner?.displayName ? [{ name: meta.owner.displayName, uri: meta.owner.uri ?? '', ...(coverHttps(meta.owner.images?.[0]?.url) ? { imageUrl: coverHttps(meta.owner.images[0].url) } : {}) }] : [],
         coverUrl: coverHttps(meta?.images?.[0]?.url),
         songs: items
           .filter((t: any) => t?.uri?.startsWith('spotify:track:'))
@@ -725,6 +732,76 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         editable,
         own,
       };
+    },
+    async radio(songUri) {
+      const token = safe(() => Spicetify.Platform.AuthorizationAPI.getState().token.accessToken, null);
+      if (!token) throw new Error('no token');
+      const r = await fetch(`https://spclient.wg.spotify.com/inspiredby-mix/v2/seed_to_playlist/${songUri}?response-format=json`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const list = (await r.json())?.mediaItems?.[0]?.uri;
+      if (!list) throw new Error('no radio');
+      const items: any[] = (await Spicetify.Platform.PlaylistAPI.getContents(list, { offset: 0, limit: 100 }))?.items ?? [];
+      return items
+        .filter((t: any) => t?.uri?.startsWith('spotify:track:') && t.uri !== songUri)
+        .map((t: any) => ({
+          uri: t.uri,
+          name: t.name ?? '',
+          artists: (t.artists ?? []).map((a: any) => ({ name: a.name, uri: a.uri })),
+          album: { name: t.album?.name ?? '', uri: t.album?.uri ?? '' },
+          durationMs: t.duration?.milliseconds ?? 0,
+          coverUrl: coverHttps(t.album?.images?.[0]?.url),
+        }));
+    },
+    // Songs that go with a playlist. The service behind Spotify's own "Recommended" isn't written down anywhere, and may
+    // refuse: then the radio of one of the playlist's songs, which is made of songs that go with it too.
+    async recommended(uri, songs, skip, most) {
+      const has = new Set([...songs.map((s) => s.uri), ...skip]);
+      const names = new Set(songs.map((s) => `${s.name}|${s.artists[0]?.name}`.toLowerCase()));
+      const fresh = (list: Track[]) => list.filter((t) => t.uri.startsWith('spotify:track:') && t.name && !has.has(t.uri) && !names.has(`${t.name}|${t.artists[0]?.name}`.toLowerCase()) && has.add(t.uri)).slice(0, most);
+      const token = safe(() => Spicetify.Platform.AuthorizationAPI.getState().token.accessToken, null);
+      const at = (uri: string | undefined, kind: string, id: string) => uri ?? (id ? `spotify:${kind}:${id}` : '');
+      const read = (r: any): Track[] =>
+        (r?.recommendedTracks ?? []).map((t: any) => ({
+          uri: at(t.uri, 'track', t.id ?? t.originalId),
+          name: t.name ?? '',
+          artists: (t.artists ?? []).map((a: any) => ({ name: a.name ?? '', uri: at(a.uri, 'artist', a.id) })),
+          album: { name: t.album?.name ?? '', uri: at(t.album?.uri, 'album', t.album?.id) },
+          durationMs: Number(t.duration ?? t.durationMs ?? t.duration_ms) || 0,
+          coverUrl: coverHttps(t.album?.largeImageUrl ?? t.album?.imageUrl),
+        }));
+      const url = 'https://spclient.wg.spotify.com/playlistextender/extendp/';
+      const body = { playlistURI: uri, trackSkipIDs: [...has].filter((u) => u.startsWith('spotify:track:')).slice(-400).map((u) => u.split(':')[2]), numResults: most };
+      const ways: [string, () => Promise<Track[]>][] = [
+        ['asked', async () => {
+          if (!token) throw new Error('no token');
+          const r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return read(await r.json());
+        }],
+        ['asked by Cosmos', async () => read(await Spicetify.CosmosAsync.post(url, body))],
+        ['a song’s radio', async () => {
+          const seeds = songs.filter((s) => s.uri.startsWith('spotify:track:'));
+          const seed = seeds[Math.floor(Math.random() * seeds.length)];
+          if (!seed) throw new Error('no song to go by');
+          return this.radio(seed.uri);
+        }],
+      ];
+      const how: string[] = [];
+      let answered = false;
+      for (const [name, ask] of ways) {
+        try {
+          const found = fresh(await ask());
+          answered = true;
+          how.push(`${name}: ${found.length}`);
+          if (found.length) return found;
+        } catch (e) {
+          how.push(`${name}: ${String((e as Error)?.message ?? e).replace(/spotify:\S+|https?:\S+/g, '…').slice(0, 60)}`);
+        } finally {
+          recommendedHow = how.join('; ');
+        }
+      }
+      if (!answered) throw new Error('Spotify recommended nothing');
+      return [];
     },
     // Spotify's playlists come without how much their songs are played. Its own requests may tell (their names aren't
     // sure from one version to the next, so what comes back is read wherever it is); else the songs' albums do, as they
@@ -802,7 +879,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
         }, null),
       };
     },
-    playedReport: () => ({ pressed: playedHow + shuffledHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}${after.lined.some(Boolean) ? `; at each: ${after.lined.filter(Boolean).join(' | ')}` : ''}` : ''), read: readHow, streams: streamsHow }),
+    playedReport: () => ({ pressed: playedHow + shuffledHow + (after ? `; places played after Shuffle: ${after.places.join(', ') || 'none yet'} of ${after.order.length}, repeat ${nowPlaying().repeat}${after.lined.some(Boolean) ? `; at each: ${after.lined.filter(Boolean).join(' | ')}` : ''}` : ''), read: readHow, streams: streamsHow, recommended: recommendedHow }),
     needsReport() {
       const at = (path: string) => path.split('.').reduce((o: any, k) => o?.[k], Spicetify as any);
       const missing = NEEDS.filter(([path]) => typeof safe(() => at(path), null) !== 'function').map(([path, what]) => `${path} (${what})`);

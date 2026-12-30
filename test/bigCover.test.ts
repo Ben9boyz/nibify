@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { fireEvent, waitFor } from '@testing-library/svelte';
-import { editDetails, editReport, showCover } from '../src/lib/bigCover';
+import { coverReport, editDetails, editReport, opening, showCover } from '../src/lib/bigCover';
 import { hugeCover } from '../src/lib/imageUrl';
 import { createFakeSpotify } from '../src/spotify/fake';
 
@@ -68,21 +68,41 @@ it("the page that's still there may be another playlist's: its cover isn't press
   expect(wrong).toBe(false);
 });
 
-it('opened under the sleeve: the sleeve makes way till it is shut', async () => {
+it('opened under the sleeve: the sleeve stays, with an opening where it stands, till it is shut', async () => {
   document.body.insertAdjacentHTML('beforeend', '<span data-nib-menu-host></span><div class="nib-pull" role="dialog"></div>');
   const theirs = document.querySelector('.Root__main-view')!;
+  const sleeve = document.querySelector<HTMLElement>('.nib-pull')!;
   window.addEventListener('nibify:menu', () => {
     document.body.insertAdjacentHTML('beforeend', '<div role="menu"><button role="menuitem">Edit details</button></div>');
     document.querySelector('[role="menuitem"]')!.addEventListener('click', () => (theirs.innerHTML = '<dialog open></dialog>'));
   }, { once: true });
-  document.elementFromPoint = () => document.querySelector('.nib-pull');
+  document.elementFromPoint = () => sleeve;
   try {
     expect(await editDetails(createFakeSpotify(), 'spotify:playlist:p', from(), 'Mine')).toBe(true);
-    expect(document.body.classList.contains('nib-editing')).toBe(true);
+    expect(sleeve.classList.contains('nib-editing')).toBe(true);
     expect(editReport()).toMatch(/under the sleeve/);
     theirs.innerHTML = '';
-    await waitFor(() => expect(document.body.classList.contains('nib-editing')).toBe(false));
+    await waitFor(() => expect(sleeve.classList.contains('nib-editing')).toBe(false));
+    expect(sleeve.style.clipPath).toBe('');
   } finally {
     delete (document as Partial<Document>).elementFromPoint;
   }
+});
+
+it('the opening is where the window stands, in the sleeve’s own measure', () => {
+  const d = opening({ left: 100, top: 50, width: 800, height: 600 }, { left: 300, top: 150, right: 700, bottom: 450 });
+  expect(d).toMatch(/^path\(evenodd, "M-90 -90H890V690H-90Z/);
+  expect(d).toContain('M208 100H592Q600 100 600 108V392');
+});
+
+it('a second press as it comes doesn’t shut it; a later one does', async () => {
+  showCover(URL, 'Blue', from());
+  await waitFor(() => expect(big()).not.toBeNull());
+  const veil = big()!.parentElement!;
+  await fireEvent.click(veil);
+  await new Promise((r) => setTimeout(r, 500));
+  expect(big()).not.toBeNull();
+  await fireEvent.click(veil);
+  await waitFor(() => expect(big()).toBeNull());
+  expect(coverReport()).toMatch(/shut after \d+ ms by a press/);
 });

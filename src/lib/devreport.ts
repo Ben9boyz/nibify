@@ -22,7 +22,8 @@ import { menuReport } from './menu';
 import { songTimes } from './songTimes';
 import { outReport } from './outOfPlaylist';
 import { undoReport } from './undo';
-import { editReport } from './bigCover';
+import { suggestReport } from './suggest';
+import { coverReport, editReport } from './bigCover';
 import { stepsReport } from '../twod/steps';
 import { topBarReport } from '../topBar';
 import { boxOf, nameOf, pageReport, toast } from './pagereport';
@@ -221,6 +222,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last drag, to pin: ${pinned()}`,
     `last undo: ${undoReport()}`,
     `Edit details: ${editReport()}`,
+    `last cover shown large: ${coverReport()}`,
     `the top bar's buttons: ${topBarReport()}`,
     `Spotify's Back and Forward over an open record: ${stepsReport()}`,
     `last songs out of a playlist, or moved in it: ${outReport()}`,
@@ -238,6 +240,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `last song pressed: ${spotify.playedReport().pressed}`,
     `last playlist read: ${spotify.playedReport().read}`,
     `last play counts: ${spotify.playedReport().streams}`,
+    `last record suggested in full screen: ${suggestReport()}`,
+    `last songs recommended: ${spotify.playedReport().recommended}`,
     // (compact's own check of Spotify, ten seconds after it starts: its banner is taken out)
     `the 2D view misses in Spotify: ${(window as { AccueilCore?: { missing?: string[] } }).AccueilCore?.missing?.join(', ') || 'nothing'}`,
     // (its lines, so it can be drawn as Spotify's before the DJ has been on)

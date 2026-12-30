@@ -6,17 +6,22 @@
   // `fades`: one that gives way to another cover fades off it (in a box it can lie over).
   // If the image host refuses that, it loads again the plain way: the cover always shows.
   import { untrack } from 'svelte'
-  import { coverSizes, midCover, pictureOf } from '../lib/imageUrl'
+  import { coverHttps, coverSizes, midCover, pictureOf } from '../lib/imageUrl'
   import { firstLetter } from '../lib/plainSleeve'
-  let { src: wanted, title, class: cls = '', cors = false, fades = false }: { src: string | null | undefined; title: string; class?: string; cors?: boolean; fades?: boolean } = $props()
+  let { src: given, title, class: cls = '', cors = false, fades = false }: { src: string | null | undefined; title: string; class?: string; cors?: boolean; fades?: boolean } = $props()
   // One that gives way to another (`cors`: the large ones, on a sleeve and a record) stays until that one is ready to be
   // drawn: with nothing in between, the sleeve flashed dark, and on a slow computer or line stood empty for as long as the
   // whole picture took. The 300-pixel copy, there first (the colours are read from it too), stands in until the whole one
   // is. Another size of the same cover is waited for however long; a new one that never comes, no longer than this.
   const WAIT_MS = 3000
+  // (a cover of the 2D view may have Spotify's own form of it: refused where its colours are to be read, and another
+  // address than the one that comes with the songs)
+  const wanted = $derived(coverHttps(given))
   let there = $state.raw(untrack(() => wanted))
   // (unpacked already as it takes over: drawn in that same frame)
   let unpacked = $state(false)
+  let refusedFor = $state<string | null>(null)
+  let own = $state<HTMLImageElement>()
   /** the one before, on its way off */
   let leaving = $state.raw<string | null>(null)
   const src = $derived(cors && wanted && there ? there : wanted)
@@ -30,22 +35,26 @@
     }
     let current = true
     let whole = false
-    const show = (url: string) => {
+    const show = (url: string, plain = false) => {
       if (!current || whole) return
       whole = url === next
       unpacked = true
+      if (plain) refusedFor = url
       if (fades && another && there === was && !document.hidden) leaving = was
+      // (the one that's there, until this one is drawn: also where it has to be fetched a second time)
+      else if (fades && own?.complete && own.naturalWidth) stand = { src: own.currentSrc, crossOrigin: own.crossOrigin }
       there = url
     }
-    const unpack = (url: string) => {
+    const unpack = (url: string, plain = false) => {
       const ahead = new Image()
-      ahead.crossOrigin = 'anonymous'
+      if (!plain) ahead.crossOrigin = 'anonymous'
       ahead.src = url
       return ahead.decode()
     }
     const another = pictureOf(next) !== pictureOf(was)
     const last = () => show(next)
-    unpack(next).then(last, last)
+    // (a host that won't have its colours read: fetched the plain way before it takes over, not after)
+    unpack(next).then(last, () => unpack(next, true).then(() => show(next, true), last))
     const mid = another ? midCover(next) : null
     if (mid && mid !== next) unpack(mid).then(() => show(mid), () => {})
     const long = another ? setTimeout(() => there === was && last(), WAIT_MS) : undefined
@@ -68,7 +77,6 @@
     const gone = () => (stand = null)
     void (e.currentTarget as HTMLImageElement).decode?.().then(gone, gone)
   }
-  let refusedFor = $state<string | null>(null)
   let noSmall = $state<string | null>(null)
   const sizes = $derived(cors || noSmall === src ? null : coverSizes(src))
   const anonymous = $derived(cors && refusedFor !== src)
@@ -77,11 +85,12 @@
 </script>
 
 {#if src}
-  <img class="cover {cls}" loading={cors ? 'eager' : 'lazy'} decoding={unpacked ? 'sync' : 'async'} sizes={sizes ? 'auto, 300px' : undefined} srcset={sizes ?? undefined} {src} alt="" data-letter={letter} draggable="false" crossorigin={anonymous ? 'anonymous' : undefined}
+  <img class="cover {cls}" loading={cors ? 'eager' : 'lazy'} decoding={unpacked ? 'sync' : 'async'} sizes={sizes ? 'auto, 300px' : undefined} srcset={sizes ?? undefined} {src} bind:this={own} alt="" data-letter={letter} draggable="false" crossorigin={anonymous ? 'anonymous' : undefined}
     onload={come}
     onerror={() => {
       if (sizes) noSmall = src ?? null
       else if (anonymous) refusedFor = src ?? null
+      else if (stand && src && pictureOf(stand.src) !== pictureOf(src)) stand = null
     }}
   />
   {#if stand}<img class="cover stand {cls}" src={stand.src} alt="" aria-hidden="true" draggable="false" crossorigin={stand.crossOrigin === null ? undefined : 'anonymous'} decoding="sync" />{/if}

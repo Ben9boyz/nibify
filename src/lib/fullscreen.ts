@@ -4,6 +4,8 @@
 // goes; opened again meanwhile, it goes at once. Once it covers the window, Spotify's views behind it sleep (`nib-asleep`:
 // neither styled nor drawn), so a new song's colours aren't faded across a window nobody sees; they wake as it closes.
 import { flushSync, mount, unmount } from 'svelte';
+import { typedIn } from './focus';
+import { onTop } from './onTop';
 import { settings } from './settings.svelte';
 import FullScreen from '../parts/FullScreen.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -114,7 +116,19 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
   };
   opener = open;
   const offButton = spotify.onFullScreenButton(() => (shown ? close() : open()));
+  // T, from anywhere in Spotify, and T again: not where something is typed, and not under a menu or a window
+  const onT = (e: KeyboardEvent) => {
+    if (e.key?.toLowerCase() !== 't' || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || typedIn(e.target)) return;
+    const over = onTop();
+    if (over && over !== shown?.host) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (shown) close();
+    else open();
+  };
+  window.addEventListener('keydown', onT, true);
   return () => {
+    window.removeEventListener('keydown', onT, true);
     offButton();
     close();
     leaving?.();

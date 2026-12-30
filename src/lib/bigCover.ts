@@ -14,13 +14,31 @@ import type { SpotifyAdapter } from '../spotify/adapter';
 import { pageOf } from './uri';
 
 let away: (() => void) | null = null;
+let shown = '(none yet)';
+/** How the last cover shown large went, for the Report: whether it was seen, and what shut it. */
+export const coverReport = (): string => shown;
 export function showCover(url: string, name: string, from: Element): void {
   away?.();
   const host = document.createElement('div');
+  // (over everything there is, Spotify's own windows too: the browser's own layer for that)
+  host.className = 'nib-over-all';
+  host.setAttribute('popover', 'manual');
   document.body.append(host);
-  const close = () => {
+  if (typeof host.showPopover === 'function') host.showPopover();
+  else host.removeAttribute('popover');
+  const at = performance.now();
+  shown = 'opening';
+  setTimeout(() => {
+    if (away !== close) return;
+    const { width, height } = host.querySelector('[role="dialog"]')?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    const over = document.elementFromPoint?.(innerWidth / 2, innerHeight / 2);
+    const img = host.querySelector('img');
+    shown = `open, ${Math.round(width)}×${Math.round(height)}, ${over && host.contains(over) ? 'on top' : `under ${over?.tagName.toLowerCase()}.${over?.classList[0] ?? ''}`}, its picture ${img?.naturalWidth || 'not come'}`;
+  }, 700);
+  const close = (by = '') => {
     if (away !== close) return;
     away = null;
+    shown += `; shut after ${Math.round(performance.now() - at)} ms${by && ` by ${by}`}`;
     void unmount(app);
     host.remove();
   };
@@ -30,7 +48,6 @@ export function showCover(url: string, name: string, from: Element): void {
 
 const EDITS = /^(edit (playlist )?details|rediger (detaljer|opplysninger|informasjon)|redigera information|rediger oplysninger)$/i;
 const QUIET = 'nib-menu-quiet';
-const EDITING = 'nib-editing';
 /** a slow computer takes most of a second to draw a menu, and longer for its first */
 const MENU_MS = 3000;
 /** a menu that's there is filled in further for a moment (its item for your own playlists comes late) */
@@ -54,23 +71,57 @@ const WINDOWS = 'dialog[open], [role="dialog"], [aria-modal="true"], .main-playl
 const NOT_IT = '.nib-pull, .nib-drop, [id^="nibify"], [data-tippy-root], #context-menu, [role="menu"]';
 const SLEEVE = '.nib-pull, .nib-pull-dim';
 
-/** Spotify's window is open: a sleeve that lies over it steps out of sight till it's shut, then `shut` is called. */
+/** Spotify's window is open: a sleeve that lies over it stays where it is, darkened, with an opening in it where the window
+ *  stands. (Where in Spotify's page the window is, and so what could lift it over the sleeve, isn't known.) Once it's shut,
+ *  `shut` is called. */
 function whileOpen(dialog: Element, shut: () => void): void {
-  const { left, top, width, height } = dialog.getBoundingClientRect();
+  const around = () => {
+    const r = dialog.getBoundingClientRect();
+    // (its own box may be as large as the window, around the one that's seen)
+    if (r.width < innerWidth * 0.95) return r;
+    const card = [...dialog.querySelectorAll('*')].map((e) => e.getBoundingClientRect()).find((q) => q.width > 200 && q.height > 150 && q.width < innerWidth * 0.95);
+    return card ?? r;
+  };
+  const { left, top, width, height } = around();
   const over = document.elementFromPoint?.(left + width / 2, top + height / 2);
-  if (over?.closest(SLEEVE)) {
-    document.body.classList.add(EDITING);
-    how += ' (it opened under the sleeve, which made way)';
+  const under = !!over?.closest(SLEEVE);
+  const sleeves = under ? [...document.querySelectorAll<HTMLElement>(SLEEVE)] : [];
+  let was = '';
+  const open = () => {
+    const r = around();
+    const at = [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+    if (at === was) return;
+    was = at;
+    for (const s of sleeves) {
+      const q = s.getBoundingClientRect();
+      s.style.clipPath = opening(q, r);
+    }
+  };
+  if (under) {
+    for (const s of sleeves) s.classList.add('nib-editing');
+    open();
+    how += ' (it opened under the sleeve, which has an opening for it)';
   }
   const stop = every(
     timed('Edit details', () => {
-      if (dialog.isConnected && seen(dialog)) return;
+      if (dialog.isConnected && seen(dialog)) return open();
       stop();
-      document.body.classList.remove(EDITING);
+      for (const s of sleeves) {
+        s.classList.remove('nib-editing');
+        s.style.clipPath = '';
+      }
       shut();
     }),
-    300,
+    150,
   );
+}
+/** all of `box` but where `hole` is, rounded as Spotify's windows are */
+export function opening(box: { left: number; top: number; width: number; height: number }, hole: { left: number; top: number; right: number; bottom: number }): string {
+  const R = 8;
+  const [l, t, r, b] = [hole.left - box.left, hole.top - box.top, hole.right - box.left, hole.bottom - box.top].map(Math.round) as [number, number, number, number];
+  // (wider than the box, for its shadow)
+  const out = `M-90 -90H${Math.round(box.width) + 90}V${Math.round(box.height) + 90}H-90Z`;
+  return `path(evenodd, "${out}M${l + R} ${t}H${r - R}Q${r} ${t} ${r} ${t + R}V${b - R}Q${r} ${b} ${r - R} ${b}H${l + R}Q${l} ${b} ${l} ${b - R}V${t + R}Q${l} ${t} ${l + R} ${t}Z")`;
 }
 
 /** Opens Spotify's own "Edit details" of a playlist of yours, called `name`. What's changed there is read again as its

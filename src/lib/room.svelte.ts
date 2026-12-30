@@ -20,7 +20,7 @@ import { apart, SEEN, turnText } from './textTurn';
 import { composite, contrast, groundFor, overCover, type CoverTone, type Ground } from './ground';
 import { glowFor, hourNow, lightAt } from './light';
 import type { Blur } from './grade';
-import type { SpotifyAdapter } from '../spotify/adapter';
+import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 import { lightness } from './palette';
 import { glassLooks, layGlass } from './liquid';
 import { blurNow, settings as roomSettings, type Look as RoomLook, type Settings, type RoomScheme } from './settings.svelte';
@@ -391,12 +391,35 @@ export function paintOwn(el: HTMLElement, own: { scheme: 'light' | 'dark'; vars:
 }
 /** the records open now, and whose they are */
 const dressed = new Map<HTMLElement, { uri: string; coverUrl: string }>();
-/** The look changed: the open records change with it (they kept the one they were opened in). */
-function redress(): void {
+/** the cover the window's room is in */
+let playingImage: string | null = null;
+/** Whose colours an open record is in: its own, or where Settings says so the playing one's. Null: nothing has played, so it
+ *  stays in the window's, as it is. */
+const dressOf = (uri: string, coverUrl: string): { uri: string; coverUrl: string } | null =>
+  roomSettings.openedOwn ? { uri, coverUrl } : playingImage ? { uri: `playing ${playingImage}`, coverUrl: playingImage } : null;
+/** The look changed, or with `fades` the playing record: the open records change with it (they kept what they were opened in). */
+function redress(fades = false): void {
   for (const [el, { uri, coverUrl }] of dressed) {
-    if (!el.isConnected) dressed.delete(el);
-    else void warmPage(uri, coverUrl).then((room) => room && el.isConnected && dressed.get(el)?.uri === uri && paintOwn(el, pageRoomNow(uri) ?? room));
+    if (!el.isConnected) {
+      dressed.delete(el);
+      continue;
+    }
+    const of = dressOf(uri, coverUrl);
+    if (!of) paintOwn(el, null);
+    else
+      void warmPage(of.uri, of.coverUrl).then((room) => {
+        if (!room || !el.isConnected || dressed.get(el)?.uri !== uri || dressOf(uri, coverUrl)?.uri !== of.uri) return;
+        const now = pageRoomNow(of.uri) ?? room;
+        if (fades) fadeTo(el, now);
+        else paintOwn(el, now);
+      });
   }
+}
+/** Another record's cover is the room's. */
+function playingIs(image: string): void {
+  if (image === playingImage) return;
+  playingImage = image;
+  if (!untrack(() => roomSettings.openedOwn)) redress(true);
 }
 /** how long a record's colours take to come up when they were read after it was seen */
 const COME_MS = 260;
@@ -405,27 +428,35 @@ const COME_MS = 260;
 export function dressIn(el: HTMLElement, uri: string, coverUrl: string | null): void {
   for (const was of dressed.keys()) if (!was.isConnected) dressed.delete(was);
   if (coverUrl) dressed.set(el, { uri, coverUrl });
-  const known = pageRoomNow(uri);
+  const of = coverUrl ? dressOf(uri, coverUrl) : { uri, coverUrl };
+  const known = of && pageRoomNow(of.uri);
   paintOwn(el, known);
-  if (!coverUrl) return;
+  if (!of?.coverUrl) return;
   let drawn = false;
   if (!known) requestAnimationFrame(() => requestAnimationFrame(() => (drawn = true)));
-  void warmPage(uri, coverUrl).then((room) => {
+  void warmPage(of.uri, of.coverUrl).then((room) => {
     if (!el.isConnected || !room || room === known) return;
-    const on = drawn && !document.hidden && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? el.querySelector<HTMLElement>('.drop') : null;
-    const was = on && typeof on.animate === 'function' ? document.createElement('div') : null;
-    if (was) {
-      const { backgroundImage, backgroundColor } = getComputedStyle(on!);
-      was.className = 'nib-was';
-      was.setAttribute('aria-hidden', 'true');
-      Object.assign(was.style, { backgroundImage, backgroundColor });
-    }
-    paintOwn(el, room);
-    if (!was) return;
-    on!.prepend(was);
-    const gone = () => was.remove();
-    was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COME_MS, easing: 'ease-out', fill: 'forwards' }).finished.then(gone, gone);
+    // (another record plays by now, and it's in that one's)
+    if (coverUrl && dressOf(uri, coverUrl)?.uri !== of.uri) return;
+    if (drawn) fadeTo(el, room);
+    else paintOwn(el, room);
   });
+}
+/** What it was painted with fades off the new colours, under what's written on it. */
+function fadeTo(el: HTMLElement, room: Own): void {
+  const on = !document.hidden && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? el.querySelector<HTMLElement>('.drop') : null;
+  const was = on && typeof on.animate === 'function' ? document.createElement('div') : null;
+  if (was) {
+    const { backgroundImage, backgroundColor } = getComputedStyle(on!);
+    was.className = 'nib-was';
+    was.setAttribute('aria-hidden', 'true');
+    Object.assign(was.style, { backgroundImage, backgroundColor });
+  }
+  paintOwn(el, room);
+  if (!was) return;
+  on!.prepend(was);
+  const gone = () => was.remove();
+  was.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COME_MS, easing: 'ease-out', fill: 'forwards' }).finished.then(gone, gone);
 }
 export const OWN_KEYS = [...TOKENS.map(([, k]) => k), '--nib-dark-room', '--nib-dark-panel', '--nib-sleeve-ground', '--nib-sleeve-ink', '--nib-page-cover', '--nib-page-veil'];
 
@@ -623,6 +654,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
           if (!l && isTalk(spotify.nowPlaying().track)) return;
           // (another song of the same record: nothing to fade)
           const now = () => (look = l);
+          if (l) playingIs(url);
           // (nor where the room goes by no album)
           const shown = untrack(() => roomSettings.coverGlow || roomSettings.background === 'album' || roomSettings.accent === 'album' || stageIn(roomSettings));
           if (shown && (l?.blur ?? null) !== (untrack(() => look)?.blur ?? null)) across(now, turns(l?.tone ?? null));
@@ -677,7 +709,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     // the records that are open, as Settings changes the look
     let first = true;
     $effect(() => {
-      void pageKey('');
+      void [pageKey(''), roomSettings.openedOwn];
       if (first) first = false;
       else redress();
     });

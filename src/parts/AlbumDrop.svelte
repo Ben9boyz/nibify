@@ -22,7 +22,7 @@
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
-  import { discographyOf, warmDiscography } from '../lib/discography';
+  import { discographyOf, hrefOf, warmDiscography } from '../lib/discography';
   import { pointedAt, pointedAway } from '../lib/pointed';
   import { compact, full, outOn, addedWhen, clock, lengthOf, short } from '../lib/format';
   import { createPlayer } from '../lib/player.svelte';
@@ -45,6 +45,8 @@
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
+  import Faces from './Faces.svelte';
+  import Recommended from './Recommended.svelte';
   import MoreBy from './MoreBy.svelte';
   import { canKeep, inLibrary } from '../lib/inLibrary.svelte';
   import { sizeOf } from '../lib/title';
@@ -424,7 +426,6 @@
   };
 
   // names open their pages (an artist's, the discography), a right-click opens Spotify's own menu for what's under it
-  const hrefOf = (uri: string) => discographyOf(uri) ?? pageOf(uri);
   function go(e: MouseEvent, uri: string): void {
     e.preventDefault();
     // (⌘ or Shift on a name in a row picks the song)
@@ -841,7 +842,7 @@
   <header oncontextmenu={menu(uri)}>
     <h3 style:--fit={sizeOf(name, 48)}>{#if pageOf(uri)}<a class="title" href={pageOf(uri)} title="Open the {what}’s page" onclick={(e) => go(e, uri)} draggable="false">{name}</a>{:else}{name}{/if}</h3>
     {#if album}
-      {#if album.artists.length}<p class="by" class:came>{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
+      {#if album.artists.length}<p class="by" class:came><Faces {spotify} artists={album.artists} asks={!isList} onopen={go} />{isList ? 'By ' : ''}{@render artistLinks(album.artists)}</p>{/if}
       <p class="meta" class:came>{#if album.date}<span title="Out {outOn(album.date)}{album.label ? `, on ${album.label}` : ''}">{album.date.slice(0, 4)}</span>&nbsp;·{' '}{/if}{album.songs.length} {album.songs.length === 1 ? 'song' : 'songs'}{#if !empty}&nbsp;· {lengthOf(total)}{/if}{#if heard}&nbsp;· <span title="How often you’ve played its songs{heard.most && album.songs.length > 1 ? `. Most played: ${heard.most} (${heard.times.toLocaleString('en')})` : ''}">{heard.all.toLocaleString('en')} {heard.all === 1 ? 'play' : 'plays'} by you</span>{/if}{#if streams}<span class="more">&nbsp;· {compact(streams)} on Spotify</span>{/if}{#if album.label}<span class="more">&nbsp;· {album.label}</span>{/if}{#if twice?.count}&nbsp;· <button class="twice" type="button" aria-pressed={showsTwice} title={showsTwice ? 'Show all the songs again' : 'Show only the songs that are in here more than once'} onclick={() => ((onlyTwice = !showsTwice), (find = ''))}>{twice.count} {twice.count === 1 ? 'song' : 'songs'} more than once</button>{/if}</p>
     {:else if !failed}
       <!-- (their lines kept free, so the buttons under them stay where they are as the songs come) -->
@@ -863,6 +864,7 @@
   <div class="body">
     {#if empty}
       <p class="calm">{isList ? 'No songs in here yet.' : 'No songs on this one.'}</p>
+      {#if isList && album?.editable}<div class="songs table"><div class="besides"><Recommended {spotify} {uri} {name} songs={album.songs} {playingSong} onlink={go} /></div></div>{/if}
     {:else if album}
       {#if isList}
         <!-- a playlist: Spotify's own columns, # · Title (its cover, its artists) · Album · Date added · ⏱ -->
@@ -900,6 +902,7 @@
           </ol>
           {#if heads}<div use:onPage><Menu title="Columns" entries={columns} anchor={heads} onclose={() => (heads = null)} /></div>{/if}
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
+          {#if album.editable && !found}<div class="besides"><Recommended {spotify} {uri} {name} songs={album.songs} {playingSong} onlink={go} /></div>{/if}
         </div>
       {:else}
         <div class="songs" class:rise={!came} use:begin class:long={album.songs.length > LONG} class:onward={!!maker && !found} class:discs={inView.length > 1} style:--songs={Math.max(1, album.songs.length)}>
@@ -1786,7 +1789,7 @@
     grid-column: 1 / -1;
     padding: 18px 12px 8px;
   }
-  .drop:not(.sleeve) .besides {
+  .drop:not(.sleeve) .songs:not(.table) .besides {
     height: 58px;
   }
   /* a playlist, as Spotify lays one out: a row of headings that stays put, then one song to a row in columns.

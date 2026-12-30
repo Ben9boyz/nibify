@@ -33,7 +33,7 @@
     ['A song, a cover or a pin onto the player', 'Added to the queue, or played next'],
   ];
   const PLACES: [string, [string[], string][]][] = [
-    ['Anywhere', [[UNDO, 'Undo, while nibify offers it; again for the one before']]],
+    ['Anywhere', [[['T'], 'The full-screen turntable; again to close it'], [UNDO, 'Undo, while nibify offers it; again for the one before']]],
     [
       'Home',
       [
@@ -73,6 +73,7 @@
         [['↑', '↓'], 'Louder or softer'],
         [['M'], 'Mute'],
         [['L'], 'Like the song'],
+        [['T'], 'Close, as Esc does'],
         [['Esc'], 'Close'],
       ],
     ],

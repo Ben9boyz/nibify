@@ -42,6 +42,14 @@ describe('smaller covers', () => {
     expect(img.getAttribute('src')).toBe(album);
   });
 
+  it('…also where the 2D view has it by Spotify’s own address: your own playlists', () => {
+    const mine = `ab67706c0000da84${id}`;
+    document.body.innerHTML = `<img src="spotify:image:${mine}">`;
+    Object.defineProperties(document.images[0]!, { complete: { value: true }, naturalWidth: { value: 300 }, currentSrc: { value: `spotify:image:${mine}` } });
+    const { container } = render(Cover, { src: `spotify:image:${mine}`, title: 'Mine', cors: true, fades: true });
+    expect([...container.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([`https://i.scdn.co/image/${mine}`, `spotify:image:${mine}`]);
+  });
+
   it('a sleeve has the cover the page has already, until its own has come', async () => {
     const small = album.replace('b273', '1e02');
     document.body.innerHTML = `<img id="grid" src="${small}"><img id="other" src="${small.replace('0123', '3210')}">`;

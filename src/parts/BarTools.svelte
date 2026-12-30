@@ -15,7 +15,7 @@
 
 <span class="tools">
   <BarDj {spotify} />
-  <button type="button" class="nib-bar-turntable" aria-label="Full-screen turntable" title="Full screen, with the words" onclick={() => openFullScreen()}><Icon name="turntable" size={16} /></button>
+  <button type="button" class="nib-bar-turntable" aria-label="Full-screen turntable" aria-keyshortcuts="T" title="Full screen, with the words (T)" onclick={() => openFullScreen()}><Icon name="turntable" size={16} /></button>
   <BarLock />
   <SleepButton />
 </span>

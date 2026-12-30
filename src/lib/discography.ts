@@ -1,6 +1,7 @@
 // An artist's full discography: where the artists named in nibify's own drop-down and sleeve lead. It opens in the
 // drop-down or the sleeve itself (parts/RecordStack.svelte), so the browsing behind stays as it was; the page compact's
 // right-click ("Full discography") opens is one press further. (On Spotify's own pages artists lead to Spotify's page.)
+import { pageOf } from './uri';
 import type { Discography, SpotifyAdapter } from '../spotify/adapter';
 
 const idOf = (uri: string): string | null => uri.match(/^spotify:artist:([A-Za-z0-9]+)$/)?.[1] ?? null;
@@ -10,6 +11,9 @@ export function discographyOf(uri: string): string | null {
   const id = idOf(uri);
   return id && `/accueil/discographie/${id}`;
 }
+
+/** where a name leads: an artist to that, an album or a playlist to its page */
+export const hrefOf = (uri: string): string | null => discographyOf(uri) ?? pageOf(uri);
 
 const KEEP_MS = 10 * 60_000;
 const MOST = 12;

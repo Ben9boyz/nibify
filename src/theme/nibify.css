@@ -3210,10 +3210,45 @@ body.nibify.nib-adding .acc-page .acc-tile:not([data-takes]) {
 .nib-pull.aside {
   translate: 0 28px;
 }
-/* (Spotify's "Edit details" opened under it: src/lib/bigCover.ts) */
-body.nib-editing :is(.nib-pull, .nib-pull-dim) {
-  opacity: 0;
+/* (a theme's buttons, skins.css, are in the window's colours, their text in the record's own: a light record in a dark room, or
+   the other way round, had it unreadable. Over a theme of your own too) */
+:root:root:root[data-ground='dark'] body.nibify :is(.nib-drop, .nib-pull) .drop:is([data-nib-page='light'] *) .acts > .ghost,
+:root:root:root[data-ground='light'] body.nibify :is(.nib-drop, .nib-pull) .drop:is([data-nib-page='dark'] *) .acts > .ghost {
+  background: var(--nib-glass);
+  box-shadow: none;
+}
+/* (Spotify's "Edit details" opened under it, and is seen through an opening in it: src/lib/bigCover.ts. The rest is as dark
+   as Spotify has its page behind it) */
+.nib-pull.nib-editing,
+.nib-pull-dim.nib-editing {
   pointer-events: none;
+}
+.nib-pull.nib-editing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  border-radius: inherit;
+  /* fixed colour: Spotify's own, dark in a light room too */
+  background: rgba(0, 0, 0, 0.6);
+  animation: nib-editing 200ms ease;
+}
+@keyframes nib-editing {
+  from {
+    opacity: 0;
+  }
+}
+/* a layer over everything (a cover shown large): only what's in it is seen */
+.nib-over-all {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
 }
 
 /* (its place on the page stays empty till it's there) */

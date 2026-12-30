@@ -94,6 +94,7 @@ const spotify = createFakeSpotify({
   start: '/accueil',
   stored: { 'accueil:moods': JSON.stringify({ items: Object.fromEntries(albums.flatMap((a, i) => [[a.uri, i % 3 ? ['Chill'] : ['Intense']], ...a.songs.map((s) => [s.uri, i % 3 ? ['Chill'] : ['Intense']])])) }) },
   albums,
+  radio: [{ ...fakeTrack('Tideline', 'spotify:album:new'), artists: [artist('The Undertows')], album: { name: 'Glass Weather', uri: 'spotify:album:new' }, coverUrl: cover(31) }],
   library,
   playlists: [{ uri: 'spotify:playlist:p0', name: 'In a sea mood', songs: albums.flatMap((a) => a.songs).slice(0, 200).map((s, k) => ({ ...s, addedAt: Date.now() - k * 86_400_000 })) }, ...library.flatMap((n) => (n.kind === 'folder' ? n.items : [n])).filter((n) => n.uri !== 'spotify:playlist:p0').map((n, i) => ({ uri: n.uri, name: n.name, songs: albums[i % albums.length]!.songs }))],
   lyrics: Object.fromEntries(albums[0]!.songs.map((s) => [s.uri, lyrics])),
