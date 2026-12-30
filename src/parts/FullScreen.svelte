@@ -23,6 +23,7 @@
   import { createPlayer } from '../lib/player.svelte';
   import { createQueue } from '../lib/queue.svelte';
   import { settings } from '../lib/settings.svelte';
+  import { keepInside, stepInto } from '../lib/focus';
   import { chipText, isOn } from '../lib/lock';
   import { locks, lockedStep } from '../lib/lock.svelte';
   import type { Album, Repeat, ShelfRecord, SpotifyAdapter, Track } from '../spotify/adapter';
@@ -214,6 +215,7 @@
   let still = $state(false);
   /** gone about with Tab, till the mouse moves: what has the focus stays plain to see */
   let tabbed = $state(false);
+  let full = $state<HTMLElement>();
   let resting: ReturnType<typeof setTimeout> | undefined;
   function wake(): void {
     still = false;
@@ -424,6 +426,20 @@
     else if (looking) looking = false;
     else onclose();
   };
+  // (Tab goes round in here: past the last button it went on into Spotify's panel, awake behind this for its Canvas, unseen.
+  // The record held up keeps it to itself, and Spotify's own view, with a video, is its own.)
+  $effect(() => (full && !aside && !holding ? keepInside(full) : undefined));
+  // (the Look panel opened from the keyboard: the next Tab is its first button, and closed, you're back on the one that opened it)
+  let lookBox = $state<HTMLElement>();
+  let lookButton = $state<HTMLElement>();
+  $effect(() => {
+    if (!lookBox || !untrack(() => tabbed)) return;
+    stepInto(lookBox);
+    return () => {
+      const on = document.activeElement;
+      if ((!on || on === document.body) && lookButton?.isConnected) lookButton.focus({ preventScroll: true });
+    };
+  });
   onMount(() => {
     x?.focus();
     wake();
@@ -461,7 +477,7 @@
 
 <!-- (a press on the empty room puts away what's open over it; Esc does the same from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="full" class:aside class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
+<div class="full" bind:this={full} class:aside class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
     tabbed = false;
     wake();
@@ -476,7 +492,7 @@
   {/if}
   {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} aside={!side} bind:shows={canvasOn} />{/if}
   {#if looking}
-    <div class="lookpanel" role="group" aria-label="The record and the player">
+    <div class="lookpanel" bind:this={lookBox} role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
     </div>
   {/if}
@@ -551,7 +567,7 @@
             {/if}
             <span class="ends" class:four={hasFilm}>
             {#if hasFilm}<button class="cb sm" type="button" onclick={toFilm} aria-label="Music video" title="Watch the music video"><Icon name="film" size={18} /></button>{/if}
-            <button class="cb sm" class:sel={looking} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
+            <button class="cb sm" class:sel={looking} bind:this={lookButton} type="button" onclick={() => (looking = !looking)} aria-label="Look" aria-expanded={looking} title="The record and the player"><Icon name="tune" size={18} /></button>
             <button class="cb sm" type="button" bind:this={x} onclick={onclose} aria-label="Close full screen" title="Close (Esc)"><Icon name="x" size={18} /></button>
             </span>
           </span>
@@ -567,7 +583,7 @@
       </div>
     </div>
 
-    {#if side}<div class="side" class:under={picking}>
+    {#if side}<div class="side" class:under={picking} inert={picking || looking}>
       <section class="words" aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
         {#if side === 'words'}
           <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={rows.length > 1 ? line : undefined} />

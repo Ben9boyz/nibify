@@ -95,6 +95,14 @@
     });
   });
   const reading = () => (readingUntil = Date.now() + 4000);
+  /** gone to with the keyboard: in the middle, not in the faded ends, and it stays there a while as if scrolled to */
+  const reached = (e: FocusEvent) => {
+    const button = e.target as HTMLElement;
+    const line = button.closest('li');
+    if (!list || !line || !button.matches(':focus-visible')) return;
+    reading();
+    list.scrollTo?.({ top: line.offsetTop - list.clientHeight / 2 + line.clientHeight / 2, behavior: calm ? 'auto' : 'smooth' });
+  };
   const seek = (ms: number) => {
     readingUntil = 0;
     onseek(ms);
@@ -108,7 +116,7 @@
   {#if !track}
     <p class="quiet">Words will come with the music.</p>
   {:else if drawn}
-    <ol bind:this={list} class:going={!lyrics} inert={!lyrics} onwheel={reading} ontouchmove={reading}>
+    <ol bind:this={list} class:going={!lyrics} inert={!lyrics} onwheel={reading} ontouchmove={reading} onfocusin={reached}>
       {#each drawn.lines as line, i (i)}
         <li class:sung={i === sung} class:past={sung >= 0 && i < sung} class:pause={!line.text}>
           {#if drawn.synced}
@@ -150,8 +158,9 @@
     /* (the lines' offsetTop counts from here, so the sung one is centred in the panel as in full screen) */
     position: relative;
     list-style: none;
-    margin: 0;
-    padding: 0;
+    /* (room at the left for the ring round a line gone to with the keyboard: the box cuts it) */
+    margin: 0 0 0 -6px;
+    padding: 0 0 0 6px;
     min-height: 0;
     height: 100%;
     /* (a few lines only: in the middle) */
@@ -180,7 +189,7 @@
   /* in the Now Playing panel: a window of a few lines, the sung one in the middle */
   .small ol {
     height: 240px;
-    padding: 100px 0;
+    padding: 100px 0 100px 6px;
     font-size: 19px;
   }
   .small :is(ol, .credit) {

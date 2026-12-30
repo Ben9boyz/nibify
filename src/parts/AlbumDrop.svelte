@@ -1135,8 +1135,13 @@
   }
   .title:focus-visible {
     outline: 2px solid var(--nib-brass);
-    outline-offset: 4px;
+    outline-offset: 3px;
     border-radius: 4px;
+  }
+  /* (its box cut the ring down to a stroke at the end) */
+  h3:has(> .title:focus-visible) {
+    overflow: clip;
+    overflow-clip-margin: 6px;
   }
   .acts {
     display: flex;

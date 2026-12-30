@@ -499,3 +499,23 @@ describe('a record brought over to the deck', () => {
     await waitFor(() => expect(shown()).toBe(b!.coverUrl));
   });
 });
+
+it('Tab goes round inside it, not on to Spotify’s panel behind; Look opened from the keyboard has it, and gives it back', async () => {
+  const behind = document.createElement('button');
+  stop = setup({ Morning: SYNCED }).stop;
+  openFullScreen();
+  document.body.append(behind);
+  const box = dialog()!;
+  const stops = () => [...box.querySelectorAll<HTMLElement>('button, input, a[href]')].filter((e) => e.tabIndex >= 0 && !e.closest('[inert]'));
+  stops().at(-1)!.focus();
+  await fireEvent.keyDown(document.activeElement!, { key: 'Tab' });
+  expect(document.activeElement).toBe(stops()[0]);
+  const look = screen.getByRole('button', { name: 'Look' });
+  look.focus();
+  await fireEvent.click(look);
+  expect(document.activeElement).toBe(box.querySelector('.lookpanel'));
+  // (the words lie under it)
+  expect(box.querySelector<HTMLElement>('.side')!.inert).toBe(true);
+  await fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  await waitFor(() => expect(document.activeElement).toBe(look));
+});

@@ -60,3 +60,19 @@ it('open at the sung line at once; from then on they glide', async () => {
   expect(went.mock.calls.map(([to]) => to.behavior)).toEqual(['auto', 'smooth']);
   delete (Element.prototype as any).scrollTo;
 });
+
+it('gone to with the keyboard, a line comes to the middle; pressed with the mouse, nothing moves', async () => {
+  const spotify = createFakeSpotify();
+  vi.spyOn(spotify, 'lyrics').mockResolvedValue({ ...LYRICS, lines: [{ ms: 0, text: 'One' }, { ms: 60000, text: 'Two' }] });
+  render(Words, { spotify, track, positionMs: 0, paused: false, onseek: () => {} } as any);
+  await vi.advanceTimersByTimeAsync(10);
+  const two = screen.getByRole('button', { name: 'Two' });
+  const moved = vi.fn();
+  two.closest('ol')!.scrollTo = moved as any;
+  const matches = vi.spyOn(two, 'matches').mockReturnValue(false);
+  await fireEvent.focusIn(two);
+  expect(moved).not.toHaveBeenCalled();
+  matches.mockReturnValue(true);
+  await fireEvent.focusIn(two);
+  expect(moved).toHaveBeenCalledTimes(1);
+});
