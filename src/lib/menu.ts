@@ -58,7 +58,13 @@ let current: { menu: Element; song: Within } | null = null;
 let pressed: { on: string; at: number } | null = null;
 /** how long each took: until the menu was there, and until it was drawn */
 const took: { on: string; ms: number; drawn: number; heard: number; box: number }[] = [];
-export const menuReport = (): string =>
+export const menuReport = (): string => timesTold() + failuresTold();
+/** what Spotify's menus that couldn't be drawn said (accueil's `MenuGuard`) */
+const failuresTold = (): string =>
+  Object.entries((window as unknown as { nibMenuErrors?: Record<string, string> }).nibMenuErrors ?? {})
+    .map(([kind, why]) => `; the ${kind} menu can't be drawn: ${why}`)
+    .join('');
+const timesTold = (): string =>
   took.length ? took.map((t) => `${t.on} ${t.ms}/${t.drawn || '?'} ms (heard after ${t.heard}, its empty box after ${t.box})`).join(' | ') : '(none yet)';
 /** when the button was pressed: a window busy with something else gets to it later, and that is waited for too */
 const since = (e: MouseEvent) => (e.isTrusted && e.timeStamp > 0 ? e.timeStamp : performance.now());

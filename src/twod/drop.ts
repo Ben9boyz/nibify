@@ -11,6 +11,7 @@ import RecordStack from '../parts/RecordStack.svelte';
 import { opensNow } from '../lib/settings.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
+import { barCoverAhead } from '../lib/barCover';
 import { pointedAt, pointedAway } from '../lib/pointed';
 import { readRecord } from '../lib/records';
 import { dressIn, warmPage } from '../lib/room.svelte';
@@ -496,6 +497,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     const card = (e.target as Element | null)?.closest?.<HTMLElement>(ALBUM_CARD);
     if (!card || (e.relatedTarget instanceof Node && card.contains(e.relatedTarget))) return;
     pointedAt(() => {
+      barCoverAhead(card.querySelector('img')?.src);
       const opens = opensNow(card.dataset.uri!);
       if (card.isConnected && (opens === 'drop' || opens === 'sleeve')) readAhead(card);
     });

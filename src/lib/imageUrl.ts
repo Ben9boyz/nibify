@@ -47,6 +47,13 @@ export function biggerCover(url: string | null | undefined): string | null {
   return coverSizes(url)?.split(', ')[2]?.split(' ')[0] ?? null;
 }
 
+/** The same cover in the size another one is shown in. Null: either's sizes aren't known. */
+export function inSizeOf(url: string | null | undefined, shown: string | null | undefined): string | null {
+  const album = /^(https:\/\/i\.scdn\.co\/image\/ab67616d0000)([0-9a-f]{4})([0-9a-f]+)$/i;
+  const [one, other] = [album.exec(url ?? ''), album.exec(shown ?? '')];
+  return one && other ? one[1]! + other[2]! + one[3]! : null;
+}
+
 /** What a picture is, whichever of Spotify's sizes of it is asked for; any other address is its own. */
 export function pictureOf(url: string): string {
   const cover = /^https:\/\/i\.scdn\.co\/image\/(ab67616d0000|ab6761610000)[0-9a-f]{4}([0-9a-f]+)$/i.exec(url);

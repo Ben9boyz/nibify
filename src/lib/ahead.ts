@@ -3,6 +3,7 @@
 // itself from its first turn, with nothing left to work out in the moment everything moves. The two next ones: skipping
 // on finds the second there too. Done when the window has nothing else to do, not while it's hidden.
 import { coverNow, sceneAhead } from './room.svelte';
+import { barCoverAhead } from './barCover';
 import { coverHttps, midCover } from './imageUrl';
 import { isDrawn, pressingAhead } from './pressing';
 import { settings } from './settings.svelte';
@@ -32,6 +33,7 @@ export function startAhead(spotify: SpotifyAdapter, { read = coverNow, waitMs = 
     const { queued, nextFrom } = spotify.queue();
     const playing = spotify.nowPlaying().track?.coverUrl;
     const next = new Set([...queued.slice(0, SONGS), ...nextFrom.slice(0, SONGS)].slice(0, SONGS).map((e) => e.track.coverUrl));
+    for (const url of next) barCoverAhead(url);
     const turn = ++turns;
     let first = true;
     for (const url of [...next].filter((u) => u && u !== playing).slice(0, COVERS) as string[]) {

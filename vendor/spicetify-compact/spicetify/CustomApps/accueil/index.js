@@ -1322,7 +1322,11 @@ const badMenus = new Set();
 class MenuGuard extends React.Component {
   constructor(props) { super(props); this.state = { failed: false }; }
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error) { console.warn(`[accueil] menu ${this.props.kind} :`, error); }
+  componentDidCatch(error) {
+    console.warn(`[accueil] menu ${this.props.kind} :`, error);
+    // (for nibify's Report: src/lib/menu.ts)
+    (window.nibMenuErrors ??= {})[this.props.kind] = String(error?.message ?? error).slice(0, 160);
+  }
   render() {
     if (!this.state.failed) return this.props.children;
     badMenus.add(this.props.kind);
