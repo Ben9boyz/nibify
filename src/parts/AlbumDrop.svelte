@@ -17,7 +17,7 @@
   import Cover from './Cover.svelte';
   import { onceDrawn, typedIn } from '../lib/focus';
   import { onFind } from '../lib/findKey';
-  import { heardKey, onTop, shows } from '../lib/onTop';
+  import { heardKey, onTop } from '../lib/onTop';
   import Menu, { type MenuEntry } from './Menu.svelte';
   import { intoNewPlaylist, intoPlaylist, playlistsFor } from '../lib/intoPlaylist';
   import { byDisc, discHeadings } from '../lib/byDisc';
@@ -436,13 +436,7 @@
   async function onCover(e: Event): Promise<void> {
     const box = (e.currentTarget as Element).querySelector('.jacket') ?? (e.currentTarget as Element);
     if (!own) return void (cover && showCover(cover, name, box));
-    // (what was changed there shows here as its window goes)
-    if (!(await editDetails(spotify, uri, box))) return say('Spotify didn’t open its Edit details. Try the playlist’s own page.');
-    const stop = every(() => {
-      if (shows('[role="dialog"][aria-modal="true"], .GenericModal')) return;
-      stop();
-      for (const ms of [300, 2500]) setTimeout(() => window.dispatchEvent(new CustomEvent('nibify:edited', { detail: uri })), ms);
-    }, 500);
+    if (!(await editDetails(spotify, uri, box, name))) say('Spotify didn’t open its Edit details. Press the cover on the playlist’s own page.');
   }
   /** (it just opens: names don't fly) */
   function leaveFor(uri: string): void {

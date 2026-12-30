@@ -32,7 +32,7 @@ it("Edit details is Spotify's own: the item in the playlist's menu, opened out o
   }, { once: true });
   const spotify = createFakeSpotify();
   const at = spotify.location();
-  expect(await editDetails(spotify, 'spotify:playlist:p', from())).toBe(true);
+  expect(await editDetails(spotify, 'spotify:playlist:p', from(), 'Mine')).toBe(true);
   expect(editReport()).toBe("by its menu's Edit details");
   expect(spotify.location()).toBe(at);
   expect(document.body.classList.contains('nib-menu-quiet')).toBe(false);
@@ -42,7 +42,47 @@ it('where no menu can be opened, by the cover on its own page', async () => {
   document.querySelector('.Root__main-view')!.innerHTML = '<div class="main-entityHeader-imageContainer"><button></button></div>';
   document.querySelector('button')!.addEventListener('click', () => document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-modal="true"></div>'));
   const spotify = createFakeSpotify();
-  expect(await editDetails(spotify, 'spotify:playlist:p', from())).toBe(true);
+  expect(await editDetails(spotify, 'spotify:playlist:p', from(), 'Mine')).toBe(true);
   expect(spotify.location()).toBe('/playlist/p');
   expect(editReport()).toMatch(/by the cover on its page/);
+  // (its window shut: back to where you were, and what changed is read again)
+  let read = '';
+  window.addEventListener('nibify:edited', (e) => (read = (e as CustomEvent).detail), { once: true });
+  document.querySelector('[role="dialog"]')!.remove();
+  await waitFor(() => expect(spotify.location()).not.toBe('/playlist/p'));
+  await waitFor(() => expect(read).toBe('spotify:playlist:p'));
+});
+
+it("the page that's still there may be another playlist's: its cover isn't pressed", async () => {
+  const main = document.querySelector('.Root__main-view')!;
+  const head = (name: string) => `<div class="main-entityHeader-container"><button data-testid="edit-image-button"></button><h1>${name}</h1></div>`;
+  main.innerHTML = head('Another');
+  let wrong = false;
+  main.querySelector('button')!.addEventListener('click', () => (wrong = true));
+  const done = editDetails(createFakeSpotify(), 'spotify:playlist:p', from(), 'Mine');
+  setTimeout(() => {
+    main.innerHTML = head('Mine');
+    main.querySelector('button')!.addEventListener('click', () => document.body.insertAdjacentHTML('beforeend', '<dialog open></dialog>'));
+  }, 120);
+  expect(await done).toBe(true);
+  expect(wrong).toBe(false);
+});
+
+it('opened under the sleeve: the sleeve makes way till it is shut', async () => {
+  document.body.insertAdjacentHTML('beforeend', '<span data-nib-menu-host></span><div class="nib-pull" role="dialog"></div>');
+  const theirs = document.querySelector('.Root__main-view')!;
+  window.addEventListener('nibify:menu', () => {
+    document.body.insertAdjacentHTML('beforeend', '<div role="menu"><button role="menuitem">Edit details</button></div>');
+    document.querySelector('[role="menuitem"]')!.addEventListener('click', () => (theirs.innerHTML = '<dialog open></dialog>'));
+  }, { once: true });
+  document.elementFromPoint = () => document.querySelector('.nib-pull');
+  try {
+    expect(await editDetails(createFakeSpotify(), 'spotify:playlist:p', from(), 'Mine')).toBe(true);
+    expect(document.body.classList.contains('nib-editing')).toBe(true);
+    expect(editReport()).toMatch(/under the sleeve/);
+    theirs.innerHTML = '';
+    await waitFor(() => expect(document.body.classList.contains('nib-editing')).toBe(false));
+  } finally {
+    delete (document as Partial<Document>).elementFromPoint;
+  }
 });

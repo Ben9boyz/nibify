@@ -110,7 +110,7 @@ const BIN = '<path d="M5.25 3v-.917C5.25.933 6.183 0 7.333 0h1.334c1.15 0 2.083.
 
 const itemsOf = (menu: Element) => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((i) => i.closest('[role="menu"]') === menu);
 /** what an item says, without the letters of its shortcut */
-const says = (item: Element) => {
+export const says = (item: Element) => {
   const words = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
   for (let t = words.nextNode() as Text | null; t; t = words.nextNode() as Text | null) if (t.data.trim()) return t.data.trim();
   return '';

@@ -4,11 +4,11 @@
 import { findLate } from './findKey';
 
 const OVER =
-  '[aria-modal="true"], .GenericModal, [role="menu"], #nibify-settings-panel, #nibify-full:not(.nib-leaving), [role="dialog"][aria-label="Takanaka"]';
+  '[aria-modal="true"], dialog[open], .GenericModal, [role="menu"], #nibify-settings-panel, #nibify-full:not(.nib-leaving), [role="dialog"][aria-label="Takanaka"]';
 
 /** (a page that isn't drawn at all, as in the tests, has no sizes to go by) */
 const drawn = () => document.documentElement.getClientRects().length > 0;
-const seen = (el: Element): boolean =>
+export const seen = (el: Element): boolean =>
   !el.closest('[aria-hidden="true"], [inert]') &&
   el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false &&
   (!drawn() || [el, ...el.querySelectorAll('*')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1; }));

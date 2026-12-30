@@ -201,7 +201,6 @@ const EN = {
   "Par écoute récente, en attendant le nombre d'écoutes": "By recent plays, until play counts build up",
   "Discographie complète": "Full discography",
   "Dans ta bibliothèque": "In your library",
-  "✓ dans ta bibliothèque": "✓ in your library",
   "page de l'artiste": "artist page",
   "← Retour": "← Back",
   "Albums": "Albums",
@@ -1401,7 +1400,9 @@ function Card({ card }) {
       card.img ? h("img", { ...nibCover(card.img), alt: "", draggable: false }) : h("div", { className: "acc-ph" }),
       h("button", { className: "acc-play", "aria-label": tr("Lire ") + card.name, onClick: (e) => { e.stopPropagation(); play(card.uri); } }, h(PlayIcon))),
     h("div", { className: "acc-name" }, card.name),
-    card.sub && h("div", { className: "acc-sub" }, card.sub)));
+    card.sub && h("div", { className: "acc-sub" },
+      // nibify: (in words at the line's end, it was always cut off)
+      card.nibIn && h("span", { className: "nib-in-library", role: "img", title: tr("Dans ta bibliothèque"), "aria-label": tr("Dans ta bibliothèque") }, h(CheckIcon)), card.sub)));
 }
 
 // nibify: (a card is drawn anew only when it changes: a grid that grows had every one drawn again)
@@ -2917,7 +2918,7 @@ function Discography({ id }) {
     const list = d.releases.filter((r) => keep(r) && says(r)).sort((a, b) =>
       sort === "az" ? byName(a, b) : (sort === "old" ? 1 : -1) * a.date.localeCompare(b.date));
     // (nibify: each card made once, so picking a kind or typing draws only what's new)
-    const cards = list.map((r) => (r.card ||= { ...r, sub: [r.date.slice(0, 4), RELEASE_ONE[r.type] || "", r.tracks ? tr(r.tracks > 1 ? "{n} titres" : "{n} titre", { n: r.tracks }) : "", r.saved ? tr("✓ dans ta bibliothèque") : ""].filter(Boolean).join(" · ") }));
+    const cards = list.map((r) => (r.card ||= { ...r, sub: [r.date.slice(0, 4), RELEASE_ONE[r.type] || "", r.tracks ? tr(r.tracks > 1 ? "{n} titres" : "{n} titre", { n: r.tracks }) : ""].filter(Boolean).join(" · "), nibIn: r.saved }));
     const chip = (t, label, n) => n > 0 && h("button", { key: t, className: "acc-schip" + (type === t ? " is-on" : ""), onClick: () => setType(t) }, label, h("span", { className: "acc-chip-n" }, n));
     return h(React.Fragment, null,
       nibTheirs ? h("div", { className: "acc-disco-head is-empty" }) : h("div", { className: "acc-disco-head" },

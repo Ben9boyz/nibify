@@ -1314,6 +1314,15 @@ body.nibify .acc-page .acc-disco-name {
   font-weight: 500;
   line-height: 1.05;
 }
+body.nibify .acc-page .nib-in-library {
+  display: inline-block;
+  margin-inline-end: 4px;
+  color: var(--nib-brass);
+  vertical-align: -2px;
+}
+body.nibify .acc-page .nib-in-library svg {
+  display: block;
+}
 body.nibify .acc-page .acc-disco-head ~ .acc-grid .acc-sub {
   display: block;
   overflow: hidden;
@@ -3169,6 +3178,11 @@ body.nibify.nib-adding .acc-page .acc-tile:not([data-takes]) {
 }
 .nib-pull.aside {
   translate: 0 28px;
+}
+/* (Spotify's "Edit details" opened under it: src/lib/bigCover.ts) */
+body.nib-editing :is(.nib-pull, .nib-pull-dim) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* (its place on the page stays empty till it's there) */
