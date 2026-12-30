@@ -58,6 +58,6 @@ describe('a theme', () => {
 });
 
 it("the album's light stands off a dark room, and is pale in a light one", () => {
-  const aura = auraOf(['#b42828', '#3c3cbe', '#1e1e1e']);
+  const aura = auraOf(['#b42828', '#3c3cbe']);
   expect(contrast(auraColour(aura, 'light')!, '#1a1a1a')).toBeGreaterThan(contrast(auraColour(aura, 'dark')!, '#1a1a1a'));
 });

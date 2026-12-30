@@ -178,6 +178,27 @@ describe('the Spicetify adapter', () => {
     expect(spotify.needsReport().missing.length).toBeGreaterThan(10);
   });
 
+  it('says what is in the library, and hears it change, here or in Spotify', async () => {
+    stubSpicetify();
+    const heard: Record<string, () => void> = {};
+    const events = { addListener: vi.fn((name: string, cb: () => void) => (heard[name] = cb)), removeListener: vi.fn() };
+    const contains = vi.fn(async (...uris: string[]): Promise<unknown> => uris.map((u) => u.endsWith('a')));
+    (globalThis as Record<string, any>).Spicetify.Platform.LibraryAPI = { contains, add: vi.fn(async () => {}), remove: vi.fn(async () => {}), getEvents: () => events };
+    const s = createSpicetifyAdapter();
+    expect(await s.inLibrary(['spotify:track:a', 'spotify:album:b'])).toEqual([true, false]);
+    const cb = vi.fn();
+    const off = s.onLibraryChange(cb);
+    heard.update!();
+    await s.setLiked('spotify:album:b', true);
+    expect(cb).toHaveBeenCalledTimes(2);
+    off();
+    await s.setLiked('spotify:album:b', false);
+    expect(cb).toHaveBeenCalledTimes(2);
+    expect(events.removeListener).toHaveBeenCalled();
+    contains.mockResolvedValueOnce(undefined);
+    await expect(s.inLibrary(['spotify:track:a'])).rejects.toThrow();
+  });
+
   it('gives the songs liked last, newest first, without what no longer plays', async () => {
     stubSpicetify();
     const song = (n: string, day: number, more = {}) => ({ uri: `spotify:track:${n}`, addedAt: `2026-01-0${day}T00:00:00Z`, ...more });
@@ -396,6 +417,7 @@ describe('the Spicetify adapter', () => {
               gallery: { items: [{ sources: [{ url: 'https://i.scdn.co/image/g1', width: 960 }] }, { sources: [{ url: 'spotify:image:ab12', width: 960 }] }] },
             },
             headerImage: { data: { sources: [{ url: 'https://i.scdn.co/image/h', maxWidth: 1000 }, { url: 'https://i.scdn.co/image/H', maxWidth: 2660 }] } },
+            relatedContent: { relatedArtists: { items: [{ uri: 'spotify:artist:c', profile: { name: 'Clairo' }, visuals: { avatarImage: { sources: [{ url: 'https://i.scdn.co/image/cs', width: 160 }, { url: 'https://i.scdn.co/image/cl', width: 640 }] } } }, { uri: 'spotify:artist:d', profile: { name: 'Dodie' } }, null] } },
             discography: {
               topTracks: { items: [{ uid: 'u', track: { uri: 'spotify:track:t', name: 'Coffee', playcount: '1234567', duration: { totalMilliseconds: 90000 }, artists: { items: [{ uri: 'spotify:artist:b', profile: { name: 'beabadoobee' } }] }, albumOfTrack: { uri: 'spotify:album:a', coverArt: { sources: [{ url: 'https://i.scdn.co/image/c', width: 300 }] } } } }, { track: null }] },
               popularReleasesAlbums: { items: [{ id: 's', type: 'SINGLE' }, { id: 'a', uri: 'spotify:album:a', type: 'ALBUM' }, { id: 'b', type: 'ALBUM' }] },
@@ -417,6 +439,7 @@ describe('the Spicetify adapter', () => {
       bannerUrl: 'https://i.scdn.co/image/H',
       popular: [{ uri: 'spotify:track:t', name: 'Coffee', artists: [{ name: 'beabadoobee', uri: 'spotify:artist:b' }], albumUri: 'spotify:album:a', coverUrl: 'https://i.scdn.co/image/c', durationMs: 90000, plays: 1234567 }],
       topAlbums: ['spotify:album:a', 'spotify:album:b'],
+      related: [{ uri: 'spotify:artist:c', name: 'Clairo', imageUrl: 'https://i.scdn.co/image/cl' }, { uri: 'spotify:artist:d', name: 'Dodie', imageUrl: null }],
     });
     s.GraphQL = undefined;
     s.CosmosAsync = { get: async () => ({ error: { status: 403 } }) };

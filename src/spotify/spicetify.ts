@@ -2,7 +2,7 @@
 import { bigViewUp, isExpanding } from '../lib/film';
 import { every } from '../lib/beat';
 import { rememberPlaces } from '../lib/putBack';
-import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, PopularSong, Queue, QueueEntry, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
+import type { Album, Artist, ArtistInfo, Device, LibraryNode, Lyrics, NowPlaying, PlaylistRef, PopularSong, Queue, QueueEntry, RelatedArtist, Repeat, SkipKind, SpotifyAdapter, Track, Discography, Release } from './adapter';
 import { coverHttps } from '../lib/imageUrl';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -86,6 +86,12 @@ export function topAlbumsOf(a: any): string[] {
   const uris = all.filter((r) => r?.type === 'ALBUM').map((r) => r.uri ?? (r.id ? `spotify:album:${r.id}` : ''));
   return [...new Set<string>(uris.filter(Boolean))];
 }
+/** Those their listeners like too, as their own page's "Fans also like" has them. */
+export function relatedOf(a: any): RelatedArtist[] {
+  return (a?.relatedContent?.relatedArtists?.items ?? [])
+    .filter((r: any) => r?.uri && r.profile?.name)
+    .map((r: any) => ({ uri: r.uri, name: r.profile.name, imageUrl: coverHttps(biggest(r.visuals?.avatarImage?.sources)) }));
+}
 /** The largest of a picture's copies: by how wide each is said to be, else by its name, else the first. */
 const SIZES = ['small', 'standard', 'large', 'xlarge'];
 export function biggest(sources: readonly any[] | null | undefined): string | null {
@@ -156,6 +162,8 @@ export function addedOf(item: any): { addedAt?: number } {
 export function createSpicetifyAdapter(): SpotifyAdapter {
   const Player = Spicetify.Player;
   const History = Spicetify.Platform.History;
+  /** who hears of the library's changes: nibify's own are told of here, should Spotify not */
+  const libraryHeard = new Set<() => void>();
   /** the page you're on was reached by going back or forward (undefined: Spotify doesn't say) */
   let wentBack: boolean | undefined;
   let latest: string | undefined;
@@ -389,8 +397,25 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     toggleMute: () => Player.toggleMute(),
     async setLiked(uri, on) {
       const library = Spicetify.Platform?.LibraryAPI;
-      if (library?.add) return void (await (on ? library.add({ uris: [uri] }) : library.remove({ uris: [uri] })));
+      if (library?.add) {
+        await (on ? library.add({ uris: [uri] }) : library.remove({ uris: [uri] }));
+        return libraryHeard.forEach((cb) => cb());
+      }
       if (playing()?.uri === uri && safe(() => Player.getHeart(), false) !== on) Player.toggleHeart();
+    },
+    async inLibrary(uris) {
+      const got = await Spicetify.Platform.LibraryAPI.contains(...uris);
+      if (!Array.isArray(got)) throw new Error(`Spotify gave no answer about ${uris.length} of the library`);
+      return got.map(Boolean);
+    },
+    onLibraryChange(cb) {
+      libraryHeard.add(cb);
+      const events = safe(() => Spicetify.Platform.LibraryAPI.getEvents(), null);
+      safe(() => events?.addListener('update', cb), null);
+      return () => {
+        libraryHeard.delete(cb);
+        safe(() => events?.removeListener('update', cb), null);
+      };
     },
     async newestLiked(most) {
       const got = await Spicetify.Platform.LibraryAPI.getTracks({ limit: most, offset: 0, sort: { field: 'ADDED_AT', order: 'DESC' } });
@@ -511,6 +536,7 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           bannerUrl: coverHttps(biggest(a.headerImage?.data?.sources) ?? biggest(a.visuals?.headerImage?.sources)),
           popular: safe(() => popularOf(a), []),
           topAlbums: safe(() => topAlbumsOf(a), []),
+          related: safe(() => relatedOf(a), []),
         };
       };
       const viaWebApi = async (): Promise<ArtistInfo | null> => {
@@ -553,8 +579,8 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
           songs: r.tracks?.totalCount ?? 0,
         }));
       const artist = await about;
-      const { monthlyListeners, bannerUrl, popular, topAlbums } = artist ?? {};
-      return { uri, name: artist?.name ?? '', imageUrl: artist?.imageUrl ?? null, releases, monthlyListeners, bannerUrl, popular, topAlbums };
+      const { monthlyListeners, bannerUrl, popular, topAlbums, related } = artist ?? {};
+      return { uri, name: artist?.name ?? '', imageUrl: artist?.imageUrl ?? null, releases, monthlyListeners, bannerUrl, popular, topAlbums, related };
     },
     // #9. An album with its songs' disc and number. First Spotify's own GraphQL (getAlbum, as the 2D view reads
     // everything), then the Web API through CosmosAsync, which Spotify may refuse; an empty answer is a failure.

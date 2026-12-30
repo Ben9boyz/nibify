@@ -7,6 +7,7 @@
 // everything (nibify.css --nib-paint veils it in the room's colour). A canvas can blur and fade one picture where CSS can't blur
 // one background layer, so it is made here once per cover.
 import type { Blur, Graded } from './grade';
+import { lightsFromPixels, type Lights } from './aura';
 import { graded } from './gradeAside';
 import { extremes, softened, toneFromPixels, type CoverTone } from './ground';
 import { biggerCover, coverHttps, midCover, pictureOf } from './imageUrl';
@@ -17,6 +18,8 @@ const SIZE = 24;
 export interface Look {
   palette: Palette | null;
   tone: CoverTone | null;
+  /** the colours seen on it, for a theme's light */
+  lights?: Lights | null;
   /** the cover blurred, a data: URL (null where it can't be made) */
   blur?: string | null;
   /** the lightest and darkest of that blurred cover, #rrggbb: what the room's text may lie over */
@@ -135,7 +138,7 @@ function read(url: string, early: (look: Look) => void): Promise<Look | null> {
         ctx.drawImage(img, 0, 0, SIZE, SIZE);
         const px = ctx.getImageData(0, 0, SIZE, SIZE).data;
         const palette = paletteFromPixels(px);
-        const look: Look = { palette, tone: accentOfRecord(toneFromPixels(px), palette), shows: extremes(softened(px, SIZE)) };
+        const look: Look = { palette, lights: lightsFromPixels(px), tone: accentOfRecord(toneFromPixels(px), palette), shows: extremes(softened(px, SIZE)) };
         early(look);
         const both = await graded(img, 'deep');
         done({ ...look, ...(both ? from(both) : { blur: null }) });

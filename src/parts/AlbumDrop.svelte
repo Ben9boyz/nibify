@@ -43,6 +43,8 @@
   import Icon from './Icon.svelte';
   import { along } from '../lib/along';
   import Sleeve from './Sleeve.svelte';
+  import MoreBy from './MoreBy.svelte';
+  import { canKeep, inLibrary } from '../lib/inLibrary.svelte';
   import { sizeOf } from '../lib/title';
   import { flipColumn, LIST_COLUMNS, settings, type SongColumn } from '../lib/settings.svelte';
 
@@ -55,6 +57,7 @@
     onready,
     variant = 'drop',
     onartist,
+    onrecord,
     onback,
     start = 0,
     flip,
@@ -72,7 +75,9 @@
     variant?: 'drop' | 'sleeve';
     /** an artist's name was pressed: their discography opens over it (parts/RecordStack.svelte), else its page */
     onartist?: (uri: string, name: string) => void;
-    /** it was opened from an artist's discography: back there */
+    /** another of the artist's records was pressed, under its songs: it opens over this one, among those it stood with */
+    onrecord?: (uri: string, shown: { name: string; coverUrl: string | null }, among: readonly { uri: string; name: string; coverUrl: string | null }[]) => void;
+    /** it was opened from an artist's discography, or from another record: back there */
     onback?: () => void;
     /** its songs scrolled this far from the start: it was open so when you left for a page */
     start?: number;
@@ -355,6 +360,17 @@
       queuedTimer = setTimeout(() => (queued = null), 1600);
     });
   }
+
+  /** ✓: the songs in Liked Songs, and the album in the library, as Spotify's own pages show it */
+  const mine = inLibrary(
+    // svelte-ignore state_referenced_locally (fixed for the drop-down's life)
+    spotify,
+    () => (album ? [uri, ...album.songs.map((s) => s.uri)] : []),
+  );
+  /** Spotify's name for records by many: no artist of whom there'd be more */
+  const VARIOUS = 'spotify:artist:0LyfQWJT6nXafLPZqxe9Of';
+  /** whose other records stand under its songs */
+  const maker = $derived(!isList && onrecord && !empty ? album?.artists.find((a) => a.uri.startsWith('spotify:artist:') && a.uri !== VARIOUS) : undefined);
 
   const discs = $derived(album && !isList ? byDisc(album.songs) : []);
   $effect(() => {
@@ -774,14 +790,15 @@
 {#snippet explicit(song: AlbumSong)}{#if song.explicit}<abbr class="e" title="Explicit">E</abbr>{/if}{/snippet}
 {#snippet popularity(n: number | undefined)}<span class="known" aria-hidden="true" title={!n ? undefined : n === loudest ? `The most played song in this ${what}` : `Played ${Math.max(1, Math.round((n / loudest) * 100))}% as much as this ${what}’s most played song`}><i style:width="{n ? Math.max(3, (n / loudest) * 100) : 0}%"></i></span>{/snippet}
 {#snippet figure(n: number | undefined)}<span class="all" title={n ? `Played ${full(n)} times on Spotify` : undefined}>{n ? compact(n) : ''}</span>{/snippet}
-{#snippet adder(song: AlbumSong)}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'plus'} size={15} /></button>{/snippet}
+{#snippet adder(song: AlbumSong)}<button class="q" class:done={queued === song.uri} type="button" onclick={(e) => enqueue(e, song)} onkeydown={(e) => e.stopPropagation()} aria-label="Add {song.name} to the queue" title={queued === song.uri ? 'In the queue' : 'Add to queue'}><Icon name={queued === song.uri ? 'check' : 'queue'} size={15} /></button>{/snippet}
+{#snippet keeper(of: { uri: string; name: string }, where: string, size: number)}{@const on = mine.has(of.uri)}<button class="keep" class:on type="button" aria-pressed={on} onclick={(e) => (e.stopPropagation(), mine.toggle(of.uri, short(of.name)))} onkeydown={(e) => e.stopPropagation()} aria-label="{of.name} in {where}" title={on ? `In ${where}: press to take it out` : `Add to ${where}`}><Icon name={on ? 'kept' : 'keep'} {size} /></button>{/snippet}
 {#snippet progress(song: { uri: string })}{#if song.uri === playingSong}<i class="far" aria-hidden="true" use:along={{ positionMs: player.now.positionMs, durationMs: player.now.track?.durationMs ?? 0, paused: player.now.paused }}></i>{/if}{/snippet}
 {#snippet number(song: AlbumSong)}{#if song === stoppedAt}<span class="n on"><button class="goon" type="button" onclick={(e) => (e.stopPropagation(), goBack())} onkeydown={(e) => e.stopPropagation()} aria-label="Go on from here, {clock(left!.ms)}" title="You stopped here, at {clock(left!.ms)}: go on" style:--at="{Math.min(1, left!.ms / song.durationMs)}turn"><i></i></button></span>{:else}<span class="n" class:on={song.uri === playingSong}>{#if song.uri === playingSong}<span class="eq" class:still={player.now.paused}><i></i><i></i><i></i></span>{:else}{song.n}{/if}</span>{/if}{/snippet}
 
 <!-- (a middle click on a name would open its bare address in a window of its own, where there's no Spotify) -->
 <section bind:this={section} class="drop" class:sleeve={variant === 'sleeve'} class:single class:picking={several} class:nested={!!onback} class:bare={!settings.recordPeeks} aria-label={name ? `${name}, its songs` : what} onauxclick={(e) => e.button === 1 && e.preventDefault()}>
   <button class="x" type="button" onclick={() => onclose()} aria-label="Close" title="Close (Esc)"><Icon name="x" size={17} /></button>
-  {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back to the discography" title="Back to the discography (Esc)"><Icon name="crate" size={17} /></button>{/if}
+  {#if onback}<button class="x back" type="button" onclick={onback} aria-label="Back" title="Back (Esc)"><Icon name="crate" size={17} /></button>{/if}
   {#if flip}
     <button class="x flip" type="button" disabled={!ends[0]} onpointerenter={reach(-1)} onclick={() => flip.go(-1, true)} aria-label="The one before" title="The one before (←)"><Icon name="back" size={16} /></button>
     <button class="x flip next" type="button" disabled={!ends[1]} onpointerenter={reach(1)} onclick={() => flip.go(1, true)} aria-label="The next one" title="The next one (→)"><Icon name="forward" size={16} /></button>
@@ -822,6 +839,7 @@
     <div class="acts">
       <button class="pri" type="button" disabled={empty} onclick={going ? toggle : begins} title={going || empty ? undefined : player.now.shuffle ? 'Shuffle is on: in any order' : 'From the start'}><Icon name={going ? 'pause' : 'play'} size={16} /> {going ? 'Pause' : single ? 'Play' : `Play ${what}`}</button>
       {#if !single}<button class="mix" class:on={player.now.shuffle} class:cant={player.now.cant?.shuffle} type="button" disabled={empty || album?.songs.length === 1} onclick={() => pressShuffle(spotify, player.refresh)} aria-label="Shuffle" aria-pressed={player.now.shuffle} title={album?.songs.length === 1 ? 'It has one song' : player.now.shuffle ? 'Shuffle is on' : 'Shuffle is off'}><Icon name="shuffle" size={20} /></button>{/if}
+      {#if album && mine.known && canKeep(uri)}{@render keeper({ uri, name }, 'your library', 22)}{/if}
       {#if resumes}<button class="ghost" type="button" onclick={goOnHere} title="Where you are: {resumes}, {clock(player.now.positionMs)}"><Icon name="turntable" size={16} /> Continue: {short(resumes, 28)}</button>
       {:else if left}<button class="ghost" type="button" onclick={goBack} title="Where you left off: {order[left.index]!.name}, {clock(left.ms)}"><Icon name="turntable" size={16} /> Continue: {short(order[left.index]!.name, 28)}</button>{/if}
       {#if playingAt >= 0}<button class="ghost playing" type="button" onclick={toPlaying} aria-label="Go to the song playing" title="Go to the song playing"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg></button>{/if}
@@ -863,7 +881,7 @@
                   {#if dated}<span class="when">{song.addedAt ? addedWhen(song.addedAt) : ''}</span>{/if}
                   {#if popular}{@const n = streamed.get(song.uri)}<span class="st">{#if has('bar')}{@render popularity(n)}{/if}{#if has('streams')}{@render figure(n)}{/if}</span>{/if}
                   {#if counted && has('plays')}<span class="pl">{plays.has(song.uri) ? full(plays.get(song.uri)!) : ''}</span>{/if}
-                  <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
+                  <span class="d">{#if mine.known && canKeep(song.uri)}{@render keeper(song, 'Liked Songs', 16)}{/if}{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
                 </div>
               </li>
             {/each}
@@ -872,7 +890,7 @@
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
         </div>
       {:else}
-        <div class="songs" class:rise={!came} use:begin class:long={album.songs.length > LONG} class:discs={inView.length > 1} style:--songs={Math.max(1, album.songs.length)}>
+        <div class="songs" class:rise={!came} use:begin class:long={album.songs.length > LONG} class:onward={!!maker && !found} class:discs={inView.length > 1} style:--songs={Math.max(1, album.songs.length)}>
           {#each inView as disc (disc.number)}
             <ol class="disc" aria-label={headed ? `Disc ${disc.number}` : undefined}>
               {#if headed}<li class="dh" aria-hidden="true">Disc {disc.number}</li>{/if}
@@ -884,13 +902,14 @@
                     <span class="t" class:crew={guests.length > 2}>{@render link(song.uri, song.name)}{@render explicit(song)}{#if guests.length}<small class="a">{@render artistLinks(guests)}</small>{/if}</span>
                     {#if loudest}{#if has('bar')}{@render popularity(song.streams)}{/if}{#if has('streams')}{@render figure(song.streams)}{/if}{/if}
                     {#if counted && has('plays')}<span class="mine" title={plays.get(song.uri) ? `You’ve played it ${plays.get(song.uri) === 1 ? 'once' : `${full(plays.get(song.uri)!)} times`}` : undefined}>{plays.get(song.uri) ? `You ${full(plays.get(song.uri)!)}×` : ''}</span>{/if}
-                    <span class="d">{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
+                    <span class="d">{#if mine.known && canKeep(song.uri)}{@render keeper(song, 'Liked Songs', 16)}{/if}{@render adder(song)}{#if has('length')}{clock(song.durationMs)}{/if}</span>
                   </div>
                 </li>
               {/each}
             </ol>
           {/each}
           {#if found && !found.length}<p class="calm" role="status">Nothing in here called “{find.trim()}”.</p>{/if}
+          {#if maker && !found}<div class="besides"><MoreBy {spotify} artist={maker} not={uri} onartist={(uri, name) => onartist?.(uri, name)} onrecord={onrecord!} /></div>{/if}
         </div>
       {/if}
       {#if several}
@@ -1231,7 +1250,7 @@
     color: var(--nib-ink);
   }
   /* Shuffle, as the player has it: the bare icon, and on, the accent and a dot under it */
-  .drop .acts > .mix.mix {
+  .drop .acts > :is(.mix.mix, .keep.keep) {
     position: relative;
     justify-content: center;
     width: 42px;
@@ -1239,7 +1258,7 @@
     background: none;
     color: var(--nib-muted);
   }
-  .drop .acts > .mix.mix:hover {
+  .drop .acts > :is(.mix.mix, .keep.keep):hover {
     background: var(--nib-glass);
     color: var(--nib-ink);
   }
@@ -1295,11 +1314,15 @@
   }
   @keyframes more {
     from {
-      --more: 56px;
+      --more: var(--fades, 56px);
     }
     to {
       --more: 0px;
     }
+  }
+  /* (the heading of what's under the songs can be read) */
+  .drop:not(.sleeve) .songs.onward {
+    --fades: 20px;
   }
   /* (the columns are the record's own, not the box's that scrolls: that one is only so tall, and what didn't fit in it went on in
      more columns past its side, where nobody could get to it) */
@@ -1694,14 +1717,15 @@
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
   }
-  /* ＋, beside the length, under the hand */
+  /* into the queue, and into the library (✓ once it's there), beside the length, under the hand */
   .song .d {
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
   }
-  .q {
+  .q,
+  .d .keep {
     display: grid;
     place-items: center;
     width: 28px;
@@ -1717,16 +1741,27 @@
       opacity 120ms,
       background 120ms;
   }
-  .song:is(:hover, :focus-within) .q,
-  .q.done {
+  .song:is(:hover, :focus-within) :is(.q, .keep),
+  .q.done,
+  .keep.on {
     opacity: 1;
   }
-  .q:hover {
+  :is(.q, .d .keep):hover {
     background: var(--nib-glass2);
     color: var(--nib-ink);
   }
-  .q.done {
+  .q.done,
+  .drop .keep.on {
     color: var(--nib-brass);
+  }
+  /* the other records of its artist, under the songs. In the drop-down only their heading counts for its height: it says
+     there's more, and the rest is scrolled to */
+  .besides {
+    grid-column: 1 / -1;
+    padding: 18px 12px 8px;
+  }
+  .drop:not(.sleeve) .besides {
+    height: 58px;
   }
   /* a playlist, as Spotify lays one out: a row of headings that stays put, then one song to a row in columns.
      Narrow, Album and Date added step aside. */
@@ -1764,6 +1799,9 @@
   }
   :is(.th, .table .song) > :is(.st, .pl, .d) {
     flex: 0 0 var(--w, 84px);
+  }
+  .table .d {
+    --w: 112px;
   }
   .st {
     display: flex;
@@ -1922,7 +1960,7 @@
   /* (the names get what room there is before the rest) */
   @container (max-width: 960px) {
     .table .d {
-      --w: 56px;
+      --w: 98px;
     }
     .pl {
       --w: 74px;
@@ -1953,7 +1991,7 @@
       display: none;
     }
     .table .d {
-      --w: 56px;
+      --w: 98px;
     }
   }
   /* the playing song's little equaliser (still when paused) */

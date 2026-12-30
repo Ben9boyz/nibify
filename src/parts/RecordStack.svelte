@@ -1,7 +1,7 @@
 <!--
   What opens under a card (src/twod/drop.ts) or out of its slot (src/twod/pull.ts): the record (parts/AlbumDrop.svelte),
   and over it, like sheets laid one on another, an artist's discography (parts/ArtistShelf.svelte) and the records opened
-  from there. The browsing behind stays as it was, and each sheet keeps its place: going back shows the one under it
+  from there or from under another record's songs (parts/MoreBy.svelte). The browsing behind stays as it was, and each sheet keeps its place: going back shows the one under it
   just as it was left, its songs scrolled where they were.
 -->
 <script lang="ts">
@@ -53,8 +53,9 @@
     from: HTMLElement | null;
     /** a record out of a discography: those it stood among */
     among?: readonly { uri: string; name: string; coverUrl: string | null }[];
-    /** flipped to, from that side */
+    /** flipped to, from that side, in place of that sheet */
     way?: -1 | 1;
+    instead?: number;
   }
   const GONE_MS = 220;
   let ids = 0;
@@ -83,7 +84,7 @@
     clearTimeout(off);
     clearTimeout(covered);
     // (flipped a moment ago: the one before is still there, under the one laid over it)
-    if (sheets.at(-1)?.way && sheets.at(-2)?.kind === 'record' && sheets.length > 3) sheets = sheets.toSpliced(-2, 1);
+    if (sheets.length > 1 && sheets.at(-1)!.instead === sheets.at(-2)!.id) sheets = sheets.toSpliced(-2, 1);
     if (!leaving) return;
     leaving = false;
     sheets = sheets.slice(0, -1);
@@ -145,8 +146,8 @@
       settle();
       const next = beside(way);
       if (!next) return;
-      const { among } = sheets.at(-1)!;
-      void change([...sheets, { id: ++ids, kind: 'record', uri: next.uri, shown: { name: next.name, coverUrl: next.coverUrl }, from: null, among, way }]);
+      const { among, id } = sheets.at(-1)!;
+      void change([...sheets, { id: ++ids, kind: 'record', uri: next.uri, shown: { name: next.name, coverUrl: next.coverUrl }, from: null, among, way, instead: id }]);
       covered = setTimeout(() => (settle(), readOn(way)), FLIP_MS);
       focusing();
       focusing = onceDrawn(() => {
@@ -187,6 +188,7 @@
           onback={i ? back : undefined}
           flip={i ? amongThem : flip}
           onartist={(uri, name) => void open('artist', uri, { name, coverUrl: null })}
+          onrecord={(uri, shown, among) => void open('record', uri, shown, among)}
         />
       {:else}
         <ArtistShelf {spotify} {variant} uri={sheet.uri} name={sheet.shown.name} {onclose} onback={back} onrecord={(uri, shown, among) => void open('record', uri, shown, among)} />

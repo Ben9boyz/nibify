@@ -21,14 +21,14 @@ vi.mock('../src/lib/scenes', async (actual) => {
 });
 
 const root = document.documentElement;
-const RED = ['#aa2010', '#802010', '#401010'] as unknown as Look['palette'];
+const RED: Look = { tone: null, palette: ['#401010', '#802010', '#aa2010'], lights: ['#ff3020', '#ff3020'] };
 const cover = (uri: string) => ({ ...fakeTrack(uri), coverUrl: `cover:${uri}` });
 
 it('a new album comes with its scene, all at once, when that was painted ahead', async () => {
   vi.useFakeTimers();
   const spotify = createFakeSpotify();
   setLook('jazz');
-  const stop = startRoom(spotify, { colours: async (url) => ({ tone: null, palette: url === 'cover:Red' ? RED : null }) });
+  const stop = startRoom(spotify, { colours: async (url) => (url === 'cover:Red' ? RED : { tone: null, palette: null }) });
   const settle = async (ms: number) => {
     await vi.advanceTimersByTimeAsync(ms);
     flushSync();

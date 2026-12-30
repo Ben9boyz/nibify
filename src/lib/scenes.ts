@@ -19,8 +19,9 @@ uniform vec3 two;
 uniform float much;
 // how far the pointer has it lean, a few pixels at most (0 in the still one)
 uniform vec2 lean;
-// a light in the playing album's colour (lib/aura.ts), this much of it, and no brighter for it
-vec3 aura(vec3 light, vec3 of, float k) { return mix(light, of * dot(light, vec3(0.299, 0.587, 0.114)), k * much); }
+// a light in the playing album's colour (lib/aura.ts), this much of it, and no brighter for it (by day a pale one: paper
+// in a strong colour is neon)
+vec3 aura(vec3 light, vec3 of, float k) { return mix(light, of * dot(light, vec3(0.299, 0.587, 0.114)), mix(pow(max(k, 0.0), 0.6), 0.55 * k, day) * much); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -256,7 +257,10 @@ uniform float veil;
 ${BRUSHES}
 ${SCENES[theme]}
 void main() {
-  vec3 c = mix(scene(gl_FragCoord.xy / size.y, size.x / size.y, t, 1.0 / size.y), room, veil);
+  vec2 p = gl_FragCoord.xy / size.y;
+  vec3 c = scene(p, size.x / size.y, t, 1.0 / size.y);
+  // (what's between its lights goes with them)
+  c = mix(aura(c, mix(one, two, smoothstep(0.1, 0.95, p.y)), ${theme === 'noir' ? '0.02' : '0.72 - 0.44 * day'}), room, veil);
   // (a grain too fine to see, or its long soft slopes show their steps)
   c += (hash(gl_FragCoord.xy * 0.37) - 0.5) / 130.0;
   gl_FragColor = vec4(c, 1.0);

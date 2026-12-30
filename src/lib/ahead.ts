@@ -47,7 +47,7 @@ export function startAhead(spotify: SpotifyAdapter, { read = coverNow, waitMs = 
       }
       const look = await read(url).catch(() => null);
       // (the very next one's alone: each is a large picture)
-      if (first && look?.palette && turn === turns) await sceneAhead(look.palette);
+      if (first && look?.lights && turn === turns) await sceneAhead(look);
       first = false;
       const press = settings.press === 'random' ? shuffledPress(url) : settings.press;
       const now = spotify.nowPlaying().track?.coverUrl;

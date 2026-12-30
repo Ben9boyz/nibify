@@ -107,6 +107,7 @@ export function createFakeSpotify(
     queue: new Set<(q: Queue) => void>(),
     nav: new Set<(p: string, back?: boolean) => void>(),
     playlist: new Set<(uri: string) => void>(),
+    library: new Set<() => void>(),
   };
   const on = <T>(set: Set<T>, cb: T): Unsubscribe => {
     set.add(cb);
@@ -243,7 +244,10 @@ export function createFakeSpotify(
     async setLiked(uri, on) {
       if (on) liked.add(uri);
       else liked.delete(uri);
+      listeners.library.forEach((cb) => cb());
     },
+    inLibrary: async (uris) => uris.map((u) => liked.has(u)),
+    onLibraryChange: (cb) => on(listeners.library, cb),
     newestLiked: async (most) => [...liked].reverse().slice(0, most),
 
     queue,

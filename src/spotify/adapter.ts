@@ -125,6 +125,11 @@ export interface ArtistInfo {
   popular?: PopularSong[];
   /** the albums of theirs that are listened to the most now, the most first */
   topAlbums?: string[];
+  related?: RelatedArtist[];
+}
+/** One of those their listeners like too ("Fans also like"). */
+export interface RelatedArtist extends Artist {
+  imageUrl: string | null;
 }
 /** One of an artist's most played songs; `plays`: in all of Spotify, where it says. */
 export interface PopularSong {
@@ -148,6 +153,7 @@ export interface Discography {
   bannerUrl?: string | null;
   popular?: PopularSong[];
   topAlbums?: string[];
+  related?: RelatedArtist[];
 }
 export interface Release {
   uri: string;
@@ -210,8 +216,12 @@ export interface SpotifyAdapter {
   setRepeat(mode: Repeat): Promise<void>;
   setVolume(volume: number): void;
   toggleMute(): void;
-  /** ♥: puts the song in Liked Songs, or takes it out. */
+  /** ♥, ✓: puts a song in Liked Songs or an album in the library, or takes it out. */
   setLiked(uri: string, on: boolean): Promise<void>;
+  /** Which of these songs and albums are in the library, in their order. Rejects when Spotify can't be asked. */
+  inLibrary(uris: readonly string[]): Promise<boolean[]>;
+  /** `cb` hears that something was put in the library or taken out, here or in Spotify. */
+  onLibraryChange(cb: () => void): Unsubscribe;
   /** The songs put in Liked Songs last, newest first: `most` of them at most. */
   newestLiked(most: number): Promise<string[]>;
   // the queue

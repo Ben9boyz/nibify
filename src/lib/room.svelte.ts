@@ -65,8 +65,8 @@ export const canMove = (s: Of): boolean => !!stageIn(s) || madeOf(s)?.behind ===
 /** more of the room's own colour over it all, if it's asked for */
 const dimmed = (veil: number, s: Of): number => veil + (1 - veil) * ((madeOf(s)?.dim ?? 0) / 100);
 /** the album's light in a scene, as much of it as is asked for */
-const lightOf = (palette: Look['palette'] | null, s: Of): Aura | null => {
-  const aura = auraOf(palette);
+const lightOf = (look: Look | null, s: Of): Aura | null => {
+  const aura = auraOf(look?.lights);
   const k = (madeOf(s)?.tint ?? 100) / 100;
   return aura && k ? { ...aura, much: +(aura.much * k).toFixed(2) } : null;
 };
@@ -173,10 +173,10 @@ function sceneSize(theme: Painted): [wide: number, high: number] {
 }
 /** The theme's scene in the light of the album that plays next, painted while there's time (ahead.ts): as it comes on, its
  *  scene comes with its colours. Set after them, the whole window was styled twice for every song. */
-export async function sceneAhead(palette: Look['palette']): Promise<void> {
+export async function sceneAhead(look: Look): Promise<void> {
   const stage = stageIn(roomSettings);
   const how = canvasDark ? 'dark' : (sideOf(coloursIn(roomSettings), roomSettings.scheme)?.scheme ?? schemeNow);
-  const aura = lightOf(palette, roomSettings);
+  const aura = lightOf(look, roomSettings);
   if (aura && stage && scenes[`${stage} ${how}`]) await paintScene(stage, how, aura);
 }
 /** Paints one. */
@@ -633,7 +633,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
       );
     });
     const tone = $derived(chosenTone(look?.tone ?? null, choice));
-    const aura = $derived(lightOf(look?.palette ?? null, roomSettings));
+    const aura = $derived(lightOf(look, roomSettings));
     /** the ready-made look the room is in, its dark version while a Canvas has it dark; and its scene, where it has one */
     const theme = $derived(sideOf(roomSettings.look, choice.scheme));
     const scene = $derived(stageIn(roomSettings));

@@ -56,7 +56,7 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     document.querySelectorAll('.nib-pull, .nib-pull-dim').forEach((el) => el.remove());
     await fireEvent.click(document.querySelector('.acc-card')!);
     await fireEvent.click(await screen.findByRole('link', { name: 'Sea Band' }));
-    const cover = (a: typeof X) => document.querySelector<HTMLElement>(`[data-record="${a.uri}"]`)!;
+    const cover = (a: typeof X) => document.querySelector<HTMLElement>(`.sheet:not(.under) [data-record="${a.uri}"]`)!;
     await screen.findByText('2 releases');
     await fireEvent.click(cover(Z));
     const wait = () => new Promise((r) => setTimeout(r, 420));
@@ -79,6 +79,47 @@ describe.each(['drop', 'sleeve'] as const)('in the %s', (opens) => {
     await wait();
     expect([top(), sheets()]).toEqual(['Sea Band', 2]);
     expect(document.activeElement).toBe(cover(Y));
+  });
+
+  it("has the artist's other records under the songs: one opens over it, flips among them, and back is here", async () => {
+    await fireEvent.click(document.querySelector('.x')!);
+    stop();
+    const Z = album('z', 'Lagoon');
+    const like = { name: 'Low Tide', uri: 'spotify:artist:low', imageUrl: null };
+    spotify = createFakeSpotify({ start: '/accueil', albums: [X, Y, Z], discographies: [{ ...band, imageUrl: null, topAlbums: [Z.uri], related: [like], releases: [release(X, 'album'), release(Y, 'album'), release(Z, 'album'), { ...release(Z, 'album'), uri: 'spotify:album:z2' }] }] });
+    stop = startDrops(spotify);
+    document.querySelectorAll('.nib-pull, .nib-pull-dim').forEach((el) => el.remove());
+    await fireEvent.click(document.querySelector('.acc-card')!);
+    await screen.findByRole('button', { name: 'More by Sea Band' });
+    await screen.findByRole('button', { name: 'Low Tide' }, { timeout: 2000 });
+    const wait = () => new Promise((r) => setTimeout(r, 420));
+    const top = () => [...document.querySelectorAll('.sheet:not(.under) h3')].map((h) => h.textContent).join();
+    // (most listened to first; not the open one, nor one of them twice)
+    expect([...document.querySelectorAll<HTMLElement>('.besides [data-record]')].map((c) => c.dataset.record)).toEqual([Z.uri, Y.uri]);
+    await fireEvent.click(document.querySelector(`.besides [data-record="${Z.uri}"]`)!);
+    await wait();
+    expect([top(), sheets()]).toEqual(['Lagoon', 2]);
+    await fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    await wait();
+    expect([top(), sheets()]).toEqual(['Pier', 2]);
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    await wait();
+    expect([top(), sheets()]).toEqual(['Harbour', 1]);
+  });
+
+  it('ticks what is in the library, and a press puts it in or takes it out', async () => {
+    const song = X.songs[0]!;
+    const tick = await screen.findByRole('button', { name: `${song.name} in Liked Songs` });
+    expect(tick.getAttribute('aria-pressed')).toBe('false');
+    const whole = screen.getByRole('button', { name: 'Harbour in your library' });
+    await fireEvent.click(tick);
+    await fireEvent.click(whole);
+    expect([tick, whole].map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'true']);
+    expect(await spotify.inLibrary([song.uri, X.uri])).toEqual([true, true]);
+    // (taken out in Spotify itself)
+    await spotify.setLiked(song.uri, false);
+    await waitFor(() => expect(tick.getAttribute('aria-pressed')).toBe('false'));
+    expect(whole.getAttribute('aria-pressed')).toBe('true');
   });
 
   it("an artist's name opens their discography in it: no page opens, the record waits under it, and back is there", async () => {
