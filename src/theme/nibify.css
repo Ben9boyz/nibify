@@ -3506,25 +3506,21 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
 }
 
 /* The playing song's bars in a song list: Spotify's own is a green GIF, which no colour reaches. Its picture is moved
-   out of its box, and three bars in the playing title's colour bounce in its place. */
+   out of its box, and three bars in the playing title's colour bounce in its place: a small moving picture as the
+   stencil (22 frames of three bars), which the browser runs apart from the page. As a CSS animation of their heights
+   they had the whole page worked through on every frame for as long as the song was in sight. */
 body.nibify img[src*="equaliser-animated"] {
   object-position: -9999px 0;
-  --nib-eq: var(--text-bright-accent, var(--nib-brass));
-  background:
-    linear-gradient(var(--nib-eq), var(--nib-eq)) 15% 100% / 20% 60% no-repeat,
-    linear-gradient(var(--nib-eq), var(--nib-eq)) 50% 100% / 20% 100% no-repeat,
-    linear-gradient(var(--nib-eq), var(--nib-eq)) 85% 100% / 20% 40% no-repeat;
-  /* (a dozen looks a second: sizes can't be animated by the graphics card, so each one is drawn) */
-  animation: nib-eq 0.9s steps(4) infinite alternate;
-}
-@keyframes nib-eq {
-  0% { background-size: 20% 60%, 20% 100%, 20% 40%; }
-  33% { background-size: 20% 100%, 20% 45%, 20% 80%; }
-  66% { background-size: 20% 35%, 20% 80%, 20% 100%; }
-  100% { background-size: 20% 80%, 20% 55%, 20% 50%; }
+  background: var(--text-bright-accent, var(--nib-brass));
+  mask: url("data:image/gif;base64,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") 50% 100% / contain no-repeat;
 }
 @media (prefers-reduced-motion: reduce) {
-  body.nibify img[src*="equaliser-animated"] { animation: none; }
+  body.nibify img[src*="equaliser-animated"] {
+    mask:
+      linear-gradient(currentColor, currentColor) 15% 100% / 20% 60% no-repeat,
+      linear-gradient(currentColor, currentColor) 50% 100% / 20% 100% no-repeat,
+      linear-gradient(currentColor, currentColor) 85% 100% / 20% 40% no-repeat;
+  }
 }
 
 /* Both Spotify modes (#17): Spotify's Lyrics button gives way to nibify's turntable and lock (src/parts/BarTools.svelte),

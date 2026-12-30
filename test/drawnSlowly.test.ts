@@ -36,3 +36,15 @@ it.each(sheets.filter((s) => s.file !== 'FullScreen.svelte'))('$file has no filt
 it('the records turn in 30 steps a second there', () => {
   expect(sheets.find((s) => s.file === 'Vinyl.svelte')!.css).toMatch(/:global\(body\.nib-drawn-slowly\) \.turn \{\s*animation-timing-function: steps\(54\)/);
 });
+
+it.each(sheets)('$file: what moves for ever moves only what the graphics card can (else the page is gone through on every frame)', (sheet) => {
+  const ever = [...sheet.css.matchAll(/animation:\s*([\w-]+)[^;]*\binfinite\b/g)].map((m) => m[1]);
+  for (const name of ever) {
+    const at = sheet.css.indexOf(`@keyframes ${name} {`);
+    expect(at, name).toBeGreaterThan(-1);
+    let end = sheet.css.indexOf('{', at) + 1;
+    for (let deep = 1; deep; end++) deep += { '{': 1, '}': -1 }[sheet.css[end]!] ?? 0;
+    const moved = [...sheet.css.slice(at, end).matchAll(/([\w-]+)\s*:/g)].map((m) => m[1]!);
+    expect(moved.filter((p) => !['transform', 'opacity', 'translate', 'rotate', 'scale', 'animation-timing-function'].includes(p)), name).toEqual([]);
+  }
+});
