@@ -105,6 +105,8 @@
       else void moved(() => (makeWay = on));
     });
   });
+  /** nothing on the right: turntable and controls have the whole width, and a Canvas in the middle goes right with them */
+  const alone = $derived((!side || empty) && !makeWay);
   const turnTo = (pressed: Side) => {
     const to = side === pressed ? null : pressed;
     spotify.store(SIDE_KEY, to ?? 'none');
@@ -508,7 +510,7 @@
   {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
-  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} aside={!side} bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" bind:this={lookBox} role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -523,7 +525,7 @@
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
-  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:alone={(!side || empty) && !makeWay} class:quiet inert={holding}>
+  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:alone class:quiet inert={holding}>
     <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 

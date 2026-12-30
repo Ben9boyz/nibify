@@ -362,6 +362,8 @@
     min-height: 0;
     overflow: auto;
     padding: 0 28px 36px 12px;
+    /* (by the keyboard, what's come to isn't left right at the edge, its ring cut) */
+    scroll-padding: 24px 0;
     container: setting / inline-size;
     scrollbar-width: thin;
     scrollbar-color: var(--nib-glass2) transparent;
