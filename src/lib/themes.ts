@@ -36,8 +36,8 @@ const PAINTED: Record<Painted, ThemeLook> = {
     name: 'Midnight',
     said: 'Dark glass and northern light',
     scheme: 'dark',
-    dark: { ground: '#1b2c5e', accent: '#82a9ff', backdrop: lit('#3f62b8', '#3a2f7c', '#16244e', '#080d1f'), shows: ['#5a70b0', '#070a1d'] },
-    light: { ground: '#d3e0f4', accent: '#3a5fc4', backdrop: lit('#c5d6f2', '#f3e8ea', '#d6e0f2', '#a9bcdd'), shows: ['#fff7f1', '#8fa8d2'] },
+    dark: { ground: '#0d1112', accent: '#8fdcc2', backdrop: lit('#1d5a48', '#33204a', '#0a0d10', '#101617'), shows: ['#2f7a63', '#030406'] },
+    light: { ground: '#e3eae6', accent: '#23705a', backdrop: lit('#c9ebdd', '#e6dcee', '#dde5e1', '#edf0ec'), shows: ['#fbfdfb', '#b9d3c8'] },
   },
   starlight: {
     name: 'Starlight',

@@ -32,23 +32,23 @@ float ridge(float x, float n) { return noise(vec2(x, n)) * 0.62 + noise(vec2(x *
 
 /** each: vec3 scene(vec2 p, float wide, float t, float px) — px: how large a pixel is */
 export const SCENES: Record<Painted, string> = {
-  // the northern lights by themselves: veils of colour going slowly over a deep blue
+  // the northern lights by themselves: tall curtains in the playing album's colours, going slowly over a night that's all but black
   midnight: `
 vec3 scene(vec2 p, float wide, float t, float px) {
-  vec3 c = mix(dn(vec3(0.085, 0.15, 0.33), vec3(0.955, 0.905, 0.9)), dn(vec3(0.022, 0.035, 0.105), vec3(0.72, 0.815, 0.945)), smoothstep(0.2, 1.0, p.y));
-  c += dn(vec3(0.05, 0.045, 0.12), vec3(0.09, 0.075, 0.04)) * smoothstep(0.42, 0.85, cloud(p * 1.7 + 4.0)) ;
+  vec3 c = mix(dn(vec3(0.03, 0.041, 0.043), vec3(0.915, 0.925, 0.915)), dn(vec3(0.012, 0.015, 0.019), vec3(0.83, 0.865, 0.86)), smoothstep(0.0, 1.0, p.y));
   for (int i = 0; i < 3; i++) {
     float k = float(i);
-    float x = p.x / wide;
-    float line = 0.2 + 0.2 * k + 0.15 * (noise(vec2(x * 2.1 + t * 0.021 + k * 5.0, t * 0.03 + k)) - 0.5) + 0.05 * sin(x * 6.0 + t * 0.07 + k * 2.0);
+    // (each hangs and sways: what's higher on it is moved less)
+    float x = p.x / wide + 0.16 * (noise(vec2(p.y * 1.6 - t * 0.03, k * 7.0 + t * 0.025)) - 0.5);
+    float line = 0.12 + 0.25 * k + 0.4 * (noise(vec2(x * 1.9 + t * 0.028 + k * 5.0, t * 0.022 + k)) - 0.5) + 0.05 * sin(x * 7.0 - t * 0.06 + k * 2.0);
     float up = p.y - line;
-    float rays = 0.45 + 0.55 * noise(vec2(x * (26.0 + 9.0 * k) + t * 0.12, k * 4.0 + t * 0.06));
-    float lit = smoothstep(-0.018, 0.03, up) * exp(-max(up, 0.0) * (5.6 - 0.8 * k)) * rays * smoothstep(0.0, 0.62, noise(vec2(x * 2.4 - t * 0.017 + k * 3.0, 9.0 + k)));
-    // (it hides the blue behind it: orange light on it would be grey)
-    vec3 by = c * (1.0 - 0.75 * lit * much) + mix(aura(vec3(0.06, 0.5, 0.4), one, 0.92), aura(vec3(0.27, 0.13, 0.5), two, 0.9), smoothstep(0.0, 0.3, up)) * lit * (0.82 + 0.22 * much);
+    float rays = 0.4 + 0.36 * noise(vec2(x * 15.0 - t * 0.09, k * 4.0 + t * 0.05)) + 0.24 * noise(vec2(x * 47.0 + t * 0.13, k * 9.0 + up * 1.4));
+    float lit = smoothstep(-0.02, 0.045, up) * exp(-max(up, 0.0) * (3.7 - 0.5 * k)) * rays * smoothstep(0.02, 0.6, noise(vec2(x * 2.1 - t * 0.024 + k * 3.0, 9.0 + k)));
+    float high = smoothstep(0.02, 0.4, up);
+    vec3 by = c + mix(aura(vec3(0.05, 0.47, 0.33), one, 0.96), aura(vec3(0.3, 0.12, 0.36), two, 0.96), high) * lit * (1.5 - 0.25 * k);
     // (by day, veils of colour in the morning haze)
-    vec3 haze = mix(aura(vec3(0.66, 0.92, 0.86), one, 0.5), aura(vec3(0.85, 0.78, 0.96), two, 0.5), smoothstep(0.0, 0.3, up));
-    c = mix(by, mix(c, haze, min(1.0, lit * 0.93)), day);
+    vec3 haze = mix(aura(vec3(0.68, 0.92, 0.84), one, 0.55), aura(vec3(0.88, 0.8, 0.93), two, 0.55), high);
+    c = mix(by, mix(c, haze, min(1.0, lit * 1.15)), day);
   }
   return c;
 }`,
