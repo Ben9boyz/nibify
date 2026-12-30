@@ -1,6 +1,6 @@
 // With a record open in the 2D view, ← and → (or the two buttons by its ×) open the cover before or after it.
 import { fireEvent } from '@testing-library/svelte';
-import { setAlbumOpens } from '../src/lib/settings.svelte';
+import { setAlbumOpens, setSleeveFlies } from '../src/lib/settings.svelte';
 import { startArrows } from '../src/twod/arrows';
 import { startDrops } from '../src/twod/drop';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -21,6 +21,7 @@ describe.each(['sleeve', 'drop'] as const)('flipping through the covers (%s)', (
   beforeEach(() => {
     localStorage.clear();
     setAlbumOpens(how);
+    setSleeveFlies(true);
     // (b twice, side by side: the same record isn't the next one)
     document.body.innerHTML = `<div class="Root__main-view"><div class="acc-page"><div class="acc-grid" style="grid-template-columns: 1fr 1fr">${tile('a')}${tile('b')}${tile('b')}${tile('c')}<input id="typed"></div></div></div>`;
     stops = [startDrops(createFakeSpotify({ albums: ['a', 'b', 'c'].map(album) })), startArrows()];

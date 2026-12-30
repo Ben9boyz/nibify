@@ -40,6 +40,7 @@ const songs = (n: number, uri: string, list: boolean) =>
     coverUrl: covers[k % 60]!,
     disc: 1,
     n: k + 1,
+    streams: Math.round(9e8 / (k + 1)),
     addedAt: list ? Date.now() - k * 86_400_000 : undefined,
   }));
 const albums = Array.from({ length: 60 }, (_, i) => ({ uri: `spotify:album:a${i}`, name: i % 2 ? `Album ${i}` : 'Fake Harbour Lights', artists: [artist('Sea Band')], coverUrl: covers[i]!, songs: songs(i === 2 ? 1 : i === 3 ? 28 : i === 4 ? 46 : 12, `spotify:album:a${i}`, false).map((s, k) => ((i === 3 || i === 4) && k > 15 ? { ...s, disc: 2, n: k - 15 } : s)) }));

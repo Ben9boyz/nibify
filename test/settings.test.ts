@@ -85,7 +85,7 @@ describe('the one ⚙', () => {
     await fireEvent.click(gear());
     expect(headings()).toEqual(['The case', 'The room', 'Light', 'Movement', 'Drawing']);
     await tab('Home');
-    expect(headings()).toEqual(['Home page', 'Covers', 'Opening an album', 'Columns', 'Library on the left']);
+    expect(headings()).toEqual(['Home page', 'Covers', 'How they open', 'Columns', 'Library on the left']);
     await tab('Turntable');
     expect(headings()).toEqual(['Canvas video', 'The record', 'The sound', 'The turntable']);
     await tab('Colours');
@@ -128,7 +128,7 @@ describe('the one ⚙', () => {
     expect(under(screen.getByRole('slider', { name: 'Playlists per row' }))).toBe('Covers');
     expect(under(group('Names'))).toBe('Covers');
     expect(under(toggle('Play counts on the covers'))).toBe('Covers');
-    expect(under(group('An album opens'))).toBe('Opening an album');
+    expect(under(group('An album opens'))).toBe('How they open');
     expect(screen.queryByRole('switch', { name: 'Playlists by owner' })).toBeNull();
     await more();
     for (const s of ['Playlists by owner', 'A playlist for each season', 'Keep a note of my plays']) expect(toggle(s)).toBeTruthy();
@@ -434,6 +434,13 @@ describe('the one ⚙', () => {
       expect(saved()).toMatchObject({ perRow: 6, labels: 'hover', albumOpens: 'sleeve' });
       await fireEvent.click(screen.getByRole('button', { name: 'Playlists: Auto, as many as fit' }));
       expect(saved().perRow).toBe(0);
+      // (a playlist opens as an album does, until the link between them is let go)
+      expect(saved().listOpens).toBe('sleeve');
+      const lists = screen.getByRole('radiogroup', { name: 'A playlist opens' });
+      await fireEvent.click(lists.parentElement!.parentElement!.querySelector('[aria-label="Keep playlists and albums the same"]')!);
+      await pick('A playlist opens', 'Drop-down');
+      expect(saved()).toMatchObject({ albumOpens: 'sleeve', listOpens: 'drop', opensLinked: false });
+      expect(screen.getByText('Its songs open under its row.')).toBeTruthy();
     });
 
     it("leaves out the library sidebar, which Nibify always hides, and the 2D view's own update check", async () => {

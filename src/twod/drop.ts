@@ -8,7 +8,7 @@
 // the card is pointed at, so they're there when it opens.
 import { mount, unmount } from 'svelte';
 import RecordStack from '../parts/RecordStack.svelte';
-import { albumOpensNow } from '../lib/settings.svelte';
+import { opensNow } from '../lib/settings.svelte';
 import { VIEW_PATHS } from '../home';
 import { pageOf } from '../lib/uri';
 import { pointedAt, pointedAway } from '../lib/pointed';
@@ -367,7 +367,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
   function toggle(card: HTMLElement, scrolled?: number, start = 0): void {
     const uri = card.dataset.uri!;
     if (pulled) return; // (one out at a time: it goes back first)
-    const opens = albumOpensNow();
+    const opens = opensNow(uri);
     if (opens === 'page') {
       // Spotify's page, filling the view; its colours read as it opens, so it shows in them at once
       close(false);
@@ -496,7 +496,7 @@ export function startDrops(spotify: SpotifyAdapter): () => void {
     const card = (e.target as Element | null)?.closest?.<HTMLElement>(ALBUM_CARD);
     if (!card || (e.relatedTarget instanceof Node && card.contains(e.relatedTarget))) return;
     pointedAt(() => {
-      const opens = albumOpensNow();
+      const opens = opensNow(card.dataset.uri!);
       if (card.isConnected && (opens === 'drop' || opens === 'sleeve')) readAhead(card);
     });
   };

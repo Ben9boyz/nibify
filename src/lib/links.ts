@@ -6,7 +6,7 @@
 // "Go to album") is asked about first (the adapter's guardPages). Only right after you pressed something: a page Spotify opens on
 // its own accord is let be. nibify's own buttons for Spotify's page aren't asked about.
 import { discographyOf } from './discography';
-import { settings } from './settings.svelte';
+import { opensNow, settings } from './settings.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
 
 /** `/album/ID`, `https://open.spotify.com/artist/ID?si=…`, `spotify:playlist:ID` → its uri; null for anything else, a page
@@ -32,7 +32,7 @@ export function openInNibify(spotify: SpotifyAdapter, uri: string, from: Element
     return true;
   }
   // (Spotify's own page was chosen for albums: for these too)
-  if (settings.albumOpens === 'pull' || !/^spotify:(album|playlist):/.test(uri)) return false;
+  if (!/^spotify:(album|playlist):/.test(uri) || opensNow(uri) === 'page') return false;
   return !window.dispatchEvent(new CustomEvent<OpenRecord>(OPEN, { cancelable: true, detail: { uri, from: from instanceof HTMLElement ? from : null } }));
 }
 

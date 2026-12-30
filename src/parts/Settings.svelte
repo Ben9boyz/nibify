@@ -30,12 +30,13 @@
     type ThreeD,
     type TwoD,
   } from '../lib/views';
-  import { ALBUM_OPENS, ALBUM_OPENS_SAID, ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setAlbumOpens, setLabels, setPerRow, setRecordPeeks, setSleeveFlies, setCoverLine, setRowsLinked, settings, type AlbumOpens, type Labels } from '../lib/settings.svelte';
+  import { ALBUM_COLUMNS, flipColumn, LIST_COLUMNS, PER_ROW, setLabels, setPerRow, setCoverLine, setRowsLinked, settings, type Labels } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import HomeChoice from './HomeChoice.svelte';
   import KeysTab from './KeysTab.svelte';
   import More from './More.svelte';
+  import OpensAs from './OpensAs.svelte';
   import LibraryTab from './LibraryTab.svelte';
   import PlayerTab from './PlayerTab.svelte';
   import RecordLook from './RecordLook.svelte';
@@ -43,6 +44,7 @@
   import SettingCards from './SettingCards.svelte';
   import TurntablePreview from './TurntablePreview.svelte';
   import Switch from './Switch.svelte';
+  import Tie from './Tie.svelte';
   import Ticks from './Ticks.svelte';
   import WindowPreview from './WindowPreview.svelte';
 
@@ -184,24 +186,17 @@
           {#if settings.home === 'nibify'}
           <section>
             <h4>Covers</h4>
-            <div class="rows" class:linked={settings.rowsLinked}>
+            <Tie on={settings.rowsLinked} onflip={setRowsLinked}>
               {@render perRow('Playlists', 'playlists', settings.perRow)}
               {@render perRow('Albums', 'albums', settings.perRowAlbums)}
-              <button type="button" class="tie" aria-pressed={settings.rowsLinked} aria-label="Keep playlists and albums the same" title={settings.rowsLinked ? 'Kept the same. Press to set each on its own.' : 'Keep playlists and albums the same'} onclick={() => setRowsLinked(!settings.rowsLinked)}><Icon name="link" size={15} /></button>
-            </div>
+            </Tie>
             <Chips label="Names" options={NAMES} value={settings.labels} onpick={(v: Labels) => setLabels(v)} />
             {@render compact('showPlays')}
             <Switch label="Progress around covers" hint="A line for how far you are in an album or playlist." on={settings.coverLine} onflip={setCoverLine} />
           </section>
           <section>
-            <h4>Opening an album</h4>
-            <Chips label="An album opens" options={ALBUM_OPENS} value={settings.albumOpens} onpick={(v: AlbumOpens) => setAlbumOpens(v)} hint={ALBUM_OPENS_SAID[settings.albumOpens]} />
-            {#if settings.albumOpens === 'sleeve'}
-              <Switch label="Sleeve flies out" hint="Off, it opens and closes in place." on={settings.sleeveFlies} onflip={() => setSleeveFlies(!settings.sleeveFlies)} />
-            {/if}
-            {#if settings.albumOpens !== 'pull'}
-              <Switch label="Record peeking out" on={settings.recordPeeks} onflip={() => setRecordPeeks(!settings.recordPeeks)} />
-            {/if}
+            <h4>How they open</h4>
+            <OpensAs />
           </section>
           <section>
             <h4>Columns</h4>
@@ -420,66 +415,6 @@
     color: var(--set-said);
     font-size: 14.5px;
     font-variant-numeric: tabular-nums;
-  }
-  /* the two counts, and between them the link that keeps them the same: a line joins it to both while it does */
-  .rows {
-    position: relative;
-    display: grid;
-    gap: 20px;
-  }
-  .rows > :global(.field) {
-    margin-right: 52px;
-  }
-  .rows::after {
-    content: '';
-    position: absolute;
-    top: 68px;
-    right: 34px;
-    bottom: 32px;
-    width: 14px;
-    border: solid var(--nib-brass);
-    border-width: 1.5px 1.5px 1.5px 0;
-    border-radius: 0 10px 10px 0;
-    opacity: 0;
-    transform: scaleY(0.4);
-    transition:
-      opacity 0.2s,
-      transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
-    pointer-events: none;
-  }
-  .rows.linked::after {
-    opacity: 1;
-    transform: none;
-  }
-  .tie {
-    position: absolute;
-    z-index: 1;
-    top: calc(50% + 12px);
-    right: 17px;
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    margin-top: -17px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--nib-ink) 7%, transparent);
-    box-shadow: inset 0 0 0 1px var(--nib-line);
-    color: var(--nib-muted);
-    cursor: pointer;
-    transition: background 0.2s, color 0.2s;
-  }
-  .tie:hover {
-    color: var(--nib-ink);
-  }
-  .tie[aria-pressed='true'] {
-    background: var(--nib-brass);
-    color: var(--nib-on-brass);
-  }
-  .tie:focus-visible {
-    outline: 2px solid var(--nib-brass);
-    outline-offset: 2px;
   }
   .range {
     display: flex;

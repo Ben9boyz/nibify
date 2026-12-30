@@ -27,7 +27,7 @@ describe('Record peeking out, in Settings → 2D', () => {
     expect(peeks()!.getAttribute('aria-checked')).toBe('false');
     await fireEvent.click(peeks()!);
     expect(loadSettings().recordPeeks).toBe(true);
-    await fireEvent.click(screen.getByRole('radio', { name: 'Spotify’s page' }));
+    await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'An album opens' })).getByRole('radio', { name: 'Spotify’s page' }));
     expect(peeks()).toBeNull();
     expect(screen.getByText(/fills the view/)).toBeTruthy();
   });

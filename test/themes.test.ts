@@ -1,7 +1,7 @@
 // The ready-made looks (src/lib/themes.ts) and the setup as nibify first starts (src/lib/setup.svelte.ts).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fireEvent, screen, waitFor } from '@testing-library/svelte';
+import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { composite, contrast, overCover } from '../src/lib/ground';
 import { chosenTone, roomFor, roomSettings, dressIn, groundOfLook, startRoom } from '../src/lib/room.svelte';
@@ -141,7 +141,7 @@ describe('the setup', () => {
     expect(home().querySelector('.open')).toBeNull();
     await waitFor(() => expect(home().querySelector('.open strong')).toBeTruthy());
     for (const [name, opens] of [['Nibify’s sleeve', 'sleeve'], ['Spotify’s page', 'pull'], ['Drop-down', 'drop']] as const) {
-      await fireEvent.click(screen.getByRole('radio', { name }));
+      await fireEvent.click(within(screen.getByRole('radiogroup', { name: 'An album opens' })).getByRole('radio', { name }));
       expect(home().dataset.opens).toBe(opens);
       await waitFor(() => expect(home().querySelector('.open')).toBeTruthy());
     }

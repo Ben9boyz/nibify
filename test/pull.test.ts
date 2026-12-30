@@ -24,6 +24,7 @@ describe('an album pulled out', () => {
   beforeEach(() => {
     localStorage.clear();
     setAlbumOpens('sleeve');
+    setSleeveFlies(true);
     page();
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const r = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON() {} }) as DOMRect;
@@ -37,7 +38,13 @@ describe('an album pulled out', () => {
     setAlbumOpens('drop');
   });
 
-  it('is a setting, the drop-down by default, remembered', () => {
+  it('is a setting, in place and for playlists too by default, remembered; what was kept before that was asked for isn\'t', () => {
+    localStorage.clear();
+    expect(loadSettings()).toMatchObject({ albumOpens: 'sleeve', listOpens: 'sleeve', opensLinked: true, sleeveFlies: false });
+    for (const [kept, is] of [['drop', 'sleeve'], ['pull', 'pull']]) {
+      localStorage.setItem('nibify:settings', JSON.stringify({ albumOpens: kept, sleeveFlies: true }));
+      expect(loadSettings()).toMatchObject({ albumOpens: is, listOpens: is, sleeveFlies: false });
+    }
     setAlbumOpens('drop');
     expect(settings.albumOpens).toBe('drop');
     setAlbumOpens('sleeve');
@@ -75,7 +82,7 @@ describe('an album pulled out', () => {
     }
   });
 
-  it('Sleeve flies out, off: it comes and goes where it lies, its cover left in its slot; on by default', async () => {
+  it('Sleeve flies out, off: it comes and goes where it lies, its cover left in its slot', async () => {
     expect(loadSettings().sleeveFlies).toBe(true);
     setSleeveFlies(false);
     expect(loadSettings().sleeveFlies).toBe(false);

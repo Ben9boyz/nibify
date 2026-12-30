@@ -1649,6 +1649,28 @@
       display: block;
     }
   }
+  /* (discs side by side: the name comes first, and the rest only as each one's own column has the room) */
+  .songs.discs .disc {
+    container: nib-disc / inline-size;
+  }
+  .drop .songs.discs .disc :is(.known, .all, .mine) {
+    display: none;
+  }
+  @container nib-disc (min-width: 380px) {
+    .drop .songs.discs .disc .all {
+      display: block;
+    }
+  }
+  @container nib-disc (min-width: 480px) {
+    .drop .songs.discs .disc .mine {
+      display: block;
+    }
+  }
+  @container nib-disc (min-width: 660px) {
+    .drop .songs.discs .disc .known {
+      display: block;
+    }
+  }
   /* a playlist song's artist, after its name */
   .a {
     margin-left: 8px;

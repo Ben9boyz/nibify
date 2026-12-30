@@ -69,7 +69,7 @@ export const ALBUM_COLUMNS = [['bar', 'Popularity bar'], ['streams', 'Spotify pl
 export const LIST_COLUMNS = [['album', 'Album'], ['added', 'Date added'], ...ALBUM_COLUMNS] as const;
 export type SongColumn = (typeof LIST_COLUMNS)[number][0];
 /** (saved is what's left out, so a column that comes later is there) */
-const columnsOff = (saved: unknown): SongColumn[] => (Array.isArray(saved) ? LIST_COLUMNS.map(([c]) => c).filter((c) => saved.includes(c)) : []);
+const columnsOff = (saved: unknown, asked = true): SongColumn[] => LIST_COLUMNS.map(([c]) => c).filter((c) => (!asked && c === 'plays') || (Array.isArray(saved) && saved.includes(c)));
 
 export type VinylSound = 'off' | 'soft' | 'worn';
 /** a song's Canvas in nibify's full screen: in the middle under the song's name and the buttons ('room'), to the left of all of it,
@@ -108,6 +108,13 @@ export interface Settings {
   nibLinks: boolean;
   player: PlayerPlace;
   albumOpens: AlbumOpens;
+  /** how a playlist does */
+  listOpens: AlbumOpens;
+  /** the two are kept the same */
+  opensLinked: boolean;
+  /** it's the sleeve, and it stays in place, until something else is asked for: what was kept before that wasn't anyone's
+   *  choice (the owner's ask) */
+  opensAsked: true;
   /** playlists to a row in the 2D view (0: as many as fit) */
   perRow: number;
   /** albums to a row (every other grid of covers there) */
@@ -166,6 +173,8 @@ export interface Settings {
   /** the columns left out of an open album, and of an open playlist */
   albumWithout: SongColumn[];
   listWithout: SongColumn[];
+  /** how often you've played each is off until it's asked for (the owner's ask) */
+  playsAsked: true;
   /** the record looks a little way out of the cover in the drop-down and nibify's own sleeve */
   recordPeeks: boolean;
   /** the bottom bar's album stands up out of it with its record beside it while none turns in the panel; off, the art is
@@ -229,6 +238,8 @@ export function loadSettings(): Settings {
     (['album', 'glass', 'spotify', ...THEME_NAMES, 'custom'] as const).find((l) => l === saved.look) ?? (Object.keys(LOOKS) as ('album' | 'spotify')[]).find((l) => Object.entries(LOOKS[l]).every(([k, v]) => now[k as keyof typeof now] === v)) ?? 'custom';
   // (until light or dark could be chosen under every look, the look had set it)
   const chosen: RoomScheme = saved.ownScheme || look === 'custom' ? scheme : 'auto';
+  const opensOr = (how: unknown, or: AlbumOpens): AlbumOpens => ALBUM_OPENS.find(([o]) => o === how)?.[0] ?? or;
+  const opens = saved.opensAsked === true || saved.albumOpens === 'pull' ? opensOr(saved.albumOpens, 'sleeve') : 'sleeve';
   const own = Array.isArray(saved.own) ? saved.own.map(cleanOwn).filter((o) => !!o) : [];
   return {
     look,
@@ -244,7 +255,10 @@ export function loadSettings(): Settings {
     nibLinks: saved.nibLinks !== false,
     // (the one there is now, whichever was kept)
     player: 'modified',
-    albumOpens: saved.albumOpens === 'pull' || saved.albumOpens === 'sleeve' ? saved.albumOpens : 'drop',
+    albumOpens: opens,
+    listOpens: opensOr(saved.listOpens, opens),
+    opensLinked: saved.opensLinked !== false,
+    opensAsked: true,
     perRow: perRowOf(saved.perRow),
     // (before, one count did for both)
     perRowAlbums: perRowOf(saved.perRowAlbums ?? saved.perRow),
@@ -280,11 +294,12 @@ export function loadSettings(): Settings {
     liveStrength: typeof saved.liveStrength === 'number' ? Math.min(100, Math.max(0, saved.liveStrength)) : 50,
     lockFullScreen: saved.lockFullScreen !== false,
     lockPlaylists: saved.lockPlaylists === true,
-    albumWithout: columnsOff(saved.albumWithout),
-    listWithout: columnsOff(saved.listWithout),
+    albumWithout: columnsOff(saved.albumWithout, saved.playsAsked === true),
+    listWithout: columnsOff(saved.listWithout, saved.playsAsked === true),
+    playsAsked: true,
     recordPeeks: saved.recordPeeks === true,
     barRecord: saved.barRecord === true,
-    sleeveFlies: saved.sleeveFlies !== false,
+    sleeveFlies: saved.sleeveFlies === true && saved.opensAsked === true,
     library: saved.library === true,
     folders: saved.folders !== false,
     libraryDynamic: saved.libraryDynamic === true,
@@ -387,8 +402,16 @@ export function setNibLinks(nibLinks: boolean): void {
   settings.nibLinks = nibLinks;
   save();
 }
-export function setAlbumOpens(albumOpens: AlbumOpens): void {
-  settings.albumOpens = albumOpens;
+/** How an album opens, or a playlist; both while they are kept the same. */
+export function setAlbumOpens(how: AlbumOpens, of: 'playlists' | 'albums' = 'albums'): void {
+  if (of === 'albums' || settings.opensLinked) settings.albumOpens = how;
+  if (of === 'playlists' || settings.opensLinked) settings.listOpens = how;
+  save();
+}
+/** Keeps the two the same, or lets each have its own. Joined, playlists open as albums do. */
+export function setOpensLinked(opensLinked: boolean): void {
+  settings.opensLinked = opensLinked;
+  if (opensLinked) settings.listOpens = settings.albumOpens;
   save();
 }
 /** So many to a row, of playlists or of albums; of both while they are kept the same. */
@@ -507,8 +530,11 @@ export function setLockPlaylists(lockPlaylists: boolean): void {
   settings.lockPlaylists = lockPlaylists;
   save();
 }
-/** how an album opens: as "An album opens" says ("pull" is Spotify's own page) */
-export const albumOpensNow = (): Exclude<AlbumOpens, 'pull'> | 'page' => (settings.albumOpens === 'pull' ? 'page' : settings.albumOpens);
+/** How this one opens, an album or a playlist, as Settings says ('page' is Spotify's own). */
+export const opensNow = (uri: string): Exclude<AlbumOpens, 'pull'> | 'page' => {
+  const how = uri.startsWith('spotify:playlist:') ? settings.listOpens : settings.albumOpens;
+  return how === 'pull' ? 'page' : how;
+};
 export function setLibrary(library: boolean): void {
   settings.library = library;
   save();

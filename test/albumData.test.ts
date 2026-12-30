@@ -2,8 +2,13 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import AlbumDrop from '../src/parts/AlbumDrop.svelte';
 import { setPlaysSource } from '../src/lib/plays';
-import { flipColumn } from '../src/lib/settings.svelte';
+import { flipColumn, settings, loadSettings } from '../src/lib/settings.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
+
+beforeEach(() => {
+  settings.albumWithout = [];
+  settings.listWithout = [];
+});
 
 it('names a guest once and never the artist, and says how much each song is played', async () => {
   const uri = 'spotify:album:sun';
@@ -57,4 +62,11 @@ it('a playlist has them in columns, sorted by them, and each can be left out', a
   await vi.waitFor(() => expect(rows()).toHaveLength(3));
   expect(heads()).toEqual(['#', 'Title', '']);
   expect(asked).not.toHaveBeenCalled();
+});
+
+it('how often you’ve played each is off until it’s asked for; asked for, it stays', () => {
+  localStorage.setItem('nibify:settings', JSON.stringify({ albumWithout: ['bar'] }));
+  expect(loadSettings()).toMatchObject({ albumWithout: ['bar', 'plays'], listWithout: ['plays'] });
+  localStorage.setItem('nibify:settings', JSON.stringify({ albumWithout: ['bar'], playsAsked: true }));
+  expect(loadSettings()).toMatchObject({ albumWithout: ['bar'], listWithout: [] });
 });
