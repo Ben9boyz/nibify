@@ -1161,7 +1161,7 @@
       linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% calc(2 * var(--px)) no-repeat,
       var(--sk-play, var(--nib-knob));
     box-shadow:
-      0 0 0 1px var(--sk-knob-rim, var(--nib-knob-rim)),
+      0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)),
       0 3px 8px -2px rgba(0, 0, 0, 0.7);
     opacity: 1;
     transition: scale 160ms ease-out;

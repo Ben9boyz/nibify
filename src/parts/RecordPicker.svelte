@@ -561,21 +561,28 @@
     appearance: none;
     cursor: pointer;
   }
+  /* (the volume's own groove and knob, FullScreen.svelte: dark on dark it couldn't be seen) */
   .along input::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 2px;
-    background: linear-gradient(90deg, var(--nib-brass) calc(var(--part) * 100%), color-mix(in srgb, var(--nib-ink) 16%, transparent) 0);
+    --lit: calc(5px + (100% - 10px) * var(--part));
+    height: 6px;
+    border-radius: 6px;
+    background:
+      linear-gradient(90deg, var(--nib-brass) var(--lit), transparent var(--lit)),
+      color-mix(in srgb, var(--nib-ink) 13%, transparent);
+    box-shadow: inset 0 1px 1px color-mix(in srgb, var(--nib-shadow) 45%, transparent);
   }
   .along input::-webkit-slider-thumb {
     appearance: none;
     width: 10px;
     height: 20px;
-    margin-top: -8px;
+    margin-top: -7px;
     border-radius: 4px;
-    background: var(--nib-knob);
+    background:
+      linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% 2px no-repeat,
+      var(--sk-play, var(--nib-knob));
     box-shadow:
-      0 0 0 1px var(--nib-knob-rim),
-      0 2px 6px rgba(0, 0, 0, 0.4);
+      0 0 0 1px var(--sk-knob-rim, color-mix(in srgb, var(--nib-ink) 42%, transparent)),
+      0 3px 8px -2px rgba(0, 0, 0, 0.7);
   }
   .along input:focus-visible {
     outline: 2px solid var(--nib-brass);
