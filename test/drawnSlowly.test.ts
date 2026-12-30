@@ -34,5 +34,5 @@ it.each(sheets.filter((s) => s.file !== 'FullScreen.svelte'))('$file has no filt
 });
 
 it('the records turn in 30 steps a second there', () => {
-  expect(sheets.find((s) => s.file === 'Vinyl.svelte')!.css).toMatch(/:global\(body\.nib-drawn-slowly\) \.on \.turn \{\s*animation-timing-function: steps\(54\)/);
+  expect(sheets.find((s) => s.file === 'Vinyl.svelte')!.css).toMatch(/:global\(body\.nib-drawn-slowly\) \.turn \{\s*animation-timing-function: steps\(54\)/);
 });

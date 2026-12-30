@@ -124,6 +124,8 @@
   /** it still turns: playing, or coming to a stop */
   // svelte-ignore state_referenced_locally (how it starts)
   let turning = $state(spinning)
+  // svelte-ignore state_referenced_locally (as it's first drawn)
+  let turned = $state(heavy && spinning)
   // svelte-ignore state_referenced_locally
   let was = spinning
   $effect(() => {
@@ -131,6 +133,8 @@
     if (!heavy || on === was) return void (turning = was = on)
     was = on
     const turn = el?.querySelector('.turn')
+    // (asleep behind full screen it has no turn to be eased: it's right once it wakes)
+    if (!turn?.getAnimations?.().length) turned = on
     if (on) {
       // (from standing still, or from as slow as it had got)
       const slow = untrack(() => turning) ? undefined : 0.05
@@ -150,6 +154,7 @@
   bind:this={el}
   class:on={heavy ? turning : spinning}
   class:heavy
+  class:turned
   data-size={size}
   data-press={plain ? 'black' : press}
   data-own={own || undefined}
@@ -227,7 +232,9 @@
     animation: spin 1.8s linear infinite;
     animation-play-state: paused;
   }
-  .on .turn {
+  /* (a turntable's, once drawn, is started and stopped by lib/coast alone) */
+  .on:not(.heavy) .turn,
+  .turned .turn {
     animation-play-state: running;
   }
   /* a small one (the bottom bar's) turns 30 steps a second, which at its size looks the same: the browser redraws all
@@ -239,7 +246,7 @@
     }
   }
   /* (no graphics card in use, lib/drawnSlowly: 60 a second couldn't be held in a large full screen, and an even 30 is 15% less work there) */
-  :global(body.nib-drawn-slowly) .on .turn {
+  :global(body.nib-drawn-slowly) .turn {
     animation-timing-function: steps(54);
   }
   /* (nibify-old kept this one in app.css; Svelte scopes keyframes, so it lives with the record now) */

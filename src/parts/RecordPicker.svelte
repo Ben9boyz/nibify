@@ -1,7 +1,8 @@
 <!--
   Another record without leaving full screen (parts/FullScreen.svelte): three that go with what's on (lib/vibe), and over
   them one you haven't got (lib/suggest, a fine line of the accent on it), look in over the window's right edge as the mouse moves, and go again with it at rest. Pointed at, one slides out and says its name;
-  pressed, it's taken up, to look at and to play. The small crate under them brings all your albums and playlists out, the turntable still in
+  pressed, it's taken up, to look at and to play. The nearer the mouse, the further out they come, the nearest most.
+  The small crate under them brings all your albums and playlists out, the turntable still in
   view: a crate of large sleeves one behind another, latest first, to flip through with the wheel, the arrows or the line
   under it, with a search. The one in front pressed is taken up, and put back there;
   its Play next puts it after the song that's on, and you can go on looking.
@@ -91,6 +92,49 @@
   });
   $effect(() => {
     if (!over) [peeking, suggested] = [found3, newest];
+  });
+
+  // ── the nearer the mouse, the further out: 0 to 1 on each (`--near`), the nearest of them most ──
+  const REACH_PX = 460;
+  let rim = $state<HTMLElement>();
+  const hidden = $derived(still || open || away);
+  $effect(() => {
+    const box = rim;
+    if (!box || hidden) return;
+    void [peeking, suggested];
+    let spots: { el: HTMLElement; y: number }[] | null = null;
+    let right = 0;
+    let frame = 0;
+    let last: PointerEvent | null = null;
+    const look = () => {
+      frame = 0;
+      if (!last) return;
+      // (where they are is read once: they stay there)
+      if (!spots) {
+        right = box.getBoundingClientRect().right;
+        spots = [...box.querySelectorAll<HTMLElement>('.peek')].map((el) => {
+          const at = el.getBoundingClientRect();
+          return { el, y: at.top + at.height / 2 };
+        });
+      }
+      for (const { el, y } of spots) {
+        const t = Math.max(0, 1 - Math.hypot(Math.max(0, right - 40 - last.clientX), (y - last.clientY) * 1.15) / REACH_PX);
+        const near = (t * t * (3 - 2 * t)).toFixed(2);
+        if (el.style.getPropertyValue('--near') !== near) el.style.setProperty('--near', near);
+      }
+    };
+    const moved = (e: PointerEvent) => {
+      last = e;
+      frame ||= requestAnimationFrame(look);
+    };
+    const resized = () => (spots = null);
+    window.addEventListener('pointermove', moved, { passive: true });
+    window.addEventListener('resize', resized);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', moved);
+      window.removeEventListener('resize', resized);
+    };
   });
 
   /** of all of them, those nearest to the song; made as it's looked at, and anew once more is known of it */
@@ -203,7 +247,7 @@
   </button>
 {/snippet}
 
-<div class="edge" class:away={still || open || away} inert={away} role="group" aria-label="Goes with this" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}>
+<div class="edge" bind:this={rim} class:away={hidden} inert={away} role="group" aria-label="Goes with this" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}>
   <!-- (its place is kept: the three don't move as it comes) -->
   <div class="new">{#if suggested}{#key suggested.uri}{@render peek(suggested, true)}{/key}{/if}</div>
   {#each peeking as r (r.uri)}{@render peek(r)}{/each}
@@ -265,13 +309,16 @@
     justify-items: end;
     gap: 8px;
     padding: 20px 0 20px 12px;
-    opacity: 0.5;
     transform: translateY(-50%);
     transition: opacity 0.45s;
   }
-  .edge:is(:hover, :focus-within) {
+  /* (clearer too, the nearer the mouse) */
+  .slip,
+  .all {
+    opacity: calc(0.5 + var(--near, 0) * 0.5);
+  }
+  .edge:is(:hover, :focus-within) :is(.slip, .all) {
     opacity: 1;
-    transition-duration: 0.15s;
   }
   .edge.away:not(:focus-within) {
     opacity: 0;
@@ -320,10 +367,13 @@
     right: 0;
     width: 56px;
     height: 56px;
-    transform: translateX(48px);
-    transition: transform 0.38s var(--out);
+    /* (from a sliver of it to most of it, as the mouse comes nearer) */
+    transform: translateX(calc(48px - var(--near, 0) * 38px));
+    transition:
+      transform 0.3s var(--out),
+      opacity 0.3s;
   }
-  .edge:is(:hover, :focus-within) .slip {
+  .edge:focus-within .slip {
     transform: translateX(30px);
   }
   .edge .peek:is(:hover, :focus-visible) .slip {
@@ -355,11 +405,11 @@
       radial-gradient(circle, #14110f 0 1px, #d9c9a8 1.5px 8px, transparent 8.5px),
       conic-gradient(from 20deg, transparent 0 12%, rgb(255 255 255 / 0.22) 20%, transparent 28% 62%, rgb(255 255 255 / 0.18) 70%, transparent 78%),
       repeating-radial-gradient(circle, #1b1817 0 1px, #100e0d 1px 2.5px);
-    transform: translateX(-6px);
-    transition: transform 0.5s var(--out) 0.04s;
+    transform: translateX(calc(-6px - var(--near, 0) * 9px)) rotate(calc(var(--near, 0) * -30deg));
+    transition: transform 0.4s var(--out) 0.04s;
   }
   .edge .peek:is(:hover, :focus-visible) i {
-    transform: translateX(-24px) rotate(-50deg);
+    transform: translateX(-24px) rotate(-75deg);
   }
   .says {
     position: absolute;

@@ -44,24 +44,45 @@ it('for another record the arm lifts, swings away, and comes down on the new one
   vi.useRealTimers();
 });
 
-it('the platter comes up to full speed, and turns on a little as it is stopped', async () => {
+it('the platter comes up to full speed, and turns on a little as it is stopped, each in one even turn', async () => {
   vi.useFakeTimers();
-  const spin = { playbackRate: 1 };
+  const spin = { playState: 'paused', currentTime: 450, play: vi.fn(), pause: vi.fn() };
   Element.prototype.getAnimations = () => [spin] as never;
+  const runs: { turns: number[]; gone: boolean }[] = [];
+  const real = Element.prototype.animate;
+  Element.prototype.animate = function (this: Element, frames: Keyframe[]) {
+    const run = { turns: frames.map((f) => +/rotate\(([-\d.]+)deg/.exec(String(f.transform))![1]!), gone: false };
+    runs.push(run);
+    const at = performance.now();
+    return { cancel: () => void (run.gone = true), get currentTime() { return performance.now() - at; } } as never;
+  } as never;
   const { rerender } = render(Turntable, { label: 'x', description: 'x', playing: false });
   const on = () => document.querySelector('.vinyl')!.classList.contains('on');
   expect(on()).toBe(false);
   await rerender({ playing: true });
-  expect([on(), spin.playbackRate < 0.2]).toEqual([true, true]);
+  expect(on()).toBe(true);
+  // (from where it stood, a quarter round, ever further on; its own turn takes over at full speed)
+  expect(runs[0]!.turns[0]).toBeCloseTo(90);
+  expect(runs[0]!.turns[1]).toBeCloseTo(90 + 0.2 * 900 * 0.525);
+  expect(runs[0]!.turns[2]! - runs[0]!.turns[1]!).toBeCloseTo(0.2 * 400);
   await vi.advanceTimersByTimeAsync(1200);
-  expect(spin.playbackRate).toBe(1);
+  expect([runs[0]!.gone, spin.play.mock.calls.length]).toEqual([true, 1]);
+  spin.playState = 'running';
+  spin.currentTime = 900;
   await rerender({ playing: false });
+  expect(runs[1]!.turns.map(Math.round)).toEqual([180, 260, 260]);
   await vi.advanceTimersByTimeAsync(300);
   expect(on()).toBe(true);
-  expect(spin.playbackRate).toBeLessThan(0.8);
-  await vi.advanceTimersByTimeAsync(1000);
-  expect(on()).toBe(false);
+  // (played again before it had stopped: on from where it is, at the speed it still had)
+  await rerender({ playing: true });
+  expect(runs[2]!.turns[0]).toBeCloseTo(180 + 0.2 * (300 - 300 ** 2 / 1600), 0);
+  expect(runs[1]!.gone).toBe(true);
+  await rerender({ playing: false });
+  await vi.advanceTimersByTimeAsync(1200);
+  expect([on(), runs.at(-1)!.gone]).toEqual([false, true]);
+  expect(spin.currentTime * 0.2).toBeCloseTo(runs.at(-1)!.turns[2]! % 360, 0);
   delete (Element.prototype as Partial<Element>).getAnimations;
+  Element.prototype.animate = real;
   vi.useRealTimers();
 });
 
