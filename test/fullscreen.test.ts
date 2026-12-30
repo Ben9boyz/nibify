@@ -201,6 +201,27 @@ describe('the full-screen player', () => {
     expect(screen.queryByTitle('Look at Ørsted')).toBeNull();
   });
 
+  it('nothing on: neither words nor queue, but a record to choose, which is laid on the empty deck as it begins', async () => {
+    const spotify = createFakeSpotify({ albums: [{ uri: 'spotify:album:sun', name: 'Sun', artists: [], coverUrl: null, songs: songs.map((t, i) => ({ ...t, disc: 1, n: i + 1 })) } as never] });
+    vi.spyOn(spotify, 'shelf').mockResolvedValue({ albums: [{ uri: 'spotify:album:sun', name: 'Sun', by: 'The Fakes', imageUrl: null }], playlists: [] });
+    vi.spyOn(spotify, 'playAlbum').mockImplementation(async () => void spotify.play(songs, 'spotify:album:sun', 0));
+    stop = startFullScreen(spotify, { tickMs: 10 });
+    openFullScreen();
+    expect(screen.queryByRole('region', { name: /Lyrics|Queue/ })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Beside the record' })).toBeNull();
+    const stage = document.querySelector('.full .stage')!;
+    expect(stage.classList.contains('alone')).toBe(true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Choose a record' }));
+    // (the turntable makes way for the crate)
+    await waitFor(() => expect(stage.classList.contains('alone')).toBe(false));
+    expect(screen.queryByRole('button', { name: 'Fits this song' })).toBeNull();
+    await fireEvent.click(await screen.findByTitle('Look at Sun'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Play Sun' }));
+    await waitFor(() => expect(document.querySelector('.full .held')).toBeNull(), { timeout: 4000 });
+    expect(screen.getByRole('heading', { name: 'Morning' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Lyrics' })).toBeTruthy();
+  });
+
   it('the crate opens on what fits the song each time, and a search from there looks through everything', async () => {
     const { spotify, stop: s } = setup();
     stop = s;

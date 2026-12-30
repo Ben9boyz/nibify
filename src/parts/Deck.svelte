@@ -103,14 +103,14 @@
 
 <div class="deck" bind:this={el} style:--sh="{tilt.sheen}deg">
   <div class="rig" class:live={tilt.live} style:transform={tilt.x || tilt.y ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` : 'none'}>
+    <!-- (where the next one will lie, whatever its size, and on an empty deck too: one carried over is laid there) -->
+    {#if ontake}{#each ['lp', '45'] as s (s)}<i class="slv spot" data-size={s} class:front aria-hidden="true"></i>{/each}{/if}
     {#if track}
       {#key size}<div class="slv" data-size={size} class:front class:brought class:gone in:lay out:clear>
         {#key laid}<Sleeve image={track.coverUrl} title={track.album.name} {size} />{/key}
         {@render over?.()}
         {#if ontake}<button class="take" type="button" onclick={ontake} aria-label="Look at the record" title="Look at the record"></button>{/if}
       </div>{/key}
-      <!-- (where the next one will lie, whatever its size: one carried over is laid there) -->
-      {#if ontake}{#each ['lp', '45'] as s (s)}<i class="slv spot" data-size={s} class:front aria-hidden="true"></i>{/each}{/if}
       <div class="tt">
         <Turntable
           image={track.coverUrl}
@@ -132,8 +132,8 @@
         />
       </div>
     {:else}
-      <div class="slv"><Sleeve image={null} title="" /></div>
-      <div class="tt"><Turntable blank arm={settings.arm} armShape={settings.armShape} deck={settings.deck} label="pick a record ★ pick a record ★" description="An empty turntable" /></div>
+      <div class="slv" data-size="lp" class:gone><Sleeve image={null} title="" /></div>
+      <div class="tt"><Turntable blank empty={gone} arm={settings.arm} armShape={settings.armShape} deck={settings.deck} label="pick a record ★ pick a record ★" description="An empty turntable" /></div>
     {/if}
   </div>
 </div>

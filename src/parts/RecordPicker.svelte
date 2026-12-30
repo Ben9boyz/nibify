@@ -189,7 +189,7 @@
       <button class="close" type="button" onclick={() => (open = false)} aria-label="Put them back" title="Put them back (Esc)"><Icon name="x" size={18} /></button>
     </div>
     <div class="kinds" role="group" aria-label="What to choose from">
-      {#each KINDS as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => (chosen = id)}>{name}</button>{/each}
+      {#each now ? KINDS : KINDS.slice(1) as [id, name] (id)}<button type="button" aria-pressed={kind === id} onclick={() => (chosen = id)}>{name}</button>{/each}
     </div>
     {#if at}
       <div class="crate" onwheel={wheel}>
@@ -366,7 +366,9 @@
   .picker {
     /* a sleeve as large as there's room for beside the controls, and with those behind it over it */
     --wide: clamp(290px, 28.5cqi, 700px);
-    --sleeve: min(var(--wide), calc((100vh - 382px) / 1.32), 640px);
+    /* (one pixel, growing with a large window as the controls beside it do) */
+    --u: clamp(1px, min(100cqi / 1700, 100vh / 930), 1.45px);
+    --sleeve: min(var(--wide), calc((100vh - 96px - 286 * var(--u)) / 1.32), 700px);
     position: absolute;
     /* (under Spotify's own window buttons, 64 px of this corner) */
     inset: 72px 24px 24px auto;
@@ -374,23 +376,32 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: calc(12 * var(--u));
     width: var(--wide);
+    font-size: calc(14 * var(--u));
+  }
+  .picker :global(svg) {
+    width: calc(17 * var(--u));
+    height: calc(17 * var(--u));
+  }
+  .next :global(svg) {
+    width: calc(14 * var(--u));
+    height: calc(14 * var(--u));
   }
   .top {
     align-self: stretch;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: calc(8 * var(--u));
   }
   label {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 10px;
-    height: 38px;
-    padding: 0 14px;
+    gap: calc(10 * var(--u));
+    height: calc(38 * var(--u));
+    padding: 0 calc(14 * var(--u));
     border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
     color: var(--nib-muted);
@@ -413,8 +424,8 @@
   .close {
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 38px;
+    width: calc(38 * var(--u));
+    height: calc(38 * var(--u));
     padding: 0;
     border: 0;
     border-radius: var(--sk-btn-r, 50%);
@@ -424,19 +435,19 @@
     display: flex;
     flex: none;
     align-self: flex-start;
-    gap: 2px;
-    padding: 3px;
+    gap: calc(2 * var(--u));
+    padding: calc(3 * var(--u));
     border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
   }
   .kinds button {
-    padding: 4px 12px;
+    padding: calc(4 * var(--u)) calc(12 * var(--u));
     white-space: nowrap;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
     background: none;
     color: var(--nib-muted);
-    font-size: 13px;
+    font-size: calc(13 * var(--u));
     font-weight: 600;
   }
   .kinds button[aria-pressed='true'] {
@@ -507,7 +518,7 @@
   }
   .which {
     align-self: stretch;
-    margin-top: 10px;
+    margin-top: calc(10 * var(--u));
     text-align: center;
   }
   .which :is(b, span) {
@@ -518,7 +529,7 @@
     white-space: nowrap;
   }
   .which b {
-    font: var(--sk-weight, 500) 24px/1.3 var(--nib-display, 'Fraunces'), serif;
+    font: var(--sk-weight, 500) calc(24 * var(--u))/1.3 var(--nib-display, 'Fraunces'), serif;
   }
   .which span {
     color: var(--nib-muted);
@@ -527,13 +538,13 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 14px 0 12px;
+    gap: calc(8 * var(--u));
+    height: calc(30 * var(--u));
+    padding: 0 calc(14 * var(--u)) 0 calc(12 * var(--u));
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
     background: var(--nib-glass);
-    font-size: 13px;
+    font-size: calc(13 * var(--u));
     font-weight: 600;
   }
   .next:hover {
@@ -546,27 +557,27 @@
   .along {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: calc(14 * var(--u));
     width: var(--sleeve);
   }
   .along small {
     flex: none;
-    min-width: 70px;
+    min-width: calc(70 * var(--u));
     color: var(--nib-muted);
-    font-size: 12.5px;
+    font-size: calc(12.5 * var(--u));
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
   .along input {
-    height: 24px;
+    height: calc(24 * var(--u));
     margin: 0;
     appearance: none;
     cursor: pointer;
   }
   /* (the volume's own groove and knob, FullScreen.svelte: dark on dark it couldn't be seen) */
   .along input::-webkit-slider-runnable-track {
-    --lit: calc(5px + (100% - 10px) * var(--part));
-    height: 6px;
+    --lit: calc(5 * var(--u) + (100% - 10 * var(--u)) * var(--part));
+    height: calc(6 * var(--u));
     border-radius: 6px;
     background:
       linear-gradient(90deg, var(--nib-brass) var(--lit), transparent var(--lit)),
@@ -575,9 +586,9 @@
   }
   .along input::-webkit-slider-thumb {
     appearance: none;
-    width: 10px;
-    height: 20px;
-    margin-top: -7px;
+    width: calc(10 * var(--u));
+    height: calc(20 * var(--u));
+    margin-top: calc(-7 * var(--u));
     border-radius: 4px;
     background:
       linear-gradient(var(--sk-play-ink, var(--nib-brass)), var(--sk-play-ink, var(--nib-brass))) center / 60% 2px no-repeat,
@@ -591,8 +602,11 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
+  /* (nothing to show: said where the first sleeve would have begun, in line with the field) */
   p {
-    margin: 24px 8px;
+    align-self: stretch;
+    margin: calc(14 * var(--u)) calc(14 * var(--u));
+    overflow-wrap: anywhere;
     color: var(--nib-muted);
   }
   /* (no room beside the controls: on a panel of its own over what's there; solid, with no blur to work out) */

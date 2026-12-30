@@ -87,6 +87,24 @@
   // svelte-ignore state_referenced_locally (fixed while it's open)
   const kept = spotify.stored(SIDE_KEY);
   let side = $state<Side | null>(kept === 'none' ? null : (SIDES.find(([id]) => id === kept)?.[0] ?? 'words'));
+  // (nothing on: neither words nor queue to show, but a record to choose. Between two songs there's none for a moment: not that)
+  let makeWay = $state(false);
+  let empty = $state(untrack(() => !track));
+  $effect(() => {
+    if (track) return untrack(() => void (!empty || (side && !makeWay ? moved(() => (empty = false)) : (empty = false))));
+    const soon = setTimeout(() => (empty = true), 1500);
+    return () => clearTimeout(soon);
+  });
+  // (the record picker takes the right side: with neither words nor queue there, turntable and controls make way for it,
+  // till the record chosen there is laid down)
+  $effect(() => {
+    const on = picking || ((holding || carried) && untrack(() => makeWay));
+    untrack(() => {
+      if (makeWay === on) return;
+      if (side && !empty) makeWay = on;
+      else void moved(() => (makeWay = on));
+    });
+  });
   const turnTo = (pressed: Side) => {
     const to = side === pressed ? null : pressed;
     spotify.store(SIDE_KEY, to ?? 'none');
@@ -505,11 +523,11 @@
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
-  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:alone={!side} class:quiet inert={holding}>
+  <div class="stage" class:column={column && settings.fullCanvas === 'beside'} class:middle={column && settings.fullCanvas !== 'beside'} class:low={settings.canvasLow} class:alone={(!side || empty) && !makeWay} class:quiet inert={holding}>
     <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" />{/snippet}
 
-    <div class="np" bind:this={np} class:idle={!track} style:--sink={sink}>
+    <div class="np" bind:this={np} class:idle={empty} style:--sink={sink}>
       <div class="above">
         <div class="head">
           <h1 title={track?.name} style:--fit={sizeOf(title.name)}>{track ? title.name : 'The platter is empty.'}{#if title.hung}<small>&nbsp;{title.hung}</small>{/if}</h1>
@@ -552,10 +570,11 @@
 
       <div class="below">
         <div class="foot">
+          {#if empty}<button class="choose" type="button" onclick={() => (picking = true)}><Icon name="crate" size={18} />Choose a record</button>{/if}
           <span class="ways nib-lens">
-            <span class="sides" role="group" aria-label="Beside the record">
+            {#if !empty}<span class="sides" role="group" aria-label="Beside the record">
               {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id} type="button" aria-label={name} aria-pressed={side === id} title={side === id ? `Hide ${name.toLowerCase()}` : name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
-            </span>
+            </span>{/if}
             {#if track}
               <span class="vol" style:--part={volume / 100} onwheel={(e) => (loudness((volume - Math.sign(e.deltaY) * 4) / 100), player.refresh())}>
                 <button class="cb sm" type="button" onclick={act(() => spotify.toggleMute())} aria-label={now.muted ? 'Unmute' : 'Mute'} aria-pressed={now.muted}><Icon name={now.muted || now.volume === 0 ? 'mute' : 'vol'} size={18} /></button>
@@ -583,7 +602,7 @@
       </div>
     </div>
 
-    {#if side}<div class="side" class:under={picking} inert={picking || looking}>
+    {#if side && !empty}<div class="side" class:under={picking} inert={picking || looking}>
       <section class="words" aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
         {#if side === 'words'}
           <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={rows.length > 1 ? line : undefined} />
@@ -817,8 +836,11 @@
       flex: 1 0 0;
     }
     /* (nothing on: in the middle) */
-    .idle .above {
-      justify-content: center;
+    .idle {
+      align-self: center;
+    }
+    .idle :is(.above, .below) {
+      flex: none;
     }
   }
   /* neither words nor queue: the turntable as large as the window lets it, and beside it a larger name and all the buttons on
@@ -1100,6 +1122,30 @@
   .foot {
     display: grid;
     gap: calc(8 * var(--px));
+  }
+  .idle .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(12 * var(--px));
+    margin-top: calc(14 * var(--px));
+  }
+  .full .choose {
+    display: flex;
+    align-items: center;
+    gap: calc(10 * var(--px));
+    height: calc(52 * var(--px));
+    padding: 0 calc(26 * var(--px)) 0 calc(20 * var(--px));
+    border: 0;
+    border-radius: var(--sk-pill-r, 999px);
+    background: var(--sk-play, var(--nib-brass));
+    color: var(--sk-play-ink, var(--nib-on-brass));
+    box-shadow: var(--sk-play-edge, 0 calc(10 * var(--px)) calc(24 * var(--px)) calc(-12 * var(--px)) rgba(0, 0, 0, 0.6));
+    font: 700 calc(16 * var(--px)) / 1 'Manrope', sans-serif;
+    transition: filter 0.18s;
+  }
+  .choose:hover {
+    filter: brightness(1.08);
   }
   .ways {
     display: flex;
