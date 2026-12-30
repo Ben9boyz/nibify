@@ -14,7 +14,7 @@ export function startHeard(spotify: SpotifyAdapter): Unsubscribe {
   let on: { uri: string; since: number } | null = null;
   const look = () => {
     const { track, contextUri } = spotify.nowPlaying();
-    const uri = track?.uri ?? null;
+    const uri = track?.songUri ?? track?.uri ?? null;
     if (on?.uri === uri && all.from === contextUri) return;
     const kept = all.from === contextUri ? all.songs : new Set<string>();
     if (all.from !== contextUri) all = { from: contextUri, songs: kept };

@@ -141,11 +141,13 @@ export function startRounds(spotify: SpotifyAdapter): Unsubscribe {
   function look(): void {
     const { track, contextUri, positionMs, paused, shuffle } = spotify.nowPlaying();
     const at = Date.now();
+    // (its video is the song of the record it's of)
+    const uri = track?.songUri ?? track?.uri;
     // the last one, up to where it had come (looked at rarely while Spotify is out of sight)
     if (was) {
       const on = was.going ? at - was.at : 0;
       if (!was.shuffle) heard += on;
-      if (was.uri !== contextUri || was.song !== track?.uri) {
+      if (was.uri !== contextUri || was.song !== uri) {
         const ms = was.ms + on;
         const round = ms > 0 ? farAt(was.uri, was, ms) : null;
         if (round) keep(was.uri, round);
@@ -167,7 +169,7 @@ export function startRounds(spotify: SpotifyAdapter): Unsubscribe {
       const far = all().get(contextUri)?.far ?? 0;
       before = far < 1 ? far : 0;
     }
-    was = { uri: contextUri, song: track.uri, name: track.name, ms: positionMs, at, going: !paused, shuffle };
+    was = { uri: contextUri, song: uri!, name: track.name, ms: positionMs, at, going: !paused, shuffle };
     if (!lengths.has(contextUri)) void measure(contextUri);
     // (none of a song you queued in between)
     const round = farAt(contextUri, was, positionMs);

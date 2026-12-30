@@ -3,7 +3,9 @@ import { asideThread } from './aside';
 import { gradedHere, type Blur, type Both } from './grade';
 import GradeWorker from './grade.worker?worker&inline';
 
-const thread = asideThread<{ cover: ImageBitmap; how: Blur }, Both>(() => new GradeWorker());
+// (the room waits for it at every new song, and here it takes some 0.1 s: no use waiting long)
+const PATIENCE_MS = 1200;
+const thread = asideThread<{ cover: ImageBitmap; how: Blur }, Both>(() => new GradeWorker(), PATIENCE_MS);
 /** for the report */
 export const gradedWhere = (): string => thread.where();
 

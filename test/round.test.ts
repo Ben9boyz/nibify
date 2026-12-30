@@ -147,3 +147,12 @@ it('closing Spotify keeps it to the moment', async () => {
   stop = startRounds(createFakeSpotify());
   expect(far(SUN)).toBeCloseTo(44 / 800, 2);
 });
+
+it('the video of a song counts as that song', async () => {
+  spotify.play(sun, SUN, 1);
+  await listen(100_000);
+  const video = { ...sun[1]!, uri: 'spotify:track:video', name: 'Filmed', isVideo: true, songUri: sun[1]!.uri };
+  spotify.play([sun[0]!, video, sun[2]!, sun[3]!], SUN, 1);
+  await listen(150_000);
+  expect(far(SUN)).toBeCloseTo(0.4375, 2);
+});
