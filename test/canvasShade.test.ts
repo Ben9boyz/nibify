@@ -14,3 +14,10 @@ it('the shade on a Canvas goes only where the name does', () => {
   expect(new Set(inside(css('FullCanvas'), '.room.quiet::before'))).toEqual(moves);
   expect(new Set(inside(css('FullCanvas'), '.room.low::before'))).toEqual(moves);
 });
+
+it('a Canvas on the left stands there only where the turntable has left that side', () => {
+  const column = new Set(inside(css('FullScreen'), '.stage.column'));
+  expect(column.size).toBe(1);
+  expect(new Set(inside(css('FullCanvas'), '.beside.aside {').filter(Boolean))).toEqual(column);
+  expect(css('FullCanvas').match(/left: 20\.4%/g)).toHaveLength(1);
+});

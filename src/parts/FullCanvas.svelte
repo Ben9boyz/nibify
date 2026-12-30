@@ -38,7 +38,8 @@
     opacity: 1;
     transition: opacity 1.2s ease;
   }
-  .room.shows {
+  .room.shows,
+  .beside.shows {
     transition:
       opacity 1.2s ease,
       left 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
@@ -69,19 +70,19 @@
   }
   /* The picture itself is as clear as in Spotify's own panel, and shaded as it is there: only its top, and its foot, where it
      goes over into the room. (It was shaded all over as well, and looked washed out: the owner's picture of the two.) */
+  .room,
   .beside {
-    left: 20.4%;
-  }
-  .room {
     transition:
       opacity 0.7s ease,
       left 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
   }
-  .room.aside {
+  .room.aside,
+  .beside.aside {
     left: 73%;
   }
   /* (under the name and the buttons while they're up: a white Canvas took the white name with it) */
-  .room::before {
+  .room::before,
+  .beside::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -93,6 +94,15 @@
   }
   /* (both only where the name goes down to its foot, FullScreen .middle: in a narrower window it stays up, and the shade under it) */
   @container (min-width: 1180.02px) {
+    /* (on the left, turntable and name in one column beside it, FullScreen .column. A narrower window has the turntable
+       there, and it was the sleeve that hid the video: there it stands where the other choice has it) */
+    .beside,
+    .beside.aside {
+      left: 20.4%;
+    }
+    .beside::before {
+      content: none;
+    }
     .room.low::before {
       background: linear-gradient(180deg, transparent 33%, color-mix(in srgb, var(--nib-room) 40%, transparent) 40%, color-mix(in srgb, var(--nib-room) 66%, transparent) 46%, color-mix(in srgb, var(--nib-room) 80%, transparent) 56%, color-mix(in srgb, var(--nib-room) 90%, transparent) 74%);
     }
