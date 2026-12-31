@@ -10,6 +10,7 @@ const spreadOut = { name: 'spread', enforce: 'pre', transform: (css, id) => (/(n
 
 export default {
   root: fileURLToPath(new URL('.', import.meta.url)),
+  define: { __NIB_BUILD__: '"harness"', __NIB_HOME__: '"/nibify"' },
   plugins: [spreadOut, svelte({ compilerOptions: { css: 'injected' } })],
   server: { fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] } },
   resolve: { conditions: ['browser'] },

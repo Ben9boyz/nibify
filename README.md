@@ -32,6 +32,8 @@ When it finishes, open Spotify. Home opens the 2D view (`/accueil`), and the 3D 
 
 ## Update Nibify
 
+Press **Update nibify** in Spotify's top bar: it's there when there's something newer. Or by hand:
+
 ```powershell
 cd $HOME\nibify
 git pull
@@ -69,7 +71,7 @@ cd ~/nibify
 bash scripts/install.sh
 ```
 
-Update: `cd ~/nibify`, `git pull`, `bash scripts/install.sh`. After a Spotify update: `bash scripts/install.sh`.
+Update: the same button, or `cd ~/nibify`, `git pull`, `bash scripts/install.sh`. After a Spotify update: `bash scripts/install.sh`.
 Uninstall: `bash scripts/uninstall.sh`. If Spicetify says it can't write to Spotify.app, run
 `sudo chmod a+wr /Applications/Spotify.app` and `sudo chmod a+wr -R /Applications/Spotify.app/Contents/Resources/Apps`
 (Spicetify's own advice), then the installer again.

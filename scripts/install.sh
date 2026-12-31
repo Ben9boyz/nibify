@@ -64,6 +64,28 @@ if (!/xpui-routes-your-library-x\.js_find_0/.test(text)) {
 }
 JS
 
+# Spotify's "Update nibify" button opens nibify:update. A tiny app answers that link by opening update.command in Terminal
+# (Terminal is what macOS lets change Spotify.app). Nothing from the link is passed on: whoever opens one gets the same update.
+if [[ "$(uname)" == Darwin ]]; then
+  step 'Making "Update nibify" work'
+  updater="$HOME/Library/Application Support/nibify/Nibify Update.app"
+  plist="$updater/Contents/Info.plist"
+  command_path=${root//\\/\\\\}/scripts/update.command
+  command_path=${command_path//\"/\\\"}
+  {
+    mkdir -p "$(dirname "$updater")" && rm -rf "$updater" &&
+    osacompile -o "$updater" \
+      -e 'on beginUpdate()' -e "do shell script \"open -a Terminal \" & quoted form of \"$command_path\"" -e 'end beginUpdate' \
+      -e 'on run' -e 'beginUpdate()' -e 'end run' \
+      -e 'on open location theLink' -e 'beginUpdate()' -e 'end open location' &&
+    plutil -replace CFBundleIdentifier -string no.nibify.update "$plist" &&
+    plutil -replace LSUIElement -bool true "$plist" &&
+    plutil -replace CFBundleURLTypes -json '[{"CFBundleURLName":"Nibify update","CFBundleURLSchemes":["nibify"]}]' "$plist" &&
+    codesign --force --deep --sign - "$updater" &&
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$updater"
+  } || echo '   It could not be set up. The button copies the command to paste in Terminal instead.'
+fi
+
 # macOS: Spotify updates itself over the patched app (back to stock); Spicetify can stop that.
 if [[ "$(uname)" == Darwin ]]; then
   step 'Stopping Spotify from updating over Nibify'

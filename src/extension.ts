@@ -46,6 +46,7 @@ import { startPlayerMode } from './playerMode.svelte';
 import { startDrawnSlowly } from './lib/drawnSlowly';
 import { startLibrary } from './library.svelte';
 import { startSetup } from './lib/setup.svelte';
+import { startUpdates } from './lib/update.svelte';
 import { startSettingsButton } from './settingsButton';
 import { startLeavingBigView } from './lib/film';
 import { startTopBar } from './topBar';
@@ -180,6 +181,7 @@ whenReady(() => {
   });
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   part('settings button', () => startSettingsButton(spotify));
+  part('updates', () => startUpdates());
   // what can be changed, step by step, the first time it starts
   part('setup', () => startSetup(spotify));
   part('top bar', () => startTopBar({ spotify }));

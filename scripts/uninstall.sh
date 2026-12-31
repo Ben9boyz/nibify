@@ -22,6 +22,8 @@ for item in Themes/Nibify CustomApps/accueil CustomApps/lecture CustomApps/cd-sh
   rm -rf "${cfg:?}/$item"
 done
 
+rm -rf "$HOME/Library/Application Support/nibify/Nibify Update.app"
+
 echo '-> Restoring Spotify'
 spicetify restore
 echo 'Spotify is back to normal. Spicetify itself is still installed.'

@@ -1,5 +1,5 @@
 <!--
-  TAKANAKA and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It opens Settings over all of the window;
+  "Update nibify" when there's a newer one, TAKANAKA and the one ⚙, in Spotify's top bar by the profile (settingsButton.ts). It opens Settings over all of the window;
   Esc or ✕ closes it, and the focus goes back to ⚙.
 -->
 <script lang="ts">
@@ -8,6 +8,7 @@
   import Icon from './Icon.svelte';
   import Settings from './Settings.svelte';
   import Takanaka from './Takanaka.svelte';
+  import UpdateButton from './UpdateButton.svelte';
 
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
@@ -27,6 +28,7 @@
 </script>
 
 <span class="tools">
+<UpdateButton {spotify} />
 <Takanaka {spotify} />
 <button
   class="gear nib-lens"

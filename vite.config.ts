@@ -13,7 +13,7 @@ const build = () => {
 
 // The Nibify extension: one IIFE file that Spicetify loads on every page. Svelte parts are bundled in.
 export default defineConfig({
-  define: { __NIB_BUILD__: JSON.stringify(build()) },
+  define: { __NIB_BUILD__: JSON.stringify(build()), __NIB_HOME__: JSON.stringify(process.cwd()) },
   plugins: [svelte({ compilerOptions: { css: 'injected' } })],
   build: {
     outDir: 'dist/Extensions',

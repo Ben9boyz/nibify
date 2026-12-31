@@ -29,6 +29,8 @@ foreach ($item in 'Themes\Nibify', 'CustomApps\accueil', 'CustomApps\lecture', '
   if (Test-Path $target) { Remove-Item -Recurse -Force $target }
 }
 
+if (Test-Path 'HKCU:\Software\Classes\nibify') { Remove-Item -Recurse -Force 'HKCU:\Software\Classes\nibify' }
+
 Write-Host '-> Restoring Spotify' -ForegroundColor Cyan
 $ErrorActionPreference = 'Continue'
 spicetify restore
