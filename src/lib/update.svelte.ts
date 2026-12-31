@@ -18,13 +18,15 @@ const LEAST_MS = 10 * 60_000;
 const FIRST_MS = 12_000;
 
 /** what main has that this nibify hasn't, newest first; empty: it's the newest, or that isn't known */
-export const update = $state<{ news: string[]; busy: boolean }>({ news: [], busy: false });
+export const update = $state<{ news: string[]; busy: boolean; version: string }>({ news: [], busy: false, version: '' });
 
 interface Commit {
   sha: string;
   commit: { message: string; committer: { date: string } };
 }
 interface Release {
+  /** "1.0" (not there in the first ones) */
+  version?: string;
   build: string;
   /** when it was committed, in seconds */
   at: number;
@@ -88,6 +90,7 @@ async function have(sha: string, build: string, at: number, fetcher: typeof fetc
   };
   const release = JSON.parse(await get('release.json')) as Release;
   if (release.build === build || release.at <= at) return false;
+  update.version = release.version ?? '';
   // (given up by the loader: a later one is waited for)
   const { build: ready, tries = 0 } = kept();
   if (ready === release.build) {
@@ -138,7 +141,7 @@ export function startUpdates({ build = __NIB_BUILD__, at = __NIB_AT__, fetcher =
     localStorage.removeItem(TOLD_KEY);
     // (it's still the old one that runs: this Spotify wouldn't have the new)
     const why = (globalThis as { nibifyRan?: { why: string } }).nibifyRan?.why;
-    say(why ? "The new nibify couldn't start here, so the one before it runs. Copy a report for Claude." : 'nibify is updated.');
+    say(why ? "The new nibify couldn't start here, so the one before it runs. Copy a report for Claude." : `nibify is updated to ${__NIB_VERSION__}.`);
   }
   let looked = -Infinity;
   /** (asked for in Settings while it looks by itself: one looking, for both) */

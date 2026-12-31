@@ -165,7 +165,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
   const right = document.querySelector('.Root__right-sidebar');
   const spotifys = right ? [...right.children].filter((c) => c.id !== 'nibify-sidebar') : [];
   const head = [
-    `nibify whole report ${REPORT_BUILD} · nibify ${__NIB_BUILD__} · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
+    `nibify whole report ${REPORT_BUILD} · nibify ${__NIB_VERSION__} (${__NIB_BUILD__}) · spotify ${spotify.version()} · at ${spotify.location().split('/').slice(0, 2).join('/')} · window ${innerWidth}×${innerHeight}`,
     `drawn by: ${drawnBy()} · ${devicePixelRatio} screen pixels to one · ${navigator.hardwareConcurrency} processor threads`,
     `body ${document.body.className}`,
     `columns ${(() => {

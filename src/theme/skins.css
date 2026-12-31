@@ -1056,7 +1056,27 @@
   --sk-vol-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
 }
 
-/* ── Liquid Glass is no theme of these (nibify.css has it), but for the volume's handle: a drop of the same glass ── */
+/* ── Liquid Glass is no theme of these (nibify.css has it), but for its buttons: strips of clear glass, light caught along
+   the top and a breath of it at the foot, a bright lens to play, and the volume's handle a drop of the same glass ── */
+:root[data-nib-look='glass'] {
+  /* fixed colour: light on glass is white, in any room */
+  --sk-slab: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05) 48%, rgba(255, 255, 255, 0.09));
+  --sk-slab-line: rgba(255, 255, 255, 0.12);
+  --sk-slab-edge: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 24px -14px rgba(0, 0, 0, 0.55);
+  --sk-play: radial-gradient(120% 90% at 50% 0, #ffffff, color-mix(in srgb, var(--nib-brass) 22%, #ffffff) 62%, color-mix(in srgb, var(--nib-brass) 46%, #ffffff));
+  /* fixed colour: near black on that white lens */
+  --sk-play-ink: #16130f;
+  --sk-play-edge: inset 0 1px 0 #ffffff, inset 0 -2px 5px -2px rgba(0, 0, 0, 0.22), 0 6px 18px -8px rgba(0, 0, 0, 0.6);
+}
+:root[data-nib-look='glass'][data-ground='light'] {
+  /* fixed colour: the same light, on a bright room's glass */
+  --sk-slab: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.34) 48%, rgba(255, 255, 255, 0.56));
+  --sk-slab-line: color-mix(in srgb, var(--nib-ink) 9%, transparent);
+  --sk-slab-edge: inset 0 1px 0 #ffffff, 0 10px 22px -16px rgba(0, 0, 0, 0.4);
+  --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 78%, var(--nib-brass)), var(--nib-ink));
+  --sk-play-ink: var(--nib-room);
+  --sk-play-edge: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 16px -8px rgba(0, 0, 0, 0.55);
+}
 :root[data-nib-look='glass'] {
   /* fixed colour: light on glass is white, in any room */
   --sk-shine: #ffffff;
@@ -1066,4 +1086,18 @@
   --sk-knob: linear-gradient(color-mix(in srgb, var(--sk-shine) 94%, transparent), color-mix(in srgb, var(--sk-shine) 86%, transparent));
   --sk-knob-edge: 0 1px 4px -1px rgba(0, 0, 0, 0.45);
   --sk-vol-fill: linear-gradient(var(--nib-ink), var(--nib-ink));
+}
+/* (the bar's middle strip and its play button: the themes' own rules, above, are for the scenes) */
+:root[data-nib-look='glass'] body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons {
+  background: var(--sk-slab);
+  border-color: var(--sk-slab-line);
+  box-shadow: var(--sk-slab-edge);
+}
+:root[data-nib-look='glass'] body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] > span {
+  background: var(--sk-play) !important;
+  color: var(--sk-play-ink) !important;
+  box-shadow: var(--sk-play-edge);
+}
+:root[data-nib-look='glass'] body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] svg {
+  fill: var(--sk-play-ink) !important;
 }

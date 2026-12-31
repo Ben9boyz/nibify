@@ -20,7 +20,7 @@ function released(broken) {
   files['nibify.js'] += `\nself.runsNew=(self.runsNew||0)+1;`;
   if (broken) files['nibify.js'] = 'this is no code (';
   const sums = Object.fromEntries(Object.entries(files).map(([n, t]) => [n, createHash('sha256').update(t).digest('hex')]));
-  return { ...files, 'release.json': JSON.stringify({ build: NEW, at: old.at + 1000, files: sums }) };
+  return { ...files, 'release.json': JSON.stringify({ version: old.version, build: NEW, at: old.at + 1000, files: sums }) };
 }
 const commits = [[SHA, `Built ${NEW}`], [NEW, 'Something new'], [old.build, 'As installed']].map(([sha, message]) => ({ sha: sha.split(',')[0].padEnd(40, '0'), commit: { message, committer: { date: '2099-01-01T00:00:00Z' } } }));
 
@@ -60,7 +60,7 @@ async function run(browser, { name, csp, broken, runsNew }) {
     render: typeof render,
     said: document.querySelector('.nib-say')?.textContent,
   }));
-  const ok = before[0] === 'installed' && !before[1] && after.gears === 1 && after.sheets === 1 && after.render === 'function' && (runsNew ? after.by === 'fetched' && after.runs === 1 && after.css.trim() === '1' && after.view === 'function' && after.said === 'nibify is updated.' : after.runs === 0);
+  const ok = before[0] === 'installed' && !before[1] && after.gears === 1 && after.sheets === 1 && after.render === 'function' && (runsNew ? after.by === 'fetched' && after.runs === 1 && after.css.trim() === '1' && after.view === 'function' && after.said === `nibify is updated to ${old.version}.` : after.runs === 0);
   console.log(`update, ${name}: ${ok ? 'as it should' : `WRONG ${JSON.stringify([before, after])}`}`);
   await context.close();
   return ok;

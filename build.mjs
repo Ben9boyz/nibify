@@ -84,7 +84,7 @@ if (process.argv.includes('--release')) {
     writeFileSync(`release/${name}`, text);
     sums[name] = createHash('sha256').update(text).digest('hex');
   }
-  writeFileSync('release/release.json', `${JSON.stringify({ build: stamp, at, files: sums }, null, 2)}\n`);
+  writeFileSync('release/release.json', `${JSON.stringify({ version: JSON.parse(define.__NIB_VERSION__), build: stamp, at, files: sums }, null, 2)}\n`);
 }
 const loader = readFileSync('src/start/loader.js', 'utf8').replace('__NIB_AT__', String(at));
 for (const name of ['nibify.js', 'accueil-core.js']) writeFileSync(`${EXTENSIONS}/${name}`, `${loader}\nself.nibifyRun('${name}', function () {\n${files[name]}\n});\n`);

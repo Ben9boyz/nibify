@@ -29,8 +29,8 @@
 </script>
 
 <div class="version">
-  <span class="what">Nibify {__NIB_BUILD__.replace(', ', ' · ')}<small role="status">{SAID[at]}</small></span>
-  <button type="button" aria-disabled={update.busy || at === 'checking'} onclick={look}>{update.busy ? 'Updating' : fresh ? 'Update nibify' : 'Check for updates'}</button>
+  <span class="what" title={__NIB_BUILD__}>Nibify {__NIB_VERSION__}<small role="status">{SAID[at]}</small></span>
+  <button type="button" aria-disabled={update.busy || at === 'checking'} onclick={look}>{update.busy ? 'Updating' : fresh ? `Update to ${update.version || 'the newest'}` : 'Check for updates'}</button>
 </div>
 
 <style>

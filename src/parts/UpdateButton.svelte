@@ -13,7 +13,7 @@
 </script>
 
 {#if update.news.length}
-  <button class="update" type="button" disabled={update.busy} title={`What’s new:\n${news}`} onclick={() => go()}><Icon name="update" size={17} />{update.busy ? 'Updating' : 'Update nibify'}</button>
+  <button class="update" type="button" disabled={update.busy} title={`Update nibify. What’s new:\n${news}`} onclick={() => go()}><Icon name="update" size={17} />{update.busy ? 'Updating' : `Update to ${update.version || 'the newest'}`}</button>
 {/if}
 
 <style>

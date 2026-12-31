@@ -9,7 +9,7 @@ import UpdateButton from '../src/parts/UpdateButton.svelte';
 const commit = (sha: string, message: string, day = '2026-12-31') => ({ sha: `${sha}${'0'.repeat(33)}`, commit: { message, committer: { date: `${day}T10:00:00Z` } } });
 const MAIN = [commit('ddddddd', 'Built ccccccc'), commit('ccccccc', 'Third\n\nMore of it'), commit('bbbbbbb', 'Second', '2026-12-30'), commit('aaaaaaa', 'First', '2026-12-29')];
 const text = (name: string) => `/* ${name} */`;
-const RELEASE = { build: 'ccccccc, 2026-12-31', at: 300, files: Object.fromEntries(RELEASED.map((n) => [n, createHash('sha256').update(text(n)).digest('hex')])) };
+const RELEASE = { version: '1.01', build: 'ccccccc, 2026-12-31', at: 300, files: Object.fromEntries(RELEASED.map((n) => [n, createHash('sha256').update(text(n)).digest('hex')])) };
 const github = (release: object = RELEASE, broken = '') =>
   vi.fn(async (url: string) => {
     if (url.includes('api.github.com')) return new Response(JSON.stringify(MAIN));
@@ -47,6 +47,7 @@ it('fetches what is newer by itself, and only then is the button there; one pres
   const fetcher = github();
   const keep = start(fetcher);
   await waitFor(() => expect(button()).toBeTruthy());
+  expect(button()!.textContent).toBe('Update to 1.01');
   expect(button()!.title).toContain('Third');
   expect(keep.mock.calls[0]![0]).toEqual({ build: RELEASE.build, files: Object.fromEntries(RELEASED.map((n) => [n, text(n)])) });
   expect(JSON.parse(localStorage.getItem(KEPT_KEY)!)).toEqual({ build: RELEASE.build, at: 300, tries: 0 });
@@ -57,7 +58,7 @@ it('fetches what is newer by itself, and only then is the button there; one pres
   expect(keep).toHaveBeenCalledTimes(1);
   stop();
   start(github(), RELEASE.build, 300);
-  expect(document.querySelector('.nib-say')!.textContent).toBe('nibify is updated.');
+  expect(document.querySelector('.nib-say')!.textContent).toBe(`nibify is updated to ${__NIB_VERSION__}.`);
 });
 
 it('says so when the new one could not be run here', () => {
@@ -107,7 +108,7 @@ it('Settings checks when asked: the newest, a newer one there to be had at once,
   await waitFor(() => expect(said()).toBe('You have the newest version.'));
   begin('bbbbbbb, 2026-12-30', 200);
   await press();
-  await waitFor(() => expect(screen.getByRole('button').textContent).toBe('Update nibify'));
+  await waitFor(() => expect(screen.getByRole('button').textContent).toBe('Update to 1.01'));
   expect(go).not.toHaveBeenCalled();
   await press();
   expect(go).toHaveBeenCalledTimes(1);

@@ -1,5 +1,6 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 
 /** which nibify this is: its commit, that commit's day, and its time in seconds. (Commits that only add the built files of the
@@ -13,10 +14,12 @@ export const stamp = (): { build: string; at: number } => {
   }
 };
 const { build, at } = stamp();
+/** what a release is called: up by .01 for a small change, to the next tenth for a bunch of features */
+const version = readFileSync('VERSION', 'utf8').trim();
 
 // The Nibify extension: one IIFE file that Spicetify loads on every page. Svelte parts are bundled in.
 export default defineConfig({
-  define: { __NIB_BUILD__: JSON.stringify(build), __NIB_AT__: String(at) },
+  define: { __NIB_VERSION__: JSON.stringify(version), __NIB_BUILD__: JSON.stringify(build), __NIB_AT__: String(at) },
   plugins: [svelte({ compilerOptions: { css: 'injected' } })],
   build: {
     outDir: 'dist/Extensions',

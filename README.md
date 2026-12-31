@@ -32,7 +32,9 @@ When it finishes, open Spotify. Home opens the 2D view (`/accueil`), and the 3D 
 
 ## Update Nibify
 
-Nibify fetches a newer version by itself. Press **Update nibify** in Spotify's top bar to have it at once, or it's there the next time Spotify starts. (A version is there once its built files are in `release/`: `node build.mjs --release`, committed as `Built <version>`.)
+Nibify fetches a newer version by itself. Press **Update to …** in Spotify's top bar to have it at once, or it's there the next time Spotify starts. (A version is there once its built files are in `release/`: `node build.mjs --release`, committed as `Built <commit>`.)
+
+Its version is in `VERSION`: a small change is .01 more (1.0, 1.01), a bunch of features the next tenth (1.1).
 
 The 3D shelf and Spicetify's settings are only changed by the installer:
 
