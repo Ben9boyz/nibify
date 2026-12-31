@@ -285,7 +285,7 @@ body.nibify .Root__top-container > .nib-dance {
 .nib-dance:not([data-live]) > canvas {
   display: none;
 }
-/* Liquid Glass (Settings → Colours; src/lib/liquid.ts lays the panes): the album art behind next to unveiled, and the
+/* Liquid Glass (Settings → Themes; src/lib/liquid.ts lays the panes): the album art behind next to unveiled, and the
    window's parts on clear, thick glass: the art bends a hair at its rim, with one soft edge to it, and
    the glass itself carries as much of the room's colour as its text needs */
 .nib-lenses {
@@ -481,6 +481,10 @@ body.nibify.nibify .nib-top-me {
   transition:
     background-color 0.2s,
     color 0.2s !important;
+}
+/* (what's left of Spotify's search ends right at it, in a smaller window: Home lay against the button before it) */
+body.nibify.nibify .nib-top-round.nib-top-home {
+  margin-left: 8px !important;
 }
 body.nibify.nibify .nib-top-round:hover,
 body.nibify.nibify .nib-top-me:hover {

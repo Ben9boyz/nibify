@@ -1,4 +1,4 @@
-// The live background's own picture (Settings → Colours → Live background): the playing cover flowing round behind the room
+// The live background's own picture (Settings → Themes → Live background): the playing cover flowing round behind the room
 // like ink in slow water, drawn by the graphics card (a WebGL shader). Its colours are carried along by currents that wind
 // round each other, always onwards and never back. Blurred deeply, all there is to see is that stream; the clearer it is,
 // the more it is the cover itself, only stirred. The song's tempo is how fast it flows (lib/dance.ts keeps the time): nothing

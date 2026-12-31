@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-  import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setWholeScreen, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
+  import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
   import Plinth from './Plinth.svelte';
@@ -38,10 +38,6 @@
   let { cover = null, previewed = false, brief = false }: { cover?: string | null; /** the turntable is shown above, with the record's own pressing (TurntablePreview) */ previewed?: boolean; /** just the main choices (Setup.svelte) */ brief?: boolean } = $props();
 
   const WITH_RANDOM = [...PRESSINGS, ['random', 'Shuffle']] as const;
-  const FILLS = [
-    ['window', 'The window'],
-    ['screen', 'The whole screen'],
-  ] as const;
   const LABEL_STYLES = [
     ['ring', 'Name round it'],
     ['art', 'Artwork'],
@@ -125,12 +121,6 @@
     <Chips label="Where it plays" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: FullCanvas) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
   </section>
 {/snippet}
-{#snippet theScreen()}
-  <section>
-    <h4>Full screen</h4>
-    <Chips label="Fills" options={FILLS} value={settings.wholeScreen ? 'screen' as const : 'window' as const} onpick={(v) => setWholeScreen(v === 'screen')} hint={settings.wholeScreen ? 'In Spotify’s own full screen, which says “press F11 to exit” as it comes. From the next time you open it.' : 'Inside Spotify’s window.'} />
-  </section>
-{/snippet}
 {#snippet theTurntable()}
   <section>
     <h4>The turntable</h4>
@@ -154,7 +144,7 @@
 {/snippet}
 
 <!-- (the setup starts with the turntable itself, and leaves the finer choices to Settings) -->
-{#if brief}{@render theTurntable()}{:else}{@render theScreen()}{@render theCanvas()}{/if}
+{#if brief}{@render theTurntable()}{:else}{@render theCanvas()}{/if}
 {@render theRecord()}
 {@render theSound()}
 {#if !brief}

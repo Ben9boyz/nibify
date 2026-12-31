@@ -40,9 +40,13 @@ it('one picture goes to full screen and back, each keeping a still one while the
   offHome();
 });
 
-it('Aurora moves by itself, the others when asked to; each look remembers its own', () => {
+it('every look moves by itself but Liquid Glass, which has to be asked; each remembers its own', () => {
   localStorage.clear();
   loadSettings();
+  for (const look of ['album', 'forest', 'paper', 'dune'] as const) {
+    setLook(look);
+    expect(liveNow()).toBe(true);
+  }
   setLook('midnight');
   expect(liveNow()).toBe(true);
   setCoverMoves(false);

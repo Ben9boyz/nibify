@@ -1,4 +1,4 @@
-// The Liquid Glass look (Settings → Colours): the window's parts as panes of clear, thick glass lying on the album art. Each pane
+// The Liquid Glass look (Settings → Themes): the window's parts as panes of clear, thick glass lying on the album art. Each pane
 // is a sheet of its own behind the part it's for, as large and in the same place, so nothing in Spotify's own parts is changed.
 // The art behind bends at a pane's edges as through a thick rim: an SVG filter moves each point there inward, by a map drawn for
 // the pane's size. nibify.css (.nib-pane) does the tint, the shine and the shade.

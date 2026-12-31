@@ -1,4 +1,4 @@
-// Settings → Colours → Live background: the playing cover flowing round behind the window and behind full screen, for as long as
+// Settings → Themes → Live background: the playing cover flowing round behind the window and behind full screen, for as long as
 // music plays, as fast as the song is (Spotify tells a song's tempo). It never strikes, swells or lights up with the beat: it only
 // flows, the more the faster the song. Drawn by the graphics card (lib/live.ts) 30 times a second, and only in the one place you
 // see; it comes to rest softly as the music pauses. Where the card can't, two soft-edged pieces of the very picture the room is
@@ -234,7 +234,7 @@ export function danceAt(bpm: number | null): void {
   const to = Math.min(200, Math.max(55, bpm ?? BPM));
   if (to !== tempo) paced(() => (tempo = to));
 }
-/** How much it moves, 0 to 100 (Settings → Colours). */
+/** How much it moves, 0 to 100 (Settings → Themes). */
 export function danceBy(to: number): void {
   if (to !== strength) paced(() => (strength = to));
 }

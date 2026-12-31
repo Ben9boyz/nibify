@@ -1,5 +1,5 @@
 <!--
-  Settings → Colours, a theme of your own: each part of it from any of the ready-made ones, and turned by hand after
+  Settings → Themes, a theme of your own: each part of it from any of the ready-made ones, and turned by hand after
   (lib/design.ts what one is, lib/own.svelte.ts its changes). The window itself is the preview: whatever's picked is there at
   once, kept at once, and can be taken back.
 -->

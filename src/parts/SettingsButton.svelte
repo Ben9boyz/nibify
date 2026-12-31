@@ -28,7 +28,7 @@
 </script>
 
 <span class="tools">
-<UpdateButton {spotify} />
+<UpdateButton />
 <Takanaka {spotify} />
 <button
   class="gear nib-lens"

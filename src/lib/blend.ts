@@ -1,4 +1,4 @@
-// Colours of your own run into each other, as a small soft picture behind the room (Settings → Colours → a theme of your own →
+// Colours of your own run into each other, as a small soft picture behind the room (Settings → Themes → a theme of your own →
 // Background → My colours). It's the album's blurred cover's stand-in: laid, veiled and moved as that is (room.svelte.ts).
 import { composite } from './ground';
 import { lightness } from './palette';

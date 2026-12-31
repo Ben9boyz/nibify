@@ -32,8 +32,8 @@ import { keysReport } from './onTop';
 import { blurNow, settings } from './settings.svelte';
 import { mirrorReport } from './canvasMirror';
 import { modesReport } from './modes';
-import { filmReport } from './film';
-import { closingReport, screenReport } from './whole';
+import { closingReport, filmReport } from './film';
+import { updateReport } from './update.svelte';
 import { danceReport } from './dance';
 import { roundsReport } from './round';
 
@@ -254,7 +254,8 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `Live background: ${danceReport()}`,
     `lines round covers: ${roundsReport()}`,
     `Music video in full screen: ${filmReport()}`,
-    `Spotify's whole screen, under the turntable: ${settings.wholeScreen ? screenReport() : `off${closingReport()}`}`,
+    `updates: ${updateReport()}`,
+    `the turntable closed over Spotify's big view: ${closingReport()}`,
     `keys last pressed: ${keysReport()}`,
     ...needs(spotify),
     `covers that wouldn't load: ${document.querySelectorAll('img[data-nib-failed]').length}`,

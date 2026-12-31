@@ -9,7 +9,6 @@ import { danceBack } from './dance';
 import { bigViewUp, filmOn, leaveBigView, letGo, pageAtOnce } from './film';
 import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
-import { startWhole, wholeOn } from './whole';
 import { settings } from './settings.svelte';
 import FullScreen from '../parts/FullScreen.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -52,10 +51,7 @@ function sleeper(): { sleep(all?: boolean): void; wake(but?: string): void } {
     sleep(all = false) {
       // (Spotify's panel stays up where its Canvas is shown again here: asleep, it may hold it still. What's nibify's in it sleeps)
       const canvas = !all && settings.fullCanvas !== 'off';
-      // (and what else is in Spotify's own whole screen, once this lies in it: lib/whole.ts)
-      const host = document.getElementById('nibify-full');
-      const beside = host && host.parentElement !== document.body ? [...(host.parentElement?.children ?? [])].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== host) : [];
-      const views = [...beside, ...document.querySelectorAll<HTMLElement>(canvas ? `${NOT_PANEL}, .Root__cinema-view, ${OURS}` : BEHIND)].filter((view) => !asleep.has(view)).map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
+      const views = [...document.querySelectorAll<HTMLElement>(canvas ? `${NOT_PANEL}, .Root__cinema-view, ${OURS}` : BEHIND)].filter((view) => !asleep.has(view)).map((view) => ({ view, size: `${view.clientWidth}px ${view.clientHeight}px` }));
       for (const { view, size } of views) {
         asleep.add(view);
         view.style.containIntrinsicSize = size;
@@ -84,7 +80,6 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
   let behind = sleeper();
   /** they've been put to sleep, once it had risen */
   let slept = false;
-  let leaveWhole: (() => Promise<void>) | null = null;
   let leaving: (() => void) | null = null;
   const close = () => {
     if (!shown) return;
@@ -109,15 +104,11 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       later?.();
       bringBack();
       void unmount(app);
-      // (nameless: it isn't put back, lib/whole.ts)
-      host.id = '';
       host.remove();
     };
     leaving = gone;
     // (Spotify's big view left from a video: put away while this still covers it, or your page would be hidden behind nothing)
     const putAway = async () => void (!shown && bigViewUp() && !filmOn(spotify.nowPlaying().track?.isVideo) && (await leaveBigView(undefined, spotify)));
-    const whole = leaveWhole;
-    leaveWhole = null;
     danceBack();
     host.inert = true;
     const sink = () => {
@@ -132,19 +123,11 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     };
     // (a video's on in Spotify: there's nothing of this to be seen)
     if (host.classList.contains('nib-aside')) {
-      if (whole) void whole().then(putAway);
-      else void putAway();
+      void putAway();
       return sink();
     }
-    const pageBack = () => void (!filmOn(spotify.nowPlaying().track?.isVideo) && bigViewUp() && void pageAtOnce(spotify));
-    if (!whole) return pageBack(), sink();
-    // (out of Spotify's whole screen first, behind the room's bare colour)
-    host.classList.add('nib-closing', 'nib-cover');
-    void whole().then(() => {
-      if (leaving !== gone) return;
-      pageBack();
-      later = onceDrawn(sink);
-    });
+    if (!filmOn(spotify.nowPlaying().track?.isVideo) && bigViewUp()) void pageAtOnce(spotify);
+    sink();
   };
   /** A music video is on, in Spotify's own big view: out of its way, Spotify awake again; and back once it's over. */
   const aside = (yes: boolean) => {
@@ -167,8 +150,6 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     // (Spotify's big view was put away in Spotify: the page is back)
     if (soon === true && shown?.host.classList.contains('nib-aside')) behind.wake();
     if (!shown || shown.host.classList.contains('nib-aside')) return void (early = false);
-    // (in the whole screen: they'd be laid out for that, and once more for the window)
-    if (soon === true && wholeOn()) return;
     if (soon && slept) {
       behind.wake(soon === 'video' ? NOT_PANEL : undefined);
       early = true;
@@ -191,8 +172,6 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
     flushSync();
     // (once it has risen: until then they show through it)
     const mine = shown;
-    // Spotify's whole screen is asked for once this covers the window, with all behind asleep: none of its coming is seen
-    // (a dark bar of Spotify's was, through the turntable still rising), and the window isn't laid out anew for its size
     const main = document.querySelector('.Root__main-view');
     if (main && !bigViewUp()) document.documentElement.style.setProperty('--nib-main', getComputedStyle(main).display);
     const risen = () => {
@@ -203,22 +182,6 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       slept = true;
       // (Spotify's big view isn't opened for the turntable, only for a video that's asked for. Opened behind it for every song
       // that has one, Spotify stood still 0.5 to 2.6 s at opening, closing and the next song: the owner's Report)
-      if (!settings.wholeScreen) return;
-      const uncover = () => void (shown === mine && host.classList.remove('nib-cover'));
-      host.classList.add('nib-cover');
-      leaveWhole = startWhole(host, {
-        there: () => {
-          if (shown !== mine) return;
-          onceDrawn(uncover);
-          if (slept) behind.sleep();
-          // (Spotify's own took the keys with it)
-          if (!host.classList.contains('nib-aside') && !host.contains(document.activeElement)) host.querySelector<HTMLElement>('.full')?.focus({ preventScroll: true });
-        },
-        // (with a video on you're left with that, in Spotify)
-        lost: () => void (shown === mine && close()),
-        not: uncover,
-      });
-      if (!leaveWhole) uncover();
     };
     const rising = host.firstElementChild?.getAnimations?.() ?? [];
     void Promise.all(rising.map((a) => a.finished)).then(risen, () => {});

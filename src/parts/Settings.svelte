@@ -1,5 +1,5 @@
 <!--
-  Settings, the one ⚙'s panel. Down its left the places (Home, Turntable, Colours, Player, Help; the 3D shelf first of all, but
+  Settings, the one ⚙'s panel. Down its left the places (Home, Turntable, Themes, Player, Help; the 3D shelf first of all, but
   only while you're at it); on its right that place's settings, in cards named after what they change: a name to the left,
   the choice to the right, large enough to read across a table. Only what's likely to be changed is in sight, the rest
   behind More (the owner's asks). It fills the window; what's right of the choices shows what they do as they're made:
@@ -59,7 +59,7 @@
     ...(onShelf ? [['3d', '3D shelf', 'cdplayer'] as [Side, string, IconName]] : []),
     ['2d', 'Home', 'house'],
     ['record', 'Turntable', 'turntable'],
-    ['room', 'Colours', 'paint'],
+    ['room', 'Themes', 'paint'],
     ['player', 'Player', 'play'],
     ['keys', 'Help', 'keyboard'],
   ];

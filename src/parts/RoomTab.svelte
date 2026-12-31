@@ -1,5 +1,5 @@
 <!--
-  Settings → Colours: the themes (LookCards.svelte), the one that's on with its settings in the row under its card: light or
+  Settings → Themes: the themes (LookCards.svelte), the one that's on with its settings in the row under its card: light or
   dark, what moves, how blurred. A theme of your own is changed in the builder (Builder.svelte), which takes the themes' place
   until you go back to them. Kept on this computer (lib/settings.svelte.ts).
 -->
@@ -63,7 +63,7 @@
   <Builder {spotify} {cover} side={roomSide()} onback={() => (building = false)} />
 {:else}
   <section>
-    <h4>The room’s colours</h4>
+    <h4>Choose a theme</h4>
     <LookCards {cover} {options} onbuild={() => (building = true)} />
   </section>
 {/if}

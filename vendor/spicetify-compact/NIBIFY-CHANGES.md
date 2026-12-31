@@ -86,3 +86,4 @@ Each change is marked `nibify:` in the code.
 | "Clear progress" in the right-click menu | `spicetify/Extensions/accueil-core.js` | on an album or playlist nibify keeps a place in: asks it to forget how far you've got (`nibify:clear-place`, src/lib/leftOff.ts and round.ts) |
 | in your library: a tick | `spicetify/CustomApps/accueil/index.js` | in a discography, a tick before the year instead of the words after everything else, where they were always cut off |
 | My albums by folder says why there are none | `spicetify/CustomApps/accueil/index.js` | where every album goes with one folder, or with none, a line says so (`StyleShelf`); it showed them all without a word |
+- `nibify-view.js` (new, nibify's): put after `CustomApps/accueil/index.js` by `build.mjs`, so the 2D view of a newer nibify that "Update nibify" fetched is shown in the installed one's place. `index.js` itself is unchanged by it.

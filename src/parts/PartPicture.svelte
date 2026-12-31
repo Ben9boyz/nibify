@@ -1,6 +1,6 @@
 <!--
   A small picture of one part of a theme (lib/skin.ts styleOf), drawn from what the theme says it is, in the room's colours
-  now: for choosing it in Settings → Colours → a theme of your own.
+  now: for choosing it in Settings → Themes → a theme of your own.
 -->
 <script lang="ts">
   import type { From, Part } from '../lib/design';

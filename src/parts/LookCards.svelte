@@ -1,6 +1,6 @@
 <!--
   The looks of the room, each with a small window drawn in its own colours (worked out as the room's are): Album (the
-  playing cover's), Spotify's, the ready-made ones (lib/themes.ts), those of your own, and one more to make. In Settings → Colours and the first-start setup.
+  playing cover's), Spotify's, the ready-made ones (lib/themes.ts), those of your own, and one more to make. In Settings → Themes and the first-start setup.
   The room fades over to the one picked.
 -->
 <script lang="ts">
@@ -23,7 +23,7 @@
   /** what goes by the album first, then the painted ones, then those that are a colour and no more */
   const GROUPS: [string, [Look, string, string][]][] = [
     ['With the album', ['album', 'glass', 'midnight'].map(as)],
-    ['Themes', PAINTED_NAMES.filter((t) => t !== 'midnight').map(as)],
+    ['Scenes', PAINTED_NAMES.filter((t) => t !== 'midnight').map(as)],
     ['Plain', ['spotify', ...PLAIN_NAMES].map(as)],
   ];
   const mine = $derived(custom ? settings.own : []);

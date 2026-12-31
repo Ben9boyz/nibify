@@ -1,4 +1,4 @@
-// The themes of your own, changed (Settings → Colours; what one is made of: design.ts). Whatever is changed goes into the one that's
+// The themes of your own, changed (Settings → Themes; what one is made of: design.ts). Whatever is changed goes into the one that's
 // on at once, so there's nothing to save; and can be taken back, step by step, for as long as Spotify runs.
 import { cleanOwn, freshDesign, fromCode, madeAs, nameOf, newId, thrown, toCode, type Design, type Dial, type From, type OwnParts, type PaintedPart, type Part } from './design';
 import { nextName, ownParts, partsOf, save, settings, type Look } from './settings.svelte';

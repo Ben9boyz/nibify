@@ -32,7 +32,9 @@ When it finishes, open Spotify. Home opens the 2D view (`/accueil`), and the 3D 
 
 ## Update Nibify
 
-Press **Update nibify** in Spotify's top bar: it's there when there's something newer. Or by hand:
+Nibify fetches a newer version by itself. Press **Update nibify** in Spotify's top bar to have it at once, or it's there the next time Spotify starts. (A version is there once its built files are in `release/`: `node build.mjs --release`, committed as `Built <version>`.)
+
+The 3D shelf and Spicetify's settings are only changed by the installer:
 
 ```powershell
 cd $HOME\nibify

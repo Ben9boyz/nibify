@@ -3,9 +3,11 @@
 //   dist/Extensions/               nibify.js (Svelte, via Vite) + compact's accueil-core.js
 //   dist/CustomApps/accueil/       2D (spicetify-compact; its full-screen lecture is gone, #10)
 //   dist/CustomApps/cd-shelf/      3D (spotify-reimagined, esbuild with its upstream options)
+// With --release also release/: the files "Update nibify" fetches (src/lib/update.svelte.ts), committed after the commit they're of.
 import * as esbuild from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { build as vite } from 'vite';
+import { createHash } from 'node:crypto';
+import { build as vite, loadConfigFromFile } from 'vite';
 import { spreadSheet } from './scripts/spread.mjs';
 
 const DIST = 'dist';
@@ -61,5 +63,31 @@ await Promise.all([
 cpSync(`${SHELF}/manifest.json`, `${shelfOut}/manifest.json`);
 cpSync(`${SHELF}/LICENSE`, `${shelfOut}/LICENSE`);
 cpSync(`${SHELF}/assets/LICENSES.md`, `${shelfOut}/ASSET-LICENSES.md`);
+
+// 5. What an update changes: nibify.js, the 2D view and the theme. As installed, each runs the newer one that was fetched, if
+// there is one, in its own place (src/start).
+const define = (await loadConfigFromFile({ command: 'build', mode: 'production' }, 'vite.config.ts')).config.define;
+const [stamp, at] = [JSON.parse(define.__NIB_BUILD__), Number(define.__NIB_AT__)];
+const EXTENSIONS = `${DIST}/Extensions`;
+const VIEW = `${DIST}/CustomApps/accueil/index.js`;
+const view = readFileSync(VIEW, 'utf8');
+const files = {
+  'nibify.js': readFileSync(`${EXTENSIONS}/nibify.js`, 'utf8'),
+  'accueil-core.js': readFileSync(`${EXTENSIONS}/accueil-core.js`, 'utf8'),
+  'accueil.js': `self.nibifyAccueil=function(){\n${view}\nreturn render;\n};`,
+  'user.css': readFileSync(`${DIST}/Themes/Nibify/user.css`, 'utf8'),
+};
+if (process.argv.includes('--release')) {
+  mkdirSync('release', { recursive: true });
+  const sums = {};
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(`release/${name}`, text);
+    sums[name] = createHash('sha256').update(text).digest('hex');
+  }
+  writeFileSync('release/release.json', `${JSON.stringify({ build: stamp, at, files: sums }, null, 2)}\n`);
+}
+const loader = readFileSync('src/start/loader.js', 'utf8').replace('__NIB_AT__', String(at));
+for (const name of ['nibify.js', 'accueil-core.js']) writeFileSync(`${EXTENSIONS}/${name}`, `${loader}\nself.nibifyRun('${name}', function () {\n${files[name]}\n});\n`);
+writeFileSync(VIEW, `const nibifyInstalled = function () {\n${view}\nreturn render;\n};\n${readFileSync('vendor/spicetify-compact/nibify-view.js', 'utf8')}`);
 
 console.log('nibify: built into dist/');

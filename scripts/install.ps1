@@ -79,18 +79,12 @@ if ($text -notmatch 'xpui-routes-your-library-x\.js_find_0') {
   [IO.File]::WriteAllText($ini, $text)
 }
 
+# (an earlier "Update nibify" opened a link of its own: it updates inside Spotify now)
+if (Test-Path 'HKCU:\Software\Classes\nibify') { Remove-Item -Recurse -Force 'HKCU:\Software\Classes\nibify' }
+
 # Back up Spotify, then apply. 'backup' refuses a second backup of the same Spotify version
 # (a re-install or an update of Nibify): then applying is enough. After a Spotify update the
 # version differs, so this backs up the new Spotify first.
-Step 'Making "Update nibify" work'
-# Spotify's button opens nibify:update; Windows answers it with update.ps1, for this user only. Nothing from the link is
-# passed on to it: whoever opens one gets the same update.
-$link = 'HKCU:\Software\Classes\nibify'
-New-Item -Force "$link\shell\open\command" | Out-Null
-Set-ItemProperty $link '(default)' 'URL:Nibify update'
-Set-ItemProperty $link 'URL Protocol' ''
-Set-ItemProperty "$link\shell\open\command" '(default)' ('"{0}\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "{1}"' -f $env:SystemRoot, (Join-Path $PSScriptRoot 'update.ps1'))
-
 Step 'Applying'
 if ($env:NIBIFY_UPDATE) { Get-Process Spotify -ErrorAction SilentlyContinue | Stop-Process -Force }
 $text = [IO.File]::ReadAllText($ini)

@@ -1,4 +1,4 @@
-// The room's ready-made looks that go by no album (Settings → Colours, and the first-start setup): each a ground, an accent and
+// The room's ready-made looks that go by no album (Settings → Themes, and the first-start setup): each a ground, an accent and
 // what is painted behind it, in place of the playing cover's blur, in a dark version and a light one. The room itself is
 // worked out from the ground and the accent as from any cover's (ground.ts), so its text always reads.
 import type { RoomScheme } from './settings.svelte';

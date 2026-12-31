@@ -1,4 +1,4 @@
-// The clearer cover behind the room (Settings → Colours → Blur: Less, Almost none; src/lib/coverColours.ts coverBehind): the
+// The clearer cover behind the room (Settings → Themes → Blur: Less, Almost none; src/lib/coverColours.ts coverBehind): the
 // new song's colours never wait long for it.
 import { flushSync } from 'svelte';
 import type { Look } from '../src/lib/coverColours';

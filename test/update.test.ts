@@ -1,12 +1,33 @@
-// "Update nibify" (src/lib/update.svelte.ts, src/parts/UpdateButton.svelte).
+// "Update nibify" (src/lib/update.svelte.ts, src/parts/UpdateButton.svelte). That the installed files then run what was fetched
+// is tried on the built ones, in a browser: dev/start.cjs.
+import { createHash } from 'node:crypto';
 import { render, waitFor } from '@testing-library/svelte';
-import { newer, startUpdates, update, updateCommand } from '../src/lib/update.svelte';
+import { KEPT_KEY, newer, RELEASED, startUpdates, update, updateNow, updateReport, type Kept } from '../src/lib/update.svelte';
 import UpdateButton from '../src/parts/UpdateButton.svelte';
-import { createFakeSpotify } from '../src/spotify/fake';
 
 const commit = (sha: string, message: string, day = '2026-12-31') => ({ sha: `${sha}${'0'.repeat(33)}`, commit: { message, committer: { date: `${day}T10:00:00Z` } } });
-const MAIN = [commit('ccccccc', 'Third\n\nMore of it'), commit('bbbbbbb', 'Second', '2026-12-30'), commit('aaaaaaa', 'First', '2026-12-29')];
-afterEach(() => void (update.news = []));
+const MAIN = [commit('ddddddd', 'Built ccccccc'), commit('ccccccc', 'Third\n\nMore of it'), commit('bbbbbbb', 'Second', '2026-12-30'), commit('aaaaaaa', 'First', '2026-12-29')];
+const text = (name: string) => `/* ${name} */`;
+const RELEASE = { build: 'ccccccc, 2026-12-31', at: 300, files: Object.fromEntries(RELEASED.map((n) => [n, createHash('sha256').update(text(n)).digest('hex')])) };
+const github = (release: object = RELEASE, broken = '') =>
+  vi.fn(async (url: string) => {
+    if (url.includes('api.github.com')) return new Response(JSON.stringify(MAIN));
+    const name = url.split('/').at(-1)!;
+    expect(url).toContain(`/${MAIN[0]!.sha}/release/`);
+    return new Response(name === 'release.json' ? JSON.stringify(release) : name === broken ? 'half of i' : text(name));
+  });
+let stop = () => {};
+const start = (fetcher: unknown, build = 'bbbbbbb, 2026-12-30', at = 200) => {
+  const keep = vi.fn(async (_: Kept) => {});
+  stop = startUpdates({ build, at, firstMs: 0, fetcher: fetcher as typeof fetch, keep });
+  return keep;
+};
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  stop();
+  update.news = [];
+  delete (globalThis as { nibifyRan?: unknown }).nibifyRan;
+});
 
 it('knows what main has that this one has not', () => {
   expect(newer('ccccccc, 2026-12-31', MAIN)).toEqual([]);
@@ -17,33 +38,54 @@ it('knows what main has that this one has not', () => {
   expect(newer('unknown', MAIN)).toEqual([]);
 });
 
-it('is there only when there is something newer; the second press updates, with the command copied', async () => {
-  const spotify = createFakeSpotify();
-  const go = vi.fn();
-  render(UpdateButton, { spotify, go });
-  const button = (name: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === name);
-  expect(button('Update nibify')).toBeUndefined();
-  const stop = startUpdates({ build: 'bbbbbbb, 2026-12-30', firstMs: 0, fetcher: (async () => new Response(JSON.stringify(MAIN))) as typeof fetch });
-  await waitFor(() => expect(button('Update nibify')).toBeTruthy());
-  button('Update nibify')!.click();
-  await waitFor(() => expect([...document.querySelectorAll('.new li')].map((l) => l.textContent)).toEqual(['Third']));
-  expect(go).not.toHaveBeenCalled();
-  button('Update now')!.click();
-  expect(go).toHaveBeenCalledWith('nibify:update');
-  await waitFor(() => expect(document.querySelector('.new')!.textContent).toContain('already copied'));
-  expect(spotify.copied.at(-1)).toMatch(/update\.command'$/);
+it('fetches what is newer by itself, and only then is the button there; one press begins the window over', async () => {
+  const restart = vi.fn();
+  render(UpdateButton, { go: () => void updateNow(restart) });
+  const button = () => document.querySelector<HTMLButtonElement>('button.update');
+  expect(button()).toBeNull();
+  const fetcher = github();
+  const keep = start(fetcher);
+  await waitFor(() => expect(button()).toBeTruthy());
+  expect(button()!.title).toContain('Third');
+  expect(keep.mock.calls[0]![0]).toEqual({ build: RELEASE.build, files: Object.fromEntries(RELEASED.map((n) => [n, text(n)])) });
+  expect(JSON.parse(localStorage.getItem(KEPT_KEY)!)).toEqual({ build: RELEASE.build, at: 300, tries: 0 });
+  expect(restart).not.toHaveBeenCalled();
+  button()!.click();
+  await waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+  // (kept already: not fetched again)
+  expect(keep).toHaveBeenCalledTimes(1);
   stop();
+  start(github(), RELEASE.build, 300);
+  expect(document.querySelector('.nib-say')!.textContent).toBe('nibify is updated.');
 });
 
-it('a refusal or no net leaves it as it was', async () => {
-  const fetcher = vi.fn(async () => new Response('{}', { status: 403 }));
-  const stop = startUpdates({ build: 'aaaaaaa, 2026-12-29', firstMs: 0, fetcher: fetcher as unknown as typeof fetch });
-  await waitFor(() => expect(fetcher).toHaveBeenCalled());
+it('says so when the new one could not be run here', () => {
+  localStorage.setItem('nibify:updated', '1');
+  (globalThis as { nibifyRan?: unknown }).nibifyRan = { by: 'installed', why: 'refused' };
+  start(github());
+  expect(document.querySelector('.nib-say')!.textContent).toContain('the one before it runs');
+  expect(updateReport()).toContain('installed files run, refused');
+});
+
+it.each([
+  ['a file that came broken', () => github(RELEASE, 'user.css'), 'user.css came broken'],
+  ['a refusal', () => vi.fn(async () => new Response('{}', { status: 403 })), 'GitHub: 403'],
+])('%s leaves it as it was', async (_, fetcher, why) => {
+  const keep = start(fetcher());
+  await waitFor(() => expect(updateReport()).toContain(why));
+  expect(keep).not.toHaveBeenCalled();
+  expect(update.news).toEqual([]);
+  expect(localStorage.getItem(KEPT_KEY)).toBeNull();
+});
+
+it('one that never stayed up is not offered again; nor one no newer than this', async () => {
+  localStorage.setItem(KEPT_KEY, JSON.stringify({ build: RELEASE.build, at: 300, tries: 3 }));
+  start(github());
+  await waitFor(() => expect(updateReport()).toContain('never stayed up'));
   expect(update.news).toEqual([]);
   stop();
-});
-
-it('its command holds whatever the folder is called', () => {
-  expect(updateCommand("/Users/me/it's here", true)).toBe(`bash '/Users/me/it'\\''s here/scripts/update.command'`);
-  expect(updateCommand('C:\\my things\\nibify', false)).toContain('-File "C:\\my things\\nibify\\scripts\\update.ps1"');
+  localStorage.clear();
+  const keep = start(github({ ...RELEASE, at: 200 }));
+  await waitFor(() => expect(updateReport()).toContain('the newest'));
+  expect(keep).not.toHaveBeenCalled();
 });

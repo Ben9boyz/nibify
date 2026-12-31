@@ -7,7 +7,6 @@ import { timed } from './lag';
 import { videoOf } from './lock';
 import { isCanvas } from './restVideo';
 import { say } from './say';
-import { wholeClosed } from './whole';
 
 const PANEL = '.Root__right-sidebar';
 /** Spotify's own big view, over its main view */
@@ -152,7 +151,7 @@ export function toBigView(): boolean {
   return true;
 }
 /** Presses a button of Spotify's that is nibify's own full screen's else (spicetify.ts onFullScreenButton) */
-export function asSpotifys(press: () => void): void {
+function asSpotifys(press: () => void): void {
   expanding = true;
   try {
     press();
@@ -160,11 +159,6 @@ export function asSpotifys(press: () => void): void {
     expanding = false;
   }
 }
-/** the video has most of the window: in whatever view of Spotify's, it's the big one */
-export const fills = (v: Element): boolean => {
-  const r = v.getBoundingClientRect();
-  return r.width >= innerWidth * 0.6 && r.height >= innerHeight * 0.5;
-};
 /** for the Report: where the last video was shown */
 export const filmShown = (where: string): void => void (last = where);
 /** …and how long after the press the video was there, and the view it's in; '' as it's pressed */
@@ -193,7 +187,7 @@ function waysOut(): HTMLElement[] {
   return [...new Set([...named, ...(last ? [last] : [])])];
 }
 /** its buttons are only there while the mouse moves over it */
-export function stir(): void {
+function stir(): void {
   const view = document.querySelector(BIG) ?? document.fullscreenElement;
   if (!view) return;
   const r = view.getBoundingClientRect();
@@ -241,6 +235,9 @@ const PUT_AWAY_MS = 2500;
 /** … and the view is waited for no longer than this, once your page is back */
 const LINGERS_MS = 1500;
 let putting = 0;
+/** for the Report: how the last closing over it went */
+let closed = '(not yet)';
+export const closingReport = (): string => closed;
 /** Your page is there again at once, by nibify's own doing, and Spotify's big view gone from sight; Spotify is had to put it
  *  away behind that, `once` something is over. (Waited for, it was 2.6 s of nothing but the room's colour, in the owner's Report) */
 export async function pageAtOnce(spotify: SpotifyAdapter, once?: Promise<unknown>): Promise<void> {
@@ -253,7 +250,7 @@ export async function pageAtOnce(spotify: SpotifyAdapter, once?: Promise<unknown
   // (Spotify has your page back before the view itself is gone: it would be seen for a moment)
   if (did) await until(() => !document.querySelector(`${BIG} > *`), LINGERS_MS);
   if (mine === putting) document.body.classList.remove(BACK_AT_ONCE);
-  wholeClosed(`; closing: your page at once, the big view ${did ? 'put away' : 'NOT put away'} after ${Math.round(performance.now() - began)} ms; that view known ${bigViewKnown()}`);
+  closed = `your page at once, the big view ${did ? 'put away' : 'NOT put away'} after ${Math.round(performance.now() - began)} ms; that view known ${bigViewKnown()}`;
 }
 /** the page needn't be shown so any more: the turntable is up again, or full screen is no more */
 export const letGo = (): void => (putting++, document.body.classList.remove(BACK_AT_ONCE));

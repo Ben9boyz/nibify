@@ -1,4 +1,4 @@
-// A theme of your own (Settings → Colours → Your themes): each part of it taken from one of the ready-made ones, or set by hand.
+// A theme of your own (Settings → Themes → Your themes): each part of it taken from one of the ready-made ones, or set by hand.
 // What it's made of is only noted here, as plain values that can be kept, copied and pasted; skin.ts makes the style sheet of it,
 // room.svelte.ts its colours and what's behind. Every ready-made theme is one of these too (`madeAs`), to begin from.
 import type { Blur } from './grade';

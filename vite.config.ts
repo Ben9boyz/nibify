@@ -2,18 +2,21 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vitest/config';
 
-/** which nibify this is, for the reports: its commit and that commit's day */
-const build = () => {
+/** which nibify this is: its commit, that commit's day, and its time in seconds. (Commits that only add the built files of the
+ *  one before them, build.mjs --release, are that one) */
+export const stamp = (): { build: string; at: number } => {
   try {
-    return execSync('git log -1 --format="%h, %cs"', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const [hash, day, at] = execSync('git log -1 --invert-grep --grep="^Built " --format="%h %cs %ct"', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split(' ');
+    return { build: `${hash}, ${day}`, at: Number(at) };
   } catch {
-    return 'unknown';
+    return { build: 'unknown', at: 0 };
   }
 };
+const { build, at } = stamp();
 
 // The Nibify extension: one IIFE file that Spicetify loads on every page. Svelte parts are bundled in.
 export default defineConfig({
-  define: { __NIB_BUILD__: JSON.stringify(build()), __NIB_HOME__: JSON.stringify(process.cwd()) },
+  define: { __NIB_BUILD__: JSON.stringify(build), __NIB_AT__: String(at) },
   plugins: [svelte({ compilerOptions: { css: 'injected' } })],
   build: {
     outDir: 'dist/Extensions',

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Updates Nibify: the newest from GitHub, then the installer. "Update nibify" in Spotify's top bar opens this in
-# Terminal (install.sh makes it the answer to nibify: links); it can be run by hand too:
+# Updates Nibify: the newest from GitHub, then the installer, in one go:
 #   bash scripts/update.command
 # (all in one function: bash reads a script as it goes, and git pull may change this one)
 main() {

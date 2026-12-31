@@ -1,5 +1,5 @@
 <!--
-  Settings → Colours → Live background: on or off, and once it's on, how much of it: from barely moving to strong
+  Settings → Themes → Live background: on or off, and once it's on, how much of it: from barely moving to strong
   (lib/dance.ts danceBy). The room behind follows as it's dragged.
 -->
 <script lang="ts">

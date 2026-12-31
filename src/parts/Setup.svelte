@@ -25,7 +25,7 @@
   let { spotify }: { spotify: SpotifyAdapter } = $props();
 
   const STEPS = [
-    ['Colours', 'Pick your colours', 'The whole window changes as you pick.'],
+    ['Themes', 'Pick a theme', 'The whole window changes as you pick.'],
     ['Home', 'Your records on Home', 'Nibify’s own, with your playlists and albums as covers, or Spotify’s.'],
     ['Turntable', 'Build your turntable', 'It’s in the panel on the right, and in full screen.'],
     ['Player', 'How you like to listen', 'What the panel on the right shows, and how albums play.'],

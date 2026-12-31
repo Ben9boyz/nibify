@@ -140,9 +140,6 @@ export interface Settings {
   fullCanvas: FullCanvas;
   /** it's on, behind the lyrics, till it's turned off: an 'off' kept from before that wasn't anyone's choice (the owner's ask) */
   fullCanvasOn: true;
-  /** the full-screen turntable in Spotify's own whole screen (lib/whole.ts): off, as that says "press F11 to exit" over it. (It
-   *  was on for a day as `fullWhole`, so that isn't read any more) */
-  wholeScreen: boolean;
   /** the line round an album's or playlist's cover, for how far you are (twod/cards). Off, it's still remembered (Continue) */
   coverLine: boolean;
   /** (it was on by itself at first: only one switched on since then counts) */
@@ -167,7 +164,7 @@ export interface Settings {
   /** light or dark is the owner's own choice, not what a look had set (saved since they were parted) */
   ownScheme: boolean;
   /** the live background, which moves while music plays (lib/dance.ts): each look's own, once it's been switched there (one of
-   *  your own: by its id). Off unless asked for, but in Aurora, which moves unless it's switched off */
+   *  your own: by its id). On in all of them until it's switched off, but in Liquid Glass (the owner's ask) */
   liveBy: Record<string, boolean>;
   /** Liquid Glass stands still until it's asked to move: on from before that counts for nothing (the owner's ask) */
   glassAsked: true;
@@ -283,7 +280,6 @@ export function loadSettings(): Settings {
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
     fullCanvas: FULL_CANVAS.some(([id]) => id === saved.fullCanvas) && (saved.fullCanvas !== 'off' || saved.fullCanvasOn === true) ? saved.fullCanvas! : 'under',
     fullCanvasOn: true,
-    wholeScreen: saved.wholeScreen === true,
     coverLine: saved.coverLine === true && saved.coverLineAsked === true,
     coverLineAsked: true,
     vinylSound: saved.vinylSound === 'soft' || saved.vinylSound === 'worn' ? saved.vinylSound : 'off',
@@ -479,10 +475,6 @@ export function setCoverLine(coverLine: boolean): void {
   settings.coverLine = coverLine;
   save();
 }
-export function setWholeScreen(wholeScreen: boolean): void {
-  settings.wholeScreen = wholeScreen;
-  save();
-}
 export function setFullCanvas(fullCanvas: FullCanvas): void {
   settings.fullCanvas = fullCanvas;
   save();
@@ -532,7 +524,7 @@ export function setOpenedOwn(openedOwn: boolean): void {
 }
 const liveKey = (): string => (settings.look === 'custom' && settings.ownNow) || settings.look;
 /** Does the background move in the look there is now? */
-export const liveNow = (): boolean => settings.liveBy[liveKey()] ?? (settings.look === 'custom' ? settings.design?.behind : settings.look) === 'midnight';
+export const liveNow = (): boolean => settings.liveBy[liveKey()] ?? (settings.look === 'custom' ? settings.design?.parts?.panels : settings.look) !== 'glass';
 export function setCoverMoves(on: boolean): void {
   settings.liveBy = { ...settings.liveBy, [liveKey()]: on };
   save();

@@ -1,0 +1,2 @@
+# built (node build.mjs --release): what "Update nibify" fetches
+release/** -text -diff linguist-generated

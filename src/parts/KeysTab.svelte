@@ -93,7 +93,7 @@
 <section>
   <h4>Start over</h4>
   <div class="report">
-    <span class="what">The setup from the first start<small>Colours, Home, the turntable and the player, step by step.</small></span>
+    <span class="what">The setup from the first start<small>Themes, Home, the turntable and the player, step by step.</small></span>
     <button type="button" onclick={() => (onclose(), openSetup())}>Open it</button>
   </div>
 </section>

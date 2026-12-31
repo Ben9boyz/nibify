@@ -34,8 +34,7 @@
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
   import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
-  import { bigViewUp, fills, filmOn, filmShown, filmSwitch, filmTimed, onSongSwitch, pressFilm, songSwitch, toBigView, turnFilmOff } from '../lib/film';
-  import { wholeOn } from '../lib/whole';
+  import { bigViewUp, filmOn, filmShown, filmSwitch, filmTimed, onSongSwitch, pressFilm, songSwitch, toBigView, turnFilmOff } from '../lib/film';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
   import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
@@ -354,7 +353,7 @@
     since ||= Date.now();
     if (where === 'lifted') return;
     const waited = Date.now() - since;
-    if (bigViewUp() || (wholeOn() && (film ? fills(film) : where === 'spotify'))) {
+    if (bigViewUp()) {
       if (where === 'ask') {
         filmShown('in Spotify’s own view');
         came('its view');
@@ -367,7 +366,7 @@
       onleaving?.(true);
       if (film && waited > PUT_AWAY_MS) onclose();
     } else if (waited > LIFT_MS) (where = 'lifted'), asked && notComing();
-    else if (!expanded && waited > EXPAND_MS && !wholeOn()) {
+    else if (!expanded && waited > EXPAND_MS) {
       expanded = true;
       toBigView();
     }
@@ -391,7 +390,7 @@
     between = false;
     film = found;
     // (its buttons are only there while the mouse is on Spotify's big view: by what's said of the song, then)
-    hasFilm = !!film || !!filmSwitch() || ((wholeOn() || bigViewUp()) && !!track?.videoLink);
+    hasFilm = !!film || !!filmSwitch() || (bigViewUp() && !!track?.videoLink);
   };
   onDestroy(every(lookFilm, 250));
   onMount(lookFilm);
@@ -452,9 +451,9 @@
   };
   const onKey = (e: KeyboardEvent) => {
     // (closed, and sinking away: the keys are Spotify's again)
-    if (x?.closest('.nib-leaving, .nib-closing')) return;
+    if (x?.closest('.nib-leaving')) return;
     // (Spotify's view is up, and has its own keys; Esc is out of a whole screen or a menu of its first)
-    if (aside && (e.key !== 'Escape' || (document.fullscreenElement && !wholeOn()) || document.querySelector('[data-tippy-root], #context-menu'))) return;
+    if (aside && (e.key !== 'Escape' || document.fullscreenElement || document.querySelector('[data-tippy-root], #context-menu'))) return;
     wake();
     nearBy(true);
     if (e.key === 'Tab') tabbing = tabbed = true;
@@ -755,21 +754,9 @@
       opacity: 0;
     }
   }
-  /* (moved into Spotify's whole screen and out of it: it doesn't rise again for that) */
+  /* (risen once: it doesn't again) */
   :global(.nib-risen) > .full {
     animation: none;
-  }
-  /* (as that comes and goes: over any view of Spotify's in the window) */
-  :global(.nib-cover) > .full {
-    z-index: 2147483647;
-  }
-  /* closing from there: the room's bare colour, until your page is back behind it */
-  :global(.nib-closing) > .full {
-    pointer-events: none;
-  }
-  :global(.nib-closing) > .full > .stage {
-    opacity: 0;
-    transition: opacity 0.2s ease;
   }
   /* closing: the room sinks back into Spotify, the record drifting down (the words only fade: text doesn't fly) a little ahead of it */
   :global(.nib-leaving) > .full {

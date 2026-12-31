@@ -22,7 +22,7 @@ describe('the one ⚙', () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Home', 'Turntable', 'Colours', 'Player', 'Help']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Home', 'Turntable', 'Themes', 'Player', 'Help']);
     expect(screen.getByRole('tab', { name: 'Home' }).getAttribute('aria-selected')).toBe('true');
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -87,9 +87,9 @@ describe('the one ⚙', () => {
     await tab('Home');
     expect(headings()).toEqual(['Home page', 'Covers', 'How they open', 'Columns', 'Library on the left']);
     await tab('Turntable');
-    expect(headings()).toEqual(['Full screen', 'Canvas video', 'The record', 'The sound', 'The turntable']);
-    await tab('Colours');
-    expect(headings()).toEqual(['The room’s colours', 'With the album', 'Themes', 'Plain', 'Yours']);
+    expect(headings()).toEqual(['Canvas video', 'The record', 'The sound', 'The turntable']);
+    await tab('Themes');
+    expect(headings()).toEqual(['Choose a theme', 'With the album', 'Scenes', 'Plain', 'Yours']);
     await tab('Player');
     expect(headings()).toEqual(['The panel on the right', 'How you listen']);
     await tab('Help');
@@ -113,8 +113,8 @@ describe('the one ⚙', () => {
     expect(under(toggle('Sway'))).toBe('Movement');
     expect(under(toggle('Dividers'))).toBe('The room');
     expect(under(toggle('The TV corner'))).toBe('The room');
-    await tab('Colours');
-    expect(under(group('Look'))).toBe('The room’s colours');
+    await tab('Themes');
+    expect(under(group('Look'))).toBe('Choose a theme');
     await tab('Turntable');
     for (const g of ['Pressing', 'Glow']) expect(under(group(g))).toBe('The record');
     for (const g of ['Sleeve', 'Tonearm', 'Base']) expect(under(group(g))).toBe('The turntable');
@@ -195,7 +195,7 @@ describe('the one ⚙', () => {
     const { loadSettings } = await import('../src/lib/settings.svelte');
     for (const gone of ['lite', 'autoCollapse', 'likedSongs']) expect(loadSettings()).not.toHaveProperty(gone);
     await fireEvent.click(gear());
-    for (const name of ['Home', 'Turntable', 'Colours', 'Player', 'Help']) {
+    for (const name of ['Home', 'Turntable', 'Themes', 'Player', 'Help']) {
       await tab(name);
       if (name === 'Home' || name === 'Turntable') await more();
       expect(screen.queryByRole('switch', { name: /Lite mode|Liked Songs|Collapse/ })).toBeNull();
@@ -253,7 +253,7 @@ describe('the one ⚙', () => {
     it('Album and Spotify set the whole look; the parts show only in a theme of your own', async () => {
       open();
       await fireEvent.click(gear());
-      await tab('Colours');
+      await tab('Themes');
       await pick('Look', 'Spotify');
       expect(saved()).toMatchObject({ look: 'spotify', background: 'spotify', accent: 'spotify', scheme: 'auto', coverGlow: false });
       // (light or dark: under every look, and kept from one to the next)
@@ -277,7 +277,7 @@ describe('the one ⚙', () => {
     it('"Pick…" shows a colour well, and what is picked there is kept', async () => {
       open();
       await fireEvent.click(gear());
-      await tab('Colours');
+      await tab('Themes');
       await fireEvent.click(screen.getByRole('button', { name: /^Build your own/ }));
       expect(screen.queryByLabelText('Pick the background colour')).toBeNull();
       await pick('Room colour', 'Pick…');
@@ -292,7 +292,7 @@ describe('the one ⚙', () => {
       Object.assign(settings, { look: 'album', own: [], ownNow: null });
       open();
       await fireEvent.click(gear());
-      await tab('Colours');
+      await tab('Themes');
       await pick('Look', 'Noir');
       await fireEvent.click(screen.getByRole('button', { name: /^Build your own/ }));
       expect(saved()).toMatchObject({ look: 'custom', design: { colours: 'noir', behind: 'noir', parts: { letters: 'noir' } }, own: [{ name: 'My theme' }] });
@@ -333,7 +333,7 @@ describe('the one ⚙', () => {
       Object.assign(settings, { look: 'album', own: [], ownNow: null });
       open();
       await fireEvent.click(gear());
-      await tab('Colours');
+      await tab('Themes');
       const has = (name: string) => {
         const box = screen.getByRole('group', { name: `${name}: settings` });
         expect(box.previousElementSibling!.textContent).toContain(name);
@@ -356,7 +356,7 @@ describe('the one ⚙', () => {
     it('← → move between the looks', async () => {
       open();
       await fireEvent.click(gear());
-      await tab('Colours');
+      await tab('Themes');
       await pick('Look', 'Nibify');
       await fireEvent.keyDown(within(screen.getByRole('radiogroup', { name: 'Look' })).getByRole('radio', { name: /Nibify/ }), { key: 'ArrowRight' });
       expect(saved().look).toBe('glass');
