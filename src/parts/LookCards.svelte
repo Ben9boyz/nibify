@@ -20,10 +20,10 @@
   let { cover = null, custom = true, onbuild, options }: { cover?: string | null; custom?: boolean; /** one of your own was begun: to the builder */ onbuild?: () => void; /** the settings of the one that's on, in the row under its card */ options?: Snippet } = $props();
 
   const as = (l: string): [Look, string, string] => [l as Look, ...(aboutLook(l) as [string, string])];
-  /** what goes by the album first, then the painted ones, then those that are a colour and no more */
+  /** the themes (most take something from the album, so that parts none of them from the others: the owner's ask; what heads the
+   *  cards says what they are), then those that are a colour and no more */
   const GROUPS: [string, [Look, string, string][]][] = [
-    ['With the album', ['album', 'glass', 'midnight'].map(as)],
-    ['Scenes', PAINTED_NAMES.filter((t) => t !== 'midnight').map(as)],
+    ['', ['album', 'glass', 'midnight', ...PAINTED_NAMES.filter((t) => t !== 'midnight')].map(as)],
     ['Plain', ['spotify', ...PLAIN_NAMES].map(as)],
   ];
   const mine = $derived(custom ? settings.own : []);
@@ -138,7 +138,7 @@
 <div class="looks" role="radiogroup" aria-label="Look" bind:this={cards}>
   {#each GROUPS as [group, of] (group)}
     <div class="group">
-      <h5>{group}</h5>
+      {#if group}<h5>{group}</h5>{/if}
       <div class="cards">{#each of as [l, name, said] (l)}{@render card(l, name, said, paint(l), l === 'glass', l === 'album')}{/each}</div>
     </div>
   {/each}
