@@ -862,8 +862,13 @@ function accueilSetting(key, fallback) {
       return all;
     });
   };
-  const statsRemove = (keys) => statsTx("readwrite", (store) => { for (const k of keys) store.delete(k); })
-    .then(() => window.dispatchEvent(new CustomEvent("accueil:stats", { detail: [] })));
+  // nibify: (`quiet`: they were deleted on another computer, lib/niben; else that's told, so they're deleted there too)
+  const statsRemove = (keys, quiet) => statsTx("readwrite", (store) => { for (const k of keys) store.delete(k); })
+    .then(() => {
+      if (quiet) return;
+      window.dispatchEvent(new CustomEvent("nibify:plays-gone", { detail: keys }));
+      window.dispatchEvent(new CustomEvent("accueil:stats", { detail: [] }));
+    });
 
   const SKIP_MS = 30000; // seuil de Spotify pour compter une écoute
   const nowPlaying = () => {

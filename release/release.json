@@ -1,10 +1,10 @@
 {
-  "version": "1.0",
-  "build": "bd3b361, 2026-12-31",
-  "at": 1798708241,
+  "version": "1.1",
+  "build": "54cc569, 2026-12-31",
+  "at": 1798709748,
   "files": {
-    "nibify.js": "11d98479a00b9642f47d466a8f90814410a4857670d9fd0a7408b13fc63f3d88",
-    "accueil-core.js": "2c8ff3d6cef717f1cee6ab5921d38670112bc5db0ed40a746bcccef10bd64e63",
+    "nibify.js": "dcdde3bba1fbd646392f69ad6b14bc56a83f9d46678d309c9622373c67752e88",
+    "accueil-core.js": "796dfb46a351e9a98dd4b2daedb2d3f145971ab79b53170db6c1164b518dafc7",
     "accueil.js": "06459430b317f3635889c382d087142490ab8445acab5cf4a3ccce6a10e49864",
     "user.css": "5d3f62e496014eb31d3627ed8a833475ba11cd995bb36c1d0ce849d4467d9416"
   }
