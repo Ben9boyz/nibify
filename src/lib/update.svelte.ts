@@ -71,6 +71,7 @@ const kept = (): { build?: string; tries?: number } => {
   }
 };
 
+class GivenUp extends Error {}
 let last = '(not looked yet)';
 /** for the Report: which files run, and how the last fetching went */
 export const updateReport = (): string => {
@@ -90,7 +91,7 @@ async function have(sha: string, build: string, at: number, fetcher: typeof fetc
   // (given up by the loader: a later one is waited for)
   const { build: ready, tries = 0 } = kept();
   if (ready === release.build) {
-    if (tries >= 3) throw new Error(`${ready} was tried and never stayed up`);
+    if (tries >= 3) throw new GivenUp(`${ready} was tried and never stayed up`);
     return true;
   }
   const files: Record<string, string> = {};
@@ -122,6 +123,16 @@ export async function updateNow(restart: () => void = () => location.reload()): 
   }
 }
 
+/** Settings' "Check for updates": what there is, had ready if it's newer. */
+export async function checkNow(): Promise<'new' | 'newest' | 'given up' | 'offline' | 'failed'> {
+  try {
+    if (!again) return 'failed';
+    return (await again()) ? 'new' : 'newest';
+  } catch (e) {
+    return e instanceof GivenUp ? 'given up' : navigator.onLine === false ? 'offline' : 'failed';
+  }
+}
+
 export function startUpdates({ build = __NIB_BUILD__, at = __NIB_AT__, fetcher = fetch as typeof fetch, keep = keepIt, firstMs = FIRST_MS } = {}): () => void {
   if (localStorage.getItem(TOLD_KEY)) {
     localStorage.removeItem(TOLD_KEY);
@@ -130,10 +141,13 @@ export function startUpdates({ build = __NIB_BUILD__, at = __NIB_AT__, fetcher =
     say(why ? "The new nibify couldn't start here, so the one before it runs. Copy a report for Claude." : 'nibify is updated.');
   }
   let looked = -Infinity;
-  const look = async (): Promise<boolean> => {
+  /** (asked for in Settings while it looks by itself: one looking, for both) */
+  let looking: Promise<boolean> | null = null;
+  const look = (): Promise<boolean> => (looking ??= lookNow().finally(() => (looking = null)));
+  const lookNow = async (): Promise<boolean> => {
     looked = performance.now();
     try {
-      const r = await fetcher(COMMITS);
+      const r = await fetcher(COMMITS, { cache: 'no-cache' });
       if (!r.ok) throw new Error(`GitHub: ${r.status}`);
       const commits = (await r.json()) as Commit[];
       const news = newer(build, commits);

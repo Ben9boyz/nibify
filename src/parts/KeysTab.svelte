@@ -1,5 +1,5 @@
 <!--
-  Settings → Help: a report to send when something's wrong, then what can be dragged where, and what the keyboard does in nibify, by place. The
+  Settings → Help: a report to send when something's wrong, which version this is, then what can be dragged where, and what the keyboard does in nibify, by place. The
   reports are devreport.ts's and lag.ts's own buttons, pressed from here once the panel is gone. The
   keys themselves are in twod/arrows.ts, twod/drop.ts, lib/undo.ts, parts/AlbumDrop.svelte and parts/FullScreen.svelte,
   the dragging in lib/queueDrop.ts and the 2D view.
@@ -7,6 +7,7 @@
 <script lang="ts">
   import { openSetup } from '../lib/setup.svelte';
   import More from './More.svelte';
+  import VersionRow from './VersionRow.svelte';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -88,6 +89,11 @@
       <button type="button" onclick={go}>{name}</button>
     </div>
   {/each}
+</section>
+
+<section>
+  <h4>Updates</h4>
+  <VersionRow />
 </section>
 
 <section>

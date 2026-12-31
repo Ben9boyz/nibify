@@ -1,8 +1,9 @@
 // "Update nibify" (src/lib/update.svelte.ts, src/parts/UpdateButton.svelte). That the installed files then run what was fetched
 // is tried on the built ones, in a browser: dev/start.cjs.
 import { createHash } from 'node:crypto';
-import { render, waitFor } from '@testing-library/svelte';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { KEPT_KEY, newer, RELEASED, startUpdates, update, updateNow, updateReport, type Kept } from '../src/lib/update.svelte';
+import VersionRow from '../src/parts/VersionRow.svelte';
 import UpdateButton from '../src/parts/UpdateButton.svelte';
 
 const commit = (sha: string, message: string, day = '2026-12-31') => ({ sha: `${sha}${'0'.repeat(33)}`, commit: { message, committer: { date: `${day}T10:00:00Z` } } });
@@ -88,4 +89,26 @@ it('one that never stayed up is not offered again; nor one no newer than this', 
   const keep = start(github({ ...RELEASE, at: 200 }));
   await waitFor(() => expect(updateReport()).toContain('the newest'));
   expect(keep).not.toHaveBeenCalled();
+});
+
+it('Settings checks when asked: the newest, a newer one there to be had at once, or that it could not', async () => {
+  const go = vi.fn();
+  render(VersionRow, { go });
+  const press = () => fireEvent.click(screen.getByRole('button'));
+  const said = () => document.querySelector('.version [role=status]')!.textContent;
+  let fetcher: ReturnType<typeof vi.fn> = vi.fn(async () => new Response('{}', { status: 403 }));
+  const begin = (build: string, at: number) => (stop(), (stop = startUpdates({ build, at, firstMs: 1e6, fetcher: fetcher as unknown as typeof fetch, keep: async () => {} })));
+  begin('bbbbbbb, 2026-12-30', 200);
+  await press();
+  await waitFor(() => expect(said()).toContain('Couldn’t check'));
+  fetcher = github();
+  begin(RELEASE.build, 300);
+  await press();
+  await waitFor(() => expect(said()).toBe('You have the newest version.'));
+  begin('bbbbbbb, 2026-12-30', 200);
+  await press();
+  await waitFor(() => expect(screen.getByRole('button').textContent).toBe('Update nibify'));
+  expect(go).not.toHaveBeenCalled();
+  await press();
+  expect(go).toHaveBeenCalledTimes(1);
 });
