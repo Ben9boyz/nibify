@@ -12,12 +12,12 @@ it('the shade on a Canvas goes only where the name does', () => {
   const moves = new Set(inside(css('FullScreen'), '.middle.quiet .above'));
   expect(moves.size).toBe(1);
   expect(new Set(inside(css('FullCanvas'), '.room.quiet::before'))).toEqual(moves);
-  expect(new Set(inside(css('FullCanvas'), '.room.low::before'))).toEqual(moves);
 });
 
-it('a Canvas on the left stands there only where the turntable has left that side', () => {
-  const column = new Set(inside(css('FullScreen'), '.stage.column'));
-  expect(column.size).toBe(1);
-  expect(new Set(inside(css('FullCanvas'), '.beside.aside {').filter(Boolean))).toEqual(column);
-  expect(css('FullCanvas').match(/--at: 20\.4cqw/g)).toHaveLength(1);
+// (how dark it is was written on it under the name its soft foot had in the styles: in the middle it had no soft edges for a day)
+it('what is written on the Canvas itself is no name its styles set', () => {
+  const part = readFileSync(join(__dirname, '../src/parts/FullCanvas.svelte'), 'utf8');
+  const written = [...part.matchAll(/style:(--[\w-]+)=/g)].map((m) => m[1]!);
+  expect(written.length).toBeGreaterThan(0);
+  for (const name of written) expect(css('FullCanvas')).not.toContain(`${name}:`);
 });

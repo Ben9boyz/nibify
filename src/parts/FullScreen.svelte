@@ -114,19 +114,8 @@
   /** how the stage stands for the Canvas that's on; null: there's none */
   const lay = $derived(column && settings.fullCanvas !== 'off' ? settings.fullCanvas : null);
   /** nothing on the right: turntable and controls have the whole width, and a Canvas in the middle goes right with them */
-  const alone = $derived((!side || empty) && !makeWay && lay !== 'words' && lay !== 'under');
-  /** (the words are under the song there, and the Canvas has the turntable's place) */
-  let width = $state(0);
-  const narrow = $derived(!!width && width <= 1180);
-  /** the Canvas stands where the words are, till they're asked for: their button brings them over it, and it back */
-  let peek = $state(false);
-  const covered = $derived(lay === 'words' && !peek && !narrow);
+  const alone = $derived((!side || empty) && !makeWay && lay !== 'under');
   const turnTo = (pressed: Side) => {
-    if (lay === 'words' && !narrow && (covered || side === pressed)) {
-      peek = covered;
-      if (peek && side !== pressed) spotify.store(SIDE_KEY, (side = pressed));
-      return;
-    }
     const to = side === pressed ? null : pressed;
     spotify.store(SIDE_KEY, to ?? 'none');
     if ((side && to) || lay === 'under') side = to;
@@ -191,15 +180,13 @@
         : tiltFor(pointer, box, 10),
   );
 
-  // ── a Canvas behind it: it's in the middle, the name and the buttons on top of it and the turntable on its left; or (Settings)
-  // the left side is the video's, and turntable, name and buttons stand in one column beside it.
+  // ── a Canvas behind it: behind the lyrics, in their column, or behind the buttons too; or (Settings) in the middle, the name and the buttons on top of it
+  // and the turntable on its left.
   // From one song with a Canvas to the next it stays so while the next one's is on its way ──
   // (one comes within 1.4 s of the song, in the owner's Reports; a song known to have none isn't waited for)
   const NONE_MS = 1700;
   const songOn = $derived(track?.uri);
-  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' || settings.fullCanvas === 'beside');
-  /** the whole of it on a card of its own, at one of the stage's places */
-  const carded = $derived(settings.fullCanvas === 'over' || settings.fullCanvas === 'stand' || settings.fullCanvas === 'words' || settings.fullCanvas === 'deck');
+  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under');
   let canvasOn = $state(false);
   let deckcell = $state<HTMLElement>();
   let np = $state<HTMLElement>();
@@ -559,7 +546,7 @@
 
 <!-- (a press on the empty room puts away what's open over it; Esc does the same from anywhere) -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
-<div class="full" bind:this={full} bind:clientWidth={width} class:aside class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
+<div class="full" bind:this={full} class:aside class:rest={still && !now.paused && !looking && dragging === null} role="dialog" aria-modal="true" aria-label="Now playing" tabindex="-1" onclick={outside} onpointerenter={measure} onpointermove={(e) => {
     pointer = { x: e.clientX, y: e.clientY };
     tabbed = false;
     wake();
@@ -571,7 +558,7 @@
   {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
-  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' ? settings.fullCanvas : 'room'} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' ? settings.fullCanvas : 'room'} {quiet} aside={alone} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" bind:this={lookBox} role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -586,15 +573,9 @@
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
-  <div class="stage" class:column={lay === 'beside'} class:middle={lay === 'room'} class:carded={carded && column} class:onvideo={lay === 'behind' || lay === 'under'} class:over={lay === 'over'} class:stand={lay === 'stand'} class:instead={lay === 'words'} class:taken={lay === 'deck'} class:high={carded && settings.canvasLook === 'tall'} class:low={settings.canvasLow} class:alone class:quiet inert={holding}>
-    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:tall={canvasOn && settings.fullCanvas === 'cover'} class:back={holding || carried || picking} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
-    {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" look={settings.canvasLook} bind:shows={canvasOn} />{/snippet}
-    {#if carded}
-      <!-- (the cover under it: from one song's Canvas to the next's it isn't empty) -->
-      <div class="card {settings.canvasLook}" class:off={!column || (lay === 'words' && !narrow && (peek || picking)) || (lay === 'deck' && (holding || carried))} aria-hidden="true">
-        <Cover src={track?.coverUrl} title={track?.name ?? ''} class="pic" /><FullCanvas {track} paused={now.paused} on="card" look={settings.canvasLook} bind:shows={canvasOn} />
-      </div>
-    {/if}
+  <div class="stage" class:middle={lay === 'room'} class:onvideo={lay === 'behind' || lay === 'under'} class:alone class:quiet inert={holding}>
+    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:tall={canvasOn && settings.fullCanvas === 'cover'} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
+    {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" bind:shows={canvasOn} />{/snippet}
 
     <div class="np" bind:this={np} class:idle={empty} style:--sink={sink}>
       <div class="above">
@@ -642,7 +623,7 @@
           {#if empty}<button class="choose" type="button" onclick={() => (picking = true)}><Icon name="crate" size={18} />Choose a record</button>{/if}
           <span class="ways nib-lens">
             {#if !empty}<span class="sides" role="group" aria-label="Beside the record">
-              {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id && !covered} type="button" aria-label={name} aria-pressed={side === id && !covered} title={side === id && !covered ? `Hide ${name.toLowerCase()}` : name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
+              {#each SIDES as [id, name, icon] (id)}<button class="cb sm" class:sel={side === id} type="button" aria-label={name} aria-pressed={side === id} title={side === id ? `Hide ${name.toLowerCase()}` : name} onclick={() => turnTo(id)}><Icon name={icon} size={18} /></button>{/each}
             </span>{/if}
             {#if track}
               <span class="vol" style:--part={volume / 100} onwheel={(e) => (loudness((volume - Math.sign(e.deltaY) * 4) / 100), player.refresh())}>
@@ -661,7 +642,7 @@
           </span>
           {#if track && next}
             <!-- (the queue beside the record has it already, as it does for a song without words: it fades away, its place kept) -->
-            <button class="next" class:away={!covered && (side === 'queue' || !!tracklist)} type="button" onclick={() => jump(next.uid)} title="Play it now">
+            <button class="next" class:away={side === 'queue' || !!tracklist} type="button" onclick={() => jump(next.uid)} title="Play it now">
               <!-- (from the record that's on: its cover and its artist are there already, unless this song is another's, as on a collection) -->
               {#if !sameRecord}<Cover src={next.track.coverUrl} title={next.track.name} class="pic" />{/if}
               <span class="nt"><small>Up next</small><b>{next.track.name}</b>{#if !sameRecord || next.track.artists[0]?.name !== track.artists[0]?.name}<span>{next.track.artists.map((a) => a.name).join(', ')}</span>{/if}</span>
@@ -671,7 +652,7 @@
       </div>
     </div>
 
-    {#if side && !empty}<div class="side" class:under={picking || covered} inert={picking || looking || covered}>
+    {#if side && !empty}<div class="side" class:under={picking} inert={picking || looking}>
       <section class="words" aria-label={side === 'words' ? 'Lyrics' : 'Queue'}>
         {#if side === 'words'}
           <Words {spotify} {track} positionMs={now.positionMs} paused={now.paused} onseek={seekTo} instead={rows.length > 1 ? line : undefined} />
@@ -947,19 +928,19 @@
     .alone .deckcell {
       max-width: min(100%, calc(80vh * 1.42));
     }
-    .alone:not(.column, .middle) .np:not(.idle) {
+    .alone:not(.middle) .np:not(.idle) {
       display: grid;
       isolation: isolate;
       grid-template: minmax(0, 1.6fr) calc(68 * var(--px)) minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr);
       gap: calc(20 * var(--px)) calc(8 * var(--px));
     }
-    .alone:not(.column, .middle) .head {
+    .alone:not(.middle) .head {
       --title: clamp(40px, 4.6cqi, calc(76 * var(--px)));
     }
-    .alone:not(.column, .middle) .by {
+    .alone:not(.middle) .by {
       font-size: calc(23 * var(--px));
     }
-    .alone:not(.column, .middle) .np:not(.idle) {
+    .alone:not(.middle) .np:not(.idle) {
       .above,
       .next {
         grid-column: 1 / -1;
@@ -1030,40 +1011,12 @@
         align-self: start;
       }
     }
-    :global(:root[data-nib-look='glass']) .alone:not(.column, .middle) .np:not(.idle)::before {
+    :global(:root[data-nib-look='glass']) .alone:not(.middle) .np:not(.idle)::before {
       background: color-mix(in srgb, var(--nib-room) var(--nib-pane-veil, 38%), transparent);
       backdrop-filter: blur(5px) var(--nib-pane-tone, saturate(1.4));
       box-shadow:
         var(--nib-rim),
         0 8px 22px -8px rgba(0, 0, 0, 0.5);
-    }
-  }
-  /* (a Canvas on the left: turntable, name and buttons one under the other beside it) */
-  @container (min-width: 1180.02px) {
-    .stage.column {
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.15fr) minmax(0, 0.95fr);
-      grid-template-rows: minmax(0, 1fr) auto;
-      grid-template-areas: 'film deck words' 'film np words';
-      row-gap: calc(26 * var(--px));
-      padding-bottom: clamp(36px, 8vh, 120px);
-    }
-    .column .deckcell {
-      align-self: end;
-      justify-self: start;
-      /* (as large as a name of two lines and all under it leave room for) */
-      --under: 436;
-      max-width: min(100%, calc((87vh - var(--under) * var(--px)) * 1.42));
-    }
-    .stage.column.alone {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-      grid-template-areas: 'film deck' 'film np';
-    }
-    .column .head {
-      --title: calc(44 * var(--px));
-    }
-    .column .above,
-    .column .below {
-      flex: none;
     }
   }
   /* (a Canvas in the middle: the turntable on its left, the words on its right, and the name and the buttons on it. The mouse still, the buttons leave, and the name and the bars go down to its foot, so the video is what's
@@ -1082,13 +1035,6 @@
       column-gap: clamp(20px, 3vw, 92px);
       /* (FullCanvas .aside: its middle) */
       padding-right: calc(27cqi - var(--np) / 2);
-    }
-    /* (or, if Settings says so, at its foot) */
-    .middle.low .np {
-      align-self: end;
-    }
-    .middle.low :is(.above, .below) {
-      flex: none;
     }
     .middle .above {
       transition: translate 0.7s cubic-bezier(0.22, 0.8, 0.2, 1);
@@ -1111,187 +1057,14 @@
       translate: 0 calc(26 * var(--px));
     }
   }
-  /* (a lower window: Up next gives its room to the turntable) */
-  @media (max-height: 940px) {
-    @container (min-width: 1180.02px) {
-      .column .deckcell {
-        --under: 374;
-      }
-      .column .below .next {
-        display: none;
-      }
-    }
-  }
-  /* (the whole Canvas, 9 by 16, on a card: as large as its place, and never less of it than Spotify's own panel shows) */
-  .card {
-    grid-area: deck;
-    place-self: center;
-    position: relative;
-    width: min(100%, calc(62vh * 9 / 16));
-    aspect-ratio: 9 / 16;
-    border-radius: var(--sk-panel-r, calc(16 * var(--px)));
-    overflow: hidden;
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent),
-      0 calc(28 * var(--px)) calc(60 * var(--px)) calc(-24 * var(--px)) rgba(0, 0, 0, 0.75);
-    transition:
-      opacity 0.6s ease,
-      visibility 0s;
-  }
-  .card.off {
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity 0.35s ease,
-      visibility 0s 0.35s;
-  }
-  .card.print {
-    box-sizing: border-box;
-    /* fixed colour: the paper of a print, on every background */
-    border: calc(12 * var(--px)) solid #f3f0e9;
-    border-radius: 3px;
-  }
-  /* (these have no edge of their own: the cover isn't under them, nor a shadow) */
-  .card:is(.soft, .tall) {
-    overflow: visible;
-    box-shadow: none;
-  }
-  .card:is(.soft, .tall) > :global(.pic) {
-    opacity: 0;
-  }
-  .stage:not(.carded) .card {
-    position: absolute;
-  }
-  .card > :global(.pic) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .deckcell {
-    transition: opacity 0.4s ease;
-  }
-  .carded .deckcell:not(.back) {
-    opacity: 0;
-    pointer-events: none;
-  }
+  /* (the sleeve's own cover, square, gives way to the tall one that's over it by then) */
   @container (min-width: 1180.02px) {
-    .card {
-      width: min(100%, calc(86vh * 9 / 16));
-    }
-    /* (its soft edges take some of it: larger, for as much of the picture) */
-    .card.soft {
-      width: min(108%, calc(94vh * 9 / 16));
-      justify-self: center;
-      margin: -8vh -4%;
-    }
-    .card.tall {
-      width: 100%;
-      height: 100vh;
-      margin-block: -20vh;
-      aspect-ratio: auto;
-    }
-    .stand .card {
-      grid-area: film;
-    }
-    .instead .card {
-      grid-area: words;
-    }
-    .stage:is(.over, .stand, .instead) .deckcell {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    /* (the sleeve's own cover, square, gives way to the tall one that's over it by then) */
     .deckcell :global(.slv .jacket) {
       transition: opacity 0.2s ease;
     }
     .deckcell.tall :global(.slv .jacket) {
       opacity: 0;
       transition: opacity 0.4s ease 0.9s;
-    }
-    /* (the turntable down in front of its foot, and out to the right of it: more than the upper half of the video is clear) */
-    .stage.over {
-      --deck: min(calc(37vh * 1.42), 100%);
-      grid-template-columns: min(calc(68vh), 40%) minmax(0, 1fr) minmax(0, 0.95fr);
-    }
-    .stage.over.alone {
-      grid-template-columns: min(calc(70vh), 52%) var(--np);
-      column-gap: clamp(40px, 4cqi, 110px);
-    }
-    .over .card {
-      justify-self: start;
-    }
-    .over .deckcell {
-      z-index: 1;
-      align-self: end;
-      justify-self: end;
-      width: var(--deck);
-      max-width: none;
-      margin-bottom: 1vh;
-    }
-    .over .card.tall {
-      width: min(56.25vh, 84%);
-    }
-    .stage.taken {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 0.95fr);
-    }
-    .stage.taken.alone {
-      --np: calc(590 * var(--px));
-      grid-template-columns: calc(86vh * 9 / 16) var(--np);
-      column-gap: clamp(40px, 6cqi, 150px);
-    }
-    /* (the name and the buttons at the top, and the turntable down under them) */
-    .stage.stand {
-      grid-template-columns: min(calc(86vh * 9 / 16), 30%) minmax(0, 1.2fr) minmax(0, 0.95fr);
-      grid-template-rows: auto auto;
-      align-content: center;
-      grid-template-areas: 'film np words' 'film deck words';
-      row-gap: calc(34 * var(--px));
-    }
-    .stage.stand.alone {
-      grid-template-columns: min(calc(86vh * 9 / 16), 34%) minmax(0, calc(900 * var(--px)));
-      grid-template-areas: 'film np' 'film deck';
-    }
-    .stand .deckcell {
-      align-self: start;
-      justify-self: center;
-      --under: 420;
-      max-width: min(100%, calc((88vh - var(--under) * var(--px)) * 1.42));
-    }
-    /* (its rows as high as they are: the turntable comes right under the buttons, and larger, those being on one line) */
-    .stand.alone .np:not(.idle) {
-      grid-template-rows: auto calc(68 * var(--px));
-    }
-    .stand.alone .deckcell {
-      --under: 350;
-    }
-    .stand .head {
-      --title: calc(44 * var(--px));
-    }
-    .stand .np {
-      align-self: end;
-    }
-    .stand :is(.above, .below) {
-      flex: none;
-    }
-    .stand .below .next {
-      display: none;
-    }
-  }
-  @container (min-width: 1180.02px) {
-    .stage.high.taken {
-      grid-template-columns: min(56.25vh, 38%) minmax(0, 1.05fr) minmax(0, 0.95fr);
-    }
-    .stage.high.taken.alone {
-      grid-template-columns: min(56.25vh, 44%) var(--np);
-    }
-    .stage.high.stand {
-      grid-template-columns: min(56.25vh, 34%) minmax(0, 1.2fr) minmax(0, 0.95fr);
-    }
-    .stage.high.stand.alone {
-      grid-template-columns: min(56.25vh, 38%) minmax(0, calc(900 * var(--px)));
-    }
-    .stage.high.instead {
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) min(56.25vh, 34%);
     }
   }
   /* (words on a moving picture: a breath of the room round each) */

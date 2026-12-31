@@ -1,7 +1,7 @@
 // A song's Canvas in nibify's full screen (src/lib/canvasMirror.ts, src/parts/FullCanvas.svelte).
 import { render, waitFor } from '@testing-library/svelte';
 import FullCanvas from '../src/parts/FullCanvas.svelte';
-import { CANVAS_LOOKS, FULL_CANVAS, hasLook, loadSettings, setCanvasLook, setCanvasLow, setFullCanvas } from '../src/lib/settings.svelte';
+import { FULL_CANVAS, loadSettings, setFullCanvas } from '../src/lib/settings.svelte';
 import { lightOf } from '../src/lib/canvasLight';
 import FullScreen from '../src/parts/FullScreen.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
@@ -51,63 +51,27 @@ it('a music video, with sound or long, is left alone', async () => {
   expect(draws).not.toHaveBeenCalled();
 });
 
-it('is a choice, off until it is asked for, and kept', () => {
+it('is behind the lyrics until another place is chosen, and that is kept', () => {
   localStorage.clear();
-  expect(loadSettings().fullCanvas).toBe('off');
-  // (kept from when it was on by itself: nobody asked)
-  localStorage.setItem('nibify:settings', JSON.stringify({ fullCanvas: 'room' }));
-  expect(loadSettings().fullCanvas).toBe('off');
+  expect(loadSettings().fullCanvas).toBe('under');
+  const kept = (saved: object) => (localStorage.setItem('nibify:settings', JSON.stringify(saved)), loadSettings().fullCanvas);
+  // (an 'off' from when it was off by itself: nobody chose it)
+  expect(kept({ fullCanvas: 'off', fullCanvasAsked: true })).toBe('under');
+  expect(kept({ fullCanvas: 'off', fullCanvasOn: true })).toBe('off');
+  // (a place that's gone)
+  expect(kept({ fullCanvas: 'beside', fullCanvasAsked: true })).toBe('under');
+  expect(kept({ fullCanvas: 'room', fullCanvasAsked: true })).toBe('room');
   setFullCanvas('cover');
   expect(loadSettings().fullCanvas).toBe('cover');
   setFullCanvas('room');
-  expect(loadSettings().canvasLow).toBe(false);
-  setCanvasLow(true);
-  expect(loadSettings().canvasLow).toBe(true);
-  setCanvasLow(false);
+  expect(loadSettings().fullCanvas).toBe('room');
 });
 
-it('has every place it can be kept, and nothing else', () => {
-  for (const on of ['room', 'behind', 'under', 'beside', 'cover', 'over', 'stand', 'words', 'deck'] as const) {
+it('has every place it can be kept', () => {
+  for (const [on] of FULL_CANVAS) {
     setFullCanvas(on);
     expect(loadSettings().fullCanvas).toBe(on);
   }
-  localStorage.setItem('nibify:settings', JSON.stringify({ fullCanvas: 'ceiling', fullCanvasAsked: true }));
-  expect(loadSettings().fullCanvas).toBe('off');
-  setFullCanvas('off');
-});
-
-it('where the lyrics are: their button brings them over it, and the Canvas back', async () => {
-  clip = 'blob:words';
-  panel();
-  const spotify = createFakeSpotify();
-  spotify.play([fakeTrack('One')], 'spotify:album:one');
-  setFullCanvas('words');
-  const { unmount } = render(FullScreen, { spotify, onclose: () => {}, tickMs: 10 } as never);
-  const lyrics = () => document.querySelector<HTMLElement>('.sides [aria-label="Lyrics"]')!;
-  const side = () => document.querySelector('.side')!.classList.contains('under');
-  await waitFor(() => expect(side()).toBe(true), { timeout: 3000 });
-  expect(lyrics().getAttribute('aria-pressed')).toBe('false');
-  lyrics().click();
-  await waitFor(() => expect(side()).toBe(false));
-  expect(lyrics().getAttribute('aria-pressed')).toBe('true');
-  lyrics().click();
-  await waitFor(() => expect(side()).toBe(true));
-  unmount();
-  setFullCanvas('off');
-});
-
-it('its look is kept, soft till another is chosen, and is only asked where it stands by itself', () => {
-  localStorage.clear();
-  expect(loadSettings().canvasLook).toBe('soft');
-  for (const [look] of CANVAS_LOOKS) {
-    setCanvasLook(look);
-    expect(loadSettings().canvasLook).toBe(look);
-    const { unmount } = render(FullCanvas, { track: fakeTrack('One'), paused: false, on: 'room', look });
-    expect(document.querySelector('.canvas.room')!.classList.contains('soft')).toBe(true);
-    unmount();
-  }
-  setCanvasLook('soft');
-  expect(FULL_CANVAS.map(([on]) => on).filter(hasLook)).toEqual(['beside', 'cover', 'over', 'stand', 'words', 'deck']);
 });
 
 it('how light a Canvas is: by its lighter parts, so a white sky counts over a dark street', () => {

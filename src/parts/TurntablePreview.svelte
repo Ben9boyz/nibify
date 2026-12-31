@@ -66,7 +66,7 @@
     {/if}
   </div>
   {#if big}
-    <div class="full" data-canvas={settings.fullCanvas} class:low={settings.canvasLow && settings.fullCanvas === 'room'} aria-hidden="true">
+    <div class="full" data-canvas={settings.fullCanvas} aria-hidden="true">
       <i class="disc"></i><span class="video"><Cover src={track.coverUrl} title="" class="pic" /></span><span class="said1"><i></i><i></i><b></b></span>
     </div>
   {/if}
@@ -217,9 +217,6 @@
     left: 41.5%;
     width: 17%;
   }
-  .low .said1 {
-    top: 62%;
-  }
   [data-canvas='behind'] .video {
     left: 40%;
     top: 0;
@@ -245,52 +242,11 @@
   [data-canvas='under'] .said1 {
     left: 42%;
   }
-  [data-canvas='beside'] .video {
-    left: 5%;
-  }
-  [data-canvas='beside'] .disc {
-    left: 33%;
-  }
-  [data-canvas='beside'] .said1 {
-    left: 67%;
-  }
   [data-canvas='cover'] .video {
     left: 10%;
     top: 12%;
     width: 24%;
     height: 76%;
-  }
-  [data-canvas='over'] .disc {
-    z-index: 1;
-    left: 21%;
-    top: 52%;
-    width: 22%;
-  }
-  [data-canvas='over'] .video,
-  [data-canvas='stand'] .video,
-  [data-canvas='deck'] .video {
-    left: 10%;
-  }
-  [data-canvas='stand'] .disc {
-    left: 40%;
-    top: 46%;
-    width: 24%;
-  }
-  [data-canvas='stand'] .said1 {
-    left: 39%;
-    top: 14%;
-  }
-  [data-canvas='words'] .video {
-    left: 71%;
-  }
-  [data-canvas='words'] .disc {
-    left: 9%;
-  }
-  [data-canvas='words'] .said1 {
-    left: 41%;
-  }
-  [data-canvas='deck'] .disc {
-    opacity: 0;
   }
   [data-canvas='off'] .video {
     left: 12%;
