@@ -70,6 +70,7 @@
     color: var(--nib-ink);
     padding: 7px 13px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     font: 600 0.9em 'Manrope', sans-serif;
     cursor: pointer;
   }

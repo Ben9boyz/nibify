@@ -45,7 +45,7 @@ const PAINTED: Record<Painted, ThemeLook> = {
   },
   starlight: {
     name: 'Starlight',
-    said: 'A sky full of stars',
+    said: 'Hairlines, and the song as stars',
     scheme: 'dark',
     dark: { ground: '#111116', accent: '#dfe2f2', backdrop: lit('#1d1a38', '#15203e', '#0c0d1d', '#05050d'), shows: ['#5c5c70', '#081018'] },
     light: { ground: '#f1f0f4', accent: '#4c4a63', backdrop: lit('#f8f7fc', '#dcdaf2', '#f3f1fa', '#e9eaf5'), shows: ['#f6f5fb', '#c5b6da'] },
@@ -59,35 +59,35 @@ const PAINTED: Record<Painted, ThemeLook> = {
   },
   sunset: {
     name: 'Sunset',
-    said: 'Evening glass, the sky’s colours along its edge',
+    said: 'Buttons like small suns, over a horizon',
     scheme: 'dark',
     dark: { ground: '#5a2346', accent: '#f2a688', backdrop: lit('#5b2f86', '#c9553f', '#4a1c47', '#1c0a1e'), shows: ['#94391f', '#1c0a1e'] },
     light: { ground: '#fbdcd2', accent: '#c8452f', backdrop: lit('#cfcfee', '#ffd9b8', '#eed0e2', '#f2c0bb'), shows: ['#ffe4bd', '#cca1b5'] },
   },
   jazz: {
     name: 'Jazz Bar',
-    said: 'Dark lacquer, a low lamp, a little brass',
+    said: 'Brass plaques under a low lamp',
     scheme: 'dark',
     dark: { ground: '#2a1712', accent: '#c4b8a5', backdrop: lit('#5a3216', '#47141c', '#1a0c0a', '#120807'), shows: ['#4a3026', '#0d0607'] },
     light: { ground: '#f1e4cf', accent: '#8e2a34', backdrop: lit('#faeccf', '#eed2bd', '#f2e6d2', '#e6d2b8'), shows: ['#fff8e6', '#dcbfa5'] },
   },
   noir: {
     name: 'Noir',
-    said: 'Black and white, covers too',
+    said: 'Black and white, the song on film',
     scheme: 'dark',
     dark: { ground: '#161616', accent: '#f5f5f5', backdrop: lit('#3a3a3a', '#262626', '#151515', '#030303'), shows: ['#606063', '#030303'] },
     light: { ground: '#e6e6e6', accent: '#111111', backdrop: lit('#f7f7f7', '#d2d2d4', '#e4e4e6', '#cfcfd2'), shows: ['#fbfbff', '#cdcdd2'] },
   },
   paper: {
     name: 'Paper',
-    said: 'Clean white card and watercolour',
+    said: 'Cut card, and the song in one pen stroke',
     scheme: 'light',
     dark: { ground: '#1c1e3a', accent: '#f0a878', backdrop: lit('#262848', '#15162c', '#1b1d38', '#0c0d1c'), shows: ['#3a3640', '#101020'] },
     light: { ground: '#eadcc0', accent: '#b9482b', backdrop: lit('#fffaf0', '#e2c79c', '#f3e8d2', '#e6d5b4'), shows: ['#fffaf0', '#d9a883'] },
   },
   blossom: {
     name: 'Blossom',
-    said: 'Milk glass with a blush',
+    said: 'Petals, in the buttons and the song',
     scheme: 'light',
     dark: { ground: '#3a1830', accent: '#f58ab4', backdrop: lit('#2a1026', '#2c1846', '#1d0d20', '#35142a'), shows: ['#54304a', '#160b1d'] },
     light: { ground: '#f5cbd8', accent: '#c1356e', backdrop: lit('#fff2f5', '#dcc3f0', '#fbe0e8', '#f1c3d3'), shows: ['#fff2f5', '#dcc3f0'] },
@@ -101,14 +101,14 @@ const PAINTED: Record<Painted, ThemeLook> = {
   },
   rain: {
     name: 'Night Rain',
-    said: 'City lights through a wet window',
+    said: 'Neon tubes, and the song as rain',
     scheme: 'dark',
     dark: { ground: '#14121f', accent: '#dfa6c9', backdrop: lit('#3a1a4a', '#143a52', '#14121f', '#08070f'), shows: ['#4b2c58', '#06050c'] },
     light: { ground: '#dfe2e8', accent: '#a81e68', backdrop: lit('#eef0f4', '#d3dbe6', '#e3e6ec', '#ccd2dc'), shows: ['#f6f7fa', '#c0c8d6'] },
   },
   dune: {
     name: 'Dune',
-    said: 'Warm sand, sun from the left',
+    said: 'Arches, and the song over the dunes',
     scheme: 'light',
     dark: { ground: '#3a2219', accent: '#eda468', backdrop: lit('#5e3423', '#2c1a2c', '#3a2219', '#1a0f10'), shows: ['#6b3f2a', '#140c10'] },
     light: { ground: '#eed3b4', accent: '#a4431f', backdrop: lit('#fbe9d0', '#e4b48f', '#f2dabb', '#e3bd97'), shows: ['#fdf0dc', '#d9a37c'] },
@@ -122,12 +122,12 @@ const plain = (name: string, said: string, scheme: 'light' | 'dark', dark: [stri
   light: { ground: light[0], accent: light[1] },
 });
 const PLAIN: Record<Plain, ThemeLook> = {
-  graphite: plain('Graphite', 'Soft greys, nothing else', 'dark', ['#1c1c1e', '#d6d6da'], ['#ececee', '#3a3a3f']),
-  ink: plain('Ink', 'Black on white, or white on black', 'dark', ['#000000', '#ffffff'], ['#ffffff', '#000000']),
-  mist: plain('Mist', 'Cool blue-grey', 'dark', ['#1a2229', '#9cc4da'], ['#e3eaef', '#35667f']),
-  sage: plain('Sage', 'Quiet green', 'light', ['#1b231d', '#a9c9ab'], ['#e2e9de', '#47684b']),
-  sand: plain('Sand', 'Warm and pale, a touch of clay', 'light', ['#26201a', '#deb591'], ['#f1e9de', '#95543a']),
-  rose: plain('Rose', 'Dusty pink', 'light', ['#271c1f', '#e0a5b0'], ['#f4e6e6', '#9c4a5c']),
+  graphite: plain('Graphite', 'Keycaps, and the song along a ruler', 'dark', ['#1c1c1e', '#d6d6da'], ['#ececee', '#3a3a3f']),
+  ink: plain('Ink', 'Square, printed, one solid line', 'dark', ['#000000', '#ffffff'], ['#ffffff', '#000000']),
+  mist: plain('Mist', 'Soft puffs with no edges', 'dark', ['#1a2229', '#9cc4da'], ['#e3eaef', '#35667f']),
+  sage: plain('Sage', 'Leaves, and the song along a stem', 'light', ['#1b231d', '#a9c9ab'], ['#e2e9de', '#47684b']),
+  sand: plain('Sand', 'Pressed clay, warm and pale', 'light', ['#26201a', '#deb591'], ['#f1e9de', '#95543a']),
+  rose: plain('Rose', 'Dusty pink satin, stitched', 'light', ['#271c1f', '#e0a5b0'], ['#f4e6e6', '#9c4a5c']),
 };
 export const THEMES: Record<Theme, ThemeLook> = { ...PAINTED, ...PLAIN };
 export const PAINTED_NAMES = Object.keys(PAINTED) as Painted[];

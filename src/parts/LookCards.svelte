@@ -14,6 +14,7 @@
   import { setLook, settings, type Look } from '../lib/settings.svelte';
   import Icon from './Icon.svelte';
   import { sceneOf } from '../lib/scenes';
+  import { saysOf } from '../lib/skin';
   import { aboutLook, isPainted, PAINTED_NAMES, PLAIN_NAMES, sideOf, THEMES } from '../lib/themes';
 
   /** the playing record's cover, for Album's */
@@ -45,12 +46,18 @@
     const how = g?.scheme ?? 'dark';
     const at = o.design.behind;
     const back = at === 'blend' ? blendCss(o.design.blend) : isPainted(at) ? (scenes[`${at} ${how}`] ? `url("${scenes[`${at} ${how}`]}")` : THEMES[at][how].backdrop) : at === 'cover' && o.coverGlow && soft ? `url("${soft}")` : 'linear-gradient(var(--g),var(--g))';
-    return `${inks(g)}${round(o.design)}--b:${back}`;
+    return `${inks(g)}${round(o.design)}${line(o.design.parts.line, how)}--b:${back}`;
+  };
+  /** the line its song runs along, cut as it is in it */
+  const line = (from: Design['parts']['line'], how: 'light' | 'dark') => {
+    const says = saysOf(from, how);
+    const [cut, high] = [says.get('--sk-cut'), says.get('--sk-cut-h')];
+    return (cut ? `--cut:${cut};` : '') + (high ? `--ch:${high};` : '');
   };
   /** its corners, as they are in it, small */
   const round = (d: Design | null) => (d ? [d.dials.panelRound, d.dials.coverRound].map((n, i) => (n === null ? '' : `--${'pc'[i]}r:${Math.min(12, n / 2.5)}px;`)).join('') : '');
   const inks = (g: Ground | null) => (g ? `--g:${g.ground};--s:${g.surface};--i:${g.ink};--a:${g.accent};` : '');
-  const paint = (l: Look) => round(themeMade(l)) + inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : '--b:linear-gradient(var(--g),var(--g))');
+  const paint = (l: Look) => round(themeMade(l)) + (ofAlbum(l) ? '' : line(l as Design['parts']['line'], side(l))) + inks(ofAlbum(l) ? album : groundOfLook(l, settings.scheme)) + (ofAlbum(l) ? ((l === 'album' ? soft : cover) ? `--b:url("${l === 'album' ? soft : cover}")` : '') : isPainted(l) ? `--b:${scenes[`${l} ${side(l)}`] ? `url("${scenes[`${l} ${side(l)}`]}")` : sideOf(l, settings.scheme)!.backdrop}` : '--b:linear-gradient(var(--g),var(--g))');
   /** a theme's version as Settings has it */
   const side = (l: Look) => sideOf(l, settings.scheme)?.scheme ?? 'dark';
 
@@ -240,7 +247,7 @@
     --a: var(--nib-brass);
     position: relative;
     display: grid;
-    grid-template: minmax(0, 1fr) 9px / 24% minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) 14px / 24% minmax(0, 1fr);
     gap: 4px;
     width: 100%;
     height: var(--swatch, 76px);
@@ -332,8 +339,9 @@
   }
   .bar i {
     flex: 1;
-    height: 2px;
-    border-radius: 2px;
+    height: var(--ch, 2px);
+    border-radius: min(var(--ch, 2px), 2px);
+    mask: var(--cut, none);
     background: linear-gradient(90deg, var(--a) 42%, color-mix(in srgb, var(--i) 24%, transparent) 0);
   }
 </style>

@@ -133,6 +133,7 @@
     max-height: calc(var(--nib-drop-max, 100000px) - 40px);
     margin: 18px 2px 22px;
     border-radius: var(--sk-panel-r, 20px);
+    corner-shape: var(--sk-panel-c, round);
     background: var(--nib-panel);
     color: var(--nib-ink);
     box-shadow:
@@ -155,6 +156,7 @@
     margin-left: 6px;
     padding: 6px 14px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-glass);
     color: var(--nib-ink);
     font: 600 13px 'Manrope', sans-serif;
@@ -198,6 +200,7 @@
     gap: 2px;
     padding: 3px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-glass);
   }
   button {
@@ -215,6 +218,7 @@
     min-height: 32px;
     padding: 0 13px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     color: var(--nib-muted);
     font-weight: 600;
     font-size: 13px;
@@ -257,6 +261,7 @@
     width: 36px;
     height: 36px;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     /* (over any picture, and the names that scroll by under it: nothing shows through) */
     background: linear-gradient(var(--nib-glass) 0 0), var(--nib-panel);
     transition: transform 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);

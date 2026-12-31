@@ -1030,6 +1030,7 @@
     width: 36px;
     height: 36px;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     border: 0;
     background: var(--nib-glass);
     color: var(--nib-ink);
@@ -1051,6 +1052,7 @@
     display: flex;
     overflow: clip;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-glass);
   }
   .flip {
@@ -1249,6 +1251,7 @@
     margin-left: auto;
     padding: 0 8px 0 14px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-glass);
     color: var(--nib-muted);
     cursor: text;
@@ -1522,6 +1525,7 @@
     gap: 4px;
     padding: 5px 6px 5px 18px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-raised);
     box-shadow:
       0 0 0 1px var(--nib-line),
@@ -1549,6 +1553,7 @@
     padding: 0 14px;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: none;
     color: inherit;
     font: inherit;
@@ -1767,6 +1772,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     background: none;
     color: var(--nib-muted);
     opacity: 0;
@@ -2070,6 +2076,7 @@
     padding: 6px 14px;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-glass);
     color: var(--nib-ink);
     font: 600 13px 'Manrope', sans-serif;

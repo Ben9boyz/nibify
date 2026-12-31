@@ -163,6 +163,7 @@
     width: 56px;
     height: 56px;
     border-radius: var(--sk-play-r, 50%);
+    corner-shape: var(--sk-play-c, round);
     background: var(--sk-play, var(--nib-brass));
     color: var(--sk-play-ink, var(--nib-on-brass));
     box-shadow: var(--sk-play-edge, none);
@@ -288,6 +289,7 @@
     height: 30px;
     padding: 0;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     color: var(--nib-muted);
     opacity: 0;
   }

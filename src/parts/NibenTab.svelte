@@ -149,6 +149,7 @@
     padding: 10px 22px;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-brass);
     color: var(--nib-on-brass);
     font: 700 0.9em 'Manrope', sans-serif;

@@ -314,6 +314,7 @@
     width: 38px;
     height: 38px;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     border: 0;
     padding: 0;
     background: var(--nib-glass);
@@ -463,6 +464,7 @@
     color: var(--nib-ink);
     padding: 7px 12px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     font: 600 14.5px 'Manrope', sans-serif;
     cursor: pointer;
   }

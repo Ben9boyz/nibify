@@ -129,6 +129,7 @@
     padding: 0 calc(18 * var(--px));
     border: 1px solid color-mix(in srgb, var(--nib-ink) 16%, transparent);
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: color-mix(in srgb, var(--nib-panel) 72%, transparent);
     font-weight: 600;
     font-size: calc(15 * var(--px));

@@ -725,6 +725,7 @@ body.nibify .acc-page .acc-toolbar {
 .nib-pocket {
   position: relative;
   border-radius: var(--sk-pill-r, 19px);
+  corner-shape: var(--sk-btn-c, round);
   background: var(--nib-glass);
   transition: background 0.15s;
 }
@@ -923,6 +924,7 @@ body.nibify .acc-page .acc-toolbar {
   padding: 0 12px;
   border: 0;
   border-radius: var(--sk-pill-r, 19px);
+  corner-shape: var(--sk-btn-c, round);
   background: none;
   color: var(--nib-muted);
   font: inherit;
@@ -2856,6 +2858,7 @@ body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-extraControls {
   margin: 0 8px 0 0;
   padding: 0 8px !important;
   border-radius: var(--sk-slab-r, 999px);
+  corner-shape: var(--sk-slab-c, round);
   background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
   box-shadow: var(
     --sk-slab-edge,
@@ -3177,6 +3180,7 @@ body.nibify .acc-more {
   position: fixed;
   z-index: 60;
   border-radius: var(--sk-panel-r, 20px);
+  corner-shape: var(--sk-panel-c, round);
   transform-style: preserve-3d;
   transform: perspective(1800px) rotateY(180deg);
   will-change: transform;
@@ -3495,6 +3499,7 @@ body.nibify .Root__main-view [data-testid='tracklist-row'] {
   padding: 11px 20px;
   border: 1px solid var(--nib-line);
   border-radius: var(--sk-pill-r, 22px);
+  corner-shape: var(--sk-btn-c, round);
   background: var(--nib-panel);
   color: var(--nib-ink);
   font: 600 14px/1.4 'Manrope', sans-serif;
@@ -3586,6 +3591,7 @@ body.nibify .acc-tidy {
   padding: 22px 24px;
   border: 0;
   border-radius: var(--sk-panel-r, 18px);
+  corner-shape: var(--sk-panel-c, round);
   background: var(--nib-glass);
   box-shadow: inset 0 0 0 1px var(--nib-line);
 }

@@ -813,6 +813,7 @@
     overflow: auto;
     padding: 14px 16px;
     border-radius: var(--sk-panel-r, 14px);
+    corner-shape: var(--sk-panel-c, round);
     border: 1px solid var(--nib-line);
     /* (solid, so its names read whatever is behind; and with no blur to work out) */
     background: var(--nib-panel);
@@ -941,6 +942,7 @@
         grid-area: 2 / 1 / 3 / -1;
         z-index: -1;
         border-radius: var(--sk-slab-r, 999px);
+        corner-shape: var(--sk-slab-c, round);
         background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
         border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
         box-shadow: var(--sk-slab-edge, 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7));
@@ -1166,6 +1168,7 @@
     padding: 0 calc(26 * var(--px)) 0 calc(20 * var(--px));
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--sk-play, var(--nib-brass));
     color: var(--sk-play-ink, var(--nib-on-brass));
     box-shadow: var(--sk-play-edge, 0 calc(10 * var(--px)) calc(24 * var(--px)) calc(-12 * var(--px)) rgba(0, 0, 0, 0.6));
@@ -1181,6 +1184,7 @@
     justify-content: space-between;
     padding: calc(4 * var(--px)) calc(14 * var(--px));
     border-radius: var(--sk-slab-r, 999px);
+    corner-shape: var(--sk-slab-c, round);
     background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
     border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
     box-shadow: var(--sk-slab-edge, none);
@@ -1287,6 +1291,7 @@
     /* (its ends in line with those of the row under it) */
     padding: calc(6 * var(--px)) calc(14 * var(--px));
     border-radius: var(--sk-slab-r, 999px);
+    corner-shape: var(--sk-slab-c, round);
     background: var(--sk-slab, linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 9%, transparent), color-mix(in srgb, var(--nib-ink) 4%, transparent)));
     border: 1px solid var(--sk-slab-line, color-mix(in srgb, var(--nib-ink) 8%, transparent));
     box-shadow: var(--sk-slab-edge, 0 calc(14 * var(--px)) calc(30 * var(--px)) calc(-14 * var(--px)) rgba(0, 0, 0, 0.7));
@@ -1301,6 +1306,7 @@
     width: calc(42 * var(--px));
     height: calc(42 * var(--px));
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     border: 0;
     padding: 0;
     background: none;
@@ -1317,6 +1323,7 @@
     width: calc(44 * var(--px));
     height: calc(44 * var(--px));
     border-radius: var(--sk-play-r, 50%);
+    corner-shape: var(--sk-play-c, round);
     background: var(--sk-play, var(--nib-knob));
     color: var(--sk-play-ink, var(--nib-on-knob));
     box-shadow: var(

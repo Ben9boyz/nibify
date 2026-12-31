@@ -600,6 +600,7 @@
     padding: 5px 11px;
     border: 1px solid var(--nib-brass);
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: color-mix(in srgb, var(--nib-brass) 16%, transparent);
     color: var(--nib-ink);
     font: 600 12px 'Manrope', sans-serif;
@@ -633,6 +634,7 @@
     color: var(--nib-ink);
     padding: 4px 10px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     font: 600 12px 'Manrope', sans-serif;
     cursor: pointer;
   }
@@ -653,6 +655,7 @@
     padding: 2px;
     border: 1px solid var(--nib-line);
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-glass);
   }
   .modes button,
@@ -662,6 +665,7 @@
     color: var(--nib-muted);
     padding: 5px 11px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     font: 600 12px 'Manrope', sans-serif;
     cursor: pointer;
   }

@@ -306,6 +306,7 @@
   .add,
   .more {
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     box-shadow: inset 0 0 0 1px var(--nib-line);
     font-size: 13px;
     font-weight: 700;

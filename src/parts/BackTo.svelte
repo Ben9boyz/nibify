@@ -25,6 +25,7 @@
     padding: 0 16px 0 12px;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     /* (over any picture, and the names that scroll by under it: nothing shows through) */
     background: linear-gradient(var(--nib-glass) 0 0), var(--nib-panel);
     color: var(--nib-ink);

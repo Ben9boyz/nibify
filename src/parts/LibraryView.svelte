@@ -352,6 +352,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--sk-btn, var(--nib-glass2));
     box-shadow: var(--sk-btn-edge, none);
     color: var(--nib-ink);
@@ -571,6 +572,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--sk-play-r, 50%);
+    corner-shape: var(--sk-play-c, round);
     background: var(--sk-play, var(--nib-brass));
     color: var(--sk-play-ink, var(--nib-on-brass));
     box-shadow: var(--sk-play-edge, none);
@@ -609,6 +611,7 @@
     width: 16px;
     height: 16px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--nib-panel);
     color: var(--nib-brass);
   }
@@ -679,5 +682,6 @@
   }
   .collapsed .back {
     border-radius: var(--sk-btn-r, 8px);
+    corner-shape: var(--sk-btn-c, round);
   }
 </style>

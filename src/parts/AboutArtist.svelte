@@ -105,6 +105,7 @@
     max-height: calc(100vh - 96px);
     overflow: auto;
     border-radius: var(--sk-panel-r, 16px);
+    corner-shape: var(--sk-panel-c, round);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 62%, transparent);
     -webkit-backdrop-filter: blur(40px) saturate(1.2);
@@ -126,6 +127,7 @@
     place-items: center;
     border: 0;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     cursor: pointer;
@@ -154,6 +156,7 @@
     place-items: center;
     border: 0;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     cursor: pointer;
@@ -164,6 +167,7 @@
     bottom: 12px;
     padding: 3px 9px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     color: var(--nib-ink);
     background: color-mix(in srgb, var(--nib-room, var(--nib-bg)) 60%, transparent);
     font: 600 12px 'Manrope', sans-serif;

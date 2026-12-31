@@ -32,11 +32,13 @@
 :root[data-nib-scene] body.nibify.nibify :is(.nib-top-round, .nib-top-me),
 :root[data-nib-scene] body.nibify .nib-lens:is(.taka, .gear) {
   border-radius: var(--sk-btn-r, 50%) !important;
+  corner-shape: var(--sk-btn-c, round);
   background: var(--sk-btn) !important;
   box-shadow: var(--sk-btn-edge, none) !important;
 }
 :root[data-nib-scene] body.nibify .nib-lens.taka {
   border-radius: var(--sk-slab-r, 999px) !important;
+  corner-shape: var(--sk-slab-c, round);
 }
 :root[data-nib-scene] body.nibify.nibify :is(.nib-top-round:hover, .nib-top-me:hover, .nib-top-round.nib-top-on),
 :root[data-nib-scene] body.nibify .nib-lens:is(.taka, .gear):is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
@@ -45,6 +47,7 @@
 }
 :root[data-nib-scene] body.nibify .Root__globalNav form {
   border-radius: var(--sk-slab-r, 999px) !important;
+  corner-shape: var(--sk-slab-c, round);
   background: var(--sk-slab) !important;
   box-shadow: var(--sk-slab-edge) !important;
 }
@@ -52,26 +55,32 @@
    room's strongest, or as the theme's own buttons are when on (--sk-pick) */
 :root[data-nib-scene] body.nibify .acc-page .acc-heroes > .acc-liked {
   border-radius: var(--sk-slab-r, 12px);
+  corner-shape: var(--sk-slab-c, round);
   background: var(--sk-slab);
   box-shadow: var(--sk-slab-edge);
 }
 :root[data-nib-scene] body.nibify .acc-page .acc-heroes > .acc-slot {
   border-radius: var(--sk-slab-r, 12px);
+  corner-shape: var(--sk-slab-c, round);
 }
 :root[data-nib-scene] body.nibify .acc-page :is(.acc-axis, .acc-search) {
   border-radius: var(--sk-slab-r, 999px);
+  corner-shape: var(--sk-slab-c, round);
   background: var(--sk-slab);
   box-shadow: var(--sk-slab-edge);
 }
 :root[data-nib-scene] body.nibify .acc-page .acc-axis-opt {
   border-radius: var(--sk-slab-r, 999px);
+  corner-shape: var(--sk-slab-c, round);
 }
 :root[data-nib-scene] body.nibify .acc-page :is(.acc-chip, .acc-schip) {
   border-radius: var(--sk-pill-r, 999px);
+  corner-shape: var(--sk-btn-c, round);
 }
 /* (Stats' cards: as the theme's bars are, the name of each in its lettering) */
 :root[data-nib-scene] body.nibify .acc-page :is(.acc-scard, .acc-shero, .acc-tidy) {
   border-radius: var(--sk-panel-r, 14px);
+  corner-shape: var(--sk-panel-c, round);
 }
 :root[data-nib-scene] body.nibify .acc-page :is(.acc-scard, .acc-shero, .acc-tidy) {
   border-color: transparent;
@@ -84,11 +93,13 @@
 }
 :root[data-nib-scene] body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons {
   border-radius: var(--sk-slab-r, 999px);
+  corner-shape: var(--sk-slab-c, round);
   background: var(--sk-slab);
   box-shadow: var(--sk-slab-edge);
 }
 :root[data-nib-scene] body.nibify.nib-bar .Root__now-playing-bar [data-testid='control-button-playpause'] > span {
   border-radius: var(--sk-play-r, 50%);
+  corner-shape: var(--sk-play-c, round);
   background: var(--sk-play) !important;
   color: var(--sk-play-ink) !important;
   box-shadow: var(--sk-play-edge);
@@ -98,6 +109,10 @@
 }
 :root[data-nib-scene] body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {
   height: var(--sk-h, 4px) !important;
+  /* (the line a song runs along may be cut to a shape: the groove and what fills it together. The volume keeps its straight one) */
+  border-radius: var(--sk-h-r, 99px) !important;
+  -webkit-mask: var(--sk-cut, none);
+  mask: var(--sk-cut, none);
 }
 :root[data-nib-scene] body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg > .x-progressBar-progressBarTrack {
   background: var(--sk-groove) !important;
@@ -107,6 +122,7 @@
 :root[data-nib-scene] body.nibify.nib-bar .Root__right-sidebar,
 :root[data-nib-scene] body.nibify.nib-left .Root__nav-bar {
   border-radius: var(--sk-panel-r, 16px);
+  corner-shape: var(--sk-panel-c, round);
   outline: 0;
   background: var(--sk-panel) !important;
   box-shadow: var(--sk-panel-edge) !important;
@@ -116,6 +132,7 @@
 :root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader > * > button:not(.x-filterBox-expandButton) {
   border: 0 !important;
   border-radius: var(--sk-btn-r, 50%) !important;
+  corner-shape: var(--sk-btn-c, round);
   background: var(--sk-btn) !important;
   box-shadow: var(--sk-btn-edge, none) !important;
 }
@@ -126,11 +143,13 @@
 /* (a wide one, with its word: round as the top bar's wide ones are. A round button's 50% made an egg of it) */
 :root[data-nib-scene] body.nibify.nib-left.nib-left:not(.nib-library) .main-yourLibraryX-header:not(.main-yourLibraryX-headerIsCollapsed) button[aria-label='Create'] {
   border-radius: var(--sk-slab-r, 999px) !important;
+  corner-shape: var(--sk-slab-c, round);
 }
 :root[data-nib-scene] body.nibify.nib-left.nib-left:not(.nib-library) .main-yourLibraryX-libraryContainer input.x-filterBox-filterInput,
 :root[data-nib-scene] body.nibify.nib-library .main-yourLibraryX-rootListHeader input.x-filterBox-filterInput {
   border: 0 !important;
   border-radius: var(--sk-slab-r, 999px) !important;
+  corner-shape: var(--sk-slab-c, round);
   background: var(--sk-slab) !important;
   box-shadow: var(--sk-slab-edge) !important;
 }
@@ -172,6 +191,7 @@
 }
 :root[data-nib-scene] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-play, .acc-tile-play) {
   border-radius: var(--sk-play-r, 50%);
+  corner-shape: var(--sk-play-c, round);
   background: var(--sk-play) !important;
   color: var(--sk-play-ink) !important;
   box-shadow: var(--sk-play-edge) !important;
@@ -179,9 +199,11 @@
 /* an open record: the same panel, buttons and corners */
 :root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop {
   border-radius: var(--sk-panel-r, 20px);
+  corner-shape: var(--sk-panel-c, round);
 }
 :root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop .acts > button {
   border-radius: var(--sk-pill-r, 999px);
+  corner-shape: var(--sk-btn-c, round);
 }
 :root[data-nib-scene] body.nibify :is(.nib-drop, .nib-pull) .drop .acts > .pri {
   background: var(--sk-play);
@@ -339,22 +361,22 @@
   --sk-low: #ffb35c;
   --sk-tilt: 0;
   --sk-line-r: 19px;
-  --sk-btn: color-mix(in srgb, var(--nib-brass) 13%, transparent);
-  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 40%, transparent);
+  --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 34%, transparent), color-mix(in srgb, var(--sk-mid) 34%, transparent) 58%, color-mix(in srgb, var(--sk-low) 46%, transparent));
+  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 62%, transparent), color-mix(in srgb, var(--sk-mid) 66%, transparent) 55%, color-mix(in srgb, var(--sk-low) 84%, transparent));
   --sk-btn-ink: var(--nib-ink);
   --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  --sk-slab: color-mix(in srgb, var(--nib-brass) 12%, transparent);
+  --sk-btn-edge: none;
+  --sk-slab: linear-gradient(90deg, color-mix(in srgb, var(--sk-high) 26%, transparent), color-mix(in srgb, var(--sk-mid) 22%, transparent) 55%, color-mix(in srgb, var(--sk-low) 26%, transparent));
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
+  --sk-slab-edge: none;
   --sk-panel: linear-gradient(90deg, transparent 3%, var(--sk-high) 22%, var(--sk-mid) 48%, var(--sk-low) 72%, transparent 97%) top / 100% 1.5px no-repeat, radial-gradient(70% 90px at 64% 0, color-mix(in srgb, var(--sk-mid) 20%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 60%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 54%, transparent)));
   --sk-panel-r: 24px;
   --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 8%, transparent);
-  --sk-play: linear-gradient(150deg, color-mix(in srgb, var(--sk-low) 70%, var(--nib-ink)), var(--nib-brass) 55%, color-mix(in srgb, var(--sk-mid) 55%, var(--nib-brass)));
+  --sk-play: linear-gradient(transparent 66%, color-mix(in srgb, var(--sk-high) 44%, transparent) 66% 71%, transparent 71% 78%, color-mix(in srgb, var(--sk-high) 44%, transparent) 78% 85%, transparent 85%), linear-gradient(180deg, color-mix(in srgb, var(--sk-low) 88%, var(--nib-ink)), var(--nib-brass) 50%, color-mix(in srgb, var(--sk-mid) 50%, var(--nib-brass)));
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 0 24px -8px var(--sk-low);
-  --sk-h: 4px;
+  --sk-h: 9px;
   --sk-fill: linear-gradient(90deg, var(--sk-high), var(--sk-mid) 45%, var(--nib-brass) 80%, var(--sk-low));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 13%, transparent);
   --sk-cover-r: 14px;
@@ -367,6 +389,9 @@
   --sk-knob-edge: 0 0 0 1px color-mix(in srgb, var(--nib-room) 60%, transparent);
   --sk-track: -0.01em;
   --sk-weight: 500;
+  --sk-h-r: 0;
+  --sk-cut-h: 9px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='9' fill='%23fff'%3E%3Cpath d='M0 0h40v3H0z'/%3E%3Cpath d='M0 5h40v1H0z' opacity='.7'/%3E%3Cpath d='M0 8h40v1H0z' opacity='.4'/%3E%3C/svg%3E") 0 50% / 40px 9px repeat-x;
 }
 :root[data-nib-scene='sunset'][data-ground='light'] {
   /* (pale lettering lies on both: no pale start, and the stripes under the letters) */
@@ -375,9 +400,9 @@
   --sk-high: #9a68bd;
   --sk-mid: #d94a72;
   --sk-low: #ec7d50;
-  --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
-  --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
-  --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 18%, transparent), color-mix(in srgb, var(--sk-mid) 16%, transparent) 58%, color-mix(in srgb, var(--sk-low) 30%, transparent));
+  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 34%, transparent), color-mix(in srgb, var(--sk-mid) 34%, transparent) 58%, color-mix(in srgb, var(--sk-low) 58%, transparent));
+  --sk-slab: linear-gradient(90deg, color-mix(in srgb, var(--sk-high) 15%, transparent), color-mix(in srgb, var(--sk-mid) 12%, transparent) 55%, color-mix(in srgb, var(--sk-low) 20%, transparent));
   --sk-panel: linear-gradient(90deg, transparent 3%, var(--sk-high) 22%, var(--sk-mid) 48%, var(--sk-low) 72%, transparent 97%) top / 100% 1.5px no-repeat, radial-gradient(70% 90px at 64% 0, color-mix(in srgb, var(--sk-low) 20%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, #ffffff 58%, transparent), color-mix(in srgb, #ffffff 36%, transparent));
 }
 
@@ -393,34 +418,34 @@
 :root[data-nib-scene='noir'] {
   --sk-foot: 19px;
   --sk-row: color-mix(in srgb, var(--nib-ink) 13%, transparent);
-  --sk-row-r: 8px;
+  --sk-row-r: 0;
   --nib-display: 'Bodoni Moda';
   /* fixed colour: film, and the light through its holes */
   --sk-film: #0a0a0a;
   --sk-hole: #d9d9d9;
   --sk-tilt: 0;
-  --sk-pill-r: 999px;
+  --sk-pill-r: 0;
   --sk-line-r: 0px;
   --sk-name: italic 500 14px/1.3 'Bodoni Moda';
   --sk-btn-r: 50%;
-  --sk-btn: color-mix(in srgb, var(--nib-ink) 9%, transparent);
-  --sk-btn-on: color-mix(in srgb, var(--nib-ink) 22%, transparent);
+  --sk-btn: transparent;
+  --sk-btn-on: color-mix(in srgb, var(--nib-ink) 16%, transparent);
   --sk-btn-ink: var(--nib-ink);
   --sk-pick: var(--nib-ink);
   --sk-pick-ink: var(--nib-room);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  --sk-slab: color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --sk-btn-edge: none;
+  --sk-slab: transparent;
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
-  --sk-slab-r: 999px;
+  --sk-slab-edge: inset 0 -1px 0 color-mix(in srgb, var(--nib-ink) 42%, transparent);
+  --sk-slab-r: 0;
   --sk-panel: linear-gradient(118deg, transparent 22%, color-mix(in srgb, var(--sk-lit) 7%, transparent) 40%, color-mix(in srgb, var(--sk-lit) 2%, transparent) 48%, transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--nib-shadow) 54%, transparent), color-mix(in srgb, var(--nib-shadow) 72%, transparent));
-  --sk-panel-r: 12px;
+  --sk-panel-r: 0;
   --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 13%, transparent);
   --sk-play-r: 50%;
   --sk-play: var(--nib-ink);
   --sk-play-ink: var(--nib-room);
   --sk-play-edge: none;
-  --sk-h: 3px;
+  --sk-h: 5px;
   --sk-fill: linear-gradient(var(--nib-ink), var(--nib-ink));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
   --sk-cover-r: 0px;
@@ -432,15 +457,18 @@
   --sk-knob-r: 0;
   --sk-knob: var(--nib-ink);
   --sk-knob-edge: none;
+  --sk-h-r: 0;
+  --sk-cut-h: 5px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' fill='%23fff'%3E%3Crect width='5' height='5' rx='1'/%3E%3C/svg%3E") 0 50% / 9px 5px repeat-x;
 }
 :root[data-nib-scene='noir'][data-ground='light'] {
   /* fixed colour: white wall */
-  --sk-btn: color-mix(in srgb, #ffffff 74%, transparent);
-  --sk-slab: color-mix(in srgb, #ffffff 74%, transparent);
+  --sk-btn: transparent;
+  --sk-slab: transparent;
   --sk-panel: linear-gradient(118deg, transparent 22%, color-mix(in srgb, #ffffff 60%, transparent) 40%, transparent 62%), linear-gradient(180deg, color-mix(in srgb, #ffffff 58%, transparent), color-mix(in srgb, #ffffff 38%, transparent));
   --nib-shadow: #ffffff;
   --sk-frame: 0 14px 26px -12px color-mix(in srgb, var(--nib-ink) 50%, transparent);
-  --sk-btn-on: color-mix(in srgb, #ffffff 96%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-ink) 12%, transparent);
 }
 :root[data-nib-scene='noir'] body.nibify .acc-page .acc-title {
   font-style: italic;
@@ -491,18 +519,18 @@
   --sk-btn-ink: var(--nib-ink);
   --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 5px 10px -5px var(--sk-under);
+  --sk-btn-edge: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 7%, transparent), 2px 3px 0 -1px color-mix(in srgb, var(--nib-ink) 15%, transparent);
   --sk-slab: var(--sk-card);
   --sk-slab-line: transparent;
-  --sk-slab-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 7px 14px -8px var(--sk-under);
-  --sk-slab-r: 999px;
+  --sk-slab-edge: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 7%, transparent), 3px 4px 0 -1px color-mix(in srgb, var(--nib-ink) 13%, transparent);
+  --sk-slab-r: 5px;
   --sk-panel: var(--nib-texture, none), color-mix(in srgb, var(--sk-card) 92%, transparent);
-  --sk-panel-r: 16px;
+  --sk-panel-r: 5px;
   --sk-panel-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 10%, transparent), 0 18px 34px -22px color-mix(in srgb, var(--nib-ink) 55%, transparent);
   --sk-play: var(--nib-brass);
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 6px 12px -7px var(--sk-under);
-  --sk-h: 4px;
+  --sk-h: 7px;
   --sk-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 1px;
@@ -516,13 +544,18 @@
   --sk-title: 34px;
   --sk-weight: 400;
   --sk-bar-name: 19px;
+  --sk-h-r: 0;
+  --sk-cut-h: 7px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='7' fill='%23fff'%3E%3Cpath d='M0 2.2C40 1 74 3.4 118 2.3S206 1.2 260 2.2V5C214 4.2 178 6.3 132 5.2S52 4.5 0 5z'/%3E%3C/svg%3E") 0 50% / 260px 7px repeat-x;
+  --sk-btn-r: 5px;
+  --sk-pill-r: 4px;
 }
 :root[data-nib-scene='paper'][data-ground='dark'] {
   /* fixed colour: night-blue card */
   --sk-card: #2b2e52;
   --sk-under: var(--nib-shadow);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 5px 10px -5px var(--sk-under);
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 7px 14px -8px var(--sk-under);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 2px 3px 0 -1px color-mix(in srgb, var(--sk-under) 70%, transparent);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 3px 4px 0 -1px color-mix(in srgb, var(--sk-under) 60%, transparent);
   --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 16px 30px -18px var(--sk-under);
 }
 
@@ -553,15 +586,15 @@
   --sk-row: color-mix(in srgb, var(--sk-milk) 70%, transparent);
   /* (Settings' panel is milk already) */
   --sk-nav: color-mix(in srgb, var(--nib-brass) 14%, transparent);
-  --sk-row-r: 18px;
+  --sk-row-r: 18px 18px 18px 5px;
   --nib-display: 'Kaisei Decol';
   --sk-slant: normal;
   /* fixed colour: milk glass */
   --sk-milk: #ffffff;
   --sk-tilt: 0;
   --sk-line-r: 34px 34px 34px 9px;
-  --sk-pill-r: 999px;
-  --sk-btn-r: 50%;
+  --sk-pill-r: 18px 18px 18px 5px;
+  --sk-btn-r: 50% 50% 50% 14%;
   --sk-btn: color-mix(in srgb, var(--sk-milk) 66%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--nib-brass) 26%, color-mix(in srgb, var(--sk-milk) 80%, transparent));
   --sk-btn-ink: var(--nib-ink);
@@ -572,13 +605,13 @@
   --sk-slab-line: transparent;
   --sk-slab-edge: none;
   --sk-panel: radial-gradient(80% 120px at 30% 0, color-mix(in srgb, var(--nib-brass) 16%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-milk) 66%, transparent), color-mix(in srgb, var(--sk-milk) 44%, transparent));
-  --sk-panel-r: 30px;
+  --sk-panel-r: 34px 34px 34px 8px;
   --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 34%, transparent), 0 20px 40px -26px color-mix(in srgb, var(--nib-brass) 60%, transparent);
-  --sk-play-r: 50%;
+  --sk-play-r: 50% 50% 50% 14%;
   --sk-play: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 88%, var(--sk-milk)), var(--nib-brass) 70%);
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 6px 14px -7px var(--nib-brass);
-  --sk-h: 4px;
+  --sk-h: 9px;
   --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 34%, var(--sk-milk)), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-cover-r: 28px 28px 28px 5px;
@@ -589,6 +622,10 @@
   --sk-knob-r: 50% 50% 50% 14%;
   --sk-knob: var(--sk-play);
   --sk-knob-edge: 0 3px 6px -3px var(--nib-brass);
+  --sk-h-r: 0;
+  --sk-cut-h: 9px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='9' fill='%23fff'%3E%3Cpath d='M1 6.5C3 1.5 8 .2 13 3 10.500 7.600 5.500 8.800 1 6.500zM15 2.500C19.500.2 24.500 1.400 27 6 22 8.800 17 7.500 15 2.500z'/%3E%3C/svg%3E") 0 50% / 28px 9px repeat-x;
+  --sk-slab-r: 26px 26px 26px 6px;
 }
 :root[data-nib-scene='blossom'][data-ground='dark'] {
   /* fixed colour: plum glass, by night */
@@ -609,6 +646,7 @@
   --sk-foam: #d8fff8;
   --sk-glass: #2f8f98;
   --sk-tilt: 0;
+  --sk-h-r: 0;
   --sk-line-r: 22px;
   --sk-btn-r: 47% 53% 56% 44% / 55% 45% 55% 45%;
   --sk-btn: linear-gradient(165deg, color-mix(in srgb, var(--sk-glass) 62%, transparent), color-mix(in srgb, var(--sk-glass) 26%, transparent));
@@ -655,13 +693,6 @@
   --sk-groove: color-mix(in srgb, var(--nib-brass) 26%, transparent);
   --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-foam) 72%, transparent), color-mix(in srgb, var(--sk-foam) 40%, transparent));
 }
-/* (the groove and what fills it, cut to a wave together; the volume keeps its straight one) */
-:root[data-nib-scene='tide'] body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {
-  border-radius: 0 !important;
-  -webkit-mask: var(--sk-cut);
-  mask: var(--sk-cut);
-}
-
 /* ── Night Rain: dark wet glass, two signs' light lying at its foot, and the song from the one to the other ── */
 :root[data-nib-scene='rain'] {
   --sk-row: linear-gradient(90deg, color-mix(in srgb, var(--sk-gas) 22%, transparent), transparent);
@@ -676,27 +707,27 @@
   --sk-core: #fff1fa;
   --sk-tilt: 0;
   --sk-line-r: 16px;
-  --sk-btn-r: 50%;
-  --sk-btn: color-mix(in srgb, var(--sk-gas-two) 10%, transparent);
+  --sk-btn-r: 13px;
+  --sk-btn: transparent;
   --sk-btn-on: color-mix(in srgb, var(--sk-gas-two) 30%, transparent);
   --sk-btn-ink: var(--nib-ink);
   --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  --sk-slab: color-mix(in srgb, var(--sk-gas-two) 9%, transparent);
+  --sk-btn-edge: inset 0 0 0 1.5px color-mix(in srgb, var(--sk-gas-two) 72%, transparent), inset 0 0 10px -3px color-mix(in srgb, var(--sk-gas-two) 70%, transparent), 0 0 14px -4px color-mix(in srgb, var(--sk-gas-two) 80%, transparent);
+  --sk-slab: transparent;
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
-  --sk-slab-r: 999px;
-  --sk-pill-r: 999px;
+  --sk-slab-edge: inset 0 0 0 1.5px color-mix(in srgb, var(--sk-gas) 66%, transparent), inset 0 0 14px -4px color-mix(in srgb, var(--sk-gas) 60%, transparent), 0 0 16px -5px color-mix(in srgb, var(--sk-gas) 80%, transparent);
+  --sk-slab-r: 14px;
+  --sk-pill-r: 11px;
   /* (dark wet glass, the signs' light at its foot) */
   --sk-panel: radial-gradient(60% 90px at 62% 100%, color-mix(in srgb, var(--sk-gas) 17%, transparent), transparent) no-repeat, radial-gradient(50% 80px at 26% 100%, color-mix(in srgb, var(--sk-gas-two) 12%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--nib-shadow) 34%, transparent), color-mix(in srgb, var(--nib-shadow) 50%, transparent));
-  --sk-panel-r: 20px;
+  --sk-panel-r: 18px;
   --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 9%, transparent);
-  --sk-play-r: 50%;
+  --sk-play-r: 13px;
   --sk-play: linear-gradient(135deg, color-mix(in srgb, var(--sk-gas-two) 55%, var(--sk-core)), color-mix(in srgb, var(--sk-gas) 55%, var(--sk-core)));
   --sk-play-ink: var(--nib-room);
   --sk-play-edge: 0 0 24px -8px var(--sk-gas);
-  --sk-h: 3px;
+  --sk-h: 10px;
   --sk-fill: linear-gradient(90deg, var(--sk-gas-two), var(--sk-gas) 85%, var(--sk-core));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 15%, transparent);
   --sk-cover-r: 10px;
@@ -708,20 +739,25 @@
   --sk-knob: var(--nib-room);
   --sk-knob-edge: inset 0 0 0 2.5px var(--sk-gas), 0 0 8px -2px var(--sk-gas);
   --sk-weight: 500;
+  --sk-h-r: 0;
+  --sk-cut-h: 10px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='10' fill='%23fff'%3E%3Cpath d='M6.800.6 2.400 9.400' stroke='%23fff' stroke-width='1.700' stroke-linecap='round'/%3E%3C/svg%3E") 0 50% / 9px 10px repeat-x;
 }
 :root[data-nib-scene='rain'][data-ground='light'] {
   /* fixed colour: the signs in the morning: coloured glass, not lit */
   --sk-gas: #c22a7c;
   --sk-gas-two: #2f7f9e;
   --sk-core: #7a1049;
-  --sk-btn: color-mix(in srgb, #ffffff 52%, transparent);
-  --sk-slab: color-mix(in srgb, #ffffff 52%, transparent);
+  --sk-btn: transparent;
+  --sk-slab: transparent;
   --sk-panel: radial-gradient(60% 90px at 62% 100%, color-mix(in srgb, var(--sk-gas) 12%, transparent), transparent) no-repeat, radial-gradient(50% 80px at 26% 100%, color-mix(in srgb, var(--sk-gas-two) 12%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, #ffffff 58%, transparent), color-mix(in srgb, #ffffff 36%, transparent));
   --sk-play-edge: 0 8px 16px -10px var(--sk-gas);
   --sk-fill: linear-gradient(90deg, var(--sk-gas-two), var(--sk-gas));
-  --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--sk-gas-two) 18%, transparent);
   --sk-play: linear-gradient(135deg, var(--sk-gas-two), var(--sk-gas) 70%);
   --sk-play-ink: #ffffff;
+  --sk-btn-edge: inset 0 0 0 1.5px color-mix(in srgb, var(--sk-gas-two) 62%, transparent);
+  --sk-slab-edge: inset 0 0 0 1.5px color-mix(in srgb, var(--sk-gas) 46%, transparent);
 }
 :root[data-nib-scene='rain'] body.nibify .acc-page .acc-title {
   width: fit-content;
@@ -737,7 +773,7 @@
 /* ── Dune: warm sand glass, the sun coming in from the left. (To build with: covers with round tops) ── */
 :root[data-nib-scene='dune'] {
   --sk-row: color-mix(in srgb, var(--sk-clay-dark) 16%, transparent);
-  --sk-row-r: 12px;
+  --sk-row-r: 16px 16px 5px 5px;
   --nib-display: 'Reem Kufi';
   --sk-slant: normal;
   /* fixed colour: clay in the sun, and in its own shade */
@@ -745,26 +781,26 @@
   --sk-clay-dark: #b8653c;
   --sk-tilt: 0;
   --sk-line-r: 44px 44px 12px 12px;
-  --sk-btn-r: 50%;
-  --sk-btn: color-mix(in srgb, var(--sk-clay) 62%, transparent);
+  --sk-btn-r: 50% 50% 9px 9px / 58% 58% 9px 9px;
+  --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 9%, transparent), color-mix(in srgb, var(--nib-brass) 24%, transparent));
   --sk-btn-on: color-mix(in srgb, var(--nib-brass) 24%, color-mix(in srgb, var(--sk-clay) 84%, transparent));
   --sk-btn-ink: var(--nib-ink);
   --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
   --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 30%, transparent);
-  --sk-slab: color-mix(in srgb, var(--sk-clay) 58%, transparent);
+  --sk-slab: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 7%, transparent), color-mix(in srgb, var(--nib-brass) 18%, transparent));
   --sk-slab-line: transparent;
   --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 30%, transparent);
-  --sk-slab-r: 999px;
-  --sk-pill-r: 999px;
+  --sk-slab-r: 24px 24px 7px 7px;
+  --sk-pill-r: 17px 17px 5px 5px;
   --sk-panel: radial-gradient(90% 160px at 8% 0, color-mix(in srgb, var(--nib-brass) 16%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-clay) 62%, transparent), color-mix(in srgb, var(--sk-clay) 40%, transparent));
-  --sk-panel-r: 24px;
+  --sk-panel-r: 38px 38px 9px 9px;
   --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-brass) 34%, transparent), 0 18px 34px -26px var(--sk-clay-dark);
-  --sk-play-r: 50%;
+  --sk-play-r: 50% 50% 9px 9px / 58% 58% 9px 9px;
   --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 80%, var(--sk-clay)), var(--nib-brass) 70%);
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 6px 12px -7px var(--sk-clay-dark);
-  --sk-h: 4px;
+  --sk-h: 10px;
   --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, var(--sk-clay-dark)), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--sk-clay-dark) 26%, transparent);
   --sk-cover-r: 40px 40px 5px 5px;
@@ -775,6 +811,9 @@
   --sk-knob-r: 50% 50% 3px 3px / 39% 39% 3px 3px;
   --sk-knob: var(--sk-play);
   --sk-knob-edge: 0 3px 6px -3px var(--sk-clay-dark);
+  --sk-h-r: 0;
+  --sk-cut-h: 10px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='62' height='10' fill='%23fff'%3E%3Cpath d='M0 10V8.500C15 8.300 24 2.500 36 1 41 5.500 50 8 62 8.500V10z'/%3E%3C/svg%3E") 0 50% / 62px 10px repeat-x;
 }
 :root[data-nib-scene='dune'][data-ground='dark'] {
   /* fixed colour: the same wall after sunset */
@@ -799,12 +838,12 @@
   --sk-night: var(--nib-shadow);
   --sk-title: 32px;
   --sk-track: 0.05em;
-  --sk-btn: color-mix(in srgb, var(--nib-ink) 7%, transparent);
+  --sk-btn: transparent;
   --sk-btn-on: color-mix(in srgb, var(--nib-ink) 20%, transparent);
-  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 11%, transparent);
-  --sk-slab: color-mix(in srgb, var(--nib-ink) 7%, transparent);
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 34%, transparent);
+  --sk-slab: transparent;
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 11%, transparent);
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 30%, transparent);
   /* (the sky's still there behind, but no star's line runs through a word) */
   --sk-panel: color-mix(in srgb, var(--sk-night) 74%, transparent);
   --sk-panel-r: 18px;
@@ -812,9 +851,9 @@
   --sk-play: linear-gradient(160deg, var(--nib-ink) 40%, color-mix(in srgb, var(--nib-ink) 72%, var(--nib-room)));
   --sk-play-ink: var(--nib-room);
   --sk-play-edge: 0 0 24px -8px color-mix(in srgb, var(--nib-ink) 80%, transparent);
-  --sk-h: 3px;
-  --sk-fill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 70%, transparent) 70%, var(--nib-ink));
-  --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
+  --sk-h: 9px;
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-ink) 55%, transparent), var(--nib-ink));
+  --sk-groove: color-mix(in srgb, var(--nib-ink) 30%, transparent);
   --sk-tilt: 0;
   --sk-cover-r: 3px;
   --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
@@ -826,14 +865,17 @@
   --sk-knob: var(--nib-ink);
   --sk-knob-edge: none;
   --sk-knob-cut: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  --sk-h-r: 0;
+  --sk-cut-h: 9px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='38' height='9' fill='%23fff'%3E%3Cpath d='M5 0 5.900 3.600 9.500 4.500 5.900 5.400 5 9 4.100 5.400.500 4.500 4.100 3.600z'/%3E%3Ccircle cx='17' cy='3.500' r='1.100'/%3E%3Ccircle cx='24' cy='6' r='.8'/%3E%3Ccircle cx='31' cy='4' r='1.300'/%3E%3C/svg%3E") 0 50% / 38px 9px repeat-x;
 }
 
 :root[data-nib-scene='starlight'][data-ground='light'] {
   /* fixed colour: clear white, as the other light rooms' glass */
   --sk-night: var(--nib-room);
-  --sk-btn: color-mix(in srgb, #ffffff 46%, transparent);
+  --sk-btn: transparent;
   --sk-btn-on: color-mix(in srgb, #ffffff 84%, transparent);
-  --sk-slab: color-mix(in srgb, #ffffff 46%, transparent);
+  --sk-slab: transparent;
 }
 
 /* (its lettering's figures hang below the line and its nought is an o: Stats' numbers in the plain type, thin) */
@@ -869,23 +911,23 @@
   --sk-gold: #f3d08d;
   --sk-gold-dark: #b57f38;
   --sk-lacquer: #150a08;
-  --sk-btn: color-mix(in srgb, var(--sk-gold) 9%, transparent);
+  --sk-btn: color-mix(in srgb, var(--sk-gold) 6%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--sk-gold) 30%, transparent);
   --sk-btn-ink: var(--nib-ink);
   --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
-  --sk-slab: color-mix(in srgb, var(--sk-gold) 8%, transparent);
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold) 46%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-gold) 5%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
-  --sk-slab-r: 999px;
-  --sk-pill-r: 999px;
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold) 34%, transparent);
+  --sk-slab-r: 12px;
+  --sk-pill-r: 9px;
   --sk-panel: radial-gradient(70% 120px at 82% 0, color-mix(in srgb, var(--sk-gold-dark) 22%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 62%, transparent), color-mix(in srgb, var(--sk-lacquer) 80%, transparent));
-  --sk-panel-r: 14px;
-  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold) 17%, transparent);
+  --sk-panel-r: 12px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold) 38%, transparent);
   --sk-play: linear-gradient(150deg, var(--sk-gold), color-mix(in srgb, var(--sk-gold-dark) 55%, var(--sk-gold)));
   --sk-play-ink: var(--nib-on-brass);
-  --sk-play-edge: 0 0 22px -9px var(--sk-gold);
+  --sk-play-edge: none;
   --sk-fill: linear-gradient(90deg, var(--sk-gold-dark), var(--sk-gold));
   --sk-groove: color-mix(in srgb, var(--sk-gold-dark) 30%, transparent);
   --sk-cover-r: 3px;
@@ -897,7 +939,16 @@
   --sk-knob: linear-gradient(var(--sk-lacquer), var(--sk-lacquer)) 50% 2px / 2px 5px no-repeat, var(--sk-play);
   --sk-knob-edge: 0 0 0 1.5px var(--sk-lacquer), 0 0 0 2.5px var(--sk-gold-dark);
   --sk-weight: 400;
-  --sk-h: 3px;
+  --sk-h: 6px;
+  --sk-h-r: 0;
+  --sk-cut-h: 6px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='6' fill='%23fff'%3E%3Cpath d='M0 3 14 0 28 3 14 6z'/%3E%3C/svg%3E") 0 50% / 28px 6px repeat-x;
+  --sk-btn-r: 9px;
+  --sk-btn-c: scoop;
+  --sk-slab-c: scoop;
+  --sk-panel-c: scoop;
+  --sk-play-r: 7px;
+  --sk-play-c: scoop;
 }
 :root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title {
   width: fit-content;
@@ -913,19 +964,20 @@
   --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
   --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
   --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
-  --sk-play-edge: 0 8px 16px -10px var(--sk-gold);
+  --sk-play-edge: none;
   --sk-panel: radial-gradient(70% 120px at 82% 0, color-mix(in srgb, var(--sk-gold) 6%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 74%, transparent), color-mix(in srgb, var(--sk-lacquer) 52%, transparent));
 }
 
-/* ── the plain ones: nothing painted, nothing lit, nothing askew. One colour, one accent, good type ── */
+/* ── the plain ones: nothing painted, nothing lit behind them: one colour, one accent. What each is cut from is its own ── */
 :root[data-nib-plain] {
   --nib-display: 'Manrope';
   --sk-slant: normal;
   --sk-weight: 700;
   --sk-title: 26px;
   --sk-track: -0.02em;
-  --sk-tilt: 0;
   --sk-halo: 0 0 0 0 transparent;
+  /* what lies under a thing: the room's ink by day, near black by night */
+  --sk-dim: color-mix(in srgb, var(--nib-ink) 38%, transparent);
   --sk-btn: color-mix(in srgb, var(--nib-ink) 6%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-btn-edge: none;
@@ -942,34 +994,199 @@
   --sk-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 8px;
-  --sk-frame: none;
+  --sk-frame: 0 10px 20px -11px var(--sk-dim);
 }
-/* (Ink: lines, where the others have a tone) */
+:root[data-nib-plain][data-ground='dark'] {
+  /* fixed colour: shadow, by night */
+  --sk-dim: rgba(0, 0, 0, 0.72);
+}
+/* (Graphite: metal, turned and bevelled: a lit edge above, a dark one below) */
+:root[data-nib-scene='graphite'] {
+  --nib-display: 'Sora';
+  --sk-weight: 600;
+  --sk-title: 24px;
+  --sk-track: -0.03em;
+  --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-lit) 62%, transparent), color-mix(in srgb, var(--nib-ink) 5%, transparent));
+  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 10%, transparent), color-mix(in srgb, var(--nib-ink) 18%, transparent));
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 90%, transparent), 0 0 0 1px color-mix(in srgb, var(--nib-ink) 9%, transparent), 0 2px 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
+  --sk-slab: var(--sk-btn);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 90%, transparent), 0 0 0 1px color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-lit) 60%, var(--nib-room)), color-mix(in srgb, var(--nib-ink) 3%, var(--nib-room)));
+  --sk-panel-r: 12px;
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 90%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 6%, transparent);
+  --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 74%, var(--nib-room)), var(--nib-ink));
+  --sk-play-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-room) 32%, transparent), 0 4px 9px -5px var(--sk-dim);
+  --sk-h: 10px;
+  --sk-h-r: 0;
+  --sk-cut-h: 10px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='10' fill='%23fff'%3E%3Cpath d='M0 0h2v10H0zM6 3h1v7H6zM12 3h1v7h-1zM18 3h1v7h-1zM24 3h1v7h-1z'/%3E%3C/svg%3E") 0 50% / 30px 10px repeat-x;
+  --sk-btn-r: 10px;
+  --sk-slab-r: 11px;
+  --sk-pill-r: 8px;
+  --sk-row-r: 7px;
+  --sk-play-r: 10px;
+  --sk-groove: color-mix(in srgb, var(--nib-ink) 26%, transparent);
+}
+:root[data-nib-scene='graphite'][data-ground='dark'] {
+  --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 12%, transparent), color-mix(in srgb, var(--nib-ink) 5%, transparent));
+  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 24%, transparent), color-mix(in srgb, var(--nib-ink) 14%, transparent));
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent), 0 2px 0 color-mix(in srgb, var(--sk-dim) 80%, transparent);
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 8%, var(--nib-room)), color-mix(in srgb, var(--nib-ink) 2%, var(--nib-room)));
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 14%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 4%, transparent);
+  --sk-play: linear-gradient(180deg, var(--nib-ink), color-mix(in srgb, var(--nib-ink) 74%, var(--nib-room)));
+  --sk-play-edge: inset 0 1px 0 var(--sk-lit), 0 4px 9px -5px var(--sk-dim);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 11%, transparent);
+}
+/* (Ink: a printed page: lines where the others have a tone, square corners, large black type, its covers straight in their grid) */
 :root[data-nib-scene='ink'] {
+  --sk-weight: 800;
+  --sk-title: 34px;
+  --sk-track: -0.045em;
   --sk-btn: transparent;
-  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 22%, transparent);
+  --sk-btn-on: var(--nib-ink);
+  --sk-btn-ink: var(--nib-room);
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  --sk-btn-r: 0;
+  --sk-pill-r: 0;
+  --sk-row-r: 0;
   --sk-slab: transparent;
-  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 22%, transparent);
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  --sk-slab-r: 0;
   --sk-panel: var(--nib-room);
   --sk-panel-r: 0px;
-  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 14%, transparent);
-  --sk-h: 2px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
+  --sk-play-r: 0;
+  --sk-h: 6px;
+  --sk-tilt: 0;
   --sk-cover-r: 0px;
+  --sk-line-r: 0;
+  --sk-frame: none;
+  --sk-h-r: 0;
+  --sk-cut-h: 6px;
+  --sk-cut: linear-gradient(var(--nib-ink), var(--nib-ink));
 }
+:root[data-nib-scene='ink'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-card, .acc-tile) {
+  margin-inline: 2px;
+}
+/* (Mist: frosted: each thing whitest at its upper edge, and gone towards its foot) */
 :root[data-nib-scene='mist'] {
-  --sk-cover-r: 12px;
-  --sk-panel-r: 18px;
-}
-:root[data-nib-scene='sage'],
-:root[data-nib-scene='sand'] {
-  --sk-play: var(--nib-brass);
-  --sk-play-ink: var(--nib-on-brass);
-}
-:root[data-nib-scene='rose'] {
-  --sk-play: var(--nib-brass);
-  --sk-play-ink: var(--nib-on-brass);
-  --sk-cover-r: 16px;
+  --nib-display: 'Outfit';
+  --sk-weight: 500;
+  --sk-title: 29px;
+  --sk-track: -0.01em;
+  --sk-btn: radial-gradient(closest-side, color-mix(in srgb, var(--sk-lit) 96%, transparent) 30%, transparent);
+  --sk-btn-on: radial-gradient(closest-side, color-mix(in srgb, var(--nib-brass) 50%, transparent) 30%, transparent);
+  --sk-slab: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sk-lit) 82%, transparent) 26% 74%, transparent);
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-lit) 72%, transparent), color-mix(in srgb, var(--sk-lit) 16%, transparent) 72%);
   --sk-panel-r: 22px;
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 80%, transparent);
+  --sk-play: var(--nib-brass);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 25%, transparent), var(--nib-brass));
+  --sk-cover-r: 12px;
+  --sk-h: 12px;
+  --sk-h-r: 0;
+  --sk-cut-h: 12px;
+  --sk-cut: linear-gradient(transparent, var(--nib-ink) 50%, transparent);
+  --sk-play-edge: 0 0 9px 2px color-mix(in srgb, var(--nib-brass) 62%, transparent);
+}
+:root[data-nib-scene='mist'][data-ground='dark'] {
+  --sk-btn: radial-gradient(closest-side, color-mix(in srgb, var(--nib-brass) 26%, transparent) 25%, transparent);
+  --sk-btn-on: radial-gradient(closest-side, color-mix(in srgb, var(--nib-brass) 58%, transparent) 30%, transparent);
+  --sk-slab: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-brass) 19%, transparent) 26% 74%, transparent);
+  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 17%, transparent), color-mix(in srgb, var(--nib-brass) 3%, transparent) 72%);
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-brass) 26%, transparent);
+}
+/* (Sage: leaves: two corners of each round, two nearly not) */
+:root[data-nib-scene='sage'] {
+  --nib-display: 'Newsreader';
+  --sk-weight: 500;
+  --sk-title: 30px;
+  --sk-track: -0.015em;
+  --sk-btn: color-mix(in srgb, var(--nib-brass) 13%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 28%, transparent);
+  --sk-btn-r: 18px 6px;
+  --sk-pill-r: 16px 5px;
+  --sk-row-r: 12px 4px;
+  --sk-pick: var(--nib-brass);
+  --sk-pick-ink: var(--nib-on-brass);
+  --sk-slab: color-mix(in srgb, var(--nib-brass) 12%, transparent);
+  --sk-slab-r: 22px 7px;
+  --sk-panel: color-mix(in srgb, var(--nib-brass) 9%, var(--nib-room));
+  --sk-panel-r: 30px 8px;
+  --sk-play: var(--nib-brass);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-r: 18px 6px;
+  --sk-cover-r: 16px 5px;
+  --sk-line-r: 18px 7px;
+  --sk-h: 10px;
+  --sk-h-r: 0;
+  --sk-cut-h: 10px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='10' fill='%23fff'%3E%3Cpath d='M0 4.500h30v1H0z'/%3E%3Cpath d='M3 4.500C5 .8 9 .2 14 .4 12.500 4 8.500 5.200 3 4.500zM17 5.500c2 3.700 6 4.300 11 4.100-1.500-3.600-5.500-4.800-11-4.100z'/%3E%3C/svg%3E") 0 50% / 30px 10px repeat-x;
+}
+/* (Sand: soft clay: what's pressed in has its shadow inside, what lies on it has it under) */
+:root[data-nib-scene='sand'] {
+  --nib-display: 'Gilda Display';
+  --sk-weight: 400;
+  --sk-title: 30px;
+  --sk-track: -0.01em;
+  --sk-btn: color-mix(in srgb, var(--sk-lit) 58%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 20%, transparent);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 90%, transparent), 0 4px 8px -5px var(--sk-dim);
+  --sk-pick: var(--nib-brass);
+  --sk-pick-ink: var(--nib-on-brass);
+  --sk-slab: color-mix(in srgb, var(--nib-brass) 9%, transparent);
+  --sk-slab-edge: inset 0 2px 4px -2px color-mix(in srgb, var(--sk-dim) 80%, transparent), 0 1px 0 color-mix(in srgb, var(--sk-lit) 80%, transparent);
+  --sk-panel: color-mix(in srgb, var(--sk-lit) 46%, var(--nib-room));
+  --sk-panel-r: 20px;
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 90%, transparent), 0 14px 28px -20px var(--sk-dim);
+  --sk-play: var(--nib-brass);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 34%, transparent), 0 5px 10px -5px var(--sk-dim);
+  --sk-h: 9px;
+  --sk-cut-h: 9px;
+  --sk-fill: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 82%, var(--sk-lit)), var(--nib-brass) 60%);
+  --sk-groove: linear-gradient(180deg, color-mix(in srgb, var(--nib-ink) 24%, transparent), color-mix(in srgb, var(--nib-ink) 9%, transparent));
+}
+:root[data-nib-scene='sand'][data-ground='dark'] {
+  --sk-btn: color-mix(in srgb, var(--nib-ink) 9%, transparent);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 12%, transparent), 0 4px 8px -5px var(--sk-dim);
+  --sk-slab: color-mix(in srgb, var(--sk-dim) 26%, transparent);
+  --sk-slab-edge: inset 0 2px 4px -2px var(--sk-dim), 0 1px 0 color-mix(in srgb, var(--sk-lit) 8%, transparent);
+  --sk-panel: color-mix(in srgb, var(--nib-ink) 5%, var(--nib-room));
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 11%, transparent), 0 14px 28px -20px var(--sk-dim);
+}
+/* (Rose: satin: the light runs over it slantwise) */
+:root[data-nib-scene='rose'] {
+  --nib-display: 'Fraunces';
+  --sk-weight: 400;
+  --sk-title: 29px;
+  --sk-btn: linear-gradient(125deg, color-mix(in srgb, var(--nib-brass) 8%, transparent), color-mix(in srgb, var(--nib-brass) 24%, transparent) 50%, color-mix(in srgb, var(--nib-brass) 8%, transparent));
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 26%, transparent);
+  --sk-pick: var(--nib-brass);
+  --sk-pick-ink: var(--nib-on-brass);
+  --sk-slab: linear-gradient(115deg, color-mix(in srgb, var(--nib-brass) 9%, transparent), color-mix(in srgb, var(--sk-lit) 52%, transparent) 46%, color-mix(in srgb, var(--nib-brass) 13%, transparent));
+  --sk-panel: linear-gradient(115deg, color-mix(in srgb, var(--nib-brass) 7%, var(--nib-room)), color-mix(in srgb, var(--sk-lit) 46%, var(--nib-room)) 48%, color-mix(in srgb, var(--nib-brass) 12%, var(--nib-room)));
+  --sk-panel-r: 26px;
+  --sk-play: linear-gradient(115deg, var(--nib-brass) 20%, color-mix(in srgb, var(--nib-brass) 84%, var(--sk-lit)) 52%, var(--nib-brass) 84%);
+  --sk-play-ink: var(--nib-on-brass);
+  --sk-play-edge: 0 5px 12px -7px var(--nib-brass);
+  --sk-h: 4px;
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, transparent), var(--nib-brass));
+  --sk-cover-r: 16px;
+  --sk-h-r: 0;
+  --sk-cut-h: 4px;
+  --sk-cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='4' fill='%23fff'%3E%3Crect x='1' width='12' height='4' rx='2'/%3E%3C/svg%3E") 0 50% / 17px 4px repeat-x;
+  --sk-btn-r: 50%;
+  --sk-btn-c: squircle;
+  --sk-play-r: 50%;
+  --sk-play-c: squircle;
+  --sk-slab-r: 22px;
+  --sk-slab-c: squircle;
+}
+:root[data-nib-scene='rose'][data-ground='dark'] {
+  --sk-slab: linear-gradient(115deg, color-mix(in srgb, var(--nib-brass) 7%, transparent), color-mix(in srgb, var(--nib-brass) 17%, transparent) 46%, color-mix(in srgb, var(--nib-brass) 8%, transparent));
+  --sk-panel: linear-gradient(115deg, color-mix(in srgb, var(--nib-brass) 5%, var(--nib-room)), color-mix(in srgb, var(--nib-brass) 13%, var(--nib-room)) 48%, color-mix(in srgb, var(--nib-brass) 5%, var(--nib-room)));
 }
 
 /* ── Spotify: as Spotify itself is: panels on black, flat; a white play button in the player, green on

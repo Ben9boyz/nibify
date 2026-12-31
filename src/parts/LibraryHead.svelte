@@ -73,6 +73,7 @@
     width: 32px;
     height: 32px;
     border-radius: var(--sk-btn-r, 9px);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--sk-btn, var(--nib-glass2));
     box-shadow: var(--sk-btn-edge, none);
     color: var(--nib-muted);

@@ -172,6 +172,7 @@
     padding: 30px;
     overflow: auto;
     border-radius: var(--sk-panel-r, 24px);
+    corner-shape: var(--sk-panel-c, round);
     background: var(--nib-raised);
     color: var(--nib-ink);
     /* fixed colour: a shadow */
@@ -412,6 +413,7 @@
     min-height: 44px;
     padding: 0 18px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
   }
   .btn:hover {
     background: var(--nib-glass);

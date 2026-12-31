@@ -38,12 +38,12 @@ export function split(text: string, at: string): string[] {
 /** which part a token is of; none: a colour or a thing one theme is made of (its walnut, its neon), there for whatever's made of it */
 const TOKENS: Record<Part, readonly string[]> = {
   letters: ['--nib-display', '--sk-slant', '--sk-title', '--sk-track', '--sk-weight', '--sk-aside', '--sk-bar-name'],
-  panels: ['--sk-panel', '--sk-panel-r', '--sk-panel-edge', '--nib-shadow'],
-  buttons: ['--sk-btn', '--sk-btn-on', '--sk-pick', '--sk-pick-ink', '--sk-btn-ink', '--sk-btn-edge', '--sk-btn-r', '--sk-pill-r', '--sk-row', '--sk-row-r', '--sk-nav'],
-  slab: ['--sk-slab', '--sk-slab-line', '--sk-slab-edge', '--sk-slab-r'],
-  play: ['--sk-play', '--sk-play-ink', '--sk-play-edge', '--sk-play-r'],
+  panels: ['--sk-panel', '--sk-panel-r', '--sk-panel-c', '--sk-panel-edge', '--nib-shadow'],
+  buttons: ['--sk-btn', '--sk-btn-on', '--sk-pick', '--sk-pick-ink', '--sk-btn-ink', '--sk-btn-edge', '--sk-btn-r', '--sk-btn-c', '--sk-pill-r', '--sk-row', '--sk-row-r', '--sk-nav'],
+  slab: ['--sk-slab', '--sk-slab-line', '--sk-slab-edge', '--sk-slab-r', '--sk-slab-c'],
+  play: ['--sk-play', '--sk-play-ink', '--sk-play-edge', '--sk-play-r', '--sk-play-c'],
   covers: ['--sk-cover-r', '--sk-frame', '--sk-mat', '--sk-name', '--sk-name-track', '--sk-foot', '--sk-side', '--sk-tilt', '--sk-halo', '--sk-line-r', '--sk-back', '--sk-back-on'],
-  line: ['--sk-h', '--sk-fill', '--sk-groove', '--sk-cut', '--sk-cut-h'],
+  line: ['--sk-h', '--sk-h-r', '--sk-fill', '--sk-groove', '--sk-cut', '--sk-cut-h'],
   knob: ['--sk-knob', '--sk-knob-w', '--sk-knob-h', '--sk-knob-r', '--sk-knob-edge', '--sk-knob-cut', '--sk-knob-rest', '--sk-knob-rim', '--sk-vol-h', '--sk-vol-groove', '--sk-vol-dent', '--sk-vol-fill'],
 };
 const PART_OF = new Map(PARTS.flatMap((p) => TOKENS[p].map((t) => [t, p] as const)));

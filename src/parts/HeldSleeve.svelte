@@ -405,6 +405,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--sk-play-r, 50%);
+    corner-shape: var(--sk-play-c, round);
     background: var(--sk-play, var(--nib-brass));
     color: var(--sk-play-ink, var(--nib-on-brass));
     box-shadow: var(--sk-play-edge, none);

@@ -156,6 +156,7 @@
     width: min(960px, 100%);
     height: min(820px, 100%);
     border-radius: var(--sk-panel-r, 24px);
+    corner-shape: var(--sk-panel-c, round);
     overflow: hidden;
     background: var(--nib-panel);
     color: var(--nib-ink);
@@ -290,6 +291,7 @@
     min-height: 44px;
     padding: 0 22px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     font-weight: 700;
   }
   .btn {

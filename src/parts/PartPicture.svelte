@@ -53,6 +53,7 @@
     width: 100%;
     height: 48px;
     border-radius: var(--sk-panel-r, 16px);
+    corner-shape: var(--sk-panel-c, round);
     background: var(--sk-panel, color-mix(in srgb, var(--nib-panel) 74%, transparent));
     box-shadow: var(--sk-panel-edge, inset 0 0 0 1px var(--nib-line));
     outline: 1px solid color-mix(in srgb, var(--nib-ink) 9%, transparent);
@@ -68,6 +69,7 @@
     width: 24px;
     height: 24px;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--sk-btn, var(--nib-glass2));
     box-shadow: var(--sk-btn-edge, none);
   }
@@ -77,11 +79,13 @@
   .pill {
     width: 30px;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
   }
   .slab {
     width: 100%;
     height: 32px;
     border-radius: var(--sk-slab-r, 999px);
+    corner-shape: var(--sk-slab-c, round);
     background: var(--sk-slab, var(--nib-glass2));
     box-shadow: var(--sk-slab-edge, none);
   }
@@ -91,6 +95,7 @@
     width: 40px;
     height: 40px;
     border-radius: var(--sk-play-r, 50%);
+    corner-shape: var(--sk-play-c, round);
     background: var(--sk-play, var(--nib-knob));
     color: var(--sk-play-ink, var(--nib-on-knob));
     box-shadow: var(--sk-play-edge, 0 0 0 1px var(--nib-knob-rim));
@@ -109,7 +114,8 @@
   }
   .line {
     height: var(--sk-h, 4px);
-    border-radius: 99px;
+    border-radius: var(--sk-h-r, 99px);
+    mask: var(--sk-cut, none);
     background: var(--sk-groove, color-mix(in srgb, var(--nib-ink) 16%, transparent));
   }
   .line > i {

@@ -45,6 +45,7 @@
     padding: 0;
     border: 0;
     border-radius: var(--sk-pill-r, 999px);
+    corner-shape: var(--sk-btn-c, round);
     background: none;
     color: var(--nib-muted);
     cursor: pointer;

@@ -156,6 +156,7 @@
   }
   .card {
     border-radius: var(--sk-panel-r, 16px);
+    corner-shape: var(--sk-panel-c, round);
     background: var(--sk-panel, var(--nib-card));
     box-shadow: var(--sk-panel-edge, inset 0 0 0 1px var(--nib-line));
   }
@@ -184,6 +185,7 @@
     width: 36px;
     height: 36px;
     border-radius: var(--sk-btn-r, 50%);
+    corner-shape: var(--sk-btn-c, round);
     background: var(--sk-btn, var(--nib-glass));
     box-shadow: var(--sk-btn-edge, none);
   }
@@ -202,6 +204,7 @@
     height: 40px;
     padding: 0 16px;
     border-radius: var(--sk-slab-r, 999px);
+    corner-shape: var(--sk-slab-c, round);
     background: var(--sk-slab, var(--nib-glass));
     box-shadow: var(--sk-slab-edge, none);
     color: var(--nib-muted);
@@ -321,8 +324,8 @@
     border-radius: var(--sk-cover-r, 8px);
     overflow: hidden;
   }
+  /* (how it's laid out is its own: with no picture, its letter stands in the middle) */
   .win :global(.art) {
-    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
@@ -395,6 +398,7 @@
     height: 36px;
     padding: 0 16px;
     border-radius: var(--sk-slab-r, 999px);
+    corner-shape: var(--sk-slab-c, round);
     background: var(--sk-slab, var(--nib-glass));
     box-shadow: var(--sk-slab-edge, none);
   }
@@ -404,6 +408,7 @@
     width: 30px;
     height: 30px;
     border-radius: var(--sk-play-r, 50%);
+    corner-shape: var(--sk-play-c, round);
     background: var(--sk-play, var(--nib-knob));
     color: var(--sk-play-ink, var(--nib-on-knob));
     box-shadow: var(--sk-play-edge, 0 0 0 1px var(--nib-knob-rim));
@@ -411,7 +416,8 @@
   .groove {
     width: 100%;
     height: var(--sk-h, 4px);
-    border-radius: 99px;
+    border-radius: var(--sk-h-r, 99px);
+    mask: var(--sk-cut, none);
     background: var(--sk-groove, color-mix(in srgb, var(--nib-ink) 16%, transparent));
   }
   .groove > i {
