@@ -8,7 +8,7 @@
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, look = 'soft', quiet = false, low = false, over = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'behind' | 'under' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** words lie on it: it's turned down for them */ over?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, look = 'soft', quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'behind' | 'under' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
 
   /** how far it's turned down under words: a dark one hardly, a white one by more than half */
   const turnedDown = (light: number) => Math.round(Math.min(0.9, Math.max(0.42, 0.33 / light)) * 100) / 100;
@@ -27,7 +27,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on} {on === 'room' || on === 'behind' || on === 'under' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside class:over style:--down={down} aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on} {on === 'room' || on === 'behind' || on === 'under' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside style:--down={down} aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -153,7 +153,7 @@
   .behind.aside {
     width: 56%;
   }
-  /* (the words' column alone, all of its height: most of the picture. With no words on, as clear as it is) */
+  /* (the words' column alone, all of its height: most of the picture. As dark with no words on, the owner's ask) */
   .under {
     width: 58%;
     /* (long, and eased at both ends: over a short way it was seen as an upright edge beside the words) */
@@ -172,32 +172,11 @@
     position: absolute;
     inset: 0;
     background: linear-gradient(180deg, color-mix(in srgb, var(--nib-room) 34%, transparent), transparent 20%, transparent 76%, color-mix(in srgb, var(--nib-room) 46%, transparent));
-    transition: opacity 0.9s ease;
   }
   @container (min-width: 1180.02px) {
     .under {
       /* (wider than the picture is, for that: it begins behind the buttons) */
       width: min(84vh, 56%);
-    }
-    .under:not(.over) canvas {
-      filter: none;
-    }
-    /* (clear as it is, but not where it begins, behind the buttons' right end: they were lost on a white one. The lighter it is,
-       the more) */
-    .under::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background: linear-gradient(90deg, var(--nib-room) 26%, color-mix(in srgb, var(--nib-room) 88%, transparent) 33%, color-mix(in srgb, var(--nib-room) 60%, transparent) 41%, color-mix(in srgb, var(--nib-room) 28%, transparent) 50%, color-mix(in srgb, var(--nib-room) 8%, transparent) 58%, transparent 66%);
-      opacity: calc(1.25 - var(--down));
-      transition: opacity 0.9s ease;
-    }
-    .under.over::before {
-      opacity: 0;
-    }
-    .under:not(.over)::after {
-      opacity: 0;
     }
   }
   /* (from the window's top to its foot: soft at the sides alone) */

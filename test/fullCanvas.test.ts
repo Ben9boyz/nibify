@@ -118,7 +118,7 @@ it('how light a Canvas is: by its lighter parts, so a white sky counts over a da
   expect(lightOf([])).toBe(1);
 });
 
-it('behind the lyrics: it stays with the lyrics on and with them off, and is turned down only under them', async () => {
+it('behind the lyrics: it stays with the lyrics on and with them off', async () => {
   clip = 'blob:under';
   panel();
   const spotify = createFakeSpotify();
@@ -129,12 +129,10 @@ it('behind the lyrics: it stays with the lyrics on and with them off, and is tur
   const lyrics = () => document.querySelector<HTMLElement>('.sides [aria-label="Lyrics"]')!;
   await waitFor(() => expect(video().contains('shows')).toBe(true), { timeout: 3000 });
   if (lyrics().getAttribute('aria-pressed') !== 'true') lyrics().click();
-  await waitFor(() => expect(video().contains('over')).toBe(true));
-  expect(document.querySelector('.side')!.classList.contains('under')).toBe(false);
+  await waitFor(() => expect(document.querySelector('.side')!.classList.contains('under')).toBe(false));
   lyrics().click();
-  await waitFor(() => expect(video().contains('over')).toBe(false));
+  await waitFor(() => expect(document.querySelector('.side')).toBeNull());
   expect(video().contains('shows')).toBe(true);
-  expect(document.querySelector('.side')).toBeNull();
   unmount();
   setFullCanvas('off');
 });

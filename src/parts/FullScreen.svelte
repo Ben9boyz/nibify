@@ -571,7 +571,7 @@
   {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
-  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' ? settings.fullCanvas : 'room'} over={(!!side && !empty) || picking} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' ? settings.fullCanvas : 'room'} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" bind:this={lookBox} role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
