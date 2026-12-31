@@ -33,6 +33,7 @@ Each change is marked `nibify:` in the code.
 | stats import | `spicetify/CustomApps/accueil/index.js` | The import of your Spotify history opens on the Stats page itself, under the line that tells of it (`StatsHint`); it named the settings, whose button Nibify hides. |
 | stats, reading | `spicetify/Extensions/accueil-core.js` | `statsAll` reads the play log a few thousand plays at a time, so a long imported history doesn't freeze Spotify as Stats opens. |
 | pull one at random | `spicetify/CustomApps/accueil/index.js` | a dice beside the search in My playlists and My albums (`nibPick`, `nibPull`): opens one of those shown, not one of the last it picked. |
+| plays deleted | `spicetify/Extensions/accueil-core.js` | `statsRemove` tells which plays were deleted (`nibify:plays-gone`), so they're deleted on niben.no too for who is logged in there (src/lib/niben.svelte.ts); quietly when it was niben.no that said so. |
 | labels | `spicetify/CustomApps/accueil/index.js` | the Music / Podcasts tabs are named for screen readers, and Stats' headings are h2 (their place in the page's order). |
 | where it's scrolled | `spicetify/CustomApps/accueil/index.js` | `nibOnScroll`: the places kept for going back are read right after the browser has laid the page out, not in the middle of a change (it held up a record opening). |
 | compact rows | `spicetify/Themes/Compact/user.css` | the play button's place in a row is found by its full class name, not a part of it: that made every class change in Spotify restyle all that lay under it. |

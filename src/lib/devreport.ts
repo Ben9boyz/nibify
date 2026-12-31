@@ -33,6 +33,7 @@ import { blurNow, settings } from './settings.svelte';
 import { mirrorReport } from './canvasMirror';
 import { modesReport } from './modes';
 import { closingReport, filmReport } from './film';
+import { nibenReport } from './niben.svelte';
 import { updateReport } from './update.svelte';
 import { danceReport } from './dance';
 import { roundsReport } from './round';
@@ -255,6 +256,7 @@ export function wholeReport(spotify: SpotifyAdapter): string {
     `lines round covers: ${roundsReport()}`,
     `Music video in full screen: ${filmReport()}`,
     `updates: ${updateReport()}`,
+    `niben.no: ${nibenReport()}`,
     `the turntable closed over Spotify's big view: ${closingReport()}`,
     `keys last pressed: ${keysReport()}`,
     ...needs(spotify),

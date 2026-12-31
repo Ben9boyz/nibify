@@ -35,6 +35,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import HomeChoice from './HomeChoice.svelte';
   import KeysTab from './KeysTab.svelte';
+  import NibenTab from './NibenTab.svelte';
   import More from './More.svelte';
   import OpensAs from './OpensAs.svelte';
   import LibraryTab from './LibraryTab.svelte';
@@ -50,7 +51,7 @@
 
   let { spotify, onclose }: { spotify: SpotifyAdapter; onclose: () => void } = $props();
 
-  type Side = 'room' | 'record' | 'player' | '2d' | '3d' | 'keys';
+  type Side = 'room' | 'record' | 'player' | '2d' | '3d' | 'niben' | 'keys';
   // where you are as it opens (the panel is new each time)
   const here = untrack(() => spotify.location());
   const onShelf = here.startsWith('/cd-shelf');
@@ -61,6 +62,7 @@
     ['record', 'Turntable', 'turntable'],
     ['room', 'Themes', 'paint'],
     ['player', 'Player', 'play'],
+    ['niben', 'niben.no', 'person'],
     ['keys', 'Help', 'keyboard'],
   ];
   const NAMES = [
@@ -122,7 +124,7 @@
 <!-- (before what lies under it, an open album say, which listens from the start: it closed instead) -->
 <svelte:window onkeydowncapture={onkeydown} />
 
-<div class="settings" role="dialog" aria-label="Settings" id="nibify-settings-panel" bind:this={box}>
+<div class="settings" class:words={side === 'niben'} role="dialog" aria-label="Settings" id="nibify-settings-panel" bind:this={box}>
   <div class="head">
     <h3>Settings</h3>
     <button class="ib" type="button" onclick={onclose} aria-label="Close"><Icon name="x" size={20} /></button>
@@ -178,6 +180,8 @@
           <PlayerTab />
         {:else if side === 'record'}
           <RecordLook cover={on} previewed />
+        {:else if side === 'niben'}
+          <NibenTab />
         {:else if side === 'keys'}
           <KeysTab {onclose} />
         {:else if side === '2d'}
@@ -525,6 +529,16 @@
     .stage {
       padding: 24px 28px 18px 12px;
     }
+    /* (nothing in the picture changes here: the room is the words') */
+    .settings.words {
+      grid-template: 'head body' 80px 'sides body' minmax(0, 1fr) / 214px minmax(0, 1fr);
+    }
+    .words .stage {
+      display: none;
+    }
+    .words .body {
+      padding-top: 28px;
+    }
     .slowly {
       display: none;
     }
@@ -560,6 +574,9 @@
       width: calc(100% / var(--of));
       height: 56px;
       transform: translateX(calc(var(--at) * 100%));
+    }
+    .settings.words {
+      grid-template: 'head' auto 'sides' auto 'body' minmax(0, 1fr) / minmax(0, 1fr);
     }
     .settings::before,
     .settings::after {

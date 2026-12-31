@@ -29,7 +29,7 @@ type TwoDSwitch = 'splitPlaylists' | 'showPlays' | 'recordPlays' | 'seasons';
 /** compact's switches, by key: Settings → 2D puts them among nibify's own */
 export const TWOD_ITEMS: Record<TwoDSwitch, Toggle<TwoDSwitch>> = {
   showPlays: { key: 'showPlays', label: 'Play counts on the covers' },
-  recordPlays: { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'For the Stats page. Kept on this computer.' },
+  recordPlays: { key: 'recordPlays', label: 'Keep a note of my plays', hint: 'For the Stats page. Kept on this computer, and on niben.no if you’ve logged in.' },
   seasons: { key: 'seasons', label: 'A playlist for each season', hint: 'Made and pinned for you, the last one put in the folder SAISONS.' },
   splitPlaylists: { key: 'splitPlaylists', label: 'Playlists by owner', hint: 'Yours, other people’s and Spotify’s, in three columns.' },
 };

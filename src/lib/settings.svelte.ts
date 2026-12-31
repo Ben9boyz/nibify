@@ -224,13 +224,15 @@ const setBy = (look: Exclude<Look, 'custom'>): Partial<Settings> => {
   return t ? { background: 'custom', backgroundColour: t[t.scheme].ground, accent: 'custom', accentColour: t[t.scheme].accent, scheme: t.scheme, coverGlow: false, coverStrength: 'full' } : LOOKS[look as keyof typeof LOOKS];
 };
 
-export function loadSettings(): Settings {
-  let saved: Partial<Settings> = {};
+function readSaved(): Partial<Settings> {
   try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
+    return JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {};
   } catch {
     // (a broken setting: the defaults)
+    return {};
   }
+}
+export function loadSettings(saved = readSaved()): Settings {
   // (before, the room followed the record or the clock: the clock's room is nibify's own)
   const old = (saved as { room?: string }).room;
   const background: Background = (['album', 'nibify', 'spotify', 'custom'] as const).find((b) => b === saved.background) ?? (old === 'clock' ? 'nibify' : 'album');
@@ -353,6 +355,12 @@ export function save(): void {
   } catch {
     // (no storage: it just won't be remembered)
   }
+}
+
+/** The settings another computer has (lib/niben): read as this one's own are, so nothing odd gets in. */
+export function takeSettings(theirs: Partial<Settings>): void {
+  Object.assign(settings, loadSettings(theirs));
+  save();
 }
 
 /** a theme of your own's parts, to be put on */
