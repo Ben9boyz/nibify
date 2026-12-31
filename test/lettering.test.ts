@@ -12,12 +12,12 @@ describe('the lettering', () => {
     const root = document.documentElement;
     const stop = startLettering(fonts);
     expect(new Set(there())).toEqual(new Set(['Fraunces', 'Manrope']));
-    root.style.setProperty('--nib-display', "'Limelight'");
+    root.style.setProperty('--nib-display', "'Gilda Display'");
     for (const scene of ['jazz', 'noir', 'jazz']) {
       root.dataset.nibScene = scene;
       await Promise.resolve();
     }
-    expect(there().filter((f) => f === 'Limelight')).toHaveLength(1);
+    expect(there().filter((f) => f === 'Gilda Display')).toHaveLength(1);
     expect(there()).not.toContain('Tilt Neon');
     stop();
     expect(there()).toEqual([]);

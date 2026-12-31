@@ -230,6 +230,8 @@ export function skinOf(d: Design): string {
     for (const p of PARTS) for (const [k, v] of partOf(p, from(p), side)) says.set(k, v);
     // (nibify's volume beside a theme's line would fill as that does)
     if (from('knob') === 'nibify' && from('line') !== 'nibify') says.set('--sk-vol-fill', 'linear-gradient(var(--nib-brass), var(--nib-brass))');
+    // (Spotify's plain handle beside a theme's line: the volume fills as the song does, or one was white and the other in colour)
+    if (from('knob') === 'spotify' && isPainted(from('line'))) says.set('--sk-vol-fill', 'var(--sk-fill)');
     for (const [k, v] of [...dials, ...painted(d, side)]) says.set(k, v);
     if (from('panels') !== 'glass') {
       const now = says.get('--sk-panel') ?? 'initial';

@@ -11,17 +11,13 @@
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {
-    "@fontsource-variable/bitter": "^6.0.1",
     "@fontsource-variable/bodoni-moda": "^6.0.0",
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource-variable/manrope": "^5.3.2",
     "@fontsource-variable/reem-kufi": "^6.0.1",
-    "@fontsource-variable/tilt-neon": "^6.0.1",
-    "@fontsource/caprasimo": "^6.0.0",
     "@fontsource/kaisei-decol": "^6.0.1",
     "@fontsource/marcellus": "^6.0.0",
     "@fontsource/philosopher": "^6.0.1",
-    "@fontsource/righteous": "^6.0.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/svelte": "^5.4.2",
     "@tsconfig/svelte": "^5.0.9",
@@ -38,7 +34,11 @@
   },
   "dependencies": {
     "@fontsource-variable/caveat": "^6.0.1",
+    "@fontsource/gilda-display": "^6.0.2",
+    "@fontsource/instrument-serif": "^6.0.1",
     "@fontsource/italiana": "^6.0.0",
-    "@fontsource/limelight": "^6.0.0"
+    "@fontsource/newsreader": "^6.0.3",
+    "@fontsource/outfit": "^6.0.1",
+    "@fontsource/sora": "^6.0.2"
   }
 }

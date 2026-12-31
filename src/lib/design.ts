@@ -151,27 +151,26 @@ export function cleanOwn(saved: unknown): OwnTheme | null {
 let made = 0;
 export const newId = (): string => `own-${Date.now().toString(36)}-${(made++).toString(36)}`;
 
-/** The painted themes as they're made: the owner's own "My COOLIO" is what all of them go by. Clear dark panes, plain lettering,
- *  buttons and lines, and nothing that glows; and on that one or two quiet things of the theme's own. The rest of what a theme
- *  has in skins.css is there to build with. */
+/** The painted themes as they're made. One clean base for all of them, as the owner has it: the covers as Aurora's are, and the
+ *  volume quiet. On that each has its own lettering, glass, play button and song's line; the rest of what a theme has in
+ *  skins.css (its shelves, film, snapshots, arches) is there to build with. */
 interface Recipe {
   parts?: Partial<Record<Part, From>>;
-  dials?: Partial<Record<Dial, number>>;
   texture?: Design['texture'];
   grey?: boolean;
 }
-const QUIET: Record<Part, From> = { ...all('spotify'), panels: 'starlight' };
-const RECIPES: Record<Exclude<Painted, 'midnight'>, Recipe> = {
-  starlight: { parts: { letters: 'starlight', covers: 'starlight', line: 'starlight' }, texture: 'stars' },
-  forest: { parts: { panels: 'forest', slab: 'forest', covers: 'forest' } },
-  sunset: { parts: { line: 'sunset' }, dials: { panelRound: 24, coverRound: 12 }, texture: 'suede' },
-  jazz: { parts: { letters: 'midnight' }, dials: { panelRound: 6 }, texture: 'suede' },
-  noir: { parts: { letters: 'noir' }, dials: { panelRound: 6 }, texture: 'none', grey: true },
-  paper: { parts: { letters: 'nibify' }, dials: { panelRound: 8, coverRound: 2 }, texture: 'paper' },
-  blossom: { dials: { panelRound: 30, coverRound: 20 }, texture: 'linen' },
-  tide: { parts: { line: 'tide' }, dials: { panelRound: 22, coverRound: 10 }, texture: 'none' },
-  rain: { parts: { letters: 'rain' }, dials: { panelRound: 12 }, texture: 'none' },
-  dune: { parts: { letters: 'dune', covers: 'dune' }, dials: { panelRound: 26 }, texture: 'paper' },
+const RECIPES: Record<Exclude<Painted, 'midnight'>, Recipe & { dials?: Partial<Record<Dial, number>> }> = {
+  starlight: { texture: 'stars' },
+  forest: {},
+  sunset: { texture: 'none' },
+  jazz: { texture: 'none' },
+  noir: { texture: 'none', grey: true },
+  paper: { texture: 'paper' },
+  blossom: { texture: 'none' },
+  // (as the owner likes it: left alone)
+  tide: { parts: { ...all('spotify'), panels: 'starlight', line: 'tide' }, dials: { panelRound: 22, coverRound: 10 }, texture: 'none' },
+  rain: { texture: 'none' },
+  dune: { texture: 'none' },
 };
 const kept = new Map<string, Design>();
 /** What a painted theme is made of; null for any other look, and for Aurora, which is all its own (the owner's: it was right). */
@@ -181,7 +180,7 @@ export function themeMade(look: string): Design | null {
   if (!d) {
     const { parts, dials, texture, grey } = RECIPES[look];
     d = freshDesign();
-    Object.assign(d.parts, QUIET, parts);
+    Object.assign(d.parts, all(look), { covers: 'midnight', knob: 'spotify' }, parts);
     Object.assign(d.dials, dials);
     Object.assign(d, { behind: look, texture: texture ?? null, grey: grey ?? null, colours: look });
     kept.set(look, d);

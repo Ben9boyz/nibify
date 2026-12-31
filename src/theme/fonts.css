@@ -30,18 +30,18 @@
   src: url('../../node_modules/@fontsource/marcellus/files/marcellus-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Bitter';
+  font-family: 'Newsreader';
   font-style: normal;
   font-display: swap;
-  font-weight: 100 900;
-  src: url('../../node_modules/@fontsource-variable/bitter/files/bitter-latin-wght-normal.woff2') format('woff2-variations');
+  font-weight: 500;
+  src: url('../../node_modules/@fontsource/newsreader/files/newsreader-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Righteous';
+  font-family: 'Outfit';
   font-style: normal;
   font-display: swap;
-  font-weight: 400;
-  src: url('../../node_modules/@fontsource/righteous/files/righteous-latin-400-normal.woff2') format('woff2');
+  font-weight: 500;
+  src: url('../../node_modules/@fontsource/outfit/files/outfit-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Bodoni Moda';
@@ -58,11 +58,11 @@
   src: url('../../node_modules/@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-italic.woff2') format('woff2-variations');
 }
 @font-face {
-  font-family: 'Caprasimo';
+  font-family: 'Instrument Serif';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url('../../node_modules/@fontsource/caprasimo/files/caprasimo-latin-400-normal.woff2') format('woff2');
+  src: url('../../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Kaisei Decol';
@@ -79,11 +79,11 @@
   src: url('../../node_modules/@fontsource/italiana/files/italiana-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Limelight';
+  font-family: 'Gilda Display';
   font-style: normal;
   font-display: swap;
   font-weight: 400;
-  src: url('../../node_modules/@fontsource/limelight/files/limelight-latin-400-normal.woff2') format('woff2');
+  src: url('../../node_modules/@fontsource/gilda-display/files/gilda-display-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Caveat';
@@ -100,11 +100,11 @@
   src: url('../../node_modules/@fontsource/philosopher/files/philosopher-latin-400-normal.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Tilt Neon';
+  font-family: 'Sora';
   font-style: normal;
   font-display: swap;
-  font-weight: 400;
-  src: url('../../node_modules/@fontsource-variable/tilt-neon/files/tilt-neon-latin-yrot-normal.woff2') format('woff2-variations');
+  font-weight: 500;
+  src: url('../../node_modules/@fontsource/sora/files/sora-latin-500-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Reem Kufi';

@@ -63,7 +63,7 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   float leaves = noise(q * vec2(3.4, 2.0) + vec2(t * 0.03, 0.0)) * 0.6 + noise(q * vec2(6.1, 3.6) - vec2(t * 0.022, 7.0)) * 0.4;
   float gaps = smoothstep(0.4, 0.85, leaves);
   float from = exp(-length((p - vec2(wide * 0.74, 1.05)) * vec2(0.62, 0.8)) * 1.25);
-  c += aura(dn(vec3(0.27, 0.225, 0.07), vec3(0.075, 0.055, -0.045)), one, 0.55 - 0.3 * day) * gaps * (0.25 + 1.2 * from);
+  c += aura(dn(vec3(0.17, 0.215, 0.085), vec3(0.06, 0.055, -0.03)), one, 0.55 - 0.3 * day) * gaps * (0.25 + 1.2 * from);
   c += aura(dn(vec3(0.05, 0.13, 0.08), vec3(0.03, 0.02, -0.02)), two, 0.5) * smoothstep(0.4, 0.8, cloud(p * 1.4 - vec2(t * 0.009, 3.0)));
   return c;
 }`,
@@ -164,7 +164,7 @@ vec3 scene(vec2 p, float wide, float t, float px) {
     vec3 lit = aura(dn(vec3(0.34, 0.185, 0.115), vec3(0.965, 0.815, 0.655)), one, 0.4 - 0.24 * day);
     vec3 shade = aura(dn(vec3(0.115, 0.062, 0.062), vec3(0.895, 0.7, 0.535)), two, 0.35 - 0.22 * day);
     vec3 slope = mix(lit, shade, smoothstep(0.0, 0.42, under + 0.1 * (cloud(p * vec2(1.2, 2.6) + k * 5.0) - 0.5)));
-    c = mix(c, slope, smoothstep(-0.004, 0.014 + 0.012 * k, under) * (0.72 - 0.04 * k));
+    c = mix(c, slope, smoothstep(-0.03, 0.05 + 0.03 * k, under) * (0.66 - 0.05 * k));
   }
   return c;
 }`,

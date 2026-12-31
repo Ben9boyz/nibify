@@ -45,8 +45,9 @@ describe('a ready-made theme, made again from its parts', () => {
         continue;
       }
       expect(madeAs(t).design).toEqual(made);
-      expect(made).toMatchObject({ behind: t, colours: t, parts: { play: 'spotify', knob: 'spotify', buttons: 'spotify' } });
-      expect(PARTS.filter((p) => made!.parts[p] === t).length).toBeLessThanOrEqual(4);
+      // (the covers as Aurora's, the volume quiet: the owner's; Tide is left as it was)
+      expect(made).toMatchObject({ behind: t, colours: t, parts: { knob: 'spotify', covers: t === 'tide' ? 'spotify' : 'midnight' } });
+      expect(PARTS.filter((p) => made!.parts[p] === t)).toEqual(t === 'tide' ? ['line'] : ['letters', 'panels', 'buttons', 'slab', 'play', 'line']);
     }
   });
 
