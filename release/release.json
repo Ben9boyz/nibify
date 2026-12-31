@@ -1,0 +1,10 @@
+{
+  "build": "096972f, 2026-12-31",
+  "at": 1798706848,
+  "files": {
+    "nibify.js": "128dcce4f6a3f5a784968d7f2bdefe6398c1ebb9cb37e49cd20a2262c7906052",
+    "accueil-core.js": "2c8ff3d6cef717f1cee6ab5921d38670112bc5db0ed40a746bcccef10bd64e63",
+    "accueil.js": "bad281d86e86d430e749dc1e64e1b2cc7515803ab216e46501f828d25b97de2e",
+    "user.css": "73e9cb12defbc78ffda2c257c1afe2e07ae37dfa056d87af4b60ca4d3b3c78dd"
+  }
+}
