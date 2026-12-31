@@ -1,5 +1,5 @@
 // What grows round Forest's player: a tree's branches, rooted where the Now Playing panel and the bottom bar meet. Two limbs go up
-// the panel's sides and reach for each other over its top, one runs along the bar's upper edge and gets thinner as it goes. Wood, not a
+// the panel's sides and a little way in over its top, one runs along the bar's upper edge and gets thinner as it goes. Wood, not a
 // string: thick at the root, bent, knotted, with bark along it, a younger one winding round, forks and twigs, and leaves in
 // the playing album's two colours (nibify.css .nib-vines). Only worked out here, as SVG; lib/vinesOn.svelte.ts lays it.
 
@@ -185,14 +185,15 @@ function limb(tree: Tree, edge: Spot[], roll: () => number, { thick, thin, room 
     });
     const base = Math.min(3.6, 1.3 + wide(i) * 0.24);
     tree.twigs += wood(points, (k) => base * (1 - k / 5) + 0.5);
-    const leaves = 2 + Math.floor(roll() * 3);
+    const leaves = 2 + Math.floor(roll() * 2);
     for (let k = 0; k < leaves; k++) {
       const at = points[4 - Math.min(3, k)]!;
       const lean = k === 0 ? (roll() - 0.5) * 0.5 : (k % 2 ? 1 : -1) * (0.55 + 0.45 * roll());
       leaf(tree, at, way + lean, Math.min(far * 0.95, 7.5 + roll() * 5.5), roll() < 0.38);
     }
   };
-  for (let i = 5 + Math.floor(roll() * 3), k = 0; i < last - 4; i += 3 + Math.floor(roll() * 5), k++) twig(i, room.in < 5 || k % 3 !== 1);
+  // (few and far between: it’s a frame for the player, not a hedge)
+  for (let i = 7 + Math.floor(roll() * 5), k = 0; i < last - 6; i += 10 + Math.floor(roll() * 9), k++) twig(i, k % 4 !== 2);
   // and at its very tip
   const tip = edge[last]!;
   for (const [back, lean] of [[0, 0.1], [1, -0.75], [2, 0.7]] as const) leaf(tree, spine[last - back]!, tip.way + lean, 8 + roll() * 3, back === 2);
@@ -204,11 +205,11 @@ export function treeRound(what: Round, wide: number, high: number, round = 18): 
   const tree = bare();
   if (what === 'bar') {
     // (up out of the window’s foot, under the panel to the far end, and a little way down it)
-    limb(tree, along([[wide - 2, high + 20], [wide - 2, 0], [2, 0], [2, high * 0.7]], round, -1), dice(41), { thick: 11, thin: 4, room: { out: 15, in: 6 } });
+    limb(tree, along([[wide - 2, high + 20], [wide - 2, 0], [2, 0], [2, high * 0.7]], round, -1), dice(41), { thick: 8, thin: 2.6, room: { out: 13, in: 6 } });
     return tree;
   }
-  limb(tree, along([[wide, high + 4], [wide, 0], [wide * 0.56, 0]], round, -1), dice(7), { thick: 12.5, thin: 4, room: { out: 10, in: 11 } });
-  limb(tree, along([[0, high + 4], [0, 0], [wide * 0.51, 0]], round, 1), dice(23), { thick: 13.5, thin: 4, room: { out: 15, in: 9 } });
+  limb(tree, along([[wide, high + 4], [wide, 0], [wide * 0.7, 0]], round, -1), dice(7), { thick: 9, thin: 2.4, room: { out: 10, in: 9 } });
+  limb(tree, along([[0, high + 4], [0, 0], [wide * 0.36, 0]], round, 1), dice(23), { thick: 10, thin: 2.4, room: { out: 13, in: 8 } });
   return tree;
 }
 

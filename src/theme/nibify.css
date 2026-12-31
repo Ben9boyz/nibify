@@ -3886,8 +3886,8 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
    bar's edges, under whatever opens over the window, and in nobody's way. Its wood is the theme's (skins.css), its leaves the
    playing album's two colours, or the theme's own green while nothing plays */
 .nib-vines {
-  --nib-leaf: var(--nib-aura, var(--nib-brass));
-  --nib-leaf-two: var(--nib-aura-two, var(--nib-leaf));
+  --nib-leaf: color-mix(in srgb, var(--nib-aura, var(--nib-brass)) 78%, var(--sk-bark));
+  --nib-leaf-two: color-mix(in srgb, var(--nib-aura-two, var(--nib-aura, var(--nib-brass))) 78%, var(--sk-bark));
   position: fixed;
   inset: 0;
   z-index: 4;
