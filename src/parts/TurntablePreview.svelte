@@ -233,6 +233,18 @@
   [data-canvas='behind'] .said1 {
     left: 52%;
   }
+  [data-canvas='under'] .video {
+    left: 72%;
+    top: 0;
+    width: 28%;
+    height: 100%;
+  }
+  [data-canvas='under'] .disc {
+    left: 8%;
+  }
+  [data-canvas='under'] .said1 {
+    left: 42%;
+  }
   [data-canvas='beside'] .video {
     left: 5%;
   }

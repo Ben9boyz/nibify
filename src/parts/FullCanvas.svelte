@@ -8,13 +8,16 @@
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, look = 'soft', quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'behind' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, look = 'soft', quiet = false, low = false, over = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'behind' | 'under' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** words lie on it: it's turned down for them */ over?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
 
+  /** how far it's turned down under words: a dark one hardly, a white one by more than half */
+  const turnedDown = (light: number) => Math.round(Math.min(0.9, Math.max(0.42, 0.33 / light)) * 100) / 100;
+  let down = $state(0.5);
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
   $effect(() => {
     if (!node) return;
-    const m = (mirror = mirrorCanvas(node, (s) => (shows = s)));
+    const m = (mirror = mirrorCanvas(node, (s) => (shows = s), { wanted: () => on === 'behind' || on === 'under', is: (l) => (down = turnedDown(l)) }));
     return () => {
       m.stop();
       mirror = null;
@@ -24,7 +27,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on} {on === 'room' || on === 'behind' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on} {on === 'room' || on === 'behind' || on === 'under' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside class:over style:--down={down} aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -134,29 +137,52 @@
   .card {
     inset: 0;
   }
-  /* (all of the window from the turntable to the right, where the words and the buttons are: darker under them, and going over
-     into the room before the turntable) */
-  .behind {
+  /* (all of the window from the turntable to the right, where the words and the buttons are. It's turned down for the words as far as it's light: under a shade dark enough for every Canvas
+     their colours went grey) */
+  .behind,
+  .under {
     inset: 0 0 0 auto;
-    width: 66%;
-    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 10%, transparent) 6%, color-mix(in srgb, var(--nib-ink) 38%, transparent) 14%, color-mix(in srgb, var(--nib-ink) 74%, transparent) 23%, var(--nib-ink) 34%);
     -webkit-mask-image: var(--in);
     mask-image: var(--in);
+  }
+  /* (a part of it is behind the turntable, the owner's ask; what comes out from there is all there, not still fading in) */
+  .behind {
+    width: 66%;
+    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 12%, transparent) 4%, color-mix(in srgb, var(--nib-ink) 50%, transparent) 9%, color-mix(in srgb, var(--nib-ink) 88%, transparent) 14%, var(--nib-ink) 18%);
   }
   .behind.aside {
     width: 56%;
   }
-  .behind::after {
+  /* (the words' column alone, all of its height: the whole picture. With no words on, as clear as it is) */
+  .under {
+    width: 50%;
+    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 12%, transparent) 2.5%, color-mix(in srgb, var(--nib-ink) 50%, transparent) 6%, color-mix(in srgb, var(--nib-ink) 88%, transparent) 9.5%, var(--nib-ink) 12.5%);
+  }
+  .behind canvas,
+  .under canvas {
+    /* (it's wider than the picture, so not all of that is seen: more of its top, where the faces are, the owner's ask) */
+    object-position: 50% 14%;
+    filter: brightness(var(--down)) saturate(1.12);
+    transition: filter 0.9s ease;
+  }
+  .behind::after,
+  .under::after {
     content: '';
     position: absolute;
     inset: 0;
-    background:
-      linear-gradient(180deg, color-mix(in srgb, var(--nib-room) 30%, transparent), transparent 24%, transparent 72%, color-mix(in srgb, var(--nib-room) 55%, transparent)),
-      color-mix(in srgb, var(--nib-room) 16%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--nib-room) 34%, transparent), transparent 20%, transparent 76%, color-mix(in srgb, var(--nib-room) 46%, transparent));
+    transition: opacity 0.9s ease;
   }
-  /* (turned down, not veiled: under a shade dark enough for white words its colours went grey) */
-  .behind canvas {
-    filter: brightness(0.54) saturate(1.25);
+  @container (min-width: 1180.02px) {
+    .under {
+      width: min(56.25vh, 42%);
+    }
+    .under:not(.over) canvas {
+      filter: none;
+    }
+    .under:not(.over)::after {
+      opacity: 0;
+    }
   }
   /* (from the window's top to its foot: soft at the sides alone) */
   .card.tall {

@@ -3,6 +3,7 @@
 // Spotify gives that with the song. Never a music video, which carries the sound.
 import type { Track } from '../spotify/adapter';
 import { every } from './beat';
+import { lightIn } from './canvasLight';
 import { hasCanvas } from './canvases';
 import { isCanvas } from './restVideo';
 
@@ -15,6 +16,8 @@ const SAME_MS = 1300;
 /** no video in the panel by now: from its address */
 const OWN_MS = 1200;
 const WIDEST = 900;
+/** how light the picture is, looked at so long after it came: a few times, each fetches a picture back from the graphics card */
+const LIGHT_MS = [0, 1500, 4000];
 
 export interface Mirror {
   /** what plays now: the picture goes at another song, till its own is there */
@@ -35,7 +38,7 @@ const clipOf = (v: HTMLVideoElement): string => {
   return named.get(v.srcObject)!;
 };
 
-export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) => void): Mirror {
+export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) => void, /** how light it is, for words to lie on it: the lightest it's been seen; looked at only while it's wanted */ light?: { wanted: () => boolean; is: (light: number) => void }): Mirror {
   const g = node.getContext('2d');
   let track: Track | null = null;
   let since = 0;
@@ -45,9 +48,18 @@ export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) =
   let video: HTMLVideoElement | null = null;
   let own: HTMLVideoElement | null = null;
   let drawn = 0;
+  let came = 0;
+  let looks = 0;
+  let lightest = 0;
   let at = -1;
   const show = (on: boolean): void => {
     if (on !== shows) onshow((shows = on));
+  };
+  const measure = (now: number): void => {
+    came ||= now;
+    if (!light || looks >= LIGHT_MS.length || now - came < LIGHT_MS[looks]! || !light.wanted()) return;
+    looks++;
+    light.is((lightest = Math.max(lightest, lightIn(node))));
   };
   const drop = () => {
     own?.pause();
@@ -98,6 +110,7 @@ export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) =
     }
     at = video.currentTime;
     drawn = now;
+    measure(now);
     show(true);
   }
   const looking = every(look, LOOK_MS);
@@ -107,6 +120,7 @@ export function mirrorCanvas(node: HTMLCanvasElement, onshow: (shows: boolean) =
         before = clip;
         since = performance.now();
         video = null;
+        came = looks = lightest = 0;
         drop();
         show(false);
       }

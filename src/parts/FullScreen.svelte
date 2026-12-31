@@ -114,7 +114,7 @@
   /** how the stage stands for the Canvas that's on; null: there's none */
   const lay = $derived(column && settings.fullCanvas !== 'off' ? settings.fullCanvas : null);
   /** nothing on the right: turntable and controls have the whole width, and a Canvas in the middle goes right with them */
-  const alone = $derived((!side || empty) && !makeWay && lay !== 'words');
+  const alone = $derived((!side || empty) && !makeWay && lay !== 'words' && lay !== 'under');
   /** (the words are under the song there, and the Canvas has the turntable's place) */
   let width = $state(0);
   const narrow = $derived(!!width && width <= 1180);
@@ -129,7 +129,7 @@
     }
     const to = side === pressed ? null : pressed;
     spotify.store(SIDE_KEY, to ?? 'none');
-    if (side && to) side = to;
+    if ((side && to) || lay === 'under') side = to;
     else void moved(() => (side = to));
   };
   const MOST = 60;
@@ -197,7 +197,7 @@
   // (one comes within 1.4 s of the song, in the owner's Reports; a song known to have none isn't waited for)
   const NONE_MS = 1700;
   const songOn = $derived(track?.uri);
-  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'beside');
+  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' || settings.fullCanvas === 'beside');
   /** the whole of it on a card of its own, at one of the stage's places */
   const carded = $derived(settings.fullCanvas === 'over' || settings.fullCanvas === 'stand' || settings.fullCanvas === 'words' || settings.fullCanvas === 'deck');
   let canvasOn = $state(false);
@@ -571,7 +571,7 @@
   {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
-  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' || settings.fullCanvas === 'behind' ? settings.fullCanvas : 'room'} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'under' ? settings.fullCanvas : 'room'} over={(!!side && !empty) || picking} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" bind:this={lookBox} role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />
@@ -586,7 +586,7 @@
     <HeldSleeve bind:this={held} rec={{ uri: track.album.uri, name: track.album.name, by: track.artists.map((a) => a.name).join(', '), imageUrl: track.coverUrl }} album={record.album} {track} {now} from={sleeveOn} onplay={begin} ontoggle={act(() => spotify.togglePlay())} onback={putBack} />
   {/if}
 
-  <div class="stage" class:column={lay === 'beside'} class:middle={lay === 'room'} class:carded={carded && column} class:over={lay === 'over'} class:stand={lay === 'stand'} class:instead={lay === 'words'} class:taken={lay === 'deck'} class:high={carded && settings.canvasLook === 'tall'} class:low={settings.canvasLow} class:alone class:quiet inert={holding}>
+  <div class="stage" class:column={lay === 'beside'} class:middle={lay === 'room'} class:carded={carded && column} class:onvideo={lay === 'behind' || lay === 'under'} class:over={lay === 'over'} class:stand={lay === 'stand'} class:instead={lay === 'words'} class:taken={lay === 'deck'} class:high={carded && settings.canvasLook === 'tall'} class:low={settings.canvasLow} class:alone class:quiet inert={holding}>
     <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:tall={canvasOn && settings.fullCanvas === 'cover'} class:back={holding || carried || picking} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" look={settings.canvasLook} bind:shows={canvasOn} />{/snippet}
     {#if carded}
@@ -1293,6 +1293,11 @@
     .stage.high.instead {
       grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) min(56.25vh, 34%);
     }
+  }
+  /* (words on a moving picture: a breath of the room round each) */
+  .onvideo .side,
+  .onvideo .np {
+    text-shadow: 0 0 calc(18 * var(--px)) color-mix(in srgb, var(--nib-room) 70%, transparent);
   }
   .head {
     --title: clamp(32px, 3.6cqi, calc(58 * var(--px)));

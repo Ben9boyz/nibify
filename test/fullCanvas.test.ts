@@ -2,6 +2,7 @@
 import { render, waitFor } from '@testing-library/svelte';
 import FullCanvas from '../src/parts/FullCanvas.svelte';
 import { CANVAS_LOOKS, FULL_CANVAS, hasLook, loadSettings, setCanvasLook, setCanvasLow, setFullCanvas } from '../src/lib/settings.svelte';
+import { lightOf } from '../src/lib/canvasLight';
 import FullScreen from '../src/parts/FullScreen.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -66,7 +67,7 @@ it('is a choice, off until it is asked for, and kept', () => {
 });
 
 it('has every place it can be kept, and nothing else', () => {
-  for (const on of ['room', 'behind', 'beside', 'cover', 'over', 'stand', 'words', 'deck'] as const) {
+  for (const on of ['room', 'behind', 'under', 'beside', 'cover', 'over', 'stand', 'words', 'deck'] as const) {
     setFullCanvas(on);
     expect(loadSettings().fullCanvas).toBe(on);
   }
@@ -107,4 +108,33 @@ it('its look is kept, soft till another is chosen, and is only asked where it st
   }
   setCanvasLook('soft');
   expect(FULL_CANVAS.map(([on]) => on).filter(hasLook)).toEqual(['beside', 'cover', 'over', 'stand', 'words', 'deck']);
+});
+
+it('how light a Canvas is: by its lighter parts, so a white sky counts over a dark street', () => {
+  const px = (...greys: number[]) => greys.flatMap((v) => [v, v, v, 255]);
+  expect(lightOf(px(0, 0, 0, 0))).toBe(0);
+  expect(lightOf(px(255, 255, 255, 255))).toBeCloseTo(1);
+  expect(lightOf(px(0, 0, 0, 255))).toBeCloseTo(1);
+  expect(lightOf([])).toBe(1);
+});
+
+it('behind the lyrics: it stays with the lyrics on and with them off, and is turned down only under them', async () => {
+  clip = 'blob:under';
+  panel();
+  const spotify = createFakeSpotify();
+  spotify.play([fakeTrack('One')], 'spotify:album:one');
+  setFullCanvas('under');
+  const { unmount } = render(FullScreen, { spotify, onclose: () => {}, tickMs: 10 } as never);
+  const video = () => document.querySelector('.canvas.under')!.classList;
+  const lyrics = () => document.querySelector<HTMLElement>('.sides [aria-label="Lyrics"]')!;
+  await waitFor(() => expect(video().contains('shows')).toBe(true), { timeout: 3000 });
+  if (lyrics().getAttribute('aria-pressed') !== 'true') lyrics().click();
+  await waitFor(() => expect(video().contains('over')).toBe(true));
+  expect(document.querySelector('.side')!.classList.contains('under')).toBe(false);
+  lyrics().click();
+  await waitFor(() => expect(video().contains('over')).toBe(false));
+  expect(video().contains('shows')).toBe(true);
+  expect(document.querySelector('.side')).toBeNull();
+  unmount();
+  setFullCanvas('off');
 });
