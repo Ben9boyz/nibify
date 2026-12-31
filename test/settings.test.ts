@@ -22,7 +22,7 @@ describe('the one ⚙', () => {
     open();
     await fireEvent.click(gear());
     const panel = screen.getByRole('dialog', { name: 'Settings' });
-    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Home', 'Turntable', 'Themes', 'Player', 'niben.no', 'Help']);
+    expect(within(panel).getAllByRole('tab').map((t) => t.textContent?.trim())).toEqual(['Home', 'Turntable', 'Themes', 'Player', 'Cloud sync', 'Help']);
     expect(screen.getByRole('tab', { name: 'Home' }).getAttribute('aria-selected')).toBe('true');
     expect(gear().getAttribute('aria-expanded')).toBe('true');
     await fireEvent.keyDown(window, { key: 'Escape' });
@@ -195,7 +195,7 @@ describe('the one ⚙', () => {
     const { loadSettings } = await import('../src/lib/settings.svelte');
     for (const gone of ['lite', 'autoCollapse', 'likedSongs']) expect(loadSettings()).not.toHaveProperty(gone);
     await fireEvent.click(gear());
-    for (const name of ['Home', 'Turntable', 'Themes', 'Player', 'niben.no', 'Help']) {
+    for (const name of ['Home', 'Turntable', 'Themes', 'Player', 'Cloud sync', 'Help']) {
       await tab(name);
       if (name === 'Home' || name === 'Turntable') await more();
       expect(screen.queryByRole('switch', { name: /Lite mode|Liked Songs|Collapse/ })).toBeNull();

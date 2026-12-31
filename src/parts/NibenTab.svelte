@@ -1,5 +1,5 @@
 <!--
-  Settings → niben.no: logging in, and what that does (lib/niben). Nothing here is needed: logged out, nibify keeps all it
+  Settings → Cloud sync: logging in, and what that does (lib/niben). Nothing here is needed: logged out, nibify keeps all it
   keeps on this computer.
 -->
 <script lang="ts">
@@ -41,7 +41,7 @@
 
 {#if niben.user}
   <section>
-    <h4>Your account</h4>
+    <h4>Your niben.no account</h4>
     <div class="line">
       <span class="what">{niben.user}<small role="status">{said}</small></span>
       <button type="button" class="quiet" aria-disabled={niben.busy} onclick={() => void (niben.busy || sync())}>Sync now</button>

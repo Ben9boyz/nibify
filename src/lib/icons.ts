@@ -33,6 +33,7 @@ export const ICONS = {
   kept: '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm5.1 7.700-6.200 6.300a1.100 1.100 0 0 1-1.570 0L6.700 13.350a1.100 1.100 0 0 1 1.560-1.550l1.850 1.850 5.420-5.500a1.100 1.100 0 0 1 1.570 1.550Z"/></svg>',
   crate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 11h18v9H3z"/><path d="M6 11V5h4v6M11 11V4h4v7M16 11V6h3v5"/></svg>',
   cdic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a4.5 4.500 0 0 1-.6-8.960A6 6 0 0 1 18 9.600 4.700 4.700 0 0 1 17.300 19z"/></svg>',
   person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/></svg>',
   queue:
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M4 12h12M4 18h8"/><path d="M17 15v6l4-3z" fill="currentColor"/></svg>',

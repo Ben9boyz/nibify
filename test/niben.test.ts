@@ -239,7 +239,7 @@ describe('niben.no', () => {
   });
 });
 
-describe('Settings → niben.no', () => {
+describe('Settings → Cloud sync', () => {
   it('logs in with Enter, says what went wrong, and shows who is logged in', async () => {
     let answer = 'Wrong username or password.';
     const login = vi.fn(async () => answer);

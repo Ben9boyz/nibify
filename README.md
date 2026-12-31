@@ -53,9 +53,9 @@ cd $HOME\nibify
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
 ```
 
-## niben.no (optional)
+## Cloud sync (optional)
 
-Settings → niben.no: log in with a niben.no account, and your plays, pins, Listen later, settings and own themes are kept
+Settings → Cloud sync: log in with a niben.no account, and your plays, pins, Listen later, settings and own themes are kept
 there too, the same on every computer you log in on. Your password isn't kept, only a key for that computer; take it back
 there or on niben.no (Admin → Konto). Without it, and offline, nibify works the same.
 

@@ -183,7 +183,7 @@ whenReady(() => {
   // the one ⚙ (the room, 2D and 3D), in Spotify's top bar by the profile
   part('settings button', () => startSettingsButton(spotify));
   part('updates', () => startUpdates());
-  // what's kept on niben.no too, for who has logged in (Settings → niben.no)
+  // what's kept on niben.no too, for who has logged in (Settings → Cloud sync)
   part('niben.no', () => startNiben(spotify));
   // what can be changed, step by step, the first time it starts
   part('setup', () => startSetup(spotify));

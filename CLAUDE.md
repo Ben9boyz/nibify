@@ -20,5 +20,5 @@ Nibify is a Spicetify theme plus extensions that turns the Spotify desktop app i
 - Only the **Spotify adapter** may touch `Spicetify.*`. Tests use its in-memory fake.
 - Nothing automated can run real Spotify. Every ticket ends with a short manual check list the owner runs on Windows (PowerShell 5: give commands one per line, never `&&`).
 - spotify-reimagined (3D) stays as untouched as possible. List every change to it in the PR.
-- niben.no is optional: logged in (Settings → niben.no) the listening log, pins and settings are kept there too (`src/lib/niben.svelte.ts`; its other end is `public/_nibify.inc.php` in the private niben repo). Logged out, nothing may ask it for anything.
+- niben.no is optional: logged in (Settings → Cloud sync) the listening log, pins and settings are kept there too (`src/lib/niben.svelte.ts`; its other end is `public/_nibify.inc.php` in the private niben repo). Logged out, nothing may ask it for anything.
 - Colours: use the room tokens only (see #6). Covers and records keep fixed colours.

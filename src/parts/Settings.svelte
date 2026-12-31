@@ -62,7 +62,7 @@
     ['record', 'Turntable', 'turntable'],
     ['room', 'Themes', 'paint'],
     ['player', 'Player', 'play'],
-    ['niben', 'niben.no', 'person'],
+    ['niben', 'Cloud sync', 'cloud'],
     ['keys', 'Help', 'keyboard'],
   ];
   const NAMES = [
