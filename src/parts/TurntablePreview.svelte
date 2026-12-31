@@ -235,6 +235,13 @@
     width: 24%;
     height: 76%;
   }
+  [data-canvas='over'] .disc {
+    z-index: 1;
+    left: 21%;
+    top: 52%;
+    width: 22%;
+  }
+  [data-canvas='over'] .video,
   [data-canvas='stand'] .video,
   [data-canvas='deck'] .video {
     left: 10%;

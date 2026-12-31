@@ -4,10 +4,11 @@
   fades in once it's there and out as the song goes; a song without one leaves everything as it was.
 -->
 <script lang="ts">
+  import type { CanvasLook } from '../lib/settings.svelte';
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover' | 'card'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, look = 'soft', quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
@@ -23,7 +24,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on} {on === 'cover' || on === 'room' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -53,6 +54,17 @@
   /* The whole tall picture, as high as the window, and clear of the words beside it. It has no edge anywhere:
      eased away to nothing on every side, it melts into the room. (Its colours aren't spilled round it: stretched from a few
      pixels, they twinkled with every picture.) */
+  .card.soft,
+  .card.tall,
+  .room,
+  .beside {
+    --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.6%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.5%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 8.7%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 11.4%, var(--nib-ink) 13.5%, var(--nib-ink) 86.5%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.6%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 91.3%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.5%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.4%, transparent 100%);
+    --down: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.9%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 9.2%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 12.0%, var(--nib-ink) 14%, var(--nib-ink) 86%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.0%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 90.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.1%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.2%, transparent 100%);
+    -webkit-mask-image: var(--across), var(--down);
+    mask-image: var(--across), var(--down);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
   .room,
   .beside {
     top: 50%;
@@ -63,12 +75,6 @@
     aspect-ratio: 9 / 16;
     width: min(56.25vh, 43%);
     translate: calc(var(--at) - 50%) -50%;
-    --across: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.6%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.5%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 8.7%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 11.4%, var(--nib-ink) 13.5%, var(--nib-ink) 86.5%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.6%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 91.3%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.5%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.4%, transparent 100%);
-    --down: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 2.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 5.9%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 9.2%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 12.0%, var(--nib-ink) 14%, var(--nib-ink) 86%, color-mix(in srgb, var(--nib-ink) 92%, transparent) 88.0%, color-mix(in srgb, var(--nib-ink) 68%, transparent) 90.8%, color-mix(in srgb, var(--nib-ink) 35%, transparent) 94.1%, color-mix(in srgb, var(--nib-ink) 10%, transparent) 97.2%, transparent 100%);
-    -webkit-mask-image: var(--across), var(--down);
-    mask-image: var(--across), var(--down);
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
   }
   /* The picture itself is as clear as in Spotify's own panel, and shaded as it is there: only its top, and its foot, where it
      goes over into the room. (It was shaded all over as well, and looked washed out: the owner's picture of the two.) */
@@ -128,6 +134,37 @@
   .card {
     inset: 0;
   }
+  /* (from the window's top to its foot: soft at the sides alone) */
+  .card.tall {
+    -webkit-mask-image: var(--across);
+    mask-image: var(--across);
+  }
+  @container (min-width: 1180.02px) {
+    .beside.tall {
+      -webkit-mask-image: var(--across);
+      mask-image: var(--across);
+    }
+    .beside.clean,
+    .beside.print {
+      width: min(calc(86vh * 9 / 16), 34%);
+      -webkit-mask-image: none;
+      mask-image: none;
+      border-radius: var(--sk-panel-r, 18px);
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent),
+        0 34px 70px -28px rgba(0, 0, 0, 0.75);
+    }
+    .beside.print {
+      box-sizing: border-box;
+      /* fixed colour: the paper of a print, on every background */
+      border: 14px solid #f3f0e9;
+      border-radius: 3px;
+    }
+    /* (nothing of the name is on it there: no shade) */
+    .beside:not(.soft)::after {
+      content: none;
+    }
+  }
   /* (the whole of it: the sleeve is as tall as it, the record still in it to the right. In a narrower window it's the square one's) */
   @container (min-width: 1180.02px) {
     .cover {
@@ -135,10 +172,7 @@
       width: min(100%, 47vh);
       aspect-ratio: 9 / 16;
       translate: 0 -50%;
-      box-shadow:
-        3px 2px 5px rgba(0, 0, 0, 0.32),
-        16px 10px 30px -6px rgba(0, 0, 0, 0.55),
-        0 26px 44px -16px rgba(0, 0, 0, 0.6);
+      overflow: visible;
     }
     :global(.slv[data-size='45']) .cover {
       right: -25%;
@@ -153,6 +187,31 @@
     /* fixed colour: the sleeve's own light and fold */
     background: linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.2) 1.6%, transparent 3%), linear-gradient(125deg, rgba(255, 255, 255, 0.1), transparent 42%);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  }
+  /* (it comes out of the room on the left, and is a sleeve's sharp edge on the right, where the record is: the owner's ask) */
+  @container (min-width: 1180.02px) {
+    .cover canvas,
+    .cover::after {
+      border-radius: 0 3px 3px 0;
+      --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 8%, transparent) 6%, color-mix(in srgb, var(--nib-ink) 30%, transparent) 14%, color-mix(in srgb, var(--nib-ink) 62%, transparent) 23%, color-mix(in srgb, var(--nib-ink) 88%, transparent) 32%, var(--nib-ink) 40%);
+      -webkit-mask-image: var(--in);
+      mask-image: var(--in);
+    }
+    .cover::after {
+      /* fixed colour: the light on the sleeve; no fold, that side isn't there */
+      background: linear-gradient(270deg, rgba(255, 255, 255, 0.14), transparent 1.2%), linear-gradient(125deg, rgba(255, 255, 255, 0.08), transparent 42%);
+    }
+    /* (its shadow falls on the record alone) */
+    .cover::before {
+      content: '';
+      position: absolute;
+      inset: 1% 0 1% 55%;
+      z-index: -1;
+      border-radius: 3px;
+      box-shadow:
+        3px 2px 5px rgba(0, 0, 0, 0.32),
+        16px 8px 30px -6px rgba(0, 0, 0, 0.6);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .canvas {

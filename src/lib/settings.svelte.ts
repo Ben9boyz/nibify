@@ -73,14 +73,16 @@ const columnsOff = (saved: unknown, asked = true): SongColumn[] => LIST_COLUMNS.
 
 export type VinylSound = 'off' | 'soft' | 'worn';
 /** a song's Canvas in nibify's full screen: in the middle under the song's name and the buttons ('room'), to the left of all of it,
- *  on a tall sleeve with the record in it ('cover'); or whole, on a card of its own: on the left with the turntable under the
+ *  on a tall sleeve with the record in it ('cover'); or whole, on a card of its own: on the left with the turntable down
+ *  over its foot ('over'), or with the turntable under the
  *  name ('stand'), where the words are ('words'), where the turntable is ('deck'); or not (parts/FullCanvas) */
-export type FullCanvas = 'room' | 'beside' | 'cover' | 'stand' | 'words' | 'deck' | 'off';
+export type FullCanvas = 'room' | 'beside' | 'cover' | 'over' | 'stand' | 'words' | 'deck' | 'off';
 export const FULL_CANVAS = [
   ['room', 'In the middle'],
   ['beside', 'On the left'],
   ['cover', 'Tall sleeve'],
-  ['stand', 'Turntable lower'],
+  ['over', 'Behind the turntable'],
+  ['stand', 'Turntable under the name'],
   ['words', 'Instead of lyrics'],
   ['deck', 'Instead of turntable'],
   ['off', 'Off'],
@@ -88,12 +90,31 @@ export const FULL_CANVAS = [
 export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
   room: 'In full screen, a song’s video plays in the middle, the buttons on top of it.',
   beside: 'In full screen, a song’s video plays on the left, the turntable beside it.',
-  cover: 'In full screen, a song’s video is the album’s cover, on a tall sleeve with the record in it.',
+  cover: 'In full screen, a song’s video is the album’s cover, on a tall sleeve: soft on the left, sharp where the record comes out.',
+  over: 'In full screen, a song’s video stands on the left, and the turntable goes down in front of its foot.',
   stand: 'In full screen, a song’s video stands on the left, and the turntable goes down under the name.',
   words: 'In full screen, a song’s video stands where the lyrics and the queue are. Their buttons bring them back over it.',
   deck: 'In full screen, a song’s video stands where the turntable is. A song without one has the turntable.',
   off: 'In full screen, the record alone.',
 };
+
+/** how that Canvas is drawn, where it stands by itself: its edges gone over into the room, on a card, from the window's top to its
+ *  foot, or as a print with a white edge. In the middle, under the name, it's always soft; on the sleeve it's the sleeve's */
+export type CanvasLook = 'soft' | 'card' | 'tall' | 'print';
+export const CANVAS_LOOKS = [
+  ['soft', 'Soft edges'],
+  ['card', 'Clean card'],
+  ['tall', 'Full height'],
+  ['print', 'Print'],
+] as const;
+export const CANVAS_LOOK_HINTS: Record<CanvasLook, string> = {
+  soft: 'It melts into the background on every side.',
+  card: 'All of the picture, with round corners.',
+  tall: 'From the top of the window to the bottom, soft at the sides.',
+  print: 'All of the picture, with a white edge as on a photo.',
+};
+/** it can be chosen for the Canvas that stands there */
+export const hasLook = (on: FullCanvas): boolean => on === 'beside' || on === 'over' || on === 'stand' || on === 'words' || on === 'deck';
 
 export interface Settings {
   look: Look;
@@ -146,6 +167,7 @@ export interface Settings {
   fullCanvasAsked: true;
   /** the buttons over a Canvas in the middle come up at the foot of the video, not where they are without one */
   canvasLow: boolean;
+  canvasLook: CanvasLook;
   /** the full-screen turntable in Spotify's own whole screen (lib/whole.ts): off, as that says "press F11 to exit" over it. (It
    *  was on for a day as `fullWhole`, so that isn't read any more) */
   wholeScreen: boolean;
@@ -290,6 +312,7 @@ export function loadSettings(): Settings {
     fullCanvas: saved.fullCanvasAsked === true && FULL_CANVAS.some(([id]) => id === saved.fullCanvas) ? saved.fullCanvas! : 'off',
     fullCanvasAsked: true,
     canvasLow: saved.canvasLow === true,
+    canvasLook: CANVAS_LOOKS.some(([id]) => id === saved.canvasLook) ? saved.canvasLook! : 'soft',
     wholeScreen: saved.wholeScreen === true,
     coverLine: saved.coverLine === true && saved.coverLineAsked === true,
     coverLineAsked: true,
@@ -484,6 +507,10 @@ export function setSleeveFlies(sleeveFlies: boolean): void {
 }
 export function setCoverLine(coverLine: boolean): void {
   settings.coverLine = coverLine;
+  save();
+}
+export function setCanvasLook(canvasLook: CanvasLook): void {
+  settings.canvasLook = canvasLook;
   save();
 }
 export function setCanvasLow(canvasLow: boolean): void {

@@ -1,7 +1,7 @@
 // A song's Canvas in nibify's full screen (src/lib/canvasMirror.ts, src/parts/FullCanvas.svelte).
 import { render, waitFor } from '@testing-library/svelte';
 import FullCanvas from '../src/parts/FullCanvas.svelte';
-import { loadSettings, setCanvasLow, setFullCanvas } from '../src/lib/settings.svelte';
+import { CANVAS_LOOKS, FULL_CANVAS, hasLook, loadSettings, setCanvasLook, setCanvasLow, setFullCanvas } from '../src/lib/settings.svelte';
 import FullScreen from '../src/parts/FullScreen.svelte';
 import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
@@ -66,7 +66,7 @@ it('is a choice, off until it is asked for, and kept', () => {
 });
 
 it('has every place it can be kept, and nothing else', () => {
-  for (const on of ['room', 'beside', 'cover', 'stand', 'words', 'deck'] as const) {
+  for (const on of ['room', 'beside', 'cover', 'over', 'stand', 'words', 'deck'] as const) {
     setFullCanvas(on);
     expect(loadSettings().fullCanvas).toBe(on);
   }
@@ -93,4 +93,18 @@ it('where the lyrics are: their button brings them over it, and the Canvas back'
   await waitFor(() => expect(side()).toBe(true));
   unmount();
   setFullCanvas('off');
+});
+
+it('its look is kept, soft till another is chosen, and is only asked where it stands by itself', () => {
+  localStorage.clear();
+  expect(loadSettings().canvasLook).toBe('soft');
+  for (const [look] of CANVAS_LOOKS) {
+    setCanvasLook(look);
+    expect(loadSettings().canvasLook).toBe(look);
+    const { unmount } = render(FullCanvas, { track: fakeTrack('One'), paused: false, on: 'cover', look });
+    expect(document.querySelector('.canvas.cover')!.classList.contains('soft')).toBe(true);
+    unmount();
+  }
+  setCanvasLook('soft');
+  expect(FULL_CANVAS.map(([on]) => on).filter(hasLook)).toEqual(['beside', 'over', 'stand', 'words', 'deck']);
 });
