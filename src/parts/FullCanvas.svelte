@@ -166,6 +166,10 @@
     filter: brightness(var(--down)) saturate(1.12);
     transition: filter 0.9s ease;
   }
+  /* (from its very top: as far down as it goes) */
+  .under canvas {
+    object-position: 50% 0;
+  }
   .behind::after,
   .under::after {
     content: '';
@@ -176,7 +180,7 @@
   @container (min-width: 1180.02px) {
     .under {
       /* (wider than the picture is, for that: it begins behind the buttons) */
-      width: min(84vh, 56%);
+      width: min(78vh, 52%);
     }
   }
   /* (from the window's top to its foot: soft at the sides alone) */
