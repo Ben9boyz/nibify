@@ -1,13 +1,13 @@
 <!--
   The song's Canvas in full screen (lib/canvasMirror), as Settings → Turntable → Canvas video says: in the middle, the song's name
-  and the buttons on top of it, or on the left, melting into the room on every side; or on the cover itself. It
+  and the buttons on top of it, or on the left, melting into the room on every side; whole, on a card (FullScreen .card); or as the cover itself, on a tall sleeve. It
   fades in once it's there and out as the song goes; a song without one leaves everything as it was.
 -->
 <script lang="ts">
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover' | 'card'; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
@@ -124,6 +124,26 @@
     inset: 0;
     z-index: 1;
     border-radius: 3px;
+  }
+  .card {
+    inset: 0;
+  }
+  /* (the whole of it: the sleeve is as tall as it, the record still in it to the right. In a narrower window it's the square one's) */
+  @container (min-width: 1180.02px) {
+    .cover {
+      inset: 50% 0 auto auto;
+      width: min(100%, 47vh);
+      aspect-ratio: 9 / 16;
+      translate: 0 -50%;
+      box-shadow:
+        3px 2px 5px rgba(0, 0, 0, 0.32),
+        16px 10px 30px -6px rgba(0, 0, 0, 0.55),
+        0 26px 44px -16px rgba(0, 0, 0, 0.6);
+    }
+    :global(.slv[data-size='45']) .cover {
+      right: -25%;
+      width: min(163%, 47vh);
+    }
   }
   .cover::after {
     content: '';

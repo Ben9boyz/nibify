@@ -73,18 +73,25 @@ const columnsOff = (saved: unknown, asked = true): SongColumn[] => LIST_COLUMNS.
 
 export type VinylSound = 'off' | 'soft' | 'worn';
 /** a song's Canvas in nibify's full screen: in the middle under the song's name and the buttons ('room'), to the left of all of it,
- *  on the record's cover, or not (parts/FullCanvas) */
-export type FullCanvas = 'room' | 'beside' | 'cover' | 'off';
+ *  on a tall sleeve with the record in it ('cover'); or whole, on a card of its own: on the left with the turntable under the
+ *  name ('stand'), where the words are ('words'), where the turntable is ('deck'); or not (parts/FullCanvas) */
+export type FullCanvas = 'room' | 'beside' | 'cover' | 'stand' | 'words' | 'deck' | 'off';
 export const FULL_CANVAS = [
   ['room', 'In the middle'],
   ['beside', 'On the left'],
-  ['cover', 'On the cover'],
+  ['cover', 'Tall sleeve'],
+  ['stand', 'Turntable lower'],
+  ['words', 'Instead of lyrics'],
+  ['deck', 'Instead of turntable'],
   ['off', 'Off'],
 ] as const;
 export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
   room: 'In full screen, a song’s video plays in the middle, the buttons on top of it.',
   beside: 'In full screen, a song’s video plays on the left, the turntable beside it.',
-  cover: 'In full screen, a song’s video plays on the album’s cover.',
+  cover: 'In full screen, a song’s video is the album’s cover, on a tall sleeve with the record in it.',
+  stand: 'In full screen, a song’s video stands on the left, and the turntable goes down under the name.',
+  words: 'In full screen, a song’s video stands where the lyrics and the queue are. Their buttons bring them back over it.',
+  deck: 'In full screen, a song’s video stands where the turntable is. A song without one has the turntable.',
   off: 'In full screen, the record alone.',
 };
 
@@ -280,7 +287,7 @@ export function loadSettings(): Settings {
     pressesKnown: PRESSES.length,
     pressFor: Object.fromEntries(Object.entries(saved.pressFor ?? {}).filter(([, p]) => PRESSES.includes(p))),
     labelStyle: saved.labelStyle === 'art' ? 'art' : 'ring',
-    fullCanvas: saved.fullCanvasAsked === true && (saved.fullCanvas === 'room' || saved.fullCanvas === 'beside' || saved.fullCanvas === 'cover') ? saved.fullCanvas : 'off',
+    fullCanvas: saved.fullCanvasAsked === true && FULL_CANVAS.some(([id]) => id === saved.fullCanvas) ? saved.fullCanvas! : 'off',
     fullCanvasAsked: true,
     canvasLow: saved.canvasLow === true,
     wholeScreen: saved.wholeScreen === true,

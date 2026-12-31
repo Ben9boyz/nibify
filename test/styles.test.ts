@@ -122,11 +122,15 @@ it("an album's page is painted in its own colours over the rule that has Spotify
 });
 
 // (Spotify's own rules came after nibify's now and then: the big cover stood behind the turntable, and repeat's icon slid off)
-it("what Spotify could put back stays nibify's: the hidden cover, the icons' places", () => {
+it("what Spotify could put back stays nibify's: the hidden cover, the icons' places", async () => {
+  const { ICONS } = await import('../src/lib/icons');
   const css = readFileSync(join(__dirname, '../src/theme/nibify.css'), 'utf8');
   expect(css).toMatch(/nowPlayingWidget:not\(\[data-nib-np\]\) > \* \{\s*opacity: 0 !important;/);
   expect(css).toMatch(/\[data-nib-mouse\] button:focus-visible \{\s*outline: none !important;/);
   expect(css).toMatch(/\[data-nib-shuffle='on'\]/);
+  // (Smart Shuffle has its own icon in the bar too: the same one as in icons.ts)
+  const smart = /\[data-nib-shuffle='smart'\] [^{]*::before \{\s*--nib-icon: url\("data:image\/svg\+xml,([^"]+)"\)/.exec(css)![1]!;
+  expect(decodeURIComponent(smart).replace(" xmlns='http://www.w3.org/2000/svg'", '').replaceAll("'", '"')).toBe(ICONS.smart);
 });
 
 // Dune and Tide give each corner its own size: among other sizes in one rule that says nothing, and the corners came out square.

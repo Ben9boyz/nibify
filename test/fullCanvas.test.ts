@@ -2,7 +2,8 @@
 import { render, waitFor } from '@testing-library/svelte';
 import FullCanvas from '../src/parts/FullCanvas.svelte';
 import { loadSettings, setCanvasLow, setFullCanvas } from '../src/lib/settings.svelte';
-import { fakeTrack } from '../src/spotify/fake';
+import FullScreen from '../src/parts/FullScreen.svelte';
+import { createFakeSpotify, fakeTrack } from '../src/spotify/fake';
 
 const draws = vi.fn();
 let clip = 'blob:one';
@@ -62,4 +63,34 @@ it('is a choice, off until it is asked for, and kept', () => {
   setCanvasLow(true);
   expect(loadSettings().canvasLow).toBe(true);
   setCanvasLow(false);
+});
+
+it('has every place it can be kept, and nothing else', () => {
+  for (const on of ['room', 'beside', 'cover', 'stand', 'words', 'deck'] as const) {
+    setFullCanvas(on);
+    expect(loadSettings().fullCanvas).toBe(on);
+  }
+  localStorage.setItem('nibify:settings', JSON.stringify({ fullCanvas: 'ceiling', fullCanvasAsked: true }));
+  expect(loadSettings().fullCanvas).toBe('off');
+  setFullCanvas('off');
+});
+
+it('where the lyrics are: their button brings them over it, and the Canvas back', async () => {
+  clip = 'blob:words';
+  panel();
+  const spotify = createFakeSpotify();
+  spotify.play([fakeTrack('One')], 'spotify:album:one');
+  setFullCanvas('words');
+  const { unmount } = render(FullScreen, { spotify, onclose: () => {}, tickMs: 10 } as never);
+  const lyrics = () => document.querySelector<HTMLElement>('.sides [aria-label="Lyrics"]')!;
+  const side = () => document.querySelector('.side')!.classList.contains('under');
+  await waitFor(() => expect(side()).toBe(true), { timeout: 3000 });
+  expect(lyrics().getAttribute('aria-pressed')).toBe('false');
+  lyrics().click();
+  await waitFor(() => expect(side()).toBe(false));
+  expect(lyrics().getAttribute('aria-pressed')).toBe('true');
+  lyrics().click();
+  await waitFor(() => expect(side()).toBe(true));
+  unmount();
+  setFullCanvas('off');
 });

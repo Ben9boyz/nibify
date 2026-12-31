@@ -349,13 +349,33 @@ export function createSpicetifyAdapter(): SpotifyAdapter {
     if (!as.isVideo) song = as;
     return as;
   };
-  const smart = (): boolean => safe(() => (Player.data as any)?.smartShuffle ?? (Player.origin as any)?._state?.smartShuffle, false) === true;
+  const THEIR_SHUFFLE = ".Root__now-playing-bar .player-controls__left > button:first-child:not([data-testid]), .Root__now-playing-bar [data-testid='control-button-shuffle']";
+  /** Smart Shuffle as Spotify's own button in its bar shows it: marked 'mixed' in some versions; in others (the owner's) it says
+   *  so only in the listener's language, but has another drawing. How it's drawn with shuffle off is kept, to know that by.
+   *  (An album has no Smart Shuffle: whatever is drawn there is the plain one) */
+  const PLAIN_KEY = 'nibify:shuffle-drawn';
+  let plain: string | null = safe(() => Spicetify.LocalStorage.get(PLAIN_KEY), null) || null;
+  const drawnSmart = (): boolean => {
+    const button = document.querySelector(THEIR_SHUFFLE);
+    if (!button) return false;
+    const marked = button.getAttribute('aria-checked');
+    if (marked) return marked === 'mixed';
+    const drawn = [...button.querySelectorAll('path')].map((p) => p.getAttribute('d')).join(' ');
+    if (!drawn) return false;
+    const on = safe(() => Player.getShuffle(), false);
+    if ((!on || contextOf()?.startsWith('spotify:album:')) && drawn !== plain) {
+      plain = drawn;
+      safe(() => Spicetify.LocalStorage.set(PLAIN_KEY, drawn), undefined);
+    }
+    return on && !!plain && drawn !== plain;
+  };
+  const smart = (): boolean => safe(() => (Player.data as any)?.smartShuffle, false) === true || safe(() => (Player.origin as any)?._state?.smartShuffle, false) === true || drawnSmart();
   /** off, on, smart: as Spotify says now */
   const mode = () => (smart() ? 2 : safe(() => Player.getShuffle(), false) ? 1 : 0);
   /** Presses Spotify's own Shuffle in its bar, which has no name of its own but its place: the one way there is to Smart
    *  Shuffle. Whether that changed anything. */
   const pressTheirs = async (): Promise<boolean> => {
-    const button = document.querySelector<HTMLButtonElement>(".Root__now-playing-bar .player-controls__left > button:first-child:not([data-testid]), .Root__now-playing-bar [data-testid='control-button-shuffle']");
+    const button = document.querySelector<HTMLButtonElement>(THEIR_SHUFFLE);
     if (!button || button.disabled) return false;
     const was = mode();
     button.click();

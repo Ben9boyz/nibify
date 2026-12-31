@@ -6,6 +6,7 @@
 //    room's colours and nibify's order of its sections (nibify.css), the full-screen turntable at its top, and its
 //    Lyrics preview's words drawn as full screen draws them. Spotify's Canvas video stays mounted under the turntable
 //    (the 3D TV corner reads it); while one plays and the setting lets it, it shows instead (body.nib-np-video).
+import { wayNow } from './lib/shuffleMemory.svelte';
 import { every } from './lib/beat';
 import { mount, unmount, untrack } from 'svelte';
 import { overCanvas } from './lib/overCanvas';
@@ -388,7 +389,7 @@ function startBar(spotify: SpotifyAdapter, everyMs: number, modified: boolean): 
   // (shuffle on: Spotify's button says so in its label alone, in the listener's language, so nibify says it for nibify.css)
   const shuffled = () => {
     const buttons = document.querySelector<HTMLElement>(`:is(${BAR}) .player-controls__buttons`);
-    const is = spotify.nowPlaying().shuffle ? 'on' : 'off';
+    const is = wayNow(spotify.nowPlaying());
     if (buttons && buttons.dataset.nibShuffle !== is) buttons.dataset.nibShuffle = is;
   };
   shuffled();

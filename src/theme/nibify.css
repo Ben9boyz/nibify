@@ -2554,7 +2554,7 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .playe
 }
 /* as full screen has them (src/parts/FullScreen.svelte .pill, the owner's ask): the five on one piece of glass, its own
    icons drawn over Spotify's (the same drawings as src/lib/icons.ts: test/styles.test.ts), back and forward in the ink,
-   shuffle and repeat quieter. Smart shuffle, and a podcast's buttons, keep Spotify's icons. */
+   shuffle and repeat quieter; Smart Shuffle with its spark. A podcast's buttons keep Spotify's icons. */
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons {
   width: fit-content !important;
   margin: -4px auto 4px !important;
@@ -2582,11 +2582,11 @@ body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons :is([data-t
   color: var(--nib-ink) !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons :is([data-testid='control-button-skip-back'], [data-testid='control-button-skip-forward'], [data-testid='control-button-repeat']) svg,
-body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid], [aria-checked='mixed']) svg {
+body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid]) svg {
   opacity: 0;
 }
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons :is([data-testid='control-button-skip-back'], [data-testid='control-button-skip-forward'], [data-testid='control-button-repeat'])::before,
-body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid], [aria-checked='mixed'])::before {
+body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid])::before {
   content: '';
   /* (Spotify's button moves this one of its own to the left while it has the focus: held in the middle) */
   position: absolute !important;
@@ -2612,8 +2612,11 @@ body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons [data-testi
 body.nibify.nib-bar .Root__now-playing-bar .player-controls__buttons [data-testid='control-button-repeat'][aria-checked='mixed']::before {
   --nib-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 3l3 3-3 3'/%3E%3Cpath d='M4 11V9a3 3 0 0 1 3-3h13'/%3E%3Cpath d='M7 21l-3-3 3-3'/%3E%3Cpath d='M20 13v2a3 3 0 0 1-3 3H4'/%3E%3Cpath d='M11 10.8l1.4-1.1v4.8'/%3E%3C/svg%3E");
 }
-body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid], [aria-checked='mixed'])::before {
+body.nibify.nib-bar .Root__now-playing-bar .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid])::before {
   --nib-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3'/%3E%3C/svg%3E");
+}
+body.nibify.nib-bar .Root__now-playing-bar [data-nib-shuffle='smart'] .player-controls__left:has(> [data-testid='control-button-skip-back']) > button:first-child:not([data-testid])::before {
+  --nib-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12l5 5h4M3 17h4l7-7M18 14l3 3-3 3'/%3E%3Cpath d='M6 2.600l1.150 2.850L10 6.600 7.150 7.750 6 10.600 4.850 7.750 2 6.600l2.850-1.150z' fill='currentColor' stroke='none'/%3E%3Cpath d='M14 10l3-3h4M18 4l3 3-3 3'/%3E%3C/svg%3E");
 }
 /* the other round buttons: shuffle, back, forward, repeat, and lyrics, queue, devices, mute, mini player, full screen */
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:not([data-testid='control-button-playpause']) {
@@ -2644,11 +2647,11 @@ body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-
 }
 /* (switched on: shuffle, repeat, the lyrics or the queue open) */
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true']):not(#x),
-body.nibify.nib-bar .Root__now-playing-bar [data-nib-shuffle='on'] .player-controls__left > button:first-child:not([data-testid], #x) {
+body.nibify.nib-bar .Root__now-playing-bar :is([data-nib-shuffle='on'], [data-nib-shuffle='smart']) .player-controls__left > button:first-child:not([data-testid], #x) {
   color: var(--nib-brass) !important;
 }
 body.nibify.nib-bar .Root__now-playing-bar :is(.player-controls__buttons, .main-nowPlayingBar-extraControls) button:is([aria-checked='true'], [aria-checked='mixed'], [aria-pressed='true'], [data-active='true'])::after,
-body.nibify.nib-bar .Root__now-playing-bar [data-nib-shuffle='on'] .player-controls__left > button:first-child:not([data-testid])::after {
+body.nibify.nib-bar .Root__now-playing-bar :is([data-nib-shuffle='on'], [data-nib-shuffle='smart']) .player-controls__left > button:first-child:not([data-testid])::after {
   background-color: var(--nib-brass) !important;
 }
 /* the volume's line: a groove cut in the bar, lit as far as it's got, with a mixer's upright knob to hold. That is drawn

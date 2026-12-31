@@ -230,10 +230,35 @@
     left: 67%;
   }
   [data-canvas='cover'] .video {
-    left: 12%;
-    top: 26%;
+    left: 10%;
+    top: 12%;
     width: 24%;
-    height: 44%;
+    height: 76%;
+  }
+  [data-canvas='stand'] .video,
+  [data-canvas='deck'] .video {
+    left: 10%;
+  }
+  [data-canvas='stand'] .disc {
+    left: 40%;
+    top: 46%;
+    width: 24%;
+  }
+  [data-canvas='stand'] .said1 {
+    left: 39%;
+    top: 14%;
+  }
+  [data-canvas='words'] .video {
+    left: 71%;
+  }
+  [data-canvas='words'] .disc {
+    left: 9%;
+  }
+  [data-canvas='words'] .said1 {
+    left: 41%;
+  }
+  [data-canvas='deck'] .disc {
+    opacity: 0;
   }
   [data-canvas='off'] .video {
     left: 12%;

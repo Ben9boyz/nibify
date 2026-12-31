@@ -187,6 +187,26 @@ function bar(S: any, has: boolean) {
     S.Player.origin.setShuffle(true);
   });
 }
+it('Smart Shuffle that Spotify shows only by another drawing on its button: known by that, once the plain one was seen', async () => {
+  const { S, a } = record((s) => s);
+  bar(S, true);
+  const button = document.querySelector('button')!;
+  const draw = (d: string) => (button.innerHTML = `<svg><path d="${d}"/></svg>`);
+  S.Player.data.context = { uri: 'spotify:playlist:p' };
+  await a.setShuffle(false);
+  draw('M1 1');
+  expect(a.nowPlaying().smart).toBeUndefined();
+  await a.setShuffle(true);
+  expect(a.nowPlaying().smart).toBeUndefined();
+  draw('M2 2');
+  expect(a.nowPlaying()).toMatchObject({ shuffle: true, smart: true });
+  button.setAttribute('aria-checked', 'true');
+  expect(a.nowPlaying().smart).toBeUndefined();
+  button.setAttribute('aria-checked', 'mixed');
+  expect(a.nowPlaying().smart).toBe(true);
+  document.body.innerHTML = '';
+  delete (globalThis as any).Spicetify;
+});
 it('Smart Shuffle: on by Spotify’s own button, off by it too; a record that has none is just shuffled', async () => {
   const { S, a } = record((s) => s);
   bar(S, true);
