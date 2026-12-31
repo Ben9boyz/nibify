@@ -3045,6 +3045,21 @@ body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :foc
   scale: 1.15;
   opacity: 1;
 }
+/* (a theme's song may run along a shape, stars or rain: the volume along the same. It's cut out of the groove, which stands
+   still, so what fills it goes through the shapes and doesn't drag them along; and the handle, which would be cut too, is
+   Spotify's own there, beside the groove) */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-progressBarBg {
+  height: var(--sk-vol-cut-h, calc(var(--sk-vol-h, 6) * 1px)) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-progressBarBg > .x-progressBar-progressBarTrack {
+  -webkit-mask: var(--sk-vol-cut, none);
+  mask: var(--sk-vol-cut, none);
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .playback-progressbar:is(:hover, :focus-within, :active) .progress-bar__slider {
+  border-radius: 50%;
+  background: var(--sk-knob, var(--nib-ink)) !important;
+  opacity: var(--sk-vol-hold, 0) !important;
+}
 /* the song's line: full screen's, thin and plain, and nothing standing on it */
 body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {
   height: 4px !important;
@@ -4246,6 +4261,64 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   content: none;
 }
 
+/* Forest's branches round the player (src/lib/vines.ts draws them, src/lib/vinesOn.svelte.ts lays them): over the panel's and the
+   bar's edges, under whatever opens over the window, and in nobody's way. Its wood is the theme's (skins.css), its leaves the
+   playing album's two colours, or the theme's own green while nothing plays */
+.nib-vines {
+  --nib-leaf: var(--nib-aura, var(--nib-brass));
+  --nib-leaf-two: var(--nib-aura-two, var(--nib-leaf));
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+body.nib-cleared .nib-vines,
+body:not(.nib-bar) .nib-vines {
+  opacity: 0;
+}
+.nib-vines > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.nib-vines .shade {
+  fill: var(--nib-shadow);
+  opacity: 0.42;
+}
+.nib-vines .limbs {
+  fill: var(--sk-bark);
+  stroke: var(--sk-bark-deep);
+  stroke-width: 0.7px;
+}
+.nib-vines .furrows {
+  fill: var(--sk-bark-deep);
+  opacity: 0.72;
+}
+.nib-vines .light {
+  fill: var(--sk-bark-lit);
+  opacity: 0.6;
+}
+.nib-vines :is(.one),
+.nib-vines :is(.two) {
+  stroke-width: 0.6px;
+}
+.nib-vines .one {
+  fill: var(--nib-leaf);
+  stroke: color-mix(in srgb, var(--nib-leaf) 55%, var(--nib-shadow));
+}
+.nib-vines .two {
+  fill: var(--nib-leaf-two);
+  stroke: color-mix(in srgb, var(--nib-leaf-two) 55%, var(--nib-shadow));
+}
+.nib-vines .ribs {
+  fill: none;
+  stroke: color-mix(in srgb, var(--nib-ink) 60%, transparent);
+  stroke-width: 0.55px;
+}
+
 /* What each theme (src/lib/themes.ts), and Spotify's look, makes of nibify's parts: its lettering, what its buttons and panels are cut from, the
    line a song runs along, and how covers are framed. Each theme says it in the tokens below (--sk-…); the rules that lay them
    on come first, once for all. Without a theme none of this is there. Colours come from the room's tokens; what a thing is
@@ -4558,7 +4631,8 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   background-clip: text;
 }
 
-/* ── Forest: dark oiled walnut, a thread of moss light along its edge. (To build with: covers on shelves) ── */
+/* ── Forest: dark oiled walnut, a thread of moss light along its edge, covers on shelves of the same wood, and a tree's branches
+   round the player (src/lib/vines.ts; laid on in nibify.css) ── */
 :root[data-nib-scene='forest'] {
   /* (the shelf under it, and how far it lifts off) */
   --sk-foot: 25px;
@@ -4569,6 +4643,12 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-wood: #5b3d26;
   --sk-wood-dark: #2e1d11;
   --sk-plank: #8a5f3b;
+  /* (how dark it is right under a shelf) */
+  --sk-shelf-shade: 46%;
+  /* fixed colour: bark, its furrows, and the light along it */
+  --sk-bark: #6b4a30;
+  --sk-bark-deep: #26170d;
+  --sk-bark-lit: #b08a62;
   --sk-tilt: 0;
   --sk-pill-r: 999px;
   --sk-btn: color-mix(in srgb, var(--nib-brass) 12%, transparent);
@@ -4603,6 +4683,10 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-wood: #ecd9bb;
   --sk-wood-dark: #dcc39c;
   --sk-plank: #f3e3c8;
+  --sk-shelf-shade: 14%;
+  --sk-bark: #8d6b4a;
+  --sk-bark-deep: #5a4029;
+  --sk-bark-lit: #cbab84;
   --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
   --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
   --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
@@ -4621,8 +4705,11 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   aspect-ratio: 1;
   padding-bottom: 22px;
   background:
-    linear-gradient(var(--sk-plank) 0 2px, color-mix(in srgb, var(--sk-plank) 55%, var(--sk-wood)) 2px, var(--sk-wood-dark) 12px, transparent 12px) bottom / 100% 22px no-repeat,
-    linear-gradient(color-mix(in srgb, var(--nib-shadow) 46%, transparent), transparent) bottom / 100% 12px no-repeat;
+    linear-gradient(color-mix(in srgb, var(--sk-plank) 85%, transparent), color-mix(in srgb, var(--sk-plank) 30%, transparent)) 0 calc(100% - 20px) / 100% 2px no-repeat,
+    /* (the bar's own grain, on the bar's own wood) */
+    var(--nib-texture, none) 0 calc(100% - 10px) / 512px 12px repeat-x,
+    linear-gradient(var(--sk-wood), var(--sk-wood-dark)) 0 calc(100% - 10px) / 100% 12px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--nib-shadow) var(--sk-shelf-shade), transparent), transparent) bottom / 100% 12px no-repeat;
 }
 :root[data-nib-scene='forest'] body.nibify :is(.acc-page) :is(.acc-cover),
 :root[data-nib-scene='forest'] body.nibify :is(.acc-page) :is(.acc-tile-img),
