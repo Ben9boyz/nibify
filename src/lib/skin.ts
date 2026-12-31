@@ -44,7 +44,7 @@ const TOKENS: Record<Part, readonly string[]> = {
   play: ['--sk-play', '--sk-play-ink', '--sk-play-edge', '--sk-play-r', '--sk-play-c'],
   covers: ['--sk-cover-r', '--sk-frame', '--sk-mat', '--sk-name', '--sk-name-track', '--sk-foot', '--sk-side', '--sk-tilt', '--sk-halo', '--sk-line-r', '--sk-back', '--sk-back-on'],
   line: ['--sk-h', '--sk-h-r', '--sk-fill', '--sk-groove', '--sk-cut', '--sk-cut-h'],
-  knob: ['--sk-knob', '--sk-knob-w', '--sk-knob-h', '--sk-knob-r', '--sk-knob-edge', '--sk-knob-cut', '--sk-knob-rest', '--sk-knob-rim', '--sk-vol-h', '--sk-vol-groove', '--sk-vol-dent', '--sk-vol-fill'],
+  knob: ['--sk-knob', '--sk-knob-w', '--sk-knob-h', '--sk-knob-r', '--sk-knob-edge', '--sk-knob-cut', '--sk-knob-rest', '--sk-knob-rim', '--sk-vol-h', '--sk-vol-groove', '--sk-vol-dent', '--sk-vol-fill', '--sk-vol-cut', '--sk-vol-cut-h', '--sk-vol-hold'],
 };
 const PART_OF = new Map(PARTS.flatMap((p) => TOKENS[p].map((t) => [t, p] as const)));
 /** what's the room's, not a part's (`behind`) */
@@ -231,7 +231,11 @@ export function skinOf(d: Design): string {
     // (nibify's volume beside a theme's line would fill as that does)
     if (from('knob') === 'nibify' && from('line') !== 'nibify') says.set('--sk-vol-fill', 'linear-gradient(var(--nib-brass), var(--nib-brass))');
     // (Spotify's plain handle beside a theme's line: the volume fills as the song does, or one was white and the other in colour)
-    if (from('knob') === 'spotify' && isPainted(from('line'))) says.set('--sk-vol-fill', 'var(--sk-fill)');
+    if (from('knob') === 'spotify' && isPainted(from('line'))) {
+      says.set('--sk-vol-fill', 'var(--sk-fill)');
+      // (…and is cut to the same shape: stars, both of them. Tide's was right as it is, the owner's word)
+      if (from('line') !== 'tide' && (says.get('--sk-cut') ?? 'initial') !== 'initial') for (const [k, v] of [['--sk-vol-cut', 'var(--sk-cut)'], ['--sk-vol-cut-h', 'var(--sk-cut-h)'], ['--sk-vol-groove', 'var(--sk-groove)'], ['--sk-vol-hold', '1']] as const) says.set(k, v);
+    }
     for (const [k, v] of [...dials, ...painted(d, side)]) says.set(k, v);
     if (from('panels') !== 'glass') {
       const now = says.get('--sk-panel') ?? 'initial';

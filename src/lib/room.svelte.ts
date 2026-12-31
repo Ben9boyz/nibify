@@ -811,9 +811,11 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     });
     $effect(() => set('--nib-amb', glowFor({ playing: !!look, palette: look?.palette ?? null }).amb));
     $effect(() => {
-      const c = theme || made ? auraColour(aura, how) : null;
-      if (c) set('--nib-aura', c);
-      else root.style.removeProperty('--nib-aura');
+      for (const [k, which] of [['--nib-aura', 'one'], ['--nib-aura-two', 'two']] as const) {
+        const c = theme || made ? auraColour(aura, how, which) : null;
+        if (c) set(k, c);
+        else root.style.removeProperty(k);
+      }
     });
     // a theme's scene in the album's light: painted once for each album, and faded over to (the live one turns by itself)
     $effect(() => {
@@ -903,7 +905,7 @@ export function startRoom(spotify: SpotifyAdapter, opts: RoomOptions = {}): () =
     document.removeEventListener('visibilitychange', shown);
     window.removeEventListener('focus', day);
     paint(null);
-    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-aura', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
+    for (const k of [...CLOCK, ...DARK, '--nib-amb', '--nib-aura', '--nib-aura-two', '--nib-cover', '--nib-texture', '--nib-veil', '--nib-dance-veil', '--nib-muted']) root.style.removeProperty(k);
     delete root.dataset.light;
     delete root.dataset.nibCover;
     root.style.removeProperty('--nib-pane-veil');

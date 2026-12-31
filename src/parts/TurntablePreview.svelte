@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { deckNow } from '../lib/bases';
   import { onRecord } from '../lib/onRecord.svelte';
   import { tiltFor, type Tilt } from '../lib/palette';
   import { settings } from '../lib/settings.svelte';
@@ -54,7 +55,7 @@
 </script>
 
 <div class="preview" class:big role="group" aria-label="Preview" onpointermove={follow} onpointerleave={() => (pointer = null)}>
-  <div class="deckbox" class:plinth={settings.deck !== 'none'}>
+  <div class="deckbox" class:plinth={deckNow() !== 'none'}>
     <Deck bind:el={deck} {track} paused={false} needle={record.needle ?? ARM} record="{record.onDeck || 'blank'}{small ? ' 45' : ''}" size={small ? '45' : 'lp'} gaps={record.gaps} {tilt} />
   </div>
   <div class="about">

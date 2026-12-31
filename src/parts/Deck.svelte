@@ -11,6 +11,7 @@
   import type { TransitionConfig } from 'svelte/transition';
   import type { DiscSize } from '../lib/discs';
   import type { Tilt } from '../lib/palette';
+  import { deckNow } from '../lib/bases';
   import { heldRecord } from '../lib/heldRecord.svelte';
   import { settings } from '../lib/settings.svelte';
   import type { Track } from '../spotify/adapter';
@@ -121,7 +122,7 @@
           labelStyle={settings.labelStyle}
           arm={settings.arm}
           armShape={settings.armShape}
-          deck={settings.deck}
+          deck={deckNow()}
           empty={gone}
           {needle}
           {record}
@@ -133,7 +134,7 @@
       </div>
     {:else}
       <div class="slv" data-size="lp" class:gone><Sleeve image={null} title="" /></div>
-      <div class="tt"><Turntable blank empty={gone} arm={settings.arm} armShape={settings.armShape} deck={settings.deck} label="pick a record ★ pick a record ★" description="An empty turntable" /></div>
+      <div class="tt"><Turntable blank empty={gone} arm={settings.arm} armShape={settings.armShape} deck={deckNow()} label="pick a record ★ pick a record ★" description="An empty turntable" /></div>
     {/if}
   </div>
 </div>

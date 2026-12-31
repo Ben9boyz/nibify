@@ -2734,6 +2734,21 @@ body.nibify.nib-bar .Root__now-playing-bar .playback-progressbar:is(:hover, :foc
   scale: 1.15;
   opacity: 1;
 }
+/* (a theme's song may run along a shape, stars or rain: the volume along the same. It's cut out of the groove, which stands
+   still, so what fills it goes through the shapes and doesn't drag them along; and the handle, which would be cut too, is
+   Spotify's own there, beside the groove) */
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-progressBarBg {
+  height: var(--sk-vol-cut-h, calc(var(--sk-vol-h, 6) * 1px)) !important;
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .x-progressBar-progressBarBg > .x-progressBar-progressBarTrack {
+  -webkit-mask: var(--sk-vol-cut, none);
+  mask: var(--sk-vol-cut, none);
+}
+body.nibify.nib-bar .Root__now-playing-bar .main-nowPlayingBar-volumeBar .playback-progressbar:is(:hover, :focus-within, :active) .progress-bar__slider {
+  border-radius: 50%;
+  background: var(--sk-knob, var(--nib-ink)) !important;
+  opacity: var(--sk-vol-hold, 0) !important;
+}
 /* the song's line: full screen's, thin and plain, and nothing standing on it */
 body.nibify.nib-bar .Root__now-playing-bar .playback-bar .x-progressBar-progressBarBg {
   height: 4px !important;
@@ -3865,4 +3880,61 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
 }
 :root body.nibify.nibify.nibify .acc-page :is(.acc-col-head, .acc-tidy-head) .acc-title::after {
   content: none;
+}
+
+/* Forest's branches round the player (src/lib/vines.ts draws them, src/lib/vinesOn.svelte.ts lays them): over the panel's and the
+   bar's edges, under whatever opens over the window, and in nobody's way. Its wood is the theme's (skins.css), its leaves the
+   playing album's two colours, or the theme's own green while nothing plays */
+.nib-vines {
+  --nib-leaf: var(--nib-aura, var(--nib-brass));
+  --nib-leaf-two: var(--nib-aura-two, var(--nib-leaf));
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+body.nib-cleared .nib-vines,
+body:not(.nib-bar) .nib-vines {
+  opacity: 0;
+}
+.nib-vines > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.nib-vines .shade {
+  fill: var(--nib-shadow);
+  opacity: 0.42;
+}
+.nib-vines .limbs {
+  fill: var(--sk-bark);
+  stroke: var(--sk-bark-deep);
+  stroke-width: 0.7px;
+}
+.nib-vines .furrows {
+  fill: var(--sk-bark-deep);
+  opacity: 0.72;
+}
+.nib-vines .light {
+  fill: var(--sk-bark-lit);
+  opacity: 0.6;
+}
+.nib-vines :is(.one, .two) {
+  stroke-width: 0.6px;
+}
+.nib-vines .one {
+  fill: var(--nib-leaf);
+  stroke: color-mix(in srgb, var(--nib-leaf) 55%, var(--nib-shadow));
+}
+.nib-vines .two {
+  fill: var(--nib-leaf-two);
+  stroke: color-mix(in srgb, var(--nib-leaf-two) 55%, var(--nib-shadow));
+}
+.nib-vines .ribs {
+  fill: none;
+  stroke: color-mix(in srgb, var(--nib-ink) 60%, transparent);
+  stroke-width: 0.55px;
 }

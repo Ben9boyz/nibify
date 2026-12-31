@@ -87,10 +87,10 @@ export function lightsFromPixels(px: Uint8ClampedArray): Lights | null {
 
 export const auraOf = (lights: Lights | null | undefined): Aura | null => (lights ? { one: even(rgb(lights[0])), two: even(rgb(lights[1])), much: 1 } : null);
 
-/** The same light on nibify's own parts (skins.css --nib-aura): its first colour, clear in a dark room, pale in a light one. */
-export function auraColour(aura: Aura | null, scheme: 'dark' | 'light'): string | null {
+/** The same light on nibify's own parts (skins.css --nib-aura; --nib-aura-two): its first colour, or its other, clear in a dark room, pale in a light one. */
+export function auraColour(aura: Aura | null, scheme: 'dark' | 'light', which: 'one' | 'two' = 'one'): string | null {
   if (!aura) return null;
-  const { one, much } = aura;
+  const { [which]: light, much } = aura;
   const at = scheme === 'dark' ? 0.44 : 0.74;
-  return hex(one.map((v) => (1 + (v - 1) * (0.4 + 0.6 * much)) * at) as RGB);
+  return hex(light.map((v) => (1 + (v - 1) * (0.4 + 0.6 * much)) * at) as RGB);
 }

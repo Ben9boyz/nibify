@@ -151,9 +151,9 @@ export function cleanOwn(saved: unknown): OwnTheme | null {
 let made = 0;
 export const newId = (): string => `own-${Date.now().toString(36)}-${(made++).toString(36)}`;
 
-/** The painted themes as they're made. One clean base for all of them, as the owner has it: the covers as Aurora's are, and the
- *  volume quiet. On that each has its own lettering, glass, play button and song's line; the rest of what a theme has in
- *  skins.css (its shelves, film, snapshots, arches) is there to build with. */
+/** The painted themes as they're made. One clean base for all of them, as the owner has it: the covers as Aurora's are (Forest's
+ *  on its shelves), and the volume quiet. On that each has its own lettering, glass, play button and song's line; the rest of what a theme has in
+ *  skins.css (its film, snapshots, arches) is there to build with. */
 interface Recipe {
   parts?: Partial<Record<Part, From>>;
   texture?: Design['texture'];
@@ -161,7 +161,8 @@ interface Recipe {
 }
 const RECIPES: Record<Exclude<Painted, 'midnight'>, Recipe & { dials?: Partial<Record<Dial, number>> }> = {
   starlight: { texture: 'stars' },
-  forest: {},
+  // (its covers on shelves of the wood the bottom bar is of; the branches round the player: lib/vines.ts)
+  forest: { parts: { covers: 'forest' }, texture: 'wood' },
   sunset: { texture: 'none' },
   jazz: { texture: 'none' },
   noir: { texture: 'none', grey: true },

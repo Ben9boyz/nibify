@@ -45,14 +45,14 @@ const PAINTED: Record<Painted, ThemeLook> = {
   },
   starlight: {
     name: 'Starlight',
-    said: 'Hairlines, and the song as stars',
+    said: 'A clear night, and the song as stars',
     scheme: 'dark',
-    dark: { ground: '#111116', accent: '#dfe2f2', backdrop: lit('#1d1a38', '#15203e', '#0c0d1d', '#05050d'), shows: ['#5c5c70', '#081018'] },
+    dark: { ground: '#08090d', accent: '#dfe2f2', backdrop: lit('#0d0f1a', '#0b1120', '#06070c', '#030408'), shows: ['#2a2d3c', '#020306'] },
     light: { ground: '#f1f0f4', accent: '#4c4a63', backdrop: lit('#f8f7fc', '#dcdaf2', '#f3f1fa', '#e9eaf5'), shows: ['#f6f5fb', '#c5b6da'] },
   },
   forest: {
     name: 'Forest',
-    said: 'Dark walnut, a thread of moss light',
+    said: 'Walnut shelves, and a tree round the player',
     scheme: 'dark',
     dark: { ground: '#1d4633', accent: '#a9c48f', backdrop: lit('#3d7a55', '#5b5320', '#143524', '#06130c'), shows: ['#58673e', '#06130c'] },
     light: { ground: '#dcebdd', accent: '#4d6b3a', backdrop: lit('#cfe6da', '#a9c9b2', '#e4f0dc', '#8fb59a'), shows: ['#f2f6cf', '#7fa78c'] },

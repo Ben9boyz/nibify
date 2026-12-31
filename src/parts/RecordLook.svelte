@@ -27,6 +27,7 @@
 
 <script lang="ts">
   import { FULL_CANVAS, FULL_CANVAS_HINTS, setArm, setArmShape, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
+  import { themeBase } from '../lib/bases';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
   import Plinth from './Plinth.svelte';
@@ -64,6 +65,7 @@
     ['straight', 'Straight'],
   ] as const;
   const DECKS = [
+    ['theme', 'Theme'],
     ['none', 'None'],
     ['wood', 'Walnut'],
     ['oak', 'Oak'],
@@ -135,9 +137,10 @@
       {/snippet}
     </Chips>
     <Chips label="Arm shape" options={SHAPES} value={settings.armShape} onpick={(v: ArmShape) => setArmShape(v)} />
-    <Chips label="Base" options={DECKS} value={settings.deck} onpick={(v: Deck) => setDeck(v)}>
-      {#snippet before(v: Deck)}
-        <span class="base" aria-hidden="true">{#if v !== 'none'}<Plinth deck={v} small />{/if}<span class="platter"></span></span>
+    <Chips label="Base" options={DECKS} value={settings.deckTheme ? 'theme' as const : settings.deck} onpick={(v: Deck | 'theme') => setDeck(v)} hint={settings.deckTheme ? 'As each theme has it: wood in Forest, rosewood in Jazz Bar.' : ''}>
+      {#snippet before(v: Deck | 'theme')}
+        {@const of = v === 'theme' ? (themeBase() ?? settings.deck) : v}
+        <span class="base" aria-hidden="true">{#if of !== 'none'}<Plinth deck={of} small />{/if}<span class="platter"></span></span>
       {/snippet}
     </Chips>
   </section>

@@ -10,6 +10,7 @@
   wind 5 s, ↑ ↓ turn the volume, M mutes, L likes. The controls stay where they are; only the pointer goes, at rest.
 -->
 <script lang="ts">
+  import { deckNow } from '../lib/bases';
   import { canMove, ownBehind } from '../lib/room.svelte';
   import { themeOf } from '../lib/themes';
   import { afterLayout } from '../lib/afterLayout';
@@ -573,7 +574,7 @@
   {/if}
 
   <div class="stage" class:middle={lay === 'room'} class:onvideo={lay === 'behind' || lay === 'under'} class:alone class:quiet inert={holding}>
-    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:tall={canvasOn && settings.fullCanvas === 'cover'} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
+    <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:tall={canvasOn && settings.fullCanvas === 'cover'} class:plinth={deckNow() !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
     {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" bind:shows={canvasOn} />{/snippet}
 
     <div class="np" bind:this={np} class:idle={empty} style:--sink={sink}>
@@ -1240,7 +1241,9 @@
   }
   .vol input::-webkit-slider-runnable-track {
     --lit: calc(var(--sk-knob-w, 10) / 2 * var(--px) + (100% - var(--sk-knob-w, 10) * var(--px)) * var(--part));
-    height: calc(var(--sk-vol-h, 6) * var(--px));
+    height: var(--sk-vol-cut-h, calc(var(--sk-vol-h, 6) * var(--px)));
+    -webkit-mask: var(--sk-vol-cut, none);
+    mask: var(--sk-vol-cut, none);
     background:
       var(--sk-vol-fill, var(--sk-fill, linear-gradient(var(--nib-brass), var(--nib-brass)))) 0 0 / var(--lit) 100% no-repeat,
       var(--sk-vol-groove, color-mix(in srgb, var(--nib-ink) 13%, transparent));

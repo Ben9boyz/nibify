@@ -168,27 +168,27 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   }
   return c;
 }`,
-  // the stars and nothing else: the Milky Way across them, a chart's thin lines; by day the chart itself, ink on pale paper
+  // a clear night far from any town: all but black, the stars white, each blinking in its own time, and the Milky Way faint among
+  // them. No lines, no figures. By day the same sky as a print: ink on pale paper
   starlight: `
 vec2 star(vec2 i) { return i + 0.5 + 0.72 * (vec2(hash(i + 3.1), hash(i + 7.7)) - 0.5); }
-// (each star as sharp as the screen is: its edge is one pixel, however large the window)
-float field(vec2 p, float n, float t, float seed, float px) {
+// (each star as sharp as the screen is: its edge is one pixel, however large the window. some: how many of the places have one)
+vec3 field(vec2 p, float n, float t, float seed, float px, float some) {
   vec2 g = p * n, i = floor(g);
   float r = hash(i + seed);
-  float big = pow(hash(i + seed + 1.3), 9.0);
+  // (few are bright, most are hardly there)
+  float big = pow(hash(i + seed + 1.3), 12.0);
   vec2 to = abs(g - star(i + seed) + seed) / n;
   float d = length(to);
-  float core = max(0.62 * px, 0.0004 + 0.0011 * big);
-  // (the largest have rays, as through a lens)
-  float rays = smoothstep(0.7, 0.95, big) * (exp(-to.x / (0.6 * px) - to.y * 190.0) + exp(-to.y / (0.6 * px) - to.x * 190.0));
-  float glint = 0.7 + 0.3 * sin(t * (0.3 + 0.8 * r) + r * 40.0);
-  return step(0.6, r) * glint * (smoothstep(core + 0.5 * px, core - 0.5 * px, d) * (0.3 + 0.7 * big) + 0.45 * rays + big * 0.12 * exp(-d * 260.0));
-}
-float line1(vec2 p, vec2 a, vec2 b) {
-  vec2 v = b - a, w = p - a;
-  float k = dot(w, v) / dot(v, v);
-  // (it stops short of the stars it joins)
-  return length(w - v * clamp(k, 0.1, 0.9));
+  float core = max(0.55 * px, 0.0003 + 0.0011 * big);
+  float rays = smoothstep(0.75, 0.97, big) * (exp(-to.x / (0.6 * px) - to.y * 230.0) + exp(-to.y / (0.6 * px) - to.x * 230.0));
+  // it twinkles: two rhythms of its own through each other, now and then nearly out, now and then a flash
+  float own = hash(i + seed + 5.9);
+  float blink1 = sin(t * (0.9 + 1.9 * r) + own * 40.0), blink2 = sin(t * (2.3 + 2.6 * own) + r * 60.0);
+  float glint = 0.62 + 0.3 * blink1 + 0.2 * blink2 + 0.75 * pow(max(0.0, 0.5 * (blink1 + blink2)), 8.0);
+  float light = step(1.0 - some, r) * max(0.08, glint) * (smoothstep(core + 0.5 * px, core - 0.5 * px, d) * (0.16 + 0.84 * big + 0.3 * own * own) + 0.4 * rays + big * 0.1 * exp(-d * 300.0));
+  // (a few a little warm, a few a little cold: never the album's)
+  return light * mix(vec3(1.0, 0.9, 0.78), vec3(0.8, 0.89, 1.0), smoothstep(0.1, 0.9, hash(i + seed + 9.1)));
 }
 vec3 scene(vec2 p, float wide, float t, float px) {
   // the sky turns, slowly
@@ -198,34 +198,19 @@ vec3 scene(vec2 p, float wide, float t, float px) {
   vec2 q = vec2(cs * v.x - sn * v.y, sn * v.x + cs * v.y) + 9.0;
   // (the near stars lean more than the far ones)
   vec2 near = q + lean, far1 = q + 0.35 * lean;
-  // (the whole sky in the album's colours: one low down, the other high up)
-  float sky = 0.95 - 0.8 * day;
-  vec3 c = mix(aura(dn(vec3(0.16, 0.175, 0.31), vec3(0.88, 0.885, 0.95)), one, sky), aura(dn(vec3(0.07, 0.078, 0.17), vec3(0.94, 0.935, 0.975)), two, sky), smoothstep(-0.05, 0.95, p.y + 0.22 * (cloud(q * 0.9 + t * 0.004) - 0.5)));
+  // (the sky alone has the album's colours, and by night hardly any light to have them in)
+  float sky = 0.8 - 0.65 * day;
+  vec3 c = mix(aura(dn(vec3(0.031, 0.036, 0.055), vec3(0.88, 0.885, 0.95)), one, sky), aura(dn(vec3(0.011, 0.013, 0.022), vec3(0.94, 0.935, 0.975)), two, sky), smoothstep(-0.05, 0.8, p.y + 0.2 * (cloud(q * 0.9 + t * 0.004) - 0.5)));
   float across = dot(q - 9.0, vec2(0.5, 0.866)) + 0.13 + 0.09 * (cloud(q * 1.3) - 0.5);
-  float band = exp(-across * across * 16.0);
+  float band = exp(-across * across * 15.0);
   float dust = cloud(q * 3.1 + 5.0);
-  float milk = band * (0.35 + 0.9 * smoothstep(0.32, 0.75, dust));
-  vec3 hue = mix(aura(dn(vec3(0.17, 0.17, 0.3), vec3(0.8, 0.8, 0.95)), one, 0.95 - 0.62 * day), aura(dn(vec3(0.23, 0.15, 0.27), vec3(0.93, 0.82, 0.93)), two, 0.95 - 0.62 * day), smoothstep(0.35, 0.65, noise(q * 1.7)));
-  c = mix(c + hue * milk * (1.0 - 0.55 * band * smoothstep(0.5, 0.72, cloud(q * 2.3 + 11.0))), mix(c, hue, 0.75 * milk), day);
-  float s = field(near, 21.0, t, 0.0, px) + field(q + 0.6 * lean, 38.0, t, 17.0, px) + (0.3 + 0.8 * band) * field(far1, 74.0, t, 31.0, px) + band * 0.6 * field(far1, 120.0, t, 53.0, px);
-  c += (dn(vec3(0.9, 0.93, 1.0), vec3(-0.5, -0.47, -0.36))) * s;
-  // a few of them joined into figures
-  vec2 g = near * 4.6, i = floor(g);
-  float fine = max(px, 0.0008);
-  float joined = 1.0, node = 1.0;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 at = i + vec2(float(x), float(y));
-    vec2 a = star(at);
-    if (hash(at + 11.0) > 0.56) joined = min(joined, line1(g, a, star(at + vec2(1.0, 0.0))));
-    if (hash(at + 23.0) > 0.66) joined = min(joined, line1(g, a, star(at + vec2(0.0, 1.0))));
-    node = min(node, length(g - a));
-  }
-  float where1 = smoothstep(0.47, 0.6, noise(q * 1.25 + 2.0));
-  c += dn(vec3(0.5, 0.53, 0.6), vec3(-0.42, -0.4, -0.3)) * where1 * (0.62 * smoothstep(1.25, 0.45, joined / (4.6 * fine)) + 0.1 * exp(-joined * 60.0) + 1.4 * smoothstep(0.011 + 2.3 * px, 0.011 - 2.3 * px, node) + 0.3 * exp(-node * 34.0));
-  // the chart's rings, round the pole
-  float far = length(v);
-  float ring = min(abs(fract(far * 3.4) - 0.5) / 3.4, 1.0);
-  c += dn(vec3(0.026, 0.03, 0.05), vec3(-0.075, -0.07, -0.05)) * smoothstep(1.2 * fine, 0.4 * fine, ring);
+  float milk = band * smoothstep(0.34, 0.8, dust) * (1.0 - 0.7 * smoothstep(0.48, 0.7, cloud(q * 2.3 + 11.0)));
+  vec3 hue = mix(aura(dn(vec3(0.05, 0.054, 0.075), vec3(0.8, 0.8, 0.95)), one, 0.4 - 0.1 * day), aura(dn(vec3(0.062, 0.05, 0.066), vec3(0.93, 0.82, 0.93)), two, 0.4 - 0.1 * day), smoothstep(0.35, 0.65, noise(q * 1.7)));
+  c = mix(c + hue * milk, mix(c, hue, 0.6 * milk), day);
+  // (thick in one place, thin in another, as they are)
+  float thick1 = 0.35 + 0.9 * smoothstep(0.3, 0.7, noise(q * 2.6 + 4.0));
+  vec3 s = field(near, 17.0, t, 0.0, px, 0.3) + field(q + 0.6 * lean, 34.0, t, 17.0, px, 0.34) * thick1 + 0.62 * field(far1, 66.0, t, 31.0, px, 0.3) * (0.4 + 1.1 * band) * thick1 + 0.5 * band * field(far1, 125.0, t, 53.0, px, 0.42);
+  c = mix(c + 1.15 * s, c - vec3(0.52, 0.49, 0.38) * dot(s, vec3(0.333)), day);
   return c;
 }`,
   // no more than the light in such a place: dark walls, a few low lamps out of sight, the smoke going through them
@@ -259,8 +244,8 @@ ${SCENES[theme]}
 void main() {
   vec2 p = gl_FragCoord.xy / size.y;
   vec3 c = scene(p, size.x / size.y, t, 1.0 / size.y);
-  // (what's between its lights goes with them)
-  c = mix(aura(c, mix(one, two, smoothstep(0.1, 0.95, p.y)), ${theme === 'noir' ? '0.02' : '0.72 - 0.44 * day'}), room, veil);
+  // (what's between its lights goes with them; Starlight's stars stay white, and its sky has them already)
+  c = mix(aura(c, mix(one, two, smoothstep(0.1, 0.95, p.y)), ${theme === 'noir' ? '0.02' : theme === 'starlight' ? '0.0' : '0.72 - 0.44 * day'}), room, veil);
   // (a grain too fine to see, or its long soft slopes show their steps)
   c += (hash(gl_FragCoord.xy * 0.37) - 0.5) / 130.0;
   gl_FragColor = vec4(c, 1.0);

@@ -269,7 +269,8 @@
   background-clip: text;
 }
 
-/* ── Forest: dark oiled walnut, a thread of moss light along its edge. (To build with: covers on shelves) ── */
+/* ── Forest: dark oiled walnut, a thread of moss light along its edge, covers on shelves of the same wood, and a tree's branches
+   round the player (src/lib/vines.ts; laid on in nibify.css) ── */
 :root[data-nib-scene='forest'] {
   /* (the shelf under it, and how far it lifts off) */
   --sk-foot: 25px;
@@ -280,6 +281,12 @@
   --sk-wood: #5b3d26;
   --sk-wood-dark: #2e1d11;
   --sk-plank: #8a5f3b;
+  /* (how dark it is right under a shelf) */
+  --sk-shelf-shade: 46%;
+  /* fixed colour: bark, its furrows, and the light along it */
+  --sk-bark: #6b4a30;
+  --sk-bark-deep: #26170d;
+  --sk-bark-lit: #b08a62;
   --sk-tilt: 0;
   --sk-pill-r: 999px;
   --sk-btn: color-mix(in srgb, var(--nib-brass) 12%, transparent);
@@ -314,6 +321,10 @@
   --sk-wood: #ecd9bb;
   --sk-wood-dark: #dcc39c;
   --sk-plank: #f3e3c8;
+  --sk-shelf-shade: 14%;
+  --sk-bark: #8d6b4a;
+  --sk-bark-deep: #5a4029;
+  --sk-bark-lit: #cbab84;
   --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
   --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
   --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
@@ -329,8 +340,11 @@
   aspect-ratio: 1;
   padding-bottom: 22px;
   background:
-    linear-gradient(var(--sk-plank) 0 2px, color-mix(in srgb, var(--sk-plank) 55%, var(--sk-wood)) 2px, var(--sk-wood-dark) 12px, transparent 12px) bottom / 100% 22px no-repeat,
-    linear-gradient(color-mix(in srgb, var(--nib-shadow) 46%, transparent), transparent) bottom / 100% 12px no-repeat;
+    linear-gradient(color-mix(in srgb, var(--sk-plank) 85%, transparent), color-mix(in srgb, var(--sk-plank) 30%, transparent)) 0 calc(100% - 20px) / 100% 2px no-repeat,
+    /* (the bar's own grain, on the bar's own wood) */
+    var(--nib-texture, none) 0 calc(100% - 10px) / 512px 12px repeat-x,
+    linear-gradient(var(--sk-wood), var(--sk-wood-dark)) 0 calc(100% - 10px) / 100% 12px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--nib-shadow) var(--sk-shelf-shade), transparent), transparent) bottom / 100% 12px no-repeat;
 }
 :root[data-nib-scene='forest'] body.nibify :is(.acc-page, .nib-library-view-host) :is(.acc-cover, .acc-tile-img) {
   margin-bottom: 18px;

@@ -39,6 +39,9 @@ describe('a theme', () => {
 
   it('Starlight’s stars are drawn to the pixel, and lean with the pointer by a few pixels at the very most', () => {
     expect(SCENES.starlight).toMatch(/core \+ 0\.5 \* px/);
+    // (the album's colours are the sky's, never the stars'; and no lines are drawn between them)
+    expect(sceneCode('starlight')).toMatch(/smoothstep\(0\.1, 0\.95, p\.y\)\), 0\.0\)/);
+    expect(SCENES.starlight).not.toMatch(/line1|joined/);
     const live = readFileSync('src/lib/live.ts', 'utf8');
     expect(live).toMatch(/theme === 'starlight' \? box\.w \* \(devicePixelRatio/);
     expect(Number(readFileSync('src/lib/brush.ts', 'utf8').match(/const LEAN = ([\d.]+)/)![1]) * 1394).toBeLessThan(5);

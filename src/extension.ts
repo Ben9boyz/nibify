@@ -4,6 +4,7 @@ import { startLettering } from './lib/lettering';
 import fonts from './theme/fonts.css?inline';
 import { homeChanged, ownHome, VIEW_PATHS as OWN_VIEWS } from './home';
 import { startRoom } from './lib/room.svelte';
+import { startVines } from './lib/vinesOn.svelte';
 import { startAhead } from './lib/ahead';
 import { startFreezes } from './lib/freezes';
 import { startNamesAtOnce } from './lib/namesAtOnce';
@@ -83,6 +84,8 @@ whenReady(() => {
   document.body.classList.add('nibify');
   // the room takes the playing cover's colour, or the clock's (#6)
   part('room', () => startRoom(spotify));
+  // Forest's branches round the player
+  part('branches', () => startVines());
   // and the next song's cover is read while this one plays
   part('next cover', () => startAhead(spotify));
   part('names at once', () => startNamesAtOnce(spotify));

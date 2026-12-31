@@ -151,6 +151,8 @@ export interface Settings {
   arm: Arm;
   armShape: ArmShape;
   deck: Deck;
+  /** …unless the theme has one of its own to stand on (lib/bases.ts): on until a base is picked by hand */
+  deckTheme: boolean;
   /** the mode Spotify opens in */
   startMode: ListenMode;
   lockAsk: LockAsk;
@@ -291,6 +293,7 @@ export function loadSettings(saved = readSaved()): Settings {
     arm: ARMS.find((a) => a === saved.arm) ?? 'black',
     armShape: saved.armShape === 'straight' ? 'straight' : 'curved',
     deck: DECKS.find((d) => d === saved.deck) ?? 'acrylic',
+    deckTheme: saved.deckTheme !== false,
     startMode: saved.startMode === 'intentional' ? 'intentional' : 'free',
     // (always the pop-up now: with Intentional on you're always asked, the owner's ask. The other is out of Settings)
     lockAsk: 'popup',
@@ -503,8 +506,10 @@ export function setArmShape(shape: ArmShape): void {
   settings.armShape = shape;
   save();
 }
-export function setDeck(deck: Deck): void {
-  settings.deck = deck;
+/** 'theme': as the theme has it, and what was picked last where it has none */
+export function setDeck(deck: Deck | 'theme'): void {
+  settings.deckTheme = deck === 'theme';
+  if (deck !== 'theme') settings.deck = deck;
   save();
 }
 export function setStartMode(startMode: ListenMode): void {
