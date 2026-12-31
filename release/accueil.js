@@ -1270,7 +1270,16 @@ const ShuffleIcon = () =>
 // bibliothèque native (trouvé par l'extension, window.AccueilCore.findItemMenu). En secours, les
 // menus exposés par Spicetify (sans « PlaylistMenu », qui n'est pas un menu contextuel).
 const FALLBACK_MENUS = { album: "AlbumMenu", artist: "ArtistMenu", track: "TrackMenu", show: "PodcastShowMenu" };
-function withMenu(uri, el, extra = {}) {
+// nibify: a cover isn't put inside Spotify's menu component, which is looked for in Spotify's code as it starts: when that
+// had another one (the window begun over for an update), it drew nothing, and every playlist was gone with it. A cover
+// asks NibifyMenuHost for its menu instead, as nibify's own rows do: at worst a right-click opens none.
+const withMenu = (uri, el) => (uri?.split(":")[1] ? React.cloneElement(el, { onContextMenu: (e) => {
+  if (!document.querySelector("[data-nib-menu-host]")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  window.dispatchEvent(new CustomEvent("nibify:menu", { detail: { uri, x: e.clientX, y: e.clientY } }));
+} }) : el);
+function inMenu(uri, el, extra = {}) {
   const RC = Spicetify.ReactComponent;
   const type = uri?.split(":")[1];
   if (!RC?.RightClickMenu || !type) return el;
@@ -1377,7 +1386,7 @@ function NibifyMenuHost() {
     spot.current.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 2 }));
   }, [at]);
   return h("span", { "data-nib-menu-host": "" },
-    at && withMenu(at.uri, h("span", { key: at.n, ref: spot, style: { position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" } }), at.song));
+    at && inMenu(at.uri, h("span", { key: at.n, ref: spot, style: { position: "fixed", left: at.x, top: at.y, width: 1, height: 1, pointerEvents: "none" } }), at.song));
 }
 
 // nibify: a cover loads the smallest of Spotify's copies that's sharp at the size it's shown (an album's, an artist's

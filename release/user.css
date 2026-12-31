@@ -4530,36 +4530,36 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   background-clip: text;
 }
 
-/* ── Forest: the records stand on walnut shelves; oiled wood wherever there's a panel, and one thing in amber ── */
+/* ── Forest: dark oiled walnut, a thread of moss light along its edge. (To build with: covers on shelves) ── */
 :root[data-nib-scene='forest'] {
   /* (the shelf under it, and how far it lifts off) */
   --sk-foot: 25px;
   --sk-row: var(--sk-btn);
-  --nib-display: 'Bitter';
+  --nib-display: 'Newsreader';
   --sk-slant: normal;
   /* fixed colour: walnut, in the light and out of it */
   --sk-wood: #5b3d26;
   --sk-wood-dark: #2e1d11;
   --sk-plank: #8a5f3b;
   --sk-tilt: 0;
-  --sk-pill-r: 14px;
-  --sk-btn: linear-gradient(180deg, color-mix(in srgb, var(--sk-wood) 92%, transparent), color-mix(in srgb, var(--sk-wood-dark) 92%, transparent));
-  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 84%, var(--nib-ink)), var(--nib-brass));
-  --sk-btn-ink: var(--nib-on-brass);
-  --sk-pick: var(--sk-btn-on);
+  --sk-pill-r: 999px;
+  --sk-btn: color-mix(in srgb, var(--nib-brass) 12%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 40%, transparent);
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent), 0 5px 12px -6px var(--nib-shadow);
-  --sk-slab: var(--nib-texture, none), linear-gradient(180deg, color-mix(in srgb, var(--sk-wood) 88%, transparent), color-mix(in srgb, var(--sk-wood-dark) 88%, transparent));
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-brass) 11%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent), 0 6px 14px -8px var(--nib-shadow);
-  --sk-slab-r: 14px;
-  --sk-panel: var(--nib-texture, none), linear-gradient(180deg, color-mix(in srgb, var(--sk-wood-dark) 84%, transparent), color-mix(in srgb, var(--sk-wood-dark) 94%, transparent));
-  --sk-panel-r: 16px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 14%, transparent), 0 18px 40px -20px var(--nib-shadow);
-  --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 78%, var(--nib-ink)), var(--nib-brass));
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
+  --sk-slab-r: 999px;
+  --sk-panel: linear-gradient(90deg, transparent 4%, var(--nib-brass) 38%, transparent 92%) top / 100% 1.5px no-repeat, var(--nib-texture, none), linear-gradient(180deg, color-mix(in srgb, var(--sk-wood-dark) 72%, transparent), color-mix(in srgb, var(--sk-wood-dark) 88%, transparent));
+  --sk-panel-r: 18px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 8%, transparent);
+  --sk-play: linear-gradient(160deg, var(--nib-ink), color-mix(in srgb, var(--nib-brass) 85%, var(--nib-ink)) 75%);
   --sk-play-ink: var(--nib-on-brass);
-  --sk-play-edge: 0 0 22px -7px var(--nib-brass);
-  --sk-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
+  --sk-play-edge: 0 0 22px -8px var(--nib-brass);
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 35%, transparent), var(--nib-brass) 80%, var(--nib-ink));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 4px;
   --sk-frame: 0 10px 20px -8px var(--nib-shadow);
@@ -4575,6 +4575,11 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-wood: #ecd9bb;
   --sk-wood-dark: #dcc39c;
   --sk-plank: #f3e3c8;
+  --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
+  --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-panel: linear-gradient(90deg, transparent 4%, var(--nib-brass) 38%, transparent 92%) top / 100% 1.5px no-repeat, var(--nib-texture, none), linear-gradient(180deg, color-mix(in srgb, #fbf5e8 78%, transparent), color-mix(in srgb, var(--sk-wood) 62%, transparent));
+  --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, transparent), var(--nib-brass));
 }
 /* (the shelf's front edge, right under the covers: a lit top, its thickness, its shadow on the wall) */
 :root[data-nib-scene='forest'] body.nibify :is(.acc-page) :is(.acc-card)::after,
@@ -4626,34 +4631,32 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   translate: 0 -7px;
 }
 
-/* ── Sunset: a seventies hi-fi: everything round, and four stripes running through it ── */
+/* ── Sunset: evening glass, its upper edge a horizon in the sky's colours, and the song goes through them ── */
 :root[data-nib-scene='sunset'] {
-  --nib-display: 'Righteous';
+  --nib-display: 'Outfit';
   --sk-slant: normal;
-  --sk-aside: 'Manrope';
   /* fixed colour: the sky's own, from high up down to the sun */
   --sk-high: #7b3fa8;
   --sk-mid: #e0457b;
   --sk-low: #ffb35c;
-  --sk-stripes: var(--sk-low) 0 25%, var(--nib-brass) 25% 50%, var(--sk-mid) 50% 75%, var(--sk-high) 75%;
   --sk-tilt: 0;
   --sk-line-r: 19px;
-  --sk-btn: color-mix(in srgb, var(--sk-mid) 20%, transparent);
-  --sk-btn-on: linear-gradient(180deg, var(--sk-low) 0 46%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-room)) 46% 51%, var(--nib-brass) 51% 66%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-room)) 66% 73%, var(--sk-mid) 73% 84%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-room)) 84% 92%, var(--sk-mid) 92%);
-  --sk-btn-ink: var(--nib-on-brass);
-  --sk-pick: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 84%, var(--sk-low)), var(--nib-brass));
+  --sk-btn: color-mix(in srgb, var(--nib-brass) 13%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 40%, transparent);
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-low) 26%, transparent);
-  --sk-slab: linear-gradient(100deg, color-mix(in srgb, var(--sk-high) 30%, transparent), color-mix(in srgb, var(--sk-mid) 22%, transparent));
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-brass) 12%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-low) 24%, transparent);
-  --sk-panel: linear-gradient(var(--sk-stripes)) top / 100% 8px no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-high) 16%, color-mix(in srgb, var(--nib-panel) 62%, transparent)), color-mix(in srgb, var(--sk-mid) 12%, color-mix(in srgb, var(--nib-panel) 66%, transparent)));
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
+  --sk-panel: linear-gradient(90deg, transparent 3%, var(--sk-high) 22%, var(--sk-mid) 48%, var(--sk-low) 72%, transparent 97%) top / 100% 1.5px no-repeat, radial-gradient(70% 90px at 64% 0, color-mix(in srgb, var(--sk-mid) 20%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--nib-panel) 60%, transparent), color-mix(in srgb, var(--nib-shadow) 30%, color-mix(in srgb, var(--nib-panel) 54%, transparent)));
   --sk-panel-r: 24px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-low) 26%, transparent);
-  --sk-play: linear-gradient(180deg, var(--sk-low), var(--nib-brass) 60%, var(--sk-mid));
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 8%, transparent);
+  --sk-play: linear-gradient(150deg, color-mix(in srgb, var(--sk-low) 70%, var(--nib-ink)), var(--nib-brass) 55%, color-mix(in srgb, var(--sk-mid) 55%, var(--nib-brass)));
   --sk-play-ink: var(--nib-on-brass);
-  --sk-play-edge: 0 0 24px -7px var(--nib-brass);
-  --sk-h: 5px;
+  --sk-play-edge: 0 0 24px -8px var(--sk-low);
+  --sk-h: 4px;
   --sk-fill: linear-gradient(90deg, var(--sk-high), var(--sk-mid) 45%, var(--nib-brass) 80%, var(--sk-low));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 13%, transparent);
   --sk-cover-r: 14px;
@@ -4664,65 +4667,64 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-knob-r: 50%;
   --sk-knob: linear-gradient(transparent 56%, var(--nib-room) 56% 63%, transparent 63% 74%, var(--nib-room) 74% 84%, transparent 84%), var(--sk-play);
   --sk-knob-edge: 0 0 0 1px color-mix(in srgb, var(--nib-room) 60%, transparent);
+  --sk-track: -0.01em;
+  --sk-weight: 500;
 }
 :root[data-nib-scene='sunset'][data-ground='light'] {
   /* (pale lettering lies on both: no pale start, and the stripes under the letters) */
-  --sk-btn-on: linear-gradient(180deg, var(--nib-brass) 0 74%, var(--sk-low) 74% 82%, var(--sk-mid) 82% 91%, var(--sk-high) 91%);
   --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--sk-low) 22%, var(--nib-brass)), var(--nib-brass) 60%, color-mix(in srgb, var(--sk-mid) 60%, var(--nib-brass)));
   /* fixed colour: the same sky as the sun comes up */
   --sk-high: #9a68bd;
   --sk-mid: #d94a72;
   --sk-low: #ec7d50;
+  --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
+  --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-panel: linear-gradient(90deg, transparent 3%, var(--sk-high) 22%, var(--sk-mid) 48%, var(--sk-low) 72%, transparent 97%) top / 100% 1.5px no-repeat, radial-gradient(70% 90px at 64% 0, color-mix(in srgb, var(--sk-low) 20%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, #ffffff 58%, transparent), color-mix(in srgb, #ffffff 36%, transparent));
 }
 
-:root[data-nib-scene='sunset'] body.nibify .acc-page .acc-title::after {
-  content: '';
-  display: inline-block;
-  width: 190px;
-  height: 0.62em;
-  margin-left: 18px;
-  border-radius: 1em 0 0 1em;
-  background: linear-gradient(var(--sk-stripes));
-  -webkit-mask: linear-gradient(90deg, currentColor 40%, transparent);
-  mask: linear-gradient(90deg, currentColor 40%, transparent);
-  translate: 0 0.04em;
+:root[data-nib-scene='sunset'] body.nibify .acc-page .acc-title {
+  width: fit-content;
+  color: transparent;
+  background: linear-gradient(90deg, var(--nib-ink) 30%, var(--nib-brass));
+  background-clip: text;
 }
 
-/* ── Noir: a contact sheet: each row a strip of film, black and white, cut square; only what's under the hand, or playing,
-   has its colour. The song is a strip of it too ── */
+/* ── Noir: black glass with one long gleam across it, black and white; only what's under the hand, or playing, has its
+   colour. (To build with: covers on strips of film) ── */
 :root[data-nib-scene='noir'] {
   --sk-foot: 19px;
   --sk-row: color-mix(in srgb, var(--nib-ink) 13%, transparent);
-  --sk-row-r: 0px;
+  --sk-row-r: 8px;
   --nib-display: 'Bodoni Moda';
   /* fixed colour: film, and the light through its holes */
   --sk-film: #0a0a0a;
   --sk-hole: #d9d9d9;
   --sk-tilt: 0;
-  --sk-pill-r: 0px;
+  --sk-pill-r: 999px;
   --sk-line-r: 0px;
   --sk-name: italic 500 14px/1.3 'Bodoni Moda';
-  --sk-btn-r: 0px;
-  --sk-btn: color-mix(in srgb, var(--nib-shadow) 52%, transparent);
-  --sk-btn-on: var(--nib-ink);
-  --sk-btn-ink: var(--nib-room);
-  --sk-pick: var(--sk-btn-on);
+  --sk-btn-r: 50%;
+  --sk-btn: color-mix(in srgb, var(--nib-ink) 9%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-ink) 22%, transparent);
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-ink);
   --sk-pick-ink: var(--nib-room);
-  --sk-btn-edge: none;
-  --sk-slab: color-mix(in srgb, var(--nib-shadow) 52%, transparent);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-ink) 8%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: none;
-  --sk-slab-r: 0px;
-  --sk-panel: color-mix(in srgb, var(--nib-shadow) 58%, transparent);
-  --sk-panel-r: 0px;
-  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 26%, transparent);
-  --sk-play-r: 0px;
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
+  --sk-slab-r: 999px;
+  --sk-panel: linear-gradient(118deg, transparent 22%, color-mix(in srgb, var(--sk-lit) 7%, transparent) 40%, color-mix(in srgb, var(--sk-lit) 2%, transparent) 48%, transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--nib-shadow) 54%, transparent), color-mix(in srgb, var(--nib-shadow) 72%, transparent));
+  --sk-panel-r: 12px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 13%, transparent);
+  --sk-play-r: 50%;
   --sk-play: var(--nib-ink);
   --sk-play-ink: var(--nib-room);
   --sk-play-edge: none;
-  --sk-h: 9px;
-  --sk-fill: repeating-linear-gradient(90deg, var(--nib-shadow) 0 3px, transparent 3px 9px) 3px 1.5px / 9px 1.5px repeat-x, repeating-linear-gradient(90deg, var(--nib-shadow) 0 3px, transparent 3px 9px) 3px calc(100% - 1.5px) / 9px 1.5px repeat-x, linear-gradient(var(--nib-ink), var(--nib-ink));
-  --sk-groove: color-mix(in srgb, var(--nib-ink) 16%, transparent);
+  --sk-h: 3px;
+  --sk-fill: linear-gradient(var(--nib-ink), var(--nib-ink));
+  --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
   --sk-cover-r: 0px;
   --sk-frame: 0 14px 26px -12px var(--nib-shadow);
   /* the volume's handle: a plain stroke */
@@ -4737,9 +4739,10 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   /* fixed colour: white wall */
   --sk-btn: color-mix(in srgb, #ffffff 74%, transparent);
   --sk-slab: color-mix(in srgb, #ffffff 74%, transparent);
-  --sk-panel: color-mix(in srgb, #ffffff 66%, transparent);
+  --sk-panel: linear-gradient(118deg, transparent 22%, color-mix(in srgb, #ffffff 60%, transparent) 40%, transparent 62%), linear-gradient(180deg, color-mix(in srgb, #ffffff 58%, transparent), color-mix(in srgb, #ffffff 38%, transparent));
   --nib-shadow: #ffffff;
   --sk-frame: 0 14px 26px -12px color-mix(in srgb, var(--nib-ink) 50%, transparent);
+  --sk-btn-on: color-mix(in srgb, #ffffff 96%, transparent);
 }
 :root[data-nib-scene='noir'] body.nibify .acc-page .acc-title {
   font-style: italic;
@@ -4787,12 +4790,12 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   transform: rotate(0deg);
 }
 
-/* ── Paper: the covers are snapshots, their names written under them; everything else is clean white card ── */
+/* ── Paper: clean white card with a soft shadow, one warm ink. (To build with: covers as snapshots, their names by hand) ── */
 :root[data-nib-scene='paper'] {
   --sk-side: 7px;
   --sk-foot: 5px;
   --sk-row-r: 3px;
-  --nib-display: 'Caprasimo';
+  --nib-display: 'Instrument Serif';
   --sk-slant: normal;
   --sk-aside: 'Manrope';
   /* fixed colour: white card */
@@ -4801,22 +4804,22 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-name: 700 18px/1 'Caveat Variable', 'Caveat';
   --sk-under: color-mix(in srgb, var(--nib-ink) 24%, transparent);
   --sk-btn: var(--sk-card);
-  --sk-btn-on: var(--nib-brass);
-  --sk-btn-ink: var(--nib-on-brass);
-  --sk-pick: var(--sk-btn-on);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 24%, var(--sk-card));
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
   --sk-btn-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 5px 10px -5px var(--sk-under);
   --sk-slab: var(--sk-card);
   --sk-slab-line: transparent;
   --sk-slab-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 7px 14px -8px var(--sk-under);
-  --sk-slab-r: 12px;
+  --sk-slab-r: 999px;
   --sk-panel: var(--nib-texture, none), color-mix(in srgb, var(--sk-card) 92%, transparent);
-  --sk-panel-r: 14px;
-  --sk-panel-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 14%, transparent), 0 16px 30px -18px color-mix(in srgb, var(--nib-ink) 60%, transparent);
+  --sk-panel-r: 16px;
+  --sk-panel-edge: 0 1px 1px color-mix(in srgb, var(--nib-ink) 10%, transparent), 0 18px 34px -22px color-mix(in srgb, var(--nib-ink) 55%, transparent);
   --sk-play: var(--nib-brass);
   --sk-play-ink: var(--nib-on-brass);
-  --sk-play-edge: 0 5px 10px -5px var(--sk-under);
-  --sk-h: 5px;
+  --sk-play-edge: 0 6px 12px -7px var(--sk-under);
+  --sk-h: 4px;
   --sk-fill: linear-gradient(var(--nib-brass), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 14%, transparent);
   --sk-cover-r: 1px;
@@ -4827,6 +4830,9 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-knob-r: 50%;
   --sk-knob: var(--sk-card);
   --sk-knob-edge: inset 0 0 0 3px var(--nib-brass), 0 2px 4px -1px var(--sk-under);
+  --sk-title: 34px;
+  --sk-weight: 400;
+  --sk-bar-name: 19px;
 }
 :root[data-nib-scene='paper'][data-ground='dark'] {
   /* fixed colour: night-blue card */
@@ -4866,7 +4872,7 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   unicode-bidi: plaintext;
 }
 
-/* ── Blossom: milk glass, and a petal for everything: buttons, covers, panels ── */
+/* ── Blossom: milk glass with a blush at its upper edge, everything round. (To build with: covers like petals) ── */
 :root[data-nib-scene='blossom'] {
   --sk-row: color-mix(in srgb, var(--sk-milk) 70%, transparent);
   /* (Settings' panel is milk already) */
@@ -4878,25 +4884,25 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-milk: #ffffff;
   --sk-tilt: 0;
   --sk-line-r: 34px 34px 34px 9px;
-  --sk-pill-r: 21px 21px 21px 6px;
-  --sk-btn-r: 50% 50% 50% 14%;
+  --sk-pill-r: 999px;
+  --sk-btn-r: 50%;
   --sk-btn: color-mix(in srgb, var(--sk-milk) 66%, transparent);
-  --sk-btn-on: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 72%, var(--sk-milk)), var(--nib-brass));
-  --sk-btn-ink: var(--nib-on-brass);
-  --sk-pick: var(--sk-btn-on);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 26%, color-mix(in srgb, var(--sk-milk) 80%, transparent));
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
   --sk-btn-edge: none;
   --sk-slab: color-mix(in srgb, var(--sk-milk) 66%, transparent);
   --sk-slab-line: transparent;
   --sk-slab-edge: none;
-  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-milk) 68%, transparent), color-mix(in srgb, var(--sk-milk) 48%, transparent));
-  --sk-panel-r: 32px 32px 32px 9px;
-  --sk-panel-edge: 0 20px 40px -26px color-mix(in srgb, var(--nib-brass) 60%, transparent);
-  --sk-play-r: 50% 50% 50% 14%;
+  --sk-panel: radial-gradient(80% 120px at 30% 0, color-mix(in srgb, var(--nib-brass) 16%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-milk) 66%, transparent), color-mix(in srgb, var(--sk-milk) 44%, transparent));
+  --sk-panel-r: 30px;
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 34%, transparent), 0 20px 40px -26px color-mix(in srgb, var(--nib-brass) 60%, transparent);
+  --sk-play-r: 50%;
   --sk-play: linear-gradient(215deg, color-mix(in srgb, var(--nib-brass) 88%, var(--sk-milk)), var(--nib-brass) 70%);
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 6px 14px -7px var(--nib-brass);
-  --sk-h: 5px;
+  --sk-h: 4px;
   --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 34%, var(--sk-milk)), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--nib-brass) 16%, transparent);
   --sk-cover-r: 28px 28px 28px 5px;
@@ -4904,13 +4910,16 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   /* the volume's handle: a petal */
   --sk-knob-w: 16;
   --sk-knob-h: 16;
-  --sk-knob-r: var(--sk-play-r);
+  --sk-knob-r: 50% 50% 50% 14%;
   --sk-knob: var(--sk-play);
   --sk-knob-edge: 0 3px 6px -3px var(--nib-brass);
 }
 :root[data-nib-scene='blossom'][data-ground='dark'] {
   /* fixed colour: plum glass, by night */
   --sk-milk: #5b3352;
+  --sk-btn: color-mix(in srgb, var(--nib-ink) 8%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 34%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-ink) 8%, transparent);
 }
 
 /* ── Tide: sea glass: every button a pebble the water has worn, no two alike, and the song a wave that fills ── */
@@ -4977,43 +4986,42 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   mask: var(--sk-cut);
 }
 
-/* ── Night Rain: signs: everything drawn with a glass tube, unlit till it's on, in two colours of gas ── */
+/* ── Night Rain: dark wet glass, two signs' light lying at its foot, and the song from the one to the other ── */
 :root[data-nib-scene='rain'] {
   --sk-row: linear-gradient(90deg, color-mix(in srgb, var(--sk-gas) 22%, transparent), transparent);
   --sk-row-r: 12px;
-  --nib-display: 'Tilt Neon';
+  --nib-display: 'Sora';
   --sk-slant: normal;
-  --sk-title: 32px;
-  --sk-track: 0.01em;
+  --sk-title: 28px;
+  --sk-track: -0.02em;
   /* fixed colour: the two gases, and a tube's white heart */
   --sk-gas: #ff5fb4;
   --sk-gas-two: #4fd6ff;
   --sk-core: #fff1fa;
   --sk-tilt: 0;
   --sk-line-r: 16px;
-  --sk-tube: inset 0 0 0 1.5px color-mix(in srgb, var(--sk-gas-two) 46%, transparent);
-  --sk-btn-r: 14px;
-  --sk-btn: color-mix(in srgb, var(--nib-shadow) 34%, transparent);
-  --sk-btn-on: color-mix(in srgb, var(--sk-gas) 26%, transparent);
-  --sk-btn-ink: var(--sk-core);
-  --sk-pick: var(--sk-btn-on);
-  --sk-pick-ink: var(--sk-core);
-  --sk-btn-edge: var(--sk-tube);
-  --sk-slab: color-mix(in srgb, var(--nib-shadow) 34%, transparent);
+  --sk-btn-r: 50%;
+  --sk-btn: color-mix(in srgb, var(--sk-gas-two) 10%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--sk-gas-two) 30%, transparent);
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
+  --sk-pick-ink: var(--nib-on-brass);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-gas-two) 9%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: var(--sk-tube);
-  --sk-slab-r: 16px;
-  --sk-pill-r: 14px;
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
+  --sk-slab-r: 999px;
+  --sk-pill-r: 999px;
   /* (dark wet glass, the signs' light at its foot) */
-  --sk-panel: linear-gradient(0deg, color-mix(in srgb, var(--sk-gas) 9%, transparent), transparent 42%), color-mix(in srgb, var(--nib-shadow) 40%, transparent);
+  --sk-panel: radial-gradient(60% 90px at 62% 100%, color-mix(in srgb, var(--sk-gas) 17%, transparent), transparent) no-repeat, radial-gradient(50% 80px at 26% 100%, color-mix(in srgb, var(--sk-gas-two) 12%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--nib-shadow) 34%, transparent), color-mix(in srgb, var(--nib-shadow) 50%, transparent));
   --sk-panel-r: 20px;
-  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gas-two) 20%, transparent);
-  --sk-play-r: 34%;
-  --sk-play: color-mix(in srgb, var(--sk-gas) 24%, var(--nib-room));
-  --sk-play-ink: var(--sk-core);
-  --sk-play-edge: inset 0 0 0 2px var(--sk-gas), 0 0 14px -3px var(--sk-gas);
-  --sk-h: 5px;
-  --sk-fill: linear-gradient(180deg, var(--sk-gas) 20%, var(--sk-core) 42% 58%, var(--sk-gas) 80%);
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-lit) 9%, transparent);
+  --sk-play-r: 50%;
+  --sk-play: linear-gradient(135deg, color-mix(in srgb, var(--sk-gas-two) 55%, var(--sk-core)), color-mix(in srgb, var(--sk-gas) 55%, var(--sk-core)));
+  --sk-play-ink: var(--nib-room);
+  --sk-play-edge: 0 0 24px -8px var(--sk-gas);
+  --sk-h: 3px;
+  --sk-fill: linear-gradient(90deg, var(--sk-gas-two), var(--sk-gas) 85%, var(--sk-core));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 15%, transparent);
   --sk-cover-r: 10px;
   --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 12%, transparent), 0 14px 22px -14px var(--nib-shadow);
@@ -5023,23 +5031,29 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-knob-r: 50%;
   --sk-knob: var(--nib-room);
   --sk-knob-edge: inset 0 0 0 2.5px var(--sk-gas), 0 0 8px -2px var(--sk-gas);
+  --sk-weight: 500;
 }
 :root[data-nib-scene='rain'][data-ground='light'] {
   /* fixed colour: the signs in the morning: coloured glass, not lit */
   --sk-gas: #c22a7c;
   --sk-gas-two: #2f7f9e;
   --sk-core: #7a1049;
-  --sk-btn: color-mix(in srgb, var(--nib-raised) 70%, transparent);
-  --sk-slab: color-mix(in srgb, var(--nib-raised) 70%, transparent);
-  --sk-panel: color-mix(in srgb, var(--nib-raised) 62%, transparent);
-  --sk-play-edge: inset 0 0 0 2px var(--sk-gas);
-  --sk-fill: linear-gradient(var(--sk-gas), var(--sk-gas));
+  --sk-btn: color-mix(in srgb, #ffffff 52%, transparent);
+  --sk-slab: color-mix(in srgb, #ffffff 52%, transparent);
+  --sk-panel: radial-gradient(60% 90px at 62% 100%, color-mix(in srgb, var(--sk-gas) 12%, transparent), transparent) no-repeat, radial-gradient(50% 80px at 26% 100%, color-mix(in srgb, var(--sk-gas-two) 12%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, #ffffff 58%, transparent), color-mix(in srgb, #ffffff 36%, transparent));
+  --sk-play-edge: 0 8px 16px -10px var(--sk-gas);
+  --sk-fill: linear-gradient(90deg, var(--sk-gas-two), var(--sk-gas));
+  --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
+  --sk-play: linear-gradient(135deg, var(--sk-gas-two), var(--sk-gas) 70%);
+  --sk-play-ink: #ffffff;
 }
-/* the sign over the page, and a cover under the hand: lit */
-:root[data-nib-scene='rain'][data-ground='dark'] body.nibify .acc-page .acc-title {
-  color: var(--sk-core);
-  text-shadow: 0 0 12px color-mix(in srgb, var(--sk-gas) 80%, transparent);
+:root[data-nib-scene='rain'] body.nibify .acc-page .acc-title {
+  width: fit-content;
+  color: transparent;
+  background: linear-gradient(90deg, var(--nib-ink) 30%, var(--sk-gas));
+  background-clip: text;
 }
+/* (a cover under the hand: lit) */
 :root[data-nib-scene='rain'] body.nibify :is(.acc-page) :is(.acc-card):not(.nib-playing, [data-nib-asked]):hover :is(.acc-cover),
 :root[data-nib-scene='rain'] body.nibify :is(.acc-page) :is(.acc-card):not(.nib-playing, [data-nib-asked]):hover :is(.acc-tile-img),
 :root[data-nib-scene='rain'] body.nibify :is(.acc-page) :is(.acc-tile):not(.nib-playing, [data-nib-asked]):hover :is(.acc-cover),
@@ -5051,10 +5065,10 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   box-shadow: 0 0 0 2px var(--sk-gas-two), 0 0 16px -4px var(--sk-gas-two);
 }
 
-/* ── Dune: a clay house: doors with round tops, buttons pressed into the wall, a floor laid in bands ── */
+/* ── Dune: warm sand glass, the sun coming in from the left. (To build with: covers with round tops) ── */
 :root[data-nib-scene='dune'] {
   --sk-row: color-mix(in srgb, var(--sk-clay-dark) 16%, transparent);
-  --sk-row-r: 18px 18px 6px 6px;
+  --sk-row-r: 12px;
   --nib-display: 'Reem Kufi';
   --sk-slant: normal;
   /* fixed colour: clay in the sun, and in its own shade */
@@ -5062,27 +5076,26 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-clay-dark: #b8653c;
   --sk-tilt: 0;
   --sk-line-r: 44px 44px 12px 12px;
-  --sk-btn-r: 50% 50% 30% 30%;
-  --sk-btn: color-mix(in srgb, var(--sk-clay) 78%, transparent);
-  --sk-btn-on: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 82%, var(--sk-clay)), var(--nib-brass));
-  --sk-btn-ink: var(--nib-on-brass);
-  --sk-pick: var(--sk-btn-on);
+  --sk-btn-r: 50%;
+  --sk-btn: color-mix(in srgb, var(--sk-clay) 62%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--nib-brass) 24%, color-mix(in srgb, var(--sk-clay) 84%, transparent));
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: inset 0 2px 3px -1px color-mix(in srgb, var(--sk-clay-dark) 62%, transparent);
-  --sk-slab: color-mix(in srgb, var(--sk-clay) 70%, transparent);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 30%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-clay) 58%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 2px 4px -1px color-mix(in srgb, var(--sk-clay-dark) 56%, transparent);
-  --sk-slab-r: 21px 21px 8px 8px;
-  --sk-pill-r: 21px 21px 8px 8px;
-  /* (three courses at its foot, as a painted wall has) */
-  --sk-panel: linear-gradient(0deg, color-mix(in srgb, var(--sk-clay-dark) 62%, transparent) 0 3px, transparent 3px 6px, color-mix(in srgb, var(--sk-clay-dark) 38%, transparent) 6px 8px, transparent 8px 11px, color-mix(in srgb, var(--sk-clay-dark) 22%, transparent) 11px 12px, transparent 12px), color-mix(in srgb, var(--sk-clay) 58%, transparent);
-  --sk-panel-r: 38px 38px 10px 10px;
-  --sk-panel-edge: 0 16px 30px -22px color-mix(in srgb, var(--sk-clay-dark) 90%, transparent);
-  --sk-play-r: 50% 50% 30% 30%;
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 30%, transparent);
+  --sk-slab-r: 999px;
+  --sk-pill-r: 999px;
+  --sk-panel: radial-gradient(90% 160px at 8% 0, color-mix(in srgb, var(--nib-brass) 16%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-clay) 62%, transparent), color-mix(in srgb, var(--sk-clay) 40%, transparent));
+  --sk-panel-r: 24px;
+  --sk-panel-edge: inset 0 1px 0 color-mix(in srgb, var(--nib-brass) 34%, transparent), 0 18px 34px -26px var(--sk-clay-dark);
+  --sk-play-r: 50%;
   --sk-play: linear-gradient(180deg, color-mix(in srgb, var(--nib-brass) 80%, var(--sk-clay)), var(--nib-brass) 70%);
   --sk-play-ink: var(--nib-on-brass);
   --sk-play-edge: 0 6px 12px -7px var(--sk-clay-dark);
-  --sk-h: 6px;
+  --sk-h: 4px;
   --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, var(--sk-clay-dark)), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--sk-clay-dark) 26%, transparent);
   --sk-cover-r: 40px 40px 5px 5px;
@@ -5101,7 +5114,9 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-row: color-mix(in srgb, var(--sk-clay) 60%, transparent);
   --sk-fill: linear-gradient(90deg, color-mix(in srgb, var(--nib-brass) 45%, var(--sk-clay)), var(--nib-brass));
   --sk-groove: color-mix(in srgb, var(--sk-clay-dark) 60%, transparent);
-  --sk-panel: linear-gradient(0deg, color-mix(in srgb, var(--nib-brass) 42%, transparent) 0 2px, transparent 2px 5px, color-mix(in srgb, var(--nib-brass) 24%, transparent) 5px 6px, transparent 6px), color-mix(in srgb, var(--sk-clay) 46%, transparent);
+  --sk-panel: radial-gradient(90% 160px at 8% 0, color-mix(in srgb, var(--nib-brass) 18%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-clay) 44%, transparent), color-mix(in srgb, var(--sk-clay-dark) 52%, transparent));
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 14%, transparent);
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 14%, transparent);
 }
 
 /* ── Starlight: hardly there: thin lines, wide lettering, a point of light where the song is ── */
@@ -5115,19 +5130,19 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-night: var(--nib-shadow);
   --sk-title: 32px;
   --sk-track: 0.05em;
-  --sk-btn: transparent;
+  --sk-btn: color-mix(in srgb, var(--nib-ink) 7%, transparent);
   --sk-btn-on: color-mix(in srgb, var(--nib-ink) 20%, transparent);
-  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
-  --sk-slab: color-mix(in srgb, var(--sk-night) 56%, transparent);
+  --sk-btn-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 11%, transparent);
+  --sk-slab: color-mix(in srgb, var(--nib-ink) 7%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 26%, transparent);
+  --sk-slab-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 11%, transparent);
   /* (the sky's still there behind, but no star's line runs through a word) */
   --sk-panel: color-mix(in srgb, var(--sk-night) 74%, transparent);
   --sk-panel-r: 18px;
   --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
-  --sk-play: var(--nib-ink);
+  --sk-play: linear-gradient(160deg, var(--nib-ink) 40%, color-mix(in srgb, var(--nib-ink) 72%, var(--nib-room)));
   --sk-play-ink: var(--nib-room);
-  --sk-play-edge: none;
+  --sk-play-edge: 0 0 24px -8px color-mix(in srgb, var(--nib-ink) 80%, transparent);
   --sk-h: 3px;
   --sk-fill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 70%, transparent) 70%, var(--nib-ink));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
@@ -5145,7 +5160,11 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
 }
 
 :root[data-nib-scene='starlight'][data-ground='light'] {
+  /* fixed colour: clear white, as the other light rooms' glass */
   --sk-night: var(--nib-room);
+  --sk-btn: color-mix(in srgb, #ffffff 46%, transparent);
+  --sk-btn-on: color-mix(in srgb, #ffffff 84%, transparent);
+  --sk-slab: color-mix(in srgb, #ffffff 46%, transparent);
 }
 
 /* (its lettering's figures hang below the line and its nought is an o: Stats' numbers in the plain type, thin) */
@@ -5174,36 +5193,34 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   -webkit-text-stroke: 0.4px currentColor;
 }
 
-/* ── Jazz Bar: black lacquer inlaid with brass, two fine lines round everything as on a deco cabinet; a club's lettering ── */
+/* ── Jazz Bar: dark lacquer under one low lamp, a hairline of brass, and brass for what plays ── */
 :root[data-nib-scene='jazz'] {
-  --sk-row-r: 4px;
-  --nib-display: 'Limelight';
+  --sk-row-r: 8px;
+  --nib-display: 'Gilda Display';
   --sk-slant: normal;
-  --sk-aside: 'Manrope';
-  --sk-title: 30px;
+  --sk-title: 29px;
   --sk-track: 0.01em;
   /* fixed colour: brass, bright and in its own shade; lacquer */
   --sk-gold: #f3d08d;
   --sk-gold-dark: #b57f38;
   --sk-lacquer: #150a08;
-  --sk-inlay: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold-dark) 78%, transparent);
-  --sk-btn: color-mix(in srgb, var(--sk-lacquer) 82%, transparent);
-  --sk-btn-on: linear-gradient(160deg, var(--sk-gold), var(--sk-gold-dark));
-  --sk-btn-ink: var(--nib-on-brass);
-  --sk-pick: var(--sk-btn-on);
+  --sk-btn: color-mix(in srgb, var(--sk-gold) 9%, transparent);
+  --sk-btn-on: color-mix(in srgb, var(--sk-gold) 30%, transparent);
+  --sk-btn-ink: var(--nib-ink);
+  --sk-pick: var(--nib-brass);
   --sk-pick-ink: var(--nib-on-brass);
-  --sk-btn-edge: var(--sk-inlay);
-  --sk-slab: color-mix(in srgb, var(--sk-lacquer) 82%, transparent);
+  --sk-btn-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 20%, transparent);
+  --sk-slab: color-mix(in srgb, var(--sk-gold) 8%, transparent);
   --sk-slab-line: transparent;
-  --sk-slab-edge: var(--sk-inlay), inset 0 0 0 3px var(--sk-lacquer), inset 0 0 0 4px color-mix(in srgb, var(--sk-gold-dark) 34%, transparent);
-  --sk-slab-r: 8px;
-  --sk-pill-r: 8px;
-  --sk-panel: linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 74%, transparent), color-mix(in srgb, var(--sk-lacquer) 90%, transparent));
-  --sk-panel-r: 10px;
-  --sk-panel-edge: var(--sk-inlay), inset 0 0 0 4px color-mix(in srgb, var(--sk-lacquer) 80%, transparent), inset 0 0 0 5px color-mix(in srgb, var(--sk-gold-dark) 34%, transparent);
-  --sk-play: conic-gradient(from 210deg, var(--sk-gold-dark), var(--sk-gold) 22%, var(--sk-gold-dark) 46%, var(--sk-gold) 72%, var(--sk-gold-dark));
+  --sk-slab-edge: inset 0 1px 0 color-mix(in srgb, var(--sk-lit) 17%, transparent);
+  --sk-slab-r: 999px;
+  --sk-pill-r: 999px;
+  --sk-panel: radial-gradient(70% 120px at 82% 0, color-mix(in srgb, var(--sk-gold-dark) 22%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 62%, transparent), color-mix(in srgb, var(--sk-lacquer) 80%, transparent));
+  --sk-panel-r: 14px;
+  --sk-panel-edge: inset 0 0 0 1px color-mix(in srgb, var(--sk-gold) 17%, transparent);
+  --sk-play: linear-gradient(150deg, var(--sk-gold), color-mix(in srgb, var(--sk-gold-dark) 55%, var(--sk-gold)));
   --sk-play-ink: var(--nib-on-brass);
-  --sk-play-edge: 0 0 0 3px var(--sk-lacquer), 0 0 0 4px var(--sk-gold-dark);
+  --sk-play-edge: 0 0 22px -9px var(--sk-gold);
   --sk-fill: linear-gradient(90deg, var(--sk-gold-dark), var(--sk-gold));
   --sk-groove: color-mix(in srgb, var(--sk-gold-dark) 30%, transparent);
   --sk-cover-r: 3px;
@@ -5214,26 +5231,25 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-knob-r: 50%;
   --sk-knob: linear-gradient(var(--sk-lacquer), var(--sk-lacquer)) 50% 2px / 2px 5px no-repeat, var(--sk-play);
   --sk-knob-edge: 0 0 0 1.5px var(--sk-lacquer), 0 0 0 2.5px var(--sk-gold-dark);
+  --sk-weight: 400;
+  --sk-h: 3px;
 }
 :root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title {
-  color: var(--nib-brass);
-}
-:root[data-nib-scene='jazz'] body.nibify .acc-page .acc-title::after {
-  content: '';
-  display: inline-block;
-  box-sizing: border-box;
-  width: 110px;
-  height: 5px;
-  margin-left: 18px;
-  border: solid var(--sk-gold-dark);
-  border-width: 1px 0;
-  translate: 0 -0.28em;
+  width: fit-content;
+  color: transparent;
+  background: linear-gradient(90deg, var(--nib-ink) 30%, var(--sk-gold));
+  background-clip: text;
 }
 :root[data-nib-scene='jazz'][data-ground='light'] {
   /* fixed colour: the menu: cream card, lined in brass, printed in wine */
   --sk-gold: #b04450;
   --sk-gold-dark: #8e2a34;
   --sk-lacquer: #fcf4e4;
+  --sk-btn: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-btn-on: color-mix(in srgb, #ffffff 82%, transparent);
+  --sk-slab: color-mix(in srgb, #ffffff 50%, transparent);
+  --sk-play-edge: 0 8px 16px -10px var(--sk-gold);
+  --sk-panel: radial-gradient(70% 120px at 82% 0, color-mix(in srgb, var(--sk-gold) 6%, transparent), transparent) no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--sk-lacquer) 74%, transparent), color-mix(in srgb, var(--sk-lacquer) 52%, transparent));
 }
 
 /* ── the plain ones: nothing painted, nothing lit, nothing askew. One colour, one accent, good type ── */
