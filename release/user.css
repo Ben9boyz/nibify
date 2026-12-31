@@ -5131,6 +5131,7 @@ body.nibify .main-nowPlayingView-container > :not(:last-child) {
   --sk-h: 3px;
   --sk-fill: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 70%, transparent) 70%, var(--nib-ink));
   --sk-groove: color-mix(in srgb, var(--nib-ink) 18%, transparent);
+  --sk-tilt: 0;
   --sk-cover-r: 3px;
   --sk-frame: 0 0 0 1px color-mix(in srgb, var(--nib-ink) 16%, transparent);
   /* the volume's handle: a star */

@@ -1,10 +1,10 @@
 {
-  "build": "5e0abdc, 2026-12-31",
-  "at": 1798707187,
+  "build": "d71434e, 2026-12-31",
+  "at": 1798707495,
   "files": {
-    "nibify.js": "9c31c173748e5319b953f9a9d7ae7e8aba706552f6a6702846c5b76b7b550753",
+    "nibify.js": "812b4b914f515955f9b82c4cc7504baa68bc7da57ad50472d4e5f91c536375c8",
     "accueil-core.js": "2c8ff3d6cef717f1cee6ab5921d38670112bc5db0ed40a746bcccef10bd64e63",
     "accueil.js": "bad281d86e86d430e749dc1e64e1b2cc7515803ab216e46501f828d25b97de2e",
-    "user.css": "73e9cb12defbc78ffda2c257c1afe2e07ae37dfa056d87af4b60ca4d3b3c78dd"
+    "user.css": "b2a0d71f0e231cc1c22e10fb25b1d63ca51cc284f8fd710015f0d4237160175b"
   }
 }
