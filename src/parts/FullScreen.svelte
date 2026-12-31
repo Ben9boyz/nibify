@@ -34,7 +34,7 @@
   import { lookFor } from '../lib/pictures';
   import { dance } from '../lib/dance';
   import { byLine, sameName, sizeOf, titleOf } from '../lib/title';
-  import { bigViewUp, fills, filmOn, filmShown, filmSwitch, filmTimed, pressFilm, songSwitch, toBigView, turnFilmOff } from '../lib/film';
+  import { bigViewUp, fills, filmOn, filmShown, filmSwitch, filmTimed, onSongSwitch, pressFilm, songSwitch, toBigView, turnFilmOff } from '../lib/film';
   import { wholeOn } from '../lib/whole';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
@@ -322,6 +322,10 @@
   /** put away for this song, the video going on */
   let backFrom = $state<string | null>(null);
   let between = $state(false);
+  /** it's being turned off: the record is shown, till Spotify has taken the video down (its song has another address by then) */
+  let ending = $state(false);
+  let endsBy = 0;
+  const ENDS_MS = 5000;
   let lastFilm = 0;
   /** where it's shown: `ask` till Spotify's view is up */
   let where = $state<'ask' | 'spotify' | 'lifted'>('ask');
@@ -372,6 +376,9 @@
   let filmOf = '';
   const findFilm = () => {
     const found = track ? filmOn(track.isVideo) : null;
+    // (down: no other is waited for either)
+    if (ending && !found) return void ((film = null), (between = ending = false));
+    if (ending && Date.now() > endsBy) ending = false;
     // (from one video to another Spotify has none for a moment: the screen is held for it, not given back to the record)
     if (found && !film) came('the video');
     if (found) (lastFilm = Date.now()), (filmOf = track!.uri);
@@ -386,7 +393,7 @@
   };
   onDestroy(every(lookFilm, 250));
   onMount(lookFilm);
-  const watching = $derived((!!film || between) && !!track && backFrom !== track.uri);
+  const watching = $derived((!!film || between) && !ending && !!track && backFrom !== track.uri);
   const aside = $derived(watching && where === 'spotify');
   let was = false;
   $effect(() => {
@@ -401,6 +408,7 @@
   });
   function toFilm(): void {
     backFrom = null;
+    ending = false;
     if (film || asked) return;
     asked = performance.now();
     filmTimed('');
@@ -410,9 +418,12 @@
       say('Spotify’s switch to the video isn’t there.');
     });
   }
+  /** the record is there at once, whatever Spotify takes to do it */
+  const toRecord = () => ((backFrom = track?.uri ?? null), (ending = true), (endsBy = Date.now() + ENDS_MS));
+  // (Spotify's own switch pressed, in its big view: that stayed up a while, with its lyrics and the cover)
+  onDestroy(onSongSwitch(() => watching && toRecord()));
   function filmOff(): void {
-    // (the record is there at once, whatever Spotify takes to do it)
-    backFrom = track?.uri ?? null;
+    toRecord();
     void turnFilmOff(spotify).then(() => (player.refresh(), queue.refresh()));
   }
   let held = $state<{ back(): void }>();

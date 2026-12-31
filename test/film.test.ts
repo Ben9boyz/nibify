@@ -186,6 +186,43 @@ describe('a music video in full screen', () => {
     expect(document.body.classList.contains('nib-full')).toBe(true);
     expect(pressed).toHaveBeenCalledTimes(1);
   });
+  it('Spotify’s own Switch to audio pressed there: the record at once, and it stays, however long Spotify takes', async () => {
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    const v = video('.Root__right-sidebar');
+    main.style.display = 'none';
+    openFullScreen();
+    await waitFor(() => expect(document.querySelector('.full.aside')).toBeTruthy());
+    main.insertAdjacentHTML('beforebegin', '<div class="Root__cinema-view"><button>Switch to audio</button></div>');
+    await fireEvent.click(document.querySelector('.Root__cinema-view button')!);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector('.full.aside')).toBeNull();
+    expect(document.body.classList.contains('nib-full')).toBe(true);
+    // (the song has another address before its video is down)
+    spotify.next();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(document.querySelector('.full.aside')).toBeNull();
+    v.remove();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(document.querySelector('.full.aside')).toBeNull();
+  });
+  it('… and with the turntable closed: your page at once, that view put away behind it', async () => {
+    const off = startLeavingBigView(spotify, { everyMs: 10 });
+    const main = document.querySelector<HTMLElement>('.Root__main-view')!;
+    const v = video('.VideoPlayer__container');
+    main.style.display = 'none';
+    main.insertAdjacentHTML('beforebegin', '<div class="Root__cinema-view"><button>Switch to audio</button><button id="less" aria-label="Minimize Now Playing view"></button></div>');
+    const less = vi.fn(() => ((main.style.display = ''), document.querySelector('.Root__cinema-view')!.remove()));
+    document.querySelector('#less')!.addEventListener('click', less);
+    await fireEvent.click(document.querySelector('.Root__cinema-view button')!);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(document.body.classList.contains('nib-back')).toBe(true);
+    // (Spotify first: the video is off before its view goes)
+    expect(less).not.toHaveBeenCalled();
+    v.remove();
+    await waitFor(() => expect(less).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(document.body.classList.contains('nib-back')).toBe(false), LIFT);
+    off();
+  });
   it('asked for, only what shows it wakes: not the page with all its covers, which Spotify is about to hide', async () => {
     const [main, panel] = ['.Root__main-view', '.Root__right-sidebar'].map((s) => document.querySelector(s)!);
     settings.fullCanvas = 'off';

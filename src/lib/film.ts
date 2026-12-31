@@ -7,6 +7,7 @@ import { timed } from './lag';
 import { videoOf } from './lock';
 import { isCanvas } from './restVideo';
 import { say } from './say';
+import { wholeClosed } from './whole';
 
 const PANEL = '.Root__right-sidebar';
 /** Spotify's own big view, over its main view */
@@ -48,6 +49,17 @@ export async function pressFilm(): Promise<boolean> {
 }
 /** … and its way back to the song alone, wherever in the window it has that */
 export const songSwitch = (): HTMLElement | null => spotifys().find((b) => BACK.test(called(b))) ?? null;
+
+/** Spotify's own way back to the song was pressed, with a video on: `then`, once Spotify has had the press itself */
+export function onSongSwitch(then: () => void): Unsubscribe {
+  const press = (e: Event) => {
+    const b = (e.target as Element | null)?.closest?.('button');
+    if (!b || b.closest('#nibify-full, .film, .nib-np-film') || !(BACK.test(called(b)) || b.closest('.nib-np-switch')) || !filmOn(true)) return;
+    setTimeout(then);
+  };
+  document.addEventListener('click', press, true);
+  return () => document.removeEventListener('click', press, true);
+}
 
 const until = async (is: () => boolean, ms: number): Promise<boolean> => {
   for (const end = Date.now() + ms; !is(); await new Promise((r) => setTimeout(r, 60))) if (Date.now() > end) return false;
@@ -224,24 +236,50 @@ async function leave(waitMs: number, spotify?: SpotifyAdapter): Promise<boolean>
     .join(', ')})`;
   return false;
 }
+/** each of the ways to put it away gets so long: Spotify stands still for 0.5 to 0.9 s at a time meanwhile */
+const PUT_AWAY_MS = 2500;
+/** … and the view is waited for no longer than this, once your page is back */
+const LINGERS_MS = 1500;
+let putting = 0;
+/** Your page is there again at once, by nibify's own doing, and Spotify's big view gone from sight; Spotify is had to put it
+ *  away behind that, `once` something is over. (Waited for, it was 2.6 s of nothing but the room's colour, in the owner's Report) */
+export async function pageAtOnce(spotify: SpotifyAdapter, once?: Promise<unknown>): Promise<void> {
+  const began = performance.now();
+  const mine = ++putting;
+  document.body.classList.add(BACK_AT_ONCE);
+  await once;
+  if (mine !== putting) return;
+  const did = await leaveBigView(PUT_AWAY_MS, spotify);
+  // (Spotify has your page back before the view itself is gone: it would be seen for a moment)
+  if (did) await until(() => !document.querySelector(`${BIG} > *`), LINGERS_MS);
+  if (mine === putting) document.body.classList.remove(BACK_AT_ONCE);
+  wholeClosed(`; closing: your page at once, the big view ${did ? 'put away' : 'NOT put away'} after ${Math.round(performance.now() - began)} ms; that view known ${bigViewKnown()}`);
+}
+/** the page needn't be shown so any more: the turntable is up again, or full screen is no more */
+export const letGo = (): void => (putting++, document.body.classList.remove(BACK_AT_ONCE));
 /** Puts it away once a video that was on is over: turned off, or a song without one after it. Under nibify's full screen it
  *  stays: there and back is Spotify's switch alone then, with no view to open and close
  *  each time (it's put away as full screen closes, lib/fullscreen.ts). */
 export function startLeavingBigView(spotify: SpotifyAdapter, { everyMs = 400, restMs = 1200, tries = 2 } = {}): Unsubscribe {
   let seen = 0;
   let left = 0;
-  return every(
+  // (its own switch pressed, the turntable closed: your page at once, not its lyrics and cover over the whole window first)
+  const pressed = onSongSwitch(() => {
+    if (!document.body.matches('.nib-full, .nib-watch') && bigViewUp()) void pageAtOnce(spotify, until(() => !filmOn(spotify.nowPlaying().track?.isVideo), 3000));
+  });
+  const off = every(
     timed('after a music video', () => {
       const { track } = spotify.nowPlaying();
       if (filmOn(track?.isVideo)) return void ((seen = Date.now()), (left = tries));
       // (from one video to the next there's none for a moment)
-      if (!seen || going || document.fullscreenElement || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
+      if (!seen || going || document.body.classList.contains(BACK_AT_ONCE) || document.fullscreenElement || Date.now() - seen < restMs || (track?.isVideo && Date.now() - seen < 5000)) return;
       if (bigViewUp() && document.body.classList.contains('nib-full')) return;
       if (!bigViewUp() || --left < 0) return void (seen = 0);
       void leaveBigView(undefined, spotify).then((did) => did && (seen = 0));
     }),
     everyMs,
   );
+  return () => (pressed(), off());
 }
 
 /** for the Report */

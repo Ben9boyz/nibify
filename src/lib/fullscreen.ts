@@ -6,10 +6,10 @@
 // after it has begun to sink.
 import { flushSync, mount, unmount } from 'svelte';
 import { danceBack } from './dance';
-import { BACK_AT_ONCE, bigViewKnown, bigViewUp, filmOn, leaveBigView } from './film';
+import { bigViewUp, filmOn, leaveBigView, letGo, pageAtOnce } from './film';
 import { onceDrawn, typedIn } from './focus';
 import { onTop } from './onTop';
-import { startWhole, wholeClosed, wholeOn } from './whole';
+import { startWhole, wholeOn } from './whole';
 import { settings } from './settings.svelte';
 import FullScreen from '../parts/FullScreen.svelte';
 import type { SpotifyAdapter, Unsubscribe } from '../spotify/adapter';
@@ -37,11 +37,6 @@ export function clearBehind(): () => void {
   };
 }
 const CLEAR_MS = 200;
-
-/** each of the ways to put Spotify's big view away gets so long: it stands still for 0.5 to 0.9 s at a time meanwhile */
-const PUT_AWAY_MS = 2500;
-/** … and the view is waited for no longer than this, once your page is back */
-const LINGERS_MS = 1500;
 
 const OURS = '.Root__right-sidebar .nib-np-deck';
 
@@ -90,11 +85,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
   /** they've been put to sleep, once it had risen */
   let slept = false;
   let leaveWhole: (() => Promise<void>) | null = null;
-  /** the last time Spotify's big view was put away behind your page */
-  let putting = 0;
   let leaving: (() => void) | null = null;
-  /** the page shown by nibify is no longer needed so: the turntable is up again, or a video is, which is in that view */
-  const letGo = () => (putting++, document.body.classList.remove(BACK_AT_ONCE));
   const close = () => {
     if (!shown) return;
     const { host, app, back } = shown;
@@ -145,20 +136,7 @@ export function startFullScreen(spotify: SpotifyAdapter, { tickMs = 250 } = {}):
       else void putAway();
       return sink();
     }
-    // Your page is there again at once, by nibify's own doing, and Spotify's big view gone from sight; Spotify is had to put it
-    // away behind that. (Waited for, it was 2.6 s of nothing but the room's colour, in the owner's Report)
-    const pageBack = () => {
-      if (filmOn(spotify.nowPlaying().track?.isVideo) || !bigViewUp()) return;
-      const began = performance.now();
-      document.body.classList.add(BACK_AT_ONCE);
-      const mine = ++putting;
-      void leaveBigView(PUT_AWAY_MS, spotify).then(async (did) => {
-        // (Spotify has your page back before the view itself is gone: it would be seen for a moment)
-        for (let i = 0; did && i < LINGERS_MS / 50 && document.querySelector('.Root__cinema-view > *'); i++) await new Promise((r) => setTimeout(r, 50));
-        if (mine === putting) document.body.classList.remove(BACK_AT_ONCE);
-        wholeClosed(`; closing: your page at once, the big view ${did ? 'put away' : 'NOT put away'} after ${Math.round(performance.now() - began)} ms; that view known ${bigViewKnown()}`);
-      });
-    };
+    const pageBack = () => void (!filmOn(spotify.nowPlaying().track?.isVideo) && bigViewUp() && void pageAtOnce(spotify));
     if (!whole) return pageBack(), sink();
     // (out of Spotify's whole screen first, behind the room's bare colour)
     host.classList.add('nib-closing', 'nib-cover');
