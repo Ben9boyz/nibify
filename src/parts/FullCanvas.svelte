@@ -153,10 +153,11 @@
   .behind.aside {
     width: 56%;
   }
-  /* (the words' column alone, all of its height: the whole picture. With no words on, as clear as it is) */
+  /* (the words' column alone, all of its height: most of the picture. With no words on, as clear as it is) */
   .under {
-    width: 50%;
-    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 12%, transparent) 2.5%, color-mix(in srgb, var(--nib-ink) 50%, transparent) 6%, color-mix(in srgb, var(--nib-ink) 88%, transparent) 9.5%, var(--nib-ink) 12.5%);
+    width: 58%;
+    /* (long, and eased at both ends: over a short way it was seen as an upright edge beside the words) */
+    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 2.0%, transparent) 4.5%, color-mix(in srgb, var(--nib-ink) 7.4%, transparent) 9%, color-mix(in srgb, var(--nib-ink) 15.6%, transparent) 13.5%, color-mix(in srgb, var(--nib-ink) 25.9%, transparent) 18%, color-mix(in srgb, var(--nib-ink) 37.6%, transparent) 22.5%, color-mix(in srgb, var(--nib-ink) 50.0%, transparent) 27%, color-mix(in srgb, var(--nib-ink) 62.4%, transparent) 31.5%, color-mix(in srgb, var(--nib-ink) 74.1%, transparent) 36%, color-mix(in srgb, var(--nib-ink) 84.4%, transparent) 40.5%, color-mix(in srgb, var(--nib-ink) 92.6%, transparent) 45%, color-mix(in srgb, var(--nib-ink) 98.0%, transparent) 49.5%, var(--nib-ink) 54%);
   }
   .behind canvas,
   .under canvas {
@@ -175,10 +176,25 @@
   }
   @container (min-width: 1180.02px) {
     .under {
-      width: min(56.25vh, 42%);
+      /* (wider than the picture is, for that: it begins behind the buttons) */
+      width: min(84vh, 56%);
     }
     .under:not(.over) canvas {
       filter: none;
+    }
+    /* (clear as it is, but not where it begins, behind the buttons' right end: they were lost on a white one. The lighter it is,
+       the more) */
+    .under::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(90deg, var(--nib-room) 26%, color-mix(in srgb, var(--nib-room) 88%, transparent) 33%, color-mix(in srgb, var(--nib-room) 60%, transparent) 41%, color-mix(in srgb, var(--nib-room) 28%, transparent) 50%, color-mix(in srgb, var(--nib-room) 8%, transparent) 58%, transparent 66%);
+      opacity: calc(1.25 - var(--down));
+      transition: opacity 0.9s ease;
+    }
+    .under.over::before {
+      opacity: 0;
     }
     .under:not(.over)::after {
       opacity: 0;
