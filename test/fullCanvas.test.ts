@@ -101,10 +101,10 @@ it('its look is kept, soft till another is chosen, and is only asked where it st
   for (const [look] of CANVAS_LOOKS) {
     setCanvasLook(look);
     expect(loadSettings().canvasLook).toBe(look);
-    const { unmount } = render(FullCanvas, { track: fakeTrack('One'), paused: false, on: 'cover', look });
-    expect(document.querySelector('.canvas.cover')!.classList.contains('soft')).toBe(true);
+    const { unmount } = render(FullCanvas, { track: fakeTrack('One'), paused: false, on: 'room', look });
+    expect(document.querySelector('.canvas.room')!.classList.contains('soft')).toBe(true);
     unmount();
   }
   setCanvasLook('soft');
-  expect(FULL_CANVAS.map(([on]) => on).filter(hasLook)).toEqual(['beside', 'over', 'stand', 'words', 'deck']);
+  expect(FULL_CANVAS.map(([on]) => on).filter(hasLook)).toEqual(['beside', 'cover', 'over', 'stand', 'words', 'deck']);
 });

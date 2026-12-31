@@ -588,7 +588,7 @@
 
   <div class="stage" class:column={lay === 'beside'} class:middle={lay === 'room'} class:carded={carded && column} class:over={lay === 'over'} class:stand={lay === 'stand'} class:instead={lay === 'words'} class:taken={lay === 'deck'} class:high={carded && settings.canvasLook === 'tall'} class:low={settings.canvasLow} class:alone class:quiet inert={holding}>
     <div class="deckcell" bind:this={deckcell} class:lifted={holding && !other} class:tall={canvasOn && settings.fullCanvas === 'cover'} class:back={holding || carried || picking} class:plinth={settings.deck !== 'none'}><Deck bind:el={deck} {track} paused={now.paused} needle={record.needle} record={record.onDeck} size={settings.singles45 && record.single ? '45' : 'lp'} gaps={record.gaps} ready={!carried && (!settings.singles45 || record.known)} brought={holding && !!other} leaving={carried} {tilt} over={settings.fullCanvas === 'cover' ? onCover : undefined} ontake={() => ((looking = picking = false), (holding = true))} /></div>
-    {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" bind:shows={canvasOn} />{/snippet}
+    {#snippet onCover()}<FullCanvas {track} paused={now.paused} on="cover" look={settings.canvasLook} bind:shows={canvasOn} />{/snippet}
     {#if carded}
       <!-- (the cover under it: from one song's Canvas to the next's it isn't empty) -->
       <div class="card {settings.canvasLook}" class:off={!column || (lay === 'words' && !narrow && (peek || picking)) || (lay === 'deck' && (holding || carried))} aria-hidden="true">

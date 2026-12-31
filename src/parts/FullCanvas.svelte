@@ -24,7 +24,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on} {on === 'cover' || on === 'room' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on} {on === 'room' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -190,19 +190,47 @@
   }
   /* (it comes out of the room on the left, and is a sleeve's sharp edge on the right, where the record is: the owner's ask) */
   @container (min-width: 1180.02px) {
-    .cover canvas,
-    .cover::after {
+    .cover:is(.soft, .tall) canvas,
+    .cover:is(.soft, .tall)::after {
       border-radius: 0 3px 3px 0;
       --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 8%, transparent) 6%, color-mix(in srgb, var(--nib-ink) 30%, transparent) 14%, color-mix(in srgb, var(--nib-ink) 62%, transparent) 23%, color-mix(in srgb, var(--nib-ink) 88%, transparent) 32%, var(--nib-ink) 40%);
       -webkit-mask-image: var(--in);
       mask-image: var(--in);
     }
-    .cover::after {
+    .cover:is(.soft, .tall)::after {
       /* fixed colour: the light on the sleeve; no fold, that side isn't there */
       background: linear-gradient(270deg, rgba(255, 255, 255, 0.14), transparent 1.2%), linear-gradient(125deg, rgba(255, 255, 255, 0.08), transparent 42%);
     }
+    /* (past the window's top and foot, however it leans, and going over into the room there) */
+    .cover.tall {
+      width: min(118%, 63vh);
+      height: 112vh;
+      aspect-ratio: auto;
+    }
+    .cover.tall canvas,
+    .cover.tall::after {
+      --ends: linear-gradient(transparent 3%, var(--nib-ink) 16%, var(--nib-ink) 84%, transparent 97%);
+      -webkit-mask-image: var(--in), var(--ends);
+      mask-image: var(--in), var(--ends);
+      -webkit-mask-composite: source-in;
+      mask-composite: intersect;
+    }
+    .cover:is(.clean, .print) {
+      box-shadow:
+        3px 2px 5px rgba(0, 0, 0, 0.32),
+        16px 10px 30px -6px rgba(0, 0, 0, 0.55),
+        0 26px 44px -16px rgba(0, 0, 0, 0.6);
+    }
+    .cover:is(.clean, .print) canvas {
+      border-radius: inherit;
+    }
+    .cover.print {
+      box-sizing: border-box;
+      /* fixed colour: the paper of a print, on every background */
+      border: 12px solid #f3f0e9;
+    }
     /* (its shadow falls on the record alone) */
-    .cover::before {
+    .cover:is(.soft, .tall)::before {
       content: '';
       position: absolute;
       inset: 1% 0 1% 55%;
@@ -211,6 +239,9 @@
       box-shadow:
         3px 2px 5px rgba(0, 0, 0, 0.32),
         16px 8px 30px -6px rgba(0, 0, 0, 0.6);
+    }
+    .cover.tall::before {
+      inset-block: 14%;
     }
   }
   @media (prefers-reduced-motion: reduce) {

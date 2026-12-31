@@ -26,7 +26,7 @@
 </script>
 
 <script lang="ts">
-  import { CANVAS_LOOK_HINTS, CANVAS_LOOKS, FULL_CANVAS, FULL_CANVAS_HINTS, hasLook, setArm, setArmShape, setCanvasLook, setCanvasLow, setWholeScreen, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type CanvasLook, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
+  import { CANVAS_LOOK_HINTS, CANVAS_LOOKS, FULL_CANVAS, FULL_CANVAS_HINTS, hasLook, SLEEVE_LOOK_HINTS, setArm, setArmShape, setCanvasLook, setCanvasLow, setWholeScreen, setDeck, setFullCanvas, setLabelStyle, setPress, setRecordGlow, setTiltMode, setSingles45, setSleeveOver, setVinylSound, settings, type Arm, type ArmShape, type CanvasLook, type Deck, type FullCanvas, type LabelStyle, type Press, type RecordGlow, type TiltMode, type VinylSound } from '../lib/settings.svelte';
   import Chips from './Chips.svelte';
   import More from './More.svelte';
   import Plinth from './Plinth.svelte';
@@ -128,7 +128,7 @@
     <h4>Canvas video</h4>
     <Chips label="Where it plays" options={FULL_CANVAS} value={settings.fullCanvas} onpick={(v: FullCanvas) => setFullCanvas(v)} hint={FULL_CANVAS_HINTS[settings.fullCanvas]} />
     {#if hasLook(settings.fullCanvas)}
-      <Chips label="How it looks" options={CANVAS_LOOKS} value={settings.canvasLook} onpick={(v: CanvasLook) => setCanvasLook(v)} hint={CANVAS_LOOK_HINTS[settings.canvasLook]} />
+      <Chips label="How it looks" options={CANVAS_LOOKS} value={settings.canvasLook} onpick={(v: CanvasLook) => setCanvasLook(v)} hint={(settings.fullCanvas === 'cover' ? SLEEVE_LOOK_HINTS : CANVAS_LOOK_HINTS)[settings.canvasLook]} />
     {/if}
     {#if settings.fullCanvas === 'room'}
       <Chips label="Controls" options={CONTROLS} value={settings.canvasLow ? 'low' as const : 'usual' as const} onpick={(v) => setCanvasLow(v === 'low')} hint={settings.canvasLow ? 'They come up at the foot of the video, and leave more of it clear.' : 'They come up where they are for a song without a video.'} />

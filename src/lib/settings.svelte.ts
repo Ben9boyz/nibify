@@ -90,7 +90,7 @@ export const FULL_CANVAS = [
 export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
   room: 'In full screen, a song’s video plays in the middle, the buttons on top of it.',
   beside: 'In full screen, a song’s video plays on the left, the turntable beside it.',
-  cover: 'In full screen, a song’s video is the album’s cover, on a tall sleeve: soft on the left, sharp where the record comes out.',
+  cover: 'In full screen, a song’s video is the album’s cover, on a tall sleeve with the record in it.',
   over: 'In full screen, a song’s video stands on the left, and the turntable goes down in front of its foot.',
   stand: 'In full screen, a song’s video stands on the left, and the turntable goes down under the name.',
   words: 'In full screen, a song’s video stands where the lyrics and the queue are. Their buttons bring them back over it.',
@@ -99,7 +99,7 @@ export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
 };
 
 /** how that Canvas is drawn, where it stands by itself: its edges gone over into the room, on a card, from the window's top to its
- *  foot, or as a print with a white edge. In the middle, under the name, it's always soft; on the sleeve it's the sleeve's */
+ *  foot, or as a print with a white edge. In the middle, under the name, it's always soft */
 export type CanvasLook = 'soft' | 'card' | 'tall' | 'print';
 export const CANVAS_LOOKS = [
   ['soft', 'Soft edges'],
@@ -113,8 +113,15 @@ export const CANVAS_LOOK_HINTS: Record<CanvasLook, string> = {
   tall: 'From the top of the window to the bottom, soft at the sides.',
   print: 'All of the picture, with a white edge as on a photo.',
 };
+/** on the sleeve, which has a sharp edge where the record comes out whichever it is */
+export const SLEEVE_LOOK_HINTS: Record<CanvasLook, string> = {
+  soft: 'Soft on the left, sharp where the record comes out.',
+  card: 'A whole sleeve, sharp on every side.',
+  tall: 'From the top of the window to the bottom, soft there and on the left, sharp where the record comes out.',
+  print: 'A whole sleeve with a white edge.',
+};
 /** it can be chosen for the Canvas that stands there */
-export const hasLook = (on: FullCanvas): boolean => on === 'beside' || on === 'over' || on === 'stand' || on === 'words' || on === 'deck';
+export const hasLook = (on: FullCanvas): boolean => on === 'beside' || on === 'cover' || on === 'over' || on === 'stand' || on === 'words' || on === 'deck';
 
 export interface Settings {
   look: Look;
