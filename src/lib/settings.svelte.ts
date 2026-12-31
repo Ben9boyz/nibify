@@ -72,13 +72,14 @@ export type SongColumn = (typeof LIST_COLUMNS)[number][0];
 const columnsOff = (saved: unknown, asked = true): SongColumn[] => LIST_COLUMNS.map(([c]) => c).filter((c) => (!asked && c === 'plays') || (Array.isArray(saved) && saved.includes(c)));
 
 export type VinylSound = 'off' | 'soft' | 'worn';
-/** a song's Canvas in nibify's full screen: in the middle under the song's name and the buttons ('room'), to the left of all of it,
+/** a song's Canvas in nibify's full screen: in the middle under the song's name and the buttons ('room'), large behind those and the words ('behind'), to the left of all of it,
  *  on a tall sleeve with the record in it ('cover'); or whole, on a card of its own: on the left with the turntable down
  *  over its foot ('over'), or with the turntable under the
  *  name ('stand'), where the words are ('words'), where the turntable is ('deck'); or not (parts/FullCanvas) */
-export type FullCanvas = 'room' | 'beside' | 'cover' | 'over' | 'stand' | 'words' | 'deck' | 'off';
+export type FullCanvas = 'room' | 'behind' | 'beside' | 'cover' | 'over' | 'stand' | 'words' | 'deck' | 'off';
 export const FULL_CANVAS = [
   ['room', 'In the middle'],
+  ['behind', 'Behind lyrics and controls'],
   ['beside', 'On the left'],
   ['cover', 'Tall sleeve'],
   ['over', 'Behind the turntable'],
@@ -89,6 +90,7 @@ export const FULL_CANVAS = [
 ] as const;
 export const FULL_CANVAS_HINTS: Record<FullCanvas, string> = {
   room: 'In full screen, a song’s video plays in the middle, the buttons on top of it.',
+  behind: 'In full screen, a song’s video fills the right side, behind the lyrics and the controls.',
   beside: 'In full screen, a song’s video plays on the left, the turntable beside it.',
   cover: 'In full screen, a song’s video is the album’s cover, on a tall sleeve with the record in it.',
   over: 'In full screen, a song’s video stands on the left, and the turntable goes down in front of its foot.',

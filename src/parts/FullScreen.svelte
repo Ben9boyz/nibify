@@ -197,7 +197,7 @@
   // (one comes within 1.4 s of the song, in the owner's Reports; a song known to have none isn't waited for)
   const NONE_MS = 1700;
   const songOn = $derived(track?.uri);
-  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'beside');
+  const roomy = $derived(settings.fullCanvas === 'room' || settings.fullCanvas === 'behind' || settings.fullCanvas === 'beside');
   /** the whole of it on a card of its own, at one of the stage's places */
   const carded = $derived(settings.fullCanvas === 'over' || settings.fullCanvas === 'stand' || settings.fullCanvas === 'words' || settings.fullCanvas === 'deck');
   let canvasOn = $state(false);
@@ -571,7 +571,7 @@
   {#if watching && where === 'lifted' && track}
     <Film video={film} name={track.name} by={track.artists.map((a) => a.name).join(', ')} paused={now.paused} onplay={act(() => spotify.togglePlay())} onoff={filmOff}>{#snippet bar()}{@render timeline(track)}{/snippet}</Film>
   {/if}
-  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' ? 'beside' : 'room'} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
+  {#if roomy}<FullCanvas {track} paused={now.paused} on={settings.fullCanvas === 'beside' || settings.fullCanvas === 'behind' ? settings.fullCanvas : 'room'} look={settings.canvasLook} {quiet} low={settings.canvasLow} aside={alone} bind:shows={canvasOn} />{/if}
   {#if looking}
     <div class="lookpanel" bind:this={lookBox} role="group" aria-label="The record and the player">
       <RecordLook cover={track?.coverUrl ?? null} />

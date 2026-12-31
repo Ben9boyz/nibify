@@ -66,7 +66,7 @@ it('is a choice, off until it is asked for, and kept', () => {
 });
 
 it('has every place it can be kept, and nothing else', () => {
-  for (const on of ['room', 'beside', 'cover', 'over', 'stand', 'words', 'deck'] as const) {
+  for (const on of ['room', 'behind', 'beside', 'cover', 'over', 'stand', 'words', 'deck'] as const) {
     setFullCanvas(on);
     expect(loadSettings().fullCanvas).toBe(on);
   }

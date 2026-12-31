@@ -220,6 +220,19 @@
   .low .said1 {
     top: 62%;
   }
+  [data-canvas='behind'] .video {
+    left: 40%;
+    top: 0;
+    width: 60%;
+    height: 100%;
+    opacity: 0.6;
+  }
+  [data-canvas='behind'] .disc {
+    left: 8%;
+  }
+  [data-canvas='behind'] .said1 {
+    left: 52%;
+  }
   [data-canvas='beside'] .video {
     left: 5%;
   }

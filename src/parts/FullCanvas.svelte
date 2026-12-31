@@ -8,7 +8,7 @@
   import { mirrorCanvas, type Mirror } from '../lib/canvasMirror';
   import type { Track } from '../spotify/adapter';
 
-  let { track, paused, on, look = 'soft', quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
+  let { track, paused, on, look = 'soft', quiet = false, low = false, aside = false, shows = $bindable(false) }: { track: Track | null; paused: boolean; on: 'room' | 'behind' | 'beside' | 'cover' | 'card'; look?: CanvasLook; /** the buttons on top of it have drawn back: its foot is lit a little more */ quiet?: boolean; /** those buttons are at its foot, not in the middle of it */ low?: boolean; /** no words beside it: it goes right, for a larger turntable */ aside?: boolean; shows?: boolean } = $props();
 
   let node = $state<HTMLCanvasElement>();
   let mirror = $state.raw<Mirror | null>(null);
@@ -24,7 +24,7 @@
   $effect(() => mirror?.song(track, paused));
 </script>
 
-<div class="canvas {on} {on === 'room' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
+<div class="canvas {on} {on === 'room' || on === 'behind' ? 'soft' : look === 'card' ? 'clean' : look}" class:shows class:quiet class:low class:aside aria-hidden="true"><canvas bind:this={node} width="9" height="16"></canvas></div>
 
 <style>
   .canvas {
@@ -133,6 +133,30 @@
   }
   .card {
     inset: 0;
+  }
+  /* (all of the window from the turntable to the right, where the words and the buttons are: darker under them, and going over
+     into the room before the turntable) */
+  .behind {
+    inset: 0 0 0 auto;
+    width: 66%;
+    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 10%, transparent) 6%, color-mix(in srgb, var(--nib-ink) 38%, transparent) 14%, color-mix(in srgb, var(--nib-ink) 74%, transparent) 23%, var(--nib-ink) 34%);
+    -webkit-mask-image: var(--in);
+    mask-image: var(--in);
+  }
+  .behind.aside {
+    width: 56%;
+  }
+  .behind::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--nib-room) 30%, transparent), transparent 24%, transparent 72%, color-mix(in srgb, var(--nib-room) 55%, transparent)),
+      color-mix(in srgb, var(--nib-room) 16%, transparent);
+  }
+  /* (turned down, not veiled: under a shade dark enough for white words its colours went grey) */
+  .behind canvas {
+    filter: brightness(0.54) saturate(1.25);
   }
   /* (from the window's top to its foot: soft at the sides alone) */
   .card.tall {
