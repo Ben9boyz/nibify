@@ -6,6 +6,7 @@
   import { tryTo } from '../lib/say';
   import { update, UPDATE_LINK, updateCommand } from '../lib/update.svelte';
   import type { SpotifyAdapter } from '../spotify/adapter';
+  import Icon from './Icon.svelte';
 
   let { spotify, go = (link: string) => void window.open(link) }: { spotify: SpotifyAdapter; /** hands the link to the computer */ go?: (link: string) => void } = $props();
 
@@ -51,7 +52,7 @@
 />
 
 {#if update.news.length}
-  <button class="update" type="button" bind:this={button} aria-expanded={open} aria-haspopup="dialog" onclick={toggle}>Update nibify</button>
+  <button class="update" type="button" bind:this={button} aria-expanded={open} aria-haspopup="dialog" onclick={toggle}><Icon name="update" size={17} />Update nibify</button>
   {#if open}
     <div class="new" role="dialog" aria-label="Update nibify" bind:this={box} style:top="{place.top}px" style:right="{place.right}px" {@attach onTop}>
       {#if begun}
@@ -64,7 +65,7 @@
           {#each update.news.slice(0, MOST) as one, i (i)}<li>{one}</li>{/each}
         </ul>
         {#if update.news.length > MOST}<p>And {update.news.length - MOST} more.</p>{/if}
-        <button class="now" type="button" onclick={begin}>Update now</button>
+        <button class="now" type="button" onclick={begin}><Icon name="update" size={17} />Update now</button>
         <p class="else">Spotify closes and opens again, so the music stops for a moment.</p>
       {/if}
     </div>
@@ -74,8 +75,12 @@
 <style>
   .update,
   .now {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
     height: 40px;
-    padding: 0 16px;
+    padding: 0 17px 0 13px;
     border: 0;
     border-radius: 999px;
     background: var(--nib-brass);
