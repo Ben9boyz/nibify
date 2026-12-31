@@ -170,8 +170,9 @@ describe('a music video in full screen', () => {
     document.querySelector('[aria-label^="Expand"]')!.addEventListener('click', () => (main.style.display = 'none'));
     const v = video('.Root__right-sidebar');
     openFullScreen();
-    const way = await screen.findByRole('button', { name: 'Back to the record', hidden: true }, LIFT);
-    expect(full().classList.contains('aside')).toBe(true);
+    await waitFor(() => expect(full().classList.contains('aside')).toBe(true), LIFT);
+    // (Spotify's own Switch to audio is there for it)
+    expect(screen.queryByRole('button', { name: 'Back to the record', hidden: true })).toBeNull();
     expect(v.classList.contains('nib-film')).toBe(false);
     expect(film()).toBeNull();
     expect(document.body.classList.contains('nib-full')).toBe(false);
@@ -181,7 +182,7 @@ describe('a music video in full screen', () => {
     const was = spotify.nowPlaying().paused;
     await fireEvent.keyDown(window, { key: ' ' });
     expect(spotify.nowPlaying().paused).toBe(was);
-    await fireEvent.click(way);
+    await fireEvent.keyDown(window, { key: 'Escape' });
     expect(full().classList.contains('aside')).toBe(false);
     expect(document.body.classList.contains('nib-full')).toBe(true);
     expect(pressed).toHaveBeenCalledTimes(1);
@@ -278,7 +279,7 @@ describe('a music video in full screen', () => {
       openFullScreen();
       await waitFor(() => expect(document.querySelector('.full.aside')).toBeTruthy());
       document.querySelector('.nib-np-switch button')!.addEventListener('click', () => film.remove());
-      await fireEvent.click(await screen.findByRole('button', { name: 'Back to the record', hidden: true }));
+      await fireEvent.keyDown(window, { key: 'Escape' });
       await new Promise((r) => setTimeout(r, 150));
       expect(bigViewUp()).toBe(true);
       pressed.mockClear();

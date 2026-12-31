@@ -38,7 +38,6 @@
   import { wholeOn } from '../lib/whole';
   import { every } from '../lib/beat';
   import Film from './Film.svelte';
-  import FilmWay from './FilmWay.svelte';
   import { pressRepeat, pressShuffle, REPEAT_SAID, repeatNext } from '../lib/modes';
   import { playRecord, playSong } from '../lib/playRecord';
   import { WAY_SAID, wayNow } from '../lib/shuffleMemory.svelte';
@@ -314,7 +313,7 @@
   }
   const title = $derived(titleOf(track?.name ?? 'The platter is empty.'));
   // ── the song's music video, when one is on: in Spotify's own big view, the smoothest there is, this one aside for as long
-  // (FilmWay.svelte is the way back); Esc turns it off. Where Spotify doesn't open that view, its video is lifted over this
+  // (Spotify's own Switch to audio is the way back, as is Esc). Where Spotify doesn't open that view, its video is lifted over this
   // (Film.svelte) ──
   let film = $state.raw<HTMLVideoElement | null>(null);
   /** the song has one, by Spotify's own switch */
@@ -551,7 +550,6 @@
     if (column) nearBy(overMiddle(e.clientX));
   }} onpointerleave={() => ((pointer = null), nearBy(false))}>
   <!-- (one fades over the other: a fading background-image was drawn anew, this wide, on every frame) -->
-  {#if aside}<FilmWay onoff={filmOff} />{/if}
   {#if canMove(settings) || themeOf(settings.look)}<div class="nib-dance" class:column {@attach dance}></div>{/if}
   {#key glow}{#if glow}<div class="glow" class:column transition:fade={{ duration: 900 }} style:background-image="url('{glow}')" aria-hidden="true"></div>{/if}{/key}
   {#if watching && where === 'lifted' && track}

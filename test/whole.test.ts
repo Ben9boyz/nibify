@@ -132,7 +132,8 @@ it('a video comes and goes in it, with no view opened or closed; its switch is b
   await fireEvent.click(await screen.findByRole('button', { name: 'Music video' }));
   await waitFor(() => expect(document.querySelector('.full.aside')).toBeTruthy(), { timeout: 3000 });
   expect(theirs().querySelector('.nib-asleep')).toBeNull();
-  await fireEvent.click(await screen.findByRole('button', { name: 'Back to the record', hidden: true }));
+  expect(screen.queryByRole('button', { name: 'Back to the record', hidden: true })).toBeNull();
+  await fireEvent.keyDown(window, { key: 'Escape' });
   expect(document.querySelector('.full.aside')).toBeNull();
   await waitFor(() => expect(v.isConnected).toBe(false));
   expect(given).toBe(theirs());
