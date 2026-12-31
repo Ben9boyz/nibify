@@ -142,13 +142,14 @@
   .behind,
   .under {
     inset: 0 0 0 auto;
+    /* (the same length on the screen for both, whatever each is wide: the owner's ask) */
+    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 12%, transparent) 2.6cqw, color-mix(in srgb, var(--nib-ink) 50%, transparent) 5.9cqw, color-mix(in srgb, var(--nib-ink) 88%, transparent) 9.2cqw, var(--nib-ink) 11.9cqw);
     -webkit-mask-image: var(--in);
     mask-image: var(--in);
   }
   /* (a part of it is behind the turntable, the owner's ask; what comes out from there is all there, not still fading in) */
   .behind {
     width: 66%;
-    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 12%, transparent) 4%, color-mix(in srgb, var(--nib-ink) 50%, transparent) 9%, color-mix(in srgb, var(--nib-ink) 88%, transparent) 14%, var(--nib-ink) 18%);
   }
   .behind.aside {
     width: 56%;
@@ -156,8 +157,6 @@
   /* (the words' column alone, all of its height: most of the picture. As dark with no words on, the owner's ask) */
   .under {
     width: 58%;
-    /* (long, and eased at both ends: over a short way it was seen as an upright edge beside the words) */
-    --in: linear-gradient(90deg, transparent, color-mix(in srgb, var(--nib-ink) 2.0%, transparent) 4.5%, color-mix(in srgb, var(--nib-ink) 7.4%, transparent) 9%, color-mix(in srgb, var(--nib-ink) 15.6%, transparent) 13.5%, color-mix(in srgb, var(--nib-ink) 25.9%, transparent) 18%, color-mix(in srgb, var(--nib-ink) 37.6%, transparent) 22.5%, color-mix(in srgb, var(--nib-ink) 50.0%, transparent) 27%, color-mix(in srgb, var(--nib-ink) 62.4%, transparent) 31.5%, color-mix(in srgb, var(--nib-ink) 74.1%, transparent) 36%, color-mix(in srgb, var(--nib-ink) 84.4%, transparent) 40.5%, color-mix(in srgb, var(--nib-ink) 92.6%, transparent) 45%, color-mix(in srgb, var(--nib-ink) 98.0%, transparent) 49.5%, var(--nib-ink) 54%);
   }
   .behind canvas,
   .under canvas {
